@@ -11,8 +11,9 @@
 
       propext, Quot.sound, Classical.choice
 
-  `sorry` shows up as `sorryAx`, `native_decide` as `Lean.ofReduceBool`/`Lean.trustCompiler`,
-  and a user `axiom` as itself — all rejected.  The names of all theorems are written to
+  `sorry` shows up as `sorryAx`, `native_decide` as an auxiliary axiom
+  (`<decl>._native.native_decide.ax_*`; `Lean.ofReduceBool` in older toolchains), and a user
+  `axiom` as itself — all rejected, because anything outside the list above is.  The names of all theorems are written to
   <out-file> so that the evidence checker can match them against the claim registry.
 -/
 import Lean

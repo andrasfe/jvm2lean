@@ -49,7 +49,7 @@ trap cleanup EXIT
 if ./scripts/lake.sh exe audit out/audit/selftest.txt Specs.ZzAuditSelfTest > out/audit/selftest.log 2>&1; then
   echo "audit self-test FAILED: forbidden constructs were not detected" >&2; exit 1
 fi
-for needle in sorryAx Specs.selftest_axiom Lean.ofReduceBool; do
+for needle in sorryAx "depends on \[Specs.selftest_axiom\]" native_decide; do
   grep -q "$needle" out/audit/selftest.log || { echo "audit self-test FAILED: $needle not reported" >&2; exit 1; }
 done
 echo "audit self-test: sorry, axiom and native_decide are all rejected"
