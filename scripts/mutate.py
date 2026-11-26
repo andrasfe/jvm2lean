@@ -180,14 +180,17 @@ def prepare():
         sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
 
 
-def run_suite(prefix, timeout):
+def run_suite(prefix, timeout, cap=True):
     """True if the suite `prefix` observes a difference (mutant killed)."""
     d = os.path.join(ROOT, "out", "diff")
     actual = os.path.join(WORK, prefix + ".actual")
     # Some mutants make the interpreter allocate without bound (e.g. a shift count that is no
     # longer masked).  Cap its memory (enforced on Linux; macOS ignores it and relies on the
-    # timeout) so that such a mutant dies quickly instead of exhausting the machine.
-    cmd = (f"ulimit -s 65520 2>/dev/null; ulimit -v {MEMORY_KB} 2>/dev/null; nice -n 19 .lake/build/bin/jvmrun "
+    # timeout) so that such a mutant dies quickly instead of exhausting the machine.  The cap
+    # applies to the conformance suite, which runs first and needs little memory; the subject
+    # suite legitimately allocates large arrays and runs uncapped.
+    limit = f"ulimit -v {MEMORY_KB} 2>/dev/null; " if cap else ""
+    cmd = (f"ulimit -s 65520 2>/dev/null; {limit}nice -n 19 .lake/build/bin/jvmrun "
            f"{d}/{prefix}.ir {d}/{prefix}.cases > {actual}")
     # own process group, so that a mutant that never terminates is really killed on timeout
     proc = subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -229,7 +232,7 @@ def main():
     # the subject suite uses the generated program's text form
     shutil.copy(os.path.join(ROOT, "out", "gen", "program.ir"), os.path.join(ROOT, "out", "diff", "subject.ir"))
     base_c, why_c = run_suite("conf", 600)
-    base_s, why_s = run_suite("subject", 1200)
+    base_s, why_s = run_suite("subject", 1200, cap=False)
     if base_c or base_s:
         sys.exit(f"baseline does not pass: conf={why_c} subject={why_s}")
     results = []
@@ -245,7 +248,7 @@ def main():
             killed, detail = run_suite("conf", 60)
             status, by = ("killed", "conformance") if killed else ("survived", None)
             if not killed:
-                killed, detail = run_suite("subject", 180)
+                killed, detail = run_suite("subject", 180, cap=False)
                 if killed:
                     status, by = "killed", "subject"
         open(path, "w", encoding="utf-8").write(orig)
