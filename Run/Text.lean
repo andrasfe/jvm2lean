@@ -261,3 +261,37 @@ def runCase (P : Program) (c : Case) : String :=
   c.id ++ " " ++ showOutcome arrs (invoke P c.fuel c.method vs h)
 
 end JVM.Text
+
+namespace JVM.Text
+
+/-- `execFrom` with an instruction counter.  Only used to decide which runs are short enough
+    to be replayed by the Lean kernel; it plays no role in any proof or comparison. -/
+def execCount (P : Program) : Nat → Array Instr → Frame → Heap → Nat → Option Outcome × Nat
+  | 0, _, _, _, c => (none, c)
+  | n+1, code, fr, h, c =>
+    match code[fr.pc]? with
+    | none => (some .stuck, c)
+    | some i =>
+      match stepInstr i fr h with
+      | .next fr' h' => execCount P n code fr' h' (c + 1)
+      | .done o => (some o, c + 1)
+      | .call g args ret fr' h' =>
+        match P g with
+        | none => (some .stuck, c + 1)
+        | some gm =>
+          match execCount P n gm.code (entryFrame gm args) h' (c + 1) with
+          | (none, c') => (none, c')
+          | (some (.returned rv h''), c') =>
+            (match ret.proj rv with
+             | some x => execCount P n code (fr'.pushRet ret x) h'' c'
+             | none => (some .stuck, c'))
+          | (some o, c') => (some o, c')
+
+/-- Number of instructions the model executes for a case. -/
+def countCase (P : Program) (c : Case) : String :=
+  let (h, vs, _) := setup c.args
+  match P c.method with
+  | none => c.id ++ " 0"
+  | some m => c.id ++ " " ++ toString (execCount P c.fuel m.code (entryFrame m vs) h 0).2
+
+end JVM.Text

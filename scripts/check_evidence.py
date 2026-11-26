@@ -112,7 +112,7 @@ def main():
                 errors.append(f"claim {c['id']}: unknown evidence id {e}")
         if not c.get("theorems"):
             errors.append(f"claim {c['id']}: names no theorem")
-        for th in c.get("theorems", []):
+        for th in c.get("theorems", []) + c.get("lemmas", []):
             cited.add(th)
             if th not in theorems:
                 errors.append(f"claim {c['id']}: theorem {th} is not in the Lean environment")

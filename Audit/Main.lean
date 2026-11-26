@@ -58,7 +58,11 @@ unsafe def main (args : List String) : IO UInt32 := do
       st := (collect env n |>.run st).2
     let used := st.axioms.toList
     let forbidden := used.filter (fun a => !allowedAxioms.contains a)
-    let theorems := own.filterMap fun (n, info) => match info with | .thmInfo _ => some n | _ => none
+    -- user-visible theorems (auxiliary declarations such as `foo._proof_1` are audited but not listed)
+    let theorems := own.filterMap fun (n, info) =>
+      match info with
+      | .thmInfo _ => if n.isInternalDetail then none else some n
+      | _ => none
     let sorted := (theorems.map toString).qsort (· < ·)
     IO.FS.writeFile outFile (String.intercalate "\n" sorted.toList ++ "\n")
     IO.println s!"audit: {own.size} constants in project modules, {theorems.size} theorems"

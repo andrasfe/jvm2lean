@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -182,11 +183,16 @@ def run_suite(prefix, timeout):
     actual = os.path.join(WORK, prefix + ".actual")
     cmd = (f"ulimit -s 65520 2>/dev/null; nice -n 19 .lake/build/bin/jvmrun "
            f"{d}/{prefix}.ir {d}/{prefix}.cases > {actual}")
+    # own process group, so that a mutant that never terminates is really killed on timeout
+    proc = subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
     try:
-        r = subprocess.run(["bash", "-c", cmd], cwd=WORK, timeout=timeout, capture_output=True, text=True)
+        rc = proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
         return True, "timeout"
-    if r.returncode != 0:
+    if rc != 0:
         return True, "crash"
     c = sh([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), f"{d}/{prefix}.expected", actual,
             "--no-unsupported"])

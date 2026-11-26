@@ -141,4 +141,26 @@ theorem toNat_pow2_iff (x : I32) :
       · simp only [hc, ↓reduceIte] at hcond; omega
       · simp only [hc, ↓reduceIte] at hcond; omega
 
+/-! ### Non-negative `int`s as natural numbers -/
+
+/-- On non-negative `int`s, Java's `%` is the remainder of the natural numbers. -/
+theorem srem_toNat (a b : I32) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.toInt) :
+    (a.srem b).toNat = a.toNat % b.toNat := by
+  have ma : a.msb = false := by rw [BitVec.msb_eq_toInt]; simp; omega
+  have mb : b.msb = false := by rw [BitVec.msb_eq_toInt]; simp; omega
+  simp [BitVec.srem, ma, mb]
+
+theorem toInt_eq_toNat (a : I32) (ha : 0 ≤ a.toInt) : a.toInt = (a.toNat : Int) := by
+  have := BitVec.toInt_eq_toNat_cond a
+  have := a.isLt
+  split at * <;> omega
+
+theorem toNat_lt_of_nonneg (a : I32) (ha : 0 ≤ a.toInt) : a.toNat < 2147483648 := by
+  have := BitVec.toInt_eq_toNat_cond a
+  have := a.isLt
+  split at * <;> omega
+
+theorem toInt_nonneg_of_lt (a : I32) (h : a.toNat < 2147483648) : a.toInt = (a.toNat : Int) :=
+  BitVec.toInt_eq_toNat_of_lt (by omega)
+
 end SpecLib
