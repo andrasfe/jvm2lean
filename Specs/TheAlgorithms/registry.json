@@ -178,7 +178,7 @@
    "kind": "test",
    "file": "src/test/java/com/thealgorithms/maths/GCDTest.java",
    "lines": [
-    10,
+    20,
     20
    ],
    "quote": "Assertions.assertThrows(ArithmeticException.class, () -> GCD.gcd(-5, -3));"
