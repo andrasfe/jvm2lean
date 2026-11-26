@@ -19,7 +19,7 @@ def code : Array JVM.Instr := #[
   .if_icmp .gt 14,
   .aload 0,
   .arraylength,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .arraylength,
   .unsupported "anewarray",
@@ -87,7 +87,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 22,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestArithmeticSubsequence.getLongestArithmeticSubsequenceLength:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 250

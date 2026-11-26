@@ -28,7 +28,7 @@ theorem code_12 : code[12]? = some (.lsub) := rfl
 theorem code_13 : code[13]? = some (.lcmp) := rfl
 theorem code_14 : code[14]? = some (.if_ .ne 17) := rfl
 theorem code_15 : code[15]? = some (.iconst 0#32) := rfl
-theorem code_16 : code[16]? = some (.ireturn) := rfl
+theorem code_16 : code[16]? = some (.ireturn .bool) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
 theorem code_18 : code[18]? = some (.istore 9) := rfl
 theorem code_19 : code[19]? = some (.iload 9) := rfl
@@ -46,11 +46,11 @@ theorem code_30 : code[30]? = some (.lsub) := rfl
 theorem code_31 : code[31]? = some (.lcmp) := rfl
 theorem code_32 : code[32]? = some (.if_ .ne 35) := rfl
 theorem code_33 : code[33]? = some (.iconst 0#32) := rfl
-theorem code_34 : code[34]? = some (.ireturn) := rfl
+theorem code_34 : code[34]? = some (.ireturn .bool) := rfl
 theorem code_35 : code[35]? = some (.iinc 9 1#32) := rfl
 theorem code_36 : code[36]? = some (.goto 19) := rfl
 theorem code_37 : code[37]? = some (.iconst 1#32) := rfl
-theorem code_38 : code[38]? = some (.ireturn) := rfl
+theorem code_38 : code[38]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -96,7 +96,7 @@ def step_b9 (n_ a d : I64) (s_ : I32) (x : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b15 n_ a d s_ x) h
 
 def step_b15 (n_ a d : I64) (s_ : I32) (x : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b17 (n_ a d : I64) (s_ : I32) (x : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b19 n_ a d s_ x 1#32) h
@@ -117,13 +117,13 @@ def step_b26 (n_ a d : I64) (s_ : I32) (x : I64) (r : I32) (s0 : I64) (h : Heap)
     AStep.jump (St.b33 n_ a d s_ s0 r) h
 
 def step_b33 (n_ a d : I64) (s_ : I32) (x : I64) (r : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b35 (n_ a d : I64) (s_ : I32) (x : I64) (r : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b19 n_ a d s_ x (r + 1#32)) h
 
 def step_b37 (n_ a d : I64) (s_ : I32) (x : I64) (l9 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -238,7 +238,7 @@ theorem code_1 : code[1]? = some (.lconst 2#64) := rfl
 theorem code_2 : code[2]? = some (.lcmp) := rfl
 theorem code_3 : code[3]? = some (.if_ .ge 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
 theorem code_7 : code[7]? = some (.istore 2) := rfl
 theorem code_8 : code[8]? = some (.lload 0) := rfl
@@ -326,7 +326,7 @@ theorem code_89 : code[89]? = some (.i2l) := rfl
 theorem code_90 : code[90]? = some (.lcmp) := rfl
 theorem code_91 : code[91]? = some (.if_ .ne 94) := rfl
 theorem code_92 : code[92]? = some (.iconst 1#32) := rfl
-theorem code_93 : code[93]? = some (.ireturn) := rfl
+theorem code_93 : code[93]? = some (.ireturn .bool) := rfl
 theorem code_94 : code[94]? = some (.lload 0) := rfl
 theorem code_95 : code[95]? = some (.iload 8) := rfl
 theorem code_96 : code[96]? = some (.i2l) := rfl
@@ -335,11 +335,11 @@ theorem code_98 : code[98]? = some (.iload 2) := rfl
 theorem code_99 : code[99]? = some (.invokestatic 456 4 .int) := rfl
 theorem code_100 : code[100]? = some (.if_ .eq 103) := rfl
 theorem code_101 : code[101]? = some (.iconst 0#32) := rfl
-theorem code_102 : code[102]? = some (.ireturn) := rfl
+theorem code_102 : code[102]? = some (.ireturn .bool) := rfl
 theorem code_103 : code[103]? = some (.iinc 7 1#32) := rfl
 theorem code_104 : code[104]? = some (.goto 80) := rfl
 theorem code_105 : code[105]? = some (.iconst 1#32) := rfl
-theorem code_106 : code[106]? = some (.ireturn) := rfl
+theorem code_106 : code[106]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -382,7 +382,7 @@ def step_b0 (n_ : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b4 n_) h
 
 def step_b4 (n_ : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b6 (n_ : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b12 n_ 0#32 (n_ - 1#64)) h
@@ -510,7 +510,7 @@ def step_b83 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 : I32) (l8 : Value
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b92 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b94 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a : I32) (h : Heap) : AStep St :=
   AStep.call 456 [(Value.long n_), (Value.long (BitVec.signExtend 64 a)), (Value.long d), (Value.int r)] h RetTy.int (fun r1' => (St.b100 n_ r d l5 l6 l7 a r1'))
@@ -522,13 +522,13 @@ def step_b100 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a s0 : I32) (h : 
     AStep.jump (St.b101 n_ r d l5 l6 l7 a) h
 
 def step_b101 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b103 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 l8 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b80 n_ r d l5 l6 (l7 + 1#32) (Value.int l8)) h
 
 def step_b105 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 : I32) (l8 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -677,7 +677,7 @@ theorem code_11 : code[11]? = some (.if_ .ne 14) := rfl
 theorem code_12 : code[12]? = some (.iconst 1#32) := rfl
 theorem code_13 : code[13]? = some (.goto 15) := rfl
 theorem code_14 : code[14]? = some (.iconst 0#32) := rfl
-theorem code_15 : code[15]? = some (.ireturn) := rfl
+theorem code_15 : code[15]? = some (.ireturn .bool) := rfl
 theorem code_16 : code[16]? = some (.iconst 0#32) := rfl
 theorem code_17 : code[17]? = some (.istore 3) := rfl
 theorem code_18 : code[18]? = some (.lload 0) := rfl
@@ -749,7 +749,7 @@ def step_b14 (n_ : I64) (k : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b15 n_ k 0#32) h
 
 def step_b15 (n_ : I64) (k s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 def step_b16 (n_ : I64) (k : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b22 n_ k 0#32 (n_ - 1#64)) h

@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .arraylength,
   .newarray .int,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 20,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequenceNLogN.lengthOfLIS:([I)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 256
@@ -87,7 +87,7 @@ def code : Array JVM.Instr := #[
   .istore 4,
   .goto 4,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequenceNLogN.lowerBound:([III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 257

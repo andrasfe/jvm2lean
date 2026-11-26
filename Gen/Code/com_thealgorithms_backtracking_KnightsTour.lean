@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iconst 2#32,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/KnightsTour.lambda$solve$0:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 8

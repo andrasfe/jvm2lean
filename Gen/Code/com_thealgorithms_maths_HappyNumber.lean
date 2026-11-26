@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 20,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HappyNumber.isHappy:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 400
@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HappyNumber.sumOfSquares:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 401

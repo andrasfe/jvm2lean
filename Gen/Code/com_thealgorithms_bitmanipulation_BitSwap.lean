@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .ixor,
   .istore 0,
   .iload 0,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/BitSwap.bitSwap:(III)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 36

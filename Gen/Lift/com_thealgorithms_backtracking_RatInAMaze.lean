@@ -192,7 +192,7 @@ theorem code_10 : code[10]? = some (.aload 0) := rfl
 theorem code_11 : code[11]? = some (.iload 1) := rfl
 theorem code_12 : code[12]? = some (.unsupported "aaload") := rfl
 theorem code_25 : code[25]? = some (.iconst 0#32) := rfl
-theorem code_26 : code[26]? = some (.ireturn) := rfl
+theorem code_26 : code[26]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -245,7 +245,7 @@ def step_b25 (maze : Ref) (row col n_ : I32) (visited : Ref) (h : Heap) : AStep 
   AStep.jump (St.b26 maze row col n_ visited 0#32) h
 
 def step_b26 (maze : Ref) (row col n_ : I32) (visited : Ref) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

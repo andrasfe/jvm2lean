@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 18,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Palindrome.isPalindrome:(Ljava/lang/String;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 731
@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 8,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .iconst 0#32,
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
@@ -52,7 +52,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .if_icmp .eq 20,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .iconst 1#32,
   .aload 0,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .unsupported "invokevirtual java/lang/String.substring:(II)Ljava/lang/String;",
   .invokestatic 732 1 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Palindrome.isPalindromeRecursion:(Ljava/lang/String;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 732
@@ -77,7 +77,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 8,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 1,
   .aload 0,
@@ -96,12 +96,12 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .if_icmp .eq 27,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 1#32,
   .iinc 2 (-1#32),
   .goto 15,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Palindrome.isPalindromeTwoPointer:(Ljava/lang/String;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 733

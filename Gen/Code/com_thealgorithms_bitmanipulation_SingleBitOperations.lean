@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .iconst (-1#32),
   .ixor,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/SingleBitOperations.clearBit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 71
@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .ishl,
   .ixor,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/SingleBitOperations.flipBit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 72
@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .ishr,
   .iconst 1#32,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/SingleBitOperations.getBit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 73
@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .ishl,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/SingleBitOperations.setBit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 74

@@ -166,7 +166,7 @@ theorem code_6 : code[6]? = some (.if_icmp .ge 9) := rfl
 theorem code_7 : code[7]? = some (.iinc 1 1#32) := rfl
 theorem code_8 : code[8]? = some (.goto 2) := rfl
 theorem code_9 : code[9]? = some (.iload 1) := rfl
-theorem code_10 : code[10]? = some (.ireturn) := rfl
+theorem code_10 : code[10]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -366,7 +366,7 @@ theorem code_22 : code[22]? = some (.istore 2) := rfl
 theorem code_23 : code[23]? = some (.iinc 3 1#32) := rfl
 theorem code_24 : code[24]? = some (.goto 4) := rfl
 theorem code_25 : code[25]? = some (.iload 2) := rfl
-theorem code_26 : code[26]? = some (.ireturn) := rfl
+theorem code_26 : code[26]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

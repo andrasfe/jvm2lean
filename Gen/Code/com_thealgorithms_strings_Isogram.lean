@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.isEmpty:()Z",
   .if_ .eq 7,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.toLowerCase:()Ljava/lang/String;",
   .astore 0,
@@ -62,7 +62,7 @@ def code : Array JVM.Instr := #[
   .baload,
   .if_ .eq 57,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 1,
   .iload 4,
   .iconst 1#32,
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 39,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Isogram.isAlphabeticIsogram:(Ljava/lang/String;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 720
@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.isEmpty:()Z",
   .if_ .eq 7,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.toLowerCase:()Ljava/lang/String;",
   .astore 0,
@@ -123,7 +123,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 44,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Isogram.isFullIsogram:(Ljava/lang/String;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 721

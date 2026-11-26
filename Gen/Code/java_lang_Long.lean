@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .l2i,
   .iconst 127#32,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Long.bitCount:(J)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 776
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .goto 13,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Long.compare:(JJ)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 777
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .goto 15,
   .iload 2,
   .invokestatic 771 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Long.numberOfTrailingZeros:(J)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 778

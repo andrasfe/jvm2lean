@@ -26,7 +26,7 @@ theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
 theorem code_11 : code[11]? = some (.iadd) := rfl
 theorem code_12 : code[12]? = some (.unsupported "aaload") := rfl
 theorem code_22 : code[22]? = some (.iconst 1#32) := rfl
-theorem code_23 : code[23]? = some (.ireturn) := rfl
+theorem code_23 : code[23]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -59,7 +59,7 @@ def step_b8 (array : Ref) (i : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "aaload")
 
 def step_b22 (array : Ref) (l1 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

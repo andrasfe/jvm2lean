@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 4,
   .iconst 32#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 1,
   .iconst (-2147483648#32),
@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .goto 8,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/CountLeadingZeros.countLeadingZeros:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 45

@@ -20,14 +20,14 @@ def code : Array JVM.Instr := #[
   .isub,
   .invokestatic 495 1 .int,
   .isub,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .iload 0,
   .if_icmp .ne 20,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/UniformNumbers.countUniformIntegers:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 494
@@ -78,7 +78,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .istore 2,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/UniformNumbers.uniformNumbers:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 495

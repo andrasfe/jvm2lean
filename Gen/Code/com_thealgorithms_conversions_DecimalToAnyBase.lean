@@ -82,14 +82,14 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iadd,
   .i2c,
-  .ireturn,
+  .ireturn .char,
   .iconst 65#32,
   .iload 0,
   .iadd,
   .iconst 10#32,
   .isub,
   .i2c,
-  .ireturn]
+  .ireturn .char]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToAnyBase.convertToChar:(I)C", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 142

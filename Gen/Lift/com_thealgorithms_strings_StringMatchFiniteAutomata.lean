@@ -29,7 +29,7 @@ theorem code_18 : code[18]? = some (.iconst 1#32) := rfl
 theorem code_19 : code[19]? = some (.isub) := rfl
 theorem code_20 : code[20]? = some (.unsupported "invokevirtual java/lang/String.charAt:(I)C") := rfl
 theorem code_56 : code[56]? = some (.iconst 0#32) := rfl
-theorem code_57 : code[57]? = some (.ireturn) := rfl
+theorem code_57 : code[57]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

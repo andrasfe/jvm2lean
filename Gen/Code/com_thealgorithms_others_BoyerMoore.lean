@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 9,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BoyerMoore.countOccurrences:(I[I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 543
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 11,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BoyerMoore.findCandidate:([I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 544
@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 8,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/BoyerMoore.isMajority:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 545

@@ -63,11 +63,11 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/Integer.equals:(Ljava/lang/Object;)Z",
   .if_ .ne 25,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 2 1#32,
   .goto 5,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.isPalindromic:(Ljava/util/List;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 418
@@ -84,18 +84,18 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 9,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iload 1,
   .irem,
   .if_ .ne 15,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iload 1,
   .unsupported "invokestatic com/thealgorithms/maths/LowestBasePalindrome.computeDigitsInBase:(II)Ljava/util/List; (returns an object)",
   .invokestatic 418 1 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.isPalindromicInBase:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 419
@@ -115,7 +115,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.lowestBasePalindrome:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 420

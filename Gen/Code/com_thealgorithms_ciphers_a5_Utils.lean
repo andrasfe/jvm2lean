@@ -25,13 +25,13 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_ .ge 20,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .iload 2,
   .iconst 1#32,
   .unsupported "invokevirtual java/util/BitSet.set:(IZ)V",
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/a5/Utils.increment:(Ljava/util/BitSet;I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 119

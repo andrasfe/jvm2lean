@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iconst 16#32,
   .if_icmp .eq 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 1,
   .iload 1,
@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .baload,
   .if_ .eq 17,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 1#32,
   .goto 8,
   .aload 0,
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 32,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/IPv6Converter.isValidIpv6MappedIpv4:([B)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 152

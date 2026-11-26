@@ -65,8 +65,8 @@ def lcmpVal (a b : I64) : I32 :=
 /-- Array index check: `0 ≤ i < n` for a signed `i`. -/
 def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)
 
-/-- Value actually stored by `bastore`/`castore`/`sastore`/`iastore` into an array of kind `k`
-    (JVMS: truncation to the component type; `boolean[]` keeps bit 0). -/
+/-- Narrowing of an `int` to a component or return type (JVMS §6.5 `bastore`, `castore`,
+    `sastore`, `ireturn`): truncation to the type; `boolean` keeps bit 0. -/
 def storeNorm : ElemKind → I32 → I32
   | .bool, v => v &&& 1#32
   | .byte, v => (v.setWidth 8).signExtend 32
@@ -423,9 +423,11 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
     | .int v :: st => switchStep v st fr h cases d
     | _ => .done .stuck
   -- returns
-  | .ireturn =>
+  | .ireturn k =>
+    -- JVMS §6.5 ireturn: a method declared to return boolean, byte, char or short
+    -- returns the value narrowed to that type
     match fr.stack with
-    | .int v :: _ => .done (.returned (some (.int v)) h)
+    | .int v :: _ => .done (.returned (some (.int (storeNorm k v))) h)
     | _ => .done .stuck
   | .lreturn =>
     match fr.stack with

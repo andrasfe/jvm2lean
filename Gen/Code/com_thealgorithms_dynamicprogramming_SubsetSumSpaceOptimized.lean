@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ge 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 1,
   .iconst 1#32,
   .iadd,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 1,
   .baload,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SubsetSumSpaceOptimized.isSubsetSum:([II)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 276

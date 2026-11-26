@@ -19,11 +19,11 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 14,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 2,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/SudokuSolver.isNumberInColumn:([[III)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 23
@@ -45,11 +45,11 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 14,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 2,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/SudokuSolver.isNumberInRow:([[III)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 24
@@ -92,13 +92,13 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .if_icmp .ne 35,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 7 1#32,
   .goto 21,
   .iinc 6 1#32,
   .goto 14,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/SudokuSolver.isNumberInSubgrid:([[IIII)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 25
@@ -126,7 +126,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 19,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/SudokuSolver.isValidPlacement:([[IIII)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 26
@@ -222,7 +222,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 28 1 .int,
   .if_ .eq 38,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .iload 1,
   .unsupported "aaload",
@@ -232,13 +232,13 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 18,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 2 1#32,
   .goto 7,
   .iinc 1 1#32,
   .goto 2,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/SudokuSolver.solve:([[I)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 28
@@ -254,7 +254,7 @@ def code : Array JVM.Instr := #[
   .iconst 9#32,
   .if_icmp .eq 8,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 1,
   .iload 1,
@@ -267,12 +267,12 @@ def code : Array JVM.Instr := #[
   .iconst 9#32,
   .if_icmp .eq 21,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 1#32,
   .goto 10,
   .aload 0,
   .invokestatic 28 1 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/SudokuSolver.solveSudoku:([[I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 29

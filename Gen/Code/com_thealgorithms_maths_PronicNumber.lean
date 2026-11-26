@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 4,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 1,
   .iload 1,
@@ -26,11 +26,11 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_icmp .eq 21,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 1#32,
   .goto 6,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PronicNumber.isPronic:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 466

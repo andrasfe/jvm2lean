@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 6,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SelectionSort.findIndexOfMin:([Ljava/lang/Comparable;I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 666

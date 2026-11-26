@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.isEmpty:()Z",
   .if_ .eq 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.trim:()Ljava/lang/String;",
   .astore 0,
@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 17,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 2,
   .iconst 0#32,
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .iconst (-2147483648#32),
   .goto 73,
   .iconst 2147483647#32,
-  .ireturn,
+  .ireturn .int,
   .iload 4,
   .iconst 10#32,
   .imul,
@@ -94,7 +94,7 @@ def code : Array JVM.Instr := #[
   .ineg,
   .goto 88,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/MyAtoi.myAtoi:(Ljava/lang/String;)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 730

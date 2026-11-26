@@ -381,7 +381,10 @@ public final class Lifter {
                     }
                     return acc;
                 }
-                case ireturn: return new Halt("(Outcome.returned (some " + st.pop(T.I).asValue() + ") " + st.heap + ")");
+                case ireturn: {
+                    SV v = st.pop(T.I);
+                    return new Halt("(Outcome.returned (some (Value.int " + narrow(x.s, v.e) + ")) " + st.heap + ")");
+                }
                 case lreturn: return new Halt("(Outcome.returned (some " + st.pop(T.J).asValue() + ") " + st.heap + ")");
                 case areturn: {
                     SV v = st.pop();
@@ -541,6 +544,17 @@ public final class Lifter {
                 default: throw new LiftFailure("no lifting rule for " + x.op);
             }
             st.pc++;
+        }
+    }
+
+    /** Mirror of {@code storeNorm} for a known kind. */
+    private static String narrow(String kind, String e) {
+        switch (kind) {
+            case "bool": return "(" + e + " &&& 1#32)";
+            case "byte": return "(BitVec.signExtend 32 (BitVec.setWidth 8 " + e + "))";
+            case "char": return "(BitVec.setWidth 32 (BitVec.setWidth 16 " + e + "))";
+            case "short": return "(BitVec.signExtend 32 (BitVec.setWidth 16 " + e + "))";
+            default: return e;
         }
     }
 

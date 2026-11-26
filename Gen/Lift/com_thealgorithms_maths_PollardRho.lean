@@ -19,7 +19,7 @@ theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
 theorem code_4 : code[4]? = some (.isub) := rfl
 theorem code_5 : code[5]? = some (.iload 1) := rfl
 theorem code_6 : code[6]? = some (.irem) := rfl
-theorem code_7 : code[7]? = some (.ireturn) := rfl
+theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -99,7 +99,7 @@ theorem code_32 : code[32]? = some (.ldc_str "GCD cannot be found.") := rfl
 theorem code_33 : code[33]? = some (.init_exn true) := rfl
 theorem code_34 : code[34]? = some (.athrow) := rfl
 theorem code_35 : code[35]? = some (.iload 3) := rfl
-theorem code_36 : code[36]? = some (.ireturn) := rfl
+theorem code_36 : code[36]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

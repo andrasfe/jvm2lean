@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 1,
   .iload 3,
   .iconst 1#32,
@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .invokestatic 229 4 .int,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .aload 1,
   .aload 2,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 229 4 .int,
   .iadd,
   .invokestatic 784 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BruteForceKnapsack.knapSack:(I[I[II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 229

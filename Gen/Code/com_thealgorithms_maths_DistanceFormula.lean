@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_icmp .eq 9,
   .iconst (-1#32),
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 3,
   .iload 3,
@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 11,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DistanceFormula.hammingDistance:([I[I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 357

@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 17,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/MazeRecursion.isInBounds:([[III)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 9
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .if_ .eq 13,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .iload 1,
   .unsupported "aaload",
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .if_icmp .ne 27,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 5,
   .astore 6,
   .aload 6,
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 10 6 .int,
   .if_ .eq 59,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 8 1#32,
   .goto 34,
   .aload 0,
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .iconst 3#32,
   .iastore,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/MazeRecursion.solve:([[IIIII[[I)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 10
@@ -288,7 +288,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 31,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/MazeRecursion.validateMaze:([[I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 14

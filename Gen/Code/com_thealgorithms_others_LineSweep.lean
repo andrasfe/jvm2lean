@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iconst 1#32,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/LineSweep.findMaximumEndPoint:([[I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 562
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .invokestatic 562 1 .int,
   .istore 1,
@@ -116,7 +116,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 89,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/LineSweep.isOverlap:([[I)Z", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 563
@@ -128,7 +128,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iconst 1#32,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/LineSweep.lambda$findMaximumEndPoint$0:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 564

@@ -138,7 +138,7 @@ def code : Array JVM.Instr := #[
   .istore 3,
   .goto 16,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/BronKerbosch.choosePivot:(Ljava/util/Set;Ljava/util/Set;Ljava/util/List;)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 296

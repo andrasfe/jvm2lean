@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .istore 2,
   .iconst 0#32,
@@ -34,11 +34,11 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 28,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 11,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SociableNumber.isSociable:(II)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 480
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 1#32,
   .istore 1,
   .iload 0,
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 14,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SociableNumber.sumOfProperDivisors:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 481

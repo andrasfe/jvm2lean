@@ -15,7 +15,7 @@ namespace charToPos
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 65#32) := rfl
 theorem code_2 : code[2]? = some (.isub) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -60,7 +60,7 @@ theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 65#32) := rfl
 theorem code_2 : code[2]? = some (.iadd) := rfl
 theorem code_3 : code[3]? = some (.i2c) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .char) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -71,7 +71,7 @@ def conc : St → Frame
   | .b0 pos => { pc := 0, locals := [(Value.int pos)], stack := [] }
 
 def step_b0 (pos : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (pos + 65#32))))) h)
+  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 (pos + 65#32))))))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

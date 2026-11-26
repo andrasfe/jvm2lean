@@ -21,7 +21,7 @@ theorem code_5 : code[5]? = some (.lstore 4) := rfl
 theorem code_6 : code[6]? = some (.iload 1) := rfl
 theorem code_7 : code[7]? = some (.if_ .ne 10) := rfl
 theorem code_8 : code[8]? = some (.iconst 0#32) := rfl
-theorem code_9 : code[9]? = some (.ireturn) := rfl
+theorem code_9 : code[9]? = some (.ireturn .int) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
 theorem code_11 : code[11]? = some (.if_ .ge 16) := rfl
 theorem code_12 : code[12]? = some (.lload 2) := rfl
@@ -41,7 +41,7 @@ theorem code_25 : code[25]? = some (.lload 4) := rfl
 theorem code_26 : code[26]? = some (.lcmp) := rfl
 theorem code_27 : code[27]? = some (.if_ .ge 30) := rfl
 theorem code_28 : code[28]? = some (.iconst 0#32) := rfl
-theorem code_29 : code[29]? = some (.ireturn) := rfl
+theorem code_29 : code[29]? = some (.ireturn .int) := rfl
 theorem code_30 : code[30]? = some (.unsupported "new java/lang/StringBuilder") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/

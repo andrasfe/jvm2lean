@@ -17,7 +17,7 @@ theorem code_1 : code[1]? = some (.arraylength) := rfl
 theorem code_2 : code[2]? = some (.iconst 16#32) := rfl
 theorem code_3 : code[3]? = some (.if_icmp .eq 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
 theorem code_7 : code[7]? = some (.istore 1) := rfl
 theorem code_8 : code[8]? = some (.iload 1) := rfl
@@ -28,7 +28,7 @@ theorem code_12 : code[12]? = some (.iload 1) := rfl
 theorem code_13 : code[13]? = some (.baload) := rfl
 theorem code_14 : code[14]? = some (.if_ .eq 17) := rfl
 theorem code_15 : code[15]? = some (.iconst 0#32) := rfl
-theorem code_16 : code[16]? = some (.ireturn) := rfl
+theorem code_16 : code[16]? = some (.ireturn .bool) := rfl
 theorem code_17 : code[17]? = some (.iinc 1 1#32) := rfl
 theorem code_18 : code[18]? = some (.goto 8) := rfl
 theorem code_19 : code[19]? = some (.aload 0) := rfl
@@ -44,7 +44,7 @@ theorem code_28 : code[28]? = some (.if_icmp .ne 31) := rfl
 theorem code_29 : code[29]? = some (.iconst 1#32) := rfl
 theorem code_30 : code[30]? = some (.goto 32) := rfl
 theorem code_31 : code[31]? = some (.iconst 0#32) := rfl
-theorem code_32 : code[32]? = some (.ireturn) := rfl
+theorem code_32 : code[32]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -87,7 +87,7 @@ def step_b0 (ipv6Bytes : Ref) (h : Heap) : AStep St :=
         AStep.jump (St.b4 ipv6Bytes) h)
 
 def step_b4 (ipv6Bytes : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b6 (ipv6Bytes : Ref) (h : Heap) : AStep St :=
   AStep.jump (St.b8 ipv6Bytes 0#32) h
@@ -112,7 +112,7 @@ def step_b11 (ipv6Bytes : Ref) (i : I32) (h : Heap) : AStep St :=
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b15 (ipv6Bytes : Ref) (i : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b17 (ipv6Bytes : Ref) (i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b8 ipv6Bytes (i + 1#32)) h
@@ -150,7 +150,7 @@ def step_b31 (ipv6Bytes : Ref) (l1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b32 ipv6Bytes l1 0#32) h
 
 def step_b32 (ipv6Bytes : Ref) (l1 s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

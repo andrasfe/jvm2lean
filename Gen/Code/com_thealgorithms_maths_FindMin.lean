@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 14,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMin.findMin:([I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 386

@@ -9,13 +9,13 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_ .ne 4,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 1,
   .if_ .lt 8,
   .iload 2,
   .if_ .ge 10,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 35,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SumOfSubset.subsetSum:([III)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 277

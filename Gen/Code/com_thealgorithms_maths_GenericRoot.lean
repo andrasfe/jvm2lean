@@ -13,11 +13,11 @@ def code : Array JVM.Instr := #[
   .iconst 10#32,
   .if_icmp .ge 8,
   .iload 1,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .invokestatic 396 1 .int,
   .invokestatic 395 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GenericRoot.genericRoot:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 395
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .iconst 10#32,
   .if_icmp .ge 13,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 10#32,
   .irem,
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .idiv,
   .invokestatic 396 1 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GenericRoot.sumOfDigits:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 396

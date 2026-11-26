@@ -77,7 +77,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 71,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/KeithNumber.isKeith:(I)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 410

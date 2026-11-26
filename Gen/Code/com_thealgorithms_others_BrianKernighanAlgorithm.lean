@@ -19,7 +19,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BrianKernighanAlgorithm.countSetBits:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 546

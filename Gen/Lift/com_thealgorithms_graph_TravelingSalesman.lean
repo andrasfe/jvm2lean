@@ -17,7 +17,7 @@ theorem code_1 : code[1]? = some (.arraylength) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
 theorem code_3 : code[3]? = some (.if_icmp .gt 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .int) := rfl
 theorem code_6 : code[6]? = some (.unsupported "new java/util/ArrayList") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -156,7 +156,7 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.arraylength) := rfl
 theorem code_2 : code[2]? = some (.if_ .ne 5) := rfl
 theorem code_3 : code[3]? = some (.iconst 0#32) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 theorem code_5 : code[5]? = some (.aload 0) := rfl
 theorem code_6 : code[6]? = some (.arraylength) := rfl
 theorem code_7 : code[7]? = some (.istore 1) := rfl

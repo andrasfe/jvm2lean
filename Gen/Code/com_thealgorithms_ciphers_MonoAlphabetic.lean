@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 65#32,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/MonoAlphabetic.charToPos:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 105
@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .iconst 65#32,
   .iadd,
   .i2c,
-  .ireturn]
+  .ireturn .char]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/MonoAlphabetic.posToChar:(I)C", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 106

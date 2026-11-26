@@ -47,7 +47,7 @@ public final class Ir {
         public int n;
         /** Branch target as an instruction index; default target of a switch. */
         public int target = -1;
-        /** Condition (if_, if_icmp), element kind (newarray), string (ldc_str), class (new_exn), reason (unsupported). */
+        /** Condition (if_, if_icmp), element kind (newarray, ireturn), string (ldc_str), class (new_exn), reason (unsupported). */
         public String s;
         public int[] keys;
         public int[] targets;
@@ -100,7 +100,7 @@ public final class Ir {
                 }
                 case invokestatic:
                     return c + " " + methodId.applyAsInt(callee) + " " + n + " " + leanRet(ret);
-                case newarray: return c + " ." + s;
+                case newarray: case ireturn: return c + " ." + s;
                 case new_exn: return c + " " + leanString(s);
                 case init_exn: return c + " " + flag;
                 case unsupported: return c + " " + leanString(s);
@@ -130,7 +130,7 @@ public final class Ir {
                 }
                 case invokestatic:
                     return c + " " + methodId.applyAsInt(callee) + " " + n + " " + ret;
-                case newarray: return c + " " + s;
+                case newarray: case ireturn: return c + " " + s;
                 case new_exn: return c + " " + hex(s);
                 case init_exn: return c + " " + (flag ? "1" : "0");
                 case unsupported: return c + " " + hex(s);

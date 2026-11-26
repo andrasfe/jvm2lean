@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .goto 2,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/BinaryPow.binPow:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 346

@@ -26,11 +26,11 @@ def code : Array JVM.Instr := #[
   .unsupported "invokestatic com/thealgorithms/matrix/MatrixRank.isZero:(D)Z (floating point)",
   .if_ .ne 21,
   .iload 4,
-  .ireturn,
+  .ireturn .int,
   .iinc 4 1#32,
   .goto 5,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/MatrixRank.findPivotRow:([[D[ZI)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 503

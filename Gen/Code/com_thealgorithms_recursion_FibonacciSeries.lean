@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 12,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .isub,
@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .invokestatic 591 1 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/FibonacciSeries.fibonacci:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 591

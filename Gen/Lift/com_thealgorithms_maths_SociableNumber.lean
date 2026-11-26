@@ -18,7 +18,7 @@ theorem code_2 : code[2]? = some (.iload 1) := rfl
 theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
 theorem code_4 : code[4]? = some (.if_icmp .gt 7) := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .bool) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl
 theorem code_8 : code[8]? = some (.istore 2) := rfl
 theorem code_9 : code[9]? = some (.iconst 0#32) := rfl
@@ -40,11 +40,11 @@ theorem code_24 : code[24]? = some (.if_icmp .ne 27) := rfl
 theorem code_25 : code[25]? = some (.iconst 1#32) := rfl
 theorem code_26 : code[26]? = some (.goto 28) := rfl
 theorem code_27 : code[27]? = some (.iconst 0#32) := rfl
-theorem code_28 : code[28]? = some (.ireturn) := rfl
+theorem code_28 : code[28]? = some (.ireturn .bool) := rfl
 theorem code_29 : code[29]? = some (.iinc 3 1#32) := rfl
 theorem code_30 : code[30]? = some (.goto 11) := rfl
 theorem code_31 : code[31]? = some (.iconst 0#32) := rfl
-theorem code_32 : code[32]? = some (.ireturn) := rfl
+theorem code_32 : code[32]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -91,7 +91,7 @@ def step_b2 (number cycleLength : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b5 number cycleLength) h
 
 def step_b5 (number cycleLength : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b7 (number cycleLength : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b11 number cycleLength number 0#32) h
@@ -124,13 +124,13 @@ def step_b27 (number cycleLength current i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b28 number cycleLength current i 0#32) h
 
 def step_b28 (number cycleLength current i s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 def step_b29 (number cycleLength current i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b11 number cycleLength current (i + 1#32)) h
 
 def step_b31 (number cycleLength current l3 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -260,7 +260,7 @@ theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 1#32) := rfl
 theorem code_2 : code[2]? = some (.if_icmp .gt 5) := rfl
 theorem code_3 : code[3]? = some (.iconst 0#32) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.istore 1) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl

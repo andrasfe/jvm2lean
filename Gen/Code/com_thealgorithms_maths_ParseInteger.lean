@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 48#32,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ParseInteger.digitToInt:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 443

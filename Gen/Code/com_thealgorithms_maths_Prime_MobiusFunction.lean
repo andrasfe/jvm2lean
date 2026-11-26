@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 36,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iinc 1 1#32,
   .iinc 3 1#32,
   .goto 13,
@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 50,
   .iconst (-1#32),
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MobiusFunction.mobius:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 461

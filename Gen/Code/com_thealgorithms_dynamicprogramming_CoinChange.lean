@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 1,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/CoinChange.change:([II)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 232
@@ -134,7 +134,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 1,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/CoinChange.minimumCoins:([II)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 233

@@ -124,7 +124,7 @@ def code : Array JVM.Instr := #[
   .athrow,
   .iload 0,
   .invokestatic 771 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/HorsSignature.tauOf:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 95
@@ -256,11 +256,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 789 2 .int,
   .if_ .ne 56,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 6 1#32,
   .goto 40,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/HorsSignature.verify:([B[[B[[BI)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 98

@@ -15,7 +15,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 10,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .if_ .ge 16,
   .lload 2,
@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ge 30,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .unsupported "new java/lang/StringBuilder",
   .dup,
   .unsupported "invokespecial java/lang/StringBuilder.<init>:()V",
@@ -150,17 +150,17 @@ def code : Array JVM.Instr := #[
   .unsupported "invokestatic inside a try block (exception handlers are not modelled)",
   .iconst (-1#32),
   .imul,
-  .ireturn,
+  .ireturn .int,
   .astore 10,
   .iconst (-2147483648#32),
-  .ireturn,
+  .ireturn .int,
   .aload 6,
   .unsupported "invokevirtual java/lang/StringBuilder.toString:()Ljava/lang/String;",
   .unsupported "invokestatic inside a try block (exception handlers are not modelled)",
-  .ireturn,
+  .ireturn .int,
   .astore 10,
   .iconst 2147483647#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LongDivision.divide:(II)I", maxLocals := 15, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 415

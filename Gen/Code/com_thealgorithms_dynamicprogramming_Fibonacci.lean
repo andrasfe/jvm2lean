@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .unsupported "dload_1 (floating point)",
   .unsupported "ddiv (floating point)",
   .unsupported "d2i (floating point)",
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibBinet:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 239
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Map.get:(Ljava/lang/Object;)Ljava/lang/Object;",
   .unsupported "checkcast",
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibBotUp:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 240
@@ -127,7 +127,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Map.get:(Ljava/lang/Object;)Ljava/lang/Object;",
   .unsupported "checkcast",
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .if_icmp .gt 25,
@@ -152,7 +152,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Map.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
   .pop,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibMemo:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 241
@@ -171,7 +171,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 11,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 1,
   .iconst 1#32,
@@ -192,7 +192,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 17,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibOptimized:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 242

@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iconst 0#32,
   .invokestatic 768 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/Point.orientation:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 294

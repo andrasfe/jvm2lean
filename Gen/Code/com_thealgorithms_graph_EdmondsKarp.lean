@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 50,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 4,
   .iload 6,
   .unsupported "invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; (returns an object)",
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .goto 26,
   .goto 16,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/EdmondsKarp.bfs:([[III[I)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 303
@@ -146,7 +146,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 73,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 3,
   .iload 3,
   .unsupported "multianewarray",
@@ -239,7 +239,7 @@ def code : Array JVM.Instr := #[
   .istore 6,
   .goto 97,
   .iload 6,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/EdmondsKarp.maxFlow:([[III)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 304

@@ -25,7 +25,7 @@ theorem code_9 : code[9]? = some (.iload 1) := rfl
 theorem code_10 : code[10]? = some (.if_icmp .ge 40) := rfl
 theorem code_11 : code[11]? = some (.unsupported "invokestatic java/lang/Math.random:()D (floating point)") := rfl
 theorem code_40 : code[40]? = some (.iconst 1#32) := rfl
-theorem code_41 : code[41]? = some (.ireturn) := rfl
+theorem code_41 : code[41]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -54,7 +54,7 @@ def step_b11 (n_ iteration up down i : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.random:()D (floating point)")
 
 def step_b40 (n_ iteration up down l6 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -112,7 +112,7 @@ theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 2#32) := rfl
 theorem code_2 : code[2]? = some (.if_icmp .ne 5) := rfl
 theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .bool) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.iconst 2#32) := rfl
 theorem code_7 : code[7]? = some (.if_icmp .lt 12) := rfl
@@ -121,7 +121,7 @@ theorem code_9 : code[9]? = some (.iconst 2#32) := rfl
 theorem code_10 : code[10]? = some (.irem) := rfl
 theorem code_11 : code[11]? = some (.if_ .ne 14) := rfl
 theorem code_12 : code[12]? = some (.iconst 0#32) := rfl
-theorem code_13 : code[13]? = some (.ireturn) := rfl
+theorem code_13 : code[13]? = some (.ireturn .bool) := rfl
 theorem code_14 : code[14]? = some (.iconst 3#32) := rfl
 theorem code_15 : code[15]? = some (.istore 1) := rfl
 theorem code_16 : code[16]? = some (.iload 0) := rfl
@@ -152,7 +152,7 @@ def step_b0 (n_ : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 n_) h
 
 def step_b3 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b5 (n_ : I32) (h : Heap) : AStep St :=
   bif BitVec.slt n_ 2#32 then
@@ -170,7 +170,7 @@ def step_b8 (n_ : I32) (h : Heap) : AStep St :=
       AStep.jump (St.b12 n_) h
 
 def step_b12 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b14 (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "i2d (floating point)")

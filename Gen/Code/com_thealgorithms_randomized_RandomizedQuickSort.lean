@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .invokestatic 585 3 .void,
   .iload 5,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/randomized/RandomizedQuickSort.partition:([III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 583

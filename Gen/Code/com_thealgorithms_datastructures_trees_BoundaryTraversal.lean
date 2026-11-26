@@ -45,7 +45,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 9,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/BoundaryTraversal.isLeaf:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 190

@@ -28,7 +28,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 6,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/WelshPowell.isBlank:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 172
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/WelshPowell.lambda$firstUnusedColor$0:([ZI)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 173

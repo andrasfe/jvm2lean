@@ -62,7 +62,7 @@ theorem code_46 : code[46]? = some (.if_ .ne 49) := rfl
 theorem code_47 : code[47]? = some (.iconst 1#32) := rfl
 theorem code_48 : code[48]? = some (.goto 50) := rfl
 theorem code_49 : code[49]? = some (.iconst 0#32) := rfl
-theorem code_50 : code[50]? = some (.ireturn) := rfl
+theorem code_50 : code[50]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -175,7 +175,7 @@ def step_b49 (digits numbers : Ref) (sum l3 : I32) (l4 : Value) (h : Heap) : ASt
   AStep.jump (St.b50 digits numbers sum l3 l4 0#32) h
 
 def step_b50 (digits numbers : Ref) (sum l3 : I32) (l4 : Value) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

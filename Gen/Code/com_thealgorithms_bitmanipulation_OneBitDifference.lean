@@ -10,7 +10,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ne 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iload 1,
   .ixor,
@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 18,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/OneBitDifference.differByOneBit:(II)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 67

@@ -14,7 +14,7 @@ namespace Gen.com_thealgorithms_conversions_EndianConverter
 namespace bigToLittleEndian
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 774 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -70,7 +70,7 @@ end bigToLittleEndian
 namespace littleToBigEndian
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 774 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

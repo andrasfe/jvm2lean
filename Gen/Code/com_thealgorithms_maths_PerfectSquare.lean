@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ge 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .unsupported "i2d (floating point)",
   .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 17,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectSquare.isPerfectSquare:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 446
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ge 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .lload 0,
   .unsupported "l2d (floating point)",
   .unsupported "ldc2_w (floating point)",
@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 21,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectSquare.isPerfectSquareUsingPow:(J)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 447

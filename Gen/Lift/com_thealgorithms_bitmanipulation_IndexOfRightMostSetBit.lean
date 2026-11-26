@@ -15,7 +15,7 @@ namespace indexOfRightMostSetBit
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.if_ .ne 4) := rfl
 theorem code_2 : code[2]? = some (.iconst (-1#32)) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.if_ .ge 17) := rfl
 theorem code_6 : code[6]? = some (.iload 0) := rfl
@@ -42,7 +42,7 @@ theorem code_26 : code[26]? = some (.istore 0) := rfl
 theorem code_27 : code[27]? = some (.iinc 1 1#32) := rfl
 theorem code_28 : code[28]? = some (.goto 19) := rfl
 theorem code_29 : code[29]? = some (.iload 1) := rfl
-theorem code_30 : code[30]? = some (.ireturn) := rfl
+theorem code_30 : code[30]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

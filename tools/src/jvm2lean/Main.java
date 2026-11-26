@@ -20,12 +20,16 @@ public final class Main {
             case "census": census(Path.of(args[1])); break;
             case "convert": convert(args); break;
             case "harness": harness(args); break;
+            case "randgen":
+                new RandGen(Long.parseLong(args[2])).run(Path.of(args[1]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
+                break;
             default: usage();
         }
     }
 
     private static void usage() {
         System.err.println("usage: jvm2lean census <classes-dir>");
+        System.err.println("       jvm2lean randgen <out-dir> <seed> <classes> <inputs-per-method>");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
         System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--only <regex>] [--exclude <file>]");
         System.exit(2);

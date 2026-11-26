@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 12,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckTreeIsSymmetric.isInvalidSubtree:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 198
@@ -30,13 +30,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .ifnonnull 4,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .invokestatic 200 2 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckTreeIsSymmetric.isSymmetric:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 199
@@ -50,13 +50,13 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .ifnonnull 6,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .aload 1,
   .invokestatic 198 2 .int,
   .if_ .eq 12,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .aload 1,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 27,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckTreeIsSymmetric.isSymmetric:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 200

@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .gt 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .istore 1,
   .iconst 0#32,
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 31,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/KrishnamurthyNumber.isKrishnamurthy:(I)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 411

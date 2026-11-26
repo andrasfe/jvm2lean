@@ -8,7 +8,7 @@ namespace bigToLittleEndian
 def code : Array JVM.Instr := #[
   .iload 0,
   .invokestatic 774 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/EndianConverter.bigToLittleEndian:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 147
@@ -19,7 +19,7 @@ namespace littleToBigEndian
 def code : Array JVM.Instr := #[
   .iload 0,
   .invokestatic 774 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/EndianConverter.littleToBigEndian:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 148

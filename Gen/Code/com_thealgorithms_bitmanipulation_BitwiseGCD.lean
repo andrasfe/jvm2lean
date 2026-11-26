@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .i2l,
   .invokestatic 39 2 .long,
   .l2i,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/BitwiseGCD.gcd:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 38

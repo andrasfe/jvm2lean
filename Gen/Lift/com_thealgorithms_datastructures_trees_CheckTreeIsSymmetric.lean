@@ -20,7 +20,7 @@ theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data") := rfl
 theorem code_9 : code[9]? = some (.iconst 1#32) := rfl
 theorem code_10 : code[10]? = some (.goto 12) := rfl
-theorem code_12 : code[12]? = some (.ireturn) := rfl
+theorem code_12 : code[12]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -57,7 +57,7 @@ def step_b9 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
   AStep.jump (St.b12 leftSubtreeRoot rightSubtreeRoot 1#32) h
 
 def step_b12 (leftSubtreeRoot rightSubtreeRoot : Ref) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -122,7 +122,7 @@ namespace isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left") := rfl
 
@@ -145,7 +145,7 @@ def step_b0 (root : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b2 root) h
 
 def step_b2 (root : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b4 (root : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left")
@@ -199,13 +199,13 @@ theorem code_1 : code[1]? = some (.ifnonnull 6) := rfl
 theorem code_2 : code[2]? = some (.aload 1) := rfl
 theorem code_3 : code[3]? = some (.ifnonnull 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
 theorem code_7 : code[7]? = some (.aload 1) := rfl
 theorem code_8 : code[8]? = some (.invokestatic 198 2 .int) := rfl
 theorem code_9 : code[9]? = some (.if_ .eq 12) := rfl
 theorem code_10 : code[10]? = some (.iconst 0#32) := rfl
-theorem code_11 : code[11]? = some (.ireturn) := rfl
+theorem code_11 : code[11]? = some (.ireturn .bool) := rfl
 theorem code_12 : code[12]? = some (.aload 0) := rfl
 theorem code_13 : code[13]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right") := rfl
 
@@ -242,7 +242,7 @@ def step_b2 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b4 leftSubtreeRoot rightSubtreeRoot) h
 
 def step_b4 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b6 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
   AStep.call 198 [(Value.ref leftSubtreeRoot), (Value.ref rightSubtreeRoot)] h RetTy.int (fun r1' => (St.b9 leftSubtreeRoot rightSubtreeRoot r1'))
@@ -254,7 +254,7 @@ def step_b9 (leftSubtreeRoot rightSubtreeRoot : Ref) (s0 : I32) (h : Heap) : ASt
     AStep.jump (St.b10 leftSubtreeRoot rightSubtreeRoot) h
 
 def step_b10 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b12 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right")

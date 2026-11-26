@@ -9,11 +9,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .ifnonnull 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .unsupported "invokestatic com/thealgorithms/strings/CountWords.removeSpecialCharacters:(Ljava/lang/String;)Ljava/lang/String; (returns an object)",
   .invokestatic 714 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CountWords.secondaryWordCount:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 713
@@ -28,13 +28,13 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.isEmpty:()Z",
   .if_ .eq 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.trim:()Ljava/lang/String;",
   .ldc_str "\\s+",
   .unsupported "invokevirtual java/lang/String.split:(Ljava/lang/String;)[Ljava/lang/String;",
   .arraylength,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CountWords.wordCount:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 714

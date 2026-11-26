@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 0,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoardPath.bpIS:(II[I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 223
@@ -60,12 +60,12 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ne 5,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .if_icmp .le 10,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 2,
   .iconst 1#32,
@@ -84,7 +84,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 14,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoardPath.bpR:(II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 224
@@ -97,12 +97,12 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ne 5,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .if_icmp .le 10,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 2,
   .iload 0,
   .iaload,
@@ -110,7 +110,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 0,
   .iaload,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 3,
   .iconst 1#32,
@@ -134,7 +134,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iastore,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoardPath.bpRS:(II[I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 225

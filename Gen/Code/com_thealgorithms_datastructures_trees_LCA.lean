@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ne 30,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .if_icmp .eq 42,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .goto 30,
   .iload 0,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/LCA.getLCA:(II[I[I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 207

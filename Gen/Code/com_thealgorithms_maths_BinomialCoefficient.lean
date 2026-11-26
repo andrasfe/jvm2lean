@@ -19,14 +19,14 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_icmp .le 14,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .if_ .eq 19,
   .iload 1,
   .iload 0,
   .if_icmp .ne 21,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .isub,
@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .invokestatic 347 2 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/BinomialCoefficient.binomialCoefficient:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 347

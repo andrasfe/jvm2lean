@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 16,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.canMultiply:([[Ljava/math/BigDecimal;[[Ljava/math/BigDecimal;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 513
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 23,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.hasEqualSizes:([[Ljava/math/BigDecimal;[[Ljava/math/BigDecimal;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 514
@@ -83,11 +83,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 21,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 7,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.hasValidRows:([[D)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 515
@@ -120,11 +120,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .eq 25,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 4 1#32,
   .goto 12,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.isJaggedMatrix:([[D)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 516
@@ -146,7 +146,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 13,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.isValid:([[Ljava/math/BigDecimal;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 517

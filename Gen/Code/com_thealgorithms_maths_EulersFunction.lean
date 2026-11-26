@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .istore 1,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EulersFunction.getEuler:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 362

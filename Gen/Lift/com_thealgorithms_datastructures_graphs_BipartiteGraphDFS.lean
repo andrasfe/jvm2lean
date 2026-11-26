@@ -132,11 +132,11 @@ theorem code_21 : code[21]? = some (.iload 3) := rfl
 theorem code_22 : code[22]? = some (.invokestatic 166 4 .int) := rfl
 theorem code_23 : code[23]? = some (.if_ .ne 26) := rfl
 theorem code_24 : code[24]? = some (.iconst 0#32) := rfl
-theorem code_25 : code[25]? = some (.ireturn) := rfl
+theorem code_25 : code[25]? = some (.ireturn .bool) := rfl
 theorem code_26 : code[26]? = some (.iinc 3 1#32) := rfl
 theorem code_27 : code[27]? = some (.goto 10) := rfl
 theorem code_28 : code[28]? = some (.iconst 1#32) := rfl
-theorem code_29 : code[29]? = some (.ireturn) := rfl
+theorem code_29 : code[29]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -200,13 +200,13 @@ def step_b23 (v : I32) (adj color : Ref) (i s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b24 v adj color i) h
 
 def step_b24 (v : I32) (adj color : Ref) (i : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b26 (v : I32) (adj color : Ref) (i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b10 v adj color (i + 1#32)) h
 
 def step_b28 (v : I32) (adj color : Ref) (l3 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

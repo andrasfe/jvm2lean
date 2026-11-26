@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 (-2#32),
   .goto 2,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.getDepth:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 817
@@ -1805,14 +1805,14 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .if_icmp .ne 122,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 8,
   .iload 2,
   .isub,
   .iconst 16#32,
   .if_icmp .ge 129,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 3,
   .iconst 10#32,
   .ishr,
@@ -1844,13 +1844,13 @@ def code : Array JVM.Instr := #[
   .ishr,
   .if_icmp .le 161,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 6 1#32,
   .iload 6,
   .iconst 5120#32,
   .if_icmp .ne 167,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 6,
   .aload 4,
   .arraylength,
@@ -1903,7 +1903,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 821 8 .ref,
   .pop,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.tryMergeRuns:(Ljava/util/DualPivotQuicksort$Sorter;[III)Z", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 829

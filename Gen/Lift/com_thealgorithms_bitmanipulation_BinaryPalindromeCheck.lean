@@ -21,7 +21,7 @@ theorem code_5 : code[5]? = some (.if_icmp .ne 8) := rfl
 theorem code_6 : code[6]? = some (.iconst 1#32) := rfl
 theorem code_7 : code[7]? = some (.goto 9) := rfl
 theorem code_8 : code[8]? = some (.iconst 0#32) := rfl
-theorem code_9 : code[9]? = some (.ireturn) := rfl
+theorem code_9 : code[9]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -55,7 +55,7 @@ def step_b8 (x reversed : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b9 x reversed 0#32) h
 
 def step_b9 (x reversed s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -137,7 +137,7 @@ theorem code_16 : code[16]? = some (.ishr) := rfl
 theorem code_17 : code[17]? = some (.istore 0) := rfl
 theorem code_18 : code[18]? = some (.goto 2) := rfl
 theorem code_19 : code[19]? = some (.iload 1) := rfl
-theorem code_20 : code[20]? = some (.ireturn) := rfl
+theorem code_20 : code[20]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

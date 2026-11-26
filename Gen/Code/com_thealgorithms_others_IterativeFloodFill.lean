@@ -197,9 +197,9 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .if_icmp .eq 23,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/IterativeFloodFill.shouldSkipPixel:([[IIII)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 559

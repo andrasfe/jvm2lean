@@ -19,7 +19,7 @@ theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
 theorem code_4 : code[4]? = some (.isub) := rfl
 theorem code_5 : code[5]? = some (.if_icmp .ne 8) := rfl
 theorem code_6 : code[6]? = some (.iload 1) := rfl
-theorem code_7 : code[7]? = some (.ireturn) := rfl
+theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.iload 1) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl

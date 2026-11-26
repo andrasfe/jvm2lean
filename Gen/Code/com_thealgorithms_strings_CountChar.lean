@@ -9,13 +9,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .ifnonnull 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .ldc_str "\\s",
   .ldc_str "",
   .unsupported "invokevirtual java/lang/String.replaceAll:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
   .unsupported "invokevirtual java/lang/String.length:()I",
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CountChar.countCharacters:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 712

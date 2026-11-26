@@ -39,7 +39,7 @@ theorem code_30 : code[30]? = some (.aload 0) := rfl
 theorem code_31 : code[31]? = some (.iload 10) := rfl
 theorem code_32 : code[32]? = some (.unsupported "invokeinterface java/util/List.get:(I)Ljava/lang/Object;") := rfl
 theorem code_57 : code[57]? = some (.iload 9) := rfl
-theorem code_58 : code[58]? = some (.ireturn) := rfl
+theorem code_58 : code[58]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

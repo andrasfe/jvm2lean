@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .unsupported "dcmpg (floating point)",
   .if_ .ge 38,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .unsupported "dload (floating point)",
   .unsupported "dload (floating point)",
   .unsupported "dadd (floating point)",
@@ -58,11 +58,11 @@ def code : Array JVM.Instr := #[
   .unsupported "dcmpl (floating point)",
   .if_ .le 53,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 9,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/StochasticMatrix.isRowStochastic:([[D)Z", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 511

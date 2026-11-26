@@ -15,7 +15,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 9,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/Caesar.isCapitalLatinLetter:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 79
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 9,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/Caesar.isSmallLatinLetter:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 80
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iconst 26#32,
   .irem,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/Caesar.normalizeShift:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 81

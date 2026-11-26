@@ -59,7 +59,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 54,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 4,
   .iload 6,
   .unsupported "invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; (returns an object)",
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 70,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Dinic.bfsBuildLevelGraph:([[III[I)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 298
@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .if_icmp .ne 5,
   .iload 5,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .arraylength,
   .istore 6,
@@ -152,7 +152,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iastore,
   .iload 8,
-  .ireturn,
+  .ireturn .int,
   .iinc 7 1#32,
   .aload 2,
   .iload 3,
@@ -160,7 +160,7 @@ def code : Array JVM.Instr := #[
   .iastore,
   .goto 12,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Dinic.dfsBlocking:([[I[I[IIII)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 299
@@ -241,7 +241,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 73,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 3,
   .iload 3,
   .unsupported "multianewarray",
@@ -291,7 +291,7 @@ def code : Array JVM.Instr := #[
   .if_ .gt 106,
   .goto 97,
   .iload 6,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Dinic.maxFlow:([[III)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 300

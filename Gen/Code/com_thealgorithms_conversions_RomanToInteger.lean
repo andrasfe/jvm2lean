@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Map.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
   .unsupported "checkcast",
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/RomanToInteger.romanSymbolToInt:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 162
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 (-1#32),
   .goto 19,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/RomanToInteger.romanToInt:(Ljava/lang/String;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 163

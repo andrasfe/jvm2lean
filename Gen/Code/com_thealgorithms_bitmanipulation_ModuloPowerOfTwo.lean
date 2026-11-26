@@ -20,7 +20,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/ModuloPowerOfTwo.moduloPowerOfTwo:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 62

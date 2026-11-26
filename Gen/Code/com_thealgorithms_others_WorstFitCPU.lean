@@ -35,9 +35,9 @@ def code : Array JVM.Instr := #[
   .iaload,
   .if_icmp .le 30,
   .iconst (-255#32),
-  .ireturn,
+  .ireturn .int,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/WorstFitCPU.findWorstFit:([II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 578

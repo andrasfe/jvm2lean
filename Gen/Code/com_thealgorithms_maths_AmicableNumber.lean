@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 22,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AmicableNumber.isAmicableNumber:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 339
@@ -95,7 +95,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iinc 1 (-1#32),
   .iload 1,
@@ -106,11 +106,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 340 2 .int,
   .iload 1,
   .iadd,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .invokestatic 340 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AmicableNumber.sumOfDividers:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 340

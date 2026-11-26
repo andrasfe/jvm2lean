@@ -57,7 +57,7 @@ namespace lambda_S_toIntArray_S_0
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 10#32) := rfl
 theorem code_2 : code[2]? = some (.invokestatic 747 2 .int) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -179,7 +179,7 @@ theorem code_39 : code[39]? = some (.if_ .ne 42) := rfl
 theorem code_40 : code[40]? = some (.iconst 1#32) := rfl
 theorem code_41 : code[41]? = some (.goto 43) := rfl
 theorem code_42 : code[42]? = some (.iconst 0#32) := rfl
-theorem code_43 : code[43]? = some (.ireturn) := rfl
+theorem code_43 : code[43]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -244,7 +244,7 @@ def step_b42 (digits numbers : Ref) (checksum l3 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b43 digits numbers checksum l3 0#32) h
 
 def step_b43 (digits numbers : Ref) (checksum l3 s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

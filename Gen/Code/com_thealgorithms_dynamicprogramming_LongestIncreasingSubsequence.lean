@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .if_icmp .ge 11,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 2,
   .aload 0,
   .iload 1,
@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .iadd,
-  .ireturn,
+  .ireturn .int,
   .iload 3,
   .iload 4,
   .iconst 1#32,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .istore 4,
   .goto 20,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequence.binarySearchBetween:([III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 252
@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .newarray .int,
   .astore 2,
@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 20,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequence.findLISLen:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 253
@@ -118,7 +118,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .newarray .int,
   .astore 2,
@@ -183,7 +183,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 20,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequence.lis:([I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 254
@@ -215,7 +215,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .goto 0,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequence.upperBound:([IIII)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 255

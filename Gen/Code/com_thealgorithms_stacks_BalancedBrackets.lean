@@ -51,14 +51,14 @@ def code : Array JVM.Instr := #[
   .invokestatic 679 2 .int,
   .if_ .ne 48,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 4 1#32,
   .goto 19,
   .aload 1,
   .unsupported "invokevirtual java/util/Stack.isEmpty:()Z",
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/BalancedBrackets.isBalanced:(Ljava/lang/String;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 678
@@ -147,11 +147,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ne 81,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 5 1#32,
   .goto 62,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/BalancedBrackets.isPaired:(CC)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 679

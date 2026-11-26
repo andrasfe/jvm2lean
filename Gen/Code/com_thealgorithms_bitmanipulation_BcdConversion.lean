@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/BcdConversion.bcdToDecimal:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 30
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 15,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/BcdConversion.decimalToBcd:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 31

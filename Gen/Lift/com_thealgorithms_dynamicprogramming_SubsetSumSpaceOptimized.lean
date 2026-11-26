@@ -15,7 +15,7 @@ namespace isSubsetSum
 theorem code_0 : code[0]? = some (.iload 1) := rfl
 theorem code_1 : code[1]? = some (.if_ .ge 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.iadd) := rfl
@@ -67,7 +67,7 @@ theorem code_51 : code[51]? = some (.goto 20) := rfl
 theorem code_52 : code[52]? = some (.aload 2) := rfl
 theorem code_53 : code[53]? = some (.iload 1) := rfl
 theorem code_54 : code[54]? = some (.baload) := rfl
-theorem code_55 : code[55]? = some (.ireturn) := rfl
+theorem code_55 : code[55]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -108,7 +108,7 @@ def step_b0 (nums : Ref) (targetSum : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b2 nums targetSum) h
 
 def step_b2 (nums : Ref) (targetSum : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b4 (nums : Ref) (targetSum : I32) (h : Heap) : AStep St :=
   bif BitVec.slt (targetSum + 1#32) 0#32 then
@@ -200,7 +200,7 @@ def step_b52 (nums : Ref) (targetSum : I32) (dp l3 : Ref) (l4 l5 : I32) (l6 l7 :
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds targetSum (Array.size d1') then
-        AStep.halt (Outcome.returned (some (Value.int (Array.getD d1' (BitVec.toNat targetSum) 0#32))) h)
+        AStep.halt (Outcome.returned (some (Value.int ((Array.getD d1' (BitVec.toNat targetSum) 0#32) &&& 1#32))) h)
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 

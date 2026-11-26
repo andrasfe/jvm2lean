@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .eq 9,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .unsupported "new java/util/HashMap",
   .dup,
   .unsupported "invokespecial java/util/HashMap.<init>:()V",
@@ -74,7 +74,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/util/Stack.isEmpty:()Z",
   .if_ .eq 69,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 2,
   .unsupported "invokevirtual java/util/Stack.pop:()Ljava/lang/Object;",
   .unsupported "checkcast",
@@ -89,12 +89,12 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .if_icmp .eq 84,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 5 1#32,
   .goto 46,
   .aload 2,
   .unsupported "invokevirtual java/util/Stack.isEmpty:()Z",
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/ValidParentheses.isValid:(Ljava/lang/String;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 692

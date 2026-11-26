@@ -15,7 +15,7 @@ namespace lambda_S_solve_S_0
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 2#32) := rfl
 theorem code_2 : code[2]? = some (.iaload) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

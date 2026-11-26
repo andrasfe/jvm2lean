@@ -22,7 +22,7 @@ theorem code_6 : code[6]? = some (.iinc 2 1#32) := rfl
 theorem code_7 : code[7]? = some (.aload 1) := rfl
 theorem code_8 : code[8]? = some (.unsupported "getfield com/thealgorithms/sorts/Node.next") := rfl
 theorem code_11 : code[11]? = some (.iload 2) := rfl
-theorem code_12 : code[12]? = some (.ireturn) := rfl
+theorem code_12 : code[12]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

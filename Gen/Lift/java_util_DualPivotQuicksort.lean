@@ -442,7 +442,7 @@ theorem code_13 : code[13]? = some (.if_ .le 16) := rfl
 theorem code_14 : code[14]? = some (.iinc 2 (-2#32)) := rfl
 theorem code_15 : code[15]? = some (.goto 2) := rfl
 theorem code_16 : code[16]? = some (.iload 2) := rfl
-theorem code_17 : code[17]? = some (.ireturn) := rfl
+theorem code_17 : code[17]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -6654,14 +6654,14 @@ theorem code_117 : code[117]? = some (.iload 8) := rfl
 theorem code_118 : code[118]? = some (.iload 5) := rfl
 theorem code_119 : code[119]? = some (.if_icmp .ne 122) := rfl
 theorem code_120 : code[120]? = some (.iconst 1#32) := rfl
-theorem code_121 : code[121]? = some (.ireturn) := rfl
+theorem code_121 : code[121]? = some (.ireturn .bool) := rfl
 theorem code_122 : code[122]? = some (.iload 8) := rfl
 theorem code_123 : code[123]? = some (.iload 2) := rfl
 theorem code_124 : code[124]? = some (.isub) := rfl
 theorem code_125 : code[125]? = some (.iconst 16#32) := rfl
 theorem code_126 : code[126]? = some (.if_icmp .ge 129) := rfl
 theorem code_127 : code[127]? = some (.iconst 0#32) := rfl
-theorem code_128 : code[128]? = some (.ireturn) := rfl
+theorem code_128 : code[128]? = some (.ireturn .bool) := rfl
 theorem code_129 : code[129]? = some (.iload 3) := rfl
 theorem code_130 : code[130]? = some (.iconst 10#32) := rfl
 theorem code_131 : code[131]? = some (.ishr) := rfl
@@ -6693,13 +6693,13 @@ theorem code_156 : code[156]? = some (.iconst 7#32) := rfl
 theorem code_157 : code[157]? = some (.ishr) := rfl
 theorem code_158 : code[158]? = some (.if_icmp .le 161) := rfl
 theorem code_159 : code[159]? = some (.iconst 0#32) := rfl
-theorem code_160 : code[160]? = some (.ireturn) := rfl
+theorem code_160 : code[160]? = some (.ireturn .bool) := rfl
 theorem code_161 : code[161]? = some (.iinc 6 1#32) := rfl
 theorem code_162 : code[162]? = some (.iload 6) := rfl
 theorem code_163 : code[163]? = some (.iconst 5120#32) := rfl
 theorem code_164 : code[164]? = some (.if_icmp .ne 167) := rfl
 theorem code_165 : code[165]? = some (.iconst 0#32) := rfl
-theorem code_166 : code[166]? = some (.ireturn) := rfl
+theorem code_166 : code[166]? = some (.ireturn .bool) := rfl
 theorem code_167 : code[167]? = some (.iload 6) := rfl
 theorem code_168 : code[168]? = some (.aload 4) := rfl
 theorem code_169 : code[169]? = some (.arraylength) := rfl
@@ -6745,7 +6745,7 @@ theorem code_215 : code[215]? = some (.iload 6) := rfl
 theorem code_216 : code[216]? = some (.invokestatic 821 8 .ref) := rfl
 theorem code_217 : code[217]? = some (.pop) := rfl
 theorem code_218 : code[218]? = some (.iconst 1#32) := rfl
-theorem code_219 : code[219]? = some (.ireturn) := rfl
+theorem code_219 : code[219]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -7069,7 +7069,7 @@ def step_b117 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k :
     AStep.jump (St.b120 sorter a low size run high count last k l9 l10 l11) h
 
 def step_b120 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b122 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
   bif BitVec.sle 16#32 (k - low) then
@@ -7078,7 +7078,7 @@ def step_b122 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k :
     AStep.jump (St.b127 sorter a low size run high count last k l9 l10 l11) h
 
 def step_b127 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b129 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
   bif BitVec.slt (((BitVec.sshiftRight size (BitVec.toNat (10#32 &&& 31#32))) ||| 127#32) &&& 1023#32) 0#32 then
@@ -7120,7 +7120,7 @@ def step_b152 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k :
     AStep.jump (St.b159 sorter a low size run high count last k l9 l10 l11) h
 
 def step_b159 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b161 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
   bif !decide ((count + 1#32) = 5120#32) then
@@ -7129,7 +7129,7 @@ def step_b161 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k :
     AStep.jump (St.b165 sorter a low size run high (count + 1#32) last k l9 l10 l11) h
 
 def step_b165 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b167 (sorter a : Ref) (low size : I32) (run : Ref) (high count last k : I32) (l9 l10 l11 : Value) (h : Heap) : AStep St :=
   Heap.withArrLen h run
@@ -7197,7 +7197,7 @@ def step_b217 (sorter a : Ref) (low size : I32) (run : Ref) (high count last : I
   AStep.jump (St.b218 sorter a low size run high count last (Value.ref b) (Value.int offset) l10 l11) h
 
 def step_b218 (sorter a : Ref) (low size : I32) (run : Ref) (high count last : I32) (l8 l9 l10 l11 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

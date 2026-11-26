@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .idiv,
   .iload 2,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/NextHigherSameBitCount.nextHigherSameBitCount:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 63

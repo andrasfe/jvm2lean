@@ -15,7 +15,7 @@ namespace isKrishnamurthy
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.if_ .gt 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.istore 1) := rfl
 theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
@@ -34,7 +34,7 @@ theorem code_27 : code[27]? = some (.if_icmp .ne 30) := rfl
 theorem code_28 : code[28]? = some (.iconst 1#32) := rfl
 theorem code_29 : code[29]? = some (.goto 31) := rfl
 theorem code_30 : code[30]? = some (.iconst 0#32) := rfl
-theorem code_31 : code[31]? = some (.ireturn) := rfl
+theorem code_31 : code[31]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -67,7 +67,7 @@ def step_b0 (n_ : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b2 n_) h
 
 def step_b2 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b4 (n_ : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b8 n_ n_ 0#32) h
@@ -97,7 +97,7 @@ def step_b30 (n_ original sum : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b31 n_ original sum 0#32) h
 
 def step_b31 (n_ original sum s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

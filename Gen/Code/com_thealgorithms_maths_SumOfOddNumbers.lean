@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 0,
   .imul,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfOddNumbers.sumOfFirstNOddNumbers:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 487

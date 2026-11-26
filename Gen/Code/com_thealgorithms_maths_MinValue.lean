@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .goto 6,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/MinValue.min:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 429

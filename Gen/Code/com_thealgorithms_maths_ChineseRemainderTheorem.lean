@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 11,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .if_icmp .le 37,
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .istore 4,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ChineseRemainderTheorem.modInverse:(II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 350

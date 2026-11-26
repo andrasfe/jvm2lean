@@ -28,7 +28,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_icmp .eq 23,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 1,
   .iload 0,
   .invokestatic 485 1 .int,
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 30,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DudeneyNumber.isDudeney:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 358

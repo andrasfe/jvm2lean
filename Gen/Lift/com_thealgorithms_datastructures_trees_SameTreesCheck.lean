@@ -17,13 +17,13 @@ theorem code_1 : code[1]? = some (.ifnonnull 6) := rfl
 theorem code_2 : code[2]? = some (.aload 1) := rfl
 theorem code_3 : code[3]? = some (.ifnonnull 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
 theorem code_7 : code[7]? = some (.ifnull 10) := rfl
 theorem code_8 : code[8]? = some (.aload 1) := rfl
 theorem code_9 : code[9]? = some (.ifnonnull 12) := rfl
 theorem code_10 : code[10]? = some (.iconst 0#32) := rfl
-theorem code_11 : code[11]? = some (.ireturn) := rfl
+theorem code_11 : code[11]? = some (.ireturn .bool) := rfl
 theorem code_12 : code[12]? = some (.unsupported "new java/util/ArrayDeque") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -59,7 +59,7 @@ def step_b2 (p q : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b4 p q) h
 
 def step_b4 (p q : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b6 (p q : Ref) (h : Heap) : AStep St :=
   bif decide (p = Ref.null) then
@@ -74,7 +74,7 @@ def step_b8 (p q : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b10 p q) h
 
 def step_b10 (p q : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b12 (p q : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "new java/util/ArrayDeque")
@@ -160,13 +160,13 @@ theorem code_1 : code[1]? = some (.ifnonnull 6) := rfl
 theorem code_2 : code[2]? = some (.aload 1) := rfl
 theorem code_3 : code[3]? = some (.ifnonnull 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
 theorem code_7 : code[7]? = some (.ifnull 10) := rfl
 theorem code_8 : code[8]? = some (.aload 1) := rfl
 theorem code_9 : code[9]? = some (.ifnonnull 12) := rfl
 theorem code_10 : code[10]? = some (.iconst 0#32) := rfl
-theorem code_11 : code[11]? = some (.ireturn) := rfl
+theorem code_11 : code[11]? = some (.ireturn .bool) := rfl
 theorem code_12 : code[12]? = some (.aload 0) := rfl
 theorem code_13 : code[13]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data") := rfl
 
@@ -203,7 +203,7 @@ def step_b2 (p q : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b4 p q) h
 
 def step_b4 (p q : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b6 (p q : Ref) (h : Heap) : AStep St :=
   bif decide (p = Ref.null) then
@@ -218,7 +218,7 @@ def step_b8 (p q : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b10 p q) h
 
 def step_b10 (p q : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b12 (p q : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data")

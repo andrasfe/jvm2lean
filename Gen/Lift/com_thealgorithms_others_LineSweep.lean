@@ -60,7 +60,7 @@ theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.arraylength) := rfl
 theorem code_4 : code[4]? = some (.if_ .ne 7) := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .bool) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
 theorem code_8 : code[8]? = some (.invokestatic 562 1 .int) := rfl
 theorem code_9 : code[9]? = some (.istore 1) := rfl
@@ -116,7 +116,7 @@ theorem code_85 : code[85]? = some (.if_icmp .le 88) := rfl
 theorem code_86 : code[86]? = some (.iconst 1#32) := rfl
 theorem code_87 : code[87]? = some (.goto 89) := rfl
 theorem code_88 : code[88]? = some (.iconst 0#32) := rfl
-theorem code_89 : code[89]? = some (.ireturn) := rfl
+theorem code_89 : code[89]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -171,7 +171,7 @@ def step_b2 (ranges : Ref) (h : Heap) : AStep St :=
         AStep.jump (St.b5 ranges) h)
 
 def step_b5 (ranges : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b7 (ranges : Ref) (h : Heap) : AStep St :=
   AStep.call 562 [(Value.ref ranges)] h RetTy.int (fun r1' => (St.b9 ranges r1'))
@@ -234,7 +234,7 @@ def step_b88 (ranges : Ref) (maximumEndPoint : I32) (numberLine : Ref) (currentC
   AStep.jump (St.b89 ranges maximumEndPoint numberLine currentCount maxOverlaps l5 l6 l7 l8 0#32) h
 
 def step_b89 (ranges : Ref) (maximumEndPoint : I32) (numberLine : Ref) (currentCount maxOverlaps : I32) (l5 : Ref) (l6 l7 : I32) (l8 : Value) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -379,7 +379,7 @@ namespace lambda_S_findMaximumEndPoint_S_0
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 1#32) := rfl
 theorem code_2 : code[2]? = some (.iaload) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

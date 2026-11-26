@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 166 4 .int,
   .if_ .ne 56,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 2,
   .aload 5,
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
@@ -61,10 +61,10 @@ def code : Array JVM.Instr := #[
   .iaload,
   .if_icmp .ne 56,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .goto 15,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/BipartiteGraphDFS.bipartite:(ILjava/util/ArrayList;[II)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 166
@@ -98,11 +98,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 166 4 .int,
   .if_ .ne 26,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 10,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/BipartiteGraphDFS.isBipartite:(ILjava/util/ArrayList;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 167

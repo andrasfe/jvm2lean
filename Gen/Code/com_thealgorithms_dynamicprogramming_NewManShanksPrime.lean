@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 44,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/NewManShanksPrime.nthManShanksPrime:(II)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 267

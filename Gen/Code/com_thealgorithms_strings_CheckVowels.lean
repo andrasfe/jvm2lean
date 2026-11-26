@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.isEmpty:()Z",
   .if_ .eq 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.toLowerCase:()Ljava/lang/String;",
   .unsupported "invokevirtual java/lang/String.toCharArray:()[C",
@@ -35,11 +35,11 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Set.contains:(Ljava/lang/Object;)Z",
   .if_ .eq 30,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 16,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CheckVowels.hasVowels:(Ljava/lang/String;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 711

@@ -320,7 +320,7 @@ theorem code_14 : code[14]? = some (.iload 0) := rfl
 theorem code_15 : code[15]? = some (.unsupported "invokedynamic makeConcatWithConstants (string concatenation)") := rfl
 theorem code_18 : code[18]? = some (.iload 0) := rfl
 theorem code_19 : code[19]? = some (.invokestatic 771 1 .int) := rfl
-theorem code_20 : code[20]? = some (.ireturn) := rfl
+theorem code_20 : code[20]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -716,7 +716,7 @@ theorem code_43 : code[43]? = some (.aload 1) := rfl
 theorem code_44 : code[44]? = some (.iload 6) := rfl
 theorem code_45 : code[45]? = some (.unsupported "aaload") := rfl
 theorem code_58 : code[58]? = some (.iconst 1#32) := rfl
-theorem code_59 : code[59]? = some (.ireturn) := rfl
+theorem code_59 : code[59]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -813,7 +813,7 @@ def step_b43 (message signature publicKey : Ref) (k tau : I32) (indices : Ref) (
   AStep.halt (Outcome.unsupported "aaload")
 
 def step_b58 (message signature publicKey : Ref) (k tau : I32) (indices : Ref) (l6 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

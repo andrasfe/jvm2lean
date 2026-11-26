@@ -26,7 +26,7 @@ theorem code_10 : code[10]? = some (.aload 1) := rfl
 theorem code_11 : code[11]? = some (.iload 3) := rfl
 theorem code_12 : code[12]? = some (.unsupported "daload (floating point)") := rfl
 theorem code_21 : code[21]? = some (.iconst 1#32) := rfl
-theorem code_22 : code[22]? = some (.ireturn) := rfl
+theorem code_22 : code[22]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -59,7 +59,7 @@ def step_b10 (values l1 : Ref) (l2 l3 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "daload (floating point)")
 
 def step_b21 (values l1 : Ref) (l2 l3 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

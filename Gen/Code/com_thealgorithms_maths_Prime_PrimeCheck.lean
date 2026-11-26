@@ -43,11 +43,11 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .eq 38,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 6 1#32,
   .goto 8,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/PrimeCheck.fermatPrimeChecking:(II)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 462
@@ -60,7 +60,7 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .if_icmp .ne 5,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iconst 2#32,
   .if_icmp .lt 12,
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 14,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 3#32,
   .istore 1,
   .iload 0,
@@ -85,11 +85,11 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 30,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 2#32,
   .goto 21,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/PrimeCheck.isPrime:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 463

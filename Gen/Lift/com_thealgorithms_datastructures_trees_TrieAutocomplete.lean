@@ -20,7 +20,7 @@ theorem code_4 : code[4]? = some (.if_icmp .ge 14) := rfl
 theorem code_5 : code[5]? = some (.aload 0) := rfl
 theorem code_6 : code[6]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/TrieAutocomplete$TrieNode.children") := rfl
 theorem code_14 : code[14]? = some (.iconst 1#32) := rfl
-theorem code_15 : code[15]? = some (.ireturn) := rfl
+theorem code_15 : code[15]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -49,7 +49,7 @@ def step_b5 (root : Ref) (i : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "getfield com/thealgorithms/datastructures/trees/TrieAutocomplete$TrieNode.children")
 
 def step_b14 (root : Ref) (l1 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

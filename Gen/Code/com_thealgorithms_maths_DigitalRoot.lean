@@ -12,11 +12,11 @@ def code : Array JVM.Instr := #[
   .if_icmp .gt 7,
   .iload 0,
   .invokestatic 355 1 .int,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .invokestatic 355 1 .int,
   .invokestatic 354 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DigitalRoot.digitalRoot:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 354
@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iconst 9#32,
   .if_icmp .gt 5,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 10#32,
   .irem,
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .idiv,
   .invokestatic 355 1 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DigitalRoot.single:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 355

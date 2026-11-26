@@ -155,7 +155,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 12,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 3,
   .iload 3,
   .unsupported "multianewarray",
@@ -296,7 +296,7 @@ def code : Array JVM.Instr := #[
   .aload 6,
   .iload 2,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PushRelabel.maxFlow:([[III)I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 313

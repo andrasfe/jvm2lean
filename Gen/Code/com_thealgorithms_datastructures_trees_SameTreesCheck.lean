@@ -11,13 +11,13 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .ifnonnull 6,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .ifnull 10,
   .aload 1,
   .ifnonnull 12,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .unsupported "new java/util/ArrayDeque",
   .dup,
   .unsupported "invokespecial java/util/ArrayDeque.<init>:()V",
@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 214 2 .int,
   .if_ .ne 48,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 4,
   .ifnull 92,
   .aload 4,
@@ -63,7 +63,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 214 2 .int,
   .if_ .ne 58,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 4,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .ifnull 71,
@@ -84,7 +84,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 214 2 .int,
   .if_ .ne 79,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 4,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .ifnull 92,
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .pop,
   .goto 28,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/SameTreesCheck.check:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 213
@@ -114,13 +114,13 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .ifnonnull 6,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .ifnull 10,
   .aload 1,
   .ifnonnull 12,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data",
   .aload 1,
@@ -129,7 +129,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 20,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/SameTreesCheck.equalNodes:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 214

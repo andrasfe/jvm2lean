@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .isub,
   .invokestatic 781 1 .int,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .irem,
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .goto 17,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GCD.gcd:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 391
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GCD.gcd:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 392

@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 11,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .invokestatic 48 1 .int,
   .istore 1,
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 4,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/CountSetBits.countSetBits:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 46
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 11,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/CountSetBits.countSetBitsNaive:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 47
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/CountSetBits.largestPowerOf2InNumber:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 48

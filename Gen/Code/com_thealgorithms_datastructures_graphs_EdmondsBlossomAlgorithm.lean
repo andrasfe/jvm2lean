@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .baload,
   .if_ .eq 37,
   .iload 6,
-  .ireturn,
+  .ireturn .int,
   .aload 1,
   .iload 6,
   .iaload,

@@ -17,7 +17,7 @@ theorem code_1 : code[1]? = some (.ifnull 5) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.unsupported "invokevirtual java/lang/String.isEmpty:()Z") := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -41,7 +41,7 @@ def step_b2 (str : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokevirtual java/lang/String.isEmpty:()Z")
 
 def step_b5 (str : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -92,7 +92,7 @@ theorem code_1 : code[1]? = some (.ifnull 5) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.unsupported "invokevirtual java/lang/String.isEmpty:()Z") := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -116,7 +116,7 @@ def step_b2 (str : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokevirtual java/lang/String.isEmpty:()Z")
 
 def step_b5 (str : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

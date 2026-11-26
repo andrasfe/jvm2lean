@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/SingleElement.findSingleElement:([I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 75

@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToBinary.convertUsingBitwiseAlgorithm:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 143
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToBinary.convertUsingConventionalAlgorithm:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 144

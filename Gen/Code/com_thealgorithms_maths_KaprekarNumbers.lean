@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ne 20,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .lload 0,
   .unsupported "invokestatic java/lang/Long.toString:(J)Ljava/lang/String; (returns an object)",
   .astore 2,
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .aload 5,
   .unsupported "invokevirtual java/lang/String.equals:(Ljava/lang/Object;)Z",
-  .ireturn,
+  .ireturn .bool,
   .aload 5,
   .unsupported "invokevirtual java/lang/String.length:()I",
   .aload 2,
@@ -83,13 +83,13 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/math/BigInteger.equals:(Ljava/lang/Object;)Z",
   .if_ .eq 78,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 9,
   .aload 10,
   .unsupported "invokevirtual java/math/BigInteger.add:(Ljava/math/BigInteger;)Ljava/math/BigInteger;",
   .aload 3,
   .unsupported "invokevirtual java/math/BigInteger.equals:(Ljava/lang/Object;)Z",
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/KaprekarNumbers.isKaprekarNumber:(J)Z", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 409

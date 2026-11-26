@@ -91,7 +91,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 117 4 .int,
   .if_ .ne 35,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 1,
   .unsupported "getfield com/thealgorithms/ciphers/MerkleSignatureScheme$MerkleSignature.wotsPublicKey",
   .invokestatic 103 1 .ref,
@@ -151,7 +151,7 @@ def code : Array JVM.Instr := #[
   .aload 4,
   .aload 2,
   .invokestatic 789 2 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/MerkleSignatureScheme.verify:([BLcom/thealgorithms/ciphers/MerkleSignatureScheme$MerkleSignature;[BI)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 104

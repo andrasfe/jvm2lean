@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ge 6,
   .iconst (-1#32),
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 3,
   .iconst 0#32,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 25,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/MinSumKSizeSubarray.minSumKSizeSubarray:([II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 611

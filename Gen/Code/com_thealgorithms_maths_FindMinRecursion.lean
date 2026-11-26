@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .invokestatic 388 3 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMinRecursion.min:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 387
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iaload,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .iload 2,
   .iadd,
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .iload 5,
   .invokestatic 786 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMinRecursion.min:([III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 388

@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 4,
   .imul,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iload 6,
   .invokestatic 784 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/WineProblem.wpRecursion:([III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 280
@@ -174,7 +174,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/WineProblem.wpbu:([I)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 281
@@ -204,7 +204,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 5,
   .imul,
-  .ireturn,
+  .ireturn .int,
   .aload 3,
   .iload 1,
   .unsupported "aaload",
@@ -216,7 +216,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 2,
   .iaload,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -256,7 +256,7 @@ def code : Array JVM.Instr := #[
   .iload 8,
   .iastore,
   .iload 8,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/WineProblem.wptd:([III[[I)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 282

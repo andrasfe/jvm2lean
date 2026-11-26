@@ -23,12 +23,12 @@ theorem code_9 : code[9]? = some (.iload 0) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
 theorem code_11 : code[11]? = some (.if_icmp .ne 14) := rfl
 theorem code_12 : code[12]? = some (.iconst 2#32) := rfl
-theorem code_13 : code[13]? = some (.ireturn) := rfl
+theorem code_13 : code[13]? = some (.ireturn .int) := rfl
 theorem code_14 : code[14]? = some (.iload 0) := rfl
 theorem code_15 : code[15]? = some (.iconst 2#32) := rfl
 theorem code_16 : code[16]? = some (.if_icmp .ne 19) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
-theorem code_18 : code[18]? = some (.ireturn) := rfl
+theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 theorem code_19 : code[19]? = some (.iload 0) := rfl
 theorem code_20 : code[20]? = some (.iconst 1#32) := rfl
 theorem code_21 : code[21]? = some (.isub) := rfl
@@ -38,7 +38,7 @@ theorem code_24 : code[24]? = some (.iconst 2#32) := rfl
 theorem code_25 : code[25]? = some (.isub) := rfl
 theorem code_26 : code[26]? = some (.invokestatic 421 1 .int) := rfl
 theorem code_27 : code[27]? = some (.iadd) := rfl
-theorem code_28 : code[28]? = some (.ireturn) := rfl
+theorem code_28 : code[28]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -203,12 +203,12 @@ theorem code_9 : code[9]? = some (.iload 0) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
 theorem code_11 : code[11]? = some (.if_icmp .ne 14) := rfl
 theorem code_12 : code[12]? = some (.iconst 2#32) := rfl
-theorem code_13 : code[13]? = some (.ireturn) := rfl
+theorem code_13 : code[13]? = some (.ireturn .int) := rfl
 theorem code_14 : code[14]? = some (.iload 0) := rfl
 theorem code_15 : code[15]? = some (.iconst 2#32) := rfl
 theorem code_16 : code[16]? = some (.if_icmp .ne 19) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
-theorem code_18 : code[18]? = some (.ireturn) := rfl
+theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 theorem code_19 : code[19]? = some (.iconst 2#32) := rfl
 theorem code_20 : code[20]? = some (.istore 1) := rfl
 theorem code_21 : code[21]? = some (.iconst 1#32) := rfl
@@ -229,7 +229,7 @@ theorem code_35 : code[35]? = some (.istore 2) := rfl
 theorem code_36 : code[36]? = some (.iinc 3 1#32) := rfl
 theorem code_37 : code[37]? = some (.goto 25) := rfl
 theorem code_38 : code[38]? = some (.iload 2) := rfl
-theorem code_39 : code[39]? = some (.ireturn) := rfl
+theorem code_39 : code[39]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

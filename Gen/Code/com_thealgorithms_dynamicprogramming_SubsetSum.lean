@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .iload 1,
   .baload,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SubsetSum.subsetSum:([II)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 275

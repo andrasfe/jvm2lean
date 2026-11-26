@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .goto 14,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LeastCommonMultiple.lcm:(II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 412

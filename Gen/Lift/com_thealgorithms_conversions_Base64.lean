@@ -385,7 +385,7 @@ theorem code_5 : code[5]? = some (.if_icmp .gt 10) := rfl
 theorem code_6 : code[6]? = some (.iload 0) := rfl
 theorem code_7 : code[7]? = some (.iconst 65#32) := rfl
 theorem code_8 : code[8]? = some (.isub) := rfl
-theorem code_9 : code[9]? = some (.ireturn) := rfl
+theorem code_9 : code[9]? = some (.ireturn .int) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
 theorem code_11 : code[11]? = some (.iconst 97#32) := rfl
 theorem code_12 : code[12]? = some (.if_icmp .lt 22) := rfl
@@ -397,7 +397,7 @@ theorem code_17 : code[17]? = some (.iconst 97#32) := rfl
 theorem code_18 : code[18]? = some (.isub) := rfl
 theorem code_19 : code[19]? = some (.iconst 26#32) := rfl
 theorem code_20 : code[20]? = some (.iadd) := rfl
-theorem code_21 : code[21]? = some (.ireturn) := rfl
+theorem code_21 : code[21]? = some (.ireturn .int) := rfl
 theorem code_22 : code[22]? = some (.iload 0) := rfl
 theorem code_23 : code[23]? = some (.iconst 48#32) := rfl
 theorem code_24 : code[24]? = some (.if_icmp .lt 34) := rfl
@@ -409,17 +409,17 @@ theorem code_29 : code[29]? = some (.iconst 48#32) := rfl
 theorem code_30 : code[30]? = some (.isub) := rfl
 theorem code_31 : code[31]? = some (.iconst 52#32) := rfl
 theorem code_32 : code[32]? = some (.iadd) := rfl
-theorem code_33 : code[33]? = some (.ireturn) := rfl
+theorem code_33 : code[33]? = some (.ireturn .int) := rfl
 theorem code_34 : code[34]? = some (.iload 0) := rfl
 theorem code_35 : code[35]? = some (.iconst 43#32) := rfl
 theorem code_36 : code[36]? = some (.if_icmp .ne 39) := rfl
 theorem code_37 : code[37]? = some (.iconst 62#32) := rfl
-theorem code_38 : code[38]? = some (.ireturn) := rfl
+theorem code_38 : code[38]? = some (.ireturn .int) := rfl
 theorem code_39 : code[39]? = some (.iload 0) := rfl
 theorem code_40 : code[40]? = some (.iconst 47#32) := rfl
 theorem code_41 : code[41]? = some (.if_icmp .ne 44) := rfl
 theorem code_42 : code[42]? = some (.iconst 63#32) := rfl
-theorem code_43 : code[43]? = some (.ireturn) := rfl
+theorem code_43 : code[43]? = some (.ireturn .int) := rfl
 theorem code_44 : code[44]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
 theorem code_45 : code[45]? = some (.dup) := rfl
 theorem code_46 : code[46]? = some (.iload 0) := rfl

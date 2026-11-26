@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .unsupported "new java/util/ArrayList",
   .dup,
   .unsupported "invokespecial java/util/ArrayList.<init>:()V",
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .istore 3,
   .goto 31,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TravelingSalesman.bruteForce:([[I)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 317
@@ -107,7 +107,7 @@ def code : Array JVM.Instr := #[
   .iconst 2147483647#32,
   .if_icmp .ne 31,
   .iconst 2147483647#32,
-  .ireturn,
+  .ireturn .int,
   .iload 2,
   .iload 4,
   .iadd,
@@ -139,7 +139,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TravelingSalesman.calculateDistance:([[ILjava/util/List;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 318
@@ -152,7 +152,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .arraylength,
   .istore 1,
@@ -340,7 +340,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .goto 192,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TravelingSalesman.dynamicProgramming:([[I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 319

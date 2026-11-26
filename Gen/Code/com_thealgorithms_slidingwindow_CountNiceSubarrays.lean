@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .iinc 7 1#32,
   .goto 14,
   .iload 5,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/CountNiceSubarrays.countNiceSubarrays:([II)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 608

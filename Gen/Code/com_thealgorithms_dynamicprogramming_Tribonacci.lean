@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .if_icmp .eq 10,
@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .if_icmp .ne 12,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 1,
   .iconst 1#32,
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 20,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Tribonacci.compute:(I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 278

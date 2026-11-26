@@ -29,7 +29,7 @@ theorem code_15 : code[15]? = some (.lconst 1#64) := rfl
 theorem code_16 : code[16]? = some (.lcmp) := rfl
 theorem code_17 : code[17]? = some (.if_ .ne 20) := rfl
 theorem code_18 : code[18]? = some (.iconst 1#32) := rfl
-theorem code_19 : code[19]? = some (.ireturn) := rfl
+theorem code_19 : code[19]? = some (.ireturn .bool) := rfl
 theorem code_20 : code[20]? = some (.lload 0) := rfl
 theorem code_21 : code[21]? = some (.unsupported "invokestatic java/lang/Long.toString:(J)Ljava/lang/String; (returns an object)") := rfl
 
@@ -73,7 +73,7 @@ def step_b14 (num : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b18 num) h
 
 def step_b18 (num : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b20 (num : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic java/lang/Long.toString:(J)Ljava/lang/String; (returns an object)")

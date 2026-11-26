@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 16,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .ishl,
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iushr,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/BitRotate.rotateLeft:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 34
@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 16,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iload 1,
   .iushr,
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .ishl,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/BitRotate.rotateRight:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 35

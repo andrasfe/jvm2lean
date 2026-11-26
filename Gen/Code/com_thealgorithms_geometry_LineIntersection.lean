@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iload 7,
   .if_icmp .eq 28,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 4,
   .if_ .ne 37,
   .aload 0,
@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 292 3 .int,
   .if_ .eq 37,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 5,
   .if_ .ne 46,
   .aload 0,
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 292 3 .int,
   .if_ .eq 46,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 6,
   .if_ .ne 55,
   .aload 2,
@@ -60,7 +60,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 292 3 .int,
   .if_ .eq 55,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 7,
   .if_ .ne 64,
   .aload 2,
@@ -69,9 +69,9 @@ def code : Array JVM.Instr := #[
   .invokestatic 292 3 .int,
   .if_ .eq 64,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/LineIntersection.intersects:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 291
@@ -115,7 +115,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 35,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/LineIntersection.onSegment:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 292
@@ -159,7 +159,7 @@ def code : Array JVM.Instr := #[
   .lload 3,
   .lconst 0#64,
   .invokestatic 777 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/LineIntersection.orientation:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 293

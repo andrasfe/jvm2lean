@@ -53,11 +53,11 @@ def code : Array JVM.Instr := #[
   .iaload,
   .if_icmp .eq 48,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 34,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/CountFriendsPairing.countFriendsPairing:(I[I)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 234

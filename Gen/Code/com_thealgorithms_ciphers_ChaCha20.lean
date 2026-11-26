@@ -328,7 +328,7 @@ def code : Array JVM.Instr := #[
   .iconst 24#32,
   .ishl,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/ChaCha20.littleEndianInt:([BI)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 85

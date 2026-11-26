@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/NumbersDifferentSigns.differentSigns:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 66

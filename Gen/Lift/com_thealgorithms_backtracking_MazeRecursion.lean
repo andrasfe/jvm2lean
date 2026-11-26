@@ -25,7 +25,7 @@ theorem code_9 : code[9]? = some (.aload 0) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
 theorem code_11 : code[11]? = some (.unsupported "aaload") := rfl
 theorem code_16 : code[16]? = some (.iconst 0#32) := rfl
-theorem code_17 : code[17]? = some (.ireturn) := rfl
+theorem code_17 : code[17]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -74,7 +74,7 @@ def step_b16 (map : Ref) (row column : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b17 map row column 0#32) h
 
 def step_b17 (map : Ref) (row column s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -153,7 +153,7 @@ theorem code_5 : code[5]? = some (.aload 0) := rfl
 theorem code_6 : code[6]? = some (.iload 1) := rfl
 theorem code_7 : code[7]? = some (.unsupported "aaload") := rfl
 theorem code_11 : code[11]? = some (.iconst 0#32) := rfl
-theorem code_12 : code[12]? = some (.ireturn) := rfl
+theorem code_12 : code[12]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -182,7 +182,7 @@ def step_b5 (map : Ref) (row column goalRow goalColumn : I32) (directions : Ref)
   AStep.halt (Outcome.unsupported "aaload")
 
 def step_b11 (map : Ref) (row column goalRow goalColumn : I32) (directions : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

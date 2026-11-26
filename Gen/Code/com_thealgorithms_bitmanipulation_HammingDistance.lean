@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .iload 2,
   .invokestatic 767 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/HammingDistance.hammingDistance:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 53

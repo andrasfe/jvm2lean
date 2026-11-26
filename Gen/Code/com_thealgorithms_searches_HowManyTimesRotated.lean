@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .goto 7,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/HowManyTimesRotated.rotated:([I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 597

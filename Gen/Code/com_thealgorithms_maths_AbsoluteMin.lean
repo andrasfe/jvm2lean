@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .goto 17,
   .lload 1,
   .l2i,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbsoluteMin.getMinValue:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 329

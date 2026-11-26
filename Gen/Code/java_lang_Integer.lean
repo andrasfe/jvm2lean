@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 63#32,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.bitCount:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 767
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .goto 11,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.compare:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 768
@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 770 1 .int,
   .iushr,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.highestOneBit:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 769
@@ -98,7 +98,7 @@ def code : Array JVM.Instr := #[
   .iconst 32#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 31#32,
   .istore 1,
   .iload 0,
@@ -138,7 +138,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iushr,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.numberOfLeadingZeros:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 770
@@ -160,7 +160,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 32#32,
   .iand,
-  .ireturn,
+  .ireturn .int,
   .iconst 1#32,
   .istore 1,
   .iload 0,
@@ -200,7 +200,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iushr,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.numberOfTrailingZeros:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 771
@@ -212,7 +212,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iconst 10#32,
   .invokestatic 773 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.parseInt:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 772
@@ -366,7 +366,7 @@ def code : Array JVM.Instr := #[
   .ineg,
   .goto 145,
   .iload 8,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 1,
   .unsupported "invokestatic java/lang/NumberFormatException.forInputString:(Ljava/lang/String;I)Ljava/lang/NumberFormatException; (returns an object)",
@@ -398,7 +398,7 @@ def code : Array JVM.Instr := #[
   .iconst 24#32,
   .iushr,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.reverseBytes:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 774
@@ -415,7 +415,7 @@ def code : Array JVM.Instr := #[
   .ineg,
   .iushr,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Integer.rotateLeft:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 775

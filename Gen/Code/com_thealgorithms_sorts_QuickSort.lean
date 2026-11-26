@@ -73,7 +73,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 (-1#32),
   .goto 10,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/QuickSort.partition:([Ljava/lang/Comparable;II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 655
@@ -102,7 +102,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .invokestatic 655 3 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 656

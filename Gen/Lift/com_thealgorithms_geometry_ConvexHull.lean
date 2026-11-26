@@ -20,11 +20,11 @@ theorem code_4 : code[4]? = some (.istore 3) := rfl
 theorem code_5 : code[5]? = some (.iload 3) := rfl
 theorem code_6 : code[6]? = some (.if_ .le 9) := rfl
 theorem code_7 : code[7]? = some (.iconst 1#32) := rfl
-theorem code_8 : code[8]? = some (.ireturn) := rfl
+theorem code_8 : code[8]? = some (.ireturn .bool) := rfl
 theorem code_9 : code[9]? = some (.iload 3) := rfl
 theorem code_10 : code[10]? = some (.if_ .ge 13) := rfl
 theorem code_11 : code[11]? = some (.iconst 0#32) := rfl
-theorem code_12 : code[12]? = some (.ireturn) := rfl
+theorem code_12 : code[12]? = some (.ireturn .bool) := rfl
 theorem code_13 : code[13]? = some (.aload 2) := rfl
 theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.unsupported "invokevirtual com/thealgorithms/geometry/Point.compareTo:(Lcom/thealgorithms/geometry/Point;)I") := rfl
@@ -57,7 +57,7 @@ def step_b4 (i j k : Ref) (s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b7 i j k s0) h
 
 def step_b7 (i j k : Ref) (detK : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b9 (i j k : Ref) (detK : I32) (h : Heap) : AStep St :=
   bif BitVec.sle 0#32 detK then
@@ -66,7 +66,7 @@ def step_b9 (i j k : Ref) (detK : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b11 i j k detK) h
 
 def step_b11 (i j k : Ref) (detK : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b13 (i j k : Ref) (detK : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokevirtual com/thealgorithms/geometry/Point.compareTo:(Lcom/thealgorithms/geometry/Point;)I")
@@ -199,10 +199,10 @@ theorem code_14 : code[14]? = some (.lstore 6) := rfl
 theorem code_15 : code[15]? = some (.lload 4) := rfl
 theorem code_16 : code[16]? = some (.lload 6) := rfl
 theorem code_17 : code[17]? = some (.invokestatic 777 2 .int) := rfl
-theorem code_18 : code[18]? = some (.ireturn) := rfl
+theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 theorem code_19 : code[19]? = some (.iload 3) := rfl
 theorem code_20 : code[20]? = some (.ineg) := rfl
-theorem code_21 : code[21]? = some (.ireturn) := rfl
+theorem code_21 : code[21]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

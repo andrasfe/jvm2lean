@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 7,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BestFitCPU.findBestFit:([II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 541
@@ -74,7 +74,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BestFitCPU.findMaxElement:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 542

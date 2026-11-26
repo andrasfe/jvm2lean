@@ -217,13 +217,13 @@ theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.if_icmp .gt 9) := rfl
 theorem code_7 : code[7]? = some (.iconst 1#32) := rfl
-theorem code_8 : code[8]? = some (.ireturn) := rfl
+theorem code_8 : code[8]? = some (.ireturn .bool) := rfl
 theorem code_9 : code[9]? = some (.iload 0) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
 theorem code_11 : code[11]? = some (.irem) := rfl
 theorem code_12 : code[12]? = some (.if_ .ne 15) := rfl
 theorem code_13 : code[13]? = some (.iconst 0#32) := rfl
-theorem code_14 : code[14]? = some (.ireturn) := rfl
+theorem code_14 : code[14]? = some (.ireturn .bool) := rfl
 theorem code_15 : code[15]? = some (.iload 0) := rfl
 theorem code_16 : code[16]? = some (.iload 1) := rfl
 theorem code_17 : code[17]? = some (.unsupported "invokestatic com/thealgorithms/maths/LowestBasePalindrome.computeDigitsInBase:(II)Ljava/util/List; (returns an object)") := rfl
@@ -261,7 +261,7 @@ def step_b4 (number base : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b7 number base) h
 
 def step_b7 (number base : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b9 (number base : I32) (h : Heap) : AStep St :=
   bif decide (base = 0#32) then
@@ -273,7 +273,7 @@ def step_b9 (number base : I32) (h : Heap) : AStep St :=
       AStep.jump (St.b13 number base) h
 
 def step_b13 (number base : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b15 (number base : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic com/thealgorithms/maths/LowestBasePalindrome.computeDigitsInBase:(II)Ljava/util/List; (returns an object)")
@@ -365,7 +365,7 @@ theorem code_7 : code[7]? = some (.if_ .ne 10) := rfl
 theorem code_8 : code[8]? = some (.iinc 1 1#32) := rfl
 theorem code_9 : code[9]? = some (.goto 4) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
-theorem code_11 : code[11]? = some (.ireturn) := rfl
+theorem code_11 : code[11]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

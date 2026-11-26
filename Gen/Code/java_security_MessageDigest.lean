@@ -10,13 +10,13 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .if_acmp false 5,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .ifnull 9,
   .aload 1,
   .ifnonnull 11,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .arraylength,
   .istore 2,
@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 24,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 4,
   .iload 4,
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 63,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "java/security/MessageDigest.isEqual:([B[B)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 789

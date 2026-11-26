@@ -17,7 +17,7 @@ theorem code_1 : code[1]? = some (.lconst 0#64) := rfl
 theorem code_2 : code[2]? = some (.lcmp) := rfl
 theorem code_3 : code[3]? = some (.if_ .ge 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.lload 0) := rfl
 theorem code_7 : code[7]? = some (.lload 0) := rfl
 theorem code_8 : code[8]? = some (.lmul) := rfl
@@ -44,7 +44,7 @@ def step_b0 (n_ : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b4 n_) h
 
 def step_b4 (n_ : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b6 (n_ : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic java/lang/String.valueOf:(J)Ljava/lang/String; (returns an object)")
@@ -98,7 +98,7 @@ theorem code_1 : code[1]? = some (.lconst 0#64) := rfl
 theorem code_2 : code[2]? = some (.lcmp) := rfl
 theorem code_3 : code[3]? = some (.if_ .ge 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.lload 0) := rfl
 theorem code_7 : code[7]? = some (.lload 0) := rfl
 theorem code_8 : code[8]? = some (.lmul) := rfl
@@ -148,7 +148,7 @@ def step_b0 (n_ : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b4 n_) h
 
 def step_b4 (n_ : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b6 (n_ : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b14 n_ (n_ * n_) n_ 0#64) h

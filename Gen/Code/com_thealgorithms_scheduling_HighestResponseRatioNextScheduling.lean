@@ -74,7 +74,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 6,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.findHighestResponseRatio:([Lcom/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process;I)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 594
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .invokestatic 594 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.findNextProcess:([Lcom/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process;I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 595

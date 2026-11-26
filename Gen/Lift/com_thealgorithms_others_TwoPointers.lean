@@ -41,7 +41,7 @@ theorem code_25 : code[25]? = some (.iload 4) := rfl
 theorem code_26 : code[26]? = some (.iload 1) := rfl
 theorem code_27 : code[27]? = some (.if_icmp .ne 30) := rfl
 theorem code_28 : code[28]? = some (.iconst 1#32) := rfl
-theorem code_29 : code[29]? = some (.ireturn) := rfl
+theorem code_29 : code[29]? = some (.ireturn .bool) := rfl
 theorem code_30 : code[30]? = some (.iload 4) := rfl
 theorem code_31 : code[31]? = some (.iload 1) := rfl
 theorem code_32 : code[32]? = some (.if_icmp .ge 35) := rfl
@@ -50,7 +50,7 @@ theorem code_34 : code[34]? = some (.goto 36) := rfl
 theorem code_35 : code[35]? = some (.iinc 3 (-1#32)) := rfl
 theorem code_36 : code[36]? = some (.goto 14) := rfl
 theorem code_37 : code[37]? = some (.iconst 0#32) := rfl
-theorem code_38 : code[38]? = some (.ireturn) := rfl
+theorem code_38 : code[38]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -123,7 +123,7 @@ def step_b17 (arr : Ref) (key left right : I32) (l4 : Value) (h : Heap) : AStep 
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b28 (arr : Ref) (key left right sum : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b30 (arr : Ref) (key left right sum : I32) (h : Heap) : AStep St :=
   bif BitVec.sle key sum then
@@ -141,7 +141,7 @@ def step_b36 (arr : Ref) (key left right l4 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b14 arr key left right (Value.int l4)) h
 
 def step_b37 (arr : Ref) (key left right : I32) (l4 : Value) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

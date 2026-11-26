@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/LowestSetBit.clearLowestSetBit:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 60
@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .ineg,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/LowestSetBit.isolateLowestSetBit:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 61

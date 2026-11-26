@@ -129,7 +129,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 6,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/NeedlemanWunsch.align:(Ljava/lang/String;Ljava/lang/String;III)I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 266

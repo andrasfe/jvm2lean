@@ -25,7 +25,7 @@ theorem code_9 : code[9]? = some (.iconst 1#32) := rfl
 theorem code_10 : code[10]? = some (.if_icmp .gt 14) := rfl
 theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.arraylength) := rfl
-theorem code_13 : code[13]? = some (.ireturn) := rfl
+theorem code_13 : code[13]? = some (.ireturn .int) := rfl
 theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.arraylength) := rfl
 theorem code_16 : code[16]? = some (.unsupported "anewarray") := rfl

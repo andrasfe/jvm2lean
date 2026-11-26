@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iconst 0#32,
   .iaload,
@@ -46,7 +46,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 20,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/StockProfitCalculator.maxProfit:([I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 325

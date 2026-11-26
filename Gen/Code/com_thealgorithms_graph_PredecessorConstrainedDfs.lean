@@ -24,10 +24,10 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Set.contains:(Ljava/lang/Object;)Z",
   .if_ .ne 19,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .goto 7,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.allParentsVisited:(Ljava/lang/Object;Ljava/util/Set;Ljava/util/Map;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 307
@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Map.containsKey:(Ljava/lang/Object;)Z",
   .if_ .eq 6,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "invokeinterface java/util/Map.values:()Ljava/util/Collection;",
   .unsupported "invokeinterface java/util/Collection.iterator:()Ljava/util/Iterator;",
@@ -60,10 +60,10 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/List.contains:(Ljava/lang/Object;)Z",
   .if_ .eq 25,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .goto 10,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.appearsAnywhere:(Ljava/util/Map;Ljava/lang/Object;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 308

@@ -15,7 +15,7 @@ namespace nearestRightKey
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/NRKTree.data") := rfl
 

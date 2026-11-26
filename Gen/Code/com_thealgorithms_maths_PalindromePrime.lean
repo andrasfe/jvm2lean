@@ -10,18 +10,18 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .if_icmp .ge 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iconst 2#32,
   .if_icmp .ne 10,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iconst 2#32,
   .irem,
   .if_ .ne 16,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 3#32,
   .istore 1,
   .iload 1,
@@ -36,11 +36,11 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 31,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 2#32,
   .goto 18,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PalindromePrime.prime:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 440
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PalindromePrime.reverse:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 441

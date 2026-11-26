@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 406 2 .int,
   .iconst 1#32,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JosephusProblem.findTheWinner:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 405
@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .isub,
@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 0,
   .irem,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JosephusProblem.winner:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 406

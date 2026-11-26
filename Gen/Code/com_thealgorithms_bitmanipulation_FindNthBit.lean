@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .ishr,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/FindNthBit.findNthBit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 49

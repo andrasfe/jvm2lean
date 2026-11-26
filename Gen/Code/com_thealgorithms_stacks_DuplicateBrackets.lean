@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .iconst 40#32,
   .if_icmp .ne 35,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 1,
   .unsupported "invokevirtual java/util/Stack.isEmpty:()Z",
   .if_ .ne 48,
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 13,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/DuplicateBrackets.check:(Ljava/lang/String;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 681

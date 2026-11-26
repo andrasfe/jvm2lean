@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ge 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .lload 0,
   .lload 0,
   .lmul,
@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .lload 0,
   .unsupported "invokestatic java/lang/String.valueOf:(J)Ljava/lang/String; (returns an object)",
   .unsupported "invokevirtual java/lang/String.endsWith:(Ljava/lang/String;)Z",
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AutomorphicNumber.isAutomorphic2:(J)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 341
@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ge 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .lload 0,
   .lload 0,
   .lmul,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 42,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AutomorphicNumber.isAutomorphic:(J)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 342

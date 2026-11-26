@@ -140,7 +140,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_icmp .ne 18,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 3,
   .iinc 3 1#32,
@@ -191,7 +191,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iload 1,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/util/ComparableTimSort.countRunAndMakeAscending:([Ljava/lang/Object;II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 812
@@ -227,7 +227,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/util/ComparableTimSort.minRunLength:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 813

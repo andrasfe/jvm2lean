@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 3,
   .iand,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/ClearLeftmostSetBit.clearLeftmostSetBit:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 42

@@ -15,7 +15,7 @@ namespace isBalancedIterative
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.istore 1) := rfl
 theorem code_6 : code[6]? = some (.unsupported "new java/util/Stack") := rfl
@@ -39,7 +39,7 @@ def step_b0 (root : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b2 root) h
 
 def step_b2 (root : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b4 (root : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "new java/util/Stack")
@@ -91,7 +91,7 @@ namespace isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.newarray .bool) := rfl
 theorem code_6 : code[6]? = some (.astore 1) := rfl
@@ -107,7 +107,7 @@ theorem code_15 : code[15]? = some (.pop) := rfl
 theorem code_16 : code[16]? = some (.aload 1) := rfl
 theorem code_17 : code[17]? = some (.iconst 0#32) := rfl
 theorem code_18 : code[18]? = some (.baload) := rfl
-theorem code_19 : code[19]? = some (.ireturn) := rfl
+theorem code_19 : code[19]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -130,7 +130,7 @@ def step_b0 (root : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b2 root) h
 
 def step_b2 (root : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b4 (root : Ref) (h : Heap) : AStep St :=
   bif BitVec.slt 1#32 0#32 then
@@ -151,7 +151,7 @@ def step_b15 (root isBalanced : Ref) (s0 : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds 0#32 (Array.size d1') then
-        AStep.halt (Outcome.returned (some (Value.int (Array.getD d1' (BitVec.toNat 0#32) 0#32))) h)
+        AStep.halt (Outcome.returned (some (Value.int ((Array.getD d1' (BitVec.toNat 0#32) 0#32) &&& 1#32))) h)
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -214,7 +214,7 @@ theorem code_3 : code[3]? = some (.iconst 0#32) := rfl
 theorem code_4 : code[4]? = some (.baload) := rfl
 theorem code_5 : code[5]? = some (.if_ .ne 8) := rfl
 theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
-theorem code_7 : code[7]? = some (.ireturn) := rfl
+theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left") := rfl
 

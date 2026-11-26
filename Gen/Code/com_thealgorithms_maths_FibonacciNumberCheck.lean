@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 25,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciNumberCheck.isFibonacciNumber:(J)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 375
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 14,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciNumberCheck.isPerfectSquare:(J)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 376

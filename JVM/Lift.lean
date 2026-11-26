@@ -320,6 +320,12 @@ theorem Heap.withExn_alloc {β : Type} (h : Heap) (c : String) (m : Msg) (x y : 
     (h.alloc (.exn c m)).withExn (.addr h.size) x y k = k ⟨c, m⟩ := by
   simp only [Heap.withExn, Heap.get?_alloc_size]
 
+theorem storeNorm_int (v : I32) : storeNorm .int v = v := rfl
+theorem storeNorm_bool (v : I32) : storeNorm .bool v = v &&& 1#32 := rfl
+theorem storeNorm_byte (v : I32) : storeNorm .byte v = (v.setWidth 8).signExtend 32 := rfl
+theorem storeNorm_char (v : I32) : storeNorm .char v = (v.setWidth 16).setWidth 32 := rfl
+theorem storeNorm_short (v : I32) : storeNorm .short v = (v.setWidth 16).signExtend 32 := rfl
+
 /-- The per-method proof obligation: from the concrete frame of block state `s`, the
     bytecode runs `len s` instructions and then continues exactly as `step s` says. -/
 def BlockSim {σ : Type} (P : Program) (code : Array Instr) (conc : σ → Frame)

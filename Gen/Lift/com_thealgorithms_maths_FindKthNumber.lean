@@ -34,7 +34,7 @@ theorem code_18 : code[18]? = some (.arraylength) := rfl
 theorem code_19 : code[19]? = some (.iload 1) := rfl
 theorem code_20 : code[20]? = some (.isub) := rfl
 theorem code_21 : code[21]? = some (.invokestatic 381 4 .int) := rfl
-theorem code_22 : code[22]? = some (.ireturn) := rfl
+theorem code_22 : code[22]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -278,7 +278,7 @@ theorem code_28 : code[28]? = some (.iload 5) := rfl
 theorem code_29 : code[29]? = some (.iload 2) := rfl
 theorem code_30 : code[30]? = some (.invokestatic 382 3 .void) := rfl
 theorem code_31 : code[31]? = some (.iload 5) := rfl
-theorem code_32 : code[32]? = some (.ireturn) := rfl
+theorem code_32 : code[32]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -449,7 +449,7 @@ theorem code_2 : code[2]? = some (.if_icmp .ne 7) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iaload) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 theorem code_7 : code[7]? = some (.iload 1) := rfl
 theorem code_8 : code[8]? = some (.unsupported "getstatic com/thealgorithms/maths/FindKthNumber.RANDOM") := rfl
 

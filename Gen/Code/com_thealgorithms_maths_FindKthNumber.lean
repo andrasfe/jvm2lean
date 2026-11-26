@@ -28,7 +28,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .isub,
   .invokestatic 381 4 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.findKthMax:([II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 378
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/util/PriorityQueue.peek:()Ljava/lang/Object;",
   .unsupported "checkcast",
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.findKthMaxUsingHeap:([II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 379
@@ -127,7 +127,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .invokestatic 382 3 .void,
   .iload 5,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.partition:([IIII)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 380
@@ -142,7 +142,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iaload,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .unsupported "getstatic com/thealgorithms/maths/FindKthNumber.RANDOM",
   .iload 2,
@@ -165,7 +165,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iaload,
-  .ireturn,
+  .ireturn .int,
   .iload 3,
   .iload 4,
   .if_icmp .ge 41,
@@ -176,7 +176,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iload 3,
   .invokestatic 381 4 .int,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 4,
   .iconst 1#32,
@@ -184,7 +184,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .invokestatic 381 4 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.quickSelect:([IIII)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 381

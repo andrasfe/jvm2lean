@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ReverseNumber.reverseNumber:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 468

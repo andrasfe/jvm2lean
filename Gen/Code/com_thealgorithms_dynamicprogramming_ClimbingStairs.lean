@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 7,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iconst 1#32,
   .istore 1,
   .iconst 1#32,
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 13,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/ClimbingStairs.numberOfWays:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 231

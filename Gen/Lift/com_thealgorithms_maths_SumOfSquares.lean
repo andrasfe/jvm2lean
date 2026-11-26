@@ -15,7 +15,7 @@ namespace isPerfectSquare
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.if_ .ge 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "i2d (floating point)") := rfl
 
@@ -38,7 +38,7 @@ def step_b0 (n_ : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b2 n_) h
 
 def step_b2 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b4 (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "i2d (floating point)")
@@ -98,7 +98,7 @@ theorem code_7 : code[7]? = some (.iload 0) := rfl
 theorem code_8 : code[8]? = some (.invokestatic 488 1 .int) := rfl
 theorem code_9 : code[9]? = some (.if_ .eq 12) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
-theorem code_11 : code[11]? = some (.ireturn) := rfl
+theorem code_11 : code[11]? = some (.ireturn .int) := rfl
 theorem code_12 : code[12]? = some (.iconst 1#32) := rfl
 theorem code_13 : code[13]? = some (.istore 1) := rfl
 theorem code_14 : code[14]? = some (.iload 1) := rfl
@@ -116,7 +116,7 @@ theorem code_25 : code[25]? = some (.iload 2) := rfl
 theorem code_26 : code[26]? = some (.invokestatic 488 1 .int) := rfl
 theorem code_27 : code[27]? = some (.if_ .eq 30) := rfl
 theorem code_28 : code[28]? = some (.iconst 2#32) := rfl
-theorem code_29 : code[29]? = some (.ireturn) := rfl
+theorem code_29 : code[29]? = some (.ireturn .int) := rfl
 theorem code_30 : code[30]? = some (.iinc 1 1#32) := rfl
 theorem code_31 : code[31]? = some (.goto 14) := rfl
 theorem code_32 : code[32]? = some (.iload 0) := rfl
@@ -136,9 +136,9 @@ theorem code_45 : code[45]? = some (.irem) := rfl
 theorem code_46 : code[46]? = some (.iconst 7#32) := rfl
 theorem code_47 : code[47]? = some (.if_icmp .ne 50) := rfl
 theorem code_48 : code[48]? = some (.iconst 4#32) := rfl
-theorem code_49 : code[49]? = some (.ireturn) := rfl
+theorem code_49 : code[49]? = some (.ireturn .int) := rfl
 theorem code_50 : code[50]? = some (.iconst 3#32) := rfl
-theorem code_51 : code[51]? = some (.ireturn) := rfl
+theorem code_51 : code[51]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

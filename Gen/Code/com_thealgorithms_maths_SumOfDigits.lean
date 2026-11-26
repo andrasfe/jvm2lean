@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 48#32,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfDigits.lambda$sumOfDigitsFast$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 484
@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 7,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfDigits.sumOfDigits:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 485
@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .idiv,
   .invokestatic 486 1 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfDigits.sumOfDigitsRecursion:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 486

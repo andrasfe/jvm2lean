@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ne 17,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 1#32,
   .istore 9,
   .iload 9,
@@ -40,11 +40,11 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ne 35,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 9 1#32,
   .goto 19,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.checkComposite:(JJJI)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 456
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ge 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 2,
   .lload 0,
@@ -146,7 +146,7 @@ def code : Array JVM.Instr := #[
   .lcmp,
   .if_ .ne 94,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .lload 0,
   .iload 8,
   .i2l,
@@ -155,11 +155,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 456 4 .int,
   .if_ .eq 103,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 7 1#32,
   .goto 80,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.deterministicMillerRabin:(J)Z", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 457
@@ -183,7 +183,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 15,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 3,
   .lload 0,
@@ -228,11 +228,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 456 4 .int,
   .if_ .eq 61,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 7 1#32,
   .goto 40,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.millerRabin:(JI)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 458

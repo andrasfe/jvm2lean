@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .ineg,
   .goto 6,
   .iload 0,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.abs:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 781
@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.addExact:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 783
@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .goto 6,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.max:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 784
@@ -102,7 +102,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .goto 6,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.min:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 786

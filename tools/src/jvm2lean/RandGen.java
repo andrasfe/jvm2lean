@@ -1,0 +1,1135 @@
+package jvm2lean;
+
+import java.io.PrintWriter;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.Label;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.TypeKind;
+import java.lang.classfile.instruction.SwitchCase;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
+import java.util.TreeMap;
+
+import jvm2lean.Analysis.Status;
+import jvm2lean.Ir.Ins;
+import jvm2lean.Ir.MethodIr;
+
+/**
+ * Conformance tests for the Lean model: random, verifiable, terminating bytecode.
+ *
+ * <p>Programs are built directly as class files (not from Java source), so they exercise
+ * instruction sequences javac never emits: arbitrary operand-stack shuffles, all forms of
+ * the {@code dup} family, comparisons of references, switches on arbitrary keys, stores of
+ * out-of-range values into narrow arrays, and so on.  Each class is run on HotSpot and
+ * transcribed by the same {@link Transcriber} as a subject; the Lean model must then
+ * produce identical outcomes.
+ */
+public final class RandGen {
+
+    enum Ty {
+        I, J, S, N, AI, AJ, AB, AC, AS, AZ;
+
+        boolean ref() {
+            return this != I && this != J;
+        }
+
+        boolean arr() {
+            return ordinal() >= AI.ordinal();
+        }
+
+        boolean cat2() {
+            return this == J;
+        }
+
+        ClassDesc desc() {
+            switch (this) {
+                case I: return ConstantDescs.CD_int;
+                case J: return ConstantDescs.CD_long;
+                case AI: return ConstantDescs.CD_int.arrayType();
+                case AJ: return ConstantDescs.CD_long.arrayType();
+                case AB: return ConstantDescs.CD_byte.arrayType();
+                case AC: return ConstantDescs.CD_char.arrayType();
+                case AS: return ConstantDescs.CD_short.arrayType();
+                case AZ: return ConstantDescs.CD_boolean.arrayType();
+                default: throw new IllegalStateException();
+            }
+        }
+
+        TypeKind elem() {
+            switch (this) {
+                case AI: return TypeKind.INT;
+                case AJ: return TypeKind.LONG;
+                case AB: return TypeKind.BYTE;
+                case AC: return TypeKind.CHAR;
+                case AS: return TypeKind.SHORT;
+                default: return TypeKind.BOOLEAN;
+            }
+        }
+    }
+
+    static final Ty[] ARR = {Ty.AI, Ty.AJ, Ty.AB, Ty.AC, Ty.AS, Ty.AZ};
+
+    /**
+     * @param narrow for an int-like result, the declared return type: I, Z, B, C or S.  The body
+     *     returns an arbitrary int; the JVM narrows it to the declared type (JVMS 6.5 ireturn).
+     */
+    record Sig(String name, List<Ty> params, Ty ret, char narrow) {
+        MethodTypeDesc desc() {
+            List<ClassDesc> ps = new ArrayList<>();
+            for (Ty t : params) ps.add(t.desc());
+            ClassDesc r = ret == null ? ConstantDescs.CD_void : ret != Ty.I ? ret.desc()
+                : narrow == 'Z' ? ConstantDescs.CD_boolean : narrow == 'B' ? ConstantDescs.CD_byte
+                : narrow == 'C' ? ConstantDescs.CD_char : narrow == 'S' ? ConstantDescs.CD_short : ConstantDescs.CD_int;
+            return MethodTypeDesc.of(r, ps);
+        }
+    }
+
+    /** A JDK static method that the transcriber models completely (checked at start-up). */
+    record Lib(ClassDesc owner, String name, String desc) {
+        MethodTypeDesc mtd() {
+            return MethodTypeDesc.ofDescriptor(desc);
+        }
+    }
+
+    private static final String[][] LIB_CANDIDATES = {
+        {"java.lang.Math", "abs", "(I)I"}, {"java.lang.Math", "abs", "(J)J"}, {"java.lang.Math", "max", "(II)I"},
+        {"java.lang.Math", "min", "(II)I"}, {"java.lang.Math", "max", "(JJ)J"}, {"java.lang.Math", "min", "(JJ)J"},
+        {"java.lang.Math", "addExact", "(II)I"}, {"java.lang.Math", "subtractExact", "(II)I"},
+        {"java.lang.Math", "multiplyExact", "(II)I"}, {"java.lang.Math", "negateExact", "(I)I"},
+        {"java.lang.Math", "addExact", "(JJ)J"}, {"java.lang.Math", "subtractExact", "(JJ)J"},
+        {"java.lang.Math", "multiplyExact", "(JJ)J"}, {"java.lang.Math", "floorDiv", "(II)I"},
+        {"java.lang.Math", "floorMod", "(II)I"}, {"java.lang.Math", "floorDiv", "(JJ)J"},
+        {"java.lang.Math", "floorMod", "(JJ)J"}, {"java.lang.Math", "toIntExact", "(J)I"},
+        {"java.lang.Math", "absExact", "(I)I"}, {"java.lang.Math", "multiplyHigh", "(JJ)J"},
+        {"java.lang.Math", "incrementExact", "(I)I"}, {"java.lang.Math", "decrementExact", "(I)I"},
+        {"java.lang.Math", "ceilDiv", "(II)I"}, {"java.lang.Math", "ceilMod", "(II)I"},
+        {"java.lang.Integer", "bitCount", "(I)I"}, {"java.lang.Integer", "numberOfTrailingZeros", "(I)I"},
+        {"java.lang.Integer", "numberOfLeadingZeros", "(I)I"}, {"java.lang.Integer", "reverse", "(I)I"},
+        {"java.lang.Integer", "reverseBytes", "(I)I"}, {"java.lang.Integer", "signum", "(I)I"},
+        {"java.lang.Integer", "highestOneBit", "(I)I"}, {"java.lang.Integer", "lowestOneBit", "(I)I"},
+        {"java.lang.Integer", "rotateLeft", "(II)I"}, {"java.lang.Integer", "rotateRight", "(II)I"},
+        {"java.lang.Integer", "compare", "(II)I"}, {"java.lang.Integer", "compareUnsigned", "(II)I"},
+        {"java.lang.Integer", "divideUnsigned", "(II)I"}, {"java.lang.Integer", "remainderUnsigned", "(II)I"},
+        {"java.lang.Integer", "sum", "(II)I"}, {"java.lang.Integer", "toUnsignedLong", "(I)J"},
+        {"java.lang.Long", "bitCount", "(J)I"}, {"java.lang.Long", "numberOfTrailingZeros", "(J)I"},
+        {"java.lang.Long", "numberOfLeadingZeros", "(J)I"}, {"java.lang.Long", "signum", "(J)I"},
+        {"java.lang.Long", "compare", "(JJ)I"}, {"java.lang.Long", "hashCode", "(J)I"},
+        {"java.lang.Long", "reverse", "(J)J"}, {"java.lang.Long", "reverseBytes", "(J)J"},
+        {"java.lang.Long", "highestOneBit", "(J)J"}, {"java.lang.Long", "lowestOneBit", "(J)J"},
+        {"java.lang.Long", "rotateLeft", "(JI)J"}, {"java.lang.Long", "sum", "(JJ)J"},
+        {"java.lang.Long", "compareUnsigned", "(JJ)I"}, {"java.lang.Long", "divideUnsigned", "(JJ)J"},
+        {"java.lang.Long", "remainderUnsigned", "(JJ)J"},
+        {"java.lang.Byte", "toUnsignedInt", "(B)I"}, {"java.lang.Short", "toUnsignedInt", "(S)I"},
+        {"java.lang.Short", "reverseBytes", "(S)S"}, {"java.lang.Character", "reverseBytes", "(C)C"},
+        {"java.lang.Boolean", "logicalXor", "(ZZ)Z"}, {"java.lang.Boolean", "hashCode", "(Z)I"},
+    };
+
+    private static final int[] IC = {
+        0, 1, -1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 127, 128, 255, 256, -128, -129, 32767, 32768,
+        -32768, 65535, 65536, 1 << 30, Integer.MAX_VALUE, Integer.MIN_VALUE, 0x55555555, 0xAAAAAAAA, 1000003};
+    private static final long[] JC = {
+        0, 1, -1, 2, 31, 32, 63, 64, 255, 65535, 1L << 31, (1L << 31) - 1, 1L << 32, 1L << 62, Long.MAX_VALUE,
+        Long.MIN_VALUE, 0x5555555555555555L, 0xAAAAAAAAAAAAAAAAL, -1000000007L, 0xFFFFFFFFL};
+    private static final String[] EXNS = Transcriber.EXN_CLASSES.stream().sorted().toArray(String[]::new);
+    private static final String[] MSGS = {"", "x", "integer overflow", "n must be >= 0", "é中\"\\\n", "a b c"};
+
+    private final SplittableRandom r;
+    private final List<Lib> libs = new ArrayList<>();
+
+    public RandGen(long seed) {
+        this.r = new SplittableRandom(seed);
+        probeLibs();
+    }
+
+    /** Keep only library methods that the transcriber models completely and that cannot loop. */
+    private void probeLibs() {
+        ClassDesc probe = ClassDesc.of("gen.Probe");
+        byte[] bytes = ClassFile.of().build(probe, clb -> {
+            for (int i = 0; i < LIB_CANDIDATES.length; i++) {
+                String[] c = LIB_CANDIDATES[i];
+                MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(c[2]);
+                clb.withMethodBody("p" + i, mt, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cb -> {
+                    int slot = 0;
+                    for (ClassDesc p : mt.parameterList()) {
+                        if (p.descriptorString().equals("J")) {
+                            cb.lload(slot);
+                            slot += 2;
+                        } else {
+                            cb.iload(slot);
+                            slot += 1;
+                        }
+                    }
+                    cb.invokestatic(ClassDesc.of(c[0]), c[1], mt);
+                    if (mt.returnType().descriptorString().equals("J")) cb.lreturn();
+                    else cb.ireturn();
+                });
+            }
+        });
+        Transcriber t = new Transcriber();
+        t.loadSubjectBytes(bytes);
+        t.transcribeAll();
+        Analysis a = new Analysis(t.methods);
+        for (int i = 0; i < LIB_CANDIDATES.length; i++) {
+            String[] c = LIB_CANDIDATES[i];
+            MethodIr m = t.methods.get("gen/Probe.p" + i + ":" + c[2]);
+            if (m != null && a.status.get(m.key()) == Status.MODELED && !a.mayDiverge(m)) {
+                libs.add(new Lib(ClassDesc.of(c[0]), c[1], c[2]));
+            }
+        }
+    }
+
+    public int libCount() {
+        return libs.size();
+    }
+
+    // ---- one method -----------------------------------------------------------------
+
+    private final class Ctx {
+        final CodeBuilder cb;
+        final Sig sig;
+        final List<Sig> later;
+        final ClassDesc self;
+        final List<Ty> stack = new ArrayList<>();
+        final List<Integer> ints = new ArrayList<>();      // readable int slots
+        final List<Integer> wints = new ArrayList<>();     // writable int slots
+        final List<Integer> longs = new ArrayList<>();
+        final List<Integer> wlongs = new ArrayList<>();
+        final Map<Ty, List<Integer>> arrs = new LinkedHashMap<>();
+        int acc;
+        int accL;
+        int tmpJ;
+        int next;
+        int nest;
+
+        Ctx(CodeBuilder cb, Sig sig, List<Sig> later, ClassDesc self) {
+            this.cb = cb;
+            this.sig = sig;
+            this.later = later;
+            this.self = self;
+            for (Ty t : ARR) arrs.put(t, new ArrayList<>());
+        }
+
+        int alloc(boolean wide) {
+            int s = next;
+            next += wide ? 2 : 1;
+            return s;
+        }
+
+        void push(Ty t) {
+            stack.add(t);
+        }
+
+        Ty pop() {
+            return stack.remove(stack.size() - 1);
+        }
+
+        Ty top(int k) {
+            return stack.get(stack.size() - 1 - k);
+        }
+
+        int depth() {
+            return stack.size();
+        }
+
+        boolean has(int n) {
+            return stack.size() >= n;
+        }
+    }
+
+    private int pick(List<Integer> xs) {
+        return xs.get(r.nextInt(xs.size()));
+    }
+
+    private int ic() {
+        return r.nextInt(4) == 0 ? r.nextInt() : r.nextInt(3) == 0 ? r.nextInt(-9, 10) : IC[r.nextInt(IC.length)];
+    }
+
+    private long jc() {
+        return r.nextInt(4) == 0 ? r.nextLong() : r.nextInt(3) == 0 ? r.nextInt(-9, 10) : JC[r.nextInt(JC.length)];
+    }
+
+    private void body(Ctx c) {
+        CodeBuilder cb = c.cb;
+        // parameters
+        for (Ty t : c.sig.params()) {
+            int s = c.alloc(t.cat2());
+            if (t == Ty.I) c.ints.add(s);
+            else if (t == Ty.J) c.longs.add(s);
+            else c.arrs.get(t).add(s);
+        }
+        // scratch locals, all initialised here so that every slot has one type for the whole method
+        for (int i = 0; i < 3; i++) {
+            int s = c.alloc(false);
+            if (c.ints.isEmpty() || r.nextBoolean()) cb.loadConstant(ic());
+            else cb.iload(pick(c.ints));
+            cb.istore(s);
+            c.ints.add(s);
+            c.wints.add(s);
+        }
+        for (int i = 0; i < 2; i++) {
+            int s = c.alloc(true);
+            if (c.longs.isEmpty() || r.nextBoolean()) cb.loadConstant(jc());
+            else cb.lload(pick(c.longs));
+            cb.lstore(s);
+            c.longs.add(s);
+            c.wlongs.add(s);
+        }
+        for (Ty t : ARR) {
+            int s = c.alloc(false);
+            cb.loadConstant(r.nextInt(3) == 0 ? 4 : 8);
+            cb.newarray(t.elem());
+            cb.astore(s);
+            c.arrs.get(t).add(s);
+        }
+        c.acc = c.alloc(false);
+        cb.iconst_0();
+        cb.istore(c.acc);
+        c.accL = c.alloc(true);
+        cb.lconst_0();
+        cb.lstore(c.accL);
+        c.tmpJ = c.alloc(true);
+        cb.lconst_0();
+        cb.lstore(c.tmpJ);
+
+        stmts(c, 2 + r.nextInt(4));
+        finish(c);
+    }
+
+    private void finish(Ctx c) {
+        CodeBuilder cb = c.cb;
+        Ty ret = c.sig.ret();
+        if (ret == null) {
+            cb.return_();
+        } else if (ret == Ty.I) {
+            cb.iload(c.acc);
+            cb.lload(c.accL);
+            cb.lload(c.accL);
+            cb.bipush(32);
+            cb.lushr();
+            cb.lxor();
+            cb.l2i();
+            cb.ixor();
+            cb.ireturn();
+        } else if (ret == Ty.J) {
+            cb.lload(c.accL);
+            cb.loadConstant(31L);
+            cb.lmul();
+            cb.iload(c.acc);
+            cb.i2l();
+            cb.ladd();
+            cb.lreturn();
+        } else {
+            cb.aload(pick(c.arrs.get(ret)));
+            cb.areturn();
+        }
+    }
+
+    private void stmts(Ctx c, int n) {
+        for (int i = 0; i < n; i++) {
+            int k = r.nextInt(100);
+            if (c.nest >= 3 || k < 50) {
+                soup(c, 4 + r.nextInt(22));
+            } else if (k < 64) {
+                ifElse(c);
+            } else if (k < 76) {
+                loop(c);
+            } else if (k < 86) {
+                sw(c);
+            } else if (k < 94) {
+                guarded(c, true);
+            } else {
+                guarded(c, false);
+            }
+        }
+    }
+
+    private static final Opcode[] IF1 = {Opcode.IFEQ, Opcode.IFNE, Opcode.IFLT, Opcode.IFGE, Opcode.IFGT, Opcode.IFLE};
+    private static final Opcode[] IF2 = {Opcode.IF_ICMPEQ, Opcode.IF_ICMPNE, Opcode.IF_ICMPLT, Opcode.IF_ICMPGE,
+        Opcode.IF_ICMPGT, Opcode.IF_ICMPLE};
+
+    private void ifElse(Ctx c) {
+        CodeBuilder cb = c.cb;
+        Label els = cb.newLabel();
+        Label end = cb.newLabel();
+        cb.iload(pick(c.ints));
+        if (r.nextBoolean()) {
+            cb.loadConstant(r.nextInt(-2, 3));
+            cb.branch(IF2[r.nextInt(6)], els);
+        } else {
+            cb.branch(IF1[r.nextInt(6)], els);
+        }
+        c.nest++;
+        stmts(c, 1 + r.nextInt(2));
+        cb.goto_(end);
+        cb.labelBinding(els);
+        stmts(c, 1 + r.nextInt(2));
+        c.nest--;
+        cb.labelBinding(end);
+    }
+
+    private void loop(Ctx c) {
+        CodeBuilder cb = c.cb;
+        int ctr = c.alloc(false);
+        Label head = cb.newLabel();
+        Label end = cb.newLabel();
+        cb.iconst_0();
+        cb.istore(ctr);
+        cb.labelBinding(head);
+        cb.iload(ctr);
+        cb.loadConstant(1 + r.nextInt(4));
+        cb.if_icmpge(end);
+        c.nest++;
+        c.ints.add(ctr);
+        stmts(c, 1 + r.nextInt(2));
+        c.ints.remove(Integer.valueOf(ctr));
+        c.nest--;
+        cb.iinc(ctr, 1);
+        cb.goto_(head);
+        cb.labelBinding(end);
+    }
+
+    private void sw(Ctx c) {
+        CodeBuilder cb = c.cb;
+        Label def = cb.newLabel();
+        Label end = cb.newLabel();
+        int n = 1 + r.nextInt(4);
+        List<SwitchCase> cases = new ArrayList<>();
+        List<Label> labels = new ArrayList<>();
+        boolean table = r.nextBoolean();
+        cb.iload(pick(c.ints));
+        if (table) {
+            int low = r.nextInt(-2, 3);
+            if (r.nextInt(4) != 0) {
+                cb.bipush(7);
+                cb.iand();
+            }
+            for (int i = 0; i < n; i++) {
+                Label l = cb.newLabel();
+                labels.add(l);
+                cases.add(SwitchCase.of(low + i, l));
+            }
+            cb.tableswitch(low, low + n - 1, def, cases);
+        } else {
+            java.util.TreeSet<Integer> keys = new java.util.TreeSet<>();
+            while (keys.size() < n) keys.add(r.nextInt(3) == 0 ? ic() : r.nextInt(-3, 9));
+            if (r.nextInt(3) != 0) {
+                cb.bipush(15);
+                cb.iand();
+            }
+            for (int k : keys) {
+                Label l = cb.newLabel();
+                labels.add(l);
+                cases.add(SwitchCase.of(k, l));
+            }
+            cb.lookupswitch(def, cases);
+        }
+        c.nest++;
+        for (Label l : labels) {
+            cb.labelBinding(l);
+            soup(c, 2 + r.nextInt(8));
+            cb.goto_(end);
+        }
+        cb.labelBinding(def);
+        soup(c, 2 + r.nextInt(8));
+        c.nest--;
+        cb.labelBinding(end);
+    }
+
+    /** A rarely taken branch that throws a modelled exception, or returns early. */
+    private void guarded(Ctx c, boolean thr) {
+        CodeBuilder cb = c.cb;
+        Label skip = cb.newLabel();
+        cb.iload(pick(c.ints));
+        cb.bipush(r.nextBoolean() ? 3 : 15);
+        cb.iand();
+        cb.loadConstant(r.nextInt(4));
+        cb.if_icmpne(skip);
+        if (thr) {
+            ClassDesc ex = ClassDesc.ofInternalName(EXNS[r.nextInt(EXNS.length)]);
+            cb.new_(ex);
+            cb.dup();
+            int k = r.nextInt(4);
+            if (k == 0) {
+                cb.invokespecial(ex, "<init>", MethodTypeDesc.ofDescriptor("()V"));
+            } else {
+                if (k == 1) cb.aconst_null();
+                else cb.loadConstant(MSGS[r.nextInt(MSGS.length)]);
+                cb.invokespecial(ex, "<init>", MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)V"));
+            }
+            cb.athrow();
+        } else {
+            finish(c);
+        }
+        cb.labelBinding(skip);
+    }
+
+    // ---- instruction soup -----------------------------------------------------------
+
+    private void soup(Ctx c, int n) {
+        for (int i = 0; i < n; i++) {
+            for (int tries = 0; tries < 30; tries++) {
+                if (action(c, c.depth() >= 7 ? 40 + r.nextInt(60) : r.nextInt(100))) break;
+            }
+        }
+        while (c.depth() > 0) fold(c);
+    }
+
+    /** Consume the top of the stack into an accumulator so that it influences the result. */
+    private void fold(Ctx c) {
+        CodeBuilder cb = c.cb;
+        Ty t = c.pop();
+        if (t == Ty.I) {
+            cb.iload(c.acc);
+            cb.bipush(31);
+            cb.imul();
+            cb.iadd();
+            cb.istore(c.acc);
+        } else if (t == Ty.J) {
+            cb.lload(c.accL);
+            cb.loadConstant(31L);
+            cb.lmul();
+            cb.ladd();
+            cb.lstore(c.accL);
+        } else if (t.arr() && r.nextBoolean()) {
+            Label nul = cb.newLabel();
+            Label end = cb.newLabel();
+            cb.dup();
+            cb.ifnull(nul);
+            cb.arraylength();
+            cb.goto_(end);
+            cb.labelBinding(nul);
+            cb.pop();
+            cb.iconst_m1();
+            cb.labelBinding(end);
+            c.push(Ty.I);
+            fold(c);
+        } else {
+            cb.pop();
+        }
+    }
+
+    private void pushInt(Ctx c) {
+        if (r.nextInt(3) == 0) c.cb.loadConstant(ic());
+        else c.cb.iload(pick(c.ints));
+    }
+
+    /** An index for an array of length at least 4, in bounds most of the time. */
+    private void pushIndex(Ctx c) {
+        pushInt(c);
+        if (r.nextInt(10) != 0) {
+            c.cb.iconst_3();
+            c.cb.iand();
+        }
+    }
+
+    private boolean action(Ctx c, int k) {
+        CodeBuilder cb = c.cb;
+        if (k < 6) {
+            cb.loadConstant(ic());
+            c.push(Ty.I);
+        } else if (k < 9) {
+            cb.loadConstant(jc());
+            c.push(Ty.J);
+        } else if (k < 17) {
+            cb.iload(pick(c.ints));
+            c.push(Ty.I);
+        } else if (k < 21) {
+            cb.lload(pick(c.longs));
+            c.push(Ty.J);
+        } else if (k < 24) {
+            Ty t = ARR[r.nextInt(ARR.length)];
+            cb.aload(pick(c.arrs.get(t)));
+            c.push(t);
+        } else if (k < 25) {
+            if (r.nextBoolean()) {
+                cb.aconst_null();
+                c.push(Ty.N);
+            } else {
+                cb.loadConstant(MSGS[r.nextInt(MSGS.length)]);
+                c.push(Ty.S);
+            }
+        } else if (k < 27) {
+            cb.iinc(pick(c.wints), r.nextInt(5) == 0 ? ic() >> 17 : r.nextInt(-3, 4));
+        } else if (k < 29) {
+            return arrayLoad(c);
+        } else if (k < 31) {
+            return call(c);
+        } else if (k < 32) {
+            cb.nop();
+        } else if (k < 40) {
+            return newArray(c);
+        } else if (k < 52) {
+            return binop(c);
+        } else if (k < 60) {
+            return unop(c);
+        } else if (k < 68) {
+            return store(c);
+        } else if (k < 82) {
+            return stackOp(c);
+        } else if (k < 92) {
+            return condGadget(c);
+        } else {
+            return arrayStore(c);
+        }
+        return true;
+    }
+
+    private boolean binop(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (!c.has(2)) return false;
+        Ty b = c.top(0);
+        Ty a = c.top(1);
+        if (a == Ty.I && b == Ty.I) {
+            int k = r.nextInt(11);
+            if (k >= 9 && r.nextInt(5) != 0) {
+                cb.iconst_1();
+                cb.ior();
+            }
+            switch (k) {
+                case 0: cb.iadd(); break;
+                case 1: cb.isub(); break;
+                case 2: cb.imul(); break;
+                case 3: cb.iand(); break;
+                case 4: cb.ior(); break;
+                case 5: cb.ixor(); break;
+                case 6: cb.ishl(); break;
+                case 7: cb.ishr(); break;
+                case 8: cb.iushr(); break;
+                case 9: cb.idiv(); break;
+                default: cb.irem(); break;
+            }
+            c.pop();
+            return true;
+        }
+        if (a == Ty.J && b == Ty.J) {
+            int k = r.nextInt(9);
+            if (k >= 6 && k <= 7 && r.nextInt(5) != 0) {
+                cb.lconst_1();
+                cb.lor();
+            }
+            switch (k) {
+                case 0: cb.ladd(); break;
+                case 1: cb.lsub(); break;
+                case 2: cb.lmul(); break;
+                case 3: cb.land(); break;
+                case 4: cb.lor(); break;
+                case 5: cb.lxor(); break;
+                case 6: cb.ldiv(); break;
+                case 7: cb.lrem(); break;
+                default:
+                    cb.lcmp();
+                    c.pop();
+                    c.pop();
+                    c.push(Ty.I);
+                    return true;
+            }
+            c.pop();
+            return true;
+        }
+        if (a == Ty.J && b == Ty.I) {
+            switch (r.nextInt(3)) {
+                case 0: cb.lshl(); break;
+                case 1: cb.lshr(); break;
+                default: cb.lushr(); break;
+            }
+            c.pop();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean unop(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (!c.has(1)) return false;
+        Ty a = c.top(0);
+        if (a == Ty.I) {
+            switch (r.nextInt(5)) {
+                case 0: cb.ineg(); break;
+                case 1: cb.i2b(); break;
+                case 2: cb.i2c(); break;
+                case 3: cb.i2s(); break;
+                default:
+                    cb.i2l();
+                    c.pop();
+                    c.push(Ty.J);
+                    break;
+            }
+            return true;
+        }
+        if (a == Ty.J) {
+            if (r.nextBoolean()) {
+                cb.lneg();
+            } else {
+                cb.l2i();
+                c.pop();
+                c.push(Ty.I);
+            }
+            return true;
+        }
+        if (a.arr() || a == Ty.N) {
+            if (a == Ty.N && r.nextInt(4) != 0) return false;
+            cb.arraylength();
+            c.pop();
+            c.push(Ty.I);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean store(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (!c.has(1)) return false;
+        Ty a = c.top(0);
+        if (a == Ty.I) {
+            cb.istore(pick(c.wints));
+        } else if (a == Ty.J) {
+            cb.lstore(pick(c.wlongs));
+        } else if (a.arr()) {
+            List<Integer> own = c.arrs.get(a);
+            cb.astore(own.get(own.size() - 1));
+        } else if (a == Ty.N && r.nextInt(6) == 0) {
+            List<Integer> own = c.arrs.get(ARR[r.nextInt(ARR.length)]);
+            cb.astore(own.get(own.size() - 1));
+        } else {
+            return false;
+        }
+        c.pop();
+        return true;
+    }
+
+    private boolean stackOp(Ctx c) {
+        CodeBuilder cb = c.cb;
+        List<Ty> s = c.stack;
+        int n = s.size();
+        switch (r.nextInt(9)) {
+            case 0:
+                if (n < 1 || c.top(0).cat2()) return false;
+                cb.pop();
+                c.pop();
+                return true;
+            case 1:
+                if (n >= 1 && c.top(0).cat2()) {
+                    cb.pop2();
+                    c.pop();
+                    return true;
+                }
+                if (n >= 2 && !c.top(1).cat2()) {
+                    cb.pop2();
+                    c.pop();
+                    c.pop();
+                    return true;
+                }
+                return false;
+            case 2:
+                if (n < 1 || c.top(0).cat2()) return false;
+                cb.dup();
+                c.push(c.top(0));
+                return true;
+            case 3: {
+                if (n < 2 || c.top(0).cat2() || c.top(1).cat2()) return false;
+                cb.dup_x1();
+                Ty v1 = c.pop();
+                Ty v2 = c.pop();
+                c.push(v1); c.push(v2); c.push(v1);
+                return true;
+            }
+            case 4: {
+                if (n < 2 || c.top(0).cat2()) return false;
+                if (c.top(1).cat2()) {
+                    cb.dup_x2();
+                    Ty v1 = c.pop();
+                    Ty v2 = c.pop();
+                    c.push(v1); c.push(v2); c.push(v1);
+                    return true;
+                }
+                if (n < 3 || c.top(2).cat2()) return false;
+                cb.dup_x2();
+                Ty v1 = c.pop();
+                Ty v2 = c.pop();
+                Ty v3 = c.pop();
+                c.push(v1); c.push(v3); c.push(v2); c.push(v1);
+                return true;
+            }
+            case 5: {
+                if (n >= 1 && c.top(0).cat2()) {
+                    cb.dup2();
+                    c.push(c.top(0));
+                    return true;
+                }
+                if (n < 2 || c.top(1).cat2()) return false;
+                cb.dup2();
+                Ty v1 = c.top(0);
+                Ty v2 = c.top(1);
+                c.push(v2); c.push(v1);
+                return true;
+            }
+            case 6: {
+                if (n < 2) return false;
+                if (c.top(0).cat2()) {
+                    if (c.top(1).cat2()) return false;
+                    cb.dup2_x1();
+                    Ty v1 = c.pop();
+                    Ty v2 = c.pop();
+                    c.push(v1); c.push(v2); c.push(v1);
+                    return true;
+                }
+                if (c.top(1).cat2() || n < 3 || c.top(2).cat2()) return false;
+                cb.dup2_x1();
+                Ty v1 = c.pop();
+                Ty v2 = c.pop();
+                Ty v3 = c.pop();
+                c.push(v2); c.push(v1); c.push(v3); c.push(v2); c.push(v1);
+                return true;
+            }
+            case 7: {
+                if (n < 2) return false;
+                if (c.top(0).cat2()) {
+                    if (c.top(1).cat2()) {
+                        cb.dup2_x2();
+                        Ty v1 = c.pop();
+                        Ty v2 = c.pop();
+                        c.push(v1); c.push(v2); c.push(v1);
+                        return true;
+                    }
+                    if (n < 3 || c.top(2).cat2()) return false;
+                    cb.dup2_x2();
+                    Ty v1 = c.pop();
+                    Ty v2 = c.pop();
+                    Ty v3 = c.pop();
+                    c.push(v1); c.push(v3); c.push(v2); c.push(v1);
+                    return true;
+                }
+                if (c.top(1).cat2() || n < 3) return false;
+                if (c.top(2).cat2()) {
+                    cb.dup2_x2();
+                    Ty v1 = c.pop();
+                    Ty v2 = c.pop();
+                    Ty v3 = c.pop();
+                    c.push(v2); c.push(v1); c.push(v3); c.push(v2); c.push(v1);
+                    return true;
+                }
+                if (n < 4 || c.top(3).cat2()) return false;
+                cb.dup2_x2();
+                Ty v1 = c.pop();
+                Ty v2 = c.pop();
+                Ty v3 = c.pop();
+                Ty v4 = c.pop();
+                c.push(v2); c.push(v1); c.push(v4); c.push(v3); c.push(v2); c.push(v1);
+                return true;
+            }
+            default: {
+                if (n < 2 || c.top(0).cat2() || c.top(1).cat2()) return false;
+                cb.swap();
+                Ty v1 = c.pop();
+                Ty v2 = c.pop();
+                c.push(v1); c.push(v2);
+                return true;
+            }
+        }
+    }
+
+    /** A conditional that consumes its operands and leaves one int, whatever is below on the stack. */
+    private boolean condGadget(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (!c.has(1)) return false;
+        Ty b = c.top(0);
+        Label yes = cb.newLabel();
+        Label end = cb.newLabel();
+        if (b == Ty.I) {
+            if (c.has(2) && c.top(1) == Ty.I && r.nextBoolean()) {
+                cb.branch(IF2[r.nextInt(6)], yes);
+                c.pop();
+            } else {
+                cb.branch(IF1[r.nextInt(6)], yes);
+            }
+            c.pop();
+        } else if (b.ref()) {
+            if (c.has(2) && c.top(1).ref() && r.nextBoolean()) {
+                cb.branch(r.nextBoolean() ? Opcode.IF_ACMPEQ : Opcode.IF_ACMPNE, yes);
+                c.pop();
+            } else {
+                cb.branch(r.nextBoolean() ? Opcode.IFNULL : Opcode.IFNONNULL, yes);
+            }
+            c.pop();
+        } else {
+            return false;
+        }
+        cb.loadConstant(r.nextInt(-5, 6));
+        cb.goto_(end);
+        cb.labelBinding(yes);
+        cb.iload(pick(c.ints));
+        cb.labelBinding(end);
+        c.push(Ty.I);
+        return true;
+    }
+
+    private boolean arrayLoad(Ctx c) {
+        CodeBuilder cb = c.cb;
+        Ty t = ARR[r.nextInt(ARR.length)];
+        cb.aload(pick(c.arrs.get(t)));
+        pushIndex(c);
+        switch (t) {
+            case AI: cb.iaload(); break;
+            case AJ: cb.laload(); break;
+            case AB: case AZ: cb.baload(); break;
+            case AC: cb.caload(); break;
+            default: cb.saload(); break;
+        }
+        c.push(t == Ty.AJ ? Ty.J : Ty.I);
+        return true;
+    }
+
+    private boolean arrayStore(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (!c.has(1)) return false;
+        Ty v = c.top(0);
+        if (v == Ty.I) {
+            Ty t = new Ty[] {Ty.AI, Ty.AB, Ty.AC, Ty.AS, Ty.AZ}[r.nextInt(5)];
+            cb.aload(pick(c.arrs.get(t)));
+            cb.swap();
+            pushIndex(c);
+            cb.swap();
+            switch (t) {
+                case AI: cb.iastore(); break;
+                case AB: case AZ: cb.bastore(); break;
+                case AC: cb.castore(); break;
+                default: cb.sastore(); break;
+            }
+        } else if (v == Ty.J) {
+            if (r.nextBoolean()) {
+                // value, array -> array, value -> array, value, index -> array, index, value
+                cb.aload(pick(c.arrs.get(Ty.AJ)));
+                cb.dup_x2();
+                cb.pop();
+                pushIndex(c);
+                cb.dup_x2();
+                cb.pop();
+            } else {
+                cb.lstore(c.tmpJ);
+                cb.aload(pick(c.arrs.get(Ty.AJ)));
+                pushIndex(c);
+                cb.lload(c.tmpJ);
+            }
+            cb.lastore();
+        } else {
+            return false;
+        }
+        c.pop();
+        return true;
+    }
+
+    private boolean newArray(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (r.nextInt(4) != 0) return false;
+        Ty t = ARR[r.nextInt(ARR.length)];
+        pushInt(c);
+        cb.bipush(15);
+        cb.iand();
+        if (r.nextInt(3) == 0) {
+            cb.iconst_2();
+            cb.isub();
+        }
+        cb.newarray(t.elem());
+        c.push(t);
+        return true;
+    }
+
+    private boolean call(Ctx c) {
+        CodeBuilder cb = c.cb;
+        if (!c.later.isEmpty() && r.nextBoolean()) {
+            Sig s = c.later.get(r.nextInt(c.later.size()));
+            for (Ty p : s.params()) {
+                if (p == Ty.I) pushInt(c);
+                else if (p == Ty.J) cb.lload(pick(c.longs));
+                else cb.aload(pick(c.arrs.get(p)));
+            }
+            cb.invokestatic(c.self, s.name(), s.desc());
+            if (s.ret() != null) c.push(s.ret());
+            return true;
+        }
+        if (libs.isEmpty()) return false;
+        Lib l = libs.get(r.nextInt(libs.size()));
+        MethodTypeDesc mt = l.mtd();
+        for (ClassDesc p : mt.parameterList()) {
+            if (p.descriptorString().equals("J")) cb.lload(pick(c.longs));
+            else pushInt(c);
+        }
+        cb.invokestatic(l.owner(), l.name(), mt);
+        c.push(mt.returnType().descriptorString().equals("J") ? Ty.J : Ty.I);
+        return true;
+    }
+
+    // ---- classes --------------------------------------------------------------------
+
+    private Sig randomSig(String name) {
+        List<Ty> ps = new ArrayList<>();
+        int n = r.nextInt(5);
+        for (int i = 0; i < n; i++) {
+            int k = r.nextInt(10);
+            ps.add(k < 4 ? Ty.I : k < 6 ? Ty.J : ARR[r.nextInt(ARR.length)]);
+        }
+        int k = r.nextInt(12);
+        Ty ret = k < 5 ? Ty.I : k < 8 ? Ty.J : k < 9 ? null : ARR[r.nextInt(ARR.length)];
+        char narrow = "IIIIZZBCS".charAt(r.nextInt(9));
+        return new Sig(name, ps, ret, narrow);
+    }
+
+    public record GenClass(String name, byte[] bytes, List<Sig> sigs) {}
+
+    public GenClass genClass(int index) {
+        String name = "gen.G" + index;
+        ClassDesc self = ClassDesc.of(name);
+        int n = 2 + r.nextInt(3);
+        List<Sig> sigs = new ArrayList<>();
+        for (int i = 0; i < n; i++) sigs.add(randomSig("m" + i));
+        byte[] bytes = ClassFile.of().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            for (int i = 0; i < n; i++) {
+                Sig s = sigs.get(i);
+                List<Sig> later = sigs.subList(i + 1, n);
+                clb.withMethodBody(s.name(), s.desc(), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                    cb -> body(new Ctx(cb, s, later, self)));
+            }
+        });
+        return new GenClass(name, bytes, sigs);
+    }
+
+    // ---- driver ---------------------------------------------------------------------
+
+    private static final class BytesLoader extends ClassLoader {
+        private final Map<String, byte[]> classes;
+
+        BytesLoader(Map<String, byte[]> classes) {
+            super(RandGen.class.getClassLoader());
+            this.classes = classes;
+        }
+
+        @Override
+        protected Class<?> findClass(String name) throws ClassNotFoundException {
+            byte[] b = classes.get(name);
+            if (b == null) throw new ClassNotFoundException(name);
+            return defineClass(name, b, 0, b.length);
+        }
+    }
+
+    private Object genArg(Ty t, int k) {
+        if (t == Ty.I) return r.nextInt(3) == 0 ? ic() : r.nextInt(-40, 41);
+        if (t == Ty.J) return jc();
+        if (k % 13 == 12) return null;
+        int len = k % 7 == 6 ? r.nextInt(0, 4) : (r.nextBoolean() ? 4 : 8) + r.nextInt(3);
+        Class<?> comp = t == Ty.AI ? int.class : t == Ty.AJ ? long.class : t == Ty.AB ? byte.class
+            : t == Ty.AC ? char.class : t == Ty.AS ? short.class : boolean.class;
+        Object arr = java.lang.reflect.Array.newInstance(comp, len);
+        for (int i = 0; i < len; i++) {
+            if (comp == int.class) java.lang.reflect.Array.setInt(arr, i, ic());
+            else if (comp == long.class) java.lang.reflect.Array.setLong(arr, i, jc());
+            else if (comp == byte.class) java.lang.reflect.Array.setByte(arr, i, (byte) ic());
+            else if (comp == char.class) java.lang.reflect.Array.setChar(arr, i, (char) ic());
+            else if (comp == short.class) java.lang.reflect.Array.setShort(arr, i, (short) ic());
+            else java.lang.reflect.Array.setBoolean(arr, i, r.nextBoolean());
+        }
+        return arr;
+    }
+
+    private static Class<?> cls(Ty t) {
+        switch (t) {
+            case I: return int.class;
+            case J: return long.class;
+            case AI: return int[].class;
+            case AJ: return long[].class;
+            case AB: return byte[].class;
+            case AC: return char[].class;
+            case AS: return short[].class;
+            default: return boolean[].class;
+        }
+    }
+
+    /** Generate {@code nClasses} classes, run them, and write the IR, the cases and the JVM's outcomes. */
+    public void run(Path out, int nClasses, int inputsPerMethod) throws Exception {
+        Files.createDirectories(out);
+        Map<String, byte[]> bytes = new LinkedHashMap<>();
+        List<GenClass> classes = new ArrayList<>();
+        for (int i = 0; i < nClasses; i++) {
+            GenClass g = genClass(i);
+            List<?> errs = ClassFile.of().verify(g.bytes());
+            if (!errs.isEmpty()) throw new IllegalStateException("generated class fails verification: " + errs.get(0));
+            classes.add(g);
+            bytes.put(g.name(), g.bytes());
+        }
+        Transcriber t = new Transcriber();
+        for (byte[] b : bytes.values()) t.loadSubjectBytes(b);
+        t.transcribeAll();
+        Analysis an = new Analysis(t.methods);
+        BytesLoader loader = new BytesLoader(bytes);
+
+        TreeMap<String, Integer> opCount = new TreeMap<>();
+        long cases = 0;
+        long skipped = 0;
+        int notModelled = 0;
+        try (PrintWriter iw = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.ir"), StandardCharsets.UTF_8));
+             PrintWriter cw = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.cases"), StandardCharsets.UTF_8));
+             PrintWriter ew = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.expected"), StandardCharsets.UTF_8))) {
+            iw.println("# jvm2lean ir v1: random conformance programs");
+            for (MethodIr m : an.program) {
+                iw.println("method " + m.id + " " + m.maxLocals + " " + Ir.hex(m.key()));
+                for (Ins x : m.code) {
+                    iw.println(x.text(an::idOf));
+                    if (!m.fromJdk) opCount.merge(x.op.lname(), 1, Integer::sum);
+                }
+                iw.println("end");
+            }
+            for (GenClass g : classes) {
+                Class<?> k = Class.forName(g.name(), true, loader);
+                for (Sig s : g.sigs()) {
+                    String key = g.name().replace('.', '/') + "." + s.name() + ":" + s.desc().descriptorString();
+                    MethodIr m = an.methods.get(key);
+                    if (m == null || m.id < 0 || an.status.get(key) != Status.MODELED) {
+                        notModelled++;
+                        continue;
+                    }
+                    Class<?>[] ps = new Class<?>[s.params().size()];
+                    for (int i = 0; i < ps.length; i++) ps[i] = cls(s.params().get(i));
+                    Method jm = k.getDeclaredMethod(s.name(), ps);
+                    for (int c = 0; c < inputsPerMethod; c++) {
+                        Object[] args = new Object[ps.length];
+                        for (int i = 0; i < ps.length; i++) args[i] = genArg(s.params().get(i), c + i * 5);
+                        Object[] shown = Harness.copyArgs(args);
+                        String[] why = new String[1];
+                        String outcome = Harness.run(jm, args, why);
+                        if (outcome == null) {
+                            skipped++;
+                            continue;
+                        }
+                        String id = "g" + m.id + "_" + c;
+                        cw.println("case " + id + " " + m.id + " 100000000");
+                        for (int i = 0; i < ps.length; i++) cw.println(Harness.showArg(shown[i], ps[i]));
+                        ew.println(id + " " + outcome);
+                        cases++;
+                    }
+                }
+            }
+        }
+        StringBuilder cov = new StringBuilder();
+        for (Ir.Op op : Ir.Op.values()) {
+            if (op == Ir.Op.unsupported) continue;
+            cov.append(op.lname()).append('\t').append(opCount.getOrDefault(op.lname(), 0)).append('\n');
+        }
+        Files.writeString(out.resolve("conf.opcodes.tsv"), cov.toString());
+        long missing = java.util.Arrays.stream(Ir.Op.values())
+            .filter(op -> op != Ir.Op.unsupported && !opCount.containsKey(op.lname())).count();
+        System.out.println("randgen: " + classes.size() + " classes, " + an.program.size() + " methods (incl. "
+            + libs.size() + " usable JDK methods), " + cases + " cases, " + skipped + " skipped, " + notModelled
+            + " methods not fully modelled, opcodes never generated: " + missing);
+    }
+}

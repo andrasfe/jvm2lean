@@ -20,7 +20,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 15,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .isub,
@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iconst 1#32,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LeonardoNumber.leonardoNumber:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 413
@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 15,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 1#32,
   .istore 1,
   .iconst 1#32,
@@ -78,7 +78,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 21,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LeonardoNumber.leonardoNumberIterative:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 414

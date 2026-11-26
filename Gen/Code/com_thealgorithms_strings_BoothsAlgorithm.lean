@@ -19,7 +19,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 14,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 0#32,
   .istore 2,
   .iconst 1#32,
@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .invokestatic 786 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/BoothsAlgorithm.minimalRotationIndex:(Ljava/lang/String;)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 710

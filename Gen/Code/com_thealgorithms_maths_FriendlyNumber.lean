@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .gt 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .invokestatic 390 1 .int,
   .i2l,
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 27,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FriendlyNumber.areFriendly:(II)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 389
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FriendlyNumber.sumOfDivisors:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 390

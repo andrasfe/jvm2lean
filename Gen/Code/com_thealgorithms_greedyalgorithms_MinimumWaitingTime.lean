@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .gt 8,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .invokestatic 801 1 .void,
   .iconst 0#32,
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 14,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/MinimumWaitingTime.minimumWaitingTime:([I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 324

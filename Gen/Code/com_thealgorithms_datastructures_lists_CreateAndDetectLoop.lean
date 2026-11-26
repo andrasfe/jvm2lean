@@ -75,9 +75,9 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .if_acmp false 4,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/CreateAndDetectLoop.detectLoop:(Lcom/thealgorithms/datastructures/lists/CreateAndDetectLoop$Node;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 176

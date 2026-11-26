@@ -375,7 +375,14 @@ public final class Transcriber {
             case ReturnInstruction x:
                 switch (x.typeKind()) {
                     case VOID: return Ins.of(Op.return_);
-                    case INT: case BOOLEAN: case BYTE: case CHAR: case SHORT: return Ins.of(Op.ireturn);
+                    case INT: case BOOLEAN: case BYTE: case CHAR: case SHORT: {
+                        // JVMS 6.5 ireturn: the value is narrowed to the declared return type
+                        Ins o = Ins.of(Op.ireturn);
+                        String rt = m.desc.substring(m.desc.indexOf(')') + 1);
+                        o.s = rt.equals("Z") ? "bool" : rt.equals("B") ? "byte" : rt.equals("C") ? "char"
+                            : rt.equals("S") ? "short" : "int";
+                        return o;
+                    }
                     case LONG: return Ins.of(Op.lreturn);
                     case REFERENCE: return Ins.of(Op.areturn);
                     default: return Ins.unsupported(mn + " (floating point)", "float");

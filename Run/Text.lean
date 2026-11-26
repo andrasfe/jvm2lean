@@ -5,7 +5,7 @@
   about be executed on (a) randomly generated programs and (b) the transcribed subject
   methods, without recompiling Lean.  The format is written by `tools/` (Java).
 -/
-import JVM
+import JVM.Semantics
 
 namespace JVM.Text
 
@@ -102,7 +102,8 @@ def parseInstr (toks : List String) : Option Instr :=
   | ["goto", t] => t.toNat?.map .goto
   | "tableswitch" :: d :: cs => do pure (.tableswitch (← parseCases cs) (← d.toNat?))
   | "lookupswitch" :: d :: cs => do pure (.lookupswitch (← parseCases cs) (← d.toNat?))
-  | ["ireturn"] => some .ireturn | ["lreturn"] => some .lreturn
+  | ["ireturn", k] => (parseKind k).map .ireturn
+  | ["lreturn"] => some .lreturn
   | ["areturn"] => some .areturn | ["return_"] => some .return_
   | ["invokestatic", m, n, r] => do pure (.invokestatic (← m.toNat?) (← n.toNat?) (← parseRet r))
   | ["newarray", k] => (parseKind k).map .newarray

@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberPersistence.additivePersistence:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 436
@@ -83,7 +83,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberPersistence.multiplicativePersistence:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 437

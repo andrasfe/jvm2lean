@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 4,
   .iconst (-1#32),
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .if_ .ge 17,
   .iload 0,
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 19,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/IndexOfRightMostSetBit.indexOfRightMostSetBit:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 57

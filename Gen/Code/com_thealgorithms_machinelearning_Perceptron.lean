@@ -24,11 +24,11 @@ def code : Array JVM.Instr := #[
   .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
   .if_ .ne 19,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 7,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/machinelearning/Perceptron.isFinite:([D)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 326

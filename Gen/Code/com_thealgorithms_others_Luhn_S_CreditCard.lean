@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .invokestatic 747 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/Luhn$CreditCard.lambda$toIntArray$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 565

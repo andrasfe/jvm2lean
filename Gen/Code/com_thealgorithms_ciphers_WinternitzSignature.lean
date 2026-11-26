@@ -255,11 +255,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 789 2 .int,
   .if_ .ne 51,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 6 1#32,
   .goto 27,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/WinternitzSignature.verify:([B[[B[[BI)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 117

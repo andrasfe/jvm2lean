@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .invokestatic 673 2 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BitonicSort.lambda$bitonicMerge$0:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 617
@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .invokestatic 670 2 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BitonicSort.lambda$bitonicMerge$1:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 618
@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .iand,
   .if_ .ne 10,
   .iload 0,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .if_ .eq 18,
   .iload 0,
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iload 1,
   .ishl,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BitonicSort.nextPowerOfTwo:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 619

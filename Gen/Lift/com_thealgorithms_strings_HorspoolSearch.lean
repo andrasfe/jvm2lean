@@ -20,7 +20,7 @@ theorem code_4 : code[4]? = some (.if_icmp .ne 7) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.goto 8) := rfl
 theorem code_7 : code[7]? = some (.iconst 0#32) := rfl
-theorem code_8 : code[8]? = some (.ireturn) := rfl
+theorem code_8 : code[8]? = some (.ireturn .bool) := rfl
 theorem code_9 : code[9]? = some (.iload 0) := rfl
 theorem code_10 : code[10]? = some (.invokestatic 763 1 .int) := rfl
 theorem code_11 : code[11]? = some (.iload 1) := rfl
@@ -29,7 +29,7 @@ theorem code_13 : code[13]? = some (.if_icmp .ne 16) := rfl
 theorem code_14 : code[14]? = some (.iconst 1#32) := rfl
 theorem code_15 : code[15]? = some (.goto 17) := rfl
 theorem code_16 : code[16]? = some (.iconst 0#32) := rfl
-theorem code_17 : code[17]? = some (.ireturn) := rfl
+theorem code_17 : code[17]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -78,7 +78,7 @@ def step_b7 (c1 c2 caseSensitive : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b8 c1 c2 caseSensitive 0#32) h
 
 def step_b8 (c1 c2 caseSensitive s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 def step_b9 (c1 c2 caseSensitive : I32) (h : Heap) : AStep St :=
   AStep.call 763 [(Value.int c1)] h RetTy.int (fun r1' => (St.b11 c1 c2 caseSensitive r1'))
@@ -99,7 +99,7 @@ def step_b16 (c1 c2 caseSensitive : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b17 c1 c2 caseSensitive 0#32) h
 
 def step_b17 (c1 c2 caseSensitive s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -213,7 +213,7 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
 theorem code_3 : code[3]? = some (.invokestatic 719 3 .int) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -271,7 +271,7 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
 theorem code_3 : code[3]? = some (.invokestatic 719 3 .int) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

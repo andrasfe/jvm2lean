@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .goto 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/TournamentSort.nextPowerOfTwo:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 676
@@ -30,12 +30,12 @@ def code : Array JVM.Instr := #[
   .iconst (-1#32),
   .if_icmp .ne 5,
   .iload 2,
-  .ireturn,
+  .ireturn .int,
   .iload 2,
   .iconst (-1#32),
   .if_icmp .ne 10,
   .iload 1,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 2,
   .unsupported "aaload",
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .goto 21,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/TournamentSort.winnerIndex:([Ljava/lang/Comparable;II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 677

@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .invokestatic 747 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/Verhoeff.lambda$toIntArray$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 575
@@ -97,7 +97,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 43,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/Verhoeff.verhoeffCheck:(Ljava/lang/String;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 577

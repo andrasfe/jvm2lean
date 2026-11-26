@@ -153,7 +153,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .unsupported "athrow inside a try block (exception handlers are not modelled)",
   .iload 4,
-  .ireturn,
+  .ireturn .int,
   .astore 4,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,

@@ -15,7 +15,7 @@ namespace isPerfectSquare
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.if_ .ge 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "i2d (floating point)") := rfl
 
@@ -38,7 +38,7 @@ def step_b0 (number : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b2 number) h
 
 def step_b2 (number : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b4 (number : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "i2d (floating point)")
@@ -92,7 +92,7 @@ theorem code_1 : code[1]? = some (.lconst 0#64) := rfl
 theorem code_2 : code[2]? = some (.lcmp) := rfl
 theorem code_3 : code[3]? = some (.if_ .ge 6) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
-theorem code_5 : code[5]? = some (.ireturn) := rfl
+theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.lload 0) := rfl
 theorem code_7 : code[7]? = some (.unsupported "l2d (floating point)") := rfl
 
@@ -115,7 +115,7 @@ def step_b0 (number : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b4 number) h
 
 def step_b4 (number : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b6 (number : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "l2d (floating point)")

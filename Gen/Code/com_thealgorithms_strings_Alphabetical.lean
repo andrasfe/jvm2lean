@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.isBlank:()Z",
   .if_ .eq 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "getstatic java/util/Locale.ROOT",
   .unsupported "invokevirtual java/lang/String.toLowerCase:(Ljava/util/Locale;)Ljava/lang/String;",
@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 753 1 .int,
   .if_ .ne 18,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 1#32,
   .istore 2,
   .iload 2,
@@ -47,11 +47,11 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .if_icmp .le 42,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 2 1#32,
   .goto 20,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Alphabetical.isAlphabetical:(Ljava/lang/String;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 708

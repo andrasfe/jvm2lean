@@ -16,13 +16,13 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.if_acmp false 5) := rfl
 theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .bool) := rfl
 theorem code_5 : code[5]? = some (.aload 0) := rfl
 theorem code_6 : code[6]? = some (.ifnull 9) := rfl
 theorem code_7 : code[7]? = some (.aload 1) := rfl
 theorem code_8 : code[8]? = some (.ifnonnull 11) := rfl
 theorem code_9 : code[9]? = some (.iconst 0#32) := rfl
-theorem code_10 : code[10]? = some (.ireturn) := rfl
+theorem code_10 : code[10]? = some (.ireturn .bool) := rfl
 theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.arraylength) := rfl
 theorem code_13 : code[13]? = some (.istore 2) := rfl
@@ -36,7 +36,7 @@ theorem code_20 : code[20]? = some (.if_ .ne 23) := rfl
 theorem code_21 : code[21]? = some (.iconst 1#32) := rfl
 theorem code_22 : code[22]? = some (.goto 24) := rfl
 theorem code_23 : code[23]? = some (.iconst 0#32) := rfl
-theorem code_24 : code[24]? = some (.ireturn) := rfl
+theorem code_24 : code[24]? = some (.ireturn .bool) := rfl
 theorem code_25 : code[25]? = some (.iconst 0#32) := rfl
 theorem code_26 : code[26]? = some (.istore 4) := rfl
 theorem code_27 : code[27]? = some (.iload 4) := rfl
@@ -75,7 +75,7 @@ theorem code_59 : code[59]? = some (.if_ .ne 62) := rfl
 theorem code_60 : code[60]? = some (.iconst 1#32) := rfl
 theorem code_61 : code[61]? = some (.goto 63) := rfl
 theorem code_62 : code[62]? = some (.iconst 0#32) := rfl
-theorem code_63 : code[63]? = some (.ireturn) := rfl
+theorem code_63 : code[63]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -124,7 +124,7 @@ def step_b0 (digesta digestb : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b3 digesta digestb) h
 
 def step_b3 (digesta digestb : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b5 (digesta digestb : Ref) (h : Heap) : AStep St :=
   bif decide (digesta = Ref.null) then
@@ -139,7 +139,7 @@ def step_b7 (digesta digestb : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b9 digesta digestb) h
 
 def step_b9 (digesta digestb : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b11 (digesta digestb : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h digesta
@@ -168,7 +168,7 @@ def step_b23 (digesta digestb : Ref) (lenA lenB : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b24 digesta digestb lenA lenB 0#32) h
 
 def step_b24 (digesta digestb : Ref) (lenA lenB s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 def step_b25 (digesta digestb : Ref) (lenA lenB : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b35 digesta digestb lenA lenB (0#32 ||| (lenA - lenB)) 0#32 Value.top) h
@@ -209,7 +209,7 @@ def step_b62 (digesta digestb : Ref) (lenA lenB result l5 : I32) (l6 : Value) (h
   AStep.jump (St.b63 digesta digestb lenA lenB result l5 l6 0#32) h
 
 def step_b63 (digesta digestb : Ref) (lenA lenB result l5 : I32) (l6 : Value) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

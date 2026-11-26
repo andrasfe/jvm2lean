@@ -52,7 +52,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 16,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbsoluteMax.getMaxValue:([I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 328

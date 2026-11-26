@@ -91,7 +91,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .invokestatic 470 2 .void,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SecondMinMax.secondBest:([IILjava/util/function/BiPredicate;)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 471

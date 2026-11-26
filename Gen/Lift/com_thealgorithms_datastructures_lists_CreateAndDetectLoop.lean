@@ -289,7 +289,7 @@ theorem code_5 : code[5]? = some (.ifnull 21) := rfl
 theorem code_6 : code[6]? = some (.aload 2) := rfl
 theorem code_7 : code[7]? = some (.unsupported "getfield com/thealgorithms/datastructures/lists/CreateAndDetectLoop$Node.next") := rfl
 theorem code_21 : code[21]? = some (.iconst 0#32) := rfl
-theorem code_22 : code[22]? = some (.ireturn) := rfl
+theorem code_22 : code[22]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -318,7 +318,7 @@ def step_b6 (head sptr fptr : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "getfield com/thealgorithms/datastructures/lists/CreateAndDetectLoop$Node.next")
 
 def step_b21 (head sptr fptr : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

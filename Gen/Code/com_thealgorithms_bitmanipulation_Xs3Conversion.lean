@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/Xs3Conversion.binaryToXs3:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 77
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/Xs3Conversion.xs3ToBinary:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 78

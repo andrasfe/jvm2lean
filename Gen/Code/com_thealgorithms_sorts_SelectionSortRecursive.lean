@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .if_icmp .ne 8,
   .iload 1,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .goto 25,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SelectionSortRecursive.findMinIndex:([Ljava/lang/Comparable;I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 667

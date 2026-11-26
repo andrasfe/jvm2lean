@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_ .ne 6,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .iload 0,
   .ineg,
@@ -77,7 +77,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_icmp .le 15,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .isub,
@@ -99,7 +99,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .invokestatic 492 2 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/TrinomialTriangle.trinomialValue:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 492

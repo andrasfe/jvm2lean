@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 16,
   .iconst (-1#32),
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/LiouvilleLambdaFunction.liouvilleLambda:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 455

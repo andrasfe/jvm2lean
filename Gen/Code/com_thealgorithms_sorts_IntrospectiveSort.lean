@@ -273,7 +273,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iconst 1#32,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 638

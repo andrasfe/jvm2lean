@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .ior,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/SwapAdjacentBits.swapAdjacentBits:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 76

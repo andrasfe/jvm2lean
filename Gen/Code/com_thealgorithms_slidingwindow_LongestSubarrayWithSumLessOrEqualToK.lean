@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 8,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/LongestSubarrayWithSumLessOrEqualToK.longestSubarrayWithSumLEK:([II)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 609

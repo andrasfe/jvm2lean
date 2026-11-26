@@ -48,7 +48,7 @@ theorem code_32 : code[32]? = some (.iload 6) := rfl
 theorem code_33 : code[33]? = some (.baload) := rfl
 theorem code_34 : code[34]? = some (.if_ .eq 37) := rfl
 theorem code_35 : code[35]? = some (.iload 6) := rfl
-theorem code_36 : code[36]? = some (.ireturn) := rfl
+theorem code_36 : code[36]? = some (.ireturn .int) := rfl
 theorem code_37 : code[37]? = some (.aload 1) := rfl
 theorem code_38 : code[38]? = some (.iload 6) := rfl
 theorem code_39 : code[39]? = some (.iaload) := rfl

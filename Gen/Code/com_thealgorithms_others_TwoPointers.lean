@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ne 30,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 4,
   .iload 1,
   .if_icmp .ge 35,
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 (-1#32),
   .goto 14,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/TwoPointers.isPairedSum:([II)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 573

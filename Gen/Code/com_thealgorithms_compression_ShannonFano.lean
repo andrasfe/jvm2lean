@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .iinc 10 1#32,
   .goto 26,
   .iload 9,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/compression/ShannonFano.findSplitIndex:(Ljava/util/List;II)I", maxLocals := 15, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 129

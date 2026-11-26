@@ -15,7 +15,7 @@ namespace lambda_S_sumOfDigitsFast_S_0
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 48#32) := rfl
 theorem code_2 : code[2]? = some (.isub) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -77,7 +77,7 @@ theorem code_17 : code[17]? = some (.idiv) := rfl
 theorem code_18 : code[18]? = some (.istore 0) := rfl
 theorem code_19 : code[19]? = some (.goto 7) := rfl
 theorem code_20 : code[20]? = some (.iload 2) := rfl
-theorem code_21 : code[21]? = some (.ireturn) := rfl
+theorem code_21 : code[21]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -197,7 +197,7 @@ theorem code_14 : code[14]? = some (.iconst 10#32) := rfl
 theorem code_15 : code[15]? = some (.idiv) := rfl
 theorem code_16 : code[16]? = some (.invokestatic 486 1 .int) := rfl
 theorem code_17 : code[17]? = some (.iadd) := rfl
-theorem code_18 : code[18]? = some (.ireturn) := rfl
+theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

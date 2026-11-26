@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iushr,
   .ixor,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/GrayCodeConversion.binaryToGray:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 51
@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .goto 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/GrayCodeConversion.grayToBinary:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 52

@@ -61,7 +61,7 @@ theorem code_45 : code[45]? = some (.goto 14) := rfl
 theorem code_46 : code[46]? = some (.aload 3) := rfl
 theorem code_47 : code[47]? = some (.iload 1) := rfl
 theorem code_48 : code[48]? = some (.baload) := rfl
-theorem code_49 : code[49]? = some (.ireturn) := rfl
+theorem code_49 : code[49]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -188,7 +188,7 @@ def step_b46 (arr : Ref) (sum n_ : I32) (isSum : Ref) (l4 : I32) (l5 : Value) (h
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds sum (Array.size d1') then
-        AStep.halt (Outcome.returned (some (Value.int (Array.getD d1' (BitVec.toNat sum) 0#32))) h)
+        AStep.halt (Outcome.returned (some (Value.int ((Array.getD d1' (BitVec.toNat sum) 0#32) &&& 1#32))) h)
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 

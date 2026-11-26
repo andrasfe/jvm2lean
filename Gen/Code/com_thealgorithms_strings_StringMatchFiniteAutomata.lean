@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iconst 1#32,
   .iadd,
-  .ireturn,
+  .ireturn .int,
   .iload 2,
   .istore 4,
   .iload 4,
@@ -59,11 +59,11 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .if_ .eq 54,
   .iload 4,
-  .ireturn,
+  .ireturn .int,
   .iinc 4 (-1#32),
   .goto 14,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/StringMatchFiniteAutomata.getNextState:(Ljava/lang/String;III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 740

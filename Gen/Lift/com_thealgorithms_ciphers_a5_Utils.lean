@@ -24,7 +24,7 @@ theorem code_8 : code[8]? = some (.unsupported "invokevirtual java/util/BitSet.g
 theorem code_16 : code[16]? = some (.iload 2) := rfl
 theorem code_17 : code[17]? = some (.if_ .ge 20) := rfl
 theorem code_18 : code[18]? = some (.iconst 0#32) := rfl
-theorem code_19 : code[19]? = some (.ireturn) := rfl
+theorem code_19 : code[19]? = some (.ireturn .bool) := rfl
 theorem code_20 : code[20]? = some (.aload 0) := rfl
 theorem code_21 : code[21]? = some (.iload 2) := rfl
 theorem code_22 : code[22]? = some (.iconst 1#32) := rfl
@@ -67,7 +67,7 @@ def step_b16 (bits : Ref) (size i : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b18 bits size i) h
 
 def step_b18 (bits : Ref) (size i : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b20 (bits : Ref) (size i : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokevirtual java/util/BitSet.set:(IZ)V")

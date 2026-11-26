@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .istore 4,
   .goto 5,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.findInsertionIndex:([I[ZI)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 639
@@ -262,11 +262,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iaload,
-  .ireturn,
+  .ireturn .int,
   .iinc 3 1#32,
   .goto 2,
   .iconst 2147483647#32,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.nearestOccupiedValueAtOrAfter:([I[ZI)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 642

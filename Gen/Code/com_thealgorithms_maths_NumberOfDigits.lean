@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .ne 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberOfDigits.numberOfDigits:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 433
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .unsupported "dadd (floating point)",
   .unsupported "invokestatic java/lang/Math.floor:(D)D (floating point)",
   .unsupported "d2i (floating point)",
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFast:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 434
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .idiv,
   .invokestatic 435 1 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsRecursion:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 435

@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iaload,
   .isub,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/prefixsum/RangeSumQuery.sumRange:([III)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 580

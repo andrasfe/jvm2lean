@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 38,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HarshadNumber.isHarshad:(J)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 402
@@ -123,7 +123,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 70,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HarshadNumber.isHarshad:(Ljava/lang/String;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 403

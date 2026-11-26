@@ -119,7 +119,7 @@ def code : Array JVM.Instr := #[
   .iinc 8 1#32,
   .goto 99,
   .iload 5,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/KCenters.findKCenters:([[II)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 322

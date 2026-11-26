@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.greater:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 670
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.greaterOrEqual:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 671
@@ -74,11 +74,11 @@ def code : Array JVM.Instr := #[
   .invokestatic 673 2 .int,
   .if_ .eq 18,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 1 1#32,
   .goto 2,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.isSorted:([Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 672
@@ -94,7 +94,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.less:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 673

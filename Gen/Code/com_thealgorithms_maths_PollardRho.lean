@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iload 1,
   .irem,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PollardRho.g:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 450
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 3,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PollardRho.pollardRho:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 451

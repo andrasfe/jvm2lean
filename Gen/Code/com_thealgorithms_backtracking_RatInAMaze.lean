@@ -114,7 +114,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 26,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/backtracking/RatInAMaze.isSafe:([[IIII[[Z)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 21

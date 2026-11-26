@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .if_icmp .ge 8,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.toCharArray:()[C",
   .astore 1,
@@ -123,7 +123,7 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 43,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestValidParentheses.getLongestValidParentheses:(Ljava/lang/String;)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 260

@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 8,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .invokestatic 763 1 .int,
   .iload 1,
@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 17,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.charEquals:(CCZ)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 716
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iconst 1#32,
   .invokestatic 719 3 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.findFirst:(Ljava/lang/String;Ljava/lang/String;)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 717
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iconst 0#32,
   .invokestatic 719 3 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.findFirstInsensitive:(Ljava/lang/String;Ljava/lang/String;)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 718
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.length:()I",
   .if_ .ne 11,
   .iconst (-1#32),
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .unsupported "invokevirtual java/lang/String.length:()I",
   .iconst 1#32,
@@ -130,10 +130,10 @@ def code : Array JVM.Instr := #[
   .isub,
   .iconst 1#32,
   .iadd,
-  .ireturn,
+  .ireturn .int,
   .goto 16,
   .iconst (-1#32),
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.firstOccurrence:(Ljava/lang/String;Ljava/lang/String;Z)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 719

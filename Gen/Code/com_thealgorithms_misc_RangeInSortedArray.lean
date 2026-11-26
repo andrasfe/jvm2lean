@@ -202,7 +202,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .invokestatic 523 4 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.getCountLessThan:([II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 522
@@ -244,7 +244,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .goto 2,
   .iload 4,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.getLessThan:([IIII)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 523

@@ -10,7 +10,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ge 5,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iinc 0 (-1#32),
   .iload 0,
   .iload 0,
@@ -45,7 +45,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/HigherLowerPowerOfTwo.nextHigherPowerOfTwo:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 54
@@ -58,10 +58,10 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ge 5,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .invokestatic 769 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/HigherLowerPowerOfTwo.nextLowerPowerOfTwo:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 55

@@ -14,11 +14,11 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .if_ .le 9,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 3,
   .if_ .ge 13,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 2,
   .aload 0,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.compareTo:(Lcom/thealgorithms/geometry/Point;)I",
@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 24,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/ConvexHull.checkPointOrientation:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 288
@@ -89,10 +89,10 @@ def code : Array JVM.Instr := #[
   .lload 4,
   .lload 6,
   .invokestatic 777 2 .int,
-  .ireturn,
+  .ireturn .int,
   .iload 3,
   .ineg,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/ConvexHull.lambda$sortCounterClockwise$0:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 290

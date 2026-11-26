@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/lists/PalindromeSinglyLinkedList$Node.next",
   .ifnonnull 7,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .astore 1,
   .aload 0,
@@ -63,7 +63,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/lists/PalindromeSinglyLinkedList$Node.val",
   .if_icmp .eq 58,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 8,
   .unsupported "getfield com/thealgorithms/datastructures/lists/PalindromeSinglyLinkedList$Node.next",
   .astore 8,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .astore 7,
   .goto 47,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/PalindromeSinglyLinkedList.isPalindromeOptimised:(Lcom/thealgorithms/datastructures/lists/PalindromeSinglyLinkedList$Node;)Z", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 182

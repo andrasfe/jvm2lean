@@ -19,7 +19,7 @@ theorem code_3 : code[3]? = some (.iload 0) := rfl
 theorem code_4 : code[4]? = some (.invokestatic 463 1 .int) := rfl
 theorem code_5 : code[5]? = some (.if_ .eq 8) := rfl
 theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
-theorem code_7 : code[7]? = some (.ireturn) := rfl
+theorem code_7 : code[7]? = some (.ireturn .bool) := rfl
 theorem code_8 : code[8]? = some (.iload 0) := rfl
 theorem code_9 : code[9]? = some (.invokestatic 485 1 .int) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
@@ -28,7 +28,7 @@ theorem code_12 : code[12]? = some (.if_icmp .ne 15) := rfl
 theorem code_13 : code[13]? = some (.iconst 1#32) := rfl
 theorem code_14 : code[14]? = some (.goto 16) := rfl
 theorem code_15 : code[15]? = some (.iconst 0#32) := rfl
-theorem code_16 : code[16]? = some (.ireturn) := rfl
+theorem code_16 : code[16]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -72,7 +72,7 @@ def step_b5 (number s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b6 number) h
 
 def step_b6 (number : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b8 (number : I32) (h : Heap) : AStep St :=
   AStep.call 485 [(Value.int number)] h RetTy.int (fun r1' => (St.b10 number r1'))
@@ -93,7 +93,7 @@ def step_b15 (number : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b16 number 0#32) h
 
 def step_b16 (number s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -233,7 +233,7 @@ theorem code_34 : code[34]? = some (.invokestatic 485 1 .int) := rfl
 theorem code_35 : code[35]? = some (.iadd) := rfl
 theorem code_36 : code[36]? = some (.istore 1) := rfl
 theorem code_37 : code[37]? = some (.iload 1) := rfl
-theorem code_38 : code[38]? = some (.ireturn) := rfl
+theorem code_38 : code[38]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

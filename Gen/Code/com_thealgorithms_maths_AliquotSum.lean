@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .gt 4,
   .iconst (-1#32),
-  .ireturn,
+  .ireturn .int,
   .iconst 1#32,
   .istore 1,
   .iload 0,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .istore 1,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AliquotSum.getAliquotSum:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 335
@@ -60,7 +60,7 @@ namespace lambda_S_getAliquotValue_S_0
 def code : Array JVM.Instr := #[
   .iinc 0 1#32,
   .iload 0,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AliquotSum.lambda$getAliquotValue$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 336
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 7,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AliquotSum.lambda$getAliquotValue$1:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 337

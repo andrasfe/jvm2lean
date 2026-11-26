@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 7,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .int,
   .aload 0,
   .iconst 0#32,
   .iaload,
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .goto 24,
   .lload 1,
   .l2i,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/MaximumProductSubarray.maxProduct:([I)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 262

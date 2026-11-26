@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iload 2,
   .invokestatic 132 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/AnytoAny.convertBase:(III)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 131
@@ -63,7 +63,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 4,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/AnytoAny.fromDecimal:(II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 132
@@ -96,7 +96,7 @@ def code : Array JVM.Instr := #[
   .istore 0,
   .goto 4,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/AnytoAny.toDecimal:(II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 133

@@ -28,6 +28,7 @@ macro_rules
         stepInstr, ibin, lbin, lshift, iun, lun, stackOp, branch, switchStep, arrLoad, arrStore,
         Frame.advance, Frame.jump, Frame.pushRet, getLocal, setLocal, splitArgs, Value.isCat2,
         Cond.eval, RetTy.pushTo, refEq, isNull,
+        storeNorm_int, storeNorm_bool, storeNorm_byte, storeNorm_char, storeNorm_short,
         cond_true', cond_false', Bool.or_false, Bool.false_or, Bool.or_true, Bool.true_or,
         Bool.not_true, Bool.not_false, Nat.reduceAdd, $ls,*])
 

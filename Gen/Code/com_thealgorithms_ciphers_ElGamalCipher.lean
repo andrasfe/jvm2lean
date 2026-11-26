@@ -216,7 +216,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/math/BigInteger.equals:(Ljava/lang/Object;)Z",
   .if_ .eq 6,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .unsupported "getstatic java/math/BigInteger.TWO",
   .aload 1,
@@ -225,7 +225,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/math/BigInteger.equals:(Ljava/lang/Object;)Z",
   .if_ .eq 15,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .aload 0,
   .aload 2,
   .aload 1,
@@ -236,7 +236,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 25,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/ElGamalCipher.isValidGenerator:(Ljava/math/BigInteger;Ljava/math/BigInteger;Ljava/math/BigInteger;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 92

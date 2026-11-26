@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .goto 4,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/HexToOct.decimalToOctal:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 149
@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 9,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/HexToOct.hexToDecimal:(Ljava/lang/String;)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 150
@@ -94,7 +94,7 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .iload 1,
   .invokestatic 149 1 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/HexToOct.hexToOctal:(Ljava/lang/String;)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 151

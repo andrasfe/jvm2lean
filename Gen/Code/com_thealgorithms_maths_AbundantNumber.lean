@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 11,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.isAbundant:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 331
@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 9,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.isAbundantNumber:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 332
@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .iinc 2 1#32,
   .goto 6,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.sumOfDivisors:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 333

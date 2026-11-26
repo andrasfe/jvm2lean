@@ -120,7 +120,7 @@ theorem code_68 : code[68]? = some (.iload 1) := rfl
 theorem code_69 : code[69]? = some (.iload 2) := rfl
 theorem code_70 : code[70]? = some (.if_icmp .ne 73) := rfl
 theorem code_71 : code[71]? = some (.iconst 0#32) := rfl
-theorem code_72 : code[72]? = some (.ireturn) := rfl
+theorem code_72 : code[72]? = some (.ireturn .int) := rfl
 theorem code_73 : code[73]? = some (.iload 3) := rfl
 theorem code_74 : code[74]? = some (.iload 3) := rfl
 theorem code_75 : code[75]? = some (.unsupported "multianewarray") := rfl

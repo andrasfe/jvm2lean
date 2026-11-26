@@ -18,11 +18,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .lt 13,
   .iload 2,
-  .ireturn,
+  .ireturn .int,
   .iinc 2 1#32,
   .goto 2,
   .iconst (-255#32),
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/FirstFitCPU.findFirstFit:([II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 551

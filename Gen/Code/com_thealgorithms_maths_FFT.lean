@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 2,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FFT.findLog2:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 367
@@ -112,7 +112,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 4,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FFT.reverseBits:(II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 369

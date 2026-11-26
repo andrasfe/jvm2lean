@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .goto 9,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/NonRepeatingNumberFinder.findNonRepeatingNumber:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 64

@@ -19,12 +19,12 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 14,
   .iconst 2#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 2#32,
   .if_icmp .ne 19,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 1#32,
   .isub,
@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .invokestatic 421 1 .int,
   .iadd,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LucasSeries.lucasSeries:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 421
@@ -56,12 +56,12 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .if_icmp .ne 14,
   .iconst 2#32,
-  .ireturn,
+  .ireturn .int,
   .iload 0,
   .iconst 2#32,
   .if_icmp .ne 19,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .int,
   .iconst 2#32,
   .istore 1,
   .iconst 1#32,
@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 25,
   .iload 2,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LucasSeries.lucasSeriesIteration:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 422

@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .iload 0,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Knapsack.knapSack:(I[I[I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 244
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 5,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Knapsack.lambda$throwIfInvalidInput$0:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 245

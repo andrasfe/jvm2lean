@@ -187,7 +187,7 @@ def code : Array JVM.Instr := #[
   .idiv,
   .iconst 10#32,
   .irem,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.getDigit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 663

@@ -16,7 +16,7 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst (-2147483648#32)) := rfl
 theorem code_2 : code[2]? = some (.iconst 2147483647#32) := rfl
 theorem code_3 : code[3]? = some (.invokestatic 194 3 .int) := rfl
-theorem code_4 : code[4]? = some (.ireturn) := rfl
+theorem code_4 : code[4]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -32,7 +32,7 @@ def step_b0 (root : Ref) (h : Heap) : AStep St :=
   AStep.call 194 [(Value.ref root), (Value.int (-2147483648#32)), (Value.int 2147483647#32)] h RetTy.int (fun r1' => (St.b4 root r1'))
 
 def step_b4 (root : Ref) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -73,7 +73,7 @@ namespace isBSTUtil
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data") := rfl
 
@@ -96,7 +96,7 @@ def step_b0 (node : Ref) (min max : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b2 node min max) h
 
 def step_b2 (node : Ref) (min max : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b4 (node : Ref) (min max : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data")

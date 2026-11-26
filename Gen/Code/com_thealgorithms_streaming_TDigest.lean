@@ -166,7 +166,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .invokestatic 704 4 .void,
   .iload 7,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/TDigest.partition:([D[DII)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 702

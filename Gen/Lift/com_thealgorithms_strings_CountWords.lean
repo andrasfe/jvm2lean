@@ -15,7 +15,7 @@ namespace secondaryWordCount
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.unsupported "invokestatic com/thealgorithms/strings/CountWords.removeSpecialCharacters:(Ljava/lang/String;)Ljava/lang/String; (returns an object)") := rfl
 
@@ -92,7 +92,7 @@ theorem code_1 : code[1]? = some (.ifnull 5) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.unsupported "invokevirtual java/lang/String.isEmpty:()Z") := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

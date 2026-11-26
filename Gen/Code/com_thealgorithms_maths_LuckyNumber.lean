@@ -20,7 +20,7 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 15,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 2,
   .iload 2,
   .iload 1,
@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .goto 6,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.isLucky:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 423
@@ -46,7 +46,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .invokestatic 425 2 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.isLuckyNumber:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 424
@@ -59,13 +59,13 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_icmp .le 5,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iload 1,
   .irem,
   .if_ .ne 11,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iload 0,
   .iload 1,
@@ -77,7 +77,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .invokestatic 425 2 .int,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.isLuckyRecursiveApproach:(II)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 425

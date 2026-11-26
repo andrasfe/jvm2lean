@@ -15,7 +15,7 @@ namespace countLeadingZeros
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.if_ .ne 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 32#32) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
 theorem code_5 : code[5]? = some (.istore 1) := rfl
 theorem code_6 : code[6]? = some (.iconst (-2147483648#32)) := rfl
@@ -31,7 +31,7 @@ theorem code_15 : code[15]? = some (.iushr) := rfl
 theorem code_16 : code[16]? = some (.istore 2) := rfl
 theorem code_17 : code[17]? = some (.goto 8) := rfl
 theorem code_18 : code[18]? = some (.iload 1) := rfl
-theorem code_19 : code[19]? = some (.ireturn) := rfl
+theorem code_19 : code[19]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

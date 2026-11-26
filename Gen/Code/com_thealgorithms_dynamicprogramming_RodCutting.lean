@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 1,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/RodCutting.cutRod:([II)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 272

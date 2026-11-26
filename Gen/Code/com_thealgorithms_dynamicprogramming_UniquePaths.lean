@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 0,
   .invokestatic 279 2 .int,
-  .ireturn,
+  .ireturn .int,
   .iload 1,
   .newarray .int,
   .astore 2,
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/UniquePaths.uniquePaths:(II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 279

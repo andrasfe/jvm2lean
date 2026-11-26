@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .gt 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 1#32,
   .istore 1,
   .iload 0,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 48,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectNumber.isPerfectNumber2:(I)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 444
@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .gt 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iconst 0#32,
   .istore 1,
   .iconst 1#32,
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 27,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectNumber.isPerfectNumber:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 445

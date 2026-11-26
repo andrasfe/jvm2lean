@@ -7,6 +7,8 @@
     * branch targets are instruction indices instead of byte offsets;
     * `tableswitch` is given as explicit (key, target) pairs;
     * `invokestatic` carries the callee's method id, its argument count and return kind;
+    * `ireturn` carries the declared return type of its method (`boolean`, `byte`, `char`,
+      `short` or `int`), because JVMS §6.5 makes the returned value depend on it;
     * `new C` / `invokespecial C.<init>` appear only for the modelled exception classes
       (`new_exn`, `init_exn`).
   Every other instruction is transcribed as `unsupported` and executing it yields
@@ -39,7 +41,7 @@ inductive Instr where
   | goto (target : Nat)
   | tableswitch (cases : List (I32 × Nat)) (default : Nat)
   | lookupswitch (cases : List (I32 × Nat)) (default : Nat)
-  | ireturn | lreturn | areturn | return_
+  | ireturn (k : ElemKind) | lreturn | areturn | return_
   | invokestatic (m : Nat) (nargs : Nat) (ret : RetTy)
   | newarray (k : ElemKind) | newarray_long
   | arraylength

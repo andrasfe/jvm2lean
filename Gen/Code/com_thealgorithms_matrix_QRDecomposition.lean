@@ -26,11 +26,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .if_ .ne 21,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 3 1#32,
   .goto 7,
   .iconst 1#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.hasValidRows:([[D)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 505
@@ -63,11 +63,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .eq 25,
   .iconst 1#32,
-  .ireturn,
+  .ireturn .bool,
   .iinc 4 1#32,
   .goto 12,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.isJaggedMatrix:([[D)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 506

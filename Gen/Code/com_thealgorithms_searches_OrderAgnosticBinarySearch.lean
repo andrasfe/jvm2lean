@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .if_icmp .ne 29,
   .iload 5,
-  .ireturn,
+  .ireturn .int,
   .iload 4,
   .if_ .eq 46,
   .aload 0,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .goto 11,
   .iconst (-1#32),
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/OrderAgnosticBinarySearch.binSearchAlgo:([IIII)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 598

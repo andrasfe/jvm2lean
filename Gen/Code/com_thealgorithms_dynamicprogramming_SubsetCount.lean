@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .iload 1,
   .iaload,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SubsetCount.getCountSO:([II)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 274

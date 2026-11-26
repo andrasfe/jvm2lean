@@ -42,7 +42,7 @@ theorem code_26 : code[26]? = some (.istore 1) := rfl
 theorem code_27 : code[27]? = some (.iinc 2 1#32) := rfl
 theorem code_28 : code[28]? = some (.goto 14) := rfl
 theorem code_29 : code[29]? = some (.iload 1) := rfl
-theorem code_30 : code[30]? = some (.ireturn) := rfl
+theorem code_30 : code[30]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

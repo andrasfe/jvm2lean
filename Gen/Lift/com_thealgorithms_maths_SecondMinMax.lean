@@ -200,7 +200,7 @@ theorem code_46 : code[46]? = some (.iload 4) := rfl
 theorem code_47 : code[47]? = some (.iload 1) := rfl
 theorem code_48 : code[48]? = some (.invokestatic 470 2 .void) := rfl
 theorem code_49 : code[49]? = some (.iload 4) := rfl
-theorem code_50 : code[50]? = some (.ireturn) := rfl
+theorem code_50 : code[50]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where

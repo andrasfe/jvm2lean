@@ -151,14 +151,14 @@ theorem code_5 : code[5]? = some (.iconst 48#32) := rfl
 theorem code_6 : code[6]? = some (.iload 0) := rfl
 theorem code_7 : code[7]? = some (.iadd) := rfl
 theorem code_8 : code[8]? = some (.i2c) := rfl
-theorem code_9 : code[9]? = some (.ireturn) := rfl
+theorem code_9 : code[9]? = some (.ireturn .char) := rfl
 theorem code_10 : code[10]? = some (.iconst 65#32) := rfl
 theorem code_11 : code[11]? = some (.iload 0) := rfl
 theorem code_12 : code[12]? = some (.iadd) := rfl
 theorem code_13 : code[13]? = some (.iconst 10#32) := rfl
 theorem code_14 : code[14]? = some (.isub) := rfl
 theorem code_15 : code[15]? = some (.i2c) := rfl
-theorem code_16 : code[16]? = some (.ireturn) := rfl
+theorem code_16 : code[16]? = some (.ireturn .char) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -187,10 +187,10 @@ def step_b2 (value : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b5 value) h
 
 def step_b5 (value : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (48#32 + value))))) h)
+  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 (48#32 + value))))))) h)
 
 def step_b10 (value : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 ((65#32 + value) - 10#32))))) h)
+  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 ((65#32 + value) - 10#32))))))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St

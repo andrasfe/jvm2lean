@@ -62,7 +62,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 34,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/Damm.dammCheck:(Ljava/lang/String;)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 548
@@ -74,7 +74,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .invokestatic 747 2 .int,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/Damm.lambda$toIntArray$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 549

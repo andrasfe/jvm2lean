@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .if_ .gt 4,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .iload 0,
   .iconst 1#32,
@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 15,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/IsPowerTwo.isPowerTwo:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 59

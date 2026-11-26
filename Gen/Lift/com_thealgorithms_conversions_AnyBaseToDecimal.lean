@@ -18,14 +18,14 @@ theorem code_2 : code[2]? = some (.if_ .eq 7) := rfl
 theorem code_3 : code[3]? = some (.iload 0) := rfl
 theorem code_4 : code[4]? = some (.iconst 48#32) := rfl
 theorem code_5 : code[5]? = some (.isub) := rfl
-theorem code_6 : code[6]? = some (.ireturn) := rfl
+theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl
 theorem code_8 : code[8]? = some (.invokestatic 759 1 .int) := rfl
 theorem code_9 : code[9]? = some (.if_ .eq 14) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
 theorem code_11 : code[11]? = some (.iconst 55#32) := rfl
 theorem code_12 : code[12]? = some (.isub) := rfl
-theorem code_13 : code[13]? = some (.ireturn) := rfl
+theorem code_13 : code[13]? = some (.ireturn .int) := rfl
 theorem code_14 : code[14]? = some (.new_exn "java/lang/NumberFormatException") := rfl
 theorem code_15 : code[15]? = some (.dup) := rfl
 theorem code_16 : code[16]? = some (.iload 0) := rfl

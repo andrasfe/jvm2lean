@@ -470,7 +470,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 65,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.onSegment:(Lcom/thealgorithms/geometry/BentleyOttmann$Segment;Ljava/awt/geom/Point2D$Double;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 286
@@ -500,7 +500,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 21,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.pointsEqual:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 287

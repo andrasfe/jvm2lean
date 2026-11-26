@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 6,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/ReverseBits.reverseBits:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 70

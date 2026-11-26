@@ -112,7 +112,7 @@ def code : Array JVM.Instr := #[
   .iinc 9 1#32,
   .goto 27,
   .iload 7,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SmithWaterman.align:(Ljava/lang/String;Ljava/lang/String;III)I", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 273

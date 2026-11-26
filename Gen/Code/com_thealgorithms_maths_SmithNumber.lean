@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .invokestatic 463 1 .int,
   .if_ .eq 8,
   .iconst 0#32,
-  .ireturn,
+  .ireturn .bool,
   .iload 0,
   .invokestatic 485 1 .int,
   .iload 0,
@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 16,
   .iconst 0#32,
-  .ireturn]
+  .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SmithNumber.isSmithNumber:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 478
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .istore 1,
   .iload 1,
-  .ireturn]
+  .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SmithNumber.primeFactorDigitSum:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
 abbrev id : Nat := 479

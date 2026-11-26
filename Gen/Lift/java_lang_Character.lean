@@ -15,7 +15,7 @@ namespace digit_CI_I
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 1) := rfl
 theorem code_2 : code[2]? = some (.invokestatic 747 2 .int) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -113,7 +113,7 @@ end digit_II_I
 namespace getNumericValue_C_I
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 749 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -253,7 +253,7 @@ end getType
 namespace isDigit_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 752 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -269,7 +269,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 752 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -351,7 +351,7 @@ end isDigit_I_Z
 namespace isLetter_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 754 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -367,7 +367,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 754 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -415,7 +415,7 @@ theorem code_6 : code[6]? = some (.if_ .eq 9) := rfl
 theorem code_7 : code[7]? = some (.iconst 1#32) := rfl
 theorem code_8 : code[8]? = some (.goto 10) := rfl
 theorem code_9 : code[9]? = some (.iconst 0#32) := rfl
-theorem code_10 : code[10]? = some (.ireturn) := rfl
+theorem code_10 : code[10]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -449,7 +449,7 @@ def step_b9 (codePoint : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b10 codePoint 0#32) h
 
 def step_b10 (codePoint s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -513,7 +513,7 @@ end isLetter_I_Z
 namespace isLetterOrDigit_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 756 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -529,7 +529,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 756 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -577,7 +577,7 @@ theorem code_6 : code[6]? = some (.if_ .eq 9) := rfl
 theorem code_7 : code[7]? = some (.iconst 1#32) := rfl
 theorem code_8 : code[8]? = some (.goto 10) := rfl
 theorem code_9 : code[9]? = some (.iconst 0#32) := rfl
-theorem code_10 : code[10]? = some (.ireturn) := rfl
+theorem code_10 : code[10]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -611,7 +611,7 @@ def step_b9 (codePoint : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b10 codePoint 0#32) h
 
 def step_b10 (codePoint s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -675,7 +675,7 @@ end isLetterOrDigit_I_Z
 namespace isLowerCase_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 758 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -691,7 +691,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 758 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -773,7 +773,7 @@ end isLowerCase_I_Z
 namespace isUpperCase_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 760 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -789,7 +789,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 760 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -871,7 +871,7 @@ end isUpperCase_I_Z
 namespace isWhitespace_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 762 1 .int) := rfl
-theorem code_2 : code[2]? = some (.ireturn) := rfl
+theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -887,7 +887,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 762 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int s0)) h)
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -970,7 +970,7 @@ namespace toLowerCase_C_C
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 764 1 .int) := rfl
 theorem code_2 : code[2]? = some (.i2c) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .char) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -986,7 +986,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 764 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 s0)))) h)
+  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 s0)))))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -1069,7 +1069,7 @@ namespace toUpperCase_C_C
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.invokestatic 766 1 .int) := rfl
 theorem code_2 : code[2]? = some (.i2c) := rfl
-theorem code_3 : code[3]? = some (.ireturn) := rfl
+theorem code_3 : code[3]? = some (.ireturn .char) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -1085,7 +1085,7 @@ def step_b0 (ch : I32) (h : Heap) : AStep St :=
   AStep.call 766 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 s0)))) h)
+  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 s0)))))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
