@@ -542,9 +542,11 @@ public final class RandGen {
 
     private boolean action(Ctx c, int k) {
         CodeBuilder cb = c.cb;
-        if (k < 6) {
+        if (k < 5) {
             cb.loadConstant(ic());
             c.push(Ty.I);
+        } else if (k < 6) {
+            refCompare(c);
         } else if (k < 9) {
             cb.loadConstant(jc());
             c.push(Ty.J);
@@ -892,6 +894,38 @@ public final class RandGen {
         cb.labelBinding(end);
         c.push(Ty.I);
         return true;
+    }
+
+    /** Push one reference of a random kind: null, a string constant, the string local, or an array. */
+    private void pushRef(Ctx c) {
+        CodeBuilder cb = c.cb;
+        switch (r.nextInt(4)) {
+            case 0: cb.aconst_null(); break;
+            case 1: cb.loadConstant(MSGS[r.nextInt(MSGS.length)]); break;
+            case 2: cb.aload(c.strSlot); break;
+            default: cb.aload(pick(c.arrs.get(ARR[r.nextInt(ARR.length)]))); break;
+        }
+    }
+
+    /**
+     * Compare two references of independently chosen kinds with if_acmpeq / if_acmpne, so that
+     * every pairing (array vs. string constant, string vs. string, null vs. anything, the same
+     * array twice, ...) occurs often.  Leaves 0 or 1 on the stack.
+     */
+    private void refCompare(Ctx c) {
+        CodeBuilder cb = c.cb;
+        Label yes = cb.newLabel();
+        Label end = cb.newLabel();
+        pushRef(c);
+        if (r.nextInt(5) == 0) cb.dup();
+        else pushRef(c);
+        cb.branch(r.nextBoolean() ? Opcode.IF_ACMPEQ : Opcode.IF_ACMPNE, yes);
+        cb.iconst_0();
+        cb.goto_(end);
+        cb.labelBinding(yes);
+        cb.iconst_1();
+        cb.labelBinding(end);
+        c.push(Ty.I);
     }
 
     private boolean arrayLoad(Ctx c) {
