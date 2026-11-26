@@ -18,3 +18,14 @@ root = "Run.Main"
 # Generated from the subject by tools/ (deep embedding, lifted form, equivalence proofs).
 [[lean_lib]]
 name = "Gen"
+
+# Kernel-level axiom audit (CI gate): `lake exe audit <out-file> <root modules...>`.
+[[lean_exe]]
+name = "audit"
+root = "Audit.Main"
+supportInterpreter = true
+
+# Evidence-cited specifications of subject methods (written by the spec agent, checked by Lean).
+[[lean_lib]]
+name = "Specs"
+globs = ["Specs.+"]

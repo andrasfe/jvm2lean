@@ -472,6 +472,56 @@ public final class Harness {
         return s;
     }
 
+    /**
+     * Invoke one method on explicit arguments and return the rendered outcome (used to reproduce
+     * counterexamples of refuted claims on the real JVM).  Arguments are written like the lines of
+     * a cases file: {@code int 5}, {@code long -1}, {@code null}, {@code iarr int 2 9 6}.
+     */
+    public static String invokeOnce(Path classesDir, Analysis an, String key, List<String> argSpecs, URL[] deps)
+        throws Exception {
+        MethodIr m = an.methods.get(key);
+        if (m == null) throw new IllegalArgumentException("unknown method " + key);
+        ClassLoader depLoader = new URLClassLoader(deps, Harness.class.getClassLoader());
+        ClassLoader cl = m.fromJdk ? ClassLoader.getPlatformClassLoader() : new SubjectLoader(classesDir, depLoader, false);
+        Method jm = find(m, cl);
+        if (jm == null) throw new IllegalArgumentException("method cannot be invoked by the harness: " + key);
+        Class<?>[] ps = jm.getParameterTypes();
+        if (ps.length != argSpecs.size()) throw new IllegalArgumentException("expected " + ps.length + " arguments");
+        Object[] args = new Object[ps.length];
+        for (int i = 0; i < ps.length; i++) args[i] = parseArg(argSpecs.get(i), ps[i]);
+        String[] why = new String[1];
+        String out = runInThread(jm, args, why);
+        return out == null ? "inconclusive " + why[0] : out;
+    }
+
+    private static Object parseArg(String spec, Class<?> t) {
+        String[] f = spec.trim().split("\\s+");
+        if (f[0].equals("null")) return null;
+        if (!t.isArray()) {
+            long v = Long.parseLong(f[1]);
+            if (t == int.class) return (int) v;
+            if (t == long.class) return v;
+            if (t == boolean.class) return v != 0;
+            if (t == byte.class) return (byte) v;
+            if (t == short.class) return (short) v;
+            return (char) v;
+        }
+        Class<?> c = t.getComponentType();
+        int off = f[0].equals("larr") ? 2 : 3;
+        int n = f.length - off;
+        Object arr = java.lang.reflect.Array.newInstance(c, n);
+        for (int i = 0; i < n; i++) {
+            long v = Long.parseLong(f[off + i]);
+            if (c == int.class) java.lang.reflect.Array.setInt(arr, i, (int) v);
+            else if (c == long.class) java.lang.reflect.Array.setLong(arr, i, v);
+            else if (c == boolean.class) java.lang.reflect.Array.setBoolean(arr, i, v != 0);
+            else if (c == byte.class) java.lang.reflect.Array.setByte(arr, i, (byte) v);
+            else if (c == short.class) java.lang.reflect.Array.setShort(arr, i, (short) v);
+            else java.lang.reflect.Array.setChar(arr, i, (char) v);
+        }
+        return arr;
+    }
+
     private static Method find(MethodIr m, ClassLoader cl) throws ReflectiveOperationException {
         Class<?> c = Class.forName(m.owner.replace('/', '.'), false, cl);
         Class<?>[] ps = paramTypes(m, cl);

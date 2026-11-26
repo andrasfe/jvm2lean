@@ -72,13 +72,13 @@ public final class Lifter {
 
     record Jump(int pc, SV[] locals, List<SV> stack, String heap) implements Node {}
 
-    record CallN(String callee, List<String> args, String heap, char ret, String binder, Jump cont)
-        implements Node {}
+    record CallN(String callee, List<String> args, List<SV> argSVs, String heap, char ret, String binder,
+        Jump cont) implements Node {}
 
     record Cond(String c, Node t, Node e) implements Node {}
 
     /** A heap eliminator: {@code head (const_1) ... (const_k) (fun binders => body)}. */
-    record Elim(String head, List<Node> consts, String binders, Node body) implements Node {}
+    record Elim(String kind, String head, List<Node> consts, String binders, Node body) implements Node {}
 
     /** Entry state of a basic block. */
     static final class BlockIn {
@@ -410,7 +410,7 @@ public final class Lifter {
                     else if (x.ret == 'A') st.push(T.R, binder);
                     // after the call the heap is whatever the callee left: a fresh variable bound by AStep.run
                     Jump cont = new Jump(st.pc, st.locals.clone(), new ArrayList<>(st.stack), null);
-                    return new CallN(x.callee, args, heapAtCall, x.ret, binder, cont);
+                    return new CallN(x.callee, args, popped, heapAtCall, x.ret, binder, cont);
                 }
                 case newarray: case newarray_long: {
                     SV n = st.pop(T.I);
@@ -431,7 +431,7 @@ public final class Lifter {
                     List<Node> consts = List.of(new Halt("(JExn.nullPointer.outcome " + st.heap + ")"), new Halt("Outcome.stuck"));
                     st.push(T.I, "(BitVec.ofNat 32 " + nb + ")");
                     st.pc++;
-                    return new Elim(hd, consts, nb, exec(st, start, end));
+                    return new Elim("withArrLen", hd, consts, nb, exec(st, start, end));
                 }
                 case iaload: case baload: case caload: case saload: {
                     SV i = st.pop(T.I);
@@ -443,7 +443,7 @@ public final class Lifter {
                     st.push(T.I, "(Array.getD " + d + " (BitVec.toNat " + i.e + ") 0#32)");
                     st.pc++;
                     Node rest = exec(st, start, end);
-                    return new Elim(hd, consts, "_ _ " + d,
+                    return new Elim("withIArr", hd, consts, "_ _ " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
                 case laload: {
@@ -456,7 +456,7 @@ public final class Lifter {
                     st.push(T.J, "(Array.getD " + d + " (BitVec.toNat " + i.e + ") 0#64)");
                     st.pc++;
                     Node rest = exec(st, start, end);
-                    return new Elim(hd, consts, "_ " + d,
+                    return new Elim("withLArr", hd, consts, "_ " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
                 case iastore: case bastore: case castore: case sastore: {
@@ -475,7 +475,7 @@ public final class Lifter {
                     st.freshRef = null;
                     st.pc++;
                     Node rest = exec(st, start, end);
-                    return new Elim(hd, consts, a + " " + k + " " + d,
+                    return new Elim("withIArr", hd, consts, a + " " + k + " " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
                 case lastore: {
@@ -493,7 +493,7 @@ public final class Lifter {
                     st.freshRef = null;
                     st.pc++;
                     Node rest = exec(st, start, end);
-                    return new Elim(hd, consts, a + " " + d,
+                    return new Elim("withLArr", hd, consts, a + " " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
                 case new_exn: {
@@ -527,7 +527,7 @@ public final class Lifter {
                     st.heap = "(Heap.put " + h0 + " " + a + " (HeapObj.exn " + c + " " + msg + "))";
                     st.freshRef = null;
                     st.pc++;
-                    return new Elim("Heap.withUninit " + h0 + " " + r.e, List.of(new Halt("Outcome.stuck")),
+                    return new Elim("withUninit", "Heap.withUninit " + h0 + " " + r.e, List.of(new Halt("Outcome.stuck")),
                         a + " " + c, exec(st, start, end));
                 }
                 case athrow: {
@@ -536,7 +536,7 @@ public final class Lifter {
                         return new Halt("(Outcome.threw { cls := " + st.freshCls + ", msg := " + st.freshMsg + " } " + st.heap + ")");
                     }
                     String e = fresh("e");
-                    return new Elim("Heap.withExn " + st.heap + " " + r.e,
+                    return new Elim("withExn", "Heap.withExn " + st.heap + " " + r.e,
                         List.of(new Halt("(JExn.nullPointer.outcome " + st.heap + ")"), new Halt("Outcome.stuck")),
                         e, new Halt("(Outcome.threw " + e + " " + st.heap + ")"));
                 }
@@ -868,6 +868,227 @@ public final class Lifter {
         return sb.append("] }").toString();
     }
 
+    // ---- closed forms for loop-free methods -----------------------------------------
+
+    private void calls(Node n, List<CallN> out) {
+        switch (n) {
+            case Halt h -> { }
+            case Jump j -> { }
+            case CallN c -> out.add(c);
+            case Cond c -> {
+                calls(c.t(), out);
+                calls(c.e(), out);
+            }
+            case Elim e -> {
+                for (Node k : e.consts()) calls(k, out);
+                calls(e.body(), out);
+            }
+        }
+    }
+
+    /** Keys of the methods called from reachable blocks, in a fixed order. */
+    public List<String> callees() {
+        java.util.LinkedHashSet<String> s = new java.util.LinkedHashSet<>();
+        for (Node t : trees.values()) {
+            List<CallN> cs = new ArrayList<>();
+            calls(t, cs);
+            for (CallN c : cs) s.add(c.callee());
+        }
+        return new ArrayList<>(s);
+    }
+
+    /** Blocks in an order where every block comes after all its successors, or null if there is a cycle. */
+    private List<Integer> postorder() {
+        List<Integer> order = new ArrayList<>();
+        Map<Integer, Integer> state = new TreeMap<>();
+        if (!dfs(0, state, order)) return null;
+        return order;
+    }
+
+    private boolean dfs(int pc, Map<Integer, Integer> state, List<Integer> order) {
+        Integer st = state.get(pc);
+        if (st != null) return st == 2;
+        state.put(pc, 1);
+        List<Jump> js = new ArrayList<>();
+        leaves(trees.get(pc), js);
+        for (Jump j : js) if (!dfs(j.pc(), state, order)) return false;
+        state.put(pc, 2);
+        order.add(pc);
+        return true;
+    }
+
+    /** Why this method has no closed form of its own (ignoring its callees), or null. */
+    public String closedObstacle() {
+        if (postorder() == null) return "has a loop";
+        for (Node t : trees.values()) {
+            List<CallN> cs = new ArrayList<>();
+            calls(t, cs);
+            for (CallN c : cs) {
+                for (SV a : c.argSVs()) {
+                    if (a.t() != T.I && a.t() != T.J && a.t() != T.R) return "passes a string or untyped value to a call";
+                }
+            }
+        }
+        return null;
+    }
+
+    private void printFn(Node n, StringBuilder sb, String ind, java.util.function.Function<String, String> leanName)
+        throws LiftFailure {
+        switch (n) {
+            case Halt h -> sb.append(ind).append(h.outcome());
+            case Jump j -> sb.append(ind).append("fn_b").append(j.pc()).append(jumpArgs(j)).append(' ').append(j.heap());
+            case CallN c -> {
+                String hv = "h" + c.binder().replace("_", "v");
+                sb.append(ind).append("Outcome.andThen (").append(leanName.apply(c.callee())).append(".fn");
+                for (SV a : c.argSVs()) sb.append(' ').append(a.e());
+                sb.append(' ').append(c.heap()).append(") ").append(Ir.leanRet(c.ret()).replace(".", "RetTy."))
+                    .append(" (fun ").append(c.binder()).append(' ').append(hv).append(" => fn_b").append(c.cont().pc())
+                    .append(jumpArgs(c.cont())).append(' ').append(hv).append(")");
+            }
+            case Cond c -> {
+                sb.append(ind).append("bif ").append(c.c()).append(" then\n");
+                printFn(c.t(), sb, ind + "  ", leanName);
+                sb.append("\n").append(ind).append("else\n");
+                printFn(c.e(), sb, ind + "  ", leanName);
+            }
+            case Elim e -> {
+                sb.append(ind).append(e.head());
+                for (Node k : e.consts()) {
+                    sb.append("\n").append(ind).append("  (");
+                    StringBuilder inner = new StringBuilder();
+                    printFn(k, inner, "", leanName);
+                    sb.append(inner).append(")");
+                }
+                sb.append("\n").append(ind).append("  (fun ").append(e.binders()).append(" =>\n");
+                printFn(e.body(), sb, ind + "    ", leanName);
+                sb.append(")");
+            }
+        }
+    }
+
+    /** A proof term of {@code AStep.Reaches P step <lifted tree> <closed-form tree>} with the same shape. */
+    private void printProof(Node n, StringBuilder sb, List<String> callees,
+        java.util.function.Function<String, String> leanName) throws LiftFailure {
+        switch (n) {
+            case Halt h -> sb.append(".halt");
+            case Jump j -> sb.append(".jump (fn_b").append(j.pc()).append("_ok P hd").append(jumpArgs(j)).append(' ')
+                .append(j.heap()).append(")");
+            case CallN c -> {
+                String hv = "h" + c.binder().replace("_", "v");
+                StringBuilder dep = new StringBuilder("hd.2");
+                for (int i = 0; i < callees.indexOf(c.callee()); i++) dep.append(".2");
+                dep.append(".1");
+                sb.append(".call (").append(leanName.apply(c.callee())).append(".fn_ok P ").append(dep);
+                for (SV a : c.argSVs()) sb.append(' ').append(a.e());
+                sb.append(' ').append(c.heap()).append(") (fun ").append(c.binder()).append(' ').append(hv)
+                    .append(" => fn_b").append(c.cont().pc()).append("_ok P hd").append(jumpArgs(c.cont())).append(' ')
+                    .append(hv).append(")");
+            }
+            case Cond c -> {
+                sb.append(".cond (");
+                printProof(c.t(), sb, callees, leanName);
+                sb.append(") (");
+                printProof(c.e(), sb, callees, leanName);
+                sb.append(")");
+            }
+            case Elim e -> {
+                sb.append(".").append(e.kind());
+                for (Node k : e.consts()) {
+                    sb.append(" (");
+                    printProof(k, sb, callees, leanName);
+                    sb.append(")");
+                }
+                sb.append(" (fun ").append(e.binders()).append(" => ");
+                printProof(e.body(), sb, callees, leanName);
+                sb.append(")");
+            }
+        }
+    }
+
+    /**
+     * Closed form: one total function per block (successors first), the function of the method,
+     * and the proof that calling the method yields exactly that outcome.
+     *
+     * @param leanName maps a method key to its Lean namespace, e.g. {@code Gen.Foo.bar}
+     */
+    public String emitClosed(java.util.function.Function<String, String> leanName) throws LiftFailure {
+        List<Integer> order = postorder();
+        if (order == null) throw new LiftFailure("has a loop");
+        List<String> cs = callees();
+        StringBuilder sb = new StringBuilder();
+        sb.append("/-- The methods this one calls are where its bytecode expects them. -/\n");
+        sb.append("def Deps (P : Program) : Prop :=\n  P id = some method");
+        for (String c : cs) sb.append(" ∧ ").append(leanName.apply(c)).append(".Deps P");
+        sb.append(" ∧ True\n\n");
+        for (int pc : order) {
+            List<Param> ps = params.get(pc);
+            sb.append("@[jvm_fn] def fn_b").append(pc).append(binders(ps)).append(" (h : Heap) : Outcome :=\n");
+            printFn(trees.get(pc), sb, "  ", leanName);
+            sb.append("\n\ntheorem fn_b").append(pc).append("_ok (P : Program) (hd : Deps P)").append(binders(ps))
+                .append(" (h : Heap) :\n    AReaches P step ").append(ctorOf(pc)).append(" h (fn_b").append(pc)
+                .append(names(ps)).append(" h) := by\n  apply AReaches.of_step\n  show AStep.Reaches P step (step_b")
+                .append(pc).append(names(ps)).append(" h) (fn_b").append(pc).append(names(ps))
+                .append(" h)\n  unfold step_b").append(pc).append(" fn_b").append(pc).append("\n  exact ");
+            printProof(trees.get(pc), sb, cs, leanName);
+            sb.append("\n\n");
+        }
+        Entry en = entry();
+        sb.append("/-- The method as a total function of its arguments and the heap. -/\n");
+        sb.append("@[jvm_fn] def fn").append(binders(en.params())).append(" (h : Heap) : Outcome :=\n  fn_b0")
+            .append(jumpArgs(en.start())).append(" h\n\n");
+        sb.append("/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/\n");
+        sb.append("theorem fn_ok (P : Program) (hd : Deps P)").append(binders(en.params()))
+            .append(" (h : Heap) :\n    Calls P id [").append(String.join(", ", en.argVals())).append("] h (fn")
+            .append(names(en.params())).append(" h) :=\n  (correct P hd.1").append(names(en.params()))
+            .append(" h _).mpr (fn_b0_ok P hd").append(jumpArgs(en.start())).append(" h)\n");
+        return sb.toString();
+    }
+
+    private String ctorOf(int pc) {
+        String ns = names(params.get(pc));
+        return ns.isEmpty() ? "St.b" + pc : "(St.b" + pc + ns + ")";
+    }
+
+    /** The method's parameters as Lean binders, and the entry block state built from them. */
+    record Entry(List<Param> params, List<String> argVals, Jump start) {}
+
+    public Entry entry() {
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(m.desc);
+        List<Param> mps = new ArrayList<>();
+        Set<String> usedNames = new HashSet<>();
+        SV[] entry = new SV[m.maxLocals];
+        for (int i = 0; i < entry.length; i++) entry[i] = TOPV;
+        int slot = 0;
+        for (ClassDesc p : mt.parameterList()) {
+            char k = Transcriber.argKind(p);
+            T t = k == 'I' ? T.I : k == 'J' ? T.J : T.R;
+            String nm = uniq(localName(slot, 0), usedNames);
+            mps.add(new Param(nm, t, true, slot));
+            entry[slot] = new SV(t, nm);
+            slot += k == 'J' ? 2 : 1;
+        }
+        List<String> argVals = new ArrayList<>();
+        for (Param p : mps) argVals.add(new SV(p.t(), p.name()).asValue());
+        return new Entry(mps, argVals, new Jump(0, entry, List.of(), "h"));
+    }
+
+    /** Lean binders of the method parameters, e.g. {@code " (a b : I32)"}, their names and values. */
+    public String entryBinders() {
+        return binders(entry().params());
+    }
+
+    public String entryNames() {
+        return names(entry().params());
+    }
+
+    public String entryValues() {
+        return String.join(", ", entry().argVals());
+    }
+
+    public String entryState() throws LiftFailure {
+        return ctor(entry().start());
+    }
+
     /** The Lean text for this method: block states, lifted steps, simulation proofs, final theorem. */
     public String emit() throws LiftFailure {
         StringBuilder sb = new StringBuilder();
@@ -921,24 +1142,10 @@ public final class Lifter {
         }
         sb.append("\ntheorem len_pos : ∀ s, 0 < len s := by\n  intro s; cases s <;> exact Nat.succ_pos _\n\n");
 
-        // entry: method parameters as Lean variables
-        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(m.desc);
-        List<Param> mps = new ArrayList<>();
-        Set<String> usedNames = new HashSet<>();
-        SV[] entry = new SV[m.maxLocals];
-        for (int i = 0; i < entry.length; i++) entry[i] = TOPV;
-        int slot = 0;
-        for (ClassDesc p : mt.parameterList()) {
-            char k = Transcriber.argKind(p);
-            T t = k == 'I' ? T.I : k == 'J' ? T.J : T.R;
-            String nm = uniq(localName(slot, 0), usedNames);
-            mps.add(new Param(nm, t, true, slot));
-            entry[slot] = new SV(t, nm);
-            slot += k == 'J' ? 2 : 1;
-        }
-        List<String> argVals = new ArrayList<>();
-        for (Param p : mps) argVals.add(new SV(p.t(), p.name()).asValue());
-        Jump start = new Jump(0, entry, List.of(), "h");
+        Entry en = entry();
+        List<Param> mps = en.params();
+        List<String> argVals = en.argVals();
+        Jump start = en.start();
         sb.append("/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted\n")
             .append("    transition system, started in its entry block, does. -/\n");
         sb.append("theorem correct (P : Program) (hP : P id = some method)").append(binders(mps))

@@ -20,6 +20,7 @@ public final class Main {
             case "census": census(Path.of(args[1])); break;
             case "convert": convert(args); break;
             case "harness": harness(args); break;
+            case "invoke": invoke(args); break;
             case "randgen":
                 new RandGen(Long.parseLong(args[2])).run(Path.of(args[1]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
                 break;
@@ -30,6 +31,7 @@ public final class Main {
     private static void usage() {
         System.err.println("usage: jvm2lean census <classes-dir>");
         System.err.println("       jvm2lean randgen <out-dir> <seed> <classes> <inputs-per-method>");
+        System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
         System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--only <regex>] [--exclude <file>]");
         System.exit(2);
@@ -56,6 +58,30 @@ public final class Main {
             ex.put(t < 0 ? line.trim() : line.substring(0, t), t < 0 ? "equivalence proof failed" : line.substring(t + 1));
         }
         return ex;
+    }
+
+    /** Reproduce outcomes on the real JVM: one request per line, one rendered outcome per line. */
+    private static void invoke(String[] args) throws Exception {
+        Path classes = Path.of(args[1]);
+        java.net.URL[] deps = new java.net.URL[args.length - 3];
+        for (int i = 3; i < args.length; i++) deps[i - 3] = Path.of(args[i]).toUri().toURL();
+        Analysis a = analyse(classes);
+        for (String line : java.nio.file.Files.readAllLines(Path.of(args[2]))) {
+            if (line.isBlank()) continue;
+            int t = line.indexOf('\t');
+            String key = t < 0 ? line : line.substring(0, t);
+            List<String> specs = new ArrayList<>();
+            if (t >= 0 && !line.substring(t + 1).isBlank()) {
+                for (String x : line.substring(t + 1).split(";")) specs.add(x);
+            }
+            String out;
+            try {
+                out = Harness.invokeOnce(classes, a, key, specs, deps);
+            } catch (Exception e) {
+                out = "error " + e.getMessage();
+            }
+            System.out.println(out);
+        }
     }
 
     private static void harness(String[] args) throws Exception {

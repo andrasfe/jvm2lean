@@ -30,6 +30,10 @@ public final class Emit {
     private final Map<String, String> liftStatus = new TreeMap<>();
     private final Map<String, int[]> liftLines = new TreeMap<>();
     private final Map<String, Integer> blockCounts = new TreeMap<>();
+    private final Map<String, Lifter> lifters = new TreeMap<>();
+    /** Closed-form layer of a method (longest call chain below it), or -1 with a reason. */
+    private final Map<String, Integer> layer = new HashMap<>();
+    private final Map<String, String> closedWhy = new TreeMap<>();
 
     private static final Set<String> KEYWORDS = Set.of(
         "end", "at", "from", "in", "do", "then", "else", "if", "open", "match", "with", "def", "theorem",
@@ -89,6 +93,42 @@ public final class Emit {
         }
     }
 
+    /** Fully qualified Lean namespace of a method, e.g. {@code Gen.Foo.bar}. */
+    public String leanName(String key) {
+        MethodIr m = an.methods.get(key);
+        return "Gen." + classNs(m) + "." + methodNs(m);
+    }
+
+    private int layerOf(String key, Set<String> visiting) {
+        Integer memo = layer.get(key);
+        if (memo != null) return memo;
+        Lifter lf = lifters.get(key);
+        int result;
+        if (lf == null) {
+            closedWhy.put(key, "not lifted");
+            result = -1;
+        } else if (lf.closedObstacle() != null) {
+            closedWhy.put(key, lf.closedObstacle());
+            result = -1;
+        } else if (!visiting.add(key)) {
+            return -1;                       // recursion; the method on the cycle gets its reason below
+        } else {
+            result = 0;
+            for (String c : lf.callees()) {
+                int k = layerOf(c, visiting);
+                if (k < 0) {
+                    closedWhy.put(key, c.equals(key) ? "is recursive" : "calls a method without a closed form");
+                    result = -1;
+                    break;
+                }
+                result = Math.max(result, k + 1);
+            }
+            visiting.remove(key);
+        }
+        layer.put(key, result);
+        return result;
+    }
+
     public String classNs(MethodIr m) {
         return classNs.get(m.owner);
     }
@@ -115,6 +155,7 @@ public final class Emit {
         Path gen = root.resolve("Gen");
         clean(gen.resolve("Code"));
         clean(gen.resolve("Lift"));
+        clean(gen.resolve("Closed"));
         Map<String, List<MethodIr>> byClass = new LinkedHashMap<>();
         for (MethodIr m : an.program) byClass.computeIfAbsent(m.owner, k -> new ArrayList<>()).add(m);
 
@@ -161,6 +202,7 @@ public final class Emit {
                     lf.analyse();
                     body = lf.emit();
                     blockCounts.put(m.key(), lf.blockCount());
+                    lifters.put(m.key(), lf);
                 } catch (Lifter.LiftFailure ex) {
                     liftStatus.put(m.key(), "not lifted: " + ex.getMessage());
                     continue;
@@ -180,6 +222,41 @@ public final class Emit {
             }
         }
 
+        // closed forms of loop-free methods, layered so that a callee's file never imports its caller's
+        for (MethodIr m : an.program) layerOf(m.key(), new java.util.HashSet<>());
+        Map<String, List<MethodIr>> closedFiles = new TreeMap<>();
+        for (MethodIr m : an.program) {
+            int k = layer.getOrDefault(m.key(), -1);
+            if (k >= 0) closedFiles.computeIfAbsent(classNs(m) + "_L" + k, x -> new ArrayList<>()).add(m);
+        }
+        List<String> closedModules = new ArrayList<>();
+        for (Map.Entry<String, List<MethodIr>> e : closedFiles.entrySet()) {
+            java.util.TreeSet<String> imports = new java.util.TreeSet<>();
+            StringBuilder body = new StringBuilder();
+            for (MethodIr m : e.getValue()) {
+                Lifter lf = lifters.get(m.key());
+                imports.add("Gen.Lift." + classNs(m));
+                for (String c : lf.callees()) {
+                    MethodIr cm = an.methods.get(c);
+                    imports.add("Gen.Closed." + classNs(cm) + "_L" + layer.get(c));
+                }
+                try {
+                    String text = lf.emitClosed(this::leanName);
+                    body.append("\nnamespace ").append(methodNs(m)).append("\n").append(text).append("end ")
+                        .append(methodNs(m)).append("\n");
+                } catch (Lifter.LiftFailure ex) {
+                    throw new IllegalStateException("closed form of " + m.key() + ": " + ex.getMessage());
+                }
+            }
+            StringBuilder c = new StringBuilder(banner).append("import JVM\n");
+            for (String imp : imports) c.append("import ").append(imp).append("\n");
+            c.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n");
+            c.append("set_option maxHeartbeats 2000000\n\nnamespace Gen.").append(classNs(e.getValue().get(0))).append("\n");
+            c.append(body).append("\nend Gen.").append(classNs(e.getValue().get(0))).append("\n");
+            write(gen.resolve("Closed").resolve(e.getKey() + ".lean"), c.toString());
+            closedModules.add("Gen.Closed." + e.getKey());
+        }
+
         // program table
         StringBuilder p = new StringBuilder(banner);
         for (String owner : byClass.keySet()) p.append("import Gen.Code.").append(classNs.get(owner)).append("\n");
@@ -193,9 +270,44 @@ public final class Emit {
         p.append("def Prog : JVM.Program := fun i => progArr[i]?\n\nend Gen\n");
         write(gen.resolve("Program.lean"), p.toString());
 
+        // facts about the concrete program: every lifted method is where its id says, hence its
+        // equivalence theorem and (if any) its closed form hold for `Gen.Prog`
+        StringBuilder f = new StringBuilder(banner).append("import Gen.Program\n");
+        for (String mod : liftModules) f.append("import ").append(mod).append("\n");
+        for (String mod : closedModules) f.append("import ").append(mod).append("\n");
+        f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n");
+        List<MethodIr> ordered = new ArrayList<>(an.program);
+        ordered.sort(java.util.Comparator.comparing((MethodIr m) -> layer.getOrDefault(m.key(), -1)).thenComparing(m -> m.id));
+        for (MethodIr m : ordered) {
+            Lifter lf = lifters.get(m.key());
+            if (lf == null) continue;
+            String ns = classNs(m) + "." + methodNs(m);
+            f.append("\nnamespace ").append(ns).append("\n");
+            f.append("theorem at_prog : Prog id = some method := rfl\n");
+            try {
+                f.append("/-- Equivalence of `").append(m.key()).append("` with its lifted form, for the concrete program. -/\n");
+                f.append("theorem prog_correct").append(lf.entryBinders()).append(" (h : Heap) (o : Outcome) :\n    Calls Prog id [")
+                    .append(lf.entryValues()).append("] h o ↔ AReaches Prog step ").append(lf.entryState())
+                    .append(" h o :=\n  correct Prog at_prog").append(lf.entryNames()).append(" h o\n");
+                if (layer.getOrDefault(m.key(), -1) >= 0) {
+                    f.append("theorem deps : Deps Prog := ⟨at_prog");
+                    for (String c : lf.callees()) f.append(", ").append(leanName(c)).append(".deps");
+                    f.append(", trivial⟩\n");
+                    f.append("/-- Calling `").append(m.key()).append("` terminates with outcome `fn args h`. -/\n");
+                    f.append("theorem calls").append(lf.entryBinders()).append(" (h : Heap) :\n    Calls Prog id [")
+                        .append(lf.entryValues()).append("] h (fn").append(lf.entryNames()).append(" h) :=\n  fn_ok Prog deps")
+                        .append(lf.entryNames()).append(" h\n");
+                }
+            } catch (Lifter.LiftFailure ex) {
+                throw new IllegalStateException(ex);
+            }
+            f.append("end ").append(ns).append("\n");
+        }
+        f.append("\nend Gen\n");
+        write(gen.resolve("Facts.lean"), f.toString());
+
         StringBuilder all = new StringBuilder(banner);
-        all.append("import Gen.Program\n");
-        for (String mod : liftModules) all.append("import ").append(mod).append("\n");
+        all.append("import Gen.Facts\n");
         write(root.resolve("Gen.lean"), all.toString());
 
         // text IR for the differential tester
@@ -246,6 +358,9 @@ public final class Emit {
                 if (ln != null) sb.append(", \"liftLines\": [").append(ln[0]).append(", ").append(ln[1]).append("]");
                 if (blockCounts.containsKey(m.key())) sb.append(", \"blocks\": ").append(blockCounts.get(m.key()));
                 sb.append(", \"mayDiverge\": ").append(an.mayDiverge(m));
+                int lay = layer.getOrDefault(m.key(), -1);
+                sb.append(", \"closed\": ").append(lay >= 0);
+                if (lay < 0 && closedWhy.containsKey(m.key())) sb.append(", \"closedWhy\": ").append(js(closedWhy.get(m.key())));
                 sb.append(", \"sig\": ").append(js(sig(m)));
             }
             // reachable unsupported instructions
