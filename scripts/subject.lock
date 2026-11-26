@@ -1,0 +1,10 @@
+# Pinned test subject. Everything the pipeline says about the subject refers to exactly these inputs.
+SUBJECT_NAME=TheAlgorithms-Java
+SUBJECT_URL=https://github.com/TheAlgorithms/Java.git
+SUBJECT_COMMIT=15a4a9d36387782eb324416984b6e465d1c3f7cc
+SUBJECT_RELEASE=21
+# Compile-time dependencies of the subject's main sources (Maven Central), with SHA-256.
+DEP_1=org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar
+DEP_1_SHA256=2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192
+DEP_2=org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar
+DEP_2_SHA256=4e0d0896bac5356cead277bac0283f09813e14417e3e84e0c86b573b54d218a3

@@ -14,3 +14,7 @@ name = "Run"
 [[lean_exe]]
 name = "jvmrun"
 root = "Run.Main"
+
+# Generated from the subject by tools/ (deep embedding, lifted form, equivalence proofs).
+[[lean_lib]]
+name = "Gen"
