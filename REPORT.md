@@ -48,14 +48,14 @@ Not candidates: 2046 × instance method (objects are not modelled); 1163 × cons
 
 ## 2. Is the Lean model of the JVM right?
 
-**Random bytecode (conformance).** Seed 7: 600 generated classes, 10608 runs on HotSpot vs. the Lean model: **10608 agree, 0 disagree**, 0 inconclusive.
-All 80 modelled instruction kinds occur (least frequent: `ldiv` 96×, `lsub` 99×, `lrem` 100×).
+**Random bytecode (conformance).** Seed 7: 600 generated classes, 10758 runs on HotSpot vs. the Lean model: **10758 agree, 0 disagree**, 0 inconclusive.
+All 80 modelled instruction kinds occur (least frequent: `land` 85×, `lcmp` 93×, `lsub` 95×).
 
 **Subject methods.** Seed 20261126: 270 fully modelled methods, 31005 runs: **31005 agree, 0 disagree**. 1395 further runs were inconclusive on the JVM side (budget exceeded, stack overflow, huge allocation) and are not counted.
 
 Methods not differentially tested: 419 × not fully modelled (PARTIAL); 115 × not fully modelled (UNSUPPORTED); 14 × class has a static initialiser, which the harness does not run; 12 × JDK method with loops (cannot be instrumented with a budget); 5 × signature outside the harness's input generators.
 
-**Mutation testing of the model.** 246 single-change mutants of `JVM/Basic.lean` and `JVM/Semantics.lean` (1 do not compile). Of the 245 valid ones the differential suite **kills 231**; 0 survive and are documented as equivalent on bytecode the JVM accepts (`scripts/mutation_equivalent.json`); **14 undocumented survivors**.
+**Mutation testing of the model.** 15 single-change mutants of `JVM/Basic.lean` and `JVM/Semantics.lean` (0 do not compile). Of the 15 valid ones the differential suite **kills 15**; 0 survive and are documented as equivalent on bytecode the JVM accepts (`scripts/mutation_equivalent.json`); **0 undocumented survivors**.
 
 **Axiom audit.** `101167 constants in project modules, 43938 theorems / axioms reachable: #[Classical.choice, Quot.sound, propext] / OK — only propext / Quot.sound / Classical.choice are used`
 

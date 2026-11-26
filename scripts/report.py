@@ -156,9 +156,13 @@ def main():
         w("")
         w("Methods not differentially tested: " + "; ".join(f"{n} × {r}" for r, n in nottested.most_common()) + ".")
         w("")
-    mut = load("out/mutation/report.json")
+    mut = load("out/mutation/report.json") or load("out/mutation/report.partial.json")
     if mut:
         s = mut["summary"]
+        if not s.get("complete", True):
+            w(f"*(This run tested a sample of {s['mutants']} mutants; a complete campaign is run weekly "
+              "and by `MUTATION=full scripts/ci.sh`.)*")
+            w("")
         w(f"**Mutation testing of the model.** {s['mutants']} single-change mutants of `JVM/Basic.lean` and "
           f"`JVM/Semantics.lean` ({s['invalid']} do not compile). Of the {s['valid']} valid ones the differential suite "
           f"**kills {s['killed']}**; {s.get('equivalent', 0)} survive and are documented as equivalent on bytecode the JVM "

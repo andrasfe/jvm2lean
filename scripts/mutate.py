@@ -24,6 +24,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "out", "mutation", "work")
 FILES = ["JVM/Basic.lean", "JVM/Semantics.lean"]
+MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
 # (operator name, regex, replacement).  Applied at every match separately.
 OPERATORS = [
@@ -183,7 +184,10 @@ def run_suite(prefix, timeout):
     """True if the suite `prefix` observes a difference (mutant killed)."""
     d = os.path.join(ROOT, "out", "diff")
     actual = os.path.join(WORK, prefix + ".actual")
-    cmd = (f"ulimit -s 65520 2>/dev/null; nice -n 19 .lake/build/bin/jvmrun "
+    # Some mutants make the interpreter allocate without bound (e.g. a shift count that is no
+    # longer masked).  Cap its memory (enforced on Linux; macOS ignores it and relies on the
+    # timeout) so that such a mutant dies quickly instead of exhausting the machine.
+    cmd = (f"ulimit -s 65520 2>/dev/null; ulimit -v {MEMORY_KB} 2>/dev/null; nice -n 19 .lake/build/bin/jvmrun "
            f"{d}/{prefix}.ir {d}/{prefix}.cases > {actual}")
     # own process group, so that a mutant that never terminates is really killed on timeout
     proc = subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -238,10 +242,10 @@ def main():
         if b.returncode != 0:
             status, by, detail = "invalid", None, "does not compile"
         else:
-            killed, detail = run_suite("conf", 120)
+            killed, detail = run_suite("conf", 60)
             status, by = ("killed", "conformance") if killed else ("survived", None)
             if not killed:
-                killed, detail = run_suite("subject", 300)
+                killed, detail = run_suite("subject", 180)
                 if killed:
                     status, by = "killed", "subject"
         open(path, "w", encoding="utf-8").write(orig)
@@ -266,8 +270,11 @@ def main():
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
                "seconds": round(time.time() - t0)}
     os.makedirs(os.path.join(ROOT, "out", "mutation"), exist_ok=True)
+    # only a complete campaign may be reported as the mutation score
+    name = "report.json" if not (limit or only) else "report.partial.json"
+    summary["complete"] = not (limit or only)
     json.dump({"summary": summary, "mutants": results},
-              open(os.path.join(ROOT, "out", "mutation", "report.json"), "w"), indent=1, ensure_ascii=False)
+              open(os.path.join(ROOT, "out", "mutation", name), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))
     for r in survived:
         print(f"SURVIVED {r['file']}:{r['line']} [{r['op']}] {r['from']!r} -> {r['to']!r}\n    {r['src']}")
