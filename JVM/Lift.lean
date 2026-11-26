@@ -163,6 +163,163 @@ theorem run_cond {σ : Type} (P : Program) (n : Nat) (code : Array Instr) (conc 
     (bif c then a else b).run P n code conc = bif c then a.run P n code conc else b.run P n code conc := by
   cases c <;> rfl
 
+/-! ### Heap eliminators commute with the continuation, and reduce on a fresh allocation -/
+
+theorem resume_withIArr (h : Heap) (r : Ref) (ok : ElemKind → Bool) (x y : StepResult)
+    (k : Nat → ElemKind → Array I32 → StepResult) k1 k2 :
+    (h.withIArr r ok x y k).resume k1 k2 =
+      h.withIArr r ok (x.resume k1 k2) (y.resume k1 k2) (fun a kind d => (k a kind d).resume k1 k2) := by
+  unfold Heap.withIArr
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> first | rfl | (rename_i kind data; dsimp only; cases ok kind <;> rfl)
+
+theorem resume_withLArr (h : Heap) (r : Ref) (x y : StepResult) (k : Nat → Array I64 → StepResult) k1 k2 :
+    (h.withLArr r x y k).resume k1 k2 =
+      h.withLArr r (x.resume k1 k2) (y.resume k1 k2) (fun a d => (k a d).resume k1 k2) := by
+  unfold Heap.withLArr
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+theorem resume_withArrLen (h : Heap) (r : Ref) (x y : StepResult) (k : Nat → StepResult) k1 k2 :
+    (h.withArrLen r x y k).resume k1 k2 =
+      h.withArrLen r (x.resume k1 k2) (y.resume k1 k2) (fun n => (k n).resume k1 k2) := by
+  unfold Heap.withArrLen
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+theorem resume_withUninit (h : Heap) (r : Ref) (y : StepResult) (k : Nat → String → StepResult) k1 k2 :
+    (h.withUninit r y k).resume k1 k2 =
+      h.withUninit r (y.resume k1 k2) (fun a c => (k a c).resume k1 k2) := by
+  unfold Heap.withUninit
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+theorem resume_withExn (h : Heap) (r : Ref) (x y : StepResult) (k : Exn → StepResult) k1 k2 :
+    (h.withExn r x y k).resume k1 k2 =
+      h.withExn r (x.resume k1 k2) (y.resume k1 k2) (fun e => (k e).resume k1 k2) := by
+  unfold Heap.withExn
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+section RunElim
+variable {σ : Type} (P : Program) (n : Nat) (code : Array Instr) (conc : σ → Frame)
+
+theorem run_withIArr (h : Heap) (r : Ref) (ok : ElemKind → Bool) (x y : AStep σ)
+    (k : Nat → ElemKind → Array I32 → AStep σ) :
+    (h.withIArr r ok x y k).run P n code conc =
+      h.withIArr r ok (x.run P n code conc) (y.run P n code conc)
+        (fun a kind d => (k a kind d).run P n code conc) := by
+  unfold Heap.withIArr
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> first | rfl | (rename_i kind data; dsimp only; cases ok kind <;> rfl)
+
+theorem run_withLArr (h : Heap) (r : Ref) (x y : AStep σ) (k : Nat → Array I64 → AStep σ) :
+    (h.withLArr r x y k).run P n code conc =
+      h.withLArr r (x.run P n code conc) (y.run P n code conc) (fun a d => (k a d).run P n code conc) := by
+  unfold Heap.withLArr
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+theorem run_withArrLen (h : Heap) (r : Ref) (x y : AStep σ) (k : Nat → AStep σ) :
+    (h.withArrLen r x y k).run P n code conc =
+      h.withArrLen r (x.run P n code conc) (y.run P n code conc) (fun m => (k m).run P n code conc) := by
+  unfold Heap.withArrLen
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+theorem run_withUninit (h : Heap) (r : Ref) (y : AStep σ) (k : Nat → String → AStep σ) :
+    (h.withUninit r y k).run P n code conc =
+      h.withUninit r (y.run P n code conc) (fun a c => (k a c).run P n code conc) := by
+  unfold Heap.withUninit
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+theorem run_withExn (h : Heap) (r : Ref) (x y : AStep σ) (k : Exn → AStep σ) :
+    (h.withExn r x y k).run P n code conc =
+      h.withExn r (x.run P n code conc) (y.run P n code conc) (fun e => (k e).run P n code conc) := by
+  unfold Heap.withExn
+  cases r with
+  | null => rfl
+  | addr a =>
+    dsimp only
+    generalize h.get? a = g
+    cases g with
+    | none => rfl
+    | some o => cases o <;> rfl
+
+end RunElim
+
+theorem Heap.get?_alloc_size (h : Heap) (o : HeapObj) : (h.alloc o).get? h.size = some o := by
+  simp [Heap.alloc, Heap.get?]
+
+theorem Heap.put_alloc_size (h : Heap) (o o' : HeapObj) : (h.alloc o).put h.size o' = h.alloc o' := by
+  show (h.push o).setIfInBounds h.size o' = h.push o'
+  cases h with | mk l =>
+  simp
+
+/-- `new C` immediately followed by the constructor: the object is the one just allocated. -/
+theorem Heap.withUninit_alloc {β : Type} (h : Heap) (c : String) (y : β) (k : Nat → String → β) :
+    (h.alloc (.uninit c)).withUninit (.addr h.size) y k = k h.size c := by
+  simp only [Heap.withUninit, Heap.get?_alloc_size]
+
+theorem Heap.withExn_alloc {β : Type} (h : Heap) (c : String) (m : Msg) (x y : β) (k : Exn → β) :
+    (h.alloc (.exn c m)).withExn (.addr h.size) x y k = k ⟨c, m⟩ := by
+  simp only [Heap.withExn, Heap.get?_alloc_size]
+
 /-- The per-method proof obligation: from the concrete frame of block state `s`, the
     bytecode runs `len s` instructions and then continues exactly as `step s` says. -/
 def BlockSim {σ : Type} (P : Program) (code : Array Instr) (conc : σ → Frame)

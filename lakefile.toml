@@ -5,3 +5,12 @@ defaultTargets = ["JVM"]
 # The trusted model and the generic lifting theory. No dependencies (no Mathlib).
 [[lean_lib]]
 name = "JVM"
+
+# Text-format reader used by the differential tester (not part of the proof chain).
+[[lean_lib]]
+name = "Run"
+
+# Runs test cases through the Lean model: `jvmrun <program.ir> <cases.txt>`.
+[[lean_exe]]
+name = "jvmrun"
+root = "Run.Main"

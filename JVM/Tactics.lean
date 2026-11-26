@@ -22,6 +22,9 @@ macro_rules
       -- would have to rediscover the whole symbolic execution by itself (exponential).
       simp -implicitDefEqProofs only [execFrom_succ, callK_eq, resume_next, resume_done, resume_call, resume_cond,
         run_halt, run_jump, run_call, run_cond,
+        resume_withIArr, resume_withLArr, resume_withArrLen, resume_withUninit, resume_withExn,
+        run_withIArr, run_withLArr, run_withArrLen, run_withUninit, run_withExn,
+        Heap.withUninit_alloc, Heap.withExn_alloc, Heap.put_alloc_size,
         stepInstr, ibin, lbin, lshift, iun, lun, stackOp, branch, switchStep, arrLoad, arrStore,
         Frame.advance, Frame.jump, Frame.pushRet, getLocal, setLocal, splitArgs, Value.isCat2,
         Cond.eval, RetTy.pushTo, refEq, isNull,
