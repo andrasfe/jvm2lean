@@ -1,0 +1,31 @@
+{
+ "note": "Mutants of the model that no differential test can kill, each with the reason. A mutant not listed here must be killed, or scripts/mutate.py fails.",
+ "equivalent": [
+  {"op": "cmp:slt→ult", "def": "inBounds",
+   "src": "def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)",
+   "reason": "`!i.ult 0` is always true, which leaves `i.toNat < n`. A negative index has toNat >= 2^31 and no JVM array is that long (array lengths are non-negative ints), so the sign test is redundant on every heap a JVM can produce."},
+  {"op": "const:0→1 (32)", "def": "arrLoad",
+   "src": "bif inBounds i data.size then .next (fr.advance (.int (data.getD i.toNat 0#32) :: st)) h",
+   "reason": "The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds."},
+  {"op": "const:0→1 (64)", "def": "stepInstr",
+   "src": "bif inBounds i data.size then .next (fr.advance (.long (data.getD i.toNat 0#64) :: st)) h",
+   "reason": "Same as above for `laload`: the default of `getD` is unreachable after the bounds check."},
+  {"op": "ext:zero→sign (32)", "def": "stepInstr",
+   "src": "| .l2i => lun (fun a => .int (a.setWidth 32)) fr h",
+   "reason": "Narrowing a 64-bit value to 32 bits: `setWidth 32` and `signExtend 32` both truncate; they differ only when widening."},
+  {"op": "bool:false→true", "def": "isIntKind", "src": "| _ => false",
+   "reason": "The predicate rejects `iaload`/`iastore` on a non-int array. Bytecode accepted by the JVM verifier never does that (JVMS 4.10.1.9), so the mutant differs only on programs the JVM refuses to load."},
+  {"op": "bool:false→true", "def": "isByteKind", "src": "| _ => false",
+   "reason": "As above for `baload`/`bastore`: the verifier guarantees a byte[] or boolean[]."},
+  {"op": "bool:false→true", "def": "isCharKind", "src": "| _ => false",
+   "reason": "As above for `caload`/`castore`: the verifier guarantees a char[]."},
+  {"op": "bool:false→true", "def": "isShortKind", "src": "| _ => false",
+   "reason": "As above for `saload`/`sastore`: the verifier guarantees a short[]."},
+  {"op": "bool:or→and", "def": "stepInstr",
+   "src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v1 :: v2 :: v1 :: st)",
+   "reason": "dup_x1: the mutant differs only when exactly one of the two top values is a long, which the verifier rejects (both must be category 1)."},
+  {"op": "bool:or→and", "def": "stepInstr",
+   "src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v2 :: v1 :: st)",
+   "reason": "swap: as for dup_x1, the two forms differ only on operand stacks the verifier rejects."}
+ ]
+}

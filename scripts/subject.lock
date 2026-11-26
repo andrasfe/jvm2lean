@@ -8,3 +8,12 @@ DEP_1=org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar
 DEP_1_SHA256=2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192
 DEP_2=org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar
 DEP_2_SHA256=4e0d0896bac5356cead277bac0283f09813e14417e3e84e0c86b573b54d218a3
+# JDK used to compile the subject, to run it, and whose own bytecode (java.base) is transcribed
+# for JDK methods the subject calls. Generated code is only reproducible with this exact version.
+JDK_VERSION=25.0.2
+# Seeds and sizes of the differential test campaigns.
+CONFORMANCE_SEED=7
+CONFORMANCE_CLASSES=600
+CONFORMANCE_INPUTS=6
+SUBJECT_SEED=20261126
+SUBJECT_CASES=120

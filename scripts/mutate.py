@@ -4,8 +4,9 @@
 Each mutant is one small textual change to the trusted semantics (JVM/Basic.lean,
 JVM/Semantics.lean).  A mutant is KILLED if the differential test suite (random
 conformance programs, then the subject methods) observes a disagreement with the
-real JVM; it SURVIVES if the suite cannot tell it from the real model.  Survivors
-are either equivalent mutants or holes in the test suite, and are listed.
+real JVM; it SURVIVES if the suite cannot tell it from the real model.  A survivor
+is accepted only if scripts/mutation_equivalent.json documents why no bytecode that
+the JVM accepts can tell it apart; any other survivor fails the run (exit 1).
 
 Usage: scripts/mutate.py [--limit N] [--only REGEX] [--jobs-note]
 Prerequisite: scripts/conformance.sh and the subject harness have produced
@@ -146,8 +147,9 @@ def mutants():
                 if new == m.group(0):
                     continue
                 line = text.count("\n", 0, m.start()) + 1
+                enclosing = re.findall(r"^def\s+(\S+)", text[:m.start()], re.M)
                 ms.append({"file": f, "line": line, "op": name, "from": m.group(0), "to": new,
-                           "start": m.start(), "end": m.end(),
+                           "start": m.start(), "end": m.end(), "def": enclosing[-1] if enclosing else "",
                            "src": text.split("\n")[line - 1].strip()})
     seen, out = set(), []
     for m in ms:                       # two operators can produce the same text
@@ -212,6 +214,7 @@ def main():
         elif a == "--only":
             only = re.compile(args.pop(0))
     ms = mutants()
+    equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
     if only:
         ms = [m for m in ms if only.search(m["op"])]
     if limit:
@@ -242,27 +245,33 @@ def main():
                 if killed:
                     status, by = "killed", "subject"
         open(path, "w", encoding="utf-8").write(orig)
-        m2 = {k: m[k] for k in ("file", "line", "op", "from", "to", "src")}
+        if status == "survived":
+            for e in equivalent:
+                if e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]:
+                    status, detail = "equivalent", e["reason"]
+        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src")}
         m2.update(status=status, killedBy=by, detail=detail)
         results.append(m2)
         print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({detail})", flush=True)
     lake(["build", "jvmrun"], 900)
     valid = [r for r in results if r["status"] != "invalid"]
     killed = [r for r in valid if r["status"] == "killed"]
+    equiv = [r for r in valid if r["status"] == "equivalent"]
+    survived = [r for r in valid if r["status"] == "survived"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
-               "killed": len(killed), "survived": len(valid) - len(killed),
+               "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
                "killedByConformance": sum(1 for r in killed if r["killedBy"] == "conformance"),
                "killedBySubjectOnly": sum(1 for r in killed if r["killedBy"] == "subject"),
                "score": round(len(killed) / len(valid), 4) if valid else None,
+               "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
                "seconds": round(time.time() - t0)}
     os.makedirs(os.path.join(ROOT, "out", "mutation"), exist_ok=True)
     json.dump({"summary": summary, "mutants": results},
               open(os.path.join(ROOT, "out", "mutation", "report.json"), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))
-    for r in valid:
-        if r["status"] == "survived":
-            print(f"SURVIVED {r['file']}:{r['line']} [{r['op']}] {r['from']!r} -> {r['to']!r}\n    {r['src']}")
-    return 0
+    for r in survived:
+        print(f"SURVIVED {r['file']}:{r['line']} [{r['op']}] {r['from']!r} -> {r['to']!r}\n    {r['src']}")
+    return 1 if survived else 0
 
 
 if __name__ == "__main__":

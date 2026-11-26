@@ -60,6 +60,12 @@ def read_source(ev, subject_dir, src_zip):
 def main():
     registry_path, tests_path, theorems_path = sys.argv[1:4]
     reg = json.load(open(registry_path))
+    # claims added by the spec-deriving agent live next to the main registry and face the same checks
+    extra = os.path.join(os.path.dirname(registry_path), "registry.agent.json")
+    if os.path.exists(extra):
+        more = json.load(open(extra))
+        reg["evidence"] += more.get("evidence", [])
+        reg["claims"] += more.get("claims", [])
     tests = json.load(open(tests_path))["assertions"] if os.path.exists(tests_path) else []
     theorems = set(l.strip() for l in open(theorems_path) if l.strip())
     lk = lock()

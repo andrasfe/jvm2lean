@@ -1,0 +1,70 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mutation:
+        description: "mutation testing: sample | full | skip"
+        default: sample
+  schedule:
+    - cron: "17 3 * * 1"   # weekly: full mutation run
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK (exact version pinned in scripts/subject.lock)
+        uses: actions/setup-java@v4
+        with:
+          distribution: oracle
+          java-version: "25.0.2"
+
+      - name: Lean toolchain (version pinned in lean-toolchain)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lean build
+        uses: actions/cache@v4
+        with:
+          path: .lake
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'JVM/**', 'Gen/**', 'Gen.lean') }}
+          restore-keys: |
+            lake-${{ runner.os }}-
+
+      # The gate: forbidden constructs, regeneration drift, all proofs, axiom audit (with a
+      # self-test), differential tests against this JVM, evidence check, mutation testing.
+      - name: Verify
+        env:
+          JVM2LEAN_THREADS: "4"
+          MUTATION: ${{ github.event_name == 'schedule' && 'full' || github.event.inputs.mutation || 'sample' }}
+        run: ./scripts/ci.sh
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: |
+            REPORT.md
+            out/gen/manifest.json
+            out/diff/*.summary.tsv
+            out/diff/conf.opcodes.tsv
+            out/mutation/report.json
+            out/specs/*.json
+            out/audit/selftest.log
+          if-no-files-found: ignore

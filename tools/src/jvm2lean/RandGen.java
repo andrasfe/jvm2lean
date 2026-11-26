@@ -209,6 +209,7 @@ public final class RandGen {
         int acc;
         int accL;
         int tmpJ;
+        int strSlot;
         int next;
         int nest;
 
@@ -292,6 +293,9 @@ public final class RandGen {
             cb.astore(s);
             c.arrs.get(t).add(s);
         }
+        c.strSlot = c.alloc(false);
+        cb.loadConstant(MSGS[r.nextInt(MSGS.length)]);
+        cb.astore(c.strSlot);
         c.acc = c.alloc(false);
         cb.iconst_0();
         cb.istore(c.acc);
@@ -455,7 +459,10 @@ public final class RandGen {
         cb.iand();
         cb.loadConstant(r.nextInt(4));
         cb.if_icmpne(skip);
-        if (thr) {
+        if (thr && r.nextInt(8) == 0) {
+            cb.aconst_null();                     // `throw null` raises NullPointerException
+            cb.athrow();
+        } else if (thr) {
             ClassDesc ex = ClassDesc.ofInternalName(EXNS[r.nextInt(EXNS.length)]);
             cb.new_(ex);
             cb.dup();
@@ -552,12 +559,19 @@ public final class RandGen {
             cb.aload(pick(c.arrs.get(t)));
             c.push(t);
         } else if (k < 25) {
-            if (r.nextBoolean()) {
-                cb.aconst_null();
-                c.push(Ty.N);
-            } else {
-                cb.loadConstant(MSGS[r.nextInt(MSGS.length)]);
-                c.push(Ty.S);
+            switch (r.nextInt(3)) {
+                case 0:
+                    cb.aconst_null();
+                    c.push(Ty.N);
+                    break;
+                case 1:
+                    cb.loadConstant(MSGS[r.nextInt(MSGS.length)]);
+                    c.push(Ty.S);
+                    break;
+                default:
+                    cb.aload(c.strSlot);          // a String local (possibly holding null)
+                    c.push(Ty.S);
+                    break;
             }
         } else if (k < 27) {
             cb.iinc(pick(c.wints), r.nextInt(5) == 0 ? ic() >> 17 : r.nextInt(-3, 4));
@@ -698,9 +712,15 @@ public final class RandGen {
         } else if (a.arr()) {
             List<Integer> own = c.arrs.get(a);
             cb.astore(own.get(own.size() - 1));
+        } else if (a == Ty.S) {
+            cb.astore(c.strSlot);
         } else if (a == Ty.N && r.nextInt(6) == 0) {
-            List<Integer> own = c.arrs.get(ARR[r.nextInt(ARR.length)]);
-            cb.astore(own.get(own.size() - 1));
+            if (r.nextBoolean()) {
+                cb.astore(c.strSlot);
+            } else {
+                List<Integer> own = c.arrs.get(ARR[r.nextInt(ARR.length)]);
+                cb.astore(own.get(own.size() - 1));
+            }
         } else {
             return false;
         }

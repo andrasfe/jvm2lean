@@ -6,4 +6,4 @@ cd "$ROOT"
 mkdir -p out/audit
 MODS="JVM Gen $(find Specs -name '*.lean' | LC_ALL=C sort | sed 's/\.lean$//; s#/#.#g' | tr '\n' ' ')"
 # shellcheck disable=SC2086
-./scripts/lake.sh exe audit out/audit/theorems.txt $MODS
+./scripts/lake.sh exe audit out/audit/theorems.txt $MODS | tee out/audit/audit.log
