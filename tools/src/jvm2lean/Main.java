@@ -19,12 +19,14 @@ public final class Main {
         switch (args[0]) {
             case "census": census(Path.of(args[1])); break;
             case "convert": convert(args); break;
+            case "harness": harness(args); break;
             default: usage();
         }
     }
 
     private static void usage() {
         System.err.println("usage: jvm2lean census <classes-dir>");
+        System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
         System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--only <regex>] [--exclude <file>]");
         System.exit(2);
     }
@@ -50,6 +52,19 @@ public final class Main {
             ex.put(t < 0 ? line.trim() : line.substring(0, t), t < 0 ? "equivalence proof failed" : line.substring(t + 1));
         }
         return ex;
+    }
+
+    private static void harness(String[] args) throws Exception {
+        Path classes = Path.of(args[1]);
+        Path out = Path.of(args[2]);
+        long seed = Long.parseLong(args[3]);
+        int per = Integer.parseInt(args[4]);
+        java.net.URL[] deps = new java.net.URL[args.length - 5];
+        for (int i = 5; i < args.length; i++) deps[i - 5] = Path.of(args[i]).toUri().toURL();
+        java.nio.file.Files.createDirectories(out);
+        Analysis a = analyse(classes);
+        new Harness(classes, a, seed, per).run(out.resolve("subject.cases"), out.resolve("subject.expected"),
+            out.resolve("subject.summary.tsv"), deps);
     }
 
     private static void convert(String[] args) throws Exception {

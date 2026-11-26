@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Compare outcomes of the real JVM (expected) with those of the Lean model (actual).
+
+Both files contain one line per case: `<case id> <outcome>` in the format of Run/Text.lean.
+Exit status 1 on any disagreement.  Counts are printed as JSON on stdout.
+
+Rules:
+  * model `stuck`        -> FAIL  (ill-typed state: transcriber or model bug)
+  * model `unsupported`  -> FAIL if --no-unsupported (methods that are fully modelled), else "unverified"
+  * model `outoffuel`    -> inconclusive
+  * `threw C m`: classes must agree; messages must agree unless the model says `?`
+    (exceptions raised by the JVM itself: the JVMS does not specify their message)
+  * anything else must be identical, including the final contents of array arguments.
+"""
+import json
+import sys
+
+
+def load(path):
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            cid, _, rest = line.partition(" ")
+            out[cid] = rest
+    return out
+
+
+def agree(exp, act):
+    if exp == act:
+        return True
+    if exp.startswith("threw ") and act.startswith("threw "):
+        e_head, _, e_arr = exp.partition(" | ")
+        a_head, _, a_arr = act.partition(" | ")
+        e = e_head.split(" ")
+        a = a_head.split(" ")
+        if len(e) != 3 or len(a) != 3 or e[1] != a[1] or e_arr != a_arr:
+            return False
+        return a[2] == "?" or a[2] == e[2]
+    return False
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    strict = "--no-unsupported" in sys.argv
+    exp = load(args[0])
+    act = load(args[1])
+    counts = {"cases": len(exp), "agree": 0, "inconclusive": 0, "unverified": 0, "mismatch": 0, "missing": 0}
+    bad = []
+    for cid, e in exp.items():
+        a = act.get(cid)
+        if a is None:
+            counts["missing"] += 1
+            bad.append((cid, e, "<no output>"))
+        elif a == "outoffuel":
+            counts["inconclusive"] += 1
+        elif a.startswith("unsupported") and not strict:
+            counts["unverified"] += 1
+        elif agree(e, a):
+            counts["agree"] += 1
+        else:
+            counts["mismatch"] += 1
+            bad.append((cid, e, a))
+    for cid, e, a in bad[:40]:
+        print(f"MISMATCH {cid}\n  jvm : {e[:300]}\n  lean: {a[:300]}", file=sys.stderr)
+    print(json.dumps(counts))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
