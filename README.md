@@ -56,6 +56,24 @@ theorem counterexample :
 theorem claim_refuted : ¬ Claim
 ```
 
+### Unsupported features stay visible
+
+`BitRotate.rotateLeft` throws `new IllegalArgumentException("Shift amount cannot be negative: " + shift)`
+for a negative shift. String concatenation is outside the model, so the lifted method says so
+on exactly that path, and is fully lifted on the other (`Gen/Lift/..._BitRotate.lean`):
+
+```lean
+def step_b0 (value shift : I32) (h : Heap) : AStep St :=
+  bif BitVec.sle 0#32 shift then AStep.jump (St.b8 value shift) h
+  else AStep.jump (St.b2 value shift) h
+
+def step_b2 (value shift : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "invokedynamic makeConcatWithConstants (string concatenation)")
+```
+
+Any theorem about `rotateLeft` with a negative shift can only conclude `Outcome.unsupported`:
+that case is reported as unverified, not guessed.
+
 ## Running it
 
 Requirements: JDK 25.0.2 (the class-file API and the pinned `java.base`), Python 3,
