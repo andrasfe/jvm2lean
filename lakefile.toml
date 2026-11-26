@@ -1,0 +1,7 @@
+name = "jvm2lean"
+version = "0.1.0"
+defaultTargets = ["JVM"]
+
+# The trusted model and the generic lifting theory. No dependencies (no Mathlib).
+[[lean_lib]]
+name = "JVM"
