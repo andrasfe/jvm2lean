@@ -55,7 +55,20 @@ All 80 modelled instruction kinds occur (least frequent: `land` 85×, `lcmp` 93�
 
 Methods not differentially tested: 419 × not fully modelled (PARTIAL); 115 × not fully modelled (UNSUPPORTED); 14 × class has a static initialiser, which the harness does not run; 12 × JDK method with loops (cannot be instrumented with a budget); 5 × signature outside the harness's input generators.
 
-**Mutation testing of the model.** 15 single-change mutants of `JVM/Basic.lean` and `JVM/Semantics.lean` (0 do not compile). Of the 15 valid ones the differential suite **kills 15**; 0 survive and are documented as equivalent on bytecode the JVM accepts (`scripts/mutation_equivalent.json`); **0 undocumented survivors**.
+**Mutation testing of the model.** 246 single-change mutants of `JVM/Basic.lean` and `JVM/Semantics.lean` (1 do not compile). Of the 245 valid ones the differential suite **kills 235**; 10 survive and are documented as equivalent on bytecode the JVM accepts (`scripts/mutation_equivalent.json`); **0 undocumented survivors**.
+
+| equivalent mutant | why no test can kill it |
+|---|---|
+| `inBounds`: `.slt` → `.ult` | `!i.ult 0` is always true, which leaves `i.toNat < n`. A negative index has toNat >= 2^31 and no JVM array is that long (array lengths are non-negative ints), so the sign test is redundant on every heap a JVM can produce. |
+| `arrLoad`: `0#32` → `1#32` | The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds. |
+| `stepInstr`: `0#64` → `1#64` | Same as above for `laload`: the default of `getD` is unreachable after the bounds check. |
+| `stepInstr`: `setWidth 32` → `signExtend 32` | Narrowing a 64-bit value to 32 bits: `setWidth 32` and `signExtend 32` both truncate; they differ only when widening. |
+| `isIntKind`: `=> false` → `=> true` | The predicate rejects `iaload`/`iastore` on a non-int array. Bytecode accepted by the JVM verifier never does that (JVMS 4.10.1.9), so the mutant differs only on programs the JVM refuses to load. |
+| `isByteKind`: `=> false` → `=> true` | As above for `baload`/`bastore`: the verifier guarantees a byte[] or boolean[]. |
+| `isCharKind`: `=> false` → `=> true` | As above for `caload`/`castore`: the verifier guarantees a char[]. |
+| `isShortKind`: `=> false` → `=> true` | As above for `saload`/`sastore`: the verifier guarantees a short[]. |
+| `stepInstr`: `||` → `&&` | dup_x1: the mutant differs only when exactly one of the two top values is a long, which the verifier rejects (both must be category 1). |
+| `stepInstr`: `||` → `&&` | swap: as for dup_x1, the two forms differ only on operand stacks the verifier rejects. |
 
 **Axiom audit.** `101167 constants in project modules, 43938 theorems / axioms reachable: #[Classical.choice, Quot.sound, propext] / OK — only propext / Quot.sound / Classical.choice are used`
 
