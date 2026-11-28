@@ -23,6 +23,8 @@ public class Threads_ {
 
     public static String states(int a) throws InterruptedException {
         Thread t = new Thread(() -> { }, "w");
+        // (a new thread is a daemon if the thread that creates it is one: set it)
+        t.setDaemon((a & 1) == 0);
         String s = t.getState() + "/" + t.isAlive();
         t.start();
         t.join();

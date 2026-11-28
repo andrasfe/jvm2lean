@@ -219,24 +219,30 @@ def Config.switchTo (cfg : Config) (j : Nat) : Config :=
 /-- The threads that can take a step: those that are ready, then those whose time-out may be
     up, then those that could only wake up without a reason.  The environment picks one by
     its position in this list (it is told how many there are of each kind, and where the
-    running thread is among the ready ones); with one ready thread and no other candidate
-    there is nothing to ask.  `none`: no thread is ready — the program is stuck for good,
-    unless the environment lets a time-out pass or wakes a thread that waits or is parked. -/
+    running thread is among the ready ones).  Time passes: if no thread is ready, one that
+    waits for a time-out goes on.  If all a program has left are threads that wait or are
+    parked without a time-out, it is stuck for good, unless the environment wakes one.
+    Where there is no choice the environment is not asked.  `none`: no thread runs. -/
 def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   let all := List.range cfg.threads.size
   let ready := all.filter fun i => cfg.readiness P i == some .now
   let timed := all.filter fun i => cfg.readiness P i == some .timed
   let spurious := all.filter fun i => cfg.readiness P i == some .spurious
   let cands := ready ++ timed ++ spurious
-  match ready, timed, spurious with
-  | [], [], [] => none
-  | [i], [], [] => some (cfg.switchTo i)
-  | _, _, _ =>
+  -- may the environment let nothing happen?
+  let idle := ready.isEmpty && timed.isEmpty
+  match cands with
+  | [] => none
+  | [i] => bif idle then
+             (bif decide ((env.answer cfg.heap.asked "schedule" [0#64, 0#64, 1#64, 0#64]).toNat % 2 = 0) then
+                some ({ cfg with heap := cfg.heap.ask }.switchTo i)
+              else none)
+           else some (cfg.switchTo i)
+  | _ =>
     let pos := (ready.idxOf? cfg.cur).getD ready.length
     let a := (env.answer cfg.heap.asked "schedule"
       [BitVec.ofNat 64 ready.length, BitVec.ofNat 64 timed.length, BitVec.ofNat 64 spurious.length, BitVec.ofNat 64 pos]).toNat
-    -- with a ready thread some thread runs; without one the environment may also let nothing happen
-    match cands[a % (cands.length + (bif ready.isEmpty then 1 else 0))]? with
+    match cands[a % (cands.length + (bif idle then 1 else 0))]? with
     | some i => some ({ cfg with heap := cfg.heap.ask }.switchTo i)
     | none => none
 

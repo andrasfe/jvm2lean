@@ -306,12 +306,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     match libm what args with
     | some r =>
       let b := r.toBits.toNat
-      -- the C library's value (seed 1) or a neighbouring double (seed 2: the next, seed 3: the
-      -- previous, further seeds: one of the three), unless the value is special (zero,
-      -- infinite, NaN) or at an exponent boundary
+      -- the C library's value (seed 1) or a neighbouring double (seed 2: the next bit pattern,
+      -- seed 3: the previous, further seeds: one of the three), unless the value is a zero, an
+      -- infinity or a NaN
       let off : Int := if seed == 1 then 0 else if seed == 2 then 1 else if seed == 3 then -1 else (random % 3 : Nat) - 1
-      BitVec.ofNat 64 (if b % 2 ^ 52 < 4 || 2 ^ 52 - 4 < b % 2 ^ 52 || (b / 2 ^ 52) % 2048 == 2047 then b
-                       else (b + off).toNat)
+      BitVec.ofNat 64 (if b % 2 ^ 63 == 0 || (b / 2 ^ 52) % 2048 == 2047 then b else (b + off).toNat)
     | none =>
       -- threads: which thread runs (`args`: how many are ready, how many wait for a time-out,
       -- how many could wake up without a reason, and the position of the running one among the
@@ -324,7 +323,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
          let timed := (args.getD 1 0).toNat
          let spurious := (args.getD 2 0).toNat
          let pos := (args.getD 3 0).toNat
-         if ready == 0 then BitVec.ofNat 64 (if timed == 0 then timed + spurious else 0)
+         -- no thread is ready: the first that waits for a time-out; if there is none, nothing
+         -- happens (the position after the last candidate)
+         if ready == 0 then BitVec.ofNat 64 (if timed == 0 then spurious else 0)
          else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
          else BitVec.ofNat 64 ((pos + 1) % ready))
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
