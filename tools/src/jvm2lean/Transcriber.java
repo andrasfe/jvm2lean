@@ -82,6 +82,7 @@ public final class Transcriber {
         "java/lang/Float.floatToRawIntBits:(F)I", "java/lang/Float.intBitsToFloat:(I)F",
         "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D",
         "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
+        "java/lang/Shutdown.halt0:(I)V", "java/lang/Shutdown.beforeHalt:()V",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",

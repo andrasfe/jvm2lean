@@ -375,6 +375,16 @@ specification or, where that is silent, from what HotSpot does.
   which only the identity is known, and turning it into `StackTraceElement`s is
   unsupported.
 
+- **The end of the JVM** is an outcome of its own: `Outcome.exited status h`.
+  `Runtime.halt` ends the JVM at once (the native `Shutdown.halt0`); `System.exit` and
+  `Runtime.exit` come to it through the JDK's own code, which first runs the shutdown hooks
+  (threads: on the machine with threads). After it nothing runs — no handler, no `finally`,
+  no other thread — and what the program wrote before is part of the outcome. The harness
+  cannot let the JVM that runs it end, so it does not run code that can reach these
+  methods; such runs are compared in JVMs of their own, by exit status and by what reached
+  standard output and standard error (`scripts/direct.sh`, the calls marked `exit` in
+  `tests/direct/calls.txt`).
+
 - **A class initialisation that fails** (JVMS §5.5 steps 5, 7, 10 and 11) throws at the
   instruction that triggered it, where the handlers of the method see the exception; the
   class is erroneous from then on. `JVM.initStep` decides *when*: the static initialiser

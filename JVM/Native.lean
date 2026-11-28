@@ -3385,6 +3385,11 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             ((h.alloc (.opaque "the JVM's record of a stack trace")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))
         | none => .fail .stuck)
      | o => .fail (badObj o))
+  -- Shutdown.halt0(status): the JVM ends.  (`Runtime.halt` calls it directly; `Runtime.exit` and
+  -- `System.exit` after the shutdown hooks, which are Java code.)
+  | "java/lang/Shutdown.halt0:(I)V", [.int status] => .fail (.exited status h)
+  -- Shutdown.beforeHalt(): a notification for the JVM's own event recording
+  | "java/lang/Shutdown.beforeHalt:()V", [] => .ret none h
   -- java.lang.ModelInit: the natives of the model's code for a failed class initialisation
   -- (tools/rt).  message(e): the field `detailMessage` of `e`.
   | "java/lang/ModelInit.message:(Ljava/lang/Throwable;)Ljava/lang/String;", [.ref (.addr a)] =>

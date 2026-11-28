@@ -95,6 +95,7 @@ theorem interp_call (k : Req → Option Outcome) (r : Req) (ret : RetTy) (g : re
     | threw a h => rfl
     | unsupported w => simp only [interp]
     | stuck => simp only [interp]
+    | exited st h => simp only [interp]
 
 theorem interp_threw (k : Req → Option Outcome) (r : Req) (gx : Nat → Heap → Next) :
     (threw r gx).interp k = thenThrew (k r) (fun a h => (gx a h).interp k) := by
@@ -328,6 +329,7 @@ theorem interp_initAllNext (k : Req → Option Outcome) (cs : List Nat) (h : Hea
       | threw a h' => rfl
       | unsupported w => rfl
       | stuck => rfl
+      | exited st h' => rfl
 
 theorem interp_thrownNext (k : Req → Option Outcome) (r : Req) : (thrownNext r).interp k = thrown (k r) := by
   unfold thrownNext thrown

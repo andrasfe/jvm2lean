@@ -29,3 +29,15 @@ feat.Messages_ pollution 5
 feat.Messages_ copies 2 10 1
 feat.Messages_ copies 13 3 0
 feat.Messages_ clones 3
+# Runs that end the JVM, each in a JVM of its own ("exit" in front): the exit status and what
+# was written to standard output and standard error are compared.
+exit feat.Exit_ status 0
+exit feat.Exit_ status 3
+exit feat.Exit_ halt 5
+exit feat.Exit_ halt 0
+exit feat.Exit_ notCaught 2
+exit feat.Exit_ hooks 4
+exit feat.Exit_ inInitialiser 1
+exit feat.Exit_ nested 1
+exit feat.Exit_ nested 2
+exit feat.Exit_ nested 0

@@ -11,6 +11,7 @@ namespace JVM
 def Outcome.aborts : Outcome → Bool
   | .unsupported _ => true
   | .stuck => true
+  | .exited _ _ => true
   | _ => false
 
 /-- A step all of whose continuations hand an aborting outcome on unchanged. -/
@@ -46,6 +47,7 @@ theorem strict_call (r : Req) (ret : RetTy) (k : ret.Carrier → Heap → Next) 
     | threw a h => exact hkx a h
     | unsupported w => exact .done _
     | stuck => exact .done _
+    | exited st h => exact .done _
 
 theorem strict_threw (r : Req) (kx : Nat → Heap → Next) (hkx : ∀ a h, Strict (kx a h)) : Strict (threw r kx) := by
   refine .sub r _ ?_ ?_
@@ -122,6 +124,7 @@ theorem strict_initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : 
       | threw a h' => exact hkx a h'
       | unsupported w => exact .done _
       | stuck => exact .done _
+      | exited st h'' => exact .done _
 
 theorem strict_thrownNext (r : Req) : (thrownNext r).Strict := by
   refine .sub _ _ ?_ ?_
@@ -268,6 +271,7 @@ theorem after_done (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (i
   | threw a h2 => exact ⟨h2, rfl, rfl⟩
   | unsupported w => simp [Outcome.aborts] at ha
   | stuck => simp [Outcome.aborts] at ha
+  | exited st h2 => simp [Outcome.aborts] at ha
 
 /-- An aborting outcome ends the run. -/
 theorem after_abort (c : Config) (o : Outcome) (site : Option Site) (ha : o.aborts = true) :

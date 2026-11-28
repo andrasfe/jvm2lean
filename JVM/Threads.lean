@@ -681,6 +681,8 @@ def Config.after (cfg : Config) (nx : Next) (site : Option Site) : Stepped :=
   -- heap of the old one)
   | .done (.unsupported w) => .error (.unsupported w)
   | .done .stuck => .error .stuck
+  -- (the JVM ended: no thread goes on)
+  | .done (.exited st h) => .error (.exited st h)
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .ofOut o }).withHeapOf o)
   | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site :: t.stack }) with heap := r.heap })
   | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap })
@@ -713,6 +715,7 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
   match o with
   | .unsupported w => .error (.unsupported w)
   | .stuck => .error .stuck
+  | .exited st h => .error (.exited st h)
   | _ =>
     match self.stack with
     | [] =>

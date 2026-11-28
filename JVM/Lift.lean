@@ -86,6 +86,7 @@ theorem thenOk_mono {r r' : Option Outcome} {k k' : Heap → Option Outcome} {o 
     | threw a h => exact hx
     | unsupported w => exact hx
     | stuck => exact hx
+    | exited st h => exact hx
 
 theorem thenThrew_mono {r r' : Option Outcome} {k k' : Nat → Heap → Option Outcome} {o : Outcome}
     (hr : ∀ o, r = some o → r' = some o) (hk : ∀ a h o, k a h = some o → k' a h = some o)
@@ -99,6 +100,7 @@ theorem thenThrew_mono {r r' : Option Outcome} {k k' : Nat → Heap → Option O
     | threw a h => exact hk a h o hx
     | unsupported w => exact hx
     | stuck => exact hx
+    | exited st h => exact hx
 
 theorem thenCall_mono {r r' : Option Outcome} {ret : RetTy} {k k' : ret.Carrier → Heap → Option Outcome}
     {kx kx' : Nat → Heap → Option Outcome} {o : Outcome}
@@ -118,6 +120,7 @@ theorem thenCall_mono {r r' : Option Outcome} {ret : RetTy} {k k' : ret.Carrier 
     | threw a h => exact hkx a h o hx
     | unsupported w => exact hx
     | stuck => exact hx
+    | exited st h => exact hx
 
 theorem dispatch_mono (P : Program) (h : Heap) (a : Nat) {d : Option Outcome} {k k' : Nat → Option Outcome}
     {o : Outcome} (hk : ∀ t o, k t = some o → k' t = some o) :
@@ -395,6 +398,8 @@ inductive ARun {σ : Type} (P : Program) (step : σ → Heap → AStep σ) : ASt
       ARun P step (.call t args h ret sl k kx) (.unsupported w)
   | callStuck {t args h ret sl k kx} : Runs P (.invoke t args h) .stuck →
       ARun P step (.call t args h ret sl k kx) .stuck
+  | callExited {t args h ret sl k kx st h2} : Runs P (.invoke t args h) (.exited st h2) →
+      ARun P step (.call t args h ret sl k kx) (.exited st h2)
   | initOk {c h sl k kx h2 o} : Runs P (.init c h) (.returned none h2) → ARun P step (k h2) o →
       ARun P step (.init c h sl k kx) o
   | initBad {c h sl k kx v h2} : Runs P (.init c h) (.returned (some v) h2) →
@@ -405,6 +410,8 @@ inductive ARun {σ : Type} (P : Program) (step : σ → Heap → AStep σ) : ASt
       ARun P step (.init c h sl k kx) (.unsupported w)
   | initStuck {c h sl k kx} : Runs P (.init c h) .stuck →
       ARun P step (.init c h sl k kx) .stuck
+  | initExited {c h sl k kx st h2} : Runs P (.init c h) (.exited st h2) →
+      ARun P step (.init c h sl k kx) (.exited st h2)
   | sysThrew {e msg h sl kx a h2 o} : Runs P (.sys e msg h) (.threw a h2) → ARun P step (kx a h2) o →
       ARun P step (.sys e msg h sl kx) o
   | sysExit {e msg h sl kx o} : Runs P (.sys e msg h) o → (∀ a h2, o ≠ .threw a h2) →
@@ -444,6 +451,7 @@ theorem arun_of_run (M : Nat)
       | threw a h2 => exact .callThrew hruns (ihx a h2 o hx)
       | unsupported w => cases hx; exact .callUnsupported hruns
       | stuck => cases hx; exact .callStuck hruns
+      | exited st h2 => cases hx; exact .callExited hruns
   | init c h sl f fx ih ihx =>
     intro o hx
     rw [run_init] at hx
@@ -460,6 +468,7 @@ theorem arun_of_run (M : Nat)
       | threw a h2 => exact .initThrew hruns (ihx a h2 o hx)
       | unsupported w => cases hx; exact .initUnsupported hruns
       | stuck => cases hx; exact .initStuck hruns
+      | exited st h2 => cases hx; exact .initExited hruns
   | sys e msg h sl fx ihx =>
     intro o hx
     rw [run_sys] at hx
@@ -473,6 +482,7 @@ theorem arun_of_run (M : Nat)
       | threw a h2 => exact .sysThrew hruns (ihx a h2 o hx)
       | unsupported w => cases hx; exact .sysExit hruns (by intro a h2 hh; cases hh)
       | stuck => cases hx; exact .sysExit hruns (by intro a h2 hh; cases hh)
+      | exited st h2 => cases hx; exact .sysExit hruns (by intro a h2 hh; cases hh)
 
 theorem lift_sound (hlen : ∀ s, 0 < len s) (sim : BlockSim P m conc step len) :
     ∀ (N : Nat) (s : σ) (h : Heap) (o : Outcome),
@@ -523,6 +533,9 @@ theorem arun_complete (sim : BlockSim P m conc step len) :
   | @callStuck t args h ret sl k kx hc =>
     obtain ⟨n1, hn1⟩ := hc
     exact ⟨n1, by rw [run_call, run_mono_le P hn1 (by omega)]; rfl⟩
+  | @callExited t args h ret sl k kx st h2 hc =>
+    obtain ⟨n1, hn1⟩ := hc
+    exact ⟨n1, by rw [run_call, run_mono_le P hn1 (by omega)]; rfl⟩
   | @initOk c h sl k kx h2 o hc _ ih =>
     obtain ⟨n1, hn1⟩ := hc
     obtain ⟨n2, hn2⟩ := ih
@@ -544,6 +557,9 @@ theorem arun_complete (sim : BlockSim P m conc step len) :
   | @initStuck c h sl k kx hc =>
     obtain ⟨n1, hn1⟩ := hc
     exact ⟨n1, by rw [run_init, run_mono_le P hn1 (by omega)]; rfl⟩
+  | @initExited c h sl k kx st h2 hc =>
+    obtain ⟨n1, hn1⟩ := hc
+    exact ⟨n1, by rw [run_init, run_mono_le P hn1 (by omega)]; rfl⟩
   | @sysThrew e msg h sl kx a h2 o hc _ ih =>
     obtain ⟨n1, hn1⟩ := hc
     obtain ⟨n2, hn2⟩ := ih
@@ -559,6 +575,7 @@ theorem arun_complete (sim : BlockSim P m conc step len) :
     | threw a h2 => exact absurd rfl (hne a h2)
     | unsupported w => rfl
     | stuck => rfl
+    | exited st h2 => rfl
 
 theorem lift_complete (sim : BlockSim P m conc step len) (s : σ) (h : Heap) (o : Outcome)
     (hr : AReaches P step s h o) : Terminates P m (conc s) h o := by

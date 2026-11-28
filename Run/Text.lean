@@ -1405,6 +1405,8 @@ def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) (sandbox : O
   | none => "outoffuel"
   | some .stuck => "stuck"
   | some (.unsupported w) => "unsupported " ++ hex w
+  -- the JVM ended: the exit status, and what the run wrote and left behind
+  | some (.exited st h) => "exit " ++ toString st.toInt ++ showOut h skip ++ showFs sandbox h
   | some (.threw a h) =>
     (match h.get? a with
      | some (.obj c _) => s!"threw {className P c} {showMsg P h a}"

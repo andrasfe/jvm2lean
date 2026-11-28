@@ -170,6 +170,10 @@ inductive Outcome where
   | unsupported (what : String)
   /-- The state is ill-typed (cannot happen for bytecode accepted by the JVM verifier). -/
   | stuck
+  /-- The JVM ended (`Runtime.halt`, to which `System.exit` comes after the shutdown hooks) with
+      this exit status; `h` is the heap at that moment (what was written to the standard
+      streams is part of it).  Nothing runs after it: no handler, no `finally`, no other thread. -/
+  | exited (status : I32) (h : Heap)
 deriving DecidableEq, Repr, Inhabited
 
 /-- Kind of a value at a call boundary or read from a field (`void` only as a return type). -/
