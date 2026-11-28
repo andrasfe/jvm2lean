@@ -1629,6 +1629,21 @@ public final class Harness {
                 // not readable: not recorded
             }
         }
+        // ... and which other files the installation has (the JDK looks for optional ones:
+        // lib/currency.properties, lib/security/cacerts, ...): every test environment has
+        // exactly the files of this installation in conf and lib
+        for (String sub : new String[] {"conf", "lib"}) {
+            Path dir = home.resolve(sub);
+            if (!Files.isDirectory(dir)) continue;
+            sb.append("closed ").append(Ir.hex(dir.toString())).append('\n');
+            try (java.util.stream.Stream<Path> in = Files.walk(dir)) {
+                for (Path f : in.filter(Files::isRegularFile).sorted().toList()) {
+                    if (!own.contains(f) || Files.size(f) >= (1 << 20)) sb.append("have ").append(Ir.hex(f.toString())).append('\n');
+                }
+            } catch (IOException | java.io.UncheckedIOException e) {
+                // not readable: not recorded
+            }
+        }
         // the directories of the class path: every test environment has exactly their files
         // (the JDK looks there for resources: the files of services, of resource bundles)
         for (String entry : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
