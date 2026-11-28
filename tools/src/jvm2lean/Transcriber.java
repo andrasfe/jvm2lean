@@ -916,6 +916,7 @@ public final class Transcriber {
         }
     }
 
+    private boolean constantForGetInstance;
     private boolean implicitAlgorithmsDone;
 
     /**
@@ -969,6 +970,8 @@ public final class Transcriber {
      * class): a string constant of such a class that names a class counts as one.
      */
     private static boolean namingPackage(String owner) {
+        // (not the XML signature library and its provider: tables of algorithms again)
+        if (owner.startsWith("javax/xml/crypto/") || owner.startsWith("com/sun/org/apache/xml/internal/security/")) return false;
         return owner.startsWith("javax/xml/") || owner.startsWith("com/sun/org/apache/") || owner.startsWith("jdk/xml/internal/")
             || owner.startsWith("org/xml/sax/") || owner.startsWith("org/w3c/dom/");
     }
@@ -1350,6 +1353,11 @@ public final class Transcriber {
         // pass 2
         for (int idx = 0; idx < instrs.size(); idx++) {
             Ins out;
+            // (is a string constant here the name given to a getInstance of the security API?)
+            constantForGetInstance = false;
+            for (int j = idx + 1; j < Math.min(instrs.size(), idx + 4); j++) {
+                if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) constantForGetInstance = true;
+            }
             try {
                 out = convert(instrs.get(idx), labelIdx, m, owner);
             } catch (RuntimeException e) {
@@ -1515,7 +1523,9 @@ public final class Transcriber {
                     Ins o = Ins.of(Op.ldc_str);
                     o.s = s;
                     classNamedBy(s);
-                    algorithmNamedBy(s, current);
+                    // (in the JDK's own code only where it is given to a getInstance: its classes
+                    // are full of algorithm names in tables)
+                    if (!current.fromJdk || constantForGetInstance) algorithmNamedBy(s, current);
                     if (!current.fromJdk) {
                         charsetNamedBy(s);
                         protocolNamedBy(s);
