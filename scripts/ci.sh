@@ -8,6 +8,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 . scripts/subject.lock
+# A quicker run (CI on every push) may use fewer generated Java programs and fewer inputs per
+# subject method than the lock file says; the report states the numbers that were run.
+JAVA_PACKAGES="${QUICK_JAVA_PACKAGES:-$JAVA_PACKAGES}"
+SUBJECT_CASES="${QUICK_SUBJECT_CASES:-$SUBJECT_CASES}"
 step() { printf '\n=== %s ===\n' "$1"; }
 
 step "1. toolchain"

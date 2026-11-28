@@ -177,10 +177,14 @@ def main():
     w("| suite | cases | agree | unsupported | environment-dependent | **disagree** |")
     w("|---|---:|---:|---:|---|---:|")
     suite_line(w, f"random bytecode (seed {lk['CONFORMANCE_SEED']}, {lk['CONFORMANCE_CLASSES']} classes)", compare("diff", "conf"))
-    suite_line(w, f"random Java programs (seed {lk.get('JAVA_SEED', '?')}, {lk.get('JAVA_PACKAGES', '?')} packages)",
+    # the numbers that were run (a quick run uses fewer than the lock file says: scripts/ci.sh)
+    packages = os.environ.get("QUICK_JAVA_PACKAGES") or lk.get("JAVA_PACKAGES", "?")
+    per_method_cases = os.environ.get("QUICK_SUBJECT_CASES") or lk.get("SUBJECT_CASES", "?")
+    suite_line(w, f"random Java programs (seed {lk.get('JAVA_SEED', '?')}, {packages} packages)",
                compare("rj", "subject"))
     suite_line(w, "feature suite (`tests/features`)", compare("feat", "subject"))
-    suite_line(w, f"subject methods (seed {lk['SUBJECT_SEED']})", compare("diff", "subject"))
+    suite_line(w, f"subject methods (seed {lk['SUBJECT_SEED']}, up to {per_method_cases} inputs per method)",
+               compare("diff", "subject"))
     w("")
     feat = per_method("feat", "subject")
     if feat:
