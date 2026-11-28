@@ -394,7 +394,10 @@ def drop_envdep(stage):
     merged = os.path.join(WORK, "actual")
     exp_path = f"{d}/{tag}.expected"
     exp, act = load(exp_path), load(merged)
-    suspects = {cid for cid, e in exp.items() if cid in act and not agree(e, act[cid])}
+    # (what scripts/compare.py counts as a mismatch: an outcome of the model that is not the JVM's)
+    suspects = {cid for cid, e in exp.items()
+                if cid in act and act[cid].startswith(("ret", "threw")) and not act[cid].startswith("ret opaque")
+                and not agree(e, act[cid])}
     cases = []
     for k in range(jobs):
         cur = None
