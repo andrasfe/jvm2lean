@@ -945,7 +945,7 @@ public final class Emit {
 
     /** A list constant, written in pieces of 200 entries. */
     private static void table(StringBuilder p, String name, String type, List<String> rows) {
-        int per = name.startsWith("fieldsTable") || name.startsWith("linesTable") ? 40 : 200;
+        int per = name.startsWith("linesTable") ? 8 : name.startsWith("fieldsTable") ? 40 : 200;
         int parts = Math.max(1, (rows.size() + per - 1) / per);
         for (int k = 0; k < parts; k++) {
             p.append("def ").append(name).append(k).append(" : List (").append(type).append(") := [");
@@ -961,12 +961,13 @@ public final class Emit {
      *  them together. */
     private static void tableModules(String banner, Path gen, StringBuilder imports, StringBuilder p, String file, String name,
                                      String type, List<String> rows, int pieces) throws IOException {
-        int per = name.startsWith("fieldsTable") || name.startsWith("linesTable") ? 40 : 200;
+        int per = name.startsWith("linesTable") ? 8 : name.startsWith("fieldsTable") ? 40 : 200;
         int perModule = per * pieces;
         int mods = Math.max(1, (rows.size() + perModule - 1) / perModule);
         p.append("def ").append(name).append(" : List (").append(type).append(") := ");
         for (int k = 0; k < mods; k++) {
-            StringBuilder m = new StringBuilder(banner).append("import JVM.Native\n\nnamespace Gen\n\n");
+            // (a long list literal is a deep term)
+            StringBuilder m = new StringBuilder(banner).append("import JVM.Native\n\nset_option maxRecDepth 100000\n\nnamespace Gen\n\n");
             table(m, name + "_" + k + "_", type, rows.subList(Math.min(rows.size(), k * perModule), Math.min(rows.size(), (k + 1) * perModule)));
             write(gen.resolve("Meta").resolve(file + k + ".lean"), m.append("end Gen\n").toString());
             imports.append("import Gen.Meta.").append(file).append(k).append("\n");
