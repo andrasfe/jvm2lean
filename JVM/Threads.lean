@@ -55,6 +55,10 @@ inductive Pending where
   | req (r : Req)
   | out (o : Outcome)
 
+/-! A request or an outcome a thread has pending is kept without its heap: when the thread
+goes on, the heap is the configuration's (`Req.setHeap`, `Outcome.setHeap`), which other
+threads may have changed in between. -/
+
 def Req.setHeap (h : Heap) : Req → Req
   | .exec m fr _ => .exec m fr h
   | .invoke t args _ => .invoke t args h
@@ -71,6 +75,12 @@ def Outcome.setHeap (h : Heap) : Outcome → Outcome
   | .returned v _ => .returned v h
   | .threw a _ => .threw a h
   | o => o
+
+/-- The request, as a thread keeps it while it is pending. -/
+def Pending.ofReq (r : Req) : Pending := .req (r.setHeap {})
+
+/-- The outcome, as a thread keeps it while it is pending. -/
+def Pending.ofOut (o : Outcome) : Pending := .out (o.setHeap {})
 
 inductive ThreadStatus where
   | runnable
@@ -277,11 +287,11 @@ def Config.withHeapOf (c : Config) : Outcome → Config
 
 /-- The running thread hands `o` back to its caller. -/
 def Config.finish (cfg : Config) (o : Outcome) : Stepped :=
-  .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
+  .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .ofOut o }).withHeapOf o)
 
 /-- The running thread's next work is request `r` (in the heap `r` carries). -/
 def Config.continueWith (cfg : Config) (r : Req) : Stepped :=
-  .ok { cfg.modifyThread cfg.cur (fun t => { t with pending := .req r }) with heap := r.heap }
+  .ok { cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap }
 
 def Config.returnVoid (cfg : Config) : Stepped := cfg.finish (.returned none cfg.heap)
 
@@ -371,7 +381,7 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
        (match methodNamed refl tc "run" 0 with
         | some run =>
           let h1 := (h.setFieldOf P.classes t "eetop" (.long (BitVec.ofNat 64 (cfg.threads.size + 1)))).setThreadStatus P.classes t .runnable
-          let rec0 : ThreadRec := { obj := t, pending := .req (.invoke (.virtual run) [.ref (.addr t)] h1), stack := [.endRun] }
+          let rec0 : ThreadRec := { obj := t, pending := .ofReq (.invoke (.virtual run) [.ref (.addr t)] h1), stack := [.endRun] }
           { cfg with threads := cfg.threads.push rec0, heap := h1 }.returnVoid
         | none => .error (.unsupported "Thread.start: Thread.run() is not part of the program"))
      | none => .error (.unsupported "Thread.start: java.lang.Thread is not part of the program"))
@@ -476,9 +486,13 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
 /-- The running thread carries out the step `nx` of its work; `site`: where in a method it is. -/
 def Config.after (cfg : Config) (nx : Next) (site : Option Site) : Stepped :=
   match nx with
-  | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
-  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r, stack := .fn k site :: t.stack }) with heap := r.heap })
-  | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r }) with heap := r.heap })
+  -- (an outcome that ends the run ends it at once; so the new configuration never has the
+  -- heap of the old one)
+  | .done (.unsupported w) => .error (.unsupported w)
+  | .done .stuck => .error .stuck
+  | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .ofOut o }).withHeapOf o)
+  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site :: t.stack }) with heap := r.heap })
+  | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap })
 
 /-- The JVM's end of a thread (with the monitor of the `Thread` object): terminated, no longer
     alive, and the threads waiting on the object are woken (`Thread.join`). -/
@@ -497,7 +511,9 @@ def Config.resume (cfg : Config) (P : Program) : Config :=
   | none => cfg
 
 /-- Take the step of request `r` in the heap as it is now.  `sn` is the step of a request:
-    `stepNext P`, or something proved equal to it. -/
+    `stepNext P`, or something proved equal to it.  (The functions below take this function,
+    with `sn` filled in, as `r1`: the test interpreter passes one that is proved equal and
+    does not keep the heap alive in the configuration while the step is taken.) -/
 def Config.run1 (sn : Req → Next) (c : Config) (r : Req) (site : Option Site) : Stepped :=
   c.after (sn (r.setHeap c.heap)) site
 
@@ -524,13 +540,13 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
              | some g =>
                .ok (cfg.modifyThread cfg.cur fun t =>
                  { t with stack := [.endUncaught],
-                          pending := .req (.invoke (.special g) [.ref (.addr self.obj), .ref (.addr a)] h') })
+                          pending := .ofReq (.invoke (.special g) [.ref (.addr self.obj), .ref (.addr a)] h') })
              | none => .error (.unsupported "an uncaught exception in a thread: Thread.dispatchUncaughtException is not part of the program"))
           | _ =>
             (match methodNamed refl tc "exit" 0 with
              | some g =>
                .ok (cfg.modifyThread cfg.cur fun t =>
-                 { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] cfg.heap) })
+                 { t with stack := [.endExit], pending := .ofReq (.invoke (.special g) [.ref (.addr self.obj)] cfg.heap) })
              | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program")))
        | none => .error .stuck)
     | .endUncaught :: _ =>
@@ -538,7 +554,7 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
       (match (refl.classNamed "java/lang/Thread").bind fun tc => methodNamed refl tc "exit" 0 with
        | some g =>
          .ok (cfg.modifyThread cfg.cur fun t =>
-           { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] cfg.heap) })
+           { t with stack := [.endExit], pending := .ofReq (.invoke (.special g) [.ref (.addr self.obj)] cfg.heap) })
        | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program"))
     | .endExit :: _ =>
       -- the JVM ends the thread holding the monitor of its `Thread` object (HotSpot's
@@ -550,32 +566,32 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
 /-- The running thread's request is the initialisation of class `c`: it waits while another
     thread initialises the class; if it starts the initialisation itself, a frame marks the
     end of it. -/
-def Config.stepInit (P : Program) (sn : Req → Next) (cfg : Config) (c : Nat) : Stepped :=
+def Config.stepInit (P : Program) (r1 : Config → Req → Option Site → Stepped) (cfg : Config) (c : Nat) : Stepped :=
   let r := Req.init c cfg.heap
   bif cfg.heap.started c then
     (match cfg.initing.lookup c with
      | some j =>
-       bif decide (j = cfg.cur) then (cfg.resume P).run1 sn r none
+       bif decide (j = cfg.cur) then r1 (cfg.resume P) r none
        else .ok (cfg.setStatus P cfg.cur (.blockedInit c))
-     | none => (cfg.resume P).run1 sn r none)
+     | none => r1 (cfg.resume P) r none)
   else
     (match P.classes c with
      | some C =>
        bif C.hasState then
-         Config.run1 sn { (cfg.resume P).modifyThread cfg.cur (fun t => { t with stack := .endInit c :: t.stack }) with
+         r1 { (cfg.resume P).modifyThread cfg.cur (fun t => { t with stack := .endInit c :: t.stack }) with
                           initing := (c, cfg.cur) :: cfg.initing } r none
-       else cfg.run1 sn r none
-     | none => cfg.run1 sn r none)
+       else r1 cfg r none
+     | none => r1 cfg r none)
 
 /-- The running thread's request is an instruction: before `monitorenter` it waits while
     another thread holds the monitor. -/
-def Config.stepExec (P : Program) (sn : Req → Next) (cfg : Config) (m : Method) (fr : Frame) : Stepped :=
+def Config.stepExec (P : Program) (r1 : Config → Req → Option Site → Stepped) (cfg : Config) (m : Method) (fr : Frame) : Stepped :=
   let r := Req.exec m fr cfg.heap
   match m.code[fr.pc]?, fr.stack with
   | some .monitorenter, .ref (.addr a) :: _ =>
     bif cfg.heldByOther cfg.cur a then .ok (cfg.setStatus P cfg.cur (.blocked a))
-    else (cfg.resume P).run1 sn r (some (m.name, fr.pc))
-  | _, _ => cfg.run1 sn r (some (m.name, fr.pc))
+    else r1 (cfg.resume P) r (some (m.name, fr.pc))
+  | _, _ => r1 cfg r (some (m.name, fr.pc))
 
 /-- The running thread's request is a call.  The machine carries out the native methods of
     the list `isThreadNative` itself (a static method's class is initialised by the call:
@@ -584,7 +600,7 @@ def Config.stepExec (P : Program) (sn : Req → Next) (cfg : Config) (m : Method
     which only the identity is known: `JVM.nativeCall`), and tells `StackTraceElement.of`
     how many frames a record has (the JVM keeps that number in the field `depth` of the
     throwable, where the model leaves 0). -/
-def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg : Config)
+def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (r1 : Config → Req → Option Site → Stepped) (cfg : Config)
     (t : Target) (args : List Value) : Stepped :=
   let r := Req.invoke t args cfg.heap
   match resolve P t args cfg.heap with
@@ -599,56 +615,57 @@ def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (sn : Req → Next
           | [.ref (.addr b), .int _] =>
             (match cfg.traceFor P b with
              | some tr =>
-               cfg.run1 sn (.invoke t [.ref (.addr b), .int (BitVec.ofNat 32 (tr.1.length + (callersOf env tr).length))] cfg.heap) none
-             | none => cfg.run1 sn r none)
-          | _ => cfg.run1 sn r none)
+               r1 cfg (.invoke t [.ref (.addr b), .int (BitVec.ofNat 32 (tr.1.length + (callersOf env tr).length))] cfg.heap) none
+             | none => r1 cfg r none)
+          | _ => r1 cfg r none)
        else bif gm.name == fillInStackTraceKey then
          (match args with
           | .ref (.addr a) :: _ =>
-            Config.run1 sn { cfg with traces := (a, traceOf refl P cfg.heap a (cfg.sites cfg.cur), decide (cfg.cur = 0)) ::
+            r1 { cfg with traces := (a, traceOf refl P cfg.heap a (cfg.sites cfg.cur), decide (cfg.cur = 0)) ::
                                                cfg.traces.filter fun e => !decide (e.1 = a) } r none
-          | _ => cfg.run1 sn r none)
+          | _ => r1 cfg r none)
        else
          -- (a native method that calls back into the program has a frame of its own)
-         cfg.run1 sn r (bif gm.native && (match ci with | some c => cfg.heap.started c | none => true) then
+         r1 cfg r (bif gm.native && (match ci with | some c => cfg.heap.started c | none => true) then
                           some (gm.name, nativeSite) else none)
-     | none => cfg.run1 sn r none)
-  | _ => cfg.run1 sn r none
+     | none => r1 cfg r none)
+  | _ => r1 cfg r none
 
 /-- One step of the running thread: it hands an outcome to the frame on top of its stack, or
     takes the step of its request in the heap as it is now (a thread woken from wait, sleep
     or park, or a blocked thread whose turn has come, takes its native method or instruction
     up again). -/
-def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg : Config) : Stepped :=
+def Config.step (env : Env) (refl : Meta) (P : Program) (r1 : Config → Req → Option Site → Stepped) (cfg : Config) : Stepped :=
   match cfg.threads[cfg.cur]? with
   | none => .error .stuck
   | some self =>
     match self.pending with
     | .out o => cfg.stepOut refl P self (o.setHeap cfg.heap)
-    | .req (.init c _) => cfg.stepInit P sn c
-    | .req (.exec m fr _) => cfg.stepExec P sn m fr
-    | .req (.invoke t args _) => cfg.stepInvoke env refl P sn t args
-    | .req (.sys e msg _) => cfg.run1 sn (.sys e msg cfg.heap) none
+    | .req (.init c _) => cfg.stepInit P r1 c
+    | .req (.exec m fr _) => cfg.stepExec P r1 m fr
+    | .req (.invoke t args _) => cfg.stepInvoke env refl P r1 t args
+    | .req (.sys e msg _) => r1 cfg (.sys e msg cfg.heap) none
 
 /-- Run the machine: `n` steps at most. -/
-def runThreadsWith (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) : Nat → Config → Option Outcome
+def runThreadsWith (env : Env) (refl : Meta) (P : Program) (r1 : Config → Req → Option Site → Stepped) :
+    Nat → Config → Option Outcome
   | 0, _ => none
   | n+1, cfg =>
     match cfg.pick env P with
     | none => none
     | some cfg1 =>
-      match cfg1.step env refl P sn with
+      match cfg1.step env refl P r1 with
       | .error o => some o
-      | .ok cfg2 => runThreadsWith env refl P sn n cfg2
+      | .ok cfg2 => runThreadsWith env refl P r1 n cfg2
 
 /-- The machine with the steps of `JVM.run`. -/
 def runThreads (env : Env) (refl : Meta) (P : Program) : Nat → Config → Option Outcome :=
-  runThreadsWith env refl P (stepNext P)
+  runThreadsWith env refl P (Config.run1 (stepNext P))
 
 /-- The machine at the start of request `r`: one thread, the JVM's current thread. -/
 def Config.start (r : Req) : Option Config :=
   match r.heap.named.lookup "thread" with
-  | some t => some { threads := #[{ obj := t, pending := .req r, stack := [] }], heap := r.heap }
+  | some t => some { threads := #[{ obj := t, pending := .ofReq r, stack := [] }], heap := r.heap }
   | none => none
 
 end JVM

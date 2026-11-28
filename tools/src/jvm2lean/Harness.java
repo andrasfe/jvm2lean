@@ -1606,6 +1606,29 @@ public final class Harness {
         if (withCallers) sb.append(callerLines());
         // the working directory; and the sandbox, which every run finds empty
         sb.append("cwd ").append(Ir.hex(System.getProperty("user.dir"))).append('\n');
+        // files of this JVM's own installation that the JDK reads when it needs them: its
+        // configuration and its time zone data (every test environment of the model has them)
+        Path home = Path.of(System.getProperty("java.home"));
+        List<Path> own = new ArrayList<>();
+        try (java.util.stream.Stream<Path> in = Files.walk(home.resolve("conf"))) {
+            in.filter(Files::isRegularFile).forEach(own::add);
+        } catch (IOException | java.io.UncheckedIOException e) {
+            // no configuration directory
+        }
+        own.add(home.resolve("lib/tzdb.dat"));
+        own.add(home.resolve("lib/security/default.policy"));
+        own.add(home.resolve("lib/security/blocked.certs"));
+        own.sort(null);
+        for (Path f : own) {
+            try {
+                if (Files.isRegularFile(f) && Files.size(f) < (1 << 20)) {
+                    String hx = java.util.HexFormat.of().formatHex(Files.readAllBytes(f));
+                    sb.append("file ").append(Ir.hex(f.toString())).append(' ').append(hx.isEmpty() ? "-" : hx).append('\n');
+                }
+            } catch (IOException e) {
+                // not readable: not recorded
+            }
+        }
         // the size of a page of memory on this machine
         try {
             Class<?> u = Class.forName("sun.misc.Unsafe");
@@ -1635,7 +1658,9 @@ public final class Harness {
      * model's interpreter is told to initialise them once as well, before the cases, instead of
      * in every case.
      */
-    static final String[] WARM = {"java/math/BigInteger", "java/math/BigDecimal"};
+    static final String[] WARM = {"java/math/BigInteger", "java/math/BigDecimal",
+        // the JDK's common cleaner (its thread is running in every JVM that has opened a file)
+        "jdk/internal/ref/CleanerFactory"};
 
     /** A run that allocates more than this is not compared (the model has no notion of memory). */
     private static final long MAX_ALLOCATION = 32L << 20;

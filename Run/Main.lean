@@ -38,7 +38,7 @@ def main (args : List String) : IO UInt32 := do
           -- JVMRUN_TRACE=boot traces the start-up as well
           match bootHeap prog P ((← IO.getEnv "JVMRUN_TRACE") == some "boot") with
           | .ok h =>
-            match warmUp prog P settings.warm h with
+            match warmUp prog env P settings.warm h with
             | .ok h' => envs := { env := env, refl := prog.refl, P := P, heap := h', sandbox := settings.sandbox } :: envs
             | .error e => IO.eprintln e; return 3
           | .error e => IO.eprintln e; return 3

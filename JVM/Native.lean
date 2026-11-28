@@ -58,6 +58,8 @@ structure Env where
   callers : List CallerFrame := []
   /-- The working directory of the process: what a relative path name is relative to. -/
   cwd : String := "/"
+  /-- The environment variables of the process: names and values. -/
+  environ : List (String × String) := []
 
 /-- A field as reflection shows it (`java.lang.reflect.Field`): what the class file says. -/
 structure FieldMeta where
@@ -1855,6 +1857,22 @@ def spliceBytes (d : Array I32) (pos : Nat) (bytes : List Nat) : Array I32 :=
   (d.toList.take pos ++ List.replicate (pos - d.size) 0#32 ++ bytes.map (fun b => (BitVec.ofNat 8 b).signExtend 32) ++
     d.toList.drop (pos + bytes.length)).toArray
 
+/-! ### Checksums (`java.util.zip.CRC32`, `Adler32`: zlib's functions) -/
+
+/-- One byte into a CRC-32 register (the reflected polynomial 0xEDB88320, as in RFC 1952). -/
+def crc32Byte (reg b : Nat) : Nat :=
+  (List.range 8).foldl (fun r _ => bif decide (r % 2 = 1) then (r / 2) ^^^ 0xEDB88320 else r / 2) ((reg ^^^ b) % 4294967296)
+
+/-- `crc32(crc, bytes)` of zlib: the checksum so far, updated with the bytes. -/
+def crc32Update (crc : Nat) (bytes : List Nat) : Nat :=
+  (bytes.foldl crc32Byte (crc ^^^ 0xFFFFFFFF)) ^^^ 0xFFFFFFFF
+
+/-- `adler32(adler, bytes)` of zlib (RFC 1950). -/
+def adler32Update (adler : Nat) (bytes : List Nat) : Nat :=
+  let r := bytes.foldl (fun (acc : Nat × Nat) b => ((acc.1 + b) % 65521, (acc.2 + (acc.1 + b) % 65521) % 65521))
+    (adler % 65536, (adler / 65536) % 65536)
+  r.2 * 65536 + r.1
+
 /-- The native methods of `sun.nio.fs` and `sun.nio.ch` for files. -/
 def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
   let cwd := utf16 env.cwd
@@ -2784,6 +2802,36 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (some (.long (env.answer h.asked "maxMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
   | "java/lang/Runtime.totalMemory:()J", [_] =>
     .ret (some (.long (env.answer h.asked "totalMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  -- Runtime.gc(): "a suggestion"; the model has no garbage collector
+  | "java/lang/Runtime.gc:()V", [_] => .ret none h
+  -- the environment variables: name, value, name, value, ... as byte arrays
+  | "java/lang/ProcessEnvironment.environ:()[[B", [] =>
+    let r := env.environ.foldl (fun (acc : Array Ref × Heap) nv =>
+      let a := acc.2.newBytes (utf8Of (utf16 nv.1))
+      let b := a.2.newBytes (utf8Of (utf16 nv.2))
+      ((acc.1.push (.addr a.1)).push (.addr b.1), b.2)) (#[], h)
+    .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.arr (.prim .byte)) r.1))
+  -- checksums
+  | "java/util/zip/CRC32.update:(II)I", [.int crc, .int b] =>
+    .ret (some (.int (BitVec.ofNat 32 (crc32Update crc.toNat [b.toNat % 256])))) h
+  | "java/util/zip/CRC32.updateBytes0:(I[BII)I", [.int crc, .ref (.addr b), .int off, .int len] =>
+    (match h.readBytes b off.toNat len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (crc32Update crc.toNat bytes)))) h
+     | none => .fail .stuck)
+  | "java/util/zip/CRC32.updateByteBuffer0:(IJII)I", [.int crc, .long addr, .int off, .int len] =>
+    (match (byteLoc h .null (addr.toNat + off.toNat)).bind fun (a, p) => h.readBytes a p len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (crc32Update crc.toNat bytes)))) h
+     | none => unsafeOutside)
+  | "java/util/zip/Adler32.update:(II)I", [.int ad, .int b] =>
+    .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat [b.toNat % 256])))) h
+  | "java/util/zip/Adler32.updateBytes:(I[BII)I", [.int ad, .ref (.addr b), .int off, .int len] =>
+    (match h.readBytes b off.toNat len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat bytes)))) h
+     | none => .fail .stuck)
+  | "java/util/zip/Adler32.updateByteBuffer:(IJII)I", [.int ad, .long addr, .int off, .int len] =>
+    (match (byteLoc h .null (addr.toNat + off.toNat)).bind fun (a, p) => h.readBytes a p len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat bytes)))) h
+     | none => unsafeOutside)
   | "java/lang/Runtime.freeMemory:()J", [_] =>
     .ret (some (.long (env.answer h.asked "freeMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
   -- System properties as the JVM hands them to the library at start-up

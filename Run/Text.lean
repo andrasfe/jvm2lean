@@ -40,6 +40,17 @@ def unhex (s : String) : Option String :=
     let bytes ← go s.toList ByteArray.empty
     String.fromUTF8? bytes
 
+/-- The bytes written in hexadecimal. -/
+def unhexBytes (s : String) : Option (List Nat) :=
+  let rec go : List Char → Array Nat → Option (Array Nat)
+    | [], acc => some acc
+    | [_], _ => none
+    | a :: b :: rest, acc => do
+      let x ← hexVal a
+      let y ← hexVal b
+      go rest (acc.push (x * 16 + y))
+  (go s.toList #[]).map (·.toList)
+
 def parseCond : String → Option Cond
   | "eq" => some .eq | "ne" => some .ne | "lt" => some .lt
   | "ge" => some .ge | "gt" => some .gt | "le" => some .le
@@ -273,6 +284,9 @@ structure Settings where
   sandbox : Option String := none
   /-- The size of a page of memory on the harness's machine (line `pagesize <n>`). -/
   pageSize : Option Nat := none
+  /-- Files of the harness JVM's own installation (lines `file <path> <bytes>`): its
+      configuration, its time zone data.  Every test environment has them. -/
+  files : Std.HashMap String (List Nat) := {}
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
@@ -310,6 +324,14 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
     some (if hi == 0.0 || hi.isInf then hi else hi * Float.sqrt (1.0 + (lo / hi) * (lo / hi)))
   | _, _ => none
 
+/-- What the harness recorded about the path: 2 one of the files of the JVM's installation, 3 a
+    directory one of them is in, 0 nothing. -/
+def Settings.known (s : Settings) (path : List Nat) : Nat :=
+  let p := String.ofList (path.map Char.ofNat)
+  if s.files.contains p then 2
+  else if s.files.any (fun f _ => f.startsWith (p ++ "/")) then 3
+  else 0
+
 /-- Where a path is with respect to the directory the harness keeps empty: 0 elsewhere (or
     there is no such directory), 1 the directory itself or one it is in, 2 inside it. -/
 def Settings.place (s : Settings) (path : List Nat) : Nat :=
@@ -336,7 +358,19 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
     -- the directory the harness keeps empty: it and the directories it is in are directories,
     -- nothing is in it (in every environment)
-    if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
+    -- (the scheduler's question comes at every step of a program with several threads: first)
+    if what == "schedule" && seed ≤ 2 then
+      (let ready := (args.getD 0 0).toNat
+       let timed := (args.getD 1 0).toNat
+       let spurious := (args.getD 2 0).toNat
+       let pos := (args.getD 3 0).toNat
+       if ready == 0 then BitVec.ofNat 64 (if timed == 0 then spurious else 0)
+       else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
+       else BitVec.ofNat 64 ((pos + 1) % ready))
+    else
+    if what == "file attributes" && s.known (args.map (·.toNat)) != 0 then
+      BitVec.ofNat 64 (s.known (args.map (·.toNat)))
+    else if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
       BitVec.ofNat 64 (if s.place (args.map (·.toNat)) == 1 then 3 else 0)
     -- which file a file is: a number that depends on the file, not on when it is asked for
     else if what == "file inode" then
@@ -400,12 +434,17 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
   stdin := s.stdin
   callers := s.callers.toList
   cwd := s.cwd
+  -- environment variables: a few in one environment, others in the other, none otherwise
+  environ := if seed == 1 then [("PATH", "/usr/bin:/bin"), ("HOME", "/home/user"), ("LANG", "en_US.UTF-8")]
+             else if seed == 2 then [("PATH", "/bin"), ("USER", "someone")] else []
   -- text answers: the text itself; with a prefix; or an I/O error / scrambled text
   text := fun k what arg =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
     -- in and above the directory the harness keeps empty: no links (a path is its own
     -- canonical form), no files, no entries
-    if s.place arg != 0 && what == "canonical path" then .ok arg
+    if what == "file contents" && s.files.contains (String.ofList (arg.map Char.ofNat)) then
+      .ok ((s.files.get? (String.ofList (arg.map Char.ofNat))).getD [])
+    else if (s.place arg != 0 || s.known arg != 0) && what == "canonical path" then .ok arg
     else if s.place arg == 2 && what == "file contents" then .error (utf16 "No such file or directory")
     else if what == "directory entries" then
       (if s.place arg == 2 || s.sandbox == some (String.ofList (arg.map Char.ofNat)) then .ok []
@@ -629,6 +668,10 @@ def parseSettings (text : String) : Except String Settings := do
       | some d => out := { out with cwd := d }
       | none => throw s!"bad line: {line}"
     | ["pagesize", v] => out := { out with pageSize := v.toNat? }
+    | ["file", n, d] =>
+      match unhex n, unhexBytes (if d == "-" then "" else d) with
+      | some n, some bs => out := { out with files := out.files.insert n bs }
+      | _, _ => throw s!"bad file line"
     | ["sandbox", v] =>
       match unhex v with
       | some d => out := { out with sandbox := some d }
@@ -1190,7 +1233,7 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
 
 /-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
-    `JVM.stepNextFast_eq`), with the same bound on the number of objects as `runBounded`. -/
+    `JVM.run1Fast_eq`), with the same bound on the number of objects as `runBounded`. -/
 def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (trace : Bool) (steps : Nat) :
     Nat → Config → Option Outcome × Nat
   | 0, _ => (none, steps)
@@ -1216,7 +1259,7 @@ def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (t
              | none => cfg1)
           else cfg1
         -- (the recursive call is the last thing done: a long run is a loop, not a deep stack)
-        match cfg1.step env refl P (stepNextFast P) with
+        match cfg1.step env refl P (run1Fast P) with
         | .error o => (some o, steps + (bif isExec then 1 else 0))
         | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
 
@@ -1229,8 +1272,12 @@ structure TestEnv where
   /-- The directory the harness keeps empty (what a run leaves in it is part of its outcome). -/
   sandbox : Option String := none
 
-/-- Initialise the classes named in `names` that are part of the program, in order. -/
-def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
+/-- Initialise the classes named in `names` that are part of the program, in order: classes
+    that are initialised in the harness's JVM whatever method it runs.  An initialiser that
+    starts a thread (the JDK's common cleaner) runs on the machine with threads; when it has
+    returned, the thread it started is left where it is (for the JDK's daemon threads, which
+    wait for something to do, that is one of the schedules: they are not scheduled again). -/
+def warmUp (l : Loaded) (env : Env) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
   names.foldl (fun acc name =>
     match acc with
     | .error e => .error e
@@ -1238,7 +1285,16 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
       match l.byName.get? name with
       | none => .ok h
       | some c =>
-        match runFast P 100000000 (.init c h) with
+        let o1 := runFast P 100000000 (.init c h)
+        let o := match o1 with
+          | some (.unsupported w) =>
+            if w.endsWith "(needs the machine with threads)" then
+              (match Config.start (.init c h) with
+               | some cfg => (runThreadsBounded env l.refl P (h.objs.size + 3000000) false 0 100000000 cfg).1
+               | none => o1)
+            else o1
+          | _ => o1
+        match o with
         | some (.returned _ h') => .ok h'
         | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 none o)) (.ok h)
 

@@ -111,6 +111,9 @@ public final class Transcriber {
         "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
+        "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B",
+        "java/util/zip/CRC32.update:(II)I", "java/util/zip/CRC32.updateBytes0:(I[BII)I", "java/util/zip/CRC32.updateByteBuffer0:(IJII)I",
+        "java/util/zip/Adler32.update:(II)I", "java/util/zip/Adler32.updateBytes:(I[BII)I", "java/util/zip/Adler32.updateByteBuffer:(IJII)I",
         // java.nio.file on Unix (JVM/Native.lean: nioCall)
         "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I", "sun/nio/fs/LinuxFileSystem.directCopy0:(IIJ)I",
         "sun/nio/fs/LinuxNativeDispatcher.posix_fadvise:(IJJI)I", "sun/nio/fs/LinuxNativeDispatcher.init:()V",
@@ -293,6 +296,18 @@ public final class Transcriber {
         // the list of the cleaners of direct buffers (never handed out; what is in it when the
         // program starts only matters to the garbage collector)
         "jdk/internal/ref/Cleaner.first",
+        // the default time zone: computed from the settings and the environment when first asked for
+        "java/util/TimeZone.defaultTimeZone",
+        // which shutdown hook is running: none before the JVM shuts down
+        "java/lang/Shutdown.currentRunningHook",
+        // the next key of a ScopedValue (keys only spread the values over a cache)
+        "java/lang/ScopedValue.nextKey",
+        // factories a program may install; none unless it does
+        "java/net/ServerSocket.factory", "java/net/URL.factory", "java/net/Socket.factory",
+        // Runtime.version(): parsed from the JDK's version properties when first asked for
+        "java/lang/Runtime.version",
+        // Clock: the offset used last (a cache of the JVM's clock arithmetic)
+        "java/time/Clock.offset",
         // "this file system cannot copy a file directly": false until a first attempt fails
         "sun/nio/fs/UnixFileSystem.directCopyNotSupported");
 
