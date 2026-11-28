@@ -12,6 +12,9 @@ The suites: random bytecode, random Java programs, the feature suite, the subjec
 They are tried cheapest first: all of the bytecode suite, then the first cases of every method
 of the other three, and only a mutant that is still alive is run on the three complete suites.
 (A sample is a subset, so this decides exactly what running the complete suites would.)
+Before the complete suites, the properties of JVM/Props.lean are checked against the mutant:
+they pin down what the model leaves to the environment (which bit patterns a NaN may have),
+which no run can show; a mutant under which they no longer hold is killed "by properties".
 
 A campaign takes many hours, so it works on copies made when it starts: the model and the
 suites' programs, cases and expected outcomes are copied to out/mutation/, and the campaign
@@ -327,7 +330,7 @@ def prepare():
                 if line.split(" ", 1)[0] in ids:
                     f.write(line)
     shutil.copytree(SNAP, WORK)
-    r = lake(["build", "jvmrun"], 3600)
+    r = lake(["build", "jvmrun", "JVM.Props"], 3600)
     if r.returncode != 0:
         sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
 
@@ -467,6 +470,11 @@ def main():
         else:
             status, by, detail = "survived", None, ""
             for stage in STAGES:
+                if stage[0] == "java":
+                    # the cheap stages are done: the properties, then the complete suites
+                    if lake(["build", "JVM.Props"], 900).returncode != 0:
+                        status, by, detail = "killed", "properties", "a statement of JVM/Props.lean fails"
+                        break
                 killed, detail = killed_by(stage, base[stage[0]], timeouts[stage[0]])
                 if killed:
                     status, by = "killed", stage[0]
@@ -493,7 +501,7 @@ def main():
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
     survived = [r for r in valid if r["status"] == "survived"]
-    names = ["bytecode", "java", "features", "subject"]
+    names = ["bytecode", "java", "features", "subject", "properties"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},

@@ -94,8 +94,10 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
-mainly: threads, method handles other than `VarHandle`s, classes defined at run time,
-writing files and `java.nio` file access, stack traces, and locale data other than English.
+mainly: virtual threads, method handles other than `VarHandle`s, classes defined at run
+time, writing files and `java.nio` file access, stack traces, and locale data other than
+English. Programs with several threads run on a second machine (`JVM/Threads.lean`) that is
+tested against the JVM like the first, but the theorems are about one thread.
 `REPORT.md` lists what the test suites ran into.
 
 ## Running it
@@ -137,7 +139,8 @@ the real JVM.
 | path | contents |
 |---|---|
 | `JVM/Float.lean`, `Basic.lean`, `Instr.lean`, `Semantics.lean`, `Exec.lean`, `Native.lean` | the trusted model |
-| `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean` | lifting theory and proof automation (kernel-checked) |
+| `JVM/Steps.lean`, `Threads.lean` | the semantics one step at a time (proved equal to `JVM.run`), and the machine with several threads built from those steps (trusted) |
+| `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean`, `Props.lean` | lifting theory, proof automation, properties of the model (kernel-checked) |
 | `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |
 | `Specs/` | claims with citations, proofs, counterexamples; `Tests.lean` is generated |
 | `Run/`, `Audit/` | interpreter executable for the differential tests (`Run/Fast.lean`: its in-place stores are proved to be the model's); axiom audit |

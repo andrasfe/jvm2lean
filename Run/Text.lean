@@ -817,7 +817,8 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
     the environment for a few things).  Different outcomes mean the result depends on
     something the JVM specification leaves open: `envdep`, with the first outcome for
     information. -/
-def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked : Bool := false) : String :=
+def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked : Bool := false)
+    (threads : Bool := false) : String :=
   match envs with
   | [] => c.id ++ " stuck"
   | e₁ :: rest =>
@@ -826,7 +827,10 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
       let h0 := e.heap
       let (h, vs, arrs) := setup h0 c.args
       let r : Req := .invoke (.static c.cls c.method) vs h
-      let o1 := if trace then runTraced P c.fuel r else runBounded P (h0.objs.size + 3000000) c.fuel r
+      -- `threads` (JVMRUN_MACHINE=threads): everything on the machine with threads, to compare it
+      -- with `JVM.run` on programs with one thread
+      let o1 := if threads then some (.unsupported "thread operation (asked for)")
+                else if trace then runTraced P c.fuel r else runBounded P (h0.objs.size + 3000000) c.fuel r
       -- a run that needs another thread: the machine with threads takes over from the start
       let o := match o1 with
         | some (.unsupported w) =>

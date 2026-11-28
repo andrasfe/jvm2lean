@@ -33,7 +33,9 @@ Every instruction of the JVM except `jsr`/`ret` (not valid in class files since 
 objects, fields, arrays of every kind, all five kinds of invocation with the JVMS rules for
 resolution and selection (default methods, bridge methods, private interface methods);
 static state and class initialisation in the order of JVMS §5.5; exceptions as objects, with
-handlers and `finally`; strings and `Class` objects as real objects; monitors;
+handlers and `finally`; strings and `Class` objects as real objects; monitors; threads
+(`JVM/Threads.lean`: `start`/`join`, contention, `wait`/`notify`, `park`, `sleep`, `interrupt`,
+and with them the JDK's locks, queues and executors);
 `invokedynamic` for the four bootstrap methods javac uses (string concatenation, lambdas and
 method references, the object methods of records, pattern `switch`); reflection on fields,
 methods and constructors, including reflective calls; `Class.forName`; `VarHandle`s;
@@ -139,8 +141,7 @@ specification or, where that is silent, from what HotSpot does.
   `NullPointerException` the JVM raises has no detail message (by default HotSpot computes a
   "helpful" one from the bytecode), and an exception the JVM raises is always a new object.
   Otherwise the assumptions hold for a default `java` command:
-  - one thread. `Thread.start` is unsupported. Monitors keep entry counts, so
-    `IllegalMonitorStateException` is modelled; `Object.wait` is unsupported;
+  - platform threads only (no virtual threads);
   - no garbage collector: a `Reference` is never cleared, a finalizer or cleaner never runs;
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
@@ -153,6 +154,26 @@ specification or, where that is silent, from what HotSpot does.
   - writing to standard output and standard error succeeds. What is written is part of the
     outcome and is compared byte for byte;
   - method handles other than `VarHandle`s are unsupported.
+
+- **Threads.** `JVM.run`, which the theorems of this project are about, is the semantics of
+  one thread: `Thread.start`, `Object.wait`, `LockSupport.park` end a run of it as
+  unsupported. `JVM/Threads.lean` is a second machine for programs with several threads,
+  built from the same steps (`JVM/Steps.lean` proves that the steps it takes are the steps
+  of `JVM.run`; that the whole machine agrees with `JVM.run` on a program with one thread is
+  tested, not yet proved). Each thread has its own stack; one step of the machine is one
+  step of one thread, and **the environment chooses the thread** — so the machine has every
+  interleaving of the threads' steps, and nothing else:
+  - a program with a data race can behave on a real JVM in ways no interleaving explains
+    (JLS §17.4); the model does not have those behaviours;
+  - time is not modelled: `sleep`, and `wait` or `park` with a time-out, end whenever the
+    thread is scheduled; a thread in `wait` or `park` may also wake up without a reason, as
+    JLS §17.2.1 and `LockSupport.park` allow;
+  - the outcome is that of the first thread's work; what other threads do afterwards is not
+    part of it (a JVM would wait for them before it exits);
+  - thread identifiers start where the environment says (the JVM has threads of its own).
+  The differential tests run a program with threads under three schedules (the running
+  thread as long as it can run; a switch after every step; arbitrary) and report it as
+  environment-dependent when the outcomes differ.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. The detail message is exact where the differential tests pin it

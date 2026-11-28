@@ -7,3 +7,6 @@ import JVM.Exec
 import JVM.Lift
 import JVM.Tactics
 import JVM.Facts
+import JVM.Props
+import JVM.Steps
+import JVM.Threads

@@ -47,6 +47,7 @@ def main (args : List String) : IO UInt32 := do
       for c in cases do
         stepCounter.set 0
         let line := runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome
+          ((← IO.getEnv "JVMRUN_MACHINE") == some "threads")
         if showSteps then
           -- the instructions executed for this case, in all its environments together
           out.putStr line
