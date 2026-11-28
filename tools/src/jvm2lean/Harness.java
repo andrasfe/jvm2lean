@@ -1725,7 +1725,9 @@ public final class Harness {
             }
             allocated[0] = mx.getCurrentThreadAllocatedBytes() - before;
         }, "main", 512 * 1024);
-        t.setDaemon(true);
+        // (like the thread a JVM starts a program in: not a daemon; a run that does not end in
+        // time is left behind, and the harness ends the JVM itself: Main)
+        t.setDaemon(false);
         t.start();
         t.join(MAX_MILLIS);
         System.setIn(in0);

@@ -238,11 +238,15 @@ specification or, where that is silent, from what HotSpot does.
   with its checks in their order and its messages.
 
 - **The model's JVM** — HotSpot started as `java -XX:-ShowCodeDetailsInExceptionMessages
-  -XX:-OmitStackTraceInFastThrow` (the differential tests start it that way): a
-  `NullPointerException` the JVM raises has no detail message (by default HotSpot computes a
-  "helpful" one from the bytecode), and an exception the JVM raises is always a new object.
+  -XX:-OmitStackTraceInFastThrow -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations`
+  (the differential tests start it that way): a `NullPointerException` the JVM raises has
+  no detail message (by default HotSpot computes a "helpful" one from the bytecode), an
+  exception the JVM raises is always a new object, and the JVM has no continuations: the
+  JDK then runs every virtual thread on a platform thread of its own
+  (`ThreadBuilders.BoundVirtualThread`, the JDK's implementation for JVMs without
+  continuations), so a virtual thread is a thread like any other to the scheduler, which
+  the environment is.
   Otherwise the assumptions hold for a default `java` command:
-  - platform threads only (no virtual threads);
   - no garbage collector: a `Reference` is never cleared, a finalizer or cleaner never runs;
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);

@@ -3863,9 +3863,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some a => .ret (some (.ref (.addr a))) h
      | none => .fail (.unsupported "Thread.currentCarrierThread in a state the JVM's start-up has not set up"))
   | "java/lang/Thread.getNextThreadIdOffset:()J", [] => .ret (some (.long tidAddress)) h
-  -- ContinuationSupport.isSupported0: does the JVM have continuations (virtual threads)?
-  -- HotSpot on the 64-bit platforms the model stands for: yes
-  | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal true) h
+  -- ContinuationSupport.isSupported0: does the JVM have continuations?  The model's JVM does
+  -- not (HotSpot started with -XX:-VMContinuations, TRUST.md): the JDK then runs each virtual
+  -- thread on a platform thread of its own (java.lang.ThreadBuilders.BoundVirtualThread).
+  | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal false) h
   -- with one thread: giving up the processor changes nothing; an interrupt wakes nobody
   | "java/lang/Thread.yield0:()V", [] => .ret none h
   | "java/lang/Thread.interrupt0:()V", [.ref _] => .ret none h

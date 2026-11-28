@@ -142,7 +142,7 @@ def main():
             for _, method, cx in requests:
                 f.write(method + "\t" + ";".join(cx["args"]) + "\n")
         deps = [os.path.join(ROOT, "subjects", "deps", os.path.basename(lk[k])) for k in ("DEP_1", "DEP_2")]
-        r = subprocess.run(["java", "-XX:-OmitStackTraceInFastThrow", "-cp", os.path.join(ROOT, "out", "tools"),
+        r = subprocess.run(["java", "-XX:-OmitStackTraceInFastThrow", "-XX:+UnlockExperimentalVMOptions", "-XX:-VMContinuations", "-cp", os.path.join(ROOT, "out", "tools"),
                             "jvm2lean.Main", "invoke", os.path.join(ROOT, "out", "subject-classes"), req] + deps,
                            capture_output=True, text=True)
         got = r.stdout.strip().split("\n") if r.stdout.strip() else []

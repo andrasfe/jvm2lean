@@ -195,6 +195,8 @@ public final class Boot {
         cb.invokespecial(CD_Thread, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_ThreadGroup, CD_String));
         // java_lang_Thread::set_thread_status(RUNNABLE): JVMTI_THREAD_STATE_ALIVE + _RUNNABLE
         cb.aload(2).getfield(CD_Thread, "holder", CD_Holder).loadConstant(5).putfield(CD_Holder, "threadStatus", ConstantDescs.CD_int);
+        // java_lang_Thread::set_thread: the object has its JVM thread (eetop is not zero: the thread is alive)
+        cb.aload(2).lconst_1().putfield(CD_Thread, "eetop", ConstantDescs.CD_long);
         init(cb, ClassDesc.of("java.lang.Module"));
         init(cb, ClassDesc.of("jdk.internal.misc.UnsafeConstants"));
         init(cb, ClassDesc.of("java.lang.reflect.Method"));
