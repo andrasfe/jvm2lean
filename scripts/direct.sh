@@ -83,7 +83,7 @@ for k, c in enumerate(calls):
     lines += ['int ' + a for a in c[2:]]
 open(out + '/direct.cases', 'w').write('\n'.join(lines) + '\n')
 PY
-( ulimit -s 65520 2>/dev/null || true; JVMRUN_SEEDS="1" nice -n 19 "$RUN" "$OUT/subject.ir" "$OUT/direct.cases" "$OUT/subject.env" ) > "$OUT/model.raw" 2> "$OUT/model.err" || true
+# what HotSpot did, in the format of the interpreter's outcomes (scripts/compare.py)
 python3 - "$CALLS" "$OUT" <<'PY'
 import os
 import sys
@@ -92,57 +92,35 @@ out = sys.argv[2]
 hot = dict(l.rstrip('\n').split(' ', 1) for l in open(out + '/hotspot.txt') if l.startswith('x'))
 
 
-def model_line(line):
-    """(kind, value, stdout hex, stderr hex) of a line of the interpreter."""
-    head, *rest = line.rstrip('\n').split(' | ')
-    f = head.split(' ')
-    outs = {'out1': '', 'out2': ''}
-    for r in rest:
-        g = r.split(' ')
-        if g[0] in outs:
-            outs[g[0]] = g[1] if len(g) > 1 else ''
-    if f[1:3] == ['ret', 'str']:
-        return ('ret', f[3] if len(f) > 3 else '', outs['out1'], outs['out2'])
-    if f[1] == 'exit':
-        return ('exit', f[2], outs['out1'], outs['out2'])
-    return (' '.join(f[1:]), '', outs['out1'], outs['out2'])
+def outcome(f):
+    """'ret str <hex>' or 'threw' from the fields of a line of DirectMain."""
+    if f[:1] == ['ret'] and len(f) > 1:
+        return 'ret str ' + f[1]
+    sys.exit('direct: a call that returns the empty string or throws: ' + ' '.join(f))
 
 
-model = {}
-for l in open(out + '/model.raw', errors='replace'):
-    if l.startswith('x'):
-        model[l.split(' ', 1)[0]] = model_line(l)
-
-
-def text(s):
-    return bytes.fromhex(s).decode('utf-8', 'replace') if s is not None else None
-
-
-bad = 0
+lines = []
 for k, c in enumerate(calls):
     key = 'x%d' % k
-    m = model.get(key)
     if c[0] == 'exit':
-        stdout = open('%s/exit/%d.out' % (out, k), 'rb').read().hex()
-        stderr = open('%s/exit/%d.err' % (out, k), 'rb').read().hex()
-        status = open('%s/exit/%d.status' % (out, k)).read().strip()
+        written = ''
+        for fd, ext in ((1, 'out'), (2, 'err')):
+            data = open('%s/exit/%d.%s' % (out, k, ext), 'rb').read()
+            if data:
+                written += ' | out%d %s' % (fd, data.hex())
         ret = '%s/exit/%d.ret' % (out, k)
         if os.path.exists(ret):
-            f = open(ret).read().split()
-            h = ('ret', f[2] if len(f) > 2 else '', stdout, stderr) if f[1:2] == ['ret'] else ('threw', '', stdout, stderr)
+            lines.append(key + ' ' + outcome(open(ret).read().split()[1:]) + written)
         else:
-            h = ('exit', status, stdout, stderr)
-        if m != h:
-            bad += 1
-            show = lambda t: None if t is None else (t[0], t[1] if t[0] == 'exit' else text(t[1]), text(t[2]), text(t[3]))
-            print('MISMATCH %s: HotSpot %r, model %r' % (' '.join(c), show(h), show(m)))
+            lines.append('%s exit %s%s' % (key, open('%s/exit/%d.status' % (out, k)).read().strip(), written))
     else:
-        h = hot.get(key)
-        hv = h.split(' ')[1] if h is not None and h.startswith('ret') and len(h.split(' ')) > 1 else ('' if h == 'ret' else None)
-        mv = m[1] if m is not None and m[0] == 'ret' else None
-        if hv is None or mv is None or hv != mv:
-            bad += 1
-            print('MISMATCH %s: HotSpot %r, model %r' % (' '.join(c), h if hv is None else text(hv), m if mv is None else text(mv)))
-print('direct: %d calls, %d agree, %d mismatch' % (len(calls), len(calls) - bad, bad))
-sys.exit(1 if bad else 0)
+        if key not in hot:
+            sys.exit('direct: no result of HotSpot for ' + ' '.join(c))
+        lines.append(key + ' ' + outcome(hot[key].split()))
+open(out + '/direct.expected', 'w').write('\n'.join(lines) + '\n')
 PY
+cp "$OUT/subject.ir" "$OUT/direct.ir"
+cp "$OUT/subject.env" "$OUT/direct.env"
+( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/direct.ir" "$OUT/direct.cases" "$OUT/direct.env" ) > "$OUT/direct.actual" 2> "$OUT/model.err" || true
+python3 "$ROOT/scripts/compare.py" "$OUT/direct.expected" "$OUT/direct.actual" --no-unsupported
+echo "direct: $(wc -l < "$OUT/direct.expected" | tr -d ' ') calls compared"
