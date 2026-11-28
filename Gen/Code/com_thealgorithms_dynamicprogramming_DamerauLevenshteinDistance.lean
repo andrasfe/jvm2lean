@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/DamerauLevenshteinDistance.validateInputs:(Ljava/lang/String;Ljava/lang/String;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 235
+abbrev id : Nat := 250
 end validateInputs
 
 end Gen.com_thealgorithms_dynamicprogramming_DamerauLevenshteinDistance

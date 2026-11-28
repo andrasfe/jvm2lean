@@ -27,7 +27,7 @@ theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.aload 1) := rfl
 theorem code_13 : code[13]? = some (.iload 2) := rfl
 theorem code_14 : code[14]? = some (.iload 3) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 626 4 .void) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 750 4 .void) := rfl
 theorem code_16 : code[16]? = some (.return_) := rfl
 theorem code_17 : code[17]? = some (.iload 2) := rfl
 theorem code_18 : code[18]? = some (.iload 3) := rfl
@@ -74,7 +74,7 @@ def step_b9 (array temp : Ref) (left right : I32) (executor : Ref) (depth length
     AStep.jump (St.b11 array temp left right executor depth length) h
 
 def step_b11 (array temp : Ref) (left right : I32) (executor : Ref) (depth length : I32) (h : Heap) : AStep St :=
-  AStep.call 626 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int right)] h RetTy.void (fun _ => (St.b16 array temp left right executor depth length))
+  AStep.call 750 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int right)] h RetTy.void (fun _ => (St.b16 array temp left right executor depth length))
 
 def step_b16 (array temp : Ref) (left right : I32) (executor : Ref) (depth length : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -141,7 +141,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array temp : Ref) (left right : I32) (executor : Ref) (depth : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int right), (Value.ref executor), (Value.int depth)] h o ↔ AReaches P step (St.b0 array temp left right executor depth) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end concurrentMergeSort
 
 namespace lambda_S_concurrentMergeSort_S_0
@@ -153,7 +153,7 @@ theorem code_4 : code[4]? = some (.aload 4) := rfl
 theorem code_5 : code[5]? = some (.iload 5) := rfl
 theorem code_6 : code[6]? = some (.iconst 1#32) := rfl
 theorem code_7 : code[7]? = some (.isub) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 623 6 .void) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 747 6 .void) := rfl
 theorem code_9 : code[9]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -167,7 +167,7 @@ def conc : St → Frame
   | .b9 array temp left mid executor depth => { pc := 9, locals := [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.ref executor), (Value.int depth)], stack := [] }
 
 def step_b0 (array temp : Ref) (left mid : I32) (executor : Ref) (depth : I32) (h : Heap) : AStep St :=
-  AStep.call 623 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.ref executor), (Value.int (depth - 1#32))] h RetTy.void (fun _ => (St.b9 array temp left mid executor depth))
+  AStep.call 747 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.ref executor), (Value.int (depth - 1#32))] h RetTy.void (fun _ => (St.b9 array temp left mid executor depth))
 
 def step_b9 (array temp : Ref) (left mid : I32) (executor : Ref) (depth : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -204,7 +204,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array temp : Ref) (left mid : I32) (executor : Ref) (depth : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.ref executor), (Value.int depth)] h o ↔ AReaches P step (St.b0 array temp left mid executor depth) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_concurrentMergeSort_S_0
 
 namespace merge
@@ -254,7 +254,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array temp : Ref) (left mid right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.int right)] h o ↔ AReaches P step (St.b0 array temp left mid right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end merge
 
 namespace sequentialMergeSort
@@ -274,20 +274,20 @@ theorem code_12 : code[12]? = some (.aload 0) := rfl
 theorem code_13 : code[13]? = some (.aload 1) := rfl
 theorem code_14 : code[14]? = some (.iload 2) := rfl
 theorem code_15 : code[15]? = some (.iload 4) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 626 4 .void) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 750 4 .void) := rfl
 theorem code_17 : code[17]? = some (.aload 0) := rfl
 theorem code_18 : code[18]? = some (.aload 1) := rfl
 theorem code_19 : code[19]? = some (.iload 4) := rfl
 theorem code_20 : code[20]? = some (.iconst 1#32) := rfl
 theorem code_21 : code[21]? = some (.iadd) := rfl
 theorem code_22 : code[22]? = some (.iload 3) := rfl
-theorem code_23 : code[23]? = some (.invokestatic 626 4 .void) := rfl
+theorem code_23 : code[23]? = some (.invokestatic 750 4 .void) := rfl
 theorem code_24 : code[24]? = some (.aload 0) := rfl
 theorem code_25 : code[25]? = some (.aload 1) := rfl
 theorem code_26 : code[26]? = some (.iload 2) := rfl
 theorem code_27 : code[27]? = some (.iload 4) := rfl
 theorem code_28 : code[28]? = some (.iload 3) := rfl
-theorem code_29 : code[29]? = some (.invokestatic 625 5 .void) := rfl
+theorem code_29 : code[29]? = some (.invokestatic 749 5 .void) := rfl
 theorem code_30 : code[30]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -321,13 +321,13 @@ def step_b4 (array temp : Ref) (left right : I32) (h : Heap) : AStep St :=
   bif decide (2#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 626 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int (left + (BitVec.sdiv (right - left) 2#32)))] h RetTy.void (fun _ => (St.b17 array temp left right (left + (BitVec.sdiv (right - left) 2#32))))
+    AStep.call 750 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int (left + (BitVec.sdiv (right - left) 2#32)))] h RetTy.void (fun _ => (St.b17 array temp left right (left + (BitVec.sdiv (right - left) 2#32))))
 
 def step_b17 (array temp : Ref) (left right mid : I32) (h : Heap) : AStep St :=
-  AStep.call 626 [(Value.ref array), (Value.ref temp), (Value.int (mid + 1#32)), (Value.int right)] h RetTy.void (fun _ => (St.b24 array temp left right mid))
+  AStep.call 750 [(Value.ref array), (Value.ref temp), (Value.int (mid + 1#32)), (Value.int right)] h RetTy.void (fun _ => (St.b24 array temp left right mid))
 
 def step_b24 (array temp : Ref) (left right mid : I32) (h : Heap) : AStep St :=
-  AStep.call 625 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.int right)] h RetTy.void (fun _ => (St.b30 array temp left right mid))
+  AStep.call 749 [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int mid), (Value.int right)] h RetTy.void (fun _ => (St.b30 array temp left right mid))
 
 def step_b30 (array temp : Ref) (left right mid : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -396,7 +396,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array temp : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref temp), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array temp left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sequentialMergeSort
 
 namespace sort
@@ -493,7 +493,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 end Gen.com_thealgorithms_sorts_ConcurrentMergeSort

@@ -4,6 +4,7 @@
   This file is part of the TRUSTED base: everything proved about a Java method
   is a statement about these definitions.  Keep it small and literal.
 -/
+import JVM.Float
 
 namespace JVM
 
@@ -24,6 +25,10 @@ deriving DecidableEq, Repr, Inhabited
 inductive Value where
   | int (v : I32)
   | long (v : I64)
+  /-- A `float`, as its IEEE 754 bit pattern (see `JVM/Float.lean`). -/
+  | float (v : F32)
+  /-- A `double`, as its IEEE 754 bit pattern. Like a `long` it occupies one entry here. -/
+  | double (v : F64)
   | ref (r : Ref)
   /-- An interned `String` constant produced by `ldc`. No string operation is modelled. -/
   | str (s : String)
@@ -31,9 +36,9 @@ inductive Value where
   | top
 deriving DecidableEq, Repr, Inhabited
 
-/-- Component kind of an array whose elements are loaded as `int`. -/
+/-- Component kind of an array with 32-bit storage: the kinds loaded as `int`, and `float`. -/
 inductive ElemKind where
-  | bool | byte | char | short | int
+  | bool | byte | char | short | int | float
 deriving DecidableEq, Repr, Inhabited
 
 /-- Detail message of an exception. `unspecified` is used for exceptions raised by
@@ -51,10 +56,12 @@ structure Exn where
 deriving DecidableEq, Repr, Inhabited
 
 /-- A heap object. Arrays store `int`-like elements already normalised to `I32`
-    (a `byte[]` element is sign-extended, a `char[]` element zero-extended, ...). -/
+    (a `byte[]` element is sign-extended, a `char[]` element zero-extended, ...);
+    a `float[]` stores bit patterns. `larr dbl` is a `long[]` (`dbl = false`) or a
+    `double[]` (`dbl = true`, bit patterns). -/
 inductive HeapObj where
   | iarr (k : ElemKind) (data : Array I32)
-  | larr (data : Array I64)
+  | larr (dbl : Bool) (data : Array I64)
   /-- Result of `new C` before the constructor ran (C a modelled exception class). -/
   | uninit (cls : String)
   /-- An initialised exception object. -/
@@ -105,7 +112,7 @@ deriving DecidableEq, Repr, Inhabited
 
 /-- Declared return type at a call site. -/
 inductive RetTy where
-  | void | int | long | ref
+  | void | int | long | float | double | ref
 deriving DecidableEq, Repr, Inhabited
 
 /-- Branch conditions of `if<cond>` / `if_icmp<cond>`. -/

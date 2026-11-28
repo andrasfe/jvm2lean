@@ -50,14 +50,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (u : I32) (s_ : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int u), (Value.ref s_)] h o ↔ AReaches P step (St.b0 u s_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end discharge
 
 namespace maxFlow
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 1) := rfl
 theorem code_2 : code[2]? = some (.iload 2) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 315 3 .void) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 336 3 .void) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.arraylength) := rfl
 theorem code_6 : code[6]? = some (.istore 3) := rfl
@@ -85,7 +85,7 @@ def conc : St → Frame
   | .b12 capacity source sink n_ => { pc := 12, locals := [(Value.ref capacity), (Value.int source), (Value.int sink), (Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (capacity : Ref) (source sink : I32) (h : Heap) : AStep St :=
-  AStep.call 315 [(Value.ref capacity), (Value.int source), (Value.int sink)] h RetTy.void (fun _ => (St.b4 capacity source sink))
+  AStep.call 336 [(Value.ref capacity), (Value.int source), (Value.int sink)] h RetTy.void (fun _ => (St.b4 capacity source sink))
 
 def step_b4 (capacity : Ref) (source sink : I32) (h : Heap) : AStep St :=
   Heap.withArrLen h capacity
@@ -151,7 +151,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (capacity : Ref) (source sink : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref capacity), (Value.int source), (Value.int sink)] h o ↔ AReaches P step (St.b0 capacity source sink) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end maxFlow
 
 namespace relabel
@@ -296,7 +296,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (u : I32) (residual height : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int u), (Value.ref residual), (Value.ref height)] h o ↔ AReaches P step (St.b0 u residual height) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end relabel
 
 namespace validate
@@ -545,7 +545,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (capacity : Ref) (source sink : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref capacity), (Value.int source), (Value.int sink)] h o ↔ AReaches P step (St.b0 capacity source sink) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validate
 
 end Gen.com_thealgorithms_graph_PushRelabel

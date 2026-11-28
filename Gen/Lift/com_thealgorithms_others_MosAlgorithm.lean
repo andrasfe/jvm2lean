@@ -26,7 +26,12 @@ theorem code_10 : code[10]? = some (.aload 0) := rfl
 theorem code_11 : code[11]? = some (.arraylength) := rfl
 theorem code_12 : code[12]? = some (.istore 3) := rfl
 theorem code_13 : code[13]? = some (.iload 3) := rfl
-theorem code_14 : code[14]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_14 : code[14]? = some (.i2d) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_16 : code[16]? = some (.d2i) := rfl
+theorem code_17 : code[17]? = some (.istore 4) := rfl
+theorem code_18 : code[18]? = some (.aload 1) := rfl
+theorem code_19 : code[19]? = some (.unsupported "new com/thealgorithms/others/MosAlgorithm$MoComparator") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -35,6 +40,7 @@ inductive St where
   | b4 (arr queries : Ref) (targetValue : I32)
   | b7 (arr queries : Ref) (targetValue : I32)
   | b10 (arr queries : Ref) (targetValue : I32)
+  | b16 (arr queries : Ref) (targetValue n_ : I32) (s0 : F64)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
@@ -43,6 +49,7 @@ def conc : St → Frame
   | .b4 arr queries targetValue => { pc := 4, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b7 arr queries targetValue => { pc := 7, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b10 arr queries targetValue => { pc := 10, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b16 arr queries targetValue n_ s0 => { pc := 16, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), (Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
 
 def step_b0 (arr queries : Ref) (targetValue : I32) (h : Heap) : AStep St :=
   bif decide (arr = Ref.null) then
@@ -77,7 +84,10 @@ def step_b10 (arr queries : Ref) (targetValue : I32) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.halt (Outcome.unsupported "i2d (floating point)"))
+      AStep.call 957 [(Value.double (F64.ofI32 (BitVec.ofNat 32 n1')))] h RetTy.double (fun r2' => (St.b16 arr queries targetValue (BitVec.ofNat 32 n1') r2')))
+
+def step_b16 (arr queries : Ref) (targetValue n_ : I32) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "new com/thealgorithms/others/MosAlgorithm$MoComparator")
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -86,13 +96,15 @@ def step : St → Heap → AStep St
   | .b4 arr queries targetValue, h => step_b4 arr queries targetValue h
   | .b7 arr queries targetValue, h => step_b7 arr queries targetValue h
   | .b10 arr queries targetValue, h => step_b10 arr queries targetValue h
+  | .b16 arr queries targetValue n_ s0, h => step_b16 arr queries targetValue n_ s0 h
 
 def len : St → Nat
   | .b0 _ _ _ => 2
   | .b2 _ _ _ => 2
   | .b4 _ _ _ => 3
   | .b7 _ _ _ => 3
-  | .b10 _ _ _ => 5
+  | .b10 _ _ _ => 6
+  | .b16 _ _ _ _ _ => 4
 
 theorem sim_b0 (P : Program) (arr queries : Ref) (targetValue : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -115,9 +127,14 @@ theorem sim_b7 (P : Program) (arr queries : Ref) (targetValue : I32) (h : Heap) 
   jvm_sim [conc, step_b7, code_7, code_8, code_9]
 
 theorem sim_b10 (P : Program) (arr queries : Ref) (targetValue : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 5) code { pc := 10, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 6) code { pc := 10, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b10 arr queries targetValue h).run P n code conc := by
-  jvm_sim [conc, step_b10, code_10, code_11, code_12, code_13, code_14]
+  jvm_sim [conc, step_b10, code_10, code_11, code_12, code_13, code_14, code_15]
+
+theorem sim_b16 (P : Program) (arr queries : Ref) (targetValue n_ : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 16, locals := [(Value.ref arr), (Value.ref queries), (Value.int targetValue), (Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b16 arr queries targetValue n_ s0 h).run P n code conc := by
+  jvm_sim [conc, step_b16, code_16, code_17, code_18, code_19]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -127,6 +144,7 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b4 arr queries targetValue => exact sim_b4 P arr queries targetValue h n
   | b7 arr queries targetValue => exact sim_b7 P arr queries targetValue h n
   | b10 arr queries targetValue => exact sim_b10 P arr queries targetValue h n
+  | b16 arr queries targetValue n_ s0 => exact sim_b16 P arr queries targetValue n_ s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -135,7 +153,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr queries : Ref) (targetValue : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.ref queries), (Value.int targetValue)] h o ↔ AReaches P step (St.b0 arr queries targetValue) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solveRangeFrequencyQueries
 
 namespace solveRangeSumQueries
@@ -153,7 +171,12 @@ theorem code_10 : code[10]? = some (.aload 0) := rfl
 theorem code_11 : code[11]? = some (.arraylength) := rfl
 theorem code_12 : code[12]? = some (.istore 2) := rfl
 theorem code_13 : code[13]? = some (.iload 2) := rfl
-theorem code_14 : code[14]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_14 : code[14]? = some (.i2d) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_16 : code[16]? = some (.d2i) := rfl
+theorem code_17 : code[17]? = some (.istore 3) := rfl
+theorem code_18 : code[18]? = some (.aload 1) := rfl
+theorem code_19 : code[19]? = some (.unsupported "new com/thealgorithms/others/MosAlgorithm$MoComparator") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -162,6 +185,7 @@ inductive St where
   | b4 (arr queries : Ref)
   | b7 (arr queries : Ref)
   | b10 (arr queries : Ref)
+  | b16 (arr queries : Ref) (n_ : I32) (s0 : F64)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
@@ -170,6 +194,7 @@ def conc : St → Frame
   | .b4 arr queries => { pc := 4, locals := [(Value.ref arr), (Value.ref queries), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b7 arr queries => { pc := 7, locals := [(Value.ref arr), (Value.ref queries), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b10 arr queries => { pc := 10, locals := [(Value.ref arr), (Value.ref queries), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b16 arr queries n_ s0 => { pc := 16, locals := [(Value.ref arr), (Value.ref queries), (Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
 
 def step_b0 (arr queries : Ref) (h : Heap) : AStep St :=
   bif decide (arr = Ref.null) then
@@ -204,7 +229,10 @@ def step_b10 (arr queries : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.halt (Outcome.unsupported "i2d (floating point)"))
+      AStep.call 957 [(Value.double (F64.ofI32 (BitVec.ofNat 32 n1')))] h RetTy.double (fun r2' => (St.b16 arr queries (BitVec.ofNat 32 n1') r2')))
+
+def step_b16 (arr queries : Ref) (n_ : I32) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "new com/thealgorithms/others/MosAlgorithm$MoComparator")
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -213,13 +241,15 @@ def step : St → Heap → AStep St
   | .b4 arr queries, h => step_b4 arr queries h
   | .b7 arr queries, h => step_b7 arr queries h
   | .b10 arr queries, h => step_b10 arr queries h
+  | .b16 arr queries n_ s0, h => step_b16 arr queries n_ s0 h
 
 def len : St → Nat
   | .b0 _ _ => 2
   | .b2 _ _ => 2
   | .b4 _ _ => 3
   | .b7 _ _ => 3
-  | .b10 _ _ => 5
+  | .b10 _ _ => 6
+  | .b16 _ _ _ _ => 4
 
 theorem sim_b0 (P : Program) (arr queries : Ref) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.ref arr), (Value.ref queries), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -242,9 +272,14 @@ theorem sim_b7 (P : Program) (arr queries : Ref) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b7, code_7, code_8, code_9]
 
 theorem sim_b10 (P : Program) (arr queries : Ref) (h : Heap) (n : Nat) :
-    execFrom P (n + 5) code { pc := 10, locals := [(Value.ref arr), (Value.ref queries), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 6) code { pc := 10, locals := [(Value.ref arr), (Value.ref queries), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b10 arr queries h).run P n code conc := by
-  jvm_sim [conc, step_b10, code_10, code_11, code_12, code_13, code_14]
+  jvm_sim [conc, step_b10, code_10, code_11, code_12, code_13, code_14, code_15]
+
+theorem sim_b16 (P : Program) (arr queries : Ref) (n_ : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 16, locals := [(Value.ref arr), (Value.ref queries), (Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b16 arr queries n_ s0 h).run P n code conc := by
+  jvm_sim [conc, step_b16, code_16, code_17, code_18, code_19]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -254,6 +289,7 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b4 arr queries => exact sim_b4 P arr queries h n
   | b7 arr queries => exact sim_b7 P arr queries h n
   | b10 arr queries => exact sim_b10 P arr queries h n
+  | b16 arr queries n_ s0 => exact sim_b16 P arr queries n_ s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -262,7 +298,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr queries : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.ref queries)] h o ↔ AReaches P step (St.b0 arr queries) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solveRangeSumQueries
 
 end Gen.com_thealgorithms_others_MosAlgorithm

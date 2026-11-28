@@ -62,7 +62,7 @@ theorem code_46 : code[46]? = some (.iload 5) := rfl
 theorem code_47 : code[47]? = some (.isub) := rfl
 theorem code_48 : code[48]? = some (.iaload) := rfl
 theorem code_49 : code[49]? = some (.iadd) := rfl
-theorem code_50 : code[50]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_50 : code[50]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_51 : code[51]? = some (.istore 4) := rfl
 theorem code_52 : code[52]? = some (.iinc 5 1#32) := rfl
 theorem code_53 : code[53]? = some (.goto 35) := rfl
@@ -176,7 +176,7 @@ def step_b38 (price : Ref) (n_ : I32) (val : Ref) (i maxVal j : I32) (h : Heap) 
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds (i - j) (Array.size d2') then
-              AStep.call 784 [(Value.int maxVal), (Value.int ((Array.getD d1' (BitVec.toNat (j - 1#32)) 0#32) + (Array.getD d2' (BitVec.toNat (i - j)) 0#32)))] h RetTy.int (fun r3' => (St.b51 price n_ val i maxVal j r3'))
+              AStep.call 949 [(Value.int maxVal), (Value.int ((Array.getD d1' (BitVec.toNat (j - 1#32)) 0#32) + (Array.getD d2' (BitVec.toNat (i - j)) 0#32)))] h RetTy.int (fun r3' => (St.b51 price n_ val i maxVal j r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
@@ -325,7 +325,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (price : Ref) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref price), (Value.int n_)] h o ↔ AReaches P step (St.b0 price n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end cutRod
 
 end Gen.com_thealgorithms_dynamicprogramming_RodCutting

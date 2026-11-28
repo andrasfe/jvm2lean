@@ -88,7 +88,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (distanceMatrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref distanceMatrix)] h o ↔ AReaches P step (St.b0 distanceMatrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bruteForce
 
 namespace calculateDistance
@@ -148,7 +148,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (distanceMatrix route : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref distanceMatrix), (Value.ref route)] h o ↔ AReaches P step (St.b0 distanceMatrix route) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end calculateDistance
 
 namespace dynamicProgramming
@@ -297,7 +297,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (distanceMatrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref distanceMatrix)] h o ↔ AReaches P step (St.b0 distanceMatrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end dynamicProgramming
 
 end Gen.com_thealgorithms_graph_TravelingSalesman

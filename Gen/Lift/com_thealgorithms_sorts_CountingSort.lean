@@ -148,7 +148,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (shift spread : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int shift), (Value.int spread)] h o ↔ AReaches P step (St.b0 array shift spread) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end computeHistogram
 
 namespace reconstructSorted
@@ -330,7 +330,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (cumulativeCount : Ref) (shift : I32) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref cumulativeCount), (Value.int shift), (Value.ref array)] h o ↔ AReaches P step (St.b0 cumulativeCount shift array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end reconstructSorted
 
 namespace sort
@@ -410,7 +410,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 namespace toCumulative
@@ -537,7 +537,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (count : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref count)] h o ↔ AReaches P step (St.b0 count) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toCumulative
 
 end Gen.com_thealgorithms_sorts_CountingSort

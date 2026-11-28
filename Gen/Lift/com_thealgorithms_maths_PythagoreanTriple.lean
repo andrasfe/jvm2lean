@@ -36,7 +36,7 @@ theorem code_20 : code[20]? = some (.iload 2) := rfl
 theorem code_21 : code[21]? = some (.iastore) := rfl
 theorem code_22 : code[22]? = some (.astore 3) := rfl
 theorem code_23 : code[23]? = some (.aload 3) := rfl
-theorem code_24 : code[24]? = some (.invokestatic 801 1 .void) := rfl
+theorem code_24 : code[24]? = some (.invokestatic 976 1 .void) := rfl
 theorem code_25 : code[25]? = some (.aload 3) := rfl
 theorem code_26 : code[26]? = some (.iconst 0#32) := rfl
 theorem code_27 : code[27]? = some (.iaload) := rfl
@@ -129,7 +129,7 @@ def step_b8 (a b c : I32) (h : Heap) : AStep St :=
                   (AStep.halt Outcome.stuck)
                   (fun a7' k8' d9' =>
                     bif inBounds 2#32 (Array.size d9') then
-                      AStep.call 801 [(Value.ref (Ref.addr (Array.size h)))] (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' a)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' b)))) a7' (HeapObj.iarr k8' (Array.setIfInBounds d9' (BitVec.toNat 2#32) (storeNorm k8' c)))) RetTy.void (fun _ => (St.b25 a b c (Ref.addr (Array.size h))))
+                      AStep.call 976 [(Value.ref (Ref.addr (Array.size h)))] (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' a)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' b)))) a7' (HeapObj.iarr k8' (Array.setIfInBounds d9' (BitVec.toNat 2#32) (storeNorm k8' c)))) RetTy.void (fun _ => (St.b25 a b c (Ref.addr (Array.size h))))
                     else
                       AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' a)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' b))))))
               else
@@ -261,7 +261,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b c : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int a), (Value.int b), (Value.int c)] h o ↔ AReaches P step (St.b0 a b c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPythagTriple
 
 end Gen.com_thealgorithms_maths_PythagoreanTriple

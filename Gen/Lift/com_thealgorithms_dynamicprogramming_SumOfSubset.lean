@@ -31,14 +31,14 @@ theorem code_15 : code[15]? = some (.aload 0) := rfl
 theorem code_16 : code[16]? = some (.iload 1) := rfl
 theorem code_17 : code[17]? = some (.iaload) := rfl
 theorem code_18 : code[18]? = some (.isub) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 277 3 .int) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 292 3 .int) := rfl
 theorem code_20 : code[20]? = some (.istore 3) := rfl
 theorem code_21 : code[21]? = some (.aload 0) := rfl
 theorem code_22 : code[22]? = some (.iload 1) := rfl
 theorem code_23 : code[23]? = some (.iconst 1#32) := rfl
 theorem code_24 : code[24]? = some (.isub) := rfl
 theorem code_25 : code[25]? = some (.iload 2) := rfl
-theorem code_26 : code[26]? = some (.invokestatic 277 3 .int) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 292 3 .int) := rfl
 theorem code_27 : code[27]? = some (.istore 4) := rfl
 theorem code_28 : code[28]? = some (.iload 3) := rfl
 theorem code_29 : code[29]? = some (.if_ .ne 32) := rfl
@@ -109,12 +109,12 @@ def step_b10 (arr : Ref) (num key : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds num (Array.size d1') then
-        AStep.call 277 [(Value.ref arr), (Value.int (num - 1#32)), (Value.int (key - (Array.getD d1' (BitVec.toNat num) 0#32)))] h RetTy.int (fun r2' => (St.b20 arr num key r2'))
+        AStep.call 292 [(Value.ref arr), (Value.int (num - 1#32)), (Value.int (key - (Array.getD d1' (BitVec.toNat num) 0#32)))] h RetTy.int (fun r2' => (St.b20 arr num key r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b20 (arr : Ref) (num key s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 277 [(Value.ref arr), (Value.int (num - 1#32)), (Value.int key)] h RetTy.int (fun r1' => (St.b27 arr num key s0 r1'))
+  AStep.call 292 [(Value.ref arr), (Value.int (num - 1#32)), (Value.int key)] h RetTy.int (fun r1' => (St.b27 arr num key s0 r1'))
 
 def step_b27 (arr : Ref) (num key include_ s0 : I32) (h : Heap) : AStep St :=
   bif !decide (include_ = 0#32) then
@@ -249,7 +249,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (num key : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int num), (Value.int key)] h o ↔ AReaches P step (St.b0 arr num key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end subsetSum
 
 end Gen.com_thealgorithms_dynamicprogramming_SumOfSubset

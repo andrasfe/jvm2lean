@@ -15,7 +15,7 @@ namespace main
 theorem code_0 : code[0]? = some (.iconst 6#32) := rfl
 theorem code_1 : code[1]? = some (.istore 1) := rfl
 theorem code_2 : code[2]? = some (.iload 1) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 491 1 .void) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 562 1 .void) := rfl
 theorem code_4 : code[4]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -29,7 +29,7 @@ def conc : St → Frame
   | .b4 argc n_ => { pc := 4, locals := [(Value.ref argc), (Value.int n_)], stack := [] }
 
 def step_b0 (argc : Ref) (h : Heap) : AStep St :=
-  AStep.call 491 [(Value.int 6#32)] h RetTy.void (fun _ => (St.b4 argc 6#32))
+  AStep.call 562 [(Value.int 6#32)] h RetTy.void (fun _ => (St.b4 argc 6#32))
 
 def step_b4 (argc : Ref) (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -66,7 +66,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (argc : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref argc)] h o ↔ AReaches P step (St.b0 argc) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end main
 
 namespace printTrinomial
@@ -251,7 +251,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end printTrinomial
 
 namespace trinomialValue
@@ -276,12 +276,12 @@ theorem code_17 : code[17]? = some (.isub) := rfl
 theorem code_18 : code[18]? = some (.iload 1) := rfl
 theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
 theorem code_20 : code[20]? = some (.isub) := rfl
-theorem code_21 : code[21]? = some (.invokestatic 492 2 .int) := rfl
+theorem code_21 : code[21]? = some (.invokestatic 563 2 .int) := rfl
 theorem code_22 : code[22]? = some (.iload 0) := rfl
 theorem code_23 : code[23]? = some (.iconst 1#32) := rfl
 theorem code_24 : code[24]? = some (.isub) := rfl
 theorem code_25 : code[25]? = some (.iload 1) := rfl
-theorem code_26 : code[26]? = some (.invokestatic 492 2 .int) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 563 2 .int) := rfl
 theorem code_27 : code[27]? = some (.iadd) := rfl
 theorem code_28 : code[28]? = some (.iload 0) := rfl
 theorem code_29 : code[29]? = some (.iconst 1#32) := rfl
@@ -289,7 +289,7 @@ theorem code_30 : code[30]? = some (.isub) := rfl
 theorem code_31 : code[31]? = some (.iload 1) := rfl
 theorem code_32 : code[32]? = some (.iconst 1#32) := rfl
 theorem code_33 : code[33]? = some (.iadd) := rfl
-theorem code_34 : code[34]? = some (.invokestatic 492 2 .int) := rfl
+theorem code_34 : code[34]? = some (.invokestatic 563 2 .int) := rfl
 theorem code_35 : code[35]? = some (.iadd) := rfl
 theorem code_36 : code[36]? = some (.ireturn .int) := rfl
 
@@ -350,13 +350,13 @@ def step_b13 (n_ k : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
 
 def step_b15 (n_ k : I32) (h : Heap) : AStep St :=
-  AStep.call 492 [(Value.int (n_ - 1#32)), (Value.int (k - 1#32))] h RetTy.int (fun r1' => (St.b22 n_ k r1'))
+  AStep.call 563 [(Value.int (n_ - 1#32)), (Value.int (k - 1#32))] h RetTy.int (fun r1' => (St.b22 n_ k r1'))
 
 def step_b22 (n_ k s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 492 [(Value.int (n_ - 1#32)), (Value.int k)] h RetTy.int (fun r1' => (St.b27 n_ k s0 r1'))
+  AStep.call 563 [(Value.int (n_ - 1#32)), (Value.int k)] h RetTy.int (fun r1' => (St.b27 n_ k s0 r1'))
 
 def step_b27 (n_ k s0 s1 : I32) (h : Heap) : AStep St :=
-  AStep.call 492 [(Value.int (n_ - 1#32)), (Value.int (k + 1#32))] h RetTy.int (fun r1' => (St.b35 n_ k (s0 + s1) r1'))
+  AStep.call 563 [(Value.int (n_ - 1#32)), (Value.int (k + 1#32))] h RetTy.int (fun r1' => (St.b35 n_ k (s0 + s1) r1'))
 
 def step_b35 (n_ k s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + s1))) h)
@@ -457,7 +457,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end trinomialValue
 
 end Gen.com_thealgorithms_maths_TrinomialTriangle

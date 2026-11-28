@@ -18,10 +18,10 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 21,
   .aload 1,
   .iload 3,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 4,
+  .dload 4,
+  .invokestatic 915 1 .int,
   .if_ .ne 19,
   .iconst 0#32,
   .ireturn .bool,
@@ -31,14 +31,14 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/machinelearning/Perceptron.isFinite:([D)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 326
+abbrev id : Nat := 351
 end isFinite
 
 namespace validateFiniteValues
 /-- Bytecode of `com/thealgorithms/machinelearning/Perceptron.validateFiniteValues:([D)V`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 326 1 .int,
+  .invokestatic 351 1 .int,
   .if_ .ne 8,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/machinelearning/Perceptron.validateFiniteValues:([D)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 327
+abbrev id : Nat := 352
 end validateFiniteValues
 
 end Gen.com_thealgorithms_machinelearning_Perceptron

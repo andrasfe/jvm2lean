@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/CountingSort.computeHistogram:([III)[I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 628
+abbrev id : Nat := 752
 end computeHistogram
 
 namespace reconstructSorted
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/CountingSort.reconstructSorted:([II[I)[I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 629
+abbrev id : Nat := 753
 end reconstructSorted
 
 namespace sort
@@ -112,18 +112,18 @@ def code : Array JVM.Instr := #[
   .isub,
   .iconst 1#32,
   .iadd,
-  .invokestatic 628 3 .ref,
+  .invokestatic 752 3 .ref,
   .astore 3,
   .aload 3,
-  .invokestatic 631 1 .void,
+  .invokestatic 755 1 .void,
   .aload 3,
   .iload 2,
   .aload 0,
-  .invokestatic 629 3 .ref,
+  .invokestatic 753 3 .ref,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/CountingSort.sort:([I)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 630
+abbrev id : Nat := 754
 end sort
 
 namespace toCumulative
@@ -151,7 +151,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/CountingSort.toCumulative:([I)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 631
+abbrev id : Nat := 755
 end toCumulative
 
 end Gen.com_thealgorithms_sorts_CountingSort

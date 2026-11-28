@@ -73,7 +73,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/TrappingRainwater.trap:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 691
+abbrev id : Nat := 815
 end trap
 
 end Gen.com_thealgorithms_stacks_TrappingRainwater

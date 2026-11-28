@@ -20,11 +20,11 @@ theorem code_4 : code[4]? = some (.if_ .le 15) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.if_ .le 15) := rfl
 theorem code_7 : code[7]? = some (.iload 1) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 495 1 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 566 1 .int) := rfl
 theorem code_9 : code[9]? = some (.iload 0) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
 theorem code_11 : code[11]? = some (.isub) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 495 1 .int) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 566 1 .int) := rfl
 theorem code_13 : code[13]? = some (.isub) := rfl
 theorem code_14 : code[14]? = some (.ireturn .int) := rfl
 theorem code_15 : code[15]? = some (.iload 1) := rfl
@@ -78,10 +78,10 @@ def step_b5 (a b : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b7 a b) h
 
 def step_b7 (a b : I32) (h : Heap) : AStep St :=
-  AStep.call 495 [(Value.int b)] h RetTy.int (fun r1' => (St.b9 a b r1'))
+  AStep.call 566 [(Value.int b)] h RetTy.int (fun r1' => (St.b9 a b r1'))
 
 def step_b9 (a b s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 495 [(Value.int (a - 1#32))] h RetTy.int (fun r1' => (St.b13 a b s0 r1'))
+  AStep.call 566 [(Value.int (a - 1#32))] h RetTy.int (fun r1' => (St.b13 a b s0 r1'))
 
 def step_b13 (a b s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 - s1))) h)
@@ -186,7 +186,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int a), (Value.int b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countUniformIntegers
 
 namespace uniformNumbers
@@ -228,7 +228,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num)] h o ↔ AReaches P step (St.b0 num) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end uniformNumbers
 
 end Gen.com_thealgorithms_maths_UniformNumbers

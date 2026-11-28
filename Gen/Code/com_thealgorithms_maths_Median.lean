@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .aload 0,
-  .invokestatic 801 1 .void,
+  .invokestatic 976 1 .void,
   .aload 0,
   .arraylength,
   .istore 1,
@@ -38,20 +38,20 @@ def code : Array JVM.Instr := #[
   .isub,
   .iaload,
   .iadd,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dreturn (floating point)",
+  .i2d,
+  .dconst 4611686018427387904#64,
+  .ddiv,
+  .dreturn,
   .aload 0,
   .iload 1,
   .iconst 2#32,
   .idiv,
   .iaload,
-  .unsupported "i2d (floating point)",
-  .unsupported "dreturn (floating point)"]
+  .i2d,
+  .dreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Median.median:([I)D", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 428
+abbrev id : Nat := 487
 end median
 
 end Gen.com_thealgorithms_maths_Median

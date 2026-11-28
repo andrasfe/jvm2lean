@@ -7,12 +7,12 @@ namespace getTwinPrime
 /-- Bytecode of `com/thealgorithms/maths/TwinPrime.getTwinPrime:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 12,
   .iload 0,
   .iconst 2#32,
   .iadd,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 12,
   .iload 0,
   .iconst 2#32,
@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/TwinPrime.getTwinPrime:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 493
+abbrev id : Nat := 564
 end getTwinPrime
 
 end Gen.com_thealgorithms_maths_TwinPrime

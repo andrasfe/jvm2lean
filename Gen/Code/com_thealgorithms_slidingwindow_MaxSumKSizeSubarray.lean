@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .istore 3,
   .iload 2,
   .iload 3,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 2,
   .iinc 4 1#32,
   .goto 25,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/MaxSumKSizeSubarray.maxSumKSizeSubarray:([II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 610
+abbrev id : Nat := 734
 end maxSumKSizeSubarray
 
 end Gen.com_thealgorithms_slidingwindow_MaxSumKSizeSubarray

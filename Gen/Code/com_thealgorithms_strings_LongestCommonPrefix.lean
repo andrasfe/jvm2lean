@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .ldc_str "",
   .areturn,
   .aload 0,
-  .invokestatic 802 1 .void,
+  .invokestatic 977 1 .void,
   .aload 0,
   .iconst 0#32,
   .unsupported "aaload",
@@ -52,7 +52,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/LongestCommonPrefix.longestCommonPrefix:([Ljava/lang/String;)Ljava/lang/String;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 724
+abbrev id : Nat := 869
 end longestCommonPrefix
 
 end Gen.com_thealgorithms_strings_LongestCommonPrefix

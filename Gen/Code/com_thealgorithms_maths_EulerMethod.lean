@@ -3,6 +3,117 @@ import JVM
 
 namespace Gen.com_thealgorithms_maths_EulerMethod
 
+namespace eulerFull
+/-- Bytecode of `com/thealgorithms/maths/EulerMethod.eulerFull:(DDDDLjava/util/function/BiFunction;)Ljava/util/ArrayList;`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dload 2,
+  .dcmpl,
+  .if_ .lt 9,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .ldc_str "xEnd should be greater than xStart",
+  .init_exn true,
+  .athrow,
+  .dload 4,
+  .dconst 0#64,
+  .dcmpg,
+  .if_ .gt 18,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .ldc_str "stepSize should be greater than zero",
+  .init_exn true,
+  .athrow,
+  .unsupported "new java/util/ArrayList",
+  .dup,
+  .unsupported "invokespecial java/util/ArrayList.<init>:()V",
+  .astore 9,
+  .iconst 2#32,
+  .newarray_double,
+  .dup,
+  .iconst 0#32,
+  .dload 0,
+  .dastore,
+  .dup,
+  .iconst 1#32,
+  .dload 6,
+  .dastore,
+  .astore 10,
+  .aload 9,
+  .aload 10,
+  .unsupported "invokevirtual java/util/ArrayList.add:(Ljava/lang/Object;)Z",
+  .pop,
+  .dload 6,
+  .dstore 11,
+  .dload 0,
+  .dstore 13,
+  .dload 13,
+  .dload 2,
+  .dcmpg,
+  .if_ .ge 71,
+  .dload 13,
+  .dload 4,
+  .dload 11,
+  .aload 8,
+  .invokestatic 411 4 .double,
+  .dstore 11,
+  .dload 13,
+  .dload 4,
+  .dadd,
+  .dstore 13,
+  .iconst 2#32,
+  .newarray_double,
+  .dup,
+  .iconst 0#32,
+  .dload 13,
+  .dastore,
+  .dup,
+  .iconst 1#32,
+  .dload 11,
+  .dastore,
+  .astore 15,
+  .aload 9,
+  .aload 15,
+  .unsupported "invokevirtual java/util/ArrayList.add:(Ljava/lang/Object;)Z",
+  .pop,
+  .goto 41,
+  .aload 9,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/EulerMethod.eulerFull:(DDDDLjava/util/function/BiFunction;)Ljava/util/ArrayList;", maxLocals := 16, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 410
+end eulerFull
+
+namespace eulerStep
+/-- Bytecode of `com/thealgorithms/maths/EulerMethod.eulerStep:(DDDLjava/util/function/BiFunction;)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 2,
+  .dconst 0#64,
+  .dcmpg,
+  .if_ .gt 9,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .ldc_str "stepSize should be greater than zero",
+  .init_exn true,
+  .athrow,
+  .dload 4,
+  .dload 2,
+  .aload 6,
+  .dload 0,
+  .unsupported "invokestatic java/lang/Double.valueOf:(D)Ljava/lang/Double; (returns an object)",
+  .dload 4,
+  .unsupported "invokestatic java/lang/Double.valueOf:(D)Ljava/lang/Double; (returns an object)",
+  .unsupported "invokeinterface java/util/function/BiFunction.apply:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+  .unsupported "checkcast",
+  .unsupported "invokevirtual java/lang/Double.doubleValue:()D",
+  .dmul,
+  .dadd,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/EulerMethod.eulerStep:(DDDLjava/util/function/BiFunction;)D", maxLocals := 7, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 411
+end eulerStep
+
 namespace lambda_S_main_S_0
 /-- Bytecode of `com/thealgorithms/maths/EulerMethod.lambda$main$0:(Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/Double;`. -/
 def code : Array JVM.Instr := #[
@@ -10,7 +121,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EulerMethod.lambda$main$0:(Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/Double;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 359
+abbrev id : Nat := 412
 end lambda_S_main_S_0
 
 namespace lambda_S_main_S_2
@@ -20,7 +131,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EulerMethod.lambda$main$2:(Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/Double;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 360
+abbrev id : Nat := 413
 end lambda_S_main_S_2
 
 end Gen.com_thealgorithms_maths_EulerMethod

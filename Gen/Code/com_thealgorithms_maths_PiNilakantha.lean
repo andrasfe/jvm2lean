@@ -16,8 +16,8 @@ def code : Array JVM.Instr := #[
   .ldc_str "Please input Integer Number between 0 and 500",
   .init_exn true,
   .athrow,
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dstore_1 (floating point)",
+  .dconst 4613937818241073152#64,
+  .dstore 1,
   .iconst 2#32,
   .istore 3,
   .iconst 0#32,
@@ -29,8 +29,8 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .irem,
   .if_ .ne 39,
-  .unsupported "dload_1 (floating point)",
-  .unsupported "ldc2_w (floating point)",
+  .dload 1,
+  .dconst 4616189618054758400#64,
   .iload 3,
   .iload 3,
   .iconst 1#32,
@@ -40,13 +40,13 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .iadd,
   .imul,
-  .unsupported "i2d (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dstore_1 (floating point)",
+  .i2d,
+  .ddiv,
+  .dadd,
+  .dstore 1,
   .goto 54,
-  .unsupported "dload_1 (floating point)",
-  .unsupported "ldc2_w (floating point)",
+  .dload 1,
+  .dconst 4616189618054758400#64,
   .iload 3,
   .iload 3,
   .iconst 1#32,
@@ -56,18 +56,18 @@ def code : Array JVM.Instr := #[
   .iconst 2#32,
   .iadd,
   .imul,
-  .unsupported "i2d (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dstore_1 (floating point)",
+  .i2d,
+  .ddiv,
+  .dsub,
+  .dstore 1,
   .iinc 3 2#32,
   .iinc 4 1#32,
   .goto 16,
-  .unsupported "dload_1 (floating point)",
-  .unsupported "dreturn (floating point)"]
+  .dload 1,
+  .dreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PiNilakantha.calculatePi:(I)D", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 449
+abbrev id : Nat := 512
 end calculatePi
 
 end Gen.com_thealgorithms_maths_PiNilakantha

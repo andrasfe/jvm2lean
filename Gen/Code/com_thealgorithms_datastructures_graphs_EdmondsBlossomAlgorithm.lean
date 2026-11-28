@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .goto 27]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/EdmondsBlossomAlgorithm.findBase:([I[III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 169
+abbrev id : Nat := 182
 end findBase
 
 namespace updateMatching
@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/EdmondsBlossomAlgorithm.updateMatching:([I[II)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 170
+abbrev id : Nat := 183
 end updateMatching
 
 end Gen.com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm

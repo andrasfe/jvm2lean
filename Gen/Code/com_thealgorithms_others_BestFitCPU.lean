@@ -7,7 +7,7 @@ namespace findBestFit
 /-- Bytecode of `com/thealgorithms/others/BestFitCPU.findBestFit:([II)I`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 542 1 .int,
+  .invokestatic 633 1 .int,
   .istore 2,
   .iconst (-255#32),
   .istore 3,
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BestFitCPU.findBestFit:([II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 541
+abbrev id : Nat := 632
 end findBestFit
 
 namespace findMaxElement
@@ -77,7 +77,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BestFitCPU.findMaxElement:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 542
+abbrev id : Nat := 633
 end findMaxElement
 
 end Gen.com_thealgorithms_others_BestFitCPU

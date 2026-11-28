@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/randomized/ReservoirSampling.sample:([II)Ljava/util/List;", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 586
+abbrev id : Nat := 708
 end sample
 
 end Gen.com_thealgorithms_randomized_ReservoirSampling

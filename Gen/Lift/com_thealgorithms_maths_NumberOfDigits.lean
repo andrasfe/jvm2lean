@@ -91,7 +91,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end numberOfDigits
 
 namespace numberOfDigitsFast
@@ -100,8 +100,9 @@ theorem code_1 : code[1]? = some (.if_ .ne 4) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
 theorem code_3 : code[3]? = some (.goto 12) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 781 1 .int) := rfl
-theorem code_6 : code[6]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_5 : code[5]? = some (.invokestatic 943 1 .int) := rfl
+theorem code_6 : code[6]? = some (.i2d) := rfl
+theorem code_7 : code[7]? = some (.unsupported "invokestatic java/lang/Math.log10:(D)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
 theorem code_12 : code[12]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -130,10 +131,10 @@ def step_b2 (number : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b12 number 1#32) h
 
 def step_b4 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int number)] h RetTy.int (fun r1' => (St.b6 number r1'))
+  AStep.call 943 [(Value.int number)] h RetTy.int (fun r1' => (St.b6 number r1'))
 
 def step_b6 (number s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "i2d (floating point)")
+  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.log10:(D)D (the JDK specifies the result only to within 1-2 ulp)")
 
 def step_b12 (number s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -150,7 +151,7 @@ def len : St → Nat
   | .b0 _ => 2
   | .b2 _ => 2
   | .b4 _ => 2
-  | .b6 _ _ => 1
+  | .b6 _ _ => 2
   | .b12 _ _ => 1
 
 theorem sim_b0 (P : Program) (number : I32) (h : Heap) (n : Nat) :
@@ -169,9 +170,9 @@ theorem sim_b4 (P : Program) (number : I32) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b4, code_4, code_5]
 
 theorem sim_b6 (P : Program) (number s0 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 6, locals := [(Value.int number)], stack := [(Value.int s0)] } h =
+    execFrom P (n + 2) code { pc := 6, locals := [(Value.int number)], stack := [(Value.int s0)] } h =
       (step_b6 number s0 h).run P n code conc := by
-  jvm_sim [conc, step_b6, code_6]
+  jvm_sim [conc, step_b6, code_6, code_7]
 
 theorem sim_b12 (P : Program) (number s0 : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 1) code { pc := 12, locals := [(Value.int number)], stack := [(Value.int s0)] } h =
@@ -194,7 +195,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end numberOfDigitsFast
 
 namespace numberOfDigitsRecursion
@@ -208,7 +209,7 @@ theorem code_6 : code[6]? = some (.iconst 1#32) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl
 theorem code_8 : code[8]? = some (.iconst 10#32) := rfl
 theorem code_9 : code[9]? = some (.idiv) := rfl
-theorem code_10 : code[10]? = some (.invokestatic 435 1 .int) := rfl
+theorem code_10 : code[10]? = some (.invokestatic 494 1 .int) := rfl
 theorem code_11 : code[11]? = some (.iadd) := rfl
 theorem code_12 : code[12]? = some (.ireturn .int) := rfl
 
@@ -244,7 +245,7 @@ def step_b6 (number : I32) (h : Heap) : AStep St :=
   bif decide (10#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 435 [(Value.int (BitVec.sdiv number 10#32))] h RetTy.int (fun r1' => (St.b11 number 1#32 r1'))
+    AStep.call 494 [(Value.int (BitVec.sdiv number 10#32))] h RetTy.int (fun r1' => (St.b11 number 1#32 r1'))
 
 def step_b11 (number s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b12 number (s0 + s1)) h
@@ -308,7 +309,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end numberOfDigitsRecursion
 
 end Gen.com_thealgorithms_maths_NumberOfDigits

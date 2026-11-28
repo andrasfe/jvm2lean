@@ -12,11 +12,11 @@ def code : Array JVM.Instr := #[
   .ireturn .int,
   .aload 0,
   .unsupported "invokestatic com/thealgorithms/strings/CountWords.removeSpecialCharacters:(Ljava/lang/String;)Ljava/lang/String; (returns an object)",
-  .invokestatic 714 1 .int,
+  .invokestatic 859 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CountWords.secondaryWordCount:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 713
+abbrev id : Nat := 858
 end secondaryWordCount
 
 namespace wordCount
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CountWords.wordCount:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 714
+abbrev id : Nat := 859
 end wordCount
 
 end Gen.com_thealgorithms_strings_CountWords

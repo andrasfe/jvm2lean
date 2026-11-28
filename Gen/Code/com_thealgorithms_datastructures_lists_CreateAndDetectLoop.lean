@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/CreateAndDetectLoop.createLoop:(Lcom/thealgorithms/datastructures/lists/CreateAndDetectLoop$Node;II)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 175
+abbrev id : Nat := 190
 end createLoop
 
 namespace detectLoop
@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/CreateAndDetectLoop.detectLoop:(Lcom/thealgorithms/datastructures/lists/CreateAndDetectLoop$Node;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 176
+abbrev id : Nat := 191
 end detectLoop
 
 end Gen.com_thealgorithms_datastructures_lists_CreateAndDetectLoop

@@ -23,7 +23,7 @@ theorem code_7 : code[7]? = some (.ldc_str "Values array cannot be empty or null
 theorem code_8 : code[8]? = some (.init_exn true) := rfl
 theorem code_9 : code[9]? = some (.athrow) := rfl
 theorem code_10 : code[10]? = some (.aload 0) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 801 1 .void) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 976 1 .void) := rfl
 theorem code_12 : code[12]? = some (.aload 0) := rfl
 theorem code_13 : code[13]? = some (.arraylength) := rfl
 theorem code_14 : code[14]? = some (.istore 1) := rfl
@@ -44,13 +44,17 @@ theorem code_28 : code[28]? = some (.iconst 1#32) := rfl
 theorem code_29 : code[29]? = some (.isub) := rfl
 theorem code_30 : code[30]? = some (.iaload) := rfl
 theorem code_31 : code[31]? = some (.iadd) := rfl
-theorem code_32 : code[32]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_32 : code[32]? = some (.i2d) := rfl
+theorem code_33 : code[33]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_34 : code[34]? = some (.ddiv) := rfl
+theorem code_35 : code[35]? = some (.dreturn) := rfl
 theorem code_36 : code[36]? = some (.aload 0) := rfl
 theorem code_37 : code[37]? = some (.iload 1) := rfl
 theorem code_38 : code[38]? = some (.iconst 2#32) := rfl
 theorem code_39 : code[39]? = some (.idiv) := rfl
 theorem code_40 : code[40]? = some (.iaload) := rfl
-theorem code_41 : code[41]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_41 : code[41]? = some (.i2d) := rfl
+theorem code_42 : code[42]? = some (.dreturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -92,7 +96,7 @@ def step_b5 (values : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "Values array cannot be empty or null") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "Values array cannot be empty or null"))))
 
 def step_b10 (values : Ref) (h : Heap) : AStep St :=
-  AStep.call 801 [(Value.ref values)] h RetTy.void (fun _ => (St.b12 values))
+  AStep.call 976 [(Value.ref values)] h RetTy.void (fun _ => (St.b12 values))
 
 def step_b12 (values : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h values
@@ -124,7 +128,7 @@ def step_b19 (values : Ref) (length : I32) (h : Heap) : AStep St :=
               (AStep.halt Outcome.stuck)
               (fun _ _ d2' =>
                 bif inBounds ((BitVec.sdiv length 2#32) - 1#32) (Array.size d2') then
-                  AStep.halt (Outcome.unsupported "i2d (floating point)")
+                  AStep.halt (Outcome.returned (some (Value.double (F64.div (F64.ofI32 ((Array.getD d1' (BitVec.toNat (BitVec.sdiv length 2#32)) 0#32) + (Array.getD d2' (BitVec.toNat ((BitVec.sdiv length 2#32) - 1#32)) 0#32))) 4611686018427387904#64))) h)
                 else
                   AStep.halt (JExn.arrayIndex.outcome h))
         else
@@ -139,7 +143,7 @@ def step_b36 (values : Ref) (length : I32) (h : Heap) : AStep St :=
       (AStep.halt Outcome.stuck)
       (fun _ _ d1' =>
         bif inBounds (BitVec.sdiv length 2#32) (Array.size d1') then
-          AStep.halt (Outcome.unsupported "i2d (floating point)")
+          AStep.halt (Outcome.returned (some (Value.double (F64.ofI32 (Array.getD d1' (BitVec.toNat (BitVec.sdiv length 2#32)) 0#32)))) h)
         else
           AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -159,8 +163,8 @@ def len : St → Nat
   | .b5 _ => 5
   | .b10 _ => 2
   | .b12 _ => 7
-  | .b19 _ _ => 14
-  | .b36 _ _ => 6
+  | .b19 _ _ => 17
+  | .b36 _ _ => 7
 
 theorem sim_b0 (P : Program) (values : Ref) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.ref values), Value.top], stack := [] } h =
@@ -188,14 +192,14 @@ theorem sim_b12 (P : Program) (values : Ref) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b12, code_12, code_13, code_14, code_15, code_16, code_17, code_18]
 
 theorem sim_b19 (P : Program) (values : Ref) (length : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 14) code { pc := 19, locals := [(Value.ref values), (Value.int length)], stack := [] } h =
+    execFrom P (n + 17) code { pc := 19, locals := [(Value.ref values), (Value.int length)], stack := [] } h =
       (step_b19 values length h).run P n code conc := by
-  jvm_sim [conc, step_b19, code_19, code_20, code_21, code_22, code_23, code_24, code_25, code_26, code_27, code_28, code_29, code_30, code_31, code_32]
+  jvm_sim [conc, step_b19, code_19, code_20, code_21, code_22, code_23, code_24, code_25, code_26, code_27, code_28, code_29, code_30, code_31, code_32, code_33, code_34, code_35]
 
 theorem sim_b36 (P : Program) (values : Ref) (length : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 6) code { pc := 36, locals := [(Value.ref values), (Value.int length)], stack := [] } h =
+    execFrom P (n + 7) code { pc := 36, locals := [(Value.ref values), (Value.int length)], stack := [] } h =
       (step_b36 values length h).run P n code conc := by
-  jvm_sim [conc, step_b36, code_36, code_37, code_38, code_39, code_40, code_41]
+  jvm_sim [conc, step_b36, code_36, code_37, code_38, code_39, code_40, code_41, code_42]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -215,7 +219,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values)] h o ↔ AReaches P step (St.b0 values) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end median
 
 end Gen.com_thealgorithms_maths_Median

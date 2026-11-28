@@ -19,7 +19,8 @@ theorem code_3 : code[3]? = some (.arraylength) := rfl
 theorem code_4 : code[4]? = some (.if_icmp .le 9) := rfl
 theorem code_5 : code[5]? = some (.aload 1) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
-theorem code_7 : code[7]? = some (.unsupported "invokestatic com/thealgorithms/divideandconquer/MedianOfTwoSortedArrays.findMedianSortedArrays:([I[I)D (floating point)") := rfl
+theorem code_7 : code[7]? = some (.invokestatic 236 2 .double) := rfl
+theorem code_8 : code[8]? = some (.dreturn) := rfl
 theorem code_9 : code[9]? = some (.aload 0) := rfl
 theorem code_10 : code[10]? = some (.arraylength) := rfl
 theorem code_11 : code[11]? = some (.istore 2) := rfl
@@ -102,16 +103,20 @@ theorem code_87 : code[87]? = some (.iconst 1#32) := rfl
 theorem code_88 : code[88]? = some (.if_icmp .ne 94) := rfl
 theorem code_89 : code[89]? = some (.iload 8) := rfl
 theorem code_90 : code[90]? = some (.iload 10) := rfl
-theorem code_91 : code[91]? = some (.invokestatic 784 2 .int) := rfl
-theorem code_92 : code[92]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_91 : code[91]? = some (.invokestatic 949 2 .int) := rfl
+theorem code_92 : code[92]? = some (.i2d) := rfl
+theorem code_93 : code[93]? = some (.dreturn) := rfl
 theorem code_94 : code[94]? = some (.iload 8) := rfl
 theorem code_95 : code[95]? = some (.iload 10) := rfl
-theorem code_96 : code[96]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_96 : code[96]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_97 : code[97]? = some (.iload 9) := rfl
 theorem code_98 : code[98]? = some (.iload 11) := rfl
-theorem code_99 : code[99]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_99 : code[99]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_100 : code[100]? = some (.iadd) := rfl
-theorem code_101 : code[101]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_101 : code[101]? = some (.i2d) := rfl
+theorem code_102 : code[102]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_103 : code[103]? = some (.ddiv) := rfl
+theorem code_104 : code[104]? = some (.dreturn) := rfl
 theorem code_105 : code[105]? = some (.iload 8) := rfl
 theorem code_106 : code[106]? = some (.iload 11) := rfl
 theorem code_107 : code[107]? = some (.if_icmp .le 113) := rfl
@@ -135,6 +140,7 @@ theorem code_122 : code[122]? = some (.athrow) := rfl
 inductive St where
   | b0 (nums1 nums2 : Ref)
   | b5 (nums1 nums2 : Ref)
+  | b8 (nums1 nums2 : Ref) (s0 : F64)
   | b9 (nums1 nums2 : Ref)
   | b19 (nums1 nums2 : Ref) (m n_ low high : I32) (l6 l7 l8 l9 l10 l11 : Value)
   | b22 (nums1 nums2 : Ref) (m n_ low high : I32) (l6 l7 l8 l9 l10 l11 : Value)
@@ -167,6 +173,7 @@ inductive St where
 def conc : St → Frame
   | .b0 nums1 nums2 => { pc := 0, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b5 nums1 nums2 => { pc := 5, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b8 nums1 nums2 s0 => { pc := 8, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
   | .b9 nums1 nums2 => { pc := 9, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b19 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 => { pc := 19, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), l6, l7, l8, l9, l10, l11], stack := [] }
   | .b22 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 => { pc := 22, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), l6, l7, l8, l9, l10, l11], stack := [] }
@@ -210,7 +217,10 @@ def step_b0 (nums1 nums2 : Ref) (h : Heap) : AStep St :=
             AStep.jump (St.b5 nums1 nums2) h))
 
 def step_b5 (nums1 nums2 : Ref) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "invokestatic com/thealgorithms/divideandconquer/MedianOfTwoSortedArrays.findMedianSortedArrays:([I[I)D (floating point)")
+  AStep.call 236 [(Value.ref nums2), (Value.ref nums1)] h RetTy.double (fun r1' => (St.b8 nums1 nums2 r1'))
+
+def step_b8 (nums1 nums2 : Ref) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.double s0)) h)
 
 def step_b9 (nums1 nums2 : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h nums1
@@ -330,19 +340,19 @@ def step_b82 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 m
     AStep.jump (St.b89 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2) h
 
 def step_b89 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 : I32) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int maxLeft1), (Value.int maxLeft2)] h RetTy.int (fun r1' => (St.b92 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 r1'))
+  AStep.call 949 [(Value.int maxLeft1), (Value.int maxLeft2)] h RetTy.int (fun r1' => (St.b92 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 r1'))
 
 def step_b92 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "i2d (floating point)")
+  AStep.halt (Outcome.returned (some (Value.double (F64.ofI32 s0))) h)
 
 def step_b94 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 : I32) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int maxLeft1), (Value.int maxLeft2)] h RetTy.int (fun r1' => (St.b97 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 r1'))
+  AStep.call 949 [(Value.int maxLeft1), (Value.int maxLeft2)] h RetTy.int (fun r1' => (St.b97 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 r1'))
 
 def step_b97 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 786 [(Value.int minRight1), (Value.int minRight2)] h RetTy.int (fun r1' => (St.b100 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 r1'))
+  AStep.call 952 [(Value.int minRight1), (Value.int minRight2)] h RetTy.int (fun r1' => (St.b100 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 r1'))
 
 def step_b100 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 s1 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "i2d (floating point)")
+  AStep.halt (Outcome.returned (some (Value.double (F64.div (F64.ofI32 (s0 + s1)) 4611686018427387904#64))) h)
 
 def step_b105 (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle maxLeft1 minRight2 then
@@ -366,6 +376,7 @@ def step_b118 (nums1 nums2 : Ref) (m n_ low high : I32) (l6 l7 l8 l9 l10 l11 : V
 def step : St → Heap → AStep St
   | .b0 nums1 nums2, h => step_b0 nums1 nums2 h
   | .b5 nums1 nums2, h => step_b5 nums1 nums2 h
+  | .b8 nums1 nums2 s0, h => step_b8 nums1 nums2 s0 h
   | .b9 nums1 nums2, h => step_b9 nums1 nums2 h
   | .b19 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11, h => step_b19 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 h
   | .b22 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11, h => step_b22 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 h
@@ -397,6 +408,7 @@ def step : St → Heap → AStep St
 def len : St → Nat
   | .b0 _ _ => 5
   | .b5 _ _ => 3
+  | .b8 _ _ _ => 1
   | .b9 _ _ => 10
   | .b19 _ _ _ _ _ _ _ _ _ _ _ _ => 3
   | .b22 _ _ _ _ _ _ _ _ _ _ _ _ => 18
@@ -415,10 +427,10 @@ def len : St → Nat
   | .b79 _ _ _ _ _ _ _ _ _ _ _ _ => 3
   | .b82 _ _ _ _ _ _ _ _ _ _ _ _ => 7
   | .b89 _ _ _ _ _ _ _ _ _ _ _ _ => 3
-  | .b92 _ _ _ _ _ _ _ _ _ _ _ _ _ => 1
+  | .b92 _ _ _ _ _ _ _ _ _ _ _ _ _ => 2
   | .b94 _ _ _ _ _ _ _ _ _ _ _ _ => 3
   | .b97 _ _ _ _ _ _ _ _ _ _ _ _ _ => 3
-  | .b100 _ _ _ _ _ _ _ _ _ _ _ _ _ _ => 2
+  | .b100 _ _ _ _ _ _ _ _ _ _ _ _ _ _ => 5
   | .b105 _ _ _ _ _ _ _ _ _ _ _ _ => 3
   | .b108 _ _ _ _ _ _ _ _ _ _ _ _ => 5
   | .b113 _ _ _ _ _ _ _ _ _ _ _ _ => 4
@@ -434,6 +446,11 @@ theorem sim_b5 (P : Program) (nums1 nums2 : Ref) (h : Heap) (n : Nat) :
     execFrom P (n + 3) code { pc := 5, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b5 nums1 nums2 h).run P n code conc := by
   jvm_sim [conc, step_b5, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (nums1 nums2 : Ref) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 8, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b8 nums1 nums2 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8]
 
 theorem sim_b9 (P : Program) (nums1 nums2 : Ref) (h : Heap) (n : Nat) :
     execFrom P (n + 10) code { pc := 9, locals := [(Value.ref nums1), (Value.ref nums2), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -526,9 +543,9 @@ theorem sim_b89 (P : Program) (nums1 nums2 : Ref) (m n_ low high partition1 part
   jvm_sim [conc, step_b89, code_89, code_90, code_91]
 
 theorem sim_b92 (P : Program) (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 92, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), (Value.int partition1), (Value.int partition2), (Value.int maxLeft1), (Value.int minRight1), (Value.int maxLeft2), (Value.int minRight2)], stack := [(Value.int s0)] } h =
+    execFrom P (n + 2) code { pc := 92, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), (Value.int partition1), (Value.int partition2), (Value.int maxLeft1), (Value.int minRight1), (Value.int maxLeft2), (Value.int minRight2)], stack := [(Value.int s0)] } h =
       (step_b92 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 h).run P n code conc := by
-  jvm_sim [conc, step_b92, code_92]
+  jvm_sim [conc, step_b92, code_92, code_93]
 
 theorem sim_b94 (P : Program) (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 3) code { pc := 94, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), (Value.int partition1), (Value.int partition2), (Value.int maxLeft1), (Value.int minRight1), (Value.int maxLeft2), (Value.int minRight2)], stack := [] } h =
@@ -541,9 +558,9 @@ theorem sim_b97 (P : Program) (nums1 nums2 : Ref) (m n_ low high partition1 part
   jvm_sim [conc, step_b97, code_97, code_98, code_99]
 
 theorem sim_b100 (P : Program) (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 s1 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 2) code { pc := 100, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), (Value.int partition1), (Value.int partition2), (Value.int maxLeft1), (Value.int minRight1), (Value.int maxLeft2), (Value.int minRight2)], stack := [(Value.int s1), (Value.int s0)] } h =
+    execFrom P (n + 5) code { pc := 100, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), (Value.int partition1), (Value.int partition2), (Value.int maxLeft1), (Value.int minRight1), (Value.int maxLeft2), (Value.int minRight2)], stack := [(Value.int s1), (Value.int s0)] } h =
       (step_b100 nums1 nums2 m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 s0 s1 h).run P n code conc := by
-  jvm_sim [conc, step_b100, code_100, code_101]
+  jvm_sim [conc, step_b100, code_100, code_101, code_102, code_103, code_104]
 
 theorem sim_b105 (P : Program) (nums1 nums2 : Ref) (m n_ low high partition1 partition2 maxLeft1 minRight1 maxLeft2 minRight2 : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 3) code { pc := 105, locals := [(Value.ref nums1), (Value.ref nums2), (Value.int m), (Value.int n_), (Value.int low), (Value.int high), (Value.int partition1), (Value.int partition2), (Value.int maxLeft1), (Value.int minRight1), (Value.int maxLeft2), (Value.int minRight2)], stack := [] } h =
@@ -575,6 +592,7 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   cases s with
   | b0 nums1 nums2 => exact sim_b0 P nums1 nums2 h n
   | b5 nums1 nums2 => exact sim_b5 P nums1 nums2 h n
+  | b8 nums1 nums2 s0 => exact sim_b8 P nums1 nums2 s0 h n
   | b9 nums1 nums2 => exact sim_b9 P nums1 nums2 h n
   | b19 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 => exact sim_b19 P nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 h n
   | b22 nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 => exact sim_b22 P nums1 nums2 m n_ low high l6 l7 l8 l9 l10 l11 h n
@@ -610,7 +628,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums1 nums2 : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums1), (Value.ref nums2)] h o ↔ AReaches P step (St.b0 nums1 nums2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMedianSortedArrays
 
 end Gen.com_thealgorithms_divideandconquer_MedianOfTwoSortedArrays

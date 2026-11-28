@@ -91,11 +91,11 @@ def code : Array JVM.Instr := #[
   .goto 20,
   .iload 2,
   .iload 3,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/BoothsAlgorithm.minimalRotationIndex:(Ljava/lang/String;)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 710
+abbrev id : Nat := 855
 end minimalRotationIndex
 
 end Gen.com_thealgorithms_strings_BoothsAlgorithm

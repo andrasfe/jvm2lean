@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BoyerMoore.countOccurrences:(I[I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 543
+abbrev id : Nat := 634
 end countOccurrences
 
 namespace findCandidate
@@ -75,7 +75,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BoyerMoore.findCandidate:([I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 544
+abbrev id : Nat := 635
 end findCandidate
 
 namespace isMajority
@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/BoyerMoore.isMajority:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 545
+abbrev id : Nat := 636
 end isMajority
 
 end Gen.com_thealgorithms_others_BoyerMoore

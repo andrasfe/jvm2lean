@@ -15,22 +15,22 @@ namespace intersects
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.aload 2) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 293 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 309 3 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 4) := rfl
 theorem code_5 : code[5]? = some (.aload 0) := rfl
 theorem code_6 : code[6]? = some (.aload 1) := rfl
 theorem code_7 : code[7]? = some (.aload 3) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 293 3 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 309 3 .int) := rfl
 theorem code_9 : code[9]? = some (.istore 5) := rfl
 theorem code_10 : code[10]? = some (.aload 2) := rfl
 theorem code_11 : code[11]? = some (.aload 3) := rfl
 theorem code_12 : code[12]? = some (.aload 0) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 293 3 .int) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 309 3 .int) := rfl
 theorem code_14 : code[14]? = some (.istore 6) := rfl
 theorem code_15 : code[15]? = some (.aload 2) := rfl
 theorem code_16 : code[16]? = some (.aload 3) := rfl
 theorem code_17 : code[17]? = some (.aload 1) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 293 3 .int) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 309 3 .int) := rfl
 theorem code_19 : code[19]? = some (.istore 7) := rfl
 theorem code_20 : code[20]? = some (.iload 4) := rfl
 theorem code_21 : code[21]? = some (.iload 5) := rfl
@@ -45,7 +45,7 @@ theorem code_29 : code[29]? = some (.if_ .ne 37) := rfl
 theorem code_30 : code[30]? = some (.aload 0) := rfl
 theorem code_31 : code[31]? = some (.aload 2) := rfl
 theorem code_32 : code[32]? = some (.aload 1) := rfl
-theorem code_33 : code[33]? = some (.invokestatic 292 3 .int) := rfl
+theorem code_33 : code[33]? = some (.invokestatic 308 3 .int) := rfl
 theorem code_34 : code[34]? = some (.if_ .eq 37) := rfl
 theorem code_35 : code[35]? = some (.iconst 1#32) := rfl
 theorem code_36 : code[36]? = some (.ireturn .bool) := rfl
@@ -54,7 +54,7 @@ theorem code_38 : code[38]? = some (.if_ .ne 46) := rfl
 theorem code_39 : code[39]? = some (.aload 0) := rfl
 theorem code_40 : code[40]? = some (.aload 3) := rfl
 theorem code_41 : code[41]? = some (.aload 1) := rfl
-theorem code_42 : code[42]? = some (.invokestatic 292 3 .int) := rfl
+theorem code_42 : code[42]? = some (.invokestatic 308 3 .int) := rfl
 theorem code_43 : code[43]? = some (.if_ .eq 46) := rfl
 theorem code_44 : code[44]? = some (.iconst 1#32) := rfl
 theorem code_45 : code[45]? = some (.ireturn .bool) := rfl
@@ -63,7 +63,7 @@ theorem code_47 : code[47]? = some (.if_ .ne 55) := rfl
 theorem code_48 : code[48]? = some (.aload 2) := rfl
 theorem code_49 : code[49]? = some (.aload 0) := rfl
 theorem code_50 : code[50]? = some (.aload 3) := rfl
-theorem code_51 : code[51]? = some (.invokestatic 292 3 .int) := rfl
+theorem code_51 : code[51]? = some (.invokestatic 308 3 .int) := rfl
 theorem code_52 : code[52]? = some (.if_ .eq 55) := rfl
 theorem code_53 : code[53]? = some (.iconst 1#32) := rfl
 theorem code_54 : code[54]? = some (.ireturn .bool) := rfl
@@ -72,7 +72,7 @@ theorem code_56 : code[56]? = some (.if_ .ne 64) := rfl
 theorem code_57 : code[57]? = some (.aload 2) := rfl
 theorem code_58 : code[58]? = some (.aload 1) := rfl
 theorem code_59 : code[59]? = some (.aload 3) := rfl
-theorem code_60 : code[60]? = some (.invokestatic 292 3 .int) := rfl
+theorem code_60 : code[60]? = some (.invokestatic 308 3 .int) := rfl
 theorem code_61 : code[61]? = some (.if_ .eq 64) := rfl
 theorem code_62 : code[62]? = some (.iconst 1#32) := rfl
 theorem code_63 : code[63]? = some (.ireturn .bool) := rfl
@@ -134,16 +134,16 @@ def conc : St → Frame
   | .b64 p1 p2 q1 q2 o1 o2 o3 o4 => { pc := 64, locals := [(Value.ref p1), (Value.ref p2), (Value.ref q1), (Value.ref q2), (Value.int o1), (Value.int o2), (Value.int o3), (Value.int o4)], stack := [] }
 
 def step_b0 (p1 p2 q1 q2 : Ref) (h : Heap) : AStep St :=
-  AStep.call 293 [(Value.ref p1), (Value.ref p2), (Value.ref q1)] h RetTy.int (fun r1' => (St.b4 p1 p2 q1 q2 r1'))
+  AStep.call 309 [(Value.ref p1), (Value.ref p2), (Value.ref q1)] h RetTy.int (fun r1' => (St.b4 p1 p2 q1 q2 r1'))
 
 def step_b4 (p1 p2 q1 q2 : Ref) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 293 [(Value.ref p1), (Value.ref p2), (Value.ref q2)] h RetTy.int (fun r1' => (St.b9 p1 p2 q1 q2 s0 r1'))
+  AStep.call 309 [(Value.ref p1), (Value.ref p2), (Value.ref q2)] h RetTy.int (fun r1' => (St.b9 p1 p2 q1 q2 s0 r1'))
 
 def step_b9 (p1 p2 q1 q2 : Ref) (o1 s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 293 [(Value.ref q1), (Value.ref q2), (Value.ref p1)] h RetTy.int (fun r1' => (St.b14 p1 p2 q1 q2 o1 s0 r1'))
+  AStep.call 309 [(Value.ref q1), (Value.ref q2), (Value.ref p1)] h RetTy.int (fun r1' => (St.b14 p1 p2 q1 q2 o1 s0 r1'))
 
 def step_b14 (p1 p2 q1 q2 : Ref) (o1 o2 s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 293 [(Value.ref q1), (Value.ref q2), (Value.ref p2)] h RetTy.int (fun r1' => (St.b19 p1 p2 q1 q2 o1 o2 s0 r1'))
+  AStep.call 309 [(Value.ref q1), (Value.ref q2), (Value.ref p2)] h RetTy.int (fun r1' => (St.b19 p1 p2 q1 q2 o1 o2 s0 r1'))
 
 def step_b19 (p1 p2 q1 q2 : Ref) (o1 o2 o3 s0 : I32) (h : Heap) : AStep St :=
   bif decide (o1 = o2) then
@@ -167,7 +167,7 @@ def step_b28 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b30 p1 p2 q1 q2 o1 o2 o3 o4) h
 
 def step_b30 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
-  AStep.call 292 [(Value.ref p1), (Value.ref q1), (Value.ref p2)] h RetTy.int (fun r1' => (St.b34 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
+  AStep.call 308 [(Value.ref p1), (Value.ref q1), (Value.ref p2)] h RetTy.int (fun r1' => (St.b34 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
 
 def step_b34 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -185,7 +185,7 @@ def step_b37 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b39 p1 p2 q1 q2 o1 o2 o3 o4) h
 
 def step_b39 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
-  AStep.call 292 [(Value.ref p1), (Value.ref q2), (Value.ref p2)] h RetTy.int (fun r1' => (St.b43 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
+  AStep.call 308 [(Value.ref p1), (Value.ref q2), (Value.ref p2)] h RetTy.int (fun r1' => (St.b43 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
 
 def step_b43 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -203,7 +203,7 @@ def step_b46 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b48 p1 p2 q1 q2 o1 o2 o3 o4) h
 
 def step_b48 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
-  AStep.call 292 [(Value.ref q1), (Value.ref p1), (Value.ref q2)] h RetTy.int (fun r1' => (St.b52 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
+  AStep.call 308 [(Value.ref q1), (Value.ref p1), (Value.ref q2)] h RetTy.int (fun r1' => (St.b52 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
 
 def step_b52 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -221,7 +221,7 @@ def step_b55 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b57 p1 p2 q1 q2 o1 o2 o3 o4) h
 
 def step_b57 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 : I32) (h : Heap) : AStep St :=
-  AStep.call 292 [(Value.ref q1), (Value.ref p2), (Value.ref q2)] h RetTy.int (fun r1' => (St.b61 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
+  AStep.call 308 [(Value.ref q1), (Value.ref p2), (Value.ref q2)] h RetTy.int (fun r1' => (St.b61 p1 p2 q1 q2 o1 o2 o3 o4 r1'))
 
 def step_b61 (p1 p2 q1 q2 : Ref) (o1 o2 o3 o4 s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -443,7 +443,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (p1 p2 q1 q2 : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref p1), (Value.ref p2), (Value.ref q1), (Value.ref q2)] h o ↔ AReaches P step (St.b0 p1 p2 q1 q2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end intersects
 
 namespace onSegment
@@ -485,7 +485,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.ref b), (Value.ref c)] h o ↔ AReaches P step (St.b0 a b c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end onSegment
 
 namespace orientation
@@ -527,7 +527,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.ref b), (Value.ref c)] h o ↔ AReaches P step (St.b0 a b c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end orientation
 
 end Gen.com_thealgorithms_geometry_LineIntersection

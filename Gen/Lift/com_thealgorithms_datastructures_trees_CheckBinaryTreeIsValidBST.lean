@@ -15,7 +15,7 @@ namespace isBST
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst (-2147483648#32)) := rfl
 theorem code_2 : code[2]? = some (.iconst 2147483647#32) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 194 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 209 3 .int) := rfl
 theorem code_4 : code[4]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -29,7 +29,7 @@ def conc : St → Frame
   | .b4 root s0 => { pc := 4, locals := [(Value.ref root)], stack := [(Value.int s0)] }
 
 def step_b0 (root : Ref) (h : Heap) : AStep St :=
-  AStep.call 194 [(Value.ref root), (Value.int (-2147483648#32)), (Value.int 2147483647#32)] h RetTy.int (fun r1' => (St.b4 root r1'))
+  AStep.call 209 [(Value.ref root), (Value.int (-2147483648#32)), (Value.int 2147483647#32)] h RetTy.int (fun r1' => (St.b4 root r1'))
 
 def step_b4 (root : Ref) (s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -66,7 +66,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (root : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref root)] h o ↔ AReaches P step (St.b0 root) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBST
 
 namespace isBSTUtil
@@ -141,7 +141,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node : Ref) (min max : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node), (Value.int min), (Value.int max)] h o ↔ AReaches P step (St.b0 node min max) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBSTUtil
 
 end Gen.com_thealgorithms_datastructures_trees_CheckBinaryTreeIsValidBST

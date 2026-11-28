@@ -7,11 +7,11 @@ namespace getAbsValue
 /-- Bytecode of `com/thealgorithms/maths/AbsoluteValue.getAbsValue:(J)J`. -/
 def code : Array JVM.Instr := #[
   .lload 0,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbsoluteValue.getAbsValue:(J)J", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 330
+abbrev id : Nat := 355
 end getAbsValue
 
 end Gen.com_thealgorithms_maths_AbsoluteValue

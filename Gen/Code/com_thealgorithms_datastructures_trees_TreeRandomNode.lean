@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .return_,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/TreeRandomNode$Node.left",
-  .invokestatic 215 1 .void,
+  .invokestatic 230 1 .void,
   .unsupported "getstatic com/thealgorithms/datastructures/trees/TreeRandomNode.list",
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/TreeRandomNode$Node.item",
@@ -20,11 +20,11 @@ def code : Array JVM.Instr := #[
   .pop,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/TreeRandomNode$Node.right",
-  .invokestatic 215 1 .void,
+  .invokestatic 230 1 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/TreeRandomNode.inOrder:(Lcom/thealgorithms/datastructures/trees/TreeRandomNode$Node;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 215
+abbrev id : Nat := 230
 end inOrder
 
 end Gen.com_thealgorithms_datastructures_trees_TreeRandomNode

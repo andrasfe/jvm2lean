@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/prefixsum/RangeSumQuery.buildPrefixSum:([I)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 579
+abbrev id : Nat := 695
 end buildPrefixSum
 
 namespace sumRange
@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/prefixsum/RangeSumQuery.sumRange:([III)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 580
+abbrev id : Nat := 696
 end sumRange
 
 end Gen.com_thealgorithms_prefixsum_RangeSumQuery

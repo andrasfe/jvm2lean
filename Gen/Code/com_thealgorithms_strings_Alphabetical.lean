@@ -20,7 +20,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iconst 0#32,
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
-  .invokestatic 753 1 .int,
+  .invokestatic 898 1 .int,
   .if_ .ne 18,
   .iconst 0#32,
   .ireturn .bool,
@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .istore 4,
   .iload 4,
-  .invokestatic 753 1 .int,
+  .invokestatic 898 1 .int,
   .if_ .eq 40,
   .iload 3,
   .iload 4,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Alphabetical.isAlphabetical:(Ljava/lang/String;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 708
+abbrev id : Nat := 853
 end isAlphabetical
 
 end Gen.com_thealgorithms_strings_Alphabetical

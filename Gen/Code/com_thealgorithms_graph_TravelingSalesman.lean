@@ -59,7 +59,7 @@ def code : Array JVM.Instr := #[
   .pop,
   .aload 0,
   .aload 6,
-  .invokestatic 318 2 .int,
+  .invokestatic 339 2 .int,
   .istore 7,
   .iload 7,
   .iload 3,
@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TravelingSalesman.bruteForce:([[I)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 317
+abbrev id : Nat := 338
 end bruteForce
 
 namespace calculateDistance
@@ -142,7 +142,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TravelingSalesman.calculateDistance:([[ILjava/util/List;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 318
+abbrev id : Nat := 339
 end calculateDistance
 
 namespace dynamicProgramming
@@ -203,7 +203,7 @@ def code : Array JVM.Instr := #[
   .astore 6,
   .aload 6,
   .iconst 2147483647#32,
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .iinc 5 1#32,
   .goto 46,
   .aload 2,
@@ -283,7 +283,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iaload,
   .iadd,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .iastore,
   .iinc 5 1#32,
   .goto 92,
@@ -330,7 +330,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .iaload,
   .iadd,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 3,
   .iinc 5 1#32,
   .goto 153,
@@ -343,7 +343,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TravelingSalesman.dynamicProgramming:([[I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 319
+abbrev id : Nat := 340
 end dynamicProgramming
 
 end Gen.com_thealgorithms_graph_TravelingSalesman

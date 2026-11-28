@@ -86,7 +86,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end decode
 
 namespace decodeToString
@@ -179,7 +179,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end decodeToString
 
 namespace encode_Ljava_lang_String_Ljava_lang_String
@@ -257,7 +257,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end encode_Ljava_lang_String_Ljava_lang_String
 
 namespace encode_AB_Ljava_lang_String
@@ -372,7 +372,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end encode_AB_Ljava_lang_String
 
 namespace getBase64Value
@@ -653,7 +653,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (c : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int c)] h o ↔ AReaches P step (St.b0 c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getBase64Value
 
 end Gen.com_thealgorithms_conversions_Base64

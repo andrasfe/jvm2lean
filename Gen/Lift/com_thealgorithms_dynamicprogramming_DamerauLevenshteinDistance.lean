@@ -103,7 +103,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (s1_ s2_ : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref s1_), (Value.ref s2_)] h o ↔ AReaches P step (St.b0 s1_ s2_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateInputs
 
 end Gen.com_thealgorithms_dynamicprogramming_DamerauLevenshteinDistance

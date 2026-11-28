@@ -37,7 +37,7 @@ theorem code_21 : code[21]? = some (.iconst 1#32) := rfl
 theorem code_22 : code[22]? = some (.isub) := rfl
 theorem code_23 : code[23]? = some (.aload 4) := rfl
 theorem code_24 : code[24]? = some (.iload 5) := rfl
-theorem code_25 : code[25]? = some (.invokestatic 520 6 .void) := rfl
+theorem code_25 : code[25]? = some (.invokestatic 611 6 .void) := rfl
 theorem code_26 : code[26]? = some (.goto 95) := rfl
 theorem code_27 : code[27]? = some (.aload 0) := rfl
 theorem code_28 : code[28]? = some (.iload 6) := rfl
@@ -52,7 +52,7 @@ theorem code_36 : code[36]? = some (.iadd) := rfl
 theorem code_37 : code[37]? = some (.iload 3) := rfl
 theorem code_38 : code[38]? = some (.aload 4) := rfl
 theorem code_39 : code[39]? = some (.iload 5) := rfl
-theorem code_40 : code[40]? = some (.invokestatic 520 6 .void) := rfl
+theorem code_40 : code[40]? = some (.invokestatic 611 6 .void) := rfl
 theorem code_41 : code[41]? = some (.goto 95) := rfl
 theorem code_42 : code[42]? = some (.iload 5) := rfl
 theorem code_43 : code[43]? = some (.if_ .eq 68) := rfl
@@ -78,7 +78,7 @@ theorem code_62 : code[62]? = some (.iconst 1#32) := rfl
 theorem code_63 : code[63]? = some (.isub) := rfl
 theorem code_64 : code[64]? = some (.aload 4) := rfl
 theorem code_65 : code[65]? = some (.iload 5) := rfl
-theorem code_66 : code[66]? = some (.invokestatic 520 6 .void) := rfl
+theorem code_66 : code[66]? = some (.invokestatic 611 6 .void) := rfl
 theorem code_67 : code[67]? = some (.goto 95) := rfl
 theorem code_68 : code[68]? = some (.iload 6) := rfl
 theorem code_69 : code[69]? = some (.aload 0) := rfl
@@ -106,7 +106,7 @@ theorem code_90 : code[90]? = some (.iadd) := rfl
 theorem code_91 : code[91]? = some (.iload 3) := rfl
 theorem code_92 : code[92]? = some (.aload 4) := rfl
 theorem code_93 : code[93]? = some (.iload 5) := rfl
-theorem code_94 : code[94]? = some (.invokestatic 520 6 .void) := rfl
+theorem code_94 : code[94]? = some (.invokestatic 611 6 .void) := rfl
 theorem code_95 : code[95]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -176,7 +176,7 @@ def step_b4 (nums : Ref) (key left right : I32) (range : Ref) (goLeft : I32) (h 
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b17 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
-  AStep.call 520 [(Value.ref nums), (Value.int key), (Value.int left), (Value.int (mid - 1#32)), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b26 nums key left right range goLeft mid))
+  AStep.call 611 [(Value.ref nums), (Value.int key), (Value.int left), (Value.int (mid - 1#32)), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b26 nums key left right range goLeft mid))
 
 def step_b26 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b95 nums key left right range goLeft mid) h
@@ -195,7 +195,7 @@ def step_b27 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b32 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
-  AStep.call 520 [(Value.ref nums), (Value.int key), (Value.int (mid + 1#32)), (Value.int right), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b41 nums key left right range goLeft mid))
+  AStep.call 611 [(Value.ref nums), (Value.int key), (Value.int (mid + 1#32)), (Value.int right), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b41 nums key left right range goLeft mid))
 
 def step_b41 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b95 nums key left right range goLeft mid) h
@@ -236,7 +236,7 @@ def step_b53 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b58 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
-  AStep.call 520 [(Value.ref nums), (Value.int key), (Value.int left), (Value.int (mid - 1#32)), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b67 nums key left right range goLeft mid))
+  AStep.call 611 [(Value.ref nums), (Value.int key), (Value.int left), (Value.int (mid - 1#32)), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b67 nums key left right range goLeft mid))
 
 def step_b67 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b95 nums key left right range goLeft mid) h
@@ -275,7 +275,7 @@ def step_b81 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b86 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
-  AStep.call 520 [(Value.ref nums), (Value.int key), (Value.int (mid + 1#32)), (Value.int right), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b95 nums key left right range goLeft mid))
+  AStep.call 611 [(Value.ref nums), (Value.int key), (Value.int (mid + 1#32)), (Value.int right), (Value.ref range), (Value.int goLeft)] h RetTy.void (fun _ => (St.b95 nums key left right range goLeft mid))
 
 def step_b95 (nums : Ref) (key left right : I32) (range : Ref) (goLeft mid : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -448,7 +448,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums : Ref) (key left right : I32) (range : Ref) (goLeft : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums), (Value.int key), (Value.int left), (Value.int right), (Value.ref range), (Value.int goLeft)] h o ↔ AReaches P step (St.b0 nums key left right range goLeft) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end alteredBinSearch
 
 namespace alteredBinSearchIter
@@ -829,7 +829,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums : Ref) (key left right : I32) (range : Ref) (goLeft : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums), (Value.int key), (Value.int left), (Value.int right), (Value.ref range), (Value.int goLeft)] h o ↔ AReaches P step (St.b0 nums key left right range goLeft Value.top) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end alteredBinSearchIter
 
 namespace getCountLessThan
@@ -840,7 +840,7 @@ theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.arraylength) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.isub) := rfl
-theorem code_7 : code[7]? = some (.invokestatic 523 4 .int) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 614 4 .int) := rfl
 theorem code_8 : code[8]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -858,7 +858,7 @@ def step_b0 (nums : Ref) (key : I32) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 523 [(Value.ref nums), (Value.int key), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.int (fun r2' => (St.b8 nums key r2')))
+      AStep.call 614 [(Value.ref nums), (Value.int key), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.int (fun r2' => (St.b8 nums key r2')))
 
 def step_b8 (nums : Ref) (key s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -895,7 +895,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums : Ref) (key : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums), (Value.int key)] h o ↔ AReaches P step (St.b0 nums key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getCountLessThan
 
 namespace getLessThan
@@ -1060,7 +1060,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums : Ref) (key left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums), (Value.int key), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 nums key left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getLessThan
 
 namespace sortedRange
@@ -1084,7 +1084,7 @@ theorem code_16 : code[16]? = some (.iconst 1#32) := rfl
 theorem code_17 : code[17]? = some (.isub) := rfl
 theorem code_18 : code[18]? = some (.aload 2) := rfl
 theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
-theorem code_20 : code[20]? = some (.invokestatic 521 6 .void) := rfl
+theorem code_20 : code[20]? = some (.invokestatic 612 6 .void) := rfl
 theorem code_21 : code[21]? = some (.aload 0) := rfl
 theorem code_22 : code[22]? = some (.iload 1) := rfl
 theorem code_23 : code[23]? = some (.iconst 0#32) := rfl
@@ -1094,7 +1094,7 @@ theorem code_26 : code[26]? = some (.iconst 1#32) := rfl
 theorem code_27 : code[27]? = some (.isub) := rfl
 theorem code_28 : code[28]? = some (.aload 2) := rfl
 theorem code_29 : code[29]? = some (.iconst 0#32) := rfl
-theorem code_30 : code[30]? = some (.invokestatic 521 6 .void) := rfl
+theorem code_30 : code[30]? = some (.invokestatic 612 6 .void) := rfl
 theorem code_31 : code[31]? = some (.aload 2) := rfl
 theorem code_32 : code[32]? = some (.areturn) := rfl
 
@@ -1128,7 +1128,7 @@ def step_b0 (nums : Ref) (key : I32) (h : Heap) : AStep St :=
                   (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 2#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' (-1#32))))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' (-1#32)))))))
                   (AStep.halt Outcome.stuck)
                   (fun n7' =>
-                    AStep.call 521 [(Value.ref nums), (Value.int key), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n7') - 1#32)), (Value.ref (Ref.addr (Array.size h))), (Value.int 1#32)] (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 2#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' (-1#32))))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' (-1#32))))) RetTy.void (fun _ => (St.b21 nums key (Ref.addr (Array.size h)))))
+                    AStep.call 612 [(Value.ref nums), (Value.int key), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n7') - 1#32)), (Value.ref (Ref.addr (Array.size h))), (Value.int 1#32)] (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 2#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' (-1#32))))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' (-1#32))))) RetTy.void (fun _ => (St.b21 nums key (Ref.addr (Array.size h)))))
               else
                 AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 2#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' (-1#32)))))))
         else
@@ -1139,7 +1139,7 @@ def step_b21 (nums : Ref) (key : I32) (range : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 521 [(Value.ref nums), (Value.int key), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32)), (Value.ref range), (Value.int 0#32)] h RetTy.void (fun _ => (St.b31 nums key range)))
+      AStep.call 612 [(Value.ref nums), (Value.int key), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32)), (Value.ref range), (Value.int 0#32)] h RetTy.void (fun _ => (St.b31 nums key range)))
 
 def step_b31 (nums : Ref) (key : I32) (range : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.ref range)) h)
@@ -1184,7 +1184,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums : Ref) (key : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums), (Value.int key)] h o ↔ AReaches P step (St.b0 nums key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sortedRange
 
 end Gen.com_thealgorithms_misc_RangeInSortedArray

@@ -276,7 +276,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (head : Ref) (position1 position2 : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref head), (Value.int position1), (Value.int position2)] h o ↔ AReaches P step (St.b0 head position1 position2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createLoop
 
 namespace detectLoop
@@ -368,7 +368,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (head : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref head)] h o ↔ AReaches P step (St.b0 head) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end detectLoop
 
 end Gen.com_thealgorithms_datastructures_lists_CreateAndDetectLoop

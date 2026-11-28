@@ -33,15 +33,15 @@ def code : Array JVM.Instr := #[
   .i2l,
   .lstore 4,
   .lload 4,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lload 1,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lcmp,
   .if_ .lt 42,
   .lload 4,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lload 1,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lcmp,
   .if_ .ne 44,
   .lload 4,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbsoluteMin.getMinValue:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 329
+abbrev id : Nat := 354
 end getMinValue
 
 end Gen.com_thealgorithms_maths_AbsoluteMin

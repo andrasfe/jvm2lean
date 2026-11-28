@@ -104,7 +104,9 @@ public final class Emit {
         if (memo != null) return memo;
         Lifter lf = lifters.get(key);
         int result;
-        if (lf == null) {
+        if (an.methods.get(key).isNative) {
+            result = 0;                      // its closed form is `nativeCall` itself
+        } else if (lf == null) {
             closedWhy.put(key, "not lifted");
             result = -1;
         } else if (lf.closedObstacle() != null) {
@@ -175,7 +177,8 @@ public final class Emit {
                 }
                 c.append("]\n");
                 c.append("def method : JVM.Method := { name := ").append(Ir.leanString(m.key()))
-                    .append(", maxLocals := ").append(m.maxLocals).append(", code := code }\n");
+                    .append(", maxLocals := ").append(m.maxLocals).append(", code := code")
+                    .append(m.isNative ? ", native := true" : "").append(" }\n");
                 c.append("/-- Method id in `Gen.Prog`. -/\nabbrev id : Nat := ").append(m.id).append("\n");
                 c.append("end ").append(methodNs(m)).append("\n");
             }
@@ -192,6 +195,10 @@ public final class Emit {
             boolean any = false;
             for (MethodIr m : e.getValue()) {
                 String body;
+                if (m.isNative) {
+                    liftStatus.put(m.key(), "native (implemented by the model)");
+                    continue;
+                }
                 if (excluded.containsKey(m.key())) {
                     liftStatus.put(m.key(), "failed: " + excluded.get(m.key()));
                     continue;
@@ -235,6 +242,20 @@ public final class Emit {
             StringBuilder body = new StringBuilder();
             for (MethodIr m : e.getValue()) {
                 Lifter lf = lifters.get(m.key());
+                if (m.isNative) {
+                    imports.add("Gen.Code." + classNs(m));
+                    String[] nb = nativeBinders(m);
+                    body.append("\nnamespace ").append(methodNs(m)).append("\n")
+                        .append("def Deps (P : Program) : Prop :=\n  P id = some method ∧ True\n\n")
+                        .append("/-- The native method as a function of its arguments and the heap. -/\n")
+                        .append("@[jvm_fn] def fn").append(nb[0]).append(" (h : Heap) : Outcome :=\n  nativeCall ")
+                        .append(Ir.leanString(m.key())).append(" [").append(nb[2]).append("] h\n\n")
+                        .append("theorem fn_ok (P : Program) (hd : Deps P)").append(nb[0])
+                        .append(" (h : Heap) :\n    Calls P id [").append(nb[2]).append("] h (fn").append(nb[1])
+                        .append(" h) :=\n  Calls.native hd.1 rfl _ h\n")
+                        .append("end ").append(methodNs(m)).append("\n");
+                    continue;
+                }
                 imports.add("Gen.Lift." + classNs(m));
                 for (String c : lf.callees()) {
                     MethodIr cm = an.methods.get(c);
@@ -280,6 +301,18 @@ public final class Emit {
         ordered.sort(java.util.Comparator.comparing((MethodIr m) -> layer.getOrDefault(m.key(), -1)).thenComparing(m -> m.id));
         for (MethodIr m : ordered) {
             Lifter lf = lifters.get(m.key());
+            if (m.isNative) {
+                String ns = classNs(m) + "." + methodNs(m);
+                String[] nb = nativeBinders(m);
+                f.append("\nnamespace ").append(ns).append("\n");
+                f.append("theorem at_prog : Prog id = some method := rfl\n");
+                f.append("theorem deps : Deps Prog := ⟨at_prog, trivial⟩\n");
+                f.append("/-- Calling the native method `").append(m.key()).append("` yields `fn args h`. -/\n");
+                f.append("theorem calls").append(nb[0]).append(" (h : Heap) :\n    Calls Prog id [").append(nb[2])
+                    .append("] h (fn").append(nb[1]).append(" h) :=\n  fn_ok Prog deps").append(nb[1]).append(" h\n");
+                f.append("end ").append(ns).append("\n");
+                continue;
+            }
             if (lf == null) continue;
             String ns = classNs(m) + "." + methodNs(m);
             f.append("\nnamespace ").append(ns).append("\n");
@@ -312,13 +345,26 @@ public final class Emit {
 
         // text IR for the differential tester
         StringBuilder ir = new StringBuilder("# jvm2lean ir v1: " + subjectLabel + "\n");
-        for (MethodIr m : an.program) {
-            ir.append("method ").append(m.id).append(' ').append(m.maxLocals).append(' ').append(Ir.hex(m.key())).append('\n');
-            for (Ins x : m.code) ir.append(x.text(an::idOf)).append('\n');
-            ir.append("end\n");
-        }
+        for (MethodIr m : an.program) ir.append(m.text(an::idOf));
         write(root.resolve("out/gen/program.ir"), ir.toString());
         write(root.resolve("out/gen/manifest.json"), manifest());
+    }
+
+    /** Lean binders, names and argument values of a native method's parameters: a0, a1, ... */
+    private static String[] nativeBinders(MethodIr m) {
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(m.desc);
+        StringBuilder binders = new StringBuilder();
+        StringBuilder names = new StringBuilder();
+        List<String> vals = new ArrayList<>();
+        int i = 0;
+        for (ClassDesc p : mt.parameterList()) {
+            Lifter.T t = Lifter.typeOf(Transcriber.argKind(p));
+            String nm = "a" + (i++);
+            binders.append(" (").append(nm).append(" : ").append(Lifter.leanType(t)).append(")");
+            names.append(' ').append(nm);
+            vals.add(new Lifter.SV(t, nm).asValue());
+        }
+        return new String[] {binders.toString(), names.toString(), String.join(", ", vals)};
     }
 
     // ---- manifest -------------------------------------------------------------------

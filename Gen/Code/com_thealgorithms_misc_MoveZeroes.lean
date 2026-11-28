@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/misc/MoveZeroes.moveZeroes:([I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 519
+abbrev id : Nat := 610
 end moveZeroes
 
 end Gen.com_thealgorithms_misc_MoveZeroes

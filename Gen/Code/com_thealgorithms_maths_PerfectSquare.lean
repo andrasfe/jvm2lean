@@ -11,9 +11,9 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .bool,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 1,
   .iload 1,
   .iload 1,
@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectSquare.isPerfectSquare:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 446
+abbrev id : Nat := 505
 end isPerfectSquare
 
 namespace isPerfectSquareUsingPow
@@ -39,10 +39,10 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .bool,
   .lload 0,
-  .unsupported "l2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "invokestatic java/lang/Math.pow:(DD)D (floating point)",
-  .unsupported "d2l (floating point)",
+  .l2d,
+  .dconst 4602678819172646912#64,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .d2l,
   .lstore 2,
   .lload 2,
   .lload 2,
@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectSquare.isPerfectSquareUsingPow:(J)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 447
+abbrev id : Nat := 506
 end isPerfectSquareUsingPow
 
 end Gen.com_thealgorithms_maths_PerfectSquare

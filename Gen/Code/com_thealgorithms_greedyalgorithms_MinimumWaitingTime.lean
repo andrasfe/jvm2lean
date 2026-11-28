@@ -15,7 +15,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .int,
   .aload 0,
-  .invokestatic 801 1 .void,
+  .invokestatic 976 1 .void,
   .iconst 0#32,
   .istore 2,
   .iconst 0#32,
@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/MinimumWaitingTime.minimumWaitingTime:([I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 324
+abbrev id : Nat := 348
 end minimumWaitingTime
 
 end Gen.com_thealgorithms_greedyalgorithms_MinimumWaitingTime

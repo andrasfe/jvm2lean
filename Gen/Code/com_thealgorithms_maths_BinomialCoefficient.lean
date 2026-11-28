@@ -33,17 +33,17 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 347 2 .int,
+  .invokestatic 386 2 .int,
   .iload 0,
   .iconst 1#32,
   .isub,
   .iload 1,
-  .invokestatic 347 2 .int,
+  .invokestatic 386 2 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/BinomialCoefficient.binomialCoefficient:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 347
+abbrev id : Nat := 386
 end binomialCoefficient
 
 end Gen.com_thealgorithms_maths_BinomialCoefficient

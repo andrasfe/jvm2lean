@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sha256_AB_AB
 
 namespace sha256_ABII_AB
@@ -59,7 +59,7 @@ theorem code_1 : code[1]? = some (.iload 1) := rfl
 theorem code_2 : code[2]? = some (.iload 1) := rfl
 theorem code_3 : code[3]? = some (.iload 2) := rfl
 theorem code_4 : code[4]? = some (.iadd) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 791 3 .ref) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 965 3 .ref) := rfl
 theorem code_6 : code[6]? = some (.invokestatic 100 1 .ref) := rfl
 theorem code_7 : code[7]? = some (.areturn) := rfl
 
@@ -76,7 +76,7 @@ def conc : St → Frame
   | .b7 message offset length s0 => { pc := 7, locals := [(Value.ref message), (Value.int offset), (Value.int length)], stack := [(Value.ref s0)] }
 
 def step_b0 (message : Ref) (offset length : I32) (h : Heap) : AStep St :=
-  AStep.call 791 [(Value.ref message), (Value.int offset), (Value.int (offset + length))] h RetTy.ref (fun r1' => (St.b6 message offset length r1'))
+  AStep.call 965 [(Value.ref message), (Value.int offset), (Value.int (offset + length))] h RetTy.ref (fun r1' => (St.b6 message offset length r1'))
 
 def step_b6 (message : Ref) (offset length : I32) (s0 : Ref) (h : Heap) : AStep St :=
   AStep.call 100 [(Value.ref s0)] h RetTy.ref (fun r1' => (St.b7 message offset length r1'))
@@ -124,7 +124,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (message : Ref) (offset length : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref message), (Value.int offset), (Value.int length)] h o ↔ AReaches P step (St.b0 message offset length) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sha256_ABII_AB
 
 end Gen.com_thealgorithms_ciphers_LamportSignature

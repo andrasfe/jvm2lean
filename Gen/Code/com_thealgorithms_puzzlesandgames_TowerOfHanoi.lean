@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .aload 2,
   .aload 4,
-  .invokestatic 582 5 .void,
+  .invokestatic 698 5 .void,
   .aload 4,
   .ldc_str "Move %d from %s to %s",
   .iconst 3#32,
@@ -51,11 +51,11 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .aload 3,
   .aload 4,
-  .invokestatic 582 5 .void,
+  .invokestatic 698 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/puzzlesandgames/TowerOfHanoi.shift:(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 582
+abbrev id : Nat := 698
 end shift
 
 end Gen.com_thealgorithms_puzzlesandgames_TowerOfHanoi

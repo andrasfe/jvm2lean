@@ -7,14 +7,14 @@ namespace valOfChar
 /-- Bytecode of `com/thealgorithms/conversions/AnyBaseToDecimal.valOfChar:(C)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 751 1 .int,
+  .invokestatic 896 1 .int,
   .if_ .eq 7,
   .iload 0,
   .iconst 48#32,
   .isub,
   .ireturn .int,
   .iload 0,
-  .invokestatic 759 1 .int,
+  .invokestatic 904 1 .int,
   .if_ .eq 14,
   .iload 0,
   .iconst 55#32,

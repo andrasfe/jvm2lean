@@ -25,25 +25,25 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 25,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "invokestatic java/lang/Math.floor:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .invokestatic 946 1 .double,
+  .d2i,
   .istore 3,
   .goto 39,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "dmul (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .dmul,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "invokestatic java/lang/Math.floor:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .dmul,
+  .invokestatic 946 1 .double,
+  .d2i,
   .istore 3,
   .iload 3,
   .istore 1,
@@ -64,18 +64,18 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JugglerSequence.jugglerSequence:(I)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 407
+abbrev id : Nat := 466
 end jugglerSequence
 
 namespace main
 /-- Bytecode of `com/thealgorithms/maths/JugglerSequence.main:([Ljava/lang/String;)V`. -/
 def code : Array JVM.Instr := #[
   .iconst 3#32,
-  .invokestatic 407 1 .void,
+  .invokestatic 466 1 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JugglerSequence.main:([Ljava/lang/String;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 408
+abbrev id : Nat := 467
 end main
 
 end Gen.com_thealgorithms_maths_JugglerSequence

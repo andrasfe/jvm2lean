@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/SylvesterSequence.sylvester:(I)Ljava/math/BigInteger;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 592
+abbrev id : Nat := 714
 end sylvester
 
 end Gen.com_thealgorithms_recursion_SylvesterSequence

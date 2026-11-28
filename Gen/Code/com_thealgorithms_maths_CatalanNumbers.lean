@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/CatalanNumbers.catalan:(I)J", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 348
+abbrev id : Nat := 387
 end catalan
 
 end Gen.com_thealgorithms_maths_CatalanNumbers

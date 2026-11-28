@@ -104,7 +104,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (text suffixArr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref text), (Value.ref suffixArr)] h o ↔ AReaches P step (St.b0 text suffixArr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end kasai
 
 end Gen.com_thealgorithms_strings_KasaiAlgorithm

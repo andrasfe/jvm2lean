@@ -26,7 +26,7 @@ theorem fn_b42_ok (P : Program) (hd : Deps P) (binaryNumber decimalValue power :
   exact .halt
 
 @[jvm_fn] def fn_b22 (binaryNumber decimalValue power digit : I64) (h : Heap) : Outcome :=
-  (Outcome.unsupported "l2d (floating point)")
+  (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 theorem fn_b22_ok (P : Program) (hd : Deps P) (binaryNumber decimalValue power digit : I64) (h : Heap) :
     AReaches P step (St.b22 binaryNumber decimalValue power digit) h (fn_b22 binaryNumber decimalValue power digit h) := by

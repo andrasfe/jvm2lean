@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .lload 5,
   .lload 11,
   .lsub,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lstore 13,
   .lload 13,
   .lload 7,

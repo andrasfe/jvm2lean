@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/MatrixTranspose.transpose:([[I)[[I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 504
+abbrev id : Nat := 589
 end transpose
 
 end Gen.com_thealgorithms_matrix_MatrixTranspose

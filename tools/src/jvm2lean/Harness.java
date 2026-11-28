@@ -142,6 +142,50 @@ public final class Harness {
         -(1L << 31), 1L << 32, (1L << 32) - 1, 3037000499L, 3037000500L, 1L << 62, Long.MAX_VALUE, Long.MAX_VALUE - 1,
         Long.MIN_VALUE, Long.MIN_VALUE + 1, 0x5555555555555555L, 0xAAAAAAAAAAAAAAAAL, -100, 1000000007L, 998244353L};
 
+    /** Interesting {@code float} bit patterns: zeros, ones, infinities, NaN, subnormals, limits, rounding ties. */
+    static final int[] FBITS = {
+        0, 0x80000000, 0x3f800000, 0xbf800000, 0x40000000, 0x3f000000, 0x40400000, 0x41200000, 0x7f800000,
+        0xff800000, 0x7fc00000, 1, 0x80000001, 0x007fffff, 0x00800000, 0x7f7fffff, 0xff7fffff, 0x3eaaaaab,
+        0x40490fdb, 0x4b800000, 0x4b7fffff, 0x4f000000, 0xcf000000, 0x4effffff, 0x5f000000, 0xdf000000,
+        0x5effffff, 0x3fc00000, 0x40200000, 0x33800000, 0x34000000, 0x3f7fffff, 0x3f800001, 0xc2c80000,
+        0x42c80000, 0x3dcccccd, 0x00000002, 0x7f000000, 0x00ffffff, 0x41c80000};
+    /** Interesting {@code double} bit patterns. */
+    static final long[] DBITS = {
+        0L, 0x8000000000000000L, 0x3ff0000000000000L, 0xbff0000000000000L, 0x4000000000000000L,
+        0x3fe0000000000000L, 0x4008000000000000L, 0x4024000000000000L, 0x7ff0000000000000L,
+        0xfff0000000000000L, 0x7ff8000000000000L, 1L, 0x8000000000000001L, 0x000fffffffffffffL,
+        0x0010000000000000L, 0x7fefffffffffffffL, 0xffefffffffffffffL, 0x3fd5555555555555L,
+        0x400921fb54442d18L, 0x4330000000000000L, 0x432fffffffffffffL, 0x41e0000000000000L,
+        0xc1e0000000000000L, 0x41dfffffffc00000L, 0x43e0000000000000L, 0xc3e0000000000000L,
+        0x43dfffffffffffffL, 0x3ff8000000000000L, 0x4004000000000000L, 0x3ca0000000000000L,
+        0x3cb0000000000000L, 0x3fefffffffffffffL, 0x3ff0000000000001L, 0xc059000000000000L,
+        0x4059000000000000L, 0x3fb999999999999aL, 0x36a0000000000000L, 0x47efffffe0000000L,
+        0x47effffff0000000L, 0x3690000000000000L, 0x4039000000000000L, 0x3810000000000000L};
+
+    static float genFloat(SplittableRandom r, int k) {
+        if (k < FBITS.length) return Float.intBitsToFloat(FBITS[k]);
+        switch (r.nextInt(6)) {
+            case 0: return r.nextInt(-20, 21);
+            case 1: return r.nextInt(-2000, 2001) / 8.0f;
+            case 2: return Float.intBitsToFloat(FBITS[r.nextInt(FBITS.length)]);
+            case 3: return (float) (r.nextDouble() * 200 - 100);
+            case 4: return Float.intBitsToFloat(FBITS[r.nextInt(FBITS.length)] ^ r.nextInt(8));
+            default: return Float.intBitsToFloat(r.nextInt());
+        }
+    }
+
+    static double genDouble(SplittableRandom r, int k) {
+        if (k < DBITS.length) return Double.longBitsToDouble(DBITS[k]);
+        switch (r.nextInt(6)) {
+            case 0: return r.nextInt(-20, 21);
+            case 1: return r.nextInt(-2000, 2001) / 8.0;
+            case 2: return Double.longBitsToDouble(DBITS[r.nextInt(DBITS.length)]);
+            case 3: return r.nextDouble() * 200 - 100;
+            case 4: return Double.longBitsToDouble(DBITS[r.nextInt(DBITS.length)] ^ r.nextInt(8));
+            default: return Double.longBitsToDouble(r.nextLong());
+        }
+    }
+
     private static int genInt(SplittableRandom r, int k) {
         if (k < INTS.length) return INTS[k];
         switch (r.nextInt(5)) {
@@ -194,7 +238,11 @@ public final class Harness {
         Object arr = java.lang.reflect.Array.newInstance(comp, len);
         for (int i = 0; i < len; i++) {
             long v = vals[i];
-            if (comp == int.class) java.lang.reflect.Array.setInt(arr, i, (int) v);
+            if (comp == float.class) {
+                java.lang.reflect.Array.setFloat(arr, i, style == 3 ? genFloat(r, 1000) : shape == 3 ? v / 4.0f : v);
+            } else if (comp == double.class) {
+                java.lang.reflect.Array.setDouble(arr, i, style == 3 ? genDouble(r, 1000) : shape == 3 ? v / 4.0 : v);
+            } else if (comp == int.class) java.lang.reflect.Array.setInt(arr, i, (int) v);
             else if (comp == long.class) java.lang.reflect.Array.setLong(arr, i, style == 3 ? LONGS[r.nextInt(LONGS.length)] : v);
             else if (comp == boolean.class) java.lang.reflect.Array.setBoolean(arr, i, (v & 1) != 0);
             else if (comp == byte.class) java.lang.reflect.Array.setByte(arr, i, (byte) v);
@@ -207,6 +255,8 @@ public final class Harness {
     private static Object genArg(Class<?> t, SplittableRandom r, int k) {
         if (t == int.class) return genInt(r, k);
         if (t == long.class) return genLong(r, k);
+        if (t == float.class) return genFloat(r, k);
+        if (t == double.class) return genDouble(r, k);
         if (t == boolean.class) return (k & 1) == 1;
         if (t == byte.class) return (byte) genInt(r, k);
         if (t == short.class) return (short) genInt(r, k);
@@ -217,9 +267,8 @@ public final class Harness {
 
     static boolean supportedType(Class<?> t, boolean asReturn) {
         if (t == void.class) return asReturn;
-        if (t == int.class || t == long.class || t == boolean.class || t == byte.class || t == short.class || t == char.class) return true;
-        return t.isArray() && t.getComponentType().isPrimitive() && t.getComponentType() != float.class
-            && t.getComponentType() != double.class;
+        if (t.isPrimitive()) return true;
+        return t.isArray() && t.getComponentType().isPrimitive();
     }
 
     // ---- rendering ------------------------------------------------------------------
@@ -240,10 +289,13 @@ public final class Harness {
         Class<?> c = arr.getClass().getComponentType();
         int n = java.lang.reflect.Array.getLength(arr);
         if (n > MAX_ARRAY) throw new TooLarge();
-        StringBuilder sb = new StringBuilder(c == long.class ? "larr " + n : "iarr " + kind(c) + " " + n);
+        StringBuilder sb = new StringBuilder(c == long.class ? "larr " + n : c == double.class ? "darr " + n
+            : "iarr " + kind(c) + " " + n);
         for (int i = 0; i < n; i++) {
             sb.append(' ');
             if (c == long.class) sb.append(java.lang.reflect.Array.getLong(arr, i));
+            else if (c == double.class) sb.append(Double.doubleToLongBits(java.lang.reflect.Array.getDouble(arr, i)));
+            else if (c == float.class) sb.append(Float.floatToIntBits(java.lang.reflect.Array.getFloat(arr, i)));
             else if (c == boolean.class) sb.append(java.lang.reflect.Array.getBoolean(arr, i) ? 1 : 0);
             else if (c == char.class) sb.append((int) java.lang.reflect.Array.getChar(arr, i));
             else sb.append(java.lang.reflect.Array.getInt(arr, i));
@@ -255,6 +307,8 @@ public final class Harness {
         if (a == null) return "null";
         if (t == int.class) return "int " + a;
         if (t == long.class) return "long " + a;
+        if (t == float.class) return "float " + Float.floatToIntBits((Float) a);
+        if (t == double.class) return "double " + Double.doubleToLongBits((Double) a);
         if (t == boolean.class) return "int " + ((Boolean) a ? 1 : 0);
         if (t == byte.class) return "int " + a;
         if (t == short.class) return "int " + a;
@@ -275,6 +329,8 @@ public final class Harness {
         if (v == null) return "ret null";
         if (rt == int.class || rt == byte.class || rt == short.class) return "ret int " + v;
         if (rt == long.class) return "ret long " + v;
+        if (rt == float.class) return "ret float " + Float.floatToIntBits((Float) v);
+        if (rt == double.class) return "ret double " + Double.doubleToLongBits((Double) v);
         if (rt == boolean.class) return "ret int " + ((Boolean) v ? 1 : 0);
         if (rt == char.class) return "ret int " + (int) (Character) v;
         return "ret " + showArray(v);
@@ -501,19 +557,23 @@ public final class Harness {
             long v = Long.parseLong(f[1]);
             if (t == int.class) return (int) v;
             if (t == long.class) return v;
+            if (t == float.class) return Float.intBitsToFloat((int) v);
+            if (t == double.class) return Double.longBitsToDouble(v);
             if (t == boolean.class) return v != 0;
             if (t == byte.class) return (byte) v;
             if (t == short.class) return (short) v;
             return (char) v;
         }
         Class<?> c = t.getComponentType();
-        int off = f[0].equals("larr") ? 2 : 3;
+        int off = f[0].equals("larr") || f[0].equals("darr") ? 2 : 3;
         int n = f.length - off;
         Object arr = java.lang.reflect.Array.newInstance(c, n);
         for (int i = 0; i < n; i++) {
             long v = Long.parseLong(f[off + i]);
             if (c == int.class) java.lang.reflect.Array.setInt(arr, i, (int) v);
             else if (c == long.class) java.lang.reflect.Array.setLong(arr, i, v);
+            else if (c == float.class) java.lang.reflect.Array.setFloat(arr, i, Float.intBitsToFloat((int) v));
+            else if (c == double.class) java.lang.reflect.Array.setDouble(arr, i, Double.longBitsToDouble(v));
             else if (c == boolean.class) java.lang.reflect.Array.setBoolean(arr, i, v != 0);
             else if (c == byte.class) java.lang.reflect.Array.setByte(arr, i, (byte) v);
             else if (c == short.class) java.lang.reflect.Array.setShort(arr, i, (short) v);

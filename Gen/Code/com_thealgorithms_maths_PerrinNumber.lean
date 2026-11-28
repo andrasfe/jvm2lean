@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerrinNumber.perrin:(I)J", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 448
+abbrev id : Nat := 511
 end perrin
 
 end Gen.com_thealgorithms_maths_PerrinNumber

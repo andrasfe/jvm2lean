@@ -204,7 +204,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num1 num2 : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num1), (Value.int num2)] h o ↔ AReaches P step (St.b0 num1 num2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lcm
 
 end Gen.com_thealgorithms_maths_LeastCommonMultiple

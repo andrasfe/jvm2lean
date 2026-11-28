@@ -16,8 +16,8 @@ def code : Array JVM.Instr := #[
   .ldc_str "Numbers array cannot be empty or null",
   .init_exn true,
   .athrow,
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dstore_1 (floating point)",
+  .dconst 0#64,
+  .dstore 1,
   .aload 0,
   .astore 3,
   .aload 3,
@@ -30,23 +30,23 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 32,
   .aload 3,
   .iload 5,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload_1 (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dstore_1 (floating point)",
+  .daload,
+  .dstore 6,
+  .dload 1,
+  .dload 6,
+  .dadd,
+  .dstore 1,
   .iinc 5 1#32,
   .goto 19,
-  .unsupported "dload_1 (floating point)",
+  .dload 1,
   .aload 0,
   .arraylength,
-  .unsupported "i2d (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dreturn (floating point)"]
+  .i2d,
+  .ddiv,
+  .dreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Average.average:([D)D", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 343
+abbrev id : Nat := 382
 end average_AD_D
 
 namespace average_AI_J
@@ -93,7 +93,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Average.average:([I)J", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 344
+abbrev id : Nat := 383
 end average_AI_J
 
 end Gen.com_thealgorithms_maths_Average

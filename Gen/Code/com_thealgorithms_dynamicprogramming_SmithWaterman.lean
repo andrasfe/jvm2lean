@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 4,
   .iadd,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .aload 8,
   .iload 9,
   .unsupported "aaload",
@@ -91,8 +91,8 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 4,
   .iadd,
-  .invokestatic 784 2 .int,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .aload 8,
   .iload 9,
@@ -115,7 +115,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SmithWaterman.align:(Ljava/lang/String;Ljava/lang/String;III)I", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 273
+abbrev id : Nat := 288
 end align
 
 end Gen.com_thealgorithms_dynamicprogramming_SmithWaterman

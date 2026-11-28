@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (list : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref list)] h o ↔ AReaches P step (St.b0 list) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end reverse
 
 namespace shuffle_Ljava_util_List_V
@@ -91,13 +91,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (list : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref list)] h o ↔ AReaches P step (St.b0 list) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end shuffle_Ljava_util_List_V
 
 namespace shuffle_Ljava_util_ListLjava_util_Random_V
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 808 2 .void) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 983 2 .void) := rfl
 theorem code_3 : code[3]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -111,7 +111,7 @@ def conc : St → Frame
   | .b3 list rnd => { pc := 3, locals := [(Value.ref list), (Value.ref rnd)], stack := [] }
 
 def step_b0 (list rnd : Ref) (h : Heap) : AStep St :=
-  AStep.call 808 [(Value.ref list), (Value.ref rnd)] h RetTy.void (fun _ => (St.b3 list rnd))
+  AStep.call 983 [(Value.ref list), (Value.ref rnd)] h RetTy.void (fun _ => (St.b3 list rnd))
 
 def step_b3 (list rnd : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -148,7 +148,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (list rnd : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref list), (Value.ref rnd)] h o ↔ AReaches P step (St.b0 list rnd) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end shuffle_Ljava_util_ListLjava_util_Random_V
 
 namespace shuffle_Ljava_util_ListLjava_util_random_RandomGenerator_V
@@ -190,7 +190,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (list rnd : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref list), (Value.ref rnd)] h o ↔ AReaches P step (St.b0 list rnd) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end shuffle_Ljava_util_ListLjava_util_random_RandomGenerator_V
 
 namespace swap_Ljava_util_ListII_V
@@ -239,7 +239,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (list : Ref) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref list), (Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 list i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap_Ljava_util_ListII_V
 
 namespace swap_ALjava_lang_ObjectII_V
@@ -282,7 +282,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 arr i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap_ALjava_lang_ObjectII_V
 
 end Gen.java_util_Collections

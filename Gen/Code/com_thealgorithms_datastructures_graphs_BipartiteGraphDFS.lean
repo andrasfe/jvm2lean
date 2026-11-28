@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .aload 5,
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
-  .invokestatic 166 4 .int,
+  .invokestatic 179 4 .int,
   .if_ .ne 56,
   .iconst 0#32,
   .ireturn .bool,
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/BipartiteGraphDFS.bipartite:(ILjava/util/ArrayList;[II)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 166
+abbrev id : Nat := 179
 end bipartite
 
 namespace isBipartite
@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .astore 2,
   .aload 2,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .iconst 0#32,
   .istore 3,
   .iload 3,
@@ -95,7 +95,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .aload 2,
   .iload 3,
-  .invokestatic 166 4 .int,
+  .invokestatic 179 4 .int,
   .if_ .ne 26,
   .iconst 0#32,
   .ireturn .bool,
@@ -105,7 +105,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/BipartiteGraphDFS.isBipartite:(ILjava/util/ArrayList;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 167
+abbrev id : Nat := 180
 end isBipartite
 
 end Gen.com_thealgorithms_datastructures_graphs_BipartiteGraphDFS

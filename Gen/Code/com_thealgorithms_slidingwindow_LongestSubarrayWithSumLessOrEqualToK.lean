@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iconst 1#32,
   .iadd,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 2,
   .iinc 5 1#32,
   .goto 8,
@@ -52,7 +52,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/LongestSubarrayWithSumLessOrEqualToK.longestSubarrayWithSumLEK:([II)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 609
+abbrev id : Nat := 733
 end longestSubarrayWithSumLEK
 
 end Gen.com_thealgorithms_slidingwindow_LongestSubarrayWithSumLessOrEqualToK

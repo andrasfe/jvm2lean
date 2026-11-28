@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .irem,
-  .invokestatic 142 1 .int,
+  .invokestatic 144 1 .int,
   .unsupported "invokestatic java/lang/Character.valueOf:(C)Ljava/lang/Character; (returns an object)",
   .unsupported "invokeinterface java/util/List.add:(Ljava/lang/Object;)Z",
   .pop,
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToAnyBase.convertToAnyBase:(II)Ljava/lang/String;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 141
+abbrev id : Nat := 143
 end convertToAnyBase
 
 namespace convertToChar
@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .ireturn .char]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToAnyBase.convertToChar:(I)C", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 142
+abbrev id : Nat := 144
 end convertToChar
 
 end Gen.com_thealgorithms_conversions_DecimalToAnyBase

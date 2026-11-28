@@ -28,16 +28,16 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .isub,
-  .invokestatic 421 1 .int,
+  .invokestatic 480 1 .int,
   .iload 0,
   .iconst 2#32,
   .isub,
-  .invokestatic 421 1 .int,
+  .invokestatic 480 1 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LucasSeries.lucasSeries:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 421
+abbrev id : Nat := 480
 end lucasSeries
 
 namespace lucasSeriesIteration
@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LucasSeries.lucasSeriesIteration:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 422
+abbrev id : Nat := 481
 end lucasSeriesIteration
 
 end Gen.com_thealgorithms_maths_LucasSeries

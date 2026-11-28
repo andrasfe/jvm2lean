@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/NRKTree.left",
   .iload 1,
-  .invokestatic 210 2 .int,
+  .invokestatic 225 2 .int,
   .istore 2,
   .iload 2,
   .if_ .ne 19,
@@ -30,11 +30,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/NRKTree.right",
   .iload 1,
-  .invokestatic 210 2 .int,
+  .invokestatic 225 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/NearestRightKey.nearestRightKey:(Lcom/thealgorithms/datastructures/trees/NRKTree;I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 210
+abbrev id : Nat := 225
 end nearestRightKey
 
 end Gen.com_thealgorithms_datastructures_trees_NearestRightKey

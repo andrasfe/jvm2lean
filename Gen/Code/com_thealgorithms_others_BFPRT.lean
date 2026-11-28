@@ -16,13 +16,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 537 3 .int,
+  .invokestatic 628 3 .int,
   .istore 4,
   .aload 0,
   .iload 1,
   .iload 2,
   .iload 4,
-  .invokestatic 538 4 .ref,
+  .invokestatic 629 4 .ref,
   .astore 5,
   .iload 3,
   .aload 5,
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iload 3,
-  .invokestatic 531 4 .int,
+  .invokestatic 622 4 .int,
   .ireturn .int,
   .aload 0,
   .aload 5,
@@ -61,11 +61,11 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 2,
   .iload 3,
-  .invokestatic 531 4 .int,
+  .invokestatic 622 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.bfprt:([IIII)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 531
+abbrev id : Nat := 622
 end bfprt
 
 namespace copyArray
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.copyArray:([I)[I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 532
+abbrev id : Nat := 623
 end copyArray
 
 namespace getMedian
@@ -95,7 +95,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 536 3 .void,
+  .invokestatic 627 3 .void,
   .iload 1,
   .iload 2,
   .iadd,
@@ -114,7 +114,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.getMedian:([III)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 533
+abbrev id : Nat := 624
 end getMedian
 
 namespace getMinKNumsByBFPRT
@@ -131,7 +131,7 @@ def code : Array JVM.Instr := #[
   .areturn,
   .aload 0,
   .iload 1,
-  .invokestatic 535 2 .int,
+  .invokestatic 626 2 .int,
   .istore 2,
   .iload 1,
   .newarray .int,
@@ -176,14 +176,14 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.getMinKNumsByBFPRT:([II)[I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 534
+abbrev id : Nat := 625
 end getMinKNumsByBFPRT
 
 namespace getMinKthByBFPRT
 /-- Bytecode of `com/thealgorithms/others/BFPRT.getMinKthByBFPRT:([II)I`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 532 1 .ref,
+  .invokestatic 623 1 .ref,
   .astore 2,
   .aload 2,
   .iconst 0#32,
@@ -194,11 +194,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 531 4 .int,
+  .invokestatic 622 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.getMinKthByBFPRT:([II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 535
+abbrev id : Nat := 626
 end getMinKthByBFPRT
 
 namespace insertionSort
@@ -239,7 +239,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iload 4,
-  .invokestatic 539 3 .void,
+  .invokestatic 630 3 .void,
   .iinc 4 (-1#32),
   .goto 18,
   .iinc 3 1#32,
@@ -247,7 +247,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.insertionSort:([III)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 536
+abbrev id : Nat := 627
 end insertionSort
 
 namespace medianOfMedians
@@ -296,8 +296,8 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iconst 4#32,
   .iadd,
-  .invokestatic 786 2 .int,
-  .invokestatic 533 3 .int,
+  .invokestatic 952 2 .int,
+  .invokestatic 624 3 .int,
   .iastore,
   .iinc 6 1#32,
   .goto 23,
@@ -311,11 +311,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iconst 2#32,
   .idiv,
-  .invokestatic 531 4 .int,
+  .invokestatic 622 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.medianOfMedians:([III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 537
+abbrev id : Nat := 628
 end medianOfMedians
 
 namespace partition
@@ -344,7 +344,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .iload 5,
   .iinc 5 1#32,
-  .invokestatic 539 3 .void,
+  .invokestatic 630 3 .void,
   .goto 10,
   .aload 0,
   .iload 5,
@@ -355,7 +355,7 @@ def code : Array JVM.Instr := #[
   .iinc 6 (-1#32),
   .iload 6,
   .iload 5,
-  .invokestatic 539 3 .void,
+  .invokestatic 630 3 .void,
   .goto 10,
   .iinc 5 1#32,
   .goto 10,
@@ -376,7 +376,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.partition:([IIII)[I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 538
+abbrev id : Nat := 629
 end partition
 
 namespace swap
@@ -399,7 +399,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/BFPRT.swap:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 539
+abbrev id : Nat := 630
 end swap
 
 end Gen.com_thealgorithms_others_BFPRT

@@ -7,15 +7,15 @@ namespace partition
 /-- Bytecode of `com/thealgorithms/randomized/RandomizedQuickSort.partition:([III)I`. -/
 def code : Array JVM.Instr := #[
   .iload 1,
-  .unsupported "invokestatic java/lang/Math.random:()D (floating point)",
+  .invokestatic 955 0 .double,
   .iload 2,
   .iload 1,
   .isub,
   .iconst 1#32,
   .iadd,
-  .unsupported "i2d (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .dmul,
+  .d2i,
   .iadd,
   .istore 3,
   .aload 0,
@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 585 3 .void,
+  .invokestatic 707 3 .void,
   .iload 1,
   .istore 5,
   .iload 1,
@@ -41,19 +41,19 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 5,
   .iload 6,
-  .invokestatic 585 3 .void,
+  .invokestatic 707 3 .void,
   .iinc 5 1#32,
   .iinc 6 1#32,
   .goto 24,
   .aload 0,
   .iload 5,
   .iload 2,
-  .invokestatic 585 3 .void,
+  .invokestatic 707 3 .void,
   .iload 5,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/randomized/RandomizedQuickSort.partition:([III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 583
+abbrev id : Nat := 705
 end partition
 
 namespace randomizedQuickSort
@@ -65,24 +65,24 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 583 3 .int,
+  .invokestatic 705 3 .int,
   .istore 3,
   .aload 0,
   .iload 1,
   .iload 3,
   .iconst 1#32,
   .isub,
-  .invokestatic 584 3 .void,
+  .invokestatic 706 3 .void,
   .aload 0,
   .iload 3,
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 584 3 .void,
+  .invokestatic 706 3 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/randomized/RandomizedQuickSort.randomizedQuickSort:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 584
+abbrev id : Nat := 706
 end randomizedQuickSort
 
 namespace swap
@@ -109,7 +109,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/randomized/RandomizedQuickSort.swap:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 585
+abbrev id : Nat := 707
 end swap
 
 end Gen.com_thealgorithms_randomized_RandomizedQuickSort

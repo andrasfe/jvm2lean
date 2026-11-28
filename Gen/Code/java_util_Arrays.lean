@@ -24,13 +24,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .arraylength,
   .iload 1,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)",
   .aload 2,
   .areturn]
 def method : JVM.Method := { name := "java/util/Arrays.copyOf:([II)[I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 790
+abbrev id : Nat := 964
 end copyOf
 
 namespace copyOfRange_ABII_AB
@@ -78,13 +78,13 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .isub,
   .iload 3,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)",
   .aload 4,
   .areturn]
 def method : JVM.Method := { name := "java/util/Arrays.copyOfRange:([BII)[B", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 791
+abbrev id : Nat := 965
 end copyOfRange_ABII_AB
 
 namespace copyOfRange_AJII_AJ
@@ -132,14 +132,37 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .isub,
   .iload 3,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)",
   .aload 4,
   .areturn]
 def method : JVM.Method := { name := "java/util/Arrays.copyOfRange:([JII)[J", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 792
+abbrev id : Nat := 966
 end copyOfRange_AJII_AJ
+
+namespace fill_ADD_V
+/-- Bytecode of `java/util/Arrays.fill:([DD)V`. -/
+def code : Array JVM.Instr := #[
+  .iconst 0#32,
+  .istore 3,
+  .aload 0,
+  .arraylength,
+  .istore 4,
+  .iload 3,
+  .iload 4,
+  .if_icmp .ge 14,
+  .aload 0,
+  .iload 3,
+  .dload 1,
+  .dastore,
+  .iinc 3 1#32,
+  .goto 5,
+  .return_]
+def method : JVM.Method := { name := "java/util/Arrays.fill:([DD)V", maxLocals := 5, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 967
+end fill_ADD_V
 
 namespace fill_AII_V
 /-- Bytecode of `java/util/Arrays.fill:([II)V`. -/
@@ -161,7 +184,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.fill:([II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 793
+abbrev id : Nat := 968
 end fill_AII_V
 
 namespace fill_AJJ_V
@@ -184,7 +207,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.fill:([JJ)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 794
+abbrev id : Nat := 969
 end fill_AJJ_V
 
 namespace fill_AZZ_V
@@ -207,7 +230,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.fill:([ZZ)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 795
+abbrev id : Nat := 970
 end fill_AZZ_V
 
 namespace legacyMergeSort_ALjava_lang_Object_V
@@ -223,11 +246,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .arraylength,
   .iconst 0#32,
-  .invokestatic 798 5 .void,
+  .invokestatic 973 5 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.legacyMergeSort:([Ljava/lang/Object;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 796
+abbrev id : Nat := 971
 end legacyMergeSort_ALjava_lang_Object_V
 
 namespace legacyMergeSort_ALjava_lang_ObjectLjava_util_Comparator_V
@@ -245,7 +268,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .arraylength,
   .iconst 0#32,
-  .invokestatic 798 5 .void,
+  .invokestatic 973 5 .void,
   .goto 22,
   .aload 2,
   .aload 0,
@@ -254,11 +277,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iconst 0#32,
   .aload 1,
-  .invokestatic 799 6 .void,
+  .invokestatic 974 6 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.legacyMergeSort:([Ljava/lang/Object;Ljava/util/Comparator;)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 797
+abbrev id : Nat := 972
 end legacyMergeSort_ALjava_lang_ObjectLjava_util_Comparator_V
 
 namespace mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIII_V
@@ -297,7 +320,7 @@ def code : Array JVM.Instr := #[
   .iload 7,
   .iconst 1#32,
   .isub,
-  .invokestatic 804 3 .void,
+  .invokestatic 979 3 .void,
   .iinc 7 (-1#32),
   .goto 14,
   .iinc 6 1#32,
@@ -327,14 +350,14 @@ def code : Array JVM.Instr := #[
   .iload 8,
   .iload 4,
   .ineg,
-  .invokestatic 798 5 .void,
+  .invokestatic 973 5 .void,
   .aload 1,
   .aload 0,
   .iload 8,
   .iload 3,
   .iload 4,
   .ineg,
-  .invokestatic 798 5 .void,
+  .invokestatic 973 5 .void,
   .aload 0,
   .iload 8,
   .iconst 1#32,
@@ -397,7 +420,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.mergeSort:([Ljava/lang/Object;[Ljava/lang/Object;III)V", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 798
+abbrev id : Nat := 973
 end mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIII_V
 
 namespace mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIIILjava_util_Comparator_V
@@ -436,7 +459,7 @@ def code : Array JVM.Instr := #[
   .iload 8,
   .iconst 1#32,
   .isub,
-  .invokestatic 804 3 .void,
+  .invokestatic 979 3 .void,
   .iinc 8 (-1#32),
   .goto 14,
   .iinc 7 1#32,
@@ -467,7 +490,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .ineg,
   .aload 5,
-  .invokestatic 799 6 .void,
+  .invokestatic 974 6 .void,
   .aload 1,
   .aload 0,
   .iload 9,
@@ -475,7 +498,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .ineg,
   .aload 5,
-  .invokestatic 799 6 .void,
+  .invokestatic 974 6 .void,
   .aload 5,
   .aload 0,
   .iload 9,
@@ -538,7 +561,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.mergeSort:([Ljava/lang/Object;[Ljava/lang/Object;IIILjava/util/Comparator;)V", maxLocals := 13, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 799
+abbrev id : Nat := 974
 end mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIIILjava_util_Comparator_V
 
 namespace sort_AC_V
@@ -548,11 +571,11 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .aload 0,
   .arraylength,
-  .invokestatic 826 3 .void,
+  .invokestatic 1001 3 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.sort:([C)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 800
+abbrev id : Nat := 975
 end sort_AC_V
 
 namespace sort_AI_V
@@ -563,11 +586,11 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .aload 0,
   .arraylength,
-  .invokestatic 828 4 .void,
+  .invokestatic 1003 4 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.sort:([I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 801
+abbrev id : Nat := 976
 end sort_AI_V
 
 namespace sort_ALjava_lang_Object_V
@@ -576,7 +599,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getstatic java/util/Arrays$LegacyMergeSort.userRequested",
   .if_ .eq 5,
   .aload 0,
-  .invokestatic 796 1 .void,
+  .invokestatic 971 1 .void,
   .goto 13,
   .aload 0,
   .iconst 0#32,
@@ -585,11 +608,11 @@ def code : Array JVM.Instr := #[
   .aconst_null,
   .iconst 0#32,
   .iconst 0#32,
-  .invokestatic 815 6 .void,
+  .invokestatic 990 6 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.sort:([Ljava/lang/Object;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 802
+abbrev id : Nat := 977
 end sort_ALjava_lang_Object_V
 
 namespace sort_ALjava_lang_ObjectLjava_util_Comparator_V
@@ -598,13 +621,13 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .ifnonnull 5,
   .aload 0,
-  .invokestatic 802 1 .void,
+  .invokestatic 977 1 .void,
   .goto 20,
   .unsupported "getstatic java/util/Arrays$LegacyMergeSort.userRequested",
   .if_ .eq 11,
   .aload 0,
   .aload 1,
-  .invokestatic 797 2 .void,
+  .invokestatic 972 2 .void,
   .goto 20,
   .aload 0,
   .iconst 0#32,
@@ -614,11 +637,11 @@ def code : Array JVM.Instr := #[
   .aconst_null,
   .iconst 0#32,
   .iconst 0#32,
-  .invokestatic 834 7 .void,
+  .invokestatic 1009 7 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.sort:([Ljava/lang/Object;Ljava/util/Comparator;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 803
+abbrev id : Nat := 978
 end sort_ALjava_lang_ObjectLjava_util_Comparator_V
 
 namespace swap
@@ -641,7 +664,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Arrays.swap:([Ljava/lang/Object;II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 804
+abbrev id : Nat := 979
 end swap
 
 end Gen.java_util_Arrays

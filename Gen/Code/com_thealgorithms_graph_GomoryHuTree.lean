@@ -62,7 +62,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/GomoryHuTree.validateCapacityMatrix:([[I)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 305
+abbrev id : Nat := 326
 end validateCapacityMatrix
 
 end Gen.com_thealgorithms_graph_GomoryHuTree

@@ -35,13 +35,13 @@ def code : Array JVM.Instr := #[
   .istore 6,
   .iload 6,
   .iload 1,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 1,
   .iload 6,
   .iload 1,
   .isub,
   .iload 2,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 2,
   .iinc 5 1#32,
   .goto 20,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/StockProfitCalculator.maxProfit:([I)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 325
+abbrev id : Nat := 349
 end maxProfit
 
 end Gen.com_thealgorithms_greedyalgorithms_StockProfitCalculator

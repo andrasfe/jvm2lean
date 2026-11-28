@@ -11,6 +11,86 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_conversions_TimeConverter
 
+namespace convertTime
+theorem code_0 : code[0]? = some (.dload 0) := rfl
+theorem code_1 : code[1]? = some (.dconst 0#64) := rfl
+theorem code_2 : code[2]? = some (.dcmpg) := rfl
+theorem code_3 : code[3]? = some (.if_ .ge 9) := rfl
+theorem code_4 : code[4]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
+theorem code_5 : code[5]? = some (.dup) := rfl
+theorem code_6 : code[6]? = some (.ldc_str "timeValue must be a non-negative number.") := rfl
+theorem code_7 : code[7]? = some (.init_exn true) := rfl
+theorem code_8 : code[8]? = some (.athrow) := rfl
+theorem code_9 : code[9]? = some (.aload 2) := rfl
+theorem code_10 : code[10]? = some (.unsupported "invokestatic com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit; (returns an object)") := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (timeValue : F64) (unitFrom unitTo : Ref)
+  | b4 (timeValue : F64) (unitFrom unitTo : Ref)
+  | b9 (timeValue : F64) (unitFrom unitTo : Ref)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 timeValue unitFrom unitTo => { pc := 0, locals := [(Value.double timeValue), Value.top, (Value.ref unitFrom), (Value.ref unitTo), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b4 timeValue unitFrom unitTo => { pc := 4, locals := [(Value.double timeValue), Value.top, (Value.ref unitFrom), (Value.ref unitTo), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b9 timeValue unitFrom unitTo => { pc := 9, locals := [(Value.double timeValue), Value.top, (Value.ref unitFrom), (Value.ref unitTo), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+
+def step_b0 (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : AStep St :=
+  bif BitVec.sle 0#32 (F64.cmpg timeValue 0#64) then
+    AStep.jump (St.b9 timeValue unitFrom unitTo) h
+  else
+    AStep.jump (St.b4 timeValue unitFrom unitTo) h
+
+def step_b4 (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "timeValue must be a non-negative number.") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "timeValue must be a non-negative number."))))
+
+def step_b9 (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "invokestatic com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit; (returns an object)")
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 timeValue unitFrom unitTo, h => step_b0 timeValue unitFrom unitTo h
+  | .b4 timeValue unitFrom unitTo, h => step_b4 timeValue unitFrom unitTo h
+  | .b9 timeValue unitFrom unitTo, h => step_b9 timeValue unitFrom unitTo h
+
+def len : St → Nat
+  | .b0 _ _ _ => 4
+  | .b4 _ _ _ => 5
+  | .b9 _ _ _ => 2
+
+theorem sim_b0 (P : Program) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 0, locals := [(Value.double timeValue), Value.top, (Value.ref unitFrom), (Value.ref unitTo), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 timeValue unitFrom unitTo h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
+
+theorem sim_b4 (P : Program) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 4, locals := [(Value.double timeValue), Value.top, (Value.ref unitFrom), (Value.ref unitTo), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b4 timeValue unitFrom unitTo h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4, code_5, code_6, code_7, code_8]
+
+theorem sim_b9 (P : Program) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 9, locals := [(Value.double timeValue), Value.top, (Value.ref unitFrom), (Value.ref unitTo), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b9 timeValue unitFrom unitTo h).run P n code conc := by
+  jvm_sim [conc, step_b9, code_9, code_10]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 timeValue unitFrom unitTo => exact sim_b0 P timeValue unitFrom unitTo h n
+  | b4 timeValue unitFrom unitTo => exact sim_b4 P timeValue unitFrom unitTo h n
+  | b9 timeValue unitFrom unitTo => exact sim_b9 P timeValue unitFrom unitTo h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.double timeValue), (Value.ref unitFrom), (Value.ref unitTo)] h o ↔ AReaches P step (St.b0 timeValue unitFrom unitTo) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end convertTime
+
 namespace resolveUnit
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 7) := rfl
@@ -85,7 +165,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (unit : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref unit)] h o ↔ AReaches P step (St.b0 unit) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end resolveUnit
 
 end Gen.com_thealgorithms_conversions_TimeConverter

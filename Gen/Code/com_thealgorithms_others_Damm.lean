@@ -22,16 +22,16 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/Damm.checkInput:(Ljava/lang/String;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 547
+abbrev id : Nat := 638
 end checkInput
 
 namespace dammCheck
 /-- Bytecode of `com/thealgorithms/others/Damm.dammCheck:(Ljava/lang/String;)Z`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 547 1 .void,
+  .invokestatic 638 1 .void,
   .aload 0,
-  .invokestatic 550 1 .ref,
+  .invokestatic 641 1 .ref,
   .astore 1,
   .iconst 0#32,
   .istore 2,
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/Damm.dammCheck:(Ljava/lang/String;)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 548
+abbrev id : Nat := 639
 end dammCheck
 
 namespace lambda_S_toIntArray_S_0
@@ -73,11 +73,11 @@ namespace lambda_S_toIntArray_S_0
 def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
-  .invokestatic 747 2 .int,
+  .invokestatic 892 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/Damm.lambda$toIntArray$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 549
+abbrev id : Nat := 640
 end lambda_S_toIntArray_S_0
 
 namespace toIntArray
@@ -91,7 +91,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/Damm.toIntArray:(Ljava/lang/String;)[I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 550
+abbrev id : Nat := 641
 end toIntArray
 
 end Gen.com_thealgorithms_others_Damm

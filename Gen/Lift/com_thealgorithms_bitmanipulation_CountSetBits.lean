@@ -175,7 +175,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countSetBits
 
 namespace countSetBitsNaive
@@ -195,7 +195,7 @@ theorem code_12 : code[12]? = some (.iload 0) := rfl
 theorem code_13 : code[13]? = some (.if_icmp .gt 21) := rfl
 theorem code_14 : code[14]? = some (.iload 1) := rfl
 theorem code_15 : code[15]? = some (.iload 2) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 767 1 .int) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 927 1 .int) := rfl
 theorem code_17 : code[17]? = some (.iadd) := rfl
 theorem code_18 : code[18]? = some (.istore 1) := rfl
 theorem code_19 : code[19]? = some (.iinc 2 1#32) := rfl
@@ -242,7 +242,7 @@ def step_b11 (n_ count i : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b14 n_ count i) h
 
 def step_b14 (n_ count i : I32) (h : Heap) : AStep St :=
-  AStep.call 767 [(Value.int i)] h RetTy.int (fun r1' => (St.b17 n_ count i count r1'))
+  AStep.call 927 [(Value.int i)] h RetTy.int (fun r1' => (St.b17 n_ count i count r1'))
 
 def step_b17 (n_ count i s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b11 n_ (s0 + s1) (i + 1#32)) h
@@ -322,7 +322,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countSetBitsNaive
 
 namespace largestPowerOf2InNumber
@@ -417,7 +417,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end largestPowerOf2InNumber
 
 end Gen.com_thealgorithms_bitmanipulation_CountSetBits

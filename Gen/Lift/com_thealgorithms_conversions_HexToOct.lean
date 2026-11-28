@@ -123,7 +123,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (decimal : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int decimal)] h o ↔ AReaches P step (St.b0 decimal) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end decimalToOctal
 
 namespace hexToDecimal
@@ -167,15 +167,15 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (hex : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref hex)] h o ↔ AReaches P step (St.b0 hex) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hexToDecimal
 
 namespace hexToOctal
 theorem code_0 : code[0]? = some (.aload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 150 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 152 1 .int) := rfl
 theorem code_2 : code[2]? = some (.istore 1) := rfl
 theorem code_3 : code[3]? = some (.iload 1) := rfl
-theorem code_4 : code[4]? = some (.invokestatic 149 1 .int) := rfl
+theorem code_4 : code[4]? = some (.invokestatic 151 1 .int) := rfl
 theorem code_5 : code[5]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -191,10 +191,10 @@ def conc : St → Frame
   | .b5 hex decimalValue s0 => { pc := 5, locals := [(Value.ref hex), (Value.int decimalValue)], stack := [(Value.int s0)] }
 
 def step_b0 (hex : Ref) (h : Heap) : AStep St :=
-  AStep.call 150 [(Value.ref hex)] h RetTy.int (fun r1' => (St.b2 hex r1'))
+  AStep.call 152 [(Value.ref hex)] h RetTy.int (fun r1' => (St.b2 hex r1'))
 
 def step_b2 (hex : Ref) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 149 [(Value.int s0)] h RetTy.int (fun r1' => (St.b5 hex s0 r1'))
+  AStep.call 151 [(Value.int s0)] h RetTy.int (fun r1' => (St.b5 hex s0 r1'))
 
 def step_b5 (hex : Ref) (decimalValue s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -239,7 +239,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (hex : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref hex)] h o ↔ AReaches P step (St.b0 hex) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hexToOctal
 
 end Gen.com_thealgorithms_conversions_HexToOct

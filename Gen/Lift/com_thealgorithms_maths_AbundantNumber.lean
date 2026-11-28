@@ -13,9 +13,9 @@ namespace Gen.com_thealgorithms_maths_AbundantNumber
 
 namespace isAbundant
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 334 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 359 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 333 1 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 358 1 .int) := rfl
 theorem code_4 : code[4]? = some (.iconst 2#32) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.imul) := rfl
@@ -44,10 +44,10 @@ def conc : St → Frame
   | .b11 number s0 => { pc := 11, locals := [(Value.int number)], stack := [(Value.int s0)] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 334 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
+  AStep.call 359 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
 
 def step_b2 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 333 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number r1'))
+  AStep.call 358 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number r1'))
 
 def step_b4 (number s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle s0 (2#32 * number) then
@@ -128,14 +128,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isAbundant
 
 namespace isAbundantNumber
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 334 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 359 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 335 1 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 360 1 .int) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.if_icmp .le 8) := rfl
 theorem code_6 : code[6]? = some (.iconst 1#32) := rfl
@@ -162,10 +162,10 @@ def conc : St → Frame
   | .b9 number s0 => { pc := 9, locals := [(Value.int number)], stack := [(Value.int s0)] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 334 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
+  AStep.call 359 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
 
 def step_b2 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 335 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number r1'))
+  AStep.call 360 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number r1'))
 
 def step_b4 (number s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle s0 number then
@@ -246,7 +246,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isAbundantNumber
 
 namespace sumOfDivisors
@@ -386,7 +386,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sumOfDivisors
 
 namespace validatePositiveNumber
@@ -463,7 +463,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validatePositiveNumber
 
 end Gen.com_thealgorithms_maths_AbundantNumber

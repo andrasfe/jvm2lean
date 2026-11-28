@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/StringMatchFiniteAutomata.getNextState:(Ljava/lang/String;III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 740
+abbrev id : Nat := 885
 end getNextState
 
 end Gen.com_thealgorithms_strings_StringMatchFiniteAutomata

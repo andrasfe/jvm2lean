@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Rotation.reverse:([CII)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 738
+abbrev id : Nat := 883
 end reverse
 
 namespace rotation
@@ -40,25 +40,25 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 738 3 .void,
+  .invokestatic 883 3 .void,
   .aload 0,
   .iload 1,
   .aload 0,
   .arraylength,
   .iconst 1#32,
   .isub,
-  .invokestatic 738 3 .void,
+  .invokestatic 883 3 .void,
   .aload 0,
   .iconst 0#32,
   .aload 0,
   .arraylength,
   .iconst 1#32,
   .isub,
-  .invokestatic 738 3 .void,
+  .invokestatic 883 3 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Rotation.rotation:([CI)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 739
+abbrev id : Nat := 884
 end rotation
 
 end Gen.com_thealgorithms_strings_Rotation

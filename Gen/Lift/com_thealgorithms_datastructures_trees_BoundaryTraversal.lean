@@ -16,7 +16,7 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 3) := rfl
 theorem code_2 : code[2]? = some (.return_) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
-theorem code_4 : code[4]? = some (.invokestatic 190 1 .int) := rfl
+theorem code_4 : code[4]? = some (.invokestatic 205 1 .int) := rfl
 theorem code_5 : code[5]? = some (.if_ .eq 13) := rfl
 theorem code_6 : code[6]? = some (.aload 1) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
@@ -52,7 +52,7 @@ def step_b2 (node result : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
 
 def step_b3 (node result : Ref) (h : Heap) : AStep St :=
-  AStep.call 190 [(Value.ref node)] h RetTy.int (fun r1' => (St.b5 node result r1'))
+  AStep.call 205 [(Value.ref node)] h RetTy.int (fun r1' => (St.b5 node result r1'))
 
 def step_b5 (node result : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -130,7 +130,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node result : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node), (Value.ref result)] h o ↔ AReaches P step (St.b0 node result) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end addLeaves
 
 namespace isLeaf
@@ -172,7 +172,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node)] h o ↔ AReaches P step (St.b0 node) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLeaf
 
 end Gen.com_thealgorithms_datastructures_trees_BoundaryTraversal

@@ -12,11 +12,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iconst 1#32,
   .isub,
-  .invokestatic 385 3 .int,
+  .invokestatic 440 3 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMaxRecursion.max:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 384
+abbrev id : Nat := 439
 end max_AI_I
 
 namespace max_AIII_I
@@ -46,22 +46,22 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 3,
-  .invokestatic 385 3 .int,
+  .invokestatic 440 3 .int,
   .istore 4,
   .aload 0,
   .iload 3,
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 385 3 .int,
+  .invokestatic 440 3 .int,
   .istore 5,
   .iload 4,
   .iload 5,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMaxRecursion.max:([III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 385
+abbrev id : Nat := 440
 end max_AIII_I
 
 end Gen.com_thealgorithms_maths_FindMaxRecursion

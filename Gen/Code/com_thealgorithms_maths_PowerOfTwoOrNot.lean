@@ -20,7 +20,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PowerOfTwoOrNot.checkIfPowerOfTwoOrNot:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 454
+abbrev id : Nat := 517
 end checkIfPowerOfTwoOrNot
 
 end Gen.com_thealgorithms_maths_PowerOfTwoOrNot

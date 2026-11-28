@@ -91,7 +91,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkInput
 
 namespace checkOutput
@@ -169,12 +169,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (secNum initialVal : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int secNum), (Value.int initialVal)] h o ↔ AReaches P step (St.b0 secNum initialVal) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkOutput
 
 namespace secondBest
 theorem code_0 : code[0]? = some (.aload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 469 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 534 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iload 1) := rfl
 theorem code_3 : code[3]? = some (.istore 3) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
@@ -198,7 +198,7 @@ theorem code_21 : code[21]? = some (.iload 8) := rfl
 theorem code_22 : code[22]? = some (.unsupported "invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; (returns an object)") := rfl
 theorem code_46 : code[46]? = some (.iload 4) := rfl
 theorem code_47 : code[47]? = some (.iload 1) := rfl
-theorem code_48 : code[48]? = some (.invokestatic 470 2 .void) := rfl
+theorem code_48 : code[48]? = some (.invokestatic 535 2 .void) := rfl
 theorem code_49 : code[49]? = some (.iload 4) := rfl
 theorem code_50 : code[50]? = some (.ireturn .int) := rfl
 
@@ -221,7 +221,7 @@ def conc : St → Frame
   | .b49 arr initialVal isBetter best secBest l5 l6 l7 => { pc := 49, locals := [(Value.ref arr), (Value.int initialVal), (Value.ref isBetter), (Value.int best), (Value.int secBest), (Value.ref l5), (Value.int l6), (Value.int l7), Value.top], stack := [] }
 
 def step_b0 (arr : Ref) (initialVal : I32) (isBetter : Ref) (h : Heap) : AStep St :=
-  AStep.call 469 [(Value.ref arr)] h RetTy.void (fun _ => (St.b2 arr initialVal isBetter))
+  AStep.call 534 [(Value.ref arr)] h RetTy.void (fun _ => (St.b2 arr initialVal isBetter))
 
 def step_b2 (arr : Ref) (initialVal : I32) (isBetter : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h arr
@@ -247,7 +247,7 @@ def step_b16 (arr : Ref) (initialVal : I32) (isBetter : Ref) (best secBest : I32
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b46 (arr : Ref) (initialVal : I32) (isBetter : Ref) (best secBest : I32) (l5 : Ref) (l6 l7 : I32) (h : Heap) : AStep St :=
-  AStep.call 470 [(Value.int secBest), (Value.int initialVal)] h RetTy.void (fun _ => (St.b49 arr initialVal isBetter best secBest l5 l6 l7))
+  AStep.call 535 [(Value.int secBest), (Value.int initialVal)] h RetTy.void (fun _ => (St.b49 arr initialVal isBetter best secBest l5 l6 l7))
 
 def step_b49 (arr : Ref) (initialVal : I32) (isBetter : Ref) (best secBest : I32) (l5 : Ref) (l6 l7 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int secBest)) h)
@@ -316,7 +316,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (initialVal : I32) (isBetter : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int initialVal), (Value.ref isBetter)] h o ↔ AReaches P step (St.b0 arr initialVal isBetter) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end secondBest
 
 end Gen.com_thealgorithms_maths_SecondMinMax

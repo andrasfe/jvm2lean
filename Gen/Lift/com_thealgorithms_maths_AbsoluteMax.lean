@@ -35,16 +35,16 @@ theorem code_19 : code[19]? = some (.if_icmp .ge 45) := rfl
 theorem code_20 : code[20]? = some (.aload 0) := rfl
 theorem code_21 : code[21]? = some (.iload 2) := rfl
 theorem code_22 : code[22]? = some (.iaload) := rfl
-theorem code_23 : code[23]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_23 : code[23]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_24 : code[24]? = some (.iload 1) := rfl
-theorem code_25 : code[25]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_25 : code[25]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_26 : code[26]? = some (.if_icmp .gt 39) := rfl
 theorem code_27 : code[27]? = some (.aload 0) := rfl
 theorem code_28 : code[28]? = some (.iload 2) := rfl
 theorem code_29 : code[29]? = some (.iaload) := rfl
-theorem code_30 : code[30]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_30 : code[30]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_31 : code[31]? = some (.iload 1) := rfl
-theorem code_32 : code[32]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_32 : code[32]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_33 : code[33]? = some (.if_icmp .ne 43) := rfl
 theorem code_34 : code[34]? = some (.aload 0) := rfl
 theorem code_35 : code[35]? = some (.iload 2) := rfl
@@ -141,12 +141,12 @@ def step_b20 (numbers : Ref) (absMax i : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds i (Array.size d1') then
-        AStep.call 781 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32))] h RetTy.int (fun r2' => (St.b24 numbers absMax i r2'))
+        AStep.call 943 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32))] h RetTy.int (fun r2' => (St.b24 numbers absMax i r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b24 (numbers : Ref) (absMax i s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int absMax)] h RetTy.int (fun r1' => (St.b26 numbers absMax i s0 r1'))
+  AStep.call 943 [(Value.int absMax)] h RetTy.int (fun r1' => (St.b26 numbers absMax i s0 r1'))
 
 def step_b26 (numbers : Ref) (absMax i s0 s1 : I32) (h : Heap) : AStep St :=
   bif BitVec.slt s1 s0 then
@@ -160,12 +160,12 @@ def step_b27 (numbers : Ref) (absMax i : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds i (Array.size d1') then
-        AStep.call 781 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32))] h RetTy.int (fun r2' => (St.b31 numbers absMax i r2'))
+        AStep.call 943 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32))] h RetTy.int (fun r2' => (St.b31 numbers absMax i r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b31 (numbers : Ref) (absMax i s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int absMax)] h RetTy.int (fun r1' => (St.b33 numbers absMax i s0 r1'))
+  AStep.call 943 [(Value.int absMax)] h RetTy.int (fun r1' => (St.b33 numbers absMax i s0 r1'))
 
 def step_b33 (numbers : Ref) (absMax i s0 s1 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = s1) then
@@ -338,7 +338,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (numbers : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref numbers)] h o ↔ AReaches P step (St.b0 numbers) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getMaxValue
 
 end Gen.com_thealgorithms_maths_AbsoluteMax

@@ -126,7 +126,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/KasaiAlgorithm.kasai:(Ljava/lang/String;[I)[I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 722
+abbrev id : Nat := 867
 end kasai
 
 end Gen.com_thealgorithms_strings_KasaiAlgorithm

@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .iadd,
-  .invokestatic 667 2 .int,
+  .invokestatic 791 2 .int,
   .istore 2,
   .aload 0,
   .iload 1,
@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .unsupported "aaload",
-  .invokestatic 673 2 .int,
+  .invokestatic 797 2 .int,
   .if_ .eq 24,
   .iload 1,
   .goto 25,
@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SelectionSortRecursive.findMinIndex:([Ljava/lang/Comparable;I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 667
+abbrev id : Nat := 791
 end findMinIndex
 
 namespace recursiveSelectionSort
@@ -51,17 +51,17 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .aload 0,
   .iload 1,
-  .invokestatic 667 2 .int,
-  .invokestatic 674 3 .void,
+  .invokestatic 791 2 .int,
+  .invokestatic 798 3 .void,
   .aload 0,
   .iload 1,
   .iconst 1#32,
   .iadd,
-  .invokestatic 668 2 .void,
+  .invokestatic 792 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SelectionSortRecursive.recursiveSelectionSort:([Ljava/lang/Comparable;I)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 668
+abbrev id : Nat := 792
 end recursiveSelectionSort
 
 end Gen.com_thealgorithms_sorts_SelectionSortRecursive

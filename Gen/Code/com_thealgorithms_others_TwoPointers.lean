@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/TwoPointers.isPairedSum:([II)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 573
+abbrev id : Nat := 668
 end isPairedSum
 
 end Gen.com_thealgorithms_others_TwoPointers

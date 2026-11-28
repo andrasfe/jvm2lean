@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/Task1.count:(Lcom/thealgorithms/sorts/Node;)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 675
+abbrev id : Nat := 799
 end count
 
 end Gen.com_thealgorithms_sorts_Task1

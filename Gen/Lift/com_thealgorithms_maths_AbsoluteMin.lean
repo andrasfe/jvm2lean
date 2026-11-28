@@ -39,15 +39,15 @@ theorem code_23 : code[23]? = some (.iaload) := rfl
 theorem code_24 : code[24]? = some (.i2l) := rfl
 theorem code_25 : code[25]? = some (.lstore 4) := rfl
 theorem code_26 : code[26]? = some (.lload 4) := rfl
-theorem code_27 : code[27]? = some (.invokestatic 782 1 .long) := rfl
+theorem code_27 : code[27]? = some (.invokestatic 944 1 .long) := rfl
 theorem code_28 : code[28]? = some (.lload 1) := rfl
-theorem code_29 : code[29]? = some (.invokestatic 782 1 .long) := rfl
+theorem code_29 : code[29]? = some (.invokestatic 944 1 .long) := rfl
 theorem code_30 : code[30]? = some (.lcmp) := rfl
 theorem code_31 : code[31]? = some (.if_ .lt 42) := rfl
 theorem code_32 : code[32]? = some (.lload 4) := rfl
-theorem code_33 : code[33]? = some (.invokestatic 782 1 .long) := rfl
+theorem code_33 : code[33]? = some (.invokestatic 944 1 .long) := rfl
 theorem code_34 : code[34]? = some (.lload 1) := rfl
-theorem code_35 : code[35]? = some (.invokestatic 782 1 .long) := rfl
+theorem code_35 : code[35]? = some (.invokestatic 944 1 .long) := rfl
 theorem code_36 : code[36]? = some (.lcmp) := rfl
 theorem code_37 : code[37]? = some (.if_ .ne 44) := rfl
 theorem code_38 : code[38]? = some (.lload 4) := rfl
@@ -143,12 +143,12 @@ def step_b21 (numbers : Ref) (absMin : I64) (i : I32) (l4 : Value) (h : Heap) : 
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds i (Array.size d1') then
-        AStep.call 782 [(Value.long (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32)))] h RetTy.long (fun r2' => (St.b28 numbers absMin i (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32)) r2'))
+        AStep.call 944 [(Value.long (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32)))] h RetTy.long (fun r2' => (St.b28 numbers absMin i (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32)) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b28 (numbers : Ref) (absMin : I64) (i : I32) (current s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 782 [(Value.long absMin)] h RetTy.long (fun r1' => (St.b30 numbers absMin i current s0 r1'))
+  AStep.call 944 [(Value.long absMin)] h RetTy.long (fun r1' => (St.b30 numbers absMin i current s0 r1'))
 
 def step_b30 (numbers : Ref) (absMin : I64) (i : I32) (current s0 s1 : I64) (h : Heap) : AStep St :=
   bif BitVec.slt (lcmpVal s0 s1) 0#32 then
@@ -157,10 +157,10 @@ def step_b30 (numbers : Ref) (absMin : I64) (i : I32) (current s0 s1 : I64) (h :
     AStep.jump (St.b32 numbers absMin i current) h
 
 def step_b32 (numbers : Ref) (absMin : I64) (i : I32) (current : I64) (h : Heap) : AStep St :=
-  AStep.call 782 [(Value.long current)] h RetTy.long (fun r1' => (St.b34 numbers absMin i current r1'))
+  AStep.call 944 [(Value.long current)] h RetTy.long (fun r1' => (St.b34 numbers absMin i current r1'))
 
 def step_b34 (numbers : Ref) (absMin : I64) (i : I32) (current s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 782 [(Value.long absMin)] h RetTy.long (fun r1' => (St.b36 numbers absMin i current s0 r1'))
+  AStep.call 944 [(Value.long absMin)] h RetTy.long (fun r1' => (St.b36 numbers absMin i current s0 r1'))
 
 def step_b36 (numbers : Ref) (absMin : I64) (i : I32) (current s0 s1 : I64) (h : Heap) : AStep St :=
   bif !decide ((lcmpVal s0 s1) = 0#32) then
@@ -319,7 +319,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (numbers : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref numbers)] h o ↔ AReaches P step (St.b0 numbers) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getMinValue
 
 end Gen.com_thealgorithms_maths_AbsoluteMin

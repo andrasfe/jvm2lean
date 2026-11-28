@@ -18,7 +18,7 @@ theorem code_2 : code[2]? = some (.if_icmp .ge 36) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iload 2) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 633 3 .ref) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 757 3 .ref) := rfl
 theorem code_7 : code[7]? = some (.astore 3) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.iload 1) := rfl
@@ -27,7 +27,7 @@ theorem code_11 : code[11]? = some (.iconst 0#32) := rfl
 theorem code_12 : code[12]? = some (.iaload) := rfl
 theorem code_13 : code[13]? = some (.iconst 1#32) := rfl
 theorem code_14 : code[14]? = some (.isub) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 632 3 .void) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 756 3 .void) := rfl
 theorem code_16 : code[16]? = some (.aload 0) := rfl
 theorem code_17 : code[17]? = some (.aload 3) := rfl
 theorem code_18 : code[18]? = some (.iconst 0#32) := rfl
@@ -39,7 +39,7 @@ theorem code_23 : code[23]? = some (.iconst 1#32) := rfl
 theorem code_24 : code[24]? = some (.iaload) := rfl
 theorem code_25 : code[25]? = some (.iconst 1#32) := rfl
 theorem code_26 : code[26]? = some (.isub) := rfl
-theorem code_27 : code[27]? = some (.invokestatic 632 3 .void) := rfl
+theorem code_27 : code[27]? = some (.invokestatic 756 3 .void) := rfl
 theorem code_28 : code[28]? = some (.aload 0) := rfl
 theorem code_29 : code[29]? = some (.aload 3) := rfl
 theorem code_30 : code[30]? = some (.iconst 1#32) := rfl
@@ -47,7 +47,7 @@ theorem code_31 : code[31]? = some (.iaload) := rfl
 theorem code_32 : code[32]? = some (.iconst 1#32) := rfl
 theorem code_33 : code[33]? = some (.iadd) := rfl
 theorem code_34 : code[34]? = some (.iload 2) := rfl
-theorem code_35 : code[35]? = some (.invokestatic 632 3 .void) := rfl
+theorem code_35 : code[35]? = some (.invokestatic 756 3 .void) := rfl
 theorem code_36 : code[36]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -75,7 +75,7 @@ def step_b0 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 array left right) h
 
 def step_b3 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
-  AStep.call 633 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.ref (fun r1' => (St.b7 array left right r1'))
+  AStep.call 757 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.ref (fun r1' => (St.b7 array left right r1'))
 
 def step_b7 (array : Ref) (left right : I32) (s0 : Ref) (h : Heap) : AStep St :=
   Heap.withIArr h s0 isIntKind
@@ -83,7 +83,7 @@ def step_b7 (array : Ref) (left right : I32) (s0 : Ref) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds 0#32 (Array.size d1') then
-        AStep.call 632 [(Value.ref array), (Value.int left), (Value.int ((Array.getD d1' (BitVec.toNat 0#32) 0#32) - 1#32))] h RetTy.void (fun _ => (St.b16 array left right s0))
+        AStep.call 756 [(Value.ref array), (Value.int left), (Value.int ((Array.getD d1' (BitVec.toNat 0#32) 0#32) - 1#32))] h RetTy.void (fun _ => (St.b16 array left right s0))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -98,7 +98,7 @@ def step_b16 (array : Ref) (left right : I32) (pivots : Ref) (h : Heap) : AStep 
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds 1#32 (Array.size d2') then
-              AStep.call 632 [(Value.ref array), (Value.int ((Array.getD d1' (BitVec.toNat 0#32) 0#32) + 1#32)), (Value.int ((Array.getD d2' (BitVec.toNat 1#32) 0#32) - 1#32))] h RetTy.void (fun _ => (St.b28 array left right pivots))
+              AStep.call 756 [(Value.ref array), (Value.int ((Array.getD d1' (BitVec.toNat 0#32) 0#32) + 1#32)), (Value.int ((Array.getD d2' (BitVec.toNat 1#32) 0#32) - 1#32))] h RetTy.void (fun _ => (St.b28 array left right pivots))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
@@ -110,7 +110,7 @@ def step_b28 (array : Ref) (left right : I32) (pivots : Ref) (h : Heap) : AStep 
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds 1#32 (Array.size d1') then
-        AStep.call 632 [(Value.ref array), (Value.int ((Array.getD d1' (BitVec.toNat 1#32) 0#32) + 1#32)), (Value.int right)] h RetTy.void (fun _ => (St.b36 array left right (Value.ref pivots)))
+        AStep.call 756 [(Value.ref array), (Value.int ((Array.getD d1' (BitVec.toNat 1#32) 0#32) + 1#32)), (Value.int right)] h RetTy.void (fun _ => (St.b36 array left right (Value.ref pivots)))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -181,7 +181,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end dualPivotQuicksort
 
 namespace partition
@@ -224,7 +224,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end partition
 
 end Gen.com_thealgorithms_sorts_DualPivotQuickSort

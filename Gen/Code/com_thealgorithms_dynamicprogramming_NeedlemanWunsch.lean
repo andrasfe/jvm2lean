@@ -108,7 +108,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 4,
   .iadd,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .aload 7,
   .iload 8,
   .unsupported "aaload",
@@ -118,7 +118,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 4,
   .iadd,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .iinc 9 1#32,
   .goto 60,
@@ -132,7 +132,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/NeedlemanWunsch.align:(Ljava/lang/String;Ljava/lang/String;III)I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 266
+abbrev id : Nat := 281
 end align
 
 end Gen.com_thealgorithms_dynamicprogramming_NeedlemanWunsch

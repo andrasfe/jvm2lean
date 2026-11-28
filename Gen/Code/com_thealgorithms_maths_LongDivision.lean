@@ -63,7 +63,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .astore 11,
   .aload 11,
-  .invokestatic 779 1 .long,
+  .invokestatic 940 1 .long,
   .lstore 12,
   .lload 12,
   .lload 4,
@@ -163,7 +163,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LongDivision.divide:(II)I", maxLocals := 15, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 415
+abbrev id : Nat := 474
 end divide
 
 end Gen.com_thealgorithms_maths_LongDivision

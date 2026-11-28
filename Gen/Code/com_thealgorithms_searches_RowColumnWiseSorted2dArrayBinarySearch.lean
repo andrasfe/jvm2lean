@@ -88,7 +88,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/searches/RowColumnWiseSorted2dArrayBinarySearch.search:([[Ljava/lang/Comparable;Ljava/lang/Comparable;)[I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 603
+abbrev id : Nat := 727
 end search
 
 end Gen.com_thealgorithms_searches_RowColumnWiseSorted2dArrayBinarySearch

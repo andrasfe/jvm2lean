@@ -111,14 +111,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long a), (Value.long b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countBitsFlip
 
 namespace countBitsFlipAlternative
 theorem code_0 : code[0]? = some (.lload 0) := rfl
 theorem code_1 : code[1]? = some (.lload 2) := rfl
 theorem code_2 : code[2]? = some (.lxor) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 776 1 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 937 1 .int) := rfl
 theorem code_4 : code[4]? = some (.i2l) := rfl
 theorem code_5 : code[5]? = some (.lreturn) := rfl
 
@@ -133,7 +133,7 @@ def conc : St → Frame
   | .b4 a b s0 => { pc := 4, locals := [(Value.long a), Value.top, (Value.long b), Value.top], stack := [(Value.int s0)] }
 
 def step_b0 (a b : I64) (h : Heap) : AStep St :=
-  AStep.call 776 [(Value.long (a ^^^ b))] h RetTy.int (fun r1' => (St.b4 a b r1'))
+  AStep.call 937 [(Value.long (a ^^^ b))] h RetTy.int (fun r1' => (St.b4 a b r1'))
 
 def step_b4 (a b : I64) (s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long (BitVec.signExtend 64 s0))) h)
@@ -170,7 +170,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long a), (Value.long b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countBitsFlipAlternative
 
 end Gen.com_thealgorithms_bitmanipulation_CountBitsFlip

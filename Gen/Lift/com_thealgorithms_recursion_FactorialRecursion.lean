@@ -31,7 +31,7 @@ theorem code_15 : code[15]? = some (.i2l) := rfl
 theorem code_16 : code[16]? = some (.iload 0) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
 theorem code_18 : code[18]? = some (.isub) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 590 1 .long) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 712 1 .long) := rfl
 theorem code_20 : code[20]? = some (.lmul) := rfl
 theorem code_21 : code[21]? = some (.lreturn) := rfl
 
@@ -82,7 +82,7 @@ def step_b12 (n_ : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b21 n_ 1#64) h
 
 def step_b14 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 590 [(Value.int (n_ - 1#32))] h RetTy.long (fun r1' => (St.b20 n_ (BitVec.signExtend 64 n_) r1'))
+  AStep.call 712 [(Value.int (n_ - 1#32))] h RetTy.long (fun r1' => (St.b20 n_ (BitVec.signExtend 64 n_) r1'))
 
 def step_b20 (n_ : I32) (s0 s1 : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b21 n_ (s0 * s1)) h
@@ -170,7 +170,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end factorial
 
 end Gen.com_thealgorithms_recursion_FactorialRecursion

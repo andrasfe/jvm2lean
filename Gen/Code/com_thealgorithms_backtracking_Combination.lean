@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .unsupported "checkcast",
   .astore 2,
   .aload 2,
-  .invokestatic 802 1 .void,
+  .invokestatic 977 1 .void,
   .unsupported "new java/util/LinkedList",
   .dup,
   .unsupported "invokespecial java/util/LinkedList.<init>:()V",

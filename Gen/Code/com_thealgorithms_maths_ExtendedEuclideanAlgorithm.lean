@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .lload 0,
   .lload 2,
   .lrem,
-  .invokestatic 365 2 .ref,
+  .invokestatic 418 2 .ref,
   .astore 4,
   .aload 4,
   .iconst 0#32,
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ExtendedEuclideanAlgorithm.extendedGCD:(JJ)[J", maxLocals := 15, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 365
+abbrev id : Nat := 418
 end extendedGCD
 
 end Gen.com_thealgorithms_maths_ExtendedEuclideanAlgorithm

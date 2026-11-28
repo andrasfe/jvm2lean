@@ -10,31 +10,6 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_randomized_RandomizedQuickSort
 
-namespace partition
-/-- The methods this one calls are where its bytecode expects them. -/
-def Deps (P : Program) : Prop :=
-  P id = some method ∧ True
-
-@[jvm_fn] def fn_b0 (arr : Ref) (low high : I32) (h : Heap) : Outcome :=
-  (Outcome.unsupported "invokestatic java/lang/Math.random:()D (floating point)")
-
-theorem fn_b0_ok (P : Program) (hd : Deps P) (arr : Ref) (low high : I32) (h : Heap) :
-    AReaches P step (St.b0 arr low high) h (fn_b0 arr low high h) := by
-  apply AReaches.of_step
-  show AStep.Reaches P step (step_b0 arr low high h) (fn_b0 arr low high h)
-  unfold step_b0 fn_b0
-  exact .halt
-
-/-- The method as a total function of its arguments and the heap. -/
-@[jvm_fn] def fn (arr : Ref) (low high : I32) (h : Heap) : Outcome :=
-  fn_b0 arr low high h
-
-/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
-theorem fn_ok (P : Program) (hd : Deps P) (arr : Ref) (low high : I32) (h : Heap) :
-    Calls P id [(Value.ref arr), (Value.int low), (Value.int high)] h (fn arr low high h) :=
-  (correct P hd.1 arr low high h _).mpr (fn_b0_ok P hd arr low high h)
-end partition
-
 namespace swap
 /-- The methods this one calls are where its bytecode expects them. -/
 def Deps (P : Program) : Prop :=

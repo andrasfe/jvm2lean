@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.countingSort:([CII)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 816
+abbrev id : Nat := 991
 end countingSort
 
 namespace getDepth
@@ -106,7 +106,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.getDepth:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 817
+abbrev id : Nat := 992
 end getDepth
 
 namespace heapSort
@@ -129,7 +129,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 1,
   .iload 2,
-  .invokestatic 823 5 .void,
+  .invokestatic 998 5 .void,
   .goto 6,
   .iinc 2 (-1#32),
   .iload 2,
@@ -146,7 +146,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .iload 1,
   .iload 2,
-  .invokestatic 823 5 .void,
+  .invokestatic 998 5 .void,
   .aload 0,
   .iload 2,
   .iload 3,
@@ -155,7 +155,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.heapSort:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 818
+abbrev id : Nat := 993
 end heapSort
 
 namespace insertionSort
@@ -208,7 +208,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.insertionSort:([CII)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 819
+abbrev id : Nat := 994
 end insertionSort
 
 namespace mergeParts
@@ -371,7 +371,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.mergeParts:(Ljava/util/DualPivotQuicksort$Merger;[II[III[III)V", maxLocals := 14, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 820
+abbrev id : Nat := 995
 end mergeParts
 
 namespace mergeRuns
@@ -461,7 +461,7 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .iload 6,
   .iload 8,
-  .invokestatic 821 8 .ref,
+  .invokestatic 996 8 .ref,
   .astore 10,
   .aload 12,
   .unsupported "invokevirtual java/util/DualPivotQuicksort$RunMerger.getDestination:()Ljava/lang/Object;",
@@ -477,7 +477,7 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .iload 6,
   .iload 8,
-  .invokestatic 821 8 .ref,
+  .invokestatic 996 8 .ref,
   .astore 10,
   .aload 0,
   .aload 1,
@@ -487,7 +487,7 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .iload 8,
   .iload 7,
-  .invokestatic 821 8 .ref,
+  .invokestatic 996 8 .ref,
   .astore 11,
   .aload 10,
   .aload 0,
@@ -587,12 +587,12 @@ def code : Array JVM.Instr := #[
   .aload 11,
   .iload 16,
   .iload 17,
-  .invokestatic 820 9 .void,
+  .invokestatic 995 9 .void,
   .aload 12,
   .areturn]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.mergeRuns:([I[IIIZ[III)[I", maxLocals := 18, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 821
+abbrev id : Nat := 996
 end mergeRuns
 
 namespace partition
@@ -608,7 +608,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.partition:(Ljava/lang/Class;Ljava/lang/Object;JIIIILjava/util/DualPivotQuicksort$PartitionOperation;)[I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 822
+abbrev id : Nat := 997
 end partition
 
 namespace pushDown
@@ -661,7 +661,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.pushDown:([IIIII)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 823
+abbrev id : Nat := 998
 end pushDown
 
 namespace sort_Ljava_lang_ClassLjava_lang_ObjectJIILjava_util_DualPivotQuicksort_S_SortOperation_V
@@ -675,7 +675,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.sort:(Ljava/lang/Class;Ljava/lang/Object;JIILjava/util/DualPivotQuicksort$SortOperation;)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 824
+abbrev id : Nat := 999
 end sort_Ljava_lang_ClassLjava_lang_ObjectJIILjava_util_DualPivotQuicksort_S_SortOperation_V
 
 namespace sort_Ljava_util_DualPivotQuicksort_S_SorterAIIII_V
@@ -704,7 +704,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iload 4,
   .unsupported "invokedynamic metafactory",
-  .invokestatic 824 6 .void,
+  .invokestatic 999 6 .void,
   .return_,
   .iload 6,
   .iconst 44#32,
@@ -715,7 +715,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iload 4,
   .unsupported "invokedynamic metafactory",
-  .invokestatic 824 6 .void,
+  .invokestatic 999 6 .void,
   .return_,
   .iload 2,
   .if_ .eq 45,
@@ -730,7 +730,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 3,
   .iload 6,
-  .invokestatic 829 4 .int,
+  .invokestatic 1004 4 .int,
   .if_ .eq 52,
   .return_,
   .iinc 2 6#32,
@@ -740,7 +740,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 3,
   .iload 4,
-  .invokestatic 818 3 .void,
+  .invokestatic 993 3 .void,
   .return_,
   .iload 6,
   .iconst 3#32,
@@ -996,7 +996,7 @@ def code : Array JVM.Instr := #[
   .iload 8,
   .iload 9,
   .unsupported "invokedynamic metafactory",
-  .invokestatic 822 8 .ref,
+  .invokestatic 997 8 .ref,
   .astore 16,
   .aload 16,
   .iconst 0#32,
@@ -1039,7 +1039,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 15,
-  .invokestatic 825 5 .void,
+  .invokestatic 1000 5 .void,
   .aload 0,
   .aload 1,
   .iload 2,
@@ -1049,7 +1049,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 4,
-  .invokestatic 825 5 .void,
+  .invokestatic 1000 5 .void,
   .goto 409,
   .unsupported "getstatic java/lang/Integer.TYPE",
   .aload 1,
@@ -1059,7 +1059,7 @@ def code : Array JVM.Instr := #[
   .iload 10,
   .iload 10,
   .unsupported "invokedynamic metafactory",
-  .invokestatic 822 8 .ref,
+  .invokestatic 997 8 .ref,
   .astore 16,
   .aload 16,
   .iconst 0#32,
@@ -1089,13 +1089,13 @@ def code : Array JVM.Instr := #[
   .ior,
   .iload 15,
   .iload 4,
-  .invokestatic 825 5 .void,
+  .invokestatic 1000 5 .void,
   .iload 14,
   .istore 4,
   .goto 0]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.sort:(Ljava/util/DualPivotQuicksort$Sorter;[IIII)V", maxLocals := 17, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 825
+abbrev id : Nat := 1000
 end sort_Ljava_util_DualPivotQuicksort_S_SorterAIIII_V
 
 namespace sort_ACII_V
@@ -1109,17 +1109,17 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 816 3 .void,
+  .invokestatic 991 3 .void,
   .goto 15,
   .aload 0,
   .iconst 0#32,
   .iload 1,
   .iload 2,
-  .invokestatic 827 4 .void,
+  .invokestatic 1002 4 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.sort:([CII)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 826
+abbrev id : Nat := 1001
 end sort_ACII_V
 
 namespace sort_ACIII_V
@@ -1139,7 +1139,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .iload 3,
-  .invokestatic 819 3 .void,
+  .invokestatic 994 3 .void,
   .return_,
   .iinc 1 6#32,
   .iload 1,
@@ -1148,7 +1148,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .iload 3,
-  .invokestatic 816 3 .void,
+  .invokestatic 991 3 .void,
   .return_,
   .iload 5,
   .iconst 3#32,
@@ -1533,7 +1533,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 14,
-  .invokestatic 827 4 .void,
+  .invokestatic 1002 4 .void,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -1542,7 +1542,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 3,
-  .invokestatic 827 4 .void,
+  .invokestatic 1002 4 .void,
   .goto 497,
   .aload 0,
   .iload 9,
@@ -1621,13 +1621,13 @@ def code : Array JVM.Instr := #[
   .ior,
   .iload 14,
   .iload 3,
-  .invokestatic 827 4 .void,
+  .invokestatic 1002 4 .void,
   .iload 13,
   .istore 3,
   .goto 0]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.sort:([CIII)V", maxLocals := 20, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 827
+abbrev id : Nat := 1002
 end sort_ACIII_V
 
 namespace sort_AIIII_V
@@ -1647,7 +1647,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .iconst 12#32,
   .ishr,
-  .invokestatic 817 2 .int,
+  .invokestatic 992 2 .int,
   .istore 5,
   .iload 5,
   .if_ .ne 20,
@@ -1674,11 +1674,11 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .iload 2,
   .iload 3,
-  .invokestatic 825 5 .void,
+  .invokestatic 1000 5 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.sort:([IIII)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 828
+abbrev id : Nat := 1003
 end sort_AIIII_V
 
 namespace tryMergeRuns
@@ -1859,7 +1859,7 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iconst 1#32,
   .ishl,
-  .invokestatic 790 2 .ref,
+  .invokestatic 964 2 .ref,
   .astore 4,
   .aload 4,
   .iload 6,
@@ -1900,13 +1900,13 @@ def code : Array JVM.Instr := #[
   .aload 4,
   .iconst 0#32,
   .iload 6,
-  .invokestatic 821 8 .ref,
+  .invokestatic 996 8 .ref,
   .pop,
   .iconst 1#32,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/util/DualPivotQuicksort.tryMergeRuns:(Ljava/util/DualPivotQuicksort$Sorter;[III)Z", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 829
+abbrev id : Nat := 1004
 end tryMergeRuns
 
 end Gen.java_util_DualPivotQuicksort

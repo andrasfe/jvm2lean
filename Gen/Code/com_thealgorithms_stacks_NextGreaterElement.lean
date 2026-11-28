@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/NextGreaterElement.findNextGreaterElements:([I)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 685
+abbrev id : Nat := 809
 end findNextGreaterElements
 
 end Gen.com_thealgorithms_stacks_NextGreaterElement

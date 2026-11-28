@@ -19,7 +19,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberOfDigits.numberOfDigits:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 433
+abbrev id : Nat := 492
 end numberOfDigits
 
 namespace numberOfDigitsFast
@@ -30,17 +30,17 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 12,
   .iload 0,
-  .invokestatic 781 1 .int,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.log10:(D)D (floating point)",
-  .unsupported "dconst_1 (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "invokestatic java/lang/Math.floor:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .invokestatic 943 1 .int,
+  .i2d,
+  .unsupported "invokestatic java/lang/Math.log10:(D)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dconst 4607182418800017408#64,
+  .dadd,
+  .invokestatic 946 1 .double,
+  .d2i,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFast:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 434
+abbrev id : Nat := 493
 end numberOfDigitsFast
 
 namespace numberOfDigitsRecursion
@@ -56,12 +56,12 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .idiv,
-  .invokestatic 435 1 .int,
+  .invokestatic 494 1 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsRecursion:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 435
+abbrev id : Nat := 494
 end numberOfDigitsRecursion
 
 end Gen.com_thealgorithms_maths_NumberOfDigits

@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/LyndonFactorization.factorize:(Ljava/lang/String;)Ljava/util/List;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 728
+abbrev id : Nat := 873
 end factorize
 
 end Gen.com_thealgorithms_strings_LyndonFactorization

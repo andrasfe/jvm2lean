@@ -25,11 +25,11 @@ def code : Array JVM.Instr := #[
   .iconst 3#32,
   .istore 1,
   .iload 1,
-  .unsupported "i2d (floating point)",
+  .i2d,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .dcmpg,
   .if_ .gt 33,
   .iload 0,
   .iload 1,
@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PalindromePrime.prime:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 440
+abbrev id : Nat := 499
 end prime
 
 namespace reverse
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PalindromePrime.reverse:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 441
+abbrev id : Nat := 500
 end reverse
 
 end Gen.com_thealgorithms_maths_PalindromePrime

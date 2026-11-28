@@ -60,7 +60,7 @@ theorem code_44 : code[44]? = some (.iload 7) := rfl
 theorem code_45 : code[45]? = some (.iaload) := rfl
 theorem code_46 : code[46]? = some (.i2l) := rfl
 theorem code_47 : code[47]? = some (.lmul) := rfl
-theorem code_48 : code[48]? = some (.invokestatic 785 2 .long) := rfl
+theorem code_48 : code[48]? = some (.invokestatic 950 2 .long) := rfl
 theorem code_49 : code[49]? = some (.lstore 3) := rfl
 theorem code_50 : code[50]? = some (.aload 0) := rfl
 theorem code_51 : code[51]? = some (.iload 7) := rfl
@@ -72,11 +72,11 @@ theorem code_56 : code[56]? = some (.iload 7) := rfl
 theorem code_57 : code[57]? = some (.iaload) := rfl
 theorem code_58 : code[58]? = some (.i2l) := rfl
 theorem code_59 : code[59]? = some (.lmul) := rfl
-theorem code_60 : code[60]? = some (.invokestatic 787 2 .long) := rfl
+theorem code_60 : code[60]? = some (.invokestatic 953 2 .long) := rfl
 theorem code_61 : code[61]? = some (.lstore 5) := rfl
 theorem code_62 : code[62]? = some (.lload 1) := rfl
 theorem code_63 : code[63]? = some (.lload 3) := rfl
-theorem code_64 : code[64]? = some (.invokestatic 785 2 .long) := rfl
+theorem code_64 : code[64]? = some (.invokestatic 950 2 .long) := rfl
 theorem code_65 : code[65]? = some (.lstore 1) := rfl
 theorem code_66 : code[66]? = some (.iinc 7 1#32) := rfl
 theorem code_67 : code[67]? = some (.goto 24) := rfl
@@ -194,7 +194,7 @@ def step_b38 (nums : Ref) (maxProduct currentMax currentMin : I64) (i : I32) (l8
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds i (Array.size d2') then
-              AStep.call 785 [(Value.long (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32))), (Value.long (currentMax * (BitVec.signExtend 64 (Array.getD d2' (BitVec.toNat i) 0#32))))] h RetTy.long (fun r3' => (St.b49 nums maxProduct currentMax currentMin i l8 r3'))
+              AStep.call 950 [(Value.long (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32))), (Value.long (currentMax * (BitVec.signExtend 64 (Array.getD d2' (BitVec.toNat i) 0#32))))] h RetTy.long (fun r3' => (St.b49 nums maxProduct currentMax currentMin i l8 r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
@@ -211,14 +211,14 @@ def step_b49 (nums : Ref) (maxProduct currentMax currentMin : I64) (i : I32) (l8
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds i (Array.size d2') then
-              AStep.call 787 [(Value.long (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32))), (Value.long (currentMin * (BitVec.signExtend 64 (Array.getD d2' (BitVec.toNat i) 0#32))))] h RetTy.long (fun r3' => (St.b61 nums maxProduct s0 currentMin i l8 r3'))
+              AStep.call 953 [(Value.long (BitVec.signExtend 64 (Array.getD d1' (BitVec.toNat i) 0#32))), (Value.long (currentMin * (BitVec.signExtend 64 (Array.getD d2' (BitVec.toNat i) 0#32))))] h RetTy.long (fun r3' => (St.b61 nums maxProduct s0 currentMin i l8 r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b61 (nums : Ref) (maxProduct currentMax currentMin : I64) (i : I32) (l8 : Value) (s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 785 [(Value.long maxProduct), (Value.long currentMax)] h RetTy.long (fun r1' => (St.b65 nums maxProduct currentMax s0 i l8 r1'))
+  AStep.call 950 [(Value.long maxProduct), (Value.long currentMax)] h RetTy.long (fun r1' => (St.b65 nums maxProduct currentMax s0 i l8 r1'))
 
 def step_b65 (nums : Ref) (maxProduct currentMax currentMin : I64) (i : I32) (l8 : Value) (s0 : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b24 nums s0 currentMax currentMin (i + 1#32) l8) h
@@ -338,7 +338,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (nums : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref nums)] h o ↔ AReaches P step (St.b0 nums) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end maxProduct
 
 end Gen.com_thealgorithms_dynamicprogramming_MaximumProductSubarray

@@ -89,7 +89,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (size row col missingRow missingCol : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int size), (Value.int row), (Value.int col), (Value.int missingRow), (Value.int missingCol)] h o ↔ AReaches P step (St.b0 size row col missingRow missingCol) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fillBoard
 
 end Gen.com_thealgorithms_divideandconquer_TilingProblem

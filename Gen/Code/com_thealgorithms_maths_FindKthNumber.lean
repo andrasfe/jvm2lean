@@ -27,11 +27,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iload 1,
   .isub,
-  .invokestatic 381 4 .int,
+  .invokestatic 436 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.findKthMax:([II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 378
+abbrev id : Nat := 433
 end findKthMax
 
 namespace findKthMaxUsingHeap
@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.findKthMaxUsingHeap:([II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 379
+abbrev id : Nat := 434
 end findKthMaxUsingHeap
 
 namespace partition
@@ -102,7 +102,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 382 3 .void,
+  .invokestatic 437 3 .void,
   .iload 1,
   .istore 5,
   .iload 1,
@@ -118,19 +118,19 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 5,
   .iload 6,
-  .invokestatic 382 3 .void,
+  .invokestatic 437 3 .void,
   .iinc 5 1#32,
   .iinc 6 1#32,
   .goto 12,
   .aload 0,
   .iload 5,
   .iload 2,
-  .invokestatic 382 3 .void,
+  .invokestatic 437 3 .void,
   .iload 5,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.partition:([IIII)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 380
+abbrev id : Nat := 435
 end partition
 
 namespace quickSelect
@@ -157,7 +157,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .iload 4,
-  .invokestatic 380 4 .int,
+  .invokestatic 435 4 .int,
   .istore 4,
   .iload 3,
   .iload 4,
@@ -175,7 +175,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iload 3,
-  .invokestatic 381 4 .int,
+  .invokestatic 436 4 .int,
   .ireturn .int,
   .aload 0,
   .iload 4,
@@ -183,11 +183,11 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 2,
   .iload 3,
-  .invokestatic 381 4 .int,
+  .invokestatic 436 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.quickSelect:([IIII)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 381
+abbrev id : Nat := 436
 end quickSelect
 
 namespace swap
@@ -210,7 +210,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindKthNumber.swap:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 382
+abbrev id : Nat := 437
 end swap
 
 end Gen.com_thealgorithms_maths_FindKthNumber

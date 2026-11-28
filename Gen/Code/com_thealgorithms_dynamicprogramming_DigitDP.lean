@@ -19,13 +19,13 @@ def code : Array JVM.Instr := #[
   .lreturn,
   .lload 2,
   .iload 4,
-  .invokestatic 237 2 .long,
+  .invokestatic 252 2 .long,
   .lstore 5,
   .lload 0,
   .lconst 1#64,
   .lsub,
   .iload 4,
-  .invokestatic 237 2 .long,
+  .invokestatic 252 2 .long,
   .lstore 7,
   .lload 5,
   .lload 7,
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/DigitDP.countRangeWithDigitSum:(JJI)J", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 236
+abbrev id : Nat := 251
 end countRangeWithDigitSum
 
 namespace countWithDigitSum
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .astore 13,
   .aload 13,
   .lconst (-1#64),
-  .invokestatic 794 2 .void,
+  .invokestatic 969 2 .void,
   .iinc 12 1#32,
   .goto 38,
   .iinc 8 1#32,
@@ -97,11 +97,11 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .iload 2,
   .aload 5,
-  .invokestatic 238 6 .long,
+  .invokestatic 253 6 .long,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/DigitDP.countWithDigitSum:(JI)J", maxLocals := 14, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 237
+abbrev id : Nat := 252
 end countWithDigitSum
 
 namespace solve
@@ -181,7 +181,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .iload 4,
   .aload 5,
-  .invokestatic 238 6 .long,
+  .invokestatic 253 6 .long,
   .ladd,
   .lstore 6,
   .iinc 9 1#32,
@@ -198,7 +198,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/DigitDP.solve:(IIILjava/lang/String;I[[[J)J", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 238
+abbrev id : Nat := 253
 end solve
 
 end Gen.com_thealgorithms_dynamicprogramming_DigitDP

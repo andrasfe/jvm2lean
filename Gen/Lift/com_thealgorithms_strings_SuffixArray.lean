@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (text : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref text)] h o ↔ AReaches P step (St.b0 text) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end buildSuffixArray
 
 end Gen.com_thealgorithms_strings_SuffixArray

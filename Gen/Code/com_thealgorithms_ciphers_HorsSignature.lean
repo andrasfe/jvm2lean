@@ -123,7 +123,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 0,
-  .invokestatic 771 1 .int,
+  .invokestatic 932 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/HorsSignature.tauOf:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
@@ -253,7 +253,7 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iaload,
   .unsupported "aaload",
-  .invokestatic 789 2 .int,
+  .invokestatic 963 2 .int,
   .if_ .ne 56,
   .iconst 0#32,
   .ireturn .bool,

@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList.flatten:(Lcom/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList$Node;)Lcom/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList$Node;", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 177
+abbrev id : Nat := 192
 end flatten
 
 namespace merge
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList.merge:(Lcom/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList$Node;Lcom/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList$Node;)Lcom/thealgorithms/datastructures/lists/FlattenMultilevelLinkedList$Node;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 178
+abbrev id : Nat := 193
 end merge
 
 end Gen.com_thealgorithms_datastructures_lists_FlattenMultilevelLinkedList

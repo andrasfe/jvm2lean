@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 0,
   .arraylength,
-  .invokestatic 790 2 .ref,
+  .invokestatic 964 2 .ref,
   .astore 1,
   .iconst 0#32,
   .istore 2,
@@ -59,7 +59,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/Luhn.luhnCheck:([I)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 566
+abbrev id : Nat := 659
 end luhnCheck
 
 end Gen.com_thealgorithms_others_Luhn

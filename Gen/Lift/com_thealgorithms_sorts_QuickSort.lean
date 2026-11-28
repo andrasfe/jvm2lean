@@ -18,18 +18,18 @@ theorem code_2 : code[2]? = some (.if_icmp .ge 18) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iload 2) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 656 3 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 780 3 .int) := rfl
 theorem code_7 : code[7]? = some (.istore 3) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.iload 1) := rfl
 theorem code_10 : code[10]? = some (.iload 3) := rfl
 theorem code_11 : code[11]? = some (.iconst 1#32) := rfl
 theorem code_12 : code[12]? = some (.isub) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 654 3 .void) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 778 3 .void) := rfl
 theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.iload 3) := rfl
 theorem code_16 : code[16]? = some (.iload 2) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 654 3 .void) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 778 3 .void) := rfl
 theorem code_18 : code[18]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -55,13 +55,13 @@ def step_b0 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 array left right) h
 
 def step_b3 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
-  AStep.call 656 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.int (fun r1' => (St.b7 array left right r1'))
+  AStep.call 780 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.int (fun r1' => (St.b7 array left right r1'))
 
 def step_b7 (array : Ref) (left right s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 654 [(Value.ref array), (Value.int left), (Value.int (s0 - 1#32))] h RetTy.void (fun _ => (St.b14 array left right s0))
+  AStep.call 778 [(Value.ref array), (Value.int left), (Value.int (s0 - 1#32))] h RetTy.void (fun _ => (St.b14 array left right s0))
 
 def step_b14 (array : Ref) (left right pivot : I32) (h : Heap) : AStep St :=
-  AStep.call 654 [(Value.ref array), (Value.int pivot), (Value.int right)] h RetTy.void (fun _ => (St.b18 array left right (Value.int pivot)))
+  AStep.call 778 [(Value.ref array), (Value.int pivot), (Value.int right)] h RetTy.void (fun _ => (St.b18 array left right (Value.int pivot)))
 
 def step_b18 (array : Ref) (left right : I32) (l3 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -122,7 +122,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end doSort
 
 namespace partition
@@ -171,40 +171,98 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end partition
 
 namespace randomPartition
 theorem code_0 : code[0]? = some (.iload 1) := rfl
-theorem code_1 : code[1]? = some (.unsupported "invokestatic java/lang/Math.random:()D (floating point)") := rfl
+theorem code_1 : code[1]? = some (.invokestatic 955 0 .double) := rfl
+theorem code_2 : code[2]? = some (.iload 2) := rfl
+theorem code_3 : code[3]? = some (.iload 1) := rfl
+theorem code_4 : code[4]? = some (.isub) := rfl
+theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
+theorem code_6 : code[6]? = some (.iadd) := rfl
+theorem code_7 : code[7]? = some (.i2d) := rfl
+theorem code_8 : code[8]? = some (.dmul) := rfl
+theorem code_9 : code[9]? = some (.d2i) := rfl
+theorem code_10 : code[10]? = some (.iadd) := rfl
+theorem code_11 : code[11]? = some (.istore 3) := rfl
+theorem code_12 : code[12]? = some (.aload 0) := rfl
+theorem code_13 : code[13]? = some (.iload 3) := rfl
+theorem code_14 : code[14]? = some (.iload 2) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 798 3 .void) := rfl
+theorem code_16 : code[16]? = some (.aload 0) := rfl
+theorem code_17 : code[17]? = some (.iload 1) := rfl
+theorem code_18 : code[18]? = some (.iload 2) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 779 3 .int) := rfl
+theorem code_20 : code[20]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (array : Ref) (left right : I32)
+  | b2 (array : Ref) (left right s0 : I32) (s1 : F64)
+  | b16 (array : Ref) (left right randomIndex : I32)
+  | b20 (array : Ref) (left right randomIndex s0 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 array left right => { pc := 0, locals := [(Value.ref array), (Value.int left), (Value.int right), Value.top], stack := [] }
+  | .b2 array left right s0 s1 => { pc := 2, locals := [(Value.ref array), (Value.int left), (Value.int right), Value.top], stack := [(Value.double s1), (Value.int s0)] }
+  | .b16 array left right randomIndex => { pc := 16, locals := [(Value.ref array), (Value.int left), (Value.int right), (Value.int randomIndex)], stack := [] }
+  | .b20 array left right randomIndex s0 => { pc := 20, locals := [(Value.ref array), (Value.int left), (Value.int right), (Value.int randomIndex)], stack := [(Value.int s0)] }
 
 def step_b0 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.random:()D (floating point)")
+  AStep.call 955 [] h RetTy.double (fun r1' => (St.b2 array left right left r1'))
+
+def step_b2 (array : Ref) (left right s0 : I32) (s1 : F64) (h : Heap) : AStep St :=
+  AStep.call 798 [(Value.ref array), (Value.int (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((right - left) + 1#32)))))), (Value.int right)] h RetTy.void (fun _ => (St.b16 array left right (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((right - left) + 1#32)))))))
+
+def step_b16 (array : Ref) (left right randomIndex : I32) (h : Heap) : AStep St :=
+  AStep.call 779 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.int (fun r1' => (St.b20 array left right randomIndex r1'))
+
+def step_b20 (array : Ref) (left right randomIndex s0 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int s0)) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 array left right, h => step_b0 array left right h
+  | .b2 array left right s0 s1, h => step_b2 array left right s0 s1 h
+  | .b16 array left right randomIndex, h => step_b16 array left right randomIndex h
+  | .b20 array left right randomIndex s0, h => step_b20 array left right randomIndex s0 h
 
 def len : St → Nat
   | .b0 _ _ _ => 2
+  | .b2 _ _ _ _ _ => 14
+  | .b16 _ _ _ _ => 4
+  | .b20 _ _ _ _ _ => 1
 
 theorem sim_b0 (P : Program) (array : Ref) (left right : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.ref array), (Value.int left), (Value.int right), Value.top], stack := [] } h =
       (step_b0 array left right h).run P n code conc := by
   jvm_sim [conc, step_b0, code_0, code_1]
 
+theorem sim_b2 (P : Program) (array : Ref) (left right s0 : I32) (s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 14) code { pc := 2, locals := [(Value.ref array), (Value.int left), (Value.int right), Value.top], stack := [(Value.double s1), (Value.int s0)] } h =
+      (step_b2 array left right s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b2, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15]
+
+theorem sim_b16 (P : Program) (array : Ref) (left right randomIndex : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 16, locals := [(Value.ref array), (Value.int left), (Value.int right), (Value.int randomIndex)], stack := [] } h =
+      (step_b16 array left right randomIndex h).run P n code conc := by
+  jvm_sim [conc, step_b16, code_16, code_17, code_18, code_19]
+
+theorem sim_b20 (P : Program) (array : Ref) (left right randomIndex s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 20, locals := [(Value.ref array), (Value.int left), (Value.int right), (Value.int randomIndex)], stack := [(Value.int s0)] } h =
+      (step_b20 array left right randomIndex s0 h).run P n code conc := by
+  jvm_sim [conc, step_b20, code_20]
+
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 array left right => exact sim_b0 P array left right h n
+  | b2 array left right s0 s1 => exact sim_b2 P array left right s0 s1 h n
+  | b16 array left right randomIndex => exact sim_b16 P array left right randomIndex h n
+  | b20 array left right randomIndex s0 => exact sim_b20 P array left right randomIndex s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -213,7 +271,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end randomPartition
 
 end Gen.com_thealgorithms_sorts_QuickSort

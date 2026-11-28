@@ -12,11 +12,11 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iconst 0#32,
   .iaload,
-  .invokestatic 768 2 .int,
+  .invokestatic 928 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/MergeIntervals.lambda$merge$0:([I[I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 323
+abbrev id : Nat := 347
 end lambda_S_merge_S_0
 
 end Gen.com_thealgorithms_greedyalgorithms_MergeIntervals

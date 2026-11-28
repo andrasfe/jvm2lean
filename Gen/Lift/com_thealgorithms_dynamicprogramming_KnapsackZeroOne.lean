@@ -73,7 +73,7 @@ theorem code_57 : code[57]? = some (.isub) := rfl
 theorem code_58 : code[58]? = some (.iload 3) := rfl
 theorem code_59 : code[59]? = some (.iconst 1#32) := rfl
 theorem code_60 : code[60]? = some (.isub) := rfl
-theorem code_61 : code[61]? = some (.invokestatic 247 4 .int) := rfl
+theorem code_61 : code[61]? = some (.invokestatic 262 4 .int) := rfl
 theorem code_62 : code[62]? = some (.iadd) := rfl
 theorem code_63 : code[63]? = some (.istore 4) := rfl
 theorem code_64 : code[64]? = some (.aload 0) := rfl
@@ -82,11 +82,11 @@ theorem code_66 : code[66]? = some (.iload 2) := rfl
 theorem code_67 : code[67]? = some (.iload 3) := rfl
 theorem code_68 : code[68]? = some (.iconst 1#32) := rfl
 theorem code_69 : code[69]? = some (.isub) := rfl
-theorem code_70 : code[70]? = some (.invokestatic 247 4 .int) := rfl
+theorem code_70 : code[70]? = some (.invokestatic 262 4 .int) := rfl
 theorem code_71 : code[71]? = some (.istore 5) := rfl
 theorem code_72 : code[72]? = some (.iload 4) := rfl
 theorem code_73 : code[73]? = some (.iload 5) := rfl
-theorem code_74 : code[74]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_74 : code[74]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_75 : code[75]? = some (.ireturn .int) := rfl
 theorem code_76 : code[76]? = some (.aload 0) := rfl
 theorem code_77 : code[77]? = some (.aload 1) := rfl
@@ -94,7 +94,7 @@ theorem code_78 : code[78]? = some (.iload 2) := rfl
 theorem code_79 : code[79]? = some (.iload 3) := rfl
 theorem code_80 : code[80]? = some (.iconst 1#32) := rfl
 theorem code_81 : code[81]? = some (.isub) := rfl
-theorem code_82 : code[82]? = some (.invokestatic 247 4 .int) := rfl
+theorem code_82 : code[82]? = some (.invokestatic 262 4 .int) := rfl
 theorem code_83 : code[83]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -237,23 +237,23 @@ def step_b44 (values weights : Ref) (capacity n_ : I32) (h : Heap) : AStep St :=
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds (n_ - 1#32) (Array.size d2') then
-              AStep.call 247 [(Value.ref values), (Value.ref weights), (Value.int (capacity - (Array.getD d2' (BitVec.toNat (n_ - 1#32)) 0#32))), (Value.int (n_ - 1#32))] h RetTy.int (fun r3' => (St.b62 values weights capacity n_ (Array.getD d1' (BitVec.toNat (n_ - 1#32)) 0#32) r3'))
+              AStep.call 262 [(Value.ref values), (Value.ref weights), (Value.int (capacity - (Array.getD d2' (BitVec.toNat (n_ - 1#32)) 0#32))), (Value.int (n_ - 1#32))] h RetTy.int (fun r3' => (St.b62 values weights capacity n_ (Array.getD d1' (BitVec.toNat (n_ - 1#32)) 0#32) r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b62 (values weights : Ref) (capacity n_ s0 s1 : I32) (h : Heap) : AStep St :=
-  AStep.call 247 [(Value.ref values), (Value.ref weights), (Value.int capacity), (Value.int (n_ - 1#32))] h RetTy.int (fun r1' => (St.b71 values weights capacity n_ (s0 + s1) r1'))
+  AStep.call 262 [(Value.ref values), (Value.ref weights), (Value.int capacity), (Value.int (n_ - 1#32))] h RetTy.int (fun r1' => (St.b71 values weights capacity n_ (s0 + s1) r1'))
 
 def step_b71 (values weights : Ref) (capacity n_ include_ s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int include_), (Value.int s0)] h RetTy.int (fun r1' => (St.b75 values weights capacity n_ include_ s0 r1'))
+  AStep.call 949 [(Value.int include_), (Value.int s0)] h RetTy.int (fun r1' => (St.b75 values weights capacity n_ include_ s0 r1'))
 
 def step_b75 (values weights : Ref) (capacity n_ include_ exclude s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
 
 def step_b76 (values weights : Ref) (capacity n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 247 [(Value.ref values), (Value.ref weights), (Value.int capacity), (Value.int (n_ - 1#32))] h RetTy.int (fun r1' => (St.b83 values weights capacity n_ r1'))
+  AStep.call 262 [(Value.ref values), (Value.ref weights), (Value.int capacity), (Value.int (n_ - 1#32))] h RetTy.int (fun r1' => (St.b83 values weights capacity n_ r1'))
 
 def step_b83 (values weights : Ref) (capacity n_ s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -426,7 +426,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values weights : Ref) (capacity n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values), (Value.ref weights), (Value.int capacity), (Value.int n_)] h o ↔ AReaches P step (St.b0 values weights capacity n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end compute
 
 end Gen.com_thealgorithms_dynamicprogramming_KnapsackZeroOne

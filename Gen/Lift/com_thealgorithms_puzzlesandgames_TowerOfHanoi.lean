@@ -29,7 +29,7 @@ theorem code_13 : code[13]? = some (.aload 1) := rfl
 theorem code_14 : code[14]? = some (.aload 3) := rfl
 theorem code_15 : code[15]? = some (.aload 2) := rfl
 theorem code_16 : code[16]? = some (.aload 4) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 582 5 .void) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 698 5 .void) := rfl
 theorem code_18 : code[18]? = some (.aload 4) := rfl
 theorem code_19 : code[19]? = some (.ldc_str "Move %d from %s to %s") := rfl
 theorem code_20 : code[20]? = some (.iconst 3#32) := rfl
@@ -72,7 +72,7 @@ def step_b9 (n_ : I32) (startPole intermediatePole endPole result : Ref) (h : He
   AStep.halt (Outcome.returned none h)
 
 def step_b10 (n_ : I32) (startPole intermediatePole endPole result : Ref) (h : Heap) : AStep St :=
-  AStep.call 582 [(Value.int (n_ - 1#32)), (Value.ref startPole), (Value.ref endPole), (Value.ref intermediatePole), (Value.ref result)] h RetTy.void (fun _ => (St.b18 n_ startPole intermediatePole endPole result))
+  AStep.call 698 [(Value.int (n_ - 1#32)), (Value.ref startPole), (Value.ref endPole), (Value.ref intermediatePole), (Value.ref result)] h RetTy.void (fun _ => (St.b18 n_ startPole intermediatePole endPole result))
 
 def step_b18 (n_ : I32) (startPole intermediatePole endPole result : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "anewarray")
@@ -141,7 +141,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (startPole intermediatePole endPole result : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.ref startPole), (Value.ref intermediatePole), (Value.ref endPole), (Value.ref result)] h o ↔ AReaches P step (St.b0 n_ startPole intermediatePole endPole result) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end shift
 
 end Gen.com_thealgorithms_puzzlesandgames_TowerOfHanoi

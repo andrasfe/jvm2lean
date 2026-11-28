@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/ArrayLeftRotation.rotateLeft:([II)[I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 528
+abbrev id : Nat := 619
 end rotateLeft
 
 end Gen.com_thealgorithms_others_ArrayLeftRotation

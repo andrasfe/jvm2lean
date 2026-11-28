@@ -96,7 +96,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (s_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int s_)] h o ↔ AReaches P step (St.b0 s_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_sort_S_0
 
 namespace merge
@@ -571,7 +571,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (start middle end_ maxElement : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int start), (Value.int middle), (Value.int end_), (Value.int maxElement)] h o ↔ AReaches P step (St.b0 array start middle end_ maxElement) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end merge
 
 namespace mergeSort
@@ -588,20 +588,20 @@ theorem code_9 : code[9]? = some (.aload 0) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
 theorem code_11 : code[11]? = some (.iload 4) := rfl
 theorem code_12 : code[12]? = some (.iload 3) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 647 4 .void) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 771 4 .void) := rfl
 theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.iload 4) := rfl
 theorem code_16 : code[16]? = some (.iconst 1#32) := rfl
 theorem code_17 : code[17]? = some (.iadd) := rfl
 theorem code_18 : code[18]? = some (.iload 2) := rfl
 theorem code_19 : code[19]? = some (.iload 3) := rfl
-theorem code_20 : code[20]? = some (.invokestatic 647 4 .void) := rfl
+theorem code_20 : code[20]? = some (.invokestatic 771 4 .void) := rfl
 theorem code_21 : code[21]? = some (.aload 0) := rfl
 theorem code_22 : code[22]? = some (.iload 1) := rfl
 theorem code_23 : code[23]? = some (.iload 4) := rfl
 theorem code_24 : code[24]? = some (.iload 2) := rfl
 theorem code_25 : code[25]? = some (.iload 3) := rfl
-theorem code_26 : code[26]? = some (.invokestatic 646 5 .void) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 770 5 .void) := rfl
 theorem code_27 : code[27]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -627,13 +627,13 @@ def step_b0 (array : Ref) (start end_ maxElement : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 array start end_ maxElement) h
 
 def step_b3 (array : Ref) (start end_ maxElement : I32) (h : Heap) : AStep St :=
-  AStep.call 647 [(Value.ref array), (Value.int start), (Value.int ((start + end_) >>> (1#32 &&& 31#32))), (Value.int maxElement)] h RetTy.void (fun _ => (St.b14 array start end_ maxElement ((start + end_) >>> (1#32 &&& 31#32))))
+  AStep.call 771 [(Value.ref array), (Value.int start), (Value.int ((start + end_) >>> (1#32 &&& 31#32))), (Value.int maxElement)] h RetTy.void (fun _ => (St.b14 array start end_ maxElement ((start + end_) >>> (1#32 &&& 31#32))))
 
 def step_b14 (array : Ref) (start end_ maxElement middle : I32) (h : Heap) : AStep St :=
-  AStep.call 647 [(Value.ref array), (Value.int (middle + 1#32)), (Value.int end_), (Value.int maxElement)] h RetTy.void (fun _ => (St.b21 array start end_ maxElement middle))
+  AStep.call 771 [(Value.ref array), (Value.int (middle + 1#32)), (Value.int end_), (Value.int maxElement)] h RetTy.void (fun _ => (St.b21 array start end_ maxElement middle))
 
 def step_b21 (array : Ref) (start end_ maxElement middle : I32) (h : Heap) : AStep St :=
-  AStep.call 646 [(Value.ref array), (Value.int start), (Value.int middle), (Value.int end_), (Value.int maxElement)] h RetTy.void (fun _ => (St.b27 array start end_ maxElement (Value.int middle)))
+  AStep.call 770 [(Value.ref array), (Value.int start), (Value.int middle), (Value.int end_), (Value.int maxElement)] h RetTy.void (fun _ => (St.b27 array start end_ maxElement (Value.int middle)))
 
 def step_b27 (array : Ref) (start end_ maxElement : I32) (l4 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -694,7 +694,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (start end_ maxElement : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int start), (Value.int end_), (Value.int maxElement)] h o ↔ AReaches P step (St.b0 array start end_ maxElement) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end mergeSort
 
 namespace sort
@@ -774,7 +774,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 end Gen.com_thealgorithms_sorts_MergeSortNoExtraSpace

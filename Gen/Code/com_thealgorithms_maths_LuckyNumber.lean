@@ -7,7 +7,7 @@ namespace isLucky
 /-- Bytecode of `com/thealgorithms/maths/LuckyNumber.isLucky:(I)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 426 1 .void,
+  .invokestatic 485 1 .void,
   .iconst 2#32,
   .istore 1,
   .iload 0,
@@ -33,23 +33,23 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.isLucky:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 423
+abbrev id : Nat := 482
 end isLucky
 
 namespace isLuckyNumber
 /-- Bytecode of `com/thealgorithms/maths/LuckyNumber.isLuckyNumber:(I)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 426 1 .void,
+  .invokestatic 485 1 .void,
   .iconst 2#32,
   .istore 1,
   .iload 0,
   .iload 1,
-  .invokestatic 425 2 .int,
+  .invokestatic 484 2 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.isLuckyNumber:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 424
+abbrev id : Nat := 483
 end isLuckyNumber
 
 namespace isLuckyRecursiveApproach
@@ -76,11 +76,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .iadd,
-  .invokestatic 425 2 .int,
+  .invokestatic 484 2 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.isLuckyRecursiveApproach:(II)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 425
+abbrev id : Nat := 484
 end isLuckyRecursiveApproach
 
 namespace validatePositiveNumber
@@ -96,7 +96,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LuckyNumber.validatePositiveNumber:(I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 426
+abbrev id : Nat := 485
 end validatePositiveNumber
 
 end Gen.com_thealgorithms_maths_LuckyNumber

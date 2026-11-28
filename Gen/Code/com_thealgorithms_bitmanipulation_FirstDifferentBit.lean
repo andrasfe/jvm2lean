@@ -11,7 +11,7 @@ def code : Array JVM.Instr := #[
   .ixor,
   .istore 2,
   .iload 2,
-  .invokestatic 771 1 .int,
+  .invokestatic 932 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/FirstDifferentBit.firstDifferentBit:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/

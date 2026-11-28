@@ -54,7 +54,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num)] h o ↔ AReaches P step (St.b0 num) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end binaryToGray
 
 namespace grayToBinary
@@ -151,7 +151,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (gray : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int gray)] h o ↔ AReaches P step (St.b0 gray) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end grayToBinary
 
 end Gen.com_thealgorithms_bitmanipulation_GrayCodeConversion

@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/OptimalBinarySearchTree.buildPrefixSums:([[I)[J", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 268
+abbrev id : Nat := 283
 end buildPrefixSums
 
 namespace findOptimalCost
@@ -47,7 +47,7 @@ namespace findOptimalCost
 def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
-  .invokestatic 271 2 .void,
+  .invokestatic 286 2 .void,
   .aload 0,
   .arraylength,
   .if_ .ne 8,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .istore 3,
   .aload 2,
-  .invokestatic 268 1 .ref,
+  .invokestatic 283 1 .ref,
   .astore 4,
   .iload 3,
   .iload 3,
@@ -218,7 +218,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/OptimalBinarySearchTree.findOptimalCost:([I[I)J", maxLocals := 21, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 269
+abbrev id : Nat := 284
 end findOptimalCost
 
 namespace lambda_S_sortNodes_S_0
@@ -230,7 +230,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/OptimalBinarySearchTree.lambda$sortNodes$0:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 270
+abbrev id : Nat := 285
 end lambda_S_sortNodes_S_0
 
 namespace validateInput
@@ -281,7 +281,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/OptimalBinarySearchTree.validateInput:([I[I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 271
+abbrev id : Nat := 286
 end validateInput
 
 end Gen.com_thealgorithms_dynamicprogramming_OptimalBinarySearchTree

@@ -42,7 +42,7 @@ theorem code_26 : code[26]? = some (.istore 6) := rfl
 theorem code_27 : code[27]? = some (.aload 1) := rfl
 theorem code_28 : code[28]? = some (.iload 6) := rfl
 theorem code_29 : code[29]? = some (.iload 2) := rfl
-theorem code_30 : code[30]? = some (.invokestatic 257 3 .int) := rfl
+theorem code_30 : code[30]? = some (.invokestatic 272 3 .int) := rfl
 theorem code_31 : code[31]? = some (.istore 7) := rfl
 theorem code_32 : code[32]? = some (.aload 1) := rfl
 theorem code_33 : code[33]? = some (.iload 7) := rfl
@@ -128,7 +128,7 @@ def step_b23 (arr tails : Ref) (size : I32) (l3 : Ref) (l4 l5 : I32) (l6 l7 : Va
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds l5 (Array.size d1') then
-        AStep.call 257 [(Value.ref tails), (Value.int (Array.getD d1' (BitVec.toNat l5) 0#32)), (Value.int size)] h RetTy.int (fun r2' => (St.b31 arr tails size l3 l4 l5 (Array.getD d1' (BitVec.toNat l5) 0#32) l7 r2'))
+        AStep.call 272 [(Value.ref tails), (Value.int (Array.getD d1' (BitVec.toNat l5) 0#32)), (Value.int size)] h RetTy.int (fun r2' => (St.b31 arr tails size l3 l4 l5 (Array.getD d1' (BitVec.toNat l5) 0#32) l7 r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -250,7 +250,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lengthOfLIS
 
 namespace lowerBound
@@ -414,7 +414,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (target size : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int target), (Value.int size)] h o ↔ AReaches P step (St.b0 arr target size) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lowerBound
 
 end Gen.com_thealgorithms_dynamicprogramming_LongestIncreasingSubsequenceNLogN

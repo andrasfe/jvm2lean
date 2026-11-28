@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.accumulateCounts:([I)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 657
+abbrev id : Nat := 781
 end accumulateCounts
 
 namespace buildOutput
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .iaload,
   .iload 1,
-  .invokestatic 663 2 .int,
+  .invokestatic 787 2 .int,
   .istore 5,
   .aload 3,
   .aload 2,
@@ -73,7 +73,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.buildOutput:([II[I)[I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 658
+abbrev id : Nat := 782
 end buildOutput
 
 namespace checkForNegativeInput
@@ -105,7 +105,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.checkForNegativeInput:([I)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 659
+abbrev id : Nat := 783
 end checkForNegativeInput
 
 namespace copyOutput
@@ -121,7 +121,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.copyOutput:([I[I)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 660
+abbrev id : Nat := 784
 end copyOutput
 
 namespace countDigits
@@ -141,7 +141,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iaload,
   .iload 1,
-  .invokestatic 663 2 .int,
+  .invokestatic 787 2 .int,
   .dup2,
   .iaload,
   .iconst 1#32,
@@ -153,7 +153,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.countDigits:([II)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 661
+abbrev id : Nat := 785
 end countDigits
 
 namespace countingSortByDigit
@@ -161,22 +161,22 @@ namespace countingSortByDigit
 def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
-  .invokestatic 661 2 .ref,
+  .invokestatic 785 2 .ref,
   .astore 2,
   .aload 2,
-  .invokestatic 657 1 .void,
+  .invokestatic 781 1 .void,
   .aload 0,
   .iload 1,
   .aload 2,
-  .invokestatic 658 3 .ref,
+  .invokestatic 782 3 .ref,
   .astore 3,
   .aload 0,
   .aload 3,
-  .invokestatic 660 2 .void,
+  .invokestatic 784 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.countingSortByDigit:([II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 662
+abbrev id : Nat := 786
 end countingSortByDigit
 
 namespace getDigit
@@ -190,7 +190,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.getDigit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 663
+abbrev id : Nat := 787
 end getDigit
 
 namespace radixSort
@@ -207,11 +207,11 @@ def code : Array JVM.Instr := #[
   .istore 3,
   .iload 2,
   .iload 1,
-  .invokestatic 433 1 .int,
+  .invokestatic 492 1 .int,
   .if_icmp .ge 22,
   .aload 0,
   .iload 3,
-  .invokestatic 662 2 .void,
+  .invokestatic 786 2 .void,
   .iinc 2 1#32,
   .iload 3,
   .iconst 10#32,
@@ -221,7 +221,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.radixSort:([I)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 664
+abbrev id : Nat := 788
 end radixSort
 
 namespace sort
@@ -233,14 +233,14 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .areturn,
   .aload 0,
-  .invokestatic 659 1 .void,
+  .invokestatic 783 1 .void,
   .aload 0,
-  .invokestatic 664 1 .void,
+  .invokestatic 788 1 .void,
   .aload 0,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/RadixSort.sort:([I)[I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 665
+abbrev id : Nat := 789
 end sort
 
 end Gen.com_thealgorithms_sorts_RadixSort

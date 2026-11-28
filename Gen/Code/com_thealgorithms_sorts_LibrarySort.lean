@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .iload 5,
-  .invokestatic 642 3 .int,
+  .invokestatic 766 3 .int,
   .istore 6,
   .iload 6,
   .iconst 2147483647#32,
@@ -45,7 +45,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.findInsertionIndex:([I[ZI)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 639
+abbrev id : Nat := 763
 end findInsertionIndex
 
 namespace insert
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .iload 2,
-  .invokestatic 639 3 .int,
+  .invokestatic 763 3 .int,
   .istore 3,
   .iload 3,
   .aload 0,
@@ -63,7 +63,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .iload 2,
-  .invokestatic 641 3 .void,
+  .invokestatic 765 3 .void,
   .return_,
   .aload 1,
   .iload 3,
@@ -179,7 +179,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.insert:([I[ZI)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 640
+abbrev id : Nat := 764
 end insert
 
 namespace insertAtEnd
@@ -243,7 +243,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.insertAtEnd:([I[ZI)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 641
+abbrev id : Nat := 765
 end insertAtEnd
 
 namespace nearestOccupiedValueAtOrAfter
@@ -269,7 +269,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.nearestOccupiedValueAtOrAfter:([I[ZI)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 642
+abbrev id : Nat := 766
 end nearestOccupiedValueAtOrAfter
 
 namespace rebalance
@@ -303,7 +303,7 @@ def code : Array JVM.Instr := #[
   .goto 10,
   .aload 1,
   .iconst 0#32,
-  .invokestatic 795 2 .void,
+  .invokestatic 970 2 .void,
   .iconst 0#32,
   .istore 6,
   .iload 6,
@@ -334,7 +334,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.rebalance:([I[ZI)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 643
+abbrev id : Nat := 767
 end rebalance
 
 namespace sort
@@ -395,7 +395,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 7,
   .isub,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 9,
   .iconst 0#32,
   .istore 10,
@@ -409,7 +409,7 @@ def code : Array JVM.Instr := #[
   .iload 10,
   .iadd,
   .iaload,
-  .invokestatic 640 3 .void,
+  .invokestatic 764 3 .void,
   .iinc 6 1#32,
   .iinc 10 1#32,
   .goto 59,
@@ -424,7 +424,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .aload 4,
   .iload 6,
-  .invokestatic 643 3 .void,
+  .invokestatic 767 3 .void,
   .goto 46,
   .iconst 0#32,
   .istore 9,
@@ -450,7 +450,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/LibrarySort.sort:([I)[I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 644
+abbrev id : Nat := 768
 end sort
 
 end Gen.com_thealgorithms_sorts_LibrarySort

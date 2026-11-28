@@ -34,7 +34,15 @@ theorem code_18 : code[18]? = some (.lload 6) := rfl
 theorem code_19 : code[19]? = some (.unsupported "invokedynamic makeConcatWithConstants (string concatenation)") := rfl
 theorem code_22 : code[22]? = some (.lload 2) := rfl
 theorem code_23 : code[23]? = some (.lload 6) := rfl
-theorem code_24 : code[24]? = some (.unsupported "l2d (floating point)") := rfl
+theorem code_24 : code[24]? = some (.l2d) := rfl
+theorem code_25 : code[25]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_26 : code[26]? = some (.lload 4) := rfl
+theorem code_27 : code[27]? = some (.dup2) := rfl
+theorem code_28 : code[28]? = some (.lconst 1#64) := rfl
+theorem code_29 : code[29]? = some (.ladd) := rfl
+theorem code_30 : code[30]? = some (.lstore 4) := rfl
+theorem code_31 : code[31]? = some (.l2d) := rfl
+theorem code_32 : code[32]? = some (.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
 theorem code_42 : code[42]? = some (.lload 2) := rfl
 theorem code_43 : code[43]? = some (.lreturn) := rfl
 
@@ -78,7 +86,7 @@ def step_b16 (binaryNumber decimalValue power digit : I64) (h : Heap) : AStep St
   AStep.halt (Outcome.unsupported "invokedynamic makeConcatWithConstants (string concatenation)")
 
 def step_b22 (binaryNumber decimalValue power digit : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "l2d (floating point)")
+  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 def step_b42 (binaryNumber decimalValue power : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long decimalValue)) h)
@@ -97,7 +105,7 @@ def len : St → Nat
   | .b4 _ _ _ => 4
   | .b8 _ _ _ => 8
   | .b16 _ _ _ _ => 4
-  | .b22 _ _ _ _ => 3
+  | .b22 _ _ _ _ => 11
   | .b42 _ _ _ => 2
 
 theorem sim_b0 (P : Program) (binaryNumber : I64) (h : Heap) (n : Nat) :
@@ -121,9 +129,9 @@ theorem sim_b16 (P : Program) (binaryNumber decimalValue power digit : I64) (h :
   jvm_sim [conc, step_b16, code_16, code_17, code_18, code_19]
 
 theorem sim_b22 (P : Program) (binaryNumber decimalValue power digit : I64) (h : Heap) (n : Nat) :
-    execFrom P (n + 3) code { pc := 22, locals := [(Value.long binaryNumber), Value.top, (Value.long decimalValue), Value.top, (Value.long power), Value.top, (Value.long digit), Value.top], stack := [] } h =
+    execFrom P (n + 11) code { pc := 22, locals := [(Value.long binaryNumber), Value.top, (Value.long decimalValue), Value.top, (Value.long power), Value.top, (Value.long digit), Value.top], stack := [] } h =
       (step_b22 binaryNumber decimalValue power digit h).run P n code conc := by
-  jvm_sim [conc, step_b22, code_22, code_23, code_24]
+  jvm_sim [conc, step_b22, code_22, code_23, code_24, code_25, code_26, code_27, code_28, code_29, code_30, code_31, code_32]
 
 theorem sim_b42 (P : Program) (binaryNumber decimalValue power : I64) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 42, locals := [(Value.long binaryNumber), Value.top, (Value.long decimalValue), Value.top, (Value.long power), Value.top, Value.top, Value.top], stack := [] } h =
@@ -147,7 +155,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (binaryNumber : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long binaryNumber)] h o ↔ AReaches P step (St.b0 binaryNumber) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end binaryToDecimal
 
 end Gen.com_thealgorithms_conversions_BinaryToDecimal

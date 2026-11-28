@@ -33,13 +33,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .iload 3,
-  .invokestatic 526 3 .void,
+  .invokestatic 617 3 .void,
   .iinc 2 (-1#32),
   .goto 16,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/misc/ShuffleArray.shuffle:([I)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 525
+abbrev id : Nat := 616
 end shuffle
 
 namespace swap
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/misc/ShuffleArray.swap:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 526
+abbrev id : Nat := 617
 end swap
 
 end Gen.com_thealgorithms_misc_ShuffleArray

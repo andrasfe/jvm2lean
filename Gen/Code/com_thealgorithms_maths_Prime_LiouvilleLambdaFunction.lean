@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/LiouvilleLambdaFunction.liouvilleLambda:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 455
+abbrev id : Nat := 519
 end liouvilleLambda
 
 end Gen.com_thealgorithms_maths_Prime_LiouvilleLambdaFunction

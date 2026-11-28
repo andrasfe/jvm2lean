@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "invokedynamic metafactory",
   .unsupported "invokestatic java/util/Comparator.comparingInt:(Ljava/util/function/ToIntFunction;)Ljava/util/Comparator; (returns an object)",
-  .invokestatic 803 2 .void,
+  .invokestatic 978 2 .void,
   .aload 0,
   .aload 0,
   .arraylength,
@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/LineSweep.findMaximumEndPoint:([[I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 562
+abbrev id : Nat := 655
 end findMaximumEndPoint
 
 namespace isOverlap
@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .bool,
   .aload 0,
-  .invokestatic 562 1 .int,
+  .invokestatic 655 1 .int,
   .istore 1,
   .iload 1,
   .iconst 2#32,
@@ -106,7 +106,7 @@ def code : Array JVM.Instr := #[
   .istore 3,
   .iload 4,
   .iload 3,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 4,
   .iinc 7 1#32,
   .goto 66,
@@ -119,7 +119,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/LineSweep.isOverlap:([[I)Z", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 563
+abbrev id : Nat := 656
 end isOverlap
 
 namespace lambda_S_findMaximumEndPoint_S_0
@@ -131,7 +131,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/LineSweep.lambda$findMaximumEndPoint$0:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 564
+abbrev id : Nat := 657
 end lambda_S_findMaximumEndPoint_S_0
 
 end Gen.com_thealgorithms_others_LineSweep

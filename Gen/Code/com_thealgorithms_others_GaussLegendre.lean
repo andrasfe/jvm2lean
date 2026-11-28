@@ -13,14 +13,119 @@ def code : Array JVM.Instr := #[
   .if_icmp .gt 11,
   .unsupported "getstatic java/lang/System.out",
   .iload 1,
-  .unsupported "invokestatic com/thealgorithms/others/GaussLegendre.pi:(I)D (floating point)",
+  .invokestatic 644 1 .double,
   .unsupported "invokevirtual java/io/PrintStream.println:(D)V",
   .iinc 1 1#32,
   .goto 2,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/GaussLegendre.main:([Ljava/lang/String;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 552
+abbrev id : Nat := 643
 end main
+
+namespace pi
+/-- Bytecode of `com/thealgorithms/others/GaussLegendre.pi:(I)D`. -/
+def code : Array JVM.Instr := #[
+  .dconst 4607182418800017408#64,
+  .dstore 1,
+  .dconst 4611686018427387904#64,
+  .dconst 13826050856027422720#64,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dstore 3,
+  .dconst 4598175219545276416#64,
+  .dstore 5,
+  .dconst 4607182418800017408#64,
+  .dstore 7,
+  .iconst 0#32,
+  .istore 9,
+  .iload 9,
+  .iload 0,
+  .if_icmp .ge 39,
+  .dload 1,
+  .dload 3,
+  .dload 5,
+  .dload 7,
+  .invokestatic 645 4 .ref,
+  .astore 10,
+  .aload 10,
+  .iconst 0#32,
+  .daload,
+  .dstore 1,
+  .aload 10,
+  .iconst 1#32,
+  .daload,
+  .dstore 3,
+  .aload 10,
+  .iconst 2#32,
+  .daload,
+  .dstore 5,
+  .aload 10,
+  .iconst 3#32,
+  .daload,
+  .dstore 7,
+  .iinc 9 1#32,
+  .goto 12,
+  .dload 1,
+  .dload 3,
+  .dadd,
+  .dconst 4611686018427387904#64,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dconst 4616189618054758400#64,
+  .dload 5,
+  .dmul,
+  .ddiv,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/others/GaussLegendre.pi:(I)D", maxLocals := 11, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 644
+end pi
+
+namespace update
+/-- Bytecode of `com/thealgorithms/others/GaussLegendre.update:(DDDD)[D`. -/
+def code : Array JVM.Instr := #[
+  .iconst 4#32,
+  .newarray_double,
+  .astore 8,
+  .aload 8,
+  .iconst 0#32,
+  .dload 0,
+  .dload 2,
+  .dadd,
+  .dconst 4611686018427387904#64,
+  .ddiv,
+  .dastore,
+  .aload 8,
+  .iconst 1#32,
+  .dload 0,
+  .dload 2,
+  .dmul,
+  .invokestatic 957 1 .double,
+  .dastore,
+  .aload 8,
+  .iconst 2#32,
+  .dload 4,
+  .dload 6,
+  .dload 0,
+  .aload 8,
+  .iconst 0#32,
+  .daload,
+  .dsub,
+  .dconst 4611686018427387904#64,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dmul,
+  .dsub,
+  .dastore,
+  .aload 8,
+  .iconst 3#32,
+  .dconst 4611686018427387904#64,
+  .dload 6,
+  .dmul,
+  .dastore,
+  .aload 8,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/others/GaussLegendre.update:(DDDD)[D", maxLocals := 9, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 645
+end update
 
 end Gen.com_thealgorithms_others_GaussLegendre

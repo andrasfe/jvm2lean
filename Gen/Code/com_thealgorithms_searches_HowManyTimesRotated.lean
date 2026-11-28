@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/HowManyTimesRotated.rotated:([I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 597
+abbrev id : Nat := 721
 end rotated
 
 end Gen.com_thealgorithms_searches_HowManyTimesRotated

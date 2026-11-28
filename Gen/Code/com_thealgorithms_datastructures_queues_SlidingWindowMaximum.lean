@@ -95,7 +95,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/queues/SlidingWindowMaximum.maxSlidingWindow:([II)[I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 184
+abbrev id : Nat := 199
 end maxSlidingWindow
 
 end Gen.com_thealgorithms_datastructures_queues_SlidingWindowMaximum

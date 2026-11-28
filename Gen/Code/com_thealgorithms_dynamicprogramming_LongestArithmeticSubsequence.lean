@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/util/HashMap.get:(Ljava/lang/Object;)Ljava/lang/Object;",
   .unsupported "checkcast",
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 2,
   .iinc 4 1#32,
   .goto 34,
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestArithmeticSubsequence.getLongestArithmeticSubsequenceLength:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 250
+abbrev id : Nat := 265
 end getLongestArithmeticSubsequenceLength
 
 end Gen.com_thealgorithms_dynamicprogramming_LongestArithmeticSubsequence

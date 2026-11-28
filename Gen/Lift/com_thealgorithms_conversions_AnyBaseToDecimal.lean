@@ -13,14 +13,14 @@ namespace Gen.com_thealgorithms_conversions_AnyBaseToDecimal
 
 namespace valOfChar
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 751 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 896 1 .int) := rfl
 theorem code_2 : code[2]? = some (.if_ .eq 7) := rfl
 theorem code_3 : code[3]? = some (.iload 0) := rfl
 theorem code_4 : code[4]? = some (.iconst 48#32) := rfl
 theorem code_5 : code[5]? = some (.isub) := rfl
 theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 759 1 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 904 1 .int) := rfl
 theorem code_9 : code[9]? = some (.if_ .eq 14) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
 theorem code_11 : code[11]? = some (.iconst 55#32) := rfl
@@ -52,7 +52,7 @@ def conc : St → Frame
   | .b14 character => { pc := 14, locals := [(Value.int character)], stack := [] }
 
 def step_b0 (character : I32) (h : Heap) : AStep St :=
-  AStep.call 751 [(Value.int character)] h RetTy.int (fun r1' => (St.b2 character r1'))
+  AStep.call 896 [(Value.int character)] h RetTy.int (fun r1' => (St.b2 character r1'))
 
 def step_b2 (character s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -64,7 +64,7 @@ def step_b3 (character : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (character - 48#32))) h)
 
 def step_b7 (character : I32) (h : Heap) : AStep St :=
-  AStep.call 759 [(Value.int character)] h RetTy.int (fun r1' => (St.b9 character r1'))
+  AStep.call 904 [(Value.int character)] h RetTy.int (fun r1' => (St.b9 character r1'))
 
 def step_b9 (character s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -150,7 +150,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (character : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int character)] h o ↔ AReaches P step (St.b0 character) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end valOfChar
 
 end Gen.com_thealgorithms_conversions_AnyBaseToDecimal

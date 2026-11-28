@@ -33,7 +33,7 @@ theorem code_17 : code[17]? = some (.aload 0) := rfl
 theorem code_18 : code[18]? = some (.arraylength) := rfl
 theorem code_19 : code[19]? = some (.iload 1) := rfl
 theorem code_20 : code[20]? = some (.isub) := rfl
-theorem code_21 : code[21]? = some (.invokestatic 381 4 .int) := rfl
+theorem code_21 : code[21]? = some (.invokestatic 436 4 .int) := rfl
 theorem code_22 : code[22]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -80,7 +80,7 @@ def step_b11 (array : Ref) (k : I32) (h : Heap) : AStep St :=
         (AStep.halt (JExn.nullPointer.outcome h))
         (AStep.halt Outcome.stuck)
         (fun n2' =>
-          AStep.call 381 [(Value.ref array), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32)), (Value.int ((BitVec.ofNat 32 n2') - k))] h RetTy.int (fun r3' => (St.b22 array k r3'))))
+          AStep.call 436 [(Value.ref array), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32)), (Value.int ((BitVec.ofNat 32 n2') - k))] h RetTy.int (fun r3' => (St.b22 array k r3'))))
 
 def step_b22 (array : Ref) (k s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -141,7 +141,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int k)] h o ↔ AReaches P step (St.b0 array k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findKthMax
 
 namespace findKthMaxUsingHeap
@@ -242,7 +242,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int k)] h o ↔ AReaches P step (St.b0 array k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findKthMaxUsingHeap
 
 namespace partition
@@ -253,7 +253,7 @@ theorem code_3 : code[3]? = some (.istore 4) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.iload 3) := rfl
 theorem code_6 : code[6]? = some (.iload 2) := rfl
-theorem code_7 : code[7]? = some (.invokestatic 382 3 .void) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 437 3 .void) := rfl
 theorem code_8 : code[8]? = some (.iload 1) := rfl
 theorem code_9 : code[9]? = some (.istore 5) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
@@ -269,14 +269,14 @@ theorem code_19 : code[19]? = some (.if_icmp .ge 25) := rfl
 theorem code_20 : code[20]? = some (.aload 0) := rfl
 theorem code_21 : code[21]? = some (.iload 5) := rfl
 theorem code_22 : code[22]? = some (.iload 6) := rfl
-theorem code_23 : code[23]? = some (.invokestatic 382 3 .void) := rfl
+theorem code_23 : code[23]? = some (.invokestatic 437 3 .void) := rfl
 theorem code_24 : code[24]? = some (.iinc 5 1#32) := rfl
 theorem code_25 : code[25]? = some (.iinc 6 1#32) := rfl
 theorem code_26 : code[26]? = some (.goto 12) := rfl
 theorem code_27 : code[27]? = some (.aload 0) := rfl
 theorem code_28 : code[28]? = some (.iload 5) := rfl
 theorem code_29 : code[29]? = some (.iload 2) := rfl
-theorem code_30 : code[30]? = some (.invokestatic 382 3 .void) := rfl
+theorem code_30 : code[30]? = some (.invokestatic 437 3 .void) := rfl
 theorem code_31 : code[31]? = some (.iload 5) := rfl
 theorem code_32 : code[32]? = some (.ireturn .int) := rfl
 
@@ -310,7 +310,7 @@ def step_b0 (array : Ref) (left right pivotIndex : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds pivotIndex (Array.size d1') then
-        AStep.call 382 [(Value.ref array), (Value.int pivotIndex), (Value.int right)] h RetTy.void (fun _ => (St.b8 array left right pivotIndex (Array.getD d1' (BitVec.toNat pivotIndex) 0#32)))
+        AStep.call 437 [(Value.ref array), (Value.int pivotIndex), (Value.int right)] h RetTy.void (fun _ => (St.b8 array left right pivotIndex (Array.getD d1' (BitVec.toNat pivotIndex) 0#32)))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -337,7 +337,7 @@ def step_b15 (array : Ref) (left right pivotIndex pivotValue storeIndex i : I32)
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b20 (array : Ref) (left right pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
-  AStep.call 382 [(Value.ref array), (Value.int storeIndex), (Value.int i)] h RetTy.void (fun _ => (St.b24 array left right pivotIndex pivotValue storeIndex i))
+  AStep.call 437 [(Value.ref array), (Value.int storeIndex), (Value.int i)] h RetTy.void (fun _ => (St.b24 array left right pivotIndex pivotValue storeIndex i))
 
 def step_b24 (array : Ref) (left right pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b25 array left right pivotIndex pivotValue (storeIndex + 1#32) i) h
@@ -346,7 +346,7 @@ def step_b25 (array : Ref) (left right pivotIndex pivotValue storeIndex i : I32)
   AStep.jump (St.b12 array left right pivotIndex pivotValue storeIndex (i + 1#32)) h
 
 def step_b27 (array : Ref) (left right pivotIndex pivotValue storeIndex l6 : I32) (h : Heap) : AStep St :=
-  AStep.call 382 [(Value.ref array), (Value.int storeIndex), (Value.int right)] h RetTy.void (fun _ => (St.b31 array left right pivotIndex pivotValue storeIndex l6))
+  AStep.call 437 [(Value.ref array), (Value.int storeIndex), (Value.int right)] h RetTy.void (fun _ => (St.b31 array left right pivotIndex pivotValue storeIndex l6))
 
 def step_b31 (array : Ref) (left right pivotIndex pivotValue storeIndex l6 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int storeIndex)) h)
@@ -439,7 +439,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right pivotIndex : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right), (Value.int pivotIndex)] h o ↔ AReaches P step (St.b0 array left right pivotIndex) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end partition
 
 namespace quickSelect
@@ -524,7 +524,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right kSmallest : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right), (Value.int kSmallest)] h o ↔ AReaches P step (St.b0 array left right kSmallest) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end quickSelect
 
 namespace swap
@@ -607,7 +607,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 array i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap
 
 end Gen.com_thealgorithms_maths_FindKthNumber

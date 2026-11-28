@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HarshadNumber.isHarshad:(J)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 402
+abbrev id : Nat := 458
 end isHarshad_J_Z
 
 namespace isHarshad_Ljava_lang_String_Z
@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .caload,
   .istore 7,
   .iload 7,
-  .invokestatic 751 1 .int,
+  .invokestatic 896 1 .int,
   .if_ .eq 58,
   .iload 3,
   .iload 7,
@@ -126,7 +126,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HarshadNumber.isHarshad:(Ljava/lang/String;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 403
+abbrev id : Nat := 459
 end isHarshad_Ljava_lang_String_Z
 
 end Gen.com_thealgorithms_maths_HarshadNumber

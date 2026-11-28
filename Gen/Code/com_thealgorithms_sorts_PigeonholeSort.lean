@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/PigeonholeSort.checkForNegativeInput:([I)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 649
+abbrev id : Nat := 773
 end checkForNegativeInput
 
 namespace collectFromPigeonHoles
@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/PigeonholeSort.collectFromPigeonHoles:([ILjava/lang/Iterable;)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 650
+abbrev id : Nat := 774
 end collectFromPigeonHoles
 
 namespace populatePigeonHoles
@@ -104,14 +104,14 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/PigeonholeSort.populatePigeonHoles:([ILjava/util/List;)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 651
+abbrev id : Nat := 775
 end populatePigeonHoles
 
 namespace sort
 /-- Bytecode of `com/thealgorithms/sorts/PigeonholeSort.sort:([I)[I`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 649 1 .void,
+  .invokestatic 773 1 .void,
   .aload 0,
   .arraylength,
   .if_ .ne 7,
@@ -127,15 +127,15 @@ def code : Array JVM.Instr := #[
   .astore 2,
   .aload 0,
   .aload 2,
-  .invokestatic 651 2 .void,
+  .invokestatic 775 2 .void,
   .aload 0,
   .aload 2,
-  .invokestatic 650 2 .void,
+  .invokestatic 774 2 .void,
   .aload 0,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/PigeonholeSort.sort:([I)[I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 652
+abbrev id : Nat := 776
 end sort
 
 end Gen.com_thealgorithms_sorts_PigeonholeSort

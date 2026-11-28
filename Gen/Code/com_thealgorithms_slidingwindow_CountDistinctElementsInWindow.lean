@@ -122,7 +122,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/CountDistinctElementsInWindow.countDistinct:([II)[I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 607
+abbrev id : Nat := 731
 end countDistinct
 
 end Gen.com_thealgorithms_slidingwindow_CountDistinctElementsInWindow

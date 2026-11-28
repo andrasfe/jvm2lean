@@ -13,15 +13,15 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .istore 1,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "dstore_2 (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .dstore 2,
   .iconst 2#32,
   .istore 4,
   .iload 4,
-  .unsupported "i2d (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .i2d,
+  .dload 2,
+  .dcmpg,
   .if_ .gt 31,
   .iload 0,
   .iload 4,
@@ -37,22 +37,22 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .iinc 4 1#32,
   .goto 12,
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "d2i (floating point)",
-  .unsupported "i2d (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .dload 2,
+  .dload 2,
+  .d2i,
+  .i2d,
+  .dcmpl,
   .if_ .ne 42,
   .iload 1,
-  .unsupported "dload_2 (floating point)",
-  .unsupported "d2i (floating point)",
+  .dload 2,
+  .d2i,
   .isub,
   .istore 1,
   .iload 1,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AliquotSum.getAliquotSum:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 335
+abbrev id : Nat := 360
 end getAliquotSum
 
 namespace lambda_S_getAliquotValue_S_0
@@ -63,7 +63,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AliquotSum.lambda$getAliquotValue$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 336
+abbrev id : Nat := 361
 end lambda_S_getAliquotValue_S_0
 
 namespace lambda_S_getAliquotValue_S_1
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AliquotSum.lambda$getAliquotValue$1:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 337
+abbrev id : Nat := 362
 end lambda_S_getAliquotValue_S_1
 
 end Gen.com_thealgorithms_maths_AliquotSum

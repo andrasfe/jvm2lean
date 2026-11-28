@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (parts : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref parts)] h o ↔ AReaches P step (St.b0 parts) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hash
 
 namespace hashPublicKey
@@ -106,7 +106,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (wotsPublicKey : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref wotsPublicKey)] h o ↔ AReaches P step (St.b0 wotsPublicKey) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hashPublicKey
 
 namespace verify
@@ -281,7 +281,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (message signature publicKey : Ref) (w : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref message), (Value.ref signature), (Value.ref publicKey), (Value.int w)] h o ↔ AReaches P step (St.b0 message signature publicKey w) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end verify
 
 end Gen.com_thealgorithms_ciphers_MerkleSignatureScheme

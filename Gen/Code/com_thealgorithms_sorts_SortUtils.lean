@@ -14,12 +14,12 @@ def code : Array JVM.Instr := #[
   .iinc 1 1#32,
   .iload 2,
   .iinc 2 (-1#32),
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .goto 0,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.flip:([Ljava/lang/Comparable;II)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 669
+abbrev id : Nat := 793
 end flip
 
 namespace greater
@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.greater:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 670
+abbrev id : Nat := 794
 end greater
 
 namespace greaterOrEqual
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.greaterOrEqual:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 671
+abbrev id : Nat := 795
 end greaterOrEqual
 
 namespace isSorted
@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .unsupported "aaload",
-  .invokestatic 673 2 .int,
+  .invokestatic 797 2 .int,
   .if_ .eq 18,
   .iconst 0#32,
   .ireturn .bool,
@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.isSorted:([Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 672
+abbrev id : Nat := 796
 end isSorted
 
 namespace less
@@ -97,7 +97,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.less:(Ljava/lang/Comparable;Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 673
+abbrev id : Nat := 797
 end less
 
 namespace swap
@@ -123,7 +123,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SortUtils.swap:([Ljava/lang/Object;II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 674
+abbrev id : Nat := 798
 end swap
 
 end Gen.com_thealgorithms_sorts_SortUtils

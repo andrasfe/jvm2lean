@@ -19,19 +19,33 @@ theorem code_3 : code[3]? = some (.dup) := rfl
 theorem code_4 : code[4]? = some (.ldc_str "Input n must be non-negative") := rfl
 theorem code_5 : code[5]? = some (.init_exn true) := rfl
 theorem code_6 : code[6]? = some (.athrow) := rfl
-theorem code_7 : code[7]? = some (.unsupported "ldc2_w (floating point)") := rfl
+theorem code_7 : code[7]? = some (.dconst 4617315517961601024#64) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_9 : code[9]? = some (.dstore 1) := rfl
+theorem code_10 : code[10]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_11 : code[11]? = some (.dload 1) := rfl
+theorem code_12 : code[12]? = some (.dadd) := rfl
+theorem code_13 : code[13]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_14 : code[14]? = some (.ddiv) := rfl
+theorem code_15 : code[15]? = some (.dstore 3) := rfl
+theorem code_16 : code[16]? = some (.dload 3) := rfl
+theorem code_17 : code[17]? = some (.iload 0) := rfl
+theorem code_18 : code[18]? = some (.i2d) := rfl
+theorem code_19 : code[19]? = some (.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (n_ : I32)
   | b2 (n_ : I32)
   | b7 (n_ : I32)
+  | b9 (n_ : I32) (s0 : F64)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 n_ => { pc := 0, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b2 n_ => { pc := 2, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b7 n_ => { pc := 7, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b9 n_ s0 => { pc := 9, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
 
 def step_b0 (n_ : I32) (h : Heap) : AStep St :=
   bif BitVec.sle 0#32 n_ then
@@ -43,18 +57,23 @@ def step_b2 (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "Input n must be non-negative") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "Input n must be non-negative"))))
 
 def step_b7 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "ldc2_w (floating point)")
+  AStep.call 957 [(Value.double 4617315517961601024#64)] h RetTy.double (fun r1' => (St.b9 n_ r1'))
+
+def step_b9 (n_ : I32) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 n_, h => step_b0 n_ h
   | .b2 n_, h => step_b2 n_ h
   | .b7 n_, h => step_b7 n_ h
+  | .b9 n_ s0, h => step_b9 n_ s0 h
 
 def len : St → Nat
   | .b0 _ => 2
   | .b2 _ => 5
-  | .b7 _ => 1
+  | .b7 _ => 2
+  | .b9 _ _ => 11
 
 theorem sim_b0 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -67,9 +86,14 @@ theorem sim_b2 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b2, code_2, code_3, code_4, code_5, code_6]
 
 theorem sim_b7 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 7, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 2) code { pc := 7, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b7 n_ h).run P n code conc := by
-  jvm_sim [conc, step_b7, code_7]
+  jvm_sim [conc, step_b7, code_7, code_8]
+
+theorem sim_b9 (P : Program) (n_ : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 11) code { pc := 9, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b9 n_ s0 h).run P n code conc := by
+  jvm_sim [conc, step_b9, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -77,6 +101,7 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b0 n_ => exact sim_b0 P n_ h n
   | b2 n_ => exact sim_b2 P n_ h n
   | b7 n_ => exact sim_b7 P n_ h n
+  | b9 n_ s0 => exact sim_b9 P n_ s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -85,7 +110,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fibBinet
 
 namespace fibBotUp
@@ -162,7 +187,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fibBotUp
 
 namespace fibMemo
@@ -239,7 +264,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fibMemo
 
 namespace fibOptimized
@@ -411,7 +436,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fibOptimized
 
 end Gen.com_thealgorithms_dynamicprogramming_Fibonacci

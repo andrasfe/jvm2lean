@@ -154,7 +154,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkForNegativeInput
 
 namespace collectFromPigeonHoles
@@ -198,7 +198,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array pigeonHoles : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref pigeonHoles)] h o ↔ AReaches P step (St.b0 array pigeonHoles) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end collectFromPigeonHoles
 
 namespace populatePigeonHoles
@@ -309,12 +309,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array pigeonHoles : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref pigeonHoles)] h o ↔ AReaches P step (St.b0 array pigeonHoles) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end populatePigeonHoles
 
 namespace sort
 theorem code_0 : code[0]? = some (.aload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 649 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 773 1 .void) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.arraylength) := rfl
 theorem code_4 : code[4]? = some (.if_ .ne 7) := rfl
@@ -338,7 +338,7 @@ def conc : St → Frame
   | .b7 array => { pc := 7, locals := [(Value.ref array), Value.top, Value.top], stack := [] }
 
 def step_b0 (array : Ref) (h : Heap) : AStep St :=
-  AStep.call 649 [(Value.ref array)] h RetTy.void (fun _ => (St.b2 array))
+  AStep.call 773 [(Value.ref array)] h RetTy.void (fun _ => (St.b2 array))
 
 def step_b2 (array : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h array
@@ -404,7 +404,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 end Gen.com_thealgorithms_sorts_PigeonholeSort

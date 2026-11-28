@@ -14,45 +14,45 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dstore_2 (floating point)",
+  .i2d,
+  .dconst 4621819117588971520#64,
+  .ddiv,
+  .dstore 2,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dstore (floating point)",
+  .i2d,
+  .dconst 4615514078110652826#64,
+  .ddiv,
+  .dstore 4,
   .unsupported "new com/thealgorithms/others/KochSnowflake$Vector2",
   .dup,
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dload (floating point)",
+  .dload 2,
+  .dload 4,
   .unsupported "invokespecial com/thealgorithms/others/KochSnowflake$Vector2.<init>:(DD)V",
   .astore 6,
   .unsupported "new com/thealgorithms/others/KochSnowflake$Vector2",
   .dup,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "invokestatic java/lang/Math.sin:(D)D (floating point)",
+  .i2d,
+  .dconst 4611686018427387904#64,
+  .ddiv,
+  .dconst 4607394977673999205#64,
+  .unsupported "invokestatic java/lang/Math.sin:(D)D (the JDK specifies the result only to within 1-2 ulp)",
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dadd (floating point)",
+  .i2d,
+  .dmul,
+  .dconst 4605380978949069210#64,
+  .dmul,
+  .dload 4,
+  .dadd,
   .unsupported "invokespecial com/thealgorithms/others/KochSnowflake$Vector2.<init>:(DD)V",
   .astore 7,
   .unsupported "new com/thealgorithms/others/KochSnowflake$Vector2",
   .dup,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dload (floating point)",
+  .i2d,
+  .dload 2,
+  .dsub,
+  .dload 4,
   .unsupported "invokespecial com/thealgorithms/others/KochSnowflake$Vector2.<init>:(DD)V",
   .astore 8,
   .unsupported "new java/util/ArrayList",
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/KochSnowflake.getKochSnowflake:(II)Ljava/awt/image/BufferedImage;", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 560
+abbrev id : Nat := 653
 end getKochSnowflake
 
 namespace iterate
@@ -108,7 +108,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/KochSnowflake.iterate:(Ljava/util/ArrayList;I)Ljava/util/ArrayList;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 561
+abbrev id : Nat := 654
 end iterate
 
 end Gen.com_thealgorithms_others_KochSnowflake

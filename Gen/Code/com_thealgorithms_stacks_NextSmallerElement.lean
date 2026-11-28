@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .astore 2,
   .aload 1,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .iconst 0#32,
   .istore 3,
   .iload 3,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/NextSmallerElement.findNextSmallerElements:([I)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 686
+abbrev id : Nat := 810
 end findNextSmallerElements
 
 end Gen.com_thealgorithms_stacks_NextSmallerElement

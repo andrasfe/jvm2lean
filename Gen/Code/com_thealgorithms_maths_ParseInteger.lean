@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ParseInteger.checkInput:(Ljava/lang/String;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 442
+abbrev id : Nat := 501
 end checkInput
 
 namespace digitToInt
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ParseInteger.digitToInt:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 443
+abbrev id : Nat := 502
 end digitToInt
 
 end Gen.com_thealgorithms_maths_ParseInteger

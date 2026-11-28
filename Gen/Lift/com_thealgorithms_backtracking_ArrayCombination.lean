@@ -104,7 +104,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end combination
 
 namespace combine
@@ -146,7 +146,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (combinations current : Ref) (start n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref combinations), (Value.ref current), (Value.int start), (Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 combinations current start n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end combine
 
 end Gen.com_thealgorithms_backtracking_ArrayCombination

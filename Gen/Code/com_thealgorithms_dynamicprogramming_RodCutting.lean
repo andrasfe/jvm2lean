@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iaload,
   .iadd,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 4,
   .iinc 5 1#32,
   .goto 35,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/RodCutting.cutRod:([II)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 272
+abbrev id : Nat := 287
 end cutRod
 
 end Gen.com_thealgorithms_dynamicprogramming_RodCutting

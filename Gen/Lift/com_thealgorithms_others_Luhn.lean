@@ -15,7 +15,7 @@ namespace luhnCheck
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 0) := rfl
 theorem code_2 : code[2]? = some (.arraylength) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 790 2 .ref) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 964 2 .ref) := rfl
 theorem code_4 : code[4]? = some (.astore 1) := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
 theorem code_6 : code[6]? = some (.istore 2) := rfl
@@ -99,7 +99,7 @@ def step_b0 (digits : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 790 [(Value.ref digits), (Value.int (BitVec.ofNat 32 n1'))] h RetTy.ref (fun r2' => (St.b4 digits r2')))
+      AStep.call 964 [(Value.ref digits), (Value.int (BitVec.ofNat 32 n1'))] h RetTy.ref (fun r2' => (St.b4 digits r2')))
 
 def step_b4 (digits s0 : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h s0
@@ -289,7 +289,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (digits : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref digits)] h o ↔ AReaches P step (St.b0 digits) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end luhnCheck
 
 end Gen.com_thealgorithms_others_Luhn

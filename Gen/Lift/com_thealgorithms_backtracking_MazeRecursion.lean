@@ -140,7 +140,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (map : Ref) (row column : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref map), (Value.int row), (Value.int column)] h o ↔ AReaches P step (St.b0 map row column) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isInBounds
 
 namespace solve
@@ -232,7 +232,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (map : Ref) (row column goalRow goalColumn : I32) (directions : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref map), (Value.int row), (Value.int column), (Value.int goalRow), (Value.int goalColumn), (Value.ref directions)] h o ↔ AReaches P step (St.b0 map row column goalRow goalColumn directions) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solve
 
 namespace solveMazeUsingFirstStrategy
@@ -374,7 +374,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (map : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref map)] h o ↔ AReaches P step (St.b0 map) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solveMazeUsingFirstStrategy
 
 namespace solveMazeUsingSecondStrategy
@@ -516,7 +516,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (map : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref map)] h o ↔ AReaches P step (St.b0 map) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solveMazeUsingSecondStrategy
 
 namespace validateCoordinates
@@ -749,7 +749,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (map : Ref) (startRow startColumn goalRow goalColumn : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref map), (Value.int startRow), (Value.int startColumn), (Value.int goalRow), (Value.int goalColumn)] h o ↔ AReaches P step (St.b0 map startRow startColumn goalRow goalColumn) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateCoordinates
 
 namespace validateMaze
@@ -851,7 +851,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (map : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref map)] h o ↔ AReaches P step (St.b0 map) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateMaze
 
 end Gen.com_thealgorithms_backtracking_MazeRecursion

@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciLoop.compute:(I)Ljava/math/BigInteger;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 374
+abbrev id : Nat := 429
 end compute
 
 end Gen.com_thealgorithms_maths_FibonacciLoop

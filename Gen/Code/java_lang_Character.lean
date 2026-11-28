@@ -8,11 +8,11 @@ namespace digit_CI_I
 def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
-  .invokestatic 747 2 .int,
+  .invokestatic 892 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.digit:(CI)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 746
+abbrev id : Nat := 891
 end digit_CI_I
 
 namespace digit_II_I
@@ -26,18 +26,18 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.digit:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 747
+abbrev id : Nat := 892
 end digit_II_I
 
 namespace getNumericValue_C_I
 /-- Bytecode of `java/lang/Character.getNumericValue:(C)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 749 1 .int,
+  .invokestatic 894 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.getNumericValue:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 748
+abbrev id : Nat := 893
 end getNumericValue_C_I
 
 namespace getNumericValue_I_I
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.getNumericValue:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 749
+abbrev id : Nat := 894
 end getNumericValue_I_I
 
 namespace getType
@@ -63,18 +63,18 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.getType:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 750
+abbrev id : Nat := 895
 end getType
 
 namespace isDigit_C_Z
 /-- Bytecode of `java/lang/Character.isDigit:(C)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 752 1 .int,
+  .invokestatic 897 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isDigit:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 751
+abbrev id : Nat := 896
 end isDigit_C_Z
 
 namespace isDigit_I_Z
@@ -87,18 +87,18 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isDigit:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 752
+abbrev id : Nat := 897
 end isDigit_I_Z
 
 namespace isLetter_C_Z
 /-- Bytecode of `java/lang/Character.isLetter:(C)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 754 1 .int,
+  .invokestatic 899 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isLetter:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 753
+abbrev id : Nat := 898
 end isLetter_C_Z
 
 namespace isLetter_I_Z
@@ -106,7 +106,7 @@ namespace isLetter_I_Z
 def code : Array JVM.Instr := #[
   .iconst 62#32,
   .iload 0,
-  .invokestatic 750 1 .int,
+  .invokestatic 895 1 .int,
   .ishr,
   .iconst 1#32,
   .iand,
@@ -117,18 +117,18 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isLetter:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 754
+abbrev id : Nat := 899
 end isLetter_I_Z
 
 namespace isLetterOrDigit_C_Z
 /-- Bytecode of `java/lang/Character.isLetterOrDigit:(C)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 756 1 .int,
+  .invokestatic 901 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isLetterOrDigit:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 755
+abbrev id : Nat := 900
 end isLetterOrDigit_C_Z
 
 namespace isLetterOrDigit_I_Z
@@ -136,7 +136,7 @@ namespace isLetterOrDigit_I_Z
 def code : Array JVM.Instr := #[
   .iconst 574#32,
   .iload 0,
-  .invokestatic 750 1 .int,
+  .invokestatic 895 1 .int,
   .ishr,
   .iconst 1#32,
   .iand,
@@ -147,18 +147,18 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isLetterOrDigit:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 756
+abbrev id : Nat := 901
 end isLetterOrDigit_I_Z
 
 namespace isLowerCase_C_Z
 /-- Bytecode of `java/lang/Character.isLowerCase:(C)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 758 1 .int,
+  .invokestatic 903 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isLowerCase:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 757
+abbrev id : Nat := 902
 end isLowerCase_C_Z
 
 namespace isLowerCase_I_Z
@@ -171,18 +171,18 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isLowerCase:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 758
+abbrev id : Nat := 903
 end isLowerCase_I_Z
 
 namespace isUpperCase_C_Z
 /-- Bytecode of `java/lang/Character.isUpperCase:(C)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 760 1 .int,
+  .invokestatic 905 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isUpperCase:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 759
+abbrev id : Nat := 904
 end isUpperCase_C_Z
 
 namespace isUpperCase_I_Z
@@ -195,18 +195,18 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isUpperCase:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 760
+abbrev id : Nat := 905
 end isUpperCase_I_Z
 
 namespace isWhitespace_C_Z
 /-- Bytecode of `java/lang/Character.isWhitespace:(C)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 762 1 .int,
+  .invokestatic 907 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isWhitespace:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 761
+abbrev id : Nat := 906
 end isWhitespace_C_Z
 
 namespace isWhitespace_I_Z
@@ -219,19 +219,19 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/lang/Character.isWhitespace:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 762
+abbrev id : Nat := 907
 end isWhitespace_I_Z
 
 namespace toLowerCase_C_C
 /-- Bytecode of `java/lang/Character.toLowerCase:(C)C`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 764 1 .int,
+  .invokestatic 909 1 .int,
   .i2c,
   .ireturn .char]
 def method : JVM.Method := { name := "java/lang/Character.toLowerCase:(C)C", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 763
+abbrev id : Nat := 908
 end toLowerCase_C_C
 
 namespace toLowerCase_I_I
@@ -244,19 +244,19 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.toLowerCase:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 764
+abbrev id : Nat := 909
 end toLowerCase_I_I
 
 namespace toUpperCase_C_C
 /-- Bytecode of `java/lang/Character.toUpperCase:(C)C`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 766 1 .int,
+  .invokestatic 911 1 .int,
   .i2c,
   .ireturn .char]
 def method : JVM.Method := { name := "java/lang/Character.toUpperCase:(C)C", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 765
+abbrev id : Nat := 910
 end toUpperCase_C_C
 
 namespace toUpperCase_I_I
@@ -269,7 +269,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Character.toUpperCase:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 766
+abbrev id : Nat := 911
 end toUpperCase_I_I
 
 end Gen.java_lang_Character

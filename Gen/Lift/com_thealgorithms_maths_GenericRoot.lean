@@ -13,7 +13,7 @@ namespace Gen.com_thealgorithms_maths_GenericRoot
 
 namespace genericRoot
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_2 : code[2]? = some (.istore 1) := rfl
 theorem code_3 : code[3]? = some (.iload 1) := rfl
 theorem code_4 : code[4]? = some (.iconst 10#32) := rfl
@@ -21,8 +21,8 @@ theorem code_5 : code[5]? = some (.if_icmp .ge 8) := rfl
 theorem code_6 : code[6]? = some (.iload 1) := rfl
 theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 theorem code_8 : code[8]? = some (.iload 1) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 396 1 .int) := rfl
-theorem code_10 : code[10]? = some (.invokestatic 395 1 .int) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 452 1 .int) := rfl
+theorem code_10 : code[10]? = some (.invokestatic 451 1 .int) := rfl
 theorem code_11 : code[11]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -44,7 +44,7 @@ def conc : St → Frame
   | .b11 n_ number s0 => { pc := 11, locals := [(Value.int n_), (Value.int number)], stack := [(Value.int s0)] }
 
 def step_b0 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int n_)] h RetTy.int (fun r1' => (St.b2 n_ r1'))
+  AStep.call 943 [(Value.int n_)] h RetTy.int (fun r1' => (St.b2 n_ r1'))
 
 def step_b2 (n_ s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle 10#32 s0 then
@@ -56,10 +56,10 @@ def step_b6 (n_ number : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int number)) h)
 
 def step_b8 (n_ number : I32) (h : Heap) : AStep St :=
-  AStep.call 396 [(Value.int number)] h RetTy.int (fun r1' => (St.b10 n_ number r1'))
+  AStep.call 452 [(Value.int number)] h RetTy.int (fun r1' => (St.b10 n_ number r1'))
 
 def step_b10 (n_ number s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 395 [(Value.int s0)] h RetTy.int (fun r1' => (St.b11 n_ number r1'))
+  AStep.call 451 [(Value.int s0)] h RetTy.int (fun r1' => (St.b11 n_ number r1'))
 
 def step_b11 (n_ number s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -128,7 +128,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end genericRoot
 
 namespace sumOfDigits
@@ -169,7 +169,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sumOfDigits
 
 end Gen.com_thealgorithms_maths_GenericRoot

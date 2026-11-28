@@ -104,7 +104,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (table : Ref) (firstColumnIndex secondColumnIndex : I32) (columnToSwitch : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref table), (Value.int firstColumnIndex), (Value.int secondColumnIndex), (Value.ref columnToSwitch)] h o ↔ AReaches P step (St.b0 table firstColumnIndex secondColumnIndex columnToSwitch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end switchColumns
 
 end Gen.com_thealgorithms_ciphers_ColumnarTranspositionCipher

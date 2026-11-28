@@ -150,7 +150,7 @@ def code : Array JVM.Instr := #[
   .goto 50,
   .aload 4,
   .aload 2,
-  .invokestatic 789 2 .int,
+  .invokestatic 963 2 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/MerkleSignatureScheme.verify:([BLcom/thealgorithms/ciphers/MerkleSignatureScheme$MerkleSignature;[BI)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/

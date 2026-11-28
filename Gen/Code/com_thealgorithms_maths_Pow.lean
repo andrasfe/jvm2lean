@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .lload 2,
   .iload 0,
   .i2l,
-  .invokestatic 788 2 .long,
+  .invokestatic 954 2 .long,
   .lstore 2,
   .iinc 4 1#32,
   .goto 11,
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Pow.pow:(II)J", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 452
+abbrev id : Nat := 515
 end pow
 
 end Gen.com_thealgorithms_maths_Pow

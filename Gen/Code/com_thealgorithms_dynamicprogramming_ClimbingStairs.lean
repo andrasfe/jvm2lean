@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/ClimbingStairs.numberOfWays:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 231
+abbrev id : Nat := 246
 end numberOfWays
 
 end Gen.com_thealgorithms_dynamicprogramming_ClimbingStairs

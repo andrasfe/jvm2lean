@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .iinc 6 1#32,
   .goto 28,
   .aload 3,
-  .invokestatic 806 1 .void,
+  .invokestatic 981 1 .void,
   .unsupported "new java/lang/StringBuilder",
   .dup,
   .unsupported "invokespecial java/lang/StringBuilder.<init>:()V",
@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/PasswordGen.generatePassword:(II)Ljava/lang/String;", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 571
+abbrev id : Nat := 665
 end generatePassword
 
 end Gen.com_thealgorithms_others_PasswordGen

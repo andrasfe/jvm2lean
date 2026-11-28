@@ -97,7 +97,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/ValidParentheses.isValid:(Ljava/lang/String;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 692
+abbrev id : Nat := 816
 end isValid
 
 end Gen.com_thealgorithms_stacks_ValidParentheses

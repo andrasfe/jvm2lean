@@ -174,7 +174,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (maze : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref maze)] h o ↔ AReaches P step (St.b0 maze) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findPaths
 
 namespace isSafe
@@ -319,7 +319,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (maze : Ref) (row col n_ : I32) (visited : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref maze), (Value.int row), (Value.int col), (Value.int n_), (Value.ref visited)] h o ↔ AReaches P step (St.b0 maze row col n_ visited) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isSafe
 
 namespace solve
@@ -420,7 +420,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (maze : Ref) (row col n_ : I32) (path visited results : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref maze), (Value.int row), (Value.int col), (Value.int n_), (Value.ref path), (Value.ref visited), (Value.ref results)] h o ↔ AReaches P step (St.b0 maze row col n_ path visited results) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solve
 
 end Gen.com_thealgorithms_backtracking_RatInAMaze

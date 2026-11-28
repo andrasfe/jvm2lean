@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/NonRepeatingElement.findNonRepeatingElements:([I)[I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 432
+abbrev id : Nat := 491
 end findNonRepeatingElements
 
 end Gen.com_thealgorithms_maths_NonRepeatingElement

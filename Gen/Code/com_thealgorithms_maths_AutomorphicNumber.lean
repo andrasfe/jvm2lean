@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AutomorphicNumber.isAutomorphic2:(J)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 341
+abbrev id : Nat := 380
 end isAutomorphic2
 
 namespace isAutomorphic
@@ -58,11 +58,11 @@ def code : Array JVM.Instr := #[
   .lstore 4,
   .goto 14,
   .lload 2,
-  .unsupported "ldc2_w (floating point)",
+  .dconst 4621819117588971520#64,
   .lload 6,
-  .unsupported "l2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.pow:(DD)D (floating point)",
-  .unsupported "d2l (floating point)",
+  .l2d,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .d2l,
   .lrem,
   .lstore 8,
   .lload 0,
@@ -75,7 +75,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AutomorphicNumber.isAutomorphic:(J)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 342
+abbrev id : Nat := 381
 end isAutomorphic
 
 end Gen.com_thealgorithms_maths_AutomorphicNumber

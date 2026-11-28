@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/KaprekarNumbers.isKaprekarNumber:(J)Z", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 409
+abbrev id : Nat := 468
 end isKaprekarNumber
 
 end Gen.com_thealgorithms_maths_KaprekarNumbers

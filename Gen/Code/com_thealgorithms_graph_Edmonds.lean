@@ -14,10 +14,10 @@ def code : Array JVM.Instr := #[
   .astore 4,
   .aload 3,
   .lconst 9223372036854775807#64,
-  .invokestatic 794 2 .void,
+  .invokestatic 969 2 .void,
   .aload 4,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .aload 1,
   .unsupported "invokeinterface java/util/List.iterator:()Ljava/util/Iterator;",
   .astore 5,
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .astore 5,
   .aload 5,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .iload 0,
   .newarray .bool,
   .astore 6,
@@ -312,12 +312,12 @@ def code : Array JVM.Instr := #[
   .iload 12,
   .aload 14,
   .iload 13,
-  .invokestatic 301 3 .long,
+  .invokestatic 322 3 .long,
   .ladd,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Edmonds.findMSARecursive:(ILjava/util/List;I)J", maxLocals := 23, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 301
+abbrev id : Nat := 322
 end findMSARecursive
 
 namespace findMinimumSpanningArborescence
@@ -341,11 +341,11 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .aload 1,
   .iload 2,
-  .invokestatic 301 3 .long,
+  .invokestatic 322 3 .long,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Edmonds.findMinimumSpanningArborescence:(ILjava/util/List;I)J", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 302
+abbrev id : Nat := 323
 end findMinimumSpanningArborescence
 
 end Gen.com_thealgorithms_graph_Edmonds

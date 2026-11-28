@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CreateBinaryTreeFromInorderPreorder.createTree:([Ljava/lang/Integer;[Ljava/lang/Integer;)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 201
+abbrev id : Nat := 216
 end createTree_ALjava_lang_IntegerALjava_lang_Integer_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createTree_ALjava_lang_IntegerALjava_lang_IntegerIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CreateBinaryTreeFromInorderPreorder.createTree:([Ljava/lang/Integer;[Ljava/lang/Integer;III)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 202
+abbrev id : Nat := 217
 end createTree_ALjava_lang_IntegerALjava_lang_IntegerIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createTreeOptimized_ALjava_lang_IntegerLjava_util_MapIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -154,7 +154,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CreateBinaryTreeFromInorderPreorder.createTreeOptimized:([Ljava/lang/Integer;Ljava/util/Map;III)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 203
+abbrev id : Nat := 218
 end createTreeOptimized_ALjava_lang_IntegerLjava_util_MapIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createTreeOptimized_ALjava_lang_IntegerALjava_lang_Integer_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -196,7 +196,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CreateBinaryTreeFromInorderPreorder.createTreeOptimized:([Ljava/lang/Integer;[Ljava/lang/Integer;)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 204
+abbrev id : Nat := 219
 end createTreeOptimized_ALjava_lang_IntegerALjava_lang_Integer_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 end Gen.com_thealgorithms_datastructures_trees_CreateBinaryTreeFromInorderPreorder

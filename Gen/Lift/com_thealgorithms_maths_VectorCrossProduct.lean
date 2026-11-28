@@ -12,7 +12,7 @@ set_option maxHeartbeats 2000000
 namespace Gen.com_thealgorithms_maths_VectorCrossProduct
 
 namespace main
-theorem code_0 : code[0]? = some (.invokestatic 497 0 .void) := rfl
+theorem code_0 : code[0]? = some (.invokestatic 568 0 .void) := rfl
 theorem code_1 : code[1]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -26,7 +26,7 @@ def conc : St → Frame
   | .b1 args => { pc := 1, locals := [(Value.ref args)], stack := [] }
 
 def step_b0 (args : Ref) (h : Heap) : AStep St :=
-  AStep.call 497 [] h RetTy.void (fun _ => (St.b1 args))
+  AStep.call 568 [] h RetTy.void (fun _ => (St.b1 args))
 
 def step_b1 (args : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -63,7 +63,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (args : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref args)] h o ↔ AReaches P step (St.b0 args) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end main
 
 namespace test
@@ -104,7 +104,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (h : Heap) (o : Outcome) :
     Calls P id [] h o ↔ AReaches P step St.b0 h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end test
 
 end Gen.com_thealgorithms_maths_VectorCrossProduct

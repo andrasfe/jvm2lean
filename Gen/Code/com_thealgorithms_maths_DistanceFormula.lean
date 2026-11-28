@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iaload,
   .isub,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .iadd,
   .istore 2,
   .iinc 3 1#32,
@@ -38,7 +38,77 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DistanceFormula.hammingDistance:([I[I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 357
+abbrev id : Nat := 406
 end hammingDistance
+
+namespace manhattanDistance
+/-- Bytecode of `com/thealgorithms/maths/DistanceFormula.manhattanDistance:(DDDD)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dload 4,
+  .dsub,
+  .invokestatic 942 1 .double,
+  .dload 2,
+  .dload 6,
+  .dsub,
+  .invokestatic 942 1 .double,
+  .dadd,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/DistanceFormula.manhattanDistance:(DDDD)D", maxLocals := 8, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 407
+end manhattanDistance
+
+namespace minkowskiDistance
+/-- Bytecode of `com/thealgorithms/maths/DistanceFormula.minkowskiDistance:([D[DI)D`. -/
+def code : Array JVM.Instr := #[
+  .dconst 0#64,
+  .dstore 3,
+  .dconst 0#64,
+  .dstore 5,
+  .aload 0,
+  .arraylength,
+  .aload 1,
+  .arraylength,
+  .if_icmp .eq 11,
+  .dconst 13830554455654793216#64,
+  .dreturn,
+  .iconst 0#32,
+  .istore 7,
+  .iload 7,
+  .aload 0,
+  .arraylength,
+  .if_icmp .ge 33,
+  .dload 5,
+  .aload 0,
+  .iload 7,
+  .daload,
+  .aload 1,
+  .iload 7,
+  .daload,
+  .dsub,
+  .iload 2,
+  .i2d,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .invokestatic 942 1 .double,
+  .dadd,
+  .dstore 5,
+  .iinc 7 1#32,
+  .goto 13,
+  .dload 5,
+  .dconst 4607182418800017408#64,
+  .iload 2,
+  .i2d,
+  .ddiv,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dstore 5,
+  .dload 5,
+  .dstore 3,
+  .dload 3,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/DistanceFormula.minkowskiDistance:([D[DI)D", maxLocals := 8, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 408
+end minkowskiDistance
 
 end Gen.com_thealgorithms_maths_DistanceFormula

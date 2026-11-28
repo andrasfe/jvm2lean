@@ -124,7 +124,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (octalDigit : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int octalDigit)] h o ↔ AReaches P step (St.b0 octalDigit) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end convertOctalDigitToBinary
 
 namespace convertOctalToBinary
@@ -139,7 +139,7 @@ theorem code_7 : code[7]? = some (.iconst 10#32) := rfl
 theorem code_8 : code[8]? = some (.irem) := rfl
 theorem code_9 : code[9]? = some (.istore 5) := rfl
 theorem code_10 : code[10]? = some (.iload 5) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 156 1 .long) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 158 1 .long) := rfl
 theorem code_12 : code[12]? = some (.lstore 6) := rfl
 theorem code_13 : code[13]? = some (.lload 1) := rfl
 theorem code_14 : code[14]? = some (.lload 6) := rfl
@@ -188,7 +188,7 @@ def step_b6 (octalNumber : I32) (binaryNumber digitPosition : I64) (l5 l6 : Valu
   bif decide (10#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 156 [(Value.int (BitVec.srem octalNumber 10#32))] h RetTy.long (fun r1' => (St.b12 octalNumber binaryNumber digitPosition (BitVec.srem octalNumber 10#32) l6 r1'))
+    AStep.call 158 [(Value.int (BitVec.srem octalNumber 10#32))] h RetTy.long (fun r1' => (St.b12 octalNumber binaryNumber digitPosition (BitVec.srem octalNumber 10#32) l6 r1'))
 
 def step_b12 (octalNumber : I32) (binaryNumber digitPosition : I64) (octalDigit : I32) (l6 : Value) (s0 : I64) (h : Heap) : AStep St :=
   bif decide (10#32 = 0#32) then
@@ -255,7 +255,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (octalNumber : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int octalNumber)] h o ↔ AReaches P step (St.b0 octalNumber) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end convertOctalToBinary
 
 end Gen.com_thealgorithms_conversions_OctalToBinary

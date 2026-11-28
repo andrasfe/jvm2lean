@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .isub,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .ireturn .int,
   .iload 0,
   .iload 1,
@@ -33,11 +33,11 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .irem,
-  .invokestatic 393 2 .int,
+  .invokestatic 449 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GCDRecursion.gcd:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 393
+abbrev id : Nat := 449
 end gcd
 
 end Gen.com_thealgorithms_maths_GCDRecursion

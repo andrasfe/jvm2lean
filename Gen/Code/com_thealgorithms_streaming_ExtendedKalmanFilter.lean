@@ -3,6 +3,18 @@ import JVM
 
 namespace Gen.com_thealgorithms_streaming_ExtendedKalmanFilter
 
+namespace lambda_S_predict_S_0
+/-- Bytecode of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$predict$0:([[D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .aload 1,
+  .invokestatic 828 2 .ref,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$predict$0:([[D[D)[D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 824
+end lambda_S_predict_S_0
+
 namespace lambda_S_predict_S_1
 /-- Bytecode of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$predict$1:([[D[D)[[D`. -/
 def code : Array JVM.Instr := #[
@@ -10,8 +22,20 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$predict$1:([[D[D)[[D", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 695
+abbrev id : Nat := 825
 end lambda_S_predict_S_1
+
+namespace lambda_S_update_S_0
+/-- Bytecode of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$update$0:([[D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .aload 1,
+  .invokestatic 828 2 .ref,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$update$0:([[D[D)[D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 826
+end lambda_S_update_S_0
 
 namespace lambda_S_update_S_1
 /-- Bytecode of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$update$1:([[D[D)[[D`. -/
@@ -20,8 +44,56 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$update$1:([[D[D)[[D", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 696
+abbrev id : Nat := 827
 end lambda_S_update_S_1
+
+namespace multiply
+/-- Bytecode of `com/thealgorithms/streaming/ExtendedKalmanFilter.multiply:([[D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .newarray_double,
+  .astore 2,
+  .iconst 0#32,
+  .istore 3,
+  .iload 3,
+  .aload 0,
+  .arraylength,
+  .if_icmp .ge 38,
+  .dconst 0#64,
+  .dstore 4,
+  .iconst 0#32,
+  .istore 6,
+  .iload 6,
+  .aload 1,
+  .arraylength,
+  .if_icmp .ge 32,
+  .dload 4,
+  .aload 0,
+  .iload 3,
+  .unsupported "aaload",
+  .iload 6,
+  .daload,
+  .aload 1,
+  .iload 6,
+  .daload,
+  .dmul,
+  .dadd,
+  .dstore 4,
+  .iinc 6 1#32,
+  .goto 14,
+  .aload 2,
+  .iload 3,
+  .dload 4,
+  .dastore,
+  .iinc 3 1#32,
+  .goto 6,
+  .aload 2,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.multiply:([[D[D)[D", maxLocals := 7, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 828
+end multiply
 
 namespace requireFiniteMatrix
 /-- Bytecode of `com/thealgorithms/streaming/ExtendedKalmanFilter.requireFiniteMatrix:([[D)V`. -/
@@ -52,10 +124,10 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 38,
   .aload 5,
   .iload 7,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 8,
+  .dload 8,
+  .invokestatic 915 1 .int,
   .if_ .ne 36,
   .new_exn "java/lang/ArithmeticException",
   .dup,
@@ -69,7 +141,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.requireFiniteMatrix:([[D)V", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 697
+abbrev id : Nat := 829
 end requireFiniteMatrix
 
 namespace requireMatrix
@@ -127,15 +199,15 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 66,
   .aload 8,
   .iload 10,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 11,
+  .dload 11,
+  .invokestatic 915 1 .int,
   .if_ .ne 64,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
   .aload 3,
-  .unsupported "dload (floating point)",
+  .dload 11,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .init_exn true,
   .athrow,
@@ -146,7 +218,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.requireMatrix:([[DIILjava/lang/String;)V", maxLocals := 13, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 698
+abbrev id : Nat := 830
 end requireMatrix
 
 namespace requireVector
@@ -177,15 +249,15 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 39,
   .aload 3,
   .iload 5,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 6,
+  .dload 6,
+  .invokestatic 915 1 .int,
   .if_ .ne 37,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
   .aload 2,
-  .unsupported "dload (floating point)",
+  .dload 6,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .init_exn true,
   .athrow,
@@ -194,7 +266,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/ExtendedKalmanFilter.requireVector:([DILjava/lang/String;)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 699
+abbrev id : Nat := 831
 end requireVector
 
 end Gen.com_thealgorithms_streaming_ExtendedKalmanFilter

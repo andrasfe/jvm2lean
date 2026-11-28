@@ -88,7 +88,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/YensKShortestPaths.validate:([[IIII)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 320
+abbrev id : Nat := 341
 end validate
 
 end Gen.com_thealgorithms_graph_YensKShortestPaths

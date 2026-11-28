@@ -11,11 +11,11 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .istore 2,
   .iload 1,
-  .invokestatic 401 1 .int,
+  .invokestatic 457 1 .int,
   .istore 1,
   .iload 2,
-  .invokestatic 401 1 .int,
-  .invokestatic 401 1 .int,
+  .invokestatic 457 1 .int,
+  .invokestatic 457 1 .int,
   .istore 2,
   .iload 1,
   .iload 2,
@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HappyNumber.isHappy:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 400
+abbrev id : Nat := 456
 end isHappy
 
 namespace sumOfSquares
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/HappyNumber.sumOfSquares:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 401
+abbrev id : Nat := 457
 end sumOfSquares
 
 end Gen.com_thealgorithms_maths_HappyNumber

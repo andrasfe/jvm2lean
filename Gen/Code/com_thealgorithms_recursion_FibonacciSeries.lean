@@ -21,16 +21,16 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .isub,
-  .invokestatic 591 1 .int,
+  .invokestatic 713 1 .int,
   .iload 0,
   .iconst 2#32,
   .isub,
-  .invokestatic 591 1 .int,
+  .invokestatic 713 1 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/FibonacciSeries.fibonacci:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 591
+abbrev id : Nat := 713
 end fibonacci
 
 end Gen.com_thealgorithms_recursion_FibonacciSeries

@@ -16,14 +16,14 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 0,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 21,
   .iconst 2#32,
   .iload 0,
   .imul,
   .iconst 1#32,
   .iadd,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 21,
   .iconst 1#32,
   .goto 22,
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GermainPrimeAndSafePrime.isGermainPrime:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 397
+abbrev id : Nat := 453
 end isGermainPrime
 
 namespace isSafePrime
@@ -53,14 +53,14 @@ def code : Array JVM.Instr := #[
   .irem,
   .if_ .ne 27,
   .iload 0,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 27,
   .iload 0,
   .iconst 1#32,
   .isub,
   .iconst 2#32,
   .idiv,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 27,
   .iconst 1#32,
   .goto 28,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GermainPrimeAndSafePrime.isSafePrime:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 398
+abbrev id : Nat := 454
 end isSafePrime
 
 end Gen.com_thealgorithms_maths_GermainPrimeAndSafePrime

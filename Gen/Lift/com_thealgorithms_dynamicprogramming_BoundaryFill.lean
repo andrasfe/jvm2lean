@@ -19,20 +19,20 @@ theorem code_3 : code[3]? = some (.if_ .lt 93) := rfl
 theorem code_4 : code[4]? = some (.aload 0) := rfl
 theorem code_5 : code[5]? = some (.iload 1) := rfl
 theorem code_6 : code[6]? = some (.iload 2) := rfl
-theorem code_7 : code[7]? = some (.invokestatic 227 3 .int) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 242 3 .int) := rfl
 theorem code_8 : code[8]? = some (.iload 3) := rfl
 theorem code_9 : code[9]? = some (.if_icmp .eq 93) := rfl
 theorem code_10 : code[10]? = some (.aload 0) := rfl
 theorem code_11 : code[11]? = some (.iload 1) := rfl
 theorem code_12 : code[12]? = some (.iload 2) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 227 3 .int) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 242 3 .int) := rfl
 theorem code_14 : code[14]? = some (.iload 4) := rfl
 theorem code_15 : code[15]? = some (.if_icmp .eq 93) := rfl
 theorem code_16 : code[16]? = some (.aload 0) := rfl
 theorem code_17 : code[17]? = some (.iload 1) := rfl
 theorem code_18 : code[18]? = some (.iload 2) := rfl
 theorem code_19 : code[19]? = some (.iload 3) := rfl
-theorem code_20 : code[20]? = some (.invokestatic 228 4 .void) := rfl
+theorem code_20 : code[20]? = some (.invokestatic 243 4 .void) := rfl
 theorem code_21 : code[21]? = some (.aload 0) := rfl
 theorem code_22 : code[22]? = some (.iload 1) := rfl
 theorem code_23 : code[23]? = some (.iconst 1#32) := rfl
@@ -40,7 +40,7 @@ theorem code_24 : code[24]? = some (.iadd) := rfl
 theorem code_25 : code[25]? = some (.iload 2) := rfl
 theorem code_26 : code[26]? = some (.iload 3) := rfl
 theorem code_27 : code[27]? = some (.iload 4) := rfl
-theorem code_28 : code[28]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_28 : code[28]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_29 : code[29]? = some (.aload 0) := rfl
 theorem code_30 : code[30]? = some (.iload 1) := rfl
 theorem code_31 : code[31]? = some (.iconst 1#32) := rfl
@@ -48,7 +48,7 @@ theorem code_32 : code[32]? = some (.isub) := rfl
 theorem code_33 : code[33]? = some (.iload 2) := rfl
 theorem code_34 : code[34]? = some (.iload 3) := rfl
 theorem code_35 : code[35]? = some (.iload 4) := rfl
-theorem code_36 : code[36]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_36 : code[36]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_37 : code[37]? = some (.aload 0) := rfl
 theorem code_38 : code[38]? = some (.iload 1) := rfl
 theorem code_39 : code[39]? = some (.iload 2) := rfl
@@ -56,7 +56,7 @@ theorem code_40 : code[40]? = some (.iconst 1#32) := rfl
 theorem code_41 : code[41]? = some (.iadd) := rfl
 theorem code_42 : code[42]? = some (.iload 3) := rfl
 theorem code_43 : code[43]? = some (.iload 4) := rfl
-theorem code_44 : code[44]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_44 : code[44]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_45 : code[45]? = some (.aload 0) := rfl
 theorem code_46 : code[46]? = some (.iload 1) := rfl
 theorem code_47 : code[47]? = some (.iload 2) := rfl
@@ -64,7 +64,7 @@ theorem code_48 : code[48]? = some (.iconst 1#32) := rfl
 theorem code_49 : code[49]? = some (.isub) := rfl
 theorem code_50 : code[50]? = some (.iload 3) := rfl
 theorem code_51 : code[51]? = some (.iload 4) := rfl
-theorem code_52 : code[52]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_52 : code[52]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_53 : code[53]? = some (.aload 0) := rfl
 theorem code_54 : code[54]? = some (.iload 1) := rfl
 theorem code_55 : code[55]? = some (.iconst 1#32) := rfl
@@ -74,7 +74,7 @@ theorem code_58 : code[58]? = some (.iconst 1#32) := rfl
 theorem code_59 : code[59]? = some (.isub) := rfl
 theorem code_60 : code[60]? = some (.iload 3) := rfl
 theorem code_61 : code[61]? = some (.iload 4) := rfl
-theorem code_62 : code[62]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_62 : code[62]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_63 : code[63]? = some (.aload 0) := rfl
 theorem code_64 : code[64]? = some (.iload 1) := rfl
 theorem code_65 : code[65]? = some (.iconst 1#32) := rfl
@@ -84,7 +84,7 @@ theorem code_68 : code[68]? = some (.iconst 1#32) := rfl
 theorem code_69 : code[69]? = some (.iadd) := rfl
 theorem code_70 : code[70]? = some (.iload 3) := rfl
 theorem code_71 : code[71]? = some (.iload 4) := rfl
-theorem code_72 : code[72]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_72 : code[72]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_73 : code[73]? = some (.aload 0) := rfl
 theorem code_74 : code[74]? = some (.iload 1) := rfl
 theorem code_75 : code[75]? = some (.iconst 1#32) := rfl
@@ -94,7 +94,7 @@ theorem code_78 : code[78]? = some (.iconst 1#32) := rfl
 theorem code_79 : code[79]? = some (.iadd) := rfl
 theorem code_80 : code[80]? = some (.iload 3) := rfl
 theorem code_81 : code[81]? = some (.iload 4) := rfl
-theorem code_82 : code[82]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_82 : code[82]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_83 : code[83]? = some (.aload 0) := rfl
 theorem code_84 : code[84]? = some (.iload 1) := rfl
 theorem code_85 : code[85]? = some (.iconst 1#32) := rfl
@@ -104,7 +104,7 @@ theorem code_88 : code[88]? = some (.iconst 1#32) := rfl
 theorem code_89 : code[89]? = some (.isub) := rfl
 theorem code_90 : code[90]? = some (.iload 3) := rfl
 theorem code_91 : code[91]? = some (.iload 4) := rfl
-theorem code_92 : code[92]? = some (.invokestatic 226 5 .void) := rfl
+theorem code_92 : code[92]? = some (.invokestatic 241 5 .void) := rfl
 theorem code_93 : code[93]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -158,7 +158,7 @@ def step_b2 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32)
     AStep.jump (St.b4 image xCoordinate yCoordinate newColor boundaryColor) h
 
 def step_b4 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 227 [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate)] h RetTy.int (fun r1' => (St.b8 image xCoordinate yCoordinate newColor boundaryColor r1'))
+  AStep.call 242 [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate)] h RetTy.int (fun r1' => (St.b8 image xCoordinate yCoordinate newColor boundaryColor r1'))
 
 def step_b8 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = newColor) then
@@ -167,7 +167,7 @@ def step_b8 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor s0 : I
     AStep.jump (St.b10 image xCoordinate yCoordinate newColor boundaryColor) h
 
 def step_b10 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 227 [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate)] h RetTy.int (fun r1' => (St.b14 image xCoordinate yCoordinate newColor boundaryColor r1'))
+  AStep.call 242 [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate)] h RetTy.int (fun r1' => (St.b14 image xCoordinate yCoordinate newColor boundaryColor r1'))
 
 def step_b14 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = boundaryColor) then
@@ -176,31 +176,31 @@ def step_b14 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor s0 : 
     AStep.jump (St.b16 image xCoordinate yCoordinate newColor boundaryColor) h
 
 def step_b16 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 228 [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate), (Value.int newColor)] h RetTy.void (fun _ => (St.b21 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 243 [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate), (Value.int newColor)] h RetTy.void (fun _ => (St.b21 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b21 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int (xCoordinate + 1#32)), (Value.int yCoordinate), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b29 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int (xCoordinate + 1#32)), (Value.int yCoordinate), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b29 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b29 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int (xCoordinate - 1#32)), (Value.int yCoordinate), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b37 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int (xCoordinate - 1#32)), (Value.int yCoordinate), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b37 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b37 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int xCoordinate), (Value.int (yCoordinate + 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b45 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int xCoordinate), (Value.int (yCoordinate + 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b45 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b45 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int xCoordinate), (Value.int (yCoordinate - 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b53 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int xCoordinate), (Value.int (yCoordinate - 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b53 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b53 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int (xCoordinate + 1#32)), (Value.int (yCoordinate - 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b63 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int (xCoordinate + 1#32)), (Value.int (yCoordinate - 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b63 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b63 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int (xCoordinate - 1#32)), (Value.int (yCoordinate + 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b73 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int (xCoordinate - 1#32)), (Value.int (yCoordinate + 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b73 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b73 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int (xCoordinate + 1#32)), (Value.int (yCoordinate + 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b83 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int (xCoordinate + 1#32)), (Value.int (yCoordinate + 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b83 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b83 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
-  AStep.call 226 [(Value.ref image), (Value.int (xCoordinate - 1#32)), (Value.int (yCoordinate - 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b93 image xCoordinate yCoordinate newColor boundaryColor))
+  AStep.call 241 [(Value.ref image), (Value.int (xCoordinate - 1#32)), (Value.int (yCoordinate - 1#32)), (Value.int newColor), (Value.int boundaryColor)] h RetTy.void (fun _ => (St.b93 image xCoordinate yCoordinate newColor boundaryColor))
 
 def step_b93 (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -349,7 +349,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (image : Ref) (xCoordinate yCoordinate newColor boundaryColor : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate), (Value.int newColor), (Value.int boundaryColor)] h o ↔ AReaches P step (St.b0 image xCoordinate yCoordinate newColor boundaryColor) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end boundaryFill
 
 namespace getPixel
@@ -392,7 +392,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (image : Ref) (xCoordinate yCoordinate : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate)] h o ↔ AReaches P step (St.b0 image xCoordinate yCoordinate) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getPixel
 
 namespace putPixel
@@ -435,7 +435,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (image : Ref) (xCoordinate yCoordinate newColor : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref image), (Value.int xCoordinate), (Value.int yCoordinate), (Value.int newColor)] h o ↔ AReaches P step (St.b0 image xCoordinate yCoordinate newColor) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end putPixel
 
 end Gen.com_thealgorithms_dynamicprogramming_BoundaryFill

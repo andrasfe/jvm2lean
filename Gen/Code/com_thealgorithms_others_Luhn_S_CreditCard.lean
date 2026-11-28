@@ -8,11 +8,11 @@ namespace lambda_S_toIntArray_S_0
 def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
-  .invokestatic 747 2 .int,
+  .invokestatic 892 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/Luhn$CreditCard.lambda$toIntArray$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 565
+abbrev id : Nat := 658
 end lambda_S_toIntArray_S_0
 
 end Gen.com_thealgorithms_others_Luhn_S_CreditCard

@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .iload 4,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iinc 2 1#32,
   .iinc 4 (-1#32),
   .goto 19,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Collections.reverse:(Ljava/util/List;)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 805
+abbrev id : Nat := 980
 end reverse
 
 namespace shuffle_Ljava_util_List_V
@@ -86,11 +86,11 @@ def code : Array JVM.Instr := #[
   .unsupported "putstatic java/util/Collections.r",
   .aload 0,
   .aload 1,
-  .invokestatic 807 2 .void,
+  .invokestatic 982 2 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Collections.shuffle:(Ljava/util/List;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 806
+abbrev id : Nat := 981
 end shuffle_Ljava_util_List_V
 
 namespace shuffle_Ljava_util_ListLjava_util_Random_V
@@ -98,11 +98,11 @@ namespace shuffle_Ljava_util_ListLjava_util_Random_V
 def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
-  .invokestatic 808 2 .void,
+  .invokestatic 983 2 .void,
   .return_]
 def method : JVM.Method := { name := "java/util/Collections.shuffle:(Ljava/util/List;Ljava/util/Random;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 807
+abbrev id : Nat := 982
 end shuffle_Ljava_util_ListLjava_util_Random_V
 
 namespace shuffle_Ljava_util_ListLjava_util_random_RandomGenerator_V
@@ -129,7 +129,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 3,
   .unsupported "invokeinterface java/util/random/RandomGenerator.nextInt:(I)I",
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iinc 3 (-1#32),
   .goto 11,
   .goto 68,
@@ -148,7 +148,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 4,
   .unsupported "invokeinterface java/util/random/RandomGenerator.nextInt:(I)I",
-  .invokestatic 810 3 .void,
+  .invokestatic 985 3 .void,
   .iinc 4 (-1#32),
   .goto 30,
   .aload 0,
@@ -179,7 +179,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Collections.shuffle:(Ljava/util/List;Ljava/util/random/RandomGenerator;)V", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 808
+abbrev id : Nat := 983
 end shuffle_Ljava_util_ListLjava_util_random_RandomGenerator_V
 
 namespace swap_Ljava_util_ListII_V
@@ -200,7 +200,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Collections.swap:(Ljava/util/List;II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 809
+abbrev id : Nat := 984
 end swap_Ljava_util_ListII_V
 
 namespace swap_ALjava_lang_ObjectII_V
@@ -223,7 +223,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/Collections.swap:([Ljava/lang/Object;II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 810
+abbrev id : Nat := 985
 end swap_ALjava_lang_ObjectII_V
 
 end Gen.java_util_Collections

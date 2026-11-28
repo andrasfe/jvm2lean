@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/RotateMatrixBy90Degrees.printMatrix:([[I)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 510
+abbrev id : Nat := 600
 end printMatrix
 
 end Gen.com_thealgorithms_matrix_RotateMatrixBy90Degrees

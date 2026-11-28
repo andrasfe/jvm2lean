@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoardPath.bpIS:(II[I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 223
+abbrev id : Nat := 238
 end bpIS
 
 namespace bpR
@@ -78,7 +78,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iadd,
   .iload 1,
-  .invokestatic 224 2 .int,
+  .invokestatic 239 2 .int,
   .iadd,
   .istore 2,
   .iinc 3 1#32,
@@ -87,7 +87,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoardPath.bpR:(II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 224
+abbrev id : Nat := 239
 end bpR
 
 namespace bpRS
@@ -124,7 +124,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 1,
   .aload 2,
-  .invokestatic 225 3 .int,
+  .invokestatic 240 3 .int,
   .iadd,
   .istore 3,
   .iinc 4 1#32,
@@ -137,7 +137,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoardPath.bpRS:(II[I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 225
+abbrev id : Nat := 240
 end bpRS
 
 end Gen.com_thealgorithms_dynamicprogramming_BoardPath

@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/IPv6Converter.isValidIpv6MappedIpv4:([B)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 152
+abbrev id : Nat := 154
 end isValidIpv6MappedIpv4
 
 end Gen.com_thealgorithms_conversions_IPv6Converter

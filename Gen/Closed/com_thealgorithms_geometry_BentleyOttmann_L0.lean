@@ -10,6 +10,31 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_geometry_BentleyOttmann
 
+namespace crossProduct
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b0 (a b c : Ref) (h : Heap) : Outcome :=
+  (Outcome.unsupported "getfield java/awt/geom/Point2D$Double.x")
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (a b c : Ref) (h : Heap) :
+    AReaches P step (St.b0 a b c) h (fn_b0 a b c h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 a b c h) (fn_b0 a b c h)
+  unfold step_b0 fn_b0
+  exact .halt
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (a b c : Ref) (h : Heap) : Outcome :=
+  fn_b0 a b c h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (a b c : Ref) (h : Heap) :
+    Calls P id [(Value.ref a), (Value.ref b), (Value.ref c)] h (fn a b c h) :=
+  (correct P hd.1 a b c h _).mpr (fn_b0_ok P hd a b c h)
+end crossProduct
+
 namespace findIntersections
 /-- The methods this one calls are where its bytecode expects them. -/
 def Deps (P : Program) : Prop :=

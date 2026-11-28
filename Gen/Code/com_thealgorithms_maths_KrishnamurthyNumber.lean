@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/KrishnamurthyNumber.isKrishnamurthy:(I)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 411
+abbrev id : Nat := 470
 end isKrishnamurthy
 
 end Gen.com_thealgorithms_maths_KrishnamurthyNumber

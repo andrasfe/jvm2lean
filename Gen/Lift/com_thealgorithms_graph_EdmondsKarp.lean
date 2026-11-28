@@ -14,7 +14,7 @@ namespace Gen.com_thealgorithms_graph_EdmondsKarp
 namespace bfs
 theorem code_0 : code[0]? = some (.aload 3) := rfl
 theorem code_1 : code[1]? = some (.iconst (-1#32)) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_3 : code[3]? = some (.aload 3) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iload 1) := rfl
@@ -32,7 +32,7 @@ def conc : St → Frame
   | .b3 residual source sink parent => { pc := 3, locals := [(Value.ref residual), (Value.int source), (Value.int sink), (Value.ref parent), Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (residual : Ref) (source sink : I32) (parent : Ref) (h : Heap) : AStep St :=
-  AStep.call 793 [(Value.ref parent), (Value.int (-1#32))] h RetTy.void (fun _ => (St.b3 residual source sink parent))
+  AStep.call 968 [(Value.ref parent), (Value.int (-1#32))] h RetTy.void (fun _ => (St.b3 residual source sink parent))
 
 def step_b3 (residual : Ref) (source sink : I32) (parent : Ref) (h : Heap) : AStep St :=
   Heap.withIArr h parent isIntKind
@@ -76,7 +76,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (residual : Ref) (source sink : I32) (parent : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref residual), (Value.int source), (Value.int sink), (Value.ref parent)] h o ↔ AReaches P step (St.b0 residual source sink parent) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bfs
 
 namespace maxFlow
@@ -361,7 +361,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (capacity : Ref) (source sink : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref capacity), (Value.int source), (Value.int sink)] h o ↔ AReaches P step (St.b0 capacity source sink) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end maxFlow
 
 end Gen.com_thealgorithms_graph_EdmondsKarp

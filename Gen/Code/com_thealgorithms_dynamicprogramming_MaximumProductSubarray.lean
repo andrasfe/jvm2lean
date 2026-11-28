@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .iaload,
   .i2l,
   .lmul,
-  .invokestatic 785 2 .long,
+  .invokestatic 950 2 .long,
   .lstore 3,
   .aload 0,
   .iload 7,
@@ -66,11 +66,11 @@ def code : Array JVM.Instr := #[
   .iaload,
   .i2l,
   .lmul,
-  .invokestatic 787 2 .long,
+  .invokestatic 953 2 .long,
   .lstore 5,
   .lload 1,
   .lload 3,
-  .invokestatic 785 2 .long,
+  .invokestatic 950 2 .long,
   .lstore 1,
   .iinc 7 1#32,
   .goto 24,
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/MaximumProductSubarray.maxProduct:([I)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 262
+abbrev id : Nat := 277
 end maxProduct
 
 end Gen.com_thealgorithms_dynamicprogramming_MaximumProductSubarray

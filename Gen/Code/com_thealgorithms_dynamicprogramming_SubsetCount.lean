@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SubsetCount.getCountSO:([II)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 274
+abbrev id : Nat := 289
 end getCountSO
 
 end Gen.com_thealgorithms_dynamicprogramming_SubsetCount

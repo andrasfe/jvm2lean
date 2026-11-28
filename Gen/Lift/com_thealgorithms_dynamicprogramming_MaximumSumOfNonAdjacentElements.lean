@@ -59,7 +59,7 @@ theorem code_43 : code[43]? = some (.aload 2) := rfl
 theorem code_44 : code[44]? = some (.iload 3) := rfl
 theorem code_45 : code[45]? = some (.iload 5) := rfl
 theorem code_46 : code[46]? = some (.iload 4) := rfl
-theorem code_47 : code[47]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_47 : code[47]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_48 : code[48]? = some (.iastore) := rfl
 theorem code_49 : code[49]? = some (.iinc 3 1#32) := rfl
 theorem code_50 : code[50]? = some (.goto 19) := rfl
@@ -168,7 +168,7 @@ def step_b35 (arr : Ref) (n_ : I32) (dp : Ref) (ind notTake take : I32) (h : Hea
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b43 (arr : Ref) (n_ : I32) (dp : Ref) (ind notTake take : I32) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int take), (Value.int notTake)] h RetTy.int (fun r1' => (St.b48 arr n_ dp ind notTake take dp ind r1'))
+  AStep.call 949 [(Value.int take), (Value.int notTake)] h RetTy.int (fun r1' => (St.b48 arr n_ dp ind notTake take dp ind r1'))
 
 def step_b48 (arr : Ref) (n_ : I32) (dp : Ref) (ind notTake take : I32) (s0 : Ref) (s1 s2 : I32) (h : Heap) : AStep St :=
   Heap.withIArr h s0 isIntKind
@@ -278,7 +278,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getMaxSumApproach1
 
 namespace getMaxSumApproach2
@@ -316,7 +316,7 @@ theorem code_30 : code[30]? = some (.iadd) := rfl
 theorem code_31 : code[31]? = some (.istore 6) := rfl
 theorem code_32 : code[32]? = some (.iload 6) := rfl
 theorem code_33 : code[33]? = some (.iload 5) := rfl
-theorem code_34 : code[34]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_34 : code[34]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_35 : code[35]? = some (.istore 7) := rfl
 theorem code_36 : code[36]? = some (.iload 2) := rfl
 theorem code_37 : code[37]? = some (.istore 3) := rfl
@@ -401,7 +401,7 @@ def step_b28 (arr : Ref) (n_ prev1 prev2 ind notTake take : I32) (l7 : Value) (h
   AStep.jump (St.b32 arr n_ prev1 prev2 ind notTake (take + prev2) l7) h
 
 def step_b32 (arr : Ref) (n_ prev1 prev2 ind notTake take : I32) (l7 : Value) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int take), (Value.int notTake)] h RetTy.int (fun r1' => (St.b35 arr n_ prev1 prev2 ind notTake take l7 r1'))
+  AStep.call 949 [(Value.int take), (Value.int notTake)] h RetTy.int (fun r1' => (St.b35 arr n_ prev1 prev2 ind notTake take l7 r1'))
 
 def step_b35 (arr : Ref) (n_ prev1 prev2 ind notTake take : I32) (l7 : Value) (s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b16 arr n_ s0 prev1 (ind + 1#32) (Value.int notTake) (Value.int take) (Value.int s0)) h
@@ -497,7 +497,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getMaxSumApproach2
 
 end Gen.com_thealgorithms_dynamicprogramming_MaximumSumOfNonAdjacentElements

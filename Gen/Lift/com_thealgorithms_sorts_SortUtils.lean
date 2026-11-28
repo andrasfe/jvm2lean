@@ -20,7 +20,7 @@ theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iinc 1 1#32) := rfl
 theorem code_6 : code[6]? = some (.iload 2) := rfl
 theorem code_7 : code[7]? = some (.iinc 2 (-1#32)) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 674 3 .void) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 798 3 .void) := rfl
 theorem code_9 : code[9]? = some (.goto 0) := rfl
 theorem code_10 : code[10]? = some (.return_) := rfl
 
@@ -45,7 +45,7 @@ def step_b0 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 array left right) h
 
 def step_b3 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
-  AStep.call 674 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.void (fun _ => (St.b9 array (left + 1#32) (right + (-1#32))))
+  AStep.call 798 [(Value.ref array), (Value.int left), (Value.int right)] h RetTy.void (fun _ => (St.b9 array (left + 1#32) (right + (-1#32))))
 
 def step_b9 (array : Ref) (left right : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b0 array left right) h
@@ -101,7 +101,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 array left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end flip
 
 namespace greater
@@ -144,7 +144,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (firstElement secondElement : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref firstElement), (Value.ref secondElement)] h o ↔ AReaches P step (St.b0 firstElement secondElement) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end greater
 
 namespace greaterOrEqual
@@ -187,7 +187,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (firstElement secondElement : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref firstElement), (Value.ref secondElement)] h o ↔ AReaches P step (St.b0 firstElement secondElement) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end greaterOrEqual
 
 namespace isSorted
@@ -284,7 +284,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isSorted
 
 namespace less
@@ -327,7 +327,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (firstElement secondElement : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref firstElement), (Value.ref secondElement)] h o ↔ AReaches P step (St.b0 firstElement secondElement) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end less
 
 namespace swap
@@ -403,7 +403,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 array i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap
 
 end Gen.com_thealgorithms_sorts_SortUtils

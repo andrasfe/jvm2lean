@@ -16,9 +16,9 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .bool,
   .iload 0,
-  .invokestatic 763 1 .int,
+  .invokestatic 908 1 .int,
   .iload 1,
-  .invokestatic 763 1 .int,
+  .invokestatic 908 1 .int,
   .if_icmp .ne 16,
   .iconst 1#32,
   .goto 17,
@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.charEquals:(CCZ)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 716
+abbrev id : Nat := 861
 end charEquals
 
 namespace findFirst
@@ -35,11 +35,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .iconst 1#32,
-  .invokestatic 719 3 .int,
+  .invokestatic 864 3 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.findFirst:(Ljava/lang/String;Ljava/lang/String;)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 717
+abbrev id : Nat := 862
 end findFirst
 
 namespace findFirstInsensitive
@@ -48,11 +48,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .iconst 0#32,
-  .invokestatic 719 3 .int,
+  .invokestatic 864 3 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.findFirstInsensitive:(Ljava/lang/String;Ljava/lang/String;)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 718
+abbrev id : Nat := 863
 end findFirstInsensitive
 
 namespace firstOccurrence
@@ -107,7 +107,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iload 6,
   .iload 2,
-  .invokestatic 716 3 .int,
+  .invokestatic 861 3 .int,
   .if_ .ne 61,
   .iload 3,
   .aload 1,
@@ -136,7 +136,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HorspoolSearch.firstOccurrence:(Ljava/lang/String;Ljava/lang/String;Z)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 719
+abbrev id : Nat := 864
 end firstOccurrence
 
 end Gen.com_thealgorithms_strings_HorspoolSearch

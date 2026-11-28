@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/TrieAutocomplete.isLastNode:(Lcom/thealgorithms/datastructures/trees/TrieAutocomplete$TrieNode;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 216
+abbrev id : Nat := 231
 end isLastNode
 
 end Gen.com_thealgorithms_datastructures_trees_TrieAutocomplete

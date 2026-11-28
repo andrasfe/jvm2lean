@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/FirstFitCPU.findFirstFit:([II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 551
+abbrev id : Nat := 642
 end findFirstFit
 
 end Gen.com_thealgorithms_others_FirstFitCPU

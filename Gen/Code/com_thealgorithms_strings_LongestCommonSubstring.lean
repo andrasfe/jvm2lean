@@ -94,7 +94,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/LongestCommonSubstring.longestCommonSubstring:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 725
+abbrev id : Nat := 870
 end longestCommonSubstring
 
 end Gen.com_thealgorithms_strings_LongestCommonSubstring

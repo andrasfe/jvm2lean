@@ -147,7 +147,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/MaximumSumOfDistinctSubarraysWithLengthK.maximumSubarraySum:(I[I)J", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 568
+abbrev id : Nat := 662
 end maximumSubarraySum
 
 end Gen.com_thealgorithms_others_MaximumSumOfDistinctSubarraysWithLengthK

@@ -97,7 +97,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/BellNumbers.compute:(I)J", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 345
+abbrev id : Nat := 384
 end compute
 
 end Gen.com_thealgorithms_maths_BellNumbers

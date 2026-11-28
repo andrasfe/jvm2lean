@@ -10,6 +10,54 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_conversions_TimeConverter
 
+namespace convertTime
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b9 (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : Outcome :=
+  (Outcome.unsupported "invokestatic com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit; (returns an object)")
+
+theorem fn_b9_ok (P : Program) (hd : Deps P) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) :
+    AReaches P step (St.b9 timeValue unitFrom unitTo) h (fn_b9 timeValue unitFrom unitTo h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b9 timeValue unitFrom unitTo h) (fn_b9 timeValue unitFrom unitTo h)
+  unfold step_b9 fn_b9
+  exact .halt
+
+@[jvm_fn] def fn_b4 (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : Outcome :=
+  (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "timeValue must be a non-negative number.") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "timeValue must be a non-negative number."))))
+
+theorem fn_b4_ok (P : Program) (hd : Deps P) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) :
+    AReaches P step (St.b4 timeValue unitFrom unitTo) h (fn_b4 timeValue unitFrom unitTo h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b4 timeValue unitFrom unitTo h) (fn_b4 timeValue unitFrom unitTo h)
+  unfold step_b4 fn_b4
+  exact .halt
+
+@[jvm_fn] def fn_b0 (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : Outcome :=
+  bif BitVec.sle 0#32 (F64.cmpg timeValue 0#64) then
+    fn_b9 timeValue unitFrom unitTo h
+  else
+    fn_b4 timeValue unitFrom unitTo h
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) :
+    AReaches P step (St.b0 timeValue unitFrom unitTo) h (fn_b0 timeValue unitFrom unitTo h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 timeValue unitFrom unitTo h) (fn_b0 timeValue unitFrom unitTo h)
+  unfold step_b0 fn_b0
+  exact .cond (.jump (fn_b9_ok P hd timeValue unitFrom unitTo h)) (.jump (fn_b4_ok P hd timeValue unitFrom unitTo h))
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) : Outcome :=
+  fn_b0 timeValue unitFrom unitTo h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) :
+    Calls P id [(Value.double timeValue), (Value.ref unitFrom), (Value.ref unitTo)] h (fn timeValue unitFrom unitTo h) :=
+  (correct P hd.1 timeValue unitFrom unitTo h _).mpr (fn_b0_ok P hd timeValue unitFrom unitTo h)
+end convertTime
+
 namespace resolveUnit
 /-- The methods this one calls are where its bytecode expects them. -/
 def Deps (P : Program) : Prop :=

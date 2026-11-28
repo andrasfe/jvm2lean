@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .iload 7,
   .iload 6,
   .isub,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .iconst 1#32,
   .if_icmp .le 78,
   .iconst 0#32,
@@ -88,7 +88,7 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .iload 7,
   .iload 6,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iconst 1#32,
   .iadd,
   .unsupported "invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; (returns an object)",
@@ -110,7 +110,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckIfBinaryTreeBalanced.isBalancedIterative:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 195
+abbrev id : Nat := 210
 end isBalancedIterative
 
 namespace isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
@@ -130,7 +130,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iconst 0#32,
   .aload 1,
-  .invokestatic 197 3 .int,
+  .invokestatic 212 3 .int,
   .pop,
   .aload 1,
   .iconst 0#32,
@@ -138,7 +138,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckIfBinaryTreeBalanced.isBalancedRecursive:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 196
+abbrev id : Nat := 211
 end isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
 
 namespace isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeIAZ_I
@@ -158,7 +158,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .aload 2,
-  .invokestatic 197 3 .int,
+  .invokestatic 212 3 .int,
   .istore 3,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
@@ -166,12 +166,12 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .aload 2,
-  .invokestatic 197 3 .int,
+  .invokestatic 212 3 .int,
   .istore 4,
   .iload 3,
   .iload 4,
   .isub,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .iconst 1#32,
   .if_icmp .le 34,
   .aload 2,
@@ -180,13 +180,13 @@ def code : Array JVM.Instr := #[
   .bastore,
   .iload 3,
   .iload 4,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iconst 1#32,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckIfBinaryTreeBalanced.isBalancedRecursive:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;I[Z)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 197
+abbrev id : Nat := 212
 end isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeIAZ_I
 
 end Gen.com_thealgorithms_datastructures_trees_CheckIfBinaryTreeBalanced

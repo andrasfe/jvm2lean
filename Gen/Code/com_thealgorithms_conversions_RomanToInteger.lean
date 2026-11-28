@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/RomanToInteger.romanSymbolToInt:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 162
+abbrev id : Nat := 168
 end romanSymbolToInt
 
 namespace romanToInt
@@ -46,7 +46,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
-  .invokestatic 162 1 .int,
+  .invokestatic 168 1 .int,
   .istore 4,
   .iload 4,
   .iload 2,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/RomanToInteger.romanToInt:(Ljava/lang/String;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 163
+abbrev id : Nat := 169
 end romanToInt
 
 end Gen.com_thealgorithms_conversions_RomanToInteger

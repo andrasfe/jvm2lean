@@ -13,35 +13,215 @@ namespace Gen.com_thealgorithms_randomized_RandomizedQuickSort
 
 namespace partition
 theorem code_0 : code[0]? = some (.iload 1) := rfl
-theorem code_1 : code[1]? = some (.unsupported "invokestatic java/lang/Math.random:()D (floating point)") := rfl
+theorem code_1 : code[1]? = some (.invokestatic 955 0 .double) := rfl
+theorem code_2 : code[2]? = some (.iload 2) := rfl
+theorem code_3 : code[3]? = some (.iload 1) := rfl
+theorem code_4 : code[4]? = some (.isub) := rfl
+theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
+theorem code_6 : code[6]? = some (.iadd) := rfl
+theorem code_7 : code[7]? = some (.i2d) := rfl
+theorem code_8 : code[8]? = some (.dmul) := rfl
+theorem code_9 : code[9]? = some (.d2i) := rfl
+theorem code_10 : code[10]? = some (.iadd) := rfl
+theorem code_11 : code[11]? = some (.istore 3) := rfl
+theorem code_12 : code[12]? = some (.aload 0) := rfl
+theorem code_13 : code[13]? = some (.iload 3) := rfl
+theorem code_14 : code[14]? = some (.iaload) := rfl
+theorem code_15 : code[15]? = some (.istore 4) := rfl
+theorem code_16 : code[16]? = some (.aload 0) := rfl
+theorem code_17 : code[17]? = some (.iload 3) := rfl
+theorem code_18 : code[18]? = some (.iload 2) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 707 3 .void) := rfl
+theorem code_20 : code[20]? = some (.iload 1) := rfl
+theorem code_21 : code[21]? = some (.istore 5) := rfl
+theorem code_22 : code[22]? = some (.iload 1) := rfl
+theorem code_23 : code[23]? = some (.istore 6) := rfl
+theorem code_24 : code[24]? = some (.iload 6) := rfl
+theorem code_25 : code[25]? = some (.iload 2) := rfl
+theorem code_26 : code[26]? = some (.if_icmp .ge 39) := rfl
+theorem code_27 : code[27]? = some (.aload 0) := rfl
+theorem code_28 : code[28]? = some (.iload 6) := rfl
+theorem code_29 : code[29]? = some (.iaload) := rfl
+theorem code_30 : code[30]? = some (.iload 4) := rfl
+theorem code_31 : code[31]? = some (.if_icmp .ge 37) := rfl
+theorem code_32 : code[32]? = some (.aload 0) := rfl
+theorem code_33 : code[33]? = some (.iload 5) := rfl
+theorem code_34 : code[34]? = some (.iload 6) := rfl
+theorem code_35 : code[35]? = some (.invokestatic 707 3 .void) := rfl
+theorem code_36 : code[36]? = some (.iinc 5 1#32) := rfl
+theorem code_37 : code[37]? = some (.iinc 6 1#32) := rfl
+theorem code_38 : code[38]? = some (.goto 24) := rfl
+theorem code_39 : code[39]? = some (.aload 0) := rfl
+theorem code_40 : code[40]? = some (.iload 5) := rfl
+theorem code_41 : code[41]? = some (.iload 2) := rfl
+theorem code_42 : code[42]? = some (.invokestatic 707 3 .void) := rfl
+theorem code_43 : code[43]? = some (.iload 5) := rfl
+theorem code_44 : code[44]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (arr : Ref) (low high : I32)
+  | b2 (arr : Ref) (low high s0 : I32) (s1 : F64)
+  | b20 (arr : Ref) (low high pivotIndex pivotValue : I32)
+  | b24 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32)
+  | b27 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32)
+  | b32 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32)
+  | b36 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32)
+  | b37 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32)
+  | b39 (arr : Ref) (low high pivotIndex pivotValue storeIndex l6 : I32)
+  | b43 (arr : Ref) (low high pivotIndex pivotValue storeIndex l6 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 arr low high => { pc := 0, locals := [(Value.ref arr), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b2 arr low high s0 s1 => { pc := 2, locals := [(Value.ref arr), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.int s0)] }
+  | .b20 arr low high pivotIndex pivotValue => { pc := 20, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), Value.top, Value.top], stack := [] }
+  | .b24 arr low high pivotIndex pivotValue storeIndex i => { pc := 24, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] }
+  | .b27 arr low high pivotIndex pivotValue storeIndex i => { pc := 27, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] }
+  | .b32 arr low high pivotIndex pivotValue storeIndex i => { pc := 32, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] }
+  | .b36 arr low high pivotIndex pivotValue storeIndex i => { pc := 36, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] }
+  | .b37 arr low high pivotIndex pivotValue storeIndex i => { pc := 37, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] }
+  | .b39 arr low high pivotIndex pivotValue storeIndex l6 => { pc := 39, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int l6)], stack := [] }
+  | .b43 arr low high pivotIndex pivotValue storeIndex l6 => { pc := 43, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int l6)], stack := [] }
 
 def step_b0 (arr : Ref) (low high : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.random:()D (floating point)")
+  AStep.call 955 [] h RetTy.double (fun r1' => (St.b2 arr low high low r1'))
+
+def step_b2 (arr : Ref) (low high s0 : I32) (s1 : F64) (h : Heap) : AStep St :=
+  Heap.withIArr h arr isIntKind
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ _ d1' =>
+      bif inBounds (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((high - low) + 1#32))))) (Array.size d1') then
+        AStep.call 707 [(Value.ref arr), (Value.int (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((high - low) + 1#32)))))), (Value.int high)] h RetTy.void (fun _ => (St.b20 arr low high (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((high - low) + 1#32))))) (Array.getD d1' (BitVec.toNat (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((high - low) + 1#32)))))) 0#32)))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b20 (arr : Ref) (low high pivotIndex pivotValue : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b24 arr low high pivotIndex pivotValue low low) h
+
+def step_b24 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
+  bif BitVec.sle high i then
+    AStep.jump (St.b39 arr low high pivotIndex pivotValue storeIndex i) h
+  else
+    AStep.jump (St.b27 arr low high pivotIndex pivotValue storeIndex i) h
+
+def step_b27 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
+  Heap.withIArr h arr isIntKind
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ _ d1' =>
+      bif inBounds i (Array.size d1') then
+        bif BitVec.sle pivotValue (Array.getD d1' (BitVec.toNat i) 0#32) then
+          AStep.jump (St.b37 arr low high pivotIndex pivotValue storeIndex i) h
+        else
+          AStep.jump (St.b32 arr low high pivotIndex pivotValue storeIndex i) h
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b32 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
+  AStep.call 707 [(Value.ref arr), (Value.int storeIndex), (Value.int i)] h RetTy.void (fun _ => (St.b36 arr low high pivotIndex pivotValue storeIndex i))
+
+def step_b36 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b37 arr low high pivotIndex pivotValue (storeIndex + 1#32) i) h
+
+def step_b37 (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b24 arr low high pivotIndex pivotValue storeIndex (i + 1#32)) h
+
+def step_b39 (arr : Ref) (low high pivotIndex pivotValue storeIndex l6 : I32) (h : Heap) : AStep St :=
+  AStep.call 707 [(Value.ref arr), (Value.int storeIndex), (Value.int high)] h RetTy.void (fun _ => (St.b43 arr low high pivotIndex pivotValue storeIndex l6))
+
+def step_b43 (arr : Ref) (low high pivotIndex pivotValue storeIndex l6 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int storeIndex)) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 arr low high, h => step_b0 arr low high h
+  | .b2 arr low high s0 s1, h => step_b2 arr low high s0 s1 h
+  | .b20 arr low high pivotIndex pivotValue, h => step_b20 arr low high pivotIndex pivotValue h
+  | .b24 arr low high pivotIndex pivotValue storeIndex i, h => step_b24 arr low high pivotIndex pivotValue storeIndex i h
+  | .b27 arr low high pivotIndex pivotValue storeIndex i, h => step_b27 arr low high pivotIndex pivotValue storeIndex i h
+  | .b32 arr low high pivotIndex pivotValue storeIndex i, h => step_b32 arr low high pivotIndex pivotValue storeIndex i h
+  | .b36 arr low high pivotIndex pivotValue storeIndex i, h => step_b36 arr low high pivotIndex pivotValue storeIndex i h
+  | .b37 arr low high pivotIndex pivotValue storeIndex i, h => step_b37 arr low high pivotIndex pivotValue storeIndex i h
+  | .b39 arr low high pivotIndex pivotValue storeIndex l6, h => step_b39 arr low high pivotIndex pivotValue storeIndex l6 h
+  | .b43 arr low high pivotIndex pivotValue storeIndex l6, h => step_b43 arr low high pivotIndex pivotValue storeIndex l6 h
 
 def len : St → Nat
   | .b0 _ _ _ => 2
+  | .b2 _ _ _ _ _ => 18
+  | .b20 _ _ _ _ _ => 4
+  | .b24 _ _ _ _ _ _ _ => 3
+  | .b27 _ _ _ _ _ _ _ => 5
+  | .b32 _ _ _ _ _ _ _ => 4
+  | .b36 _ _ _ _ _ _ _ => 1
+  | .b37 _ _ _ _ _ _ _ => 2
+  | .b39 _ _ _ _ _ _ _ => 4
+  | .b43 _ _ _ _ _ _ _ => 2
 
 theorem sim_b0 (P : Program) (arr : Ref) (low high : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.ref arr), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 arr low high h).run P n code conc := by
   jvm_sim [conc, step_b0, code_0, code_1]
 
+theorem sim_b2 (P : Program) (arr : Ref) (low high s0 : I32) (s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 18) code { pc := 2, locals := [(Value.ref arr), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.int s0)] } h =
+      (step_b2 arr low high s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b2, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19]
+
+theorem sim_b20 (P : Program) (arr : Ref) (low high pivotIndex pivotValue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 20, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), Value.top, Value.top], stack := [] } h =
+      (step_b20 arr low high pivotIndex pivotValue h).run P n code conc := by
+  jvm_sim [conc, step_b20, code_20, code_21, code_22, code_23]
+
+theorem sim_b24 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 24, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] } h =
+      (step_b24 arr low high pivotIndex pivotValue storeIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b24, code_24, code_25, code_26]
+
+theorem sim_b27 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 27, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] } h =
+      (step_b27 arr low high pivotIndex pivotValue storeIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b27, code_27, code_28, code_29, code_30, code_31]
+
+theorem sim_b32 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 32, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] } h =
+      (step_b32 arr low high pivotIndex pivotValue storeIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b32, code_32, code_33, code_34, code_35]
+
+theorem sim_b36 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 36, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] } h =
+      (step_b36 arr low high pivotIndex pivotValue storeIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b36, code_36]
+
+theorem sim_b37 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 37, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int i)], stack := [] } h =
+      (step_b37 arr low high pivotIndex pivotValue storeIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b37, code_37, code_38]
+
+theorem sim_b39 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex l6 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 39, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int l6)], stack := [] } h =
+      (step_b39 arr low high pivotIndex pivotValue storeIndex l6 h).run P n code conc := by
+  jvm_sim [conc, step_b39, code_39, code_40, code_41, code_42]
+
+theorem sim_b43 (P : Program) (arr : Ref) (low high pivotIndex pivotValue storeIndex l6 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 43, locals := [(Value.ref arr), (Value.int low), (Value.int high), (Value.int pivotIndex), (Value.int pivotValue), (Value.int storeIndex), (Value.int l6)], stack := [] } h =
+      (step_b43 arr low high pivotIndex pivotValue storeIndex l6 h).run P n code conc := by
+  jvm_sim [conc, step_b43, code_43, code_44]
+
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 arr low high => exact sim_b0 P arr low high h n
+  | b2 arr low high s0 s1 => exact sim_b2 P arr low high s0 s1 h n
+  | b20 arr low high pivotIndex pivotValue => exact sim_b20 P arr low high pivotIndex pivotValue h n
+  | b24 arr low high pivotIndex pivotValue storeIndex i => exact sim_b24 P arr low high pivotIndex pivotValue storeIndex i h n
+  | b27 arr low high pivotIndex pivotValue storeIndex i => exact sim_b27 P arr low high pivotIndex pivotValue storeIndex i h n
+  | b32 arr low high pivotIndex pivotValue storeIndex i => exact sim_b32 P arr low high pivotIndex pivotValue storeIndex i h n
+  | b36 arr low high pivotIndex pivotValue storeIndex i => exact sim_b36 P arr low high pivotIndex pivotValue storeIndex i h n
+  | b37 arr low high pivotIndex pivotValue storeIndex i => exact sim_b37 P arr low high pivotIndex pivotValue storeIndex i h n
+  | b39 arr low high pivotIndex pivotValue storeIndex l6 => exact sim_b39 P arr low high pivotIndex pivotValue storeIndex l6 h n
+  | b43 arr low high pivotIndex pivotValue storeIndex l6 => exact sim_b43 P arr low high pivotIndex pivotValue storeIndex l6 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -50,7 +230,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 arr low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end partition
 
 namespace randomizedQuickSort
@@ -60,20 +240,20 @@ theorem code_2 : code[2]? = some (.if_icmp .ge 20) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
 theorem code_5 : code[5]? = some (.iload 2) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 583 3 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 705 3 .int) := rfl
 theorem code_7 : code[7]? = some (.istore 3) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.iload 1) := rfl
 theorem code_10 : code[10]? = some (.iload 3) := rfl
 theorem code_11 : code[11]? = some (.iconst 1#32) := rfl
 theorem code_12 : code[12]? = some (.isub) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 584 3 .void) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 706 3 .void) := rfl
 theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.iload 3) := rfl
 theorem code_16 : code[16]? = some (.iconst 1#32) := rfl
 theorem code_17 : code[17]? = some (.iadd) := rfl
 theorem code_18 : code[18]? = some (.iload 2) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 584 3 .void) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 706 3 .void) := rfl
 theorem code_20 : code[20]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -99,13 +279,13 @@ def step_b0 (arr : Ref) (low high : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 arr low high) h
 
 def step_b3 (arr : Ref) (low high : I32) (h : Heap) : AStep St :=
-  AStep.call 583 [(Value.ref arr), (Value.int low), (Value.int high)] h RetTy.int (fun r1' => (St.b7 arr low high r1'))
+  AStep.call 705 [(Value.ref arr), (Value.int low), (Value.int high)] h RetTy.int (fun r1' => (St.b7 arr low high r1'))
 
 def step_b7 (arr : Ref) (low high s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 584 [(Value.ref arr), (Value.int low), (Value.int (s0 - 1#32))] h RetTy.void (fun _ => (St.b14 arr low high s0))
+  AStep.call 706 [(Value.ref arr), (Value.int low), (Value.int (s0 - 1#32))] h RetTy.void (fun _ => (St.b14 arr low high s0))
 
 def step_b14 (arr : Ref) (low high pivotIndex : I32) (h : Heap) : AStep St :=
-  AStep.call 584 [(Value.ref arr), (Value.int (pivotIndex + 1#32)), (Value.int high)] h RetTy.void (fun _ => (St.b20 arr low high (Value.int pivotIndex)))
+  AStep.call 706 [(Value.ref arr), (Value.int (pivotIndex + 1#32)), (Value.int high)] h RetTy.void (fun _ => (St.b20 arr low high (Value.int pivotIndex)))
 
 def step_b20 (arr : Ref) (low high : I32) (l3 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -166,7 +346,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 arr low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end randomizedQuickSort
 
 namespace swap
@@ -282,7 +462,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 arr i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap
 
 end Gen.com_thealgorithms_randomized_RandomizedQuickSort

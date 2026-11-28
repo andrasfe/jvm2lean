@@ -15,7 +15,7 @@ namespace checkPointOrientation
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.aload 2) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 294 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 312 3 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 3) := rfl
 theorem code_5 : code[5]? = some (.iload 3) := rfl
 theorem code_6 : code[6]? = some (.if_ .le 9) := rfl
@@ -48,7 +48,7 @@ def conc : St → Frame
   | .b13 i j k detK => { pc := 13, locals := [(Value.ref i), (Value.ref j), (Value.ref k), (Value.int detK)], stack := [] }
 
 def step_b0 (i j k : Ref) (h : Heap) : AStep St :=
-  AStep.call 294 [(Value.ref i), (Value.ref j), (Value.ref k)] h RetTy.int (fun r1' => (St.b4 i j k r1'))
+  AStep.call 312 [(Value.ref i), (Value.ref j), (Value.ref k)] h RetTy.int (fun r1' => (St.b4 i j k r1'))
 
 def step_b4 (i j k : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle s0 0#32 then
@@ -135,7 +135,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (i j k : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref i), (Value.ref j), (Value.ref k)] h o ↔ AReaches P step (St.b0 i j k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkPointOrientation
 
 namespace distanceSquared
@@ -177,28 +177,28 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (p1 p2 : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref p1), (Value.ref p2)] h o ↔ AReaches P step (St.b0 p1 p2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end distanceSquared
 
 namespace lambda_S_sortCounterClockwise_S_0
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.aload 2) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 294 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 312 3 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 3) := rfl
 theorem code_5 : code[5]? = some (.iload 3) := rfl
 theorem code_6 : code[6]? = some (.if_ .ne 19) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
 theorem code_8 : code[8]? = some (.aload 1) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 289 2 .long) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 305 2 .long) := rfl
 theorem code_10 : code[10]? = some (.lstore 4) := rfl
 theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.aload 2) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 289 2 .long) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 305 2 .long) := rfl
 theorem code_14 : code[14]? = some (.lstore 6) := rfl
 theorem code_15 : code[15]? = some (.lload 4) := rfl
 theorem code_16 : code[16]? = some (.lload 6) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 777 2 .int) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 938 2 .int) := rfl
 theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 theorem code_19 : code[19]? = some (.iload 3) := rfl
 theorem code_20 : code[20]? = some (.ineg) := rfl
@@ -225,7 +225,7 @@ def conc : St → Frame
   | .b19 finalPivot p1 p2 crossProduct => { pc := 19, locals := [(Value.ref finalPivot), (Value.ref p1), (Value.ref p2), (Value.int crossProduct), Value.top, Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (finalPivot p1 p2 : Ref) (h : Heap) : AStep St :=
-  AStep.call 294 [(Value.ref finalPivot), (Value.ref p1), (Value.ref p2)] h RetTy.int (fun r1' => (St.b4 finalPivot p1 p2 r1'))
+  AStep.call 312 [(Value.ref finalPivot), (Value.ref p1), (Value.ref p2)] h RetTy.int (fun r1' => (St.b4 finalPivot p1 p2 r1'))
 
 def step_b4 (finalPivot p1 p2 : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = 0#32) then
@@ -234,13 +234,13 @@ def step_b4 (finalPivot p1 p2 : Ref) (s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b7 finalPivot p1 p2 s0) h
 
 def step_b7 (finalPivot p1 p2 : Ref) (crossProduct : I32) (h : Heap) : AStep St :=
-  AStep.call 289 [(Value.ref finalPivot), (Value.ref p1)] h RetTy.long (fun r1' => (St.b10 finalPivot p1 p2 crossProduct r1'))
+  AStep.call 305 [(Value.ref finalPivot), (Value.ref p1)] h RetTy.long (fun r1' => (St.b10 finalPivot p1 p2 crossProduct r1'))
 
 def step_b10 (finalPivot p1 p2 : Ref) (crossProduct : I32) (s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 289 [(Value.ref finalPivot), (Value.ref p2)] h RetTy.long (fun r1' => (St.b14 finalPivot p1 p2 crossProduct s0 r1'))
+  AStep.call 305 [(Value.ref finalPivot), (Value.ref p2)] h RetTy.long (fun r1' => (St.b14 finalPivot p1 p2 crossProduct s0 r1'))
 
 def step_b14 (finalPivot p1 p2 : Ref) (crossProduct : I32) (dist1 s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 777 [(Value.long dist1), (Value.long s0)] h RetTy.int (fun r1' => (St.b18 finalPivot p1 p2 crossProduct dist1 s0 r1'))
+  AStep.call 938 [(Value.long dist1), (Value.long s0)] h RetTy.int (fun r1' => (St.b18 finalPivot p1 p2 crossProduct dist1 s0 r1'))
 
 def step_b18 (finalPivot p1 p2 : Ref) (crossProduct : I32) (dist1 dist2 : I64) (s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -320,7 +320,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (finalPivot p1 p2 : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref finalPivot), (Value.ref p1), (Value.ref p2)] h o ↔ AReaches P step (St.b0 finalPivot p1 p2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_sortCounterClockwise_S_0
 
 end Gen.com_thealgorithms_geometry_ConvexHull

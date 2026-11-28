@@ -14,7 +14,7 @@ namespace Gen.java_lang_Character
 namespace digit_CI_I
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 1) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 747 2 .int) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 892 2 .int) := rfl
 theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -28,7 +28,7 @@ def conc : St → Frame
   | .b3 ch radix s0 => { pc := 3, locals := [(Value.int ch), (Value.int radix)], stack := [(Value.int s0)] }
 
 def step_b0 (ch radix : I32) (h : Heap) : AStep St :=
-  AStep.call 747 [(Value.int ch), (Value.int radix)] h RetTy.int (fun r1' => (St.b3 ch radix r1'))
+  AStep.call 892 [(Value.int ch), (Value.int radix)] h RetTy.int (fun r1' => (St.b3 ch radix r1'))
 
 def step_b3 (ch radix s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -65,7 +65,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch radix : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch), (Value.int radix)] h o ↔ AReaches P step (St.b0 ch radix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end digit_CI_I
 
 namespace digit_II_I
@@ -107,12 +107,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint radix : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint), (Value.int radix)] h o ↔ AReaches P step (St.b0 codePoint radix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end digit_II_I
 
 namespace getNumericValue_C_I
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 749 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 894 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -126,7 +126,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 749 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 894 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -163,7 +163,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getNumericValue_C_I
 
 namespace getNumericValue_I_I
@@ -205,7 +205,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getNumericValue_I_I
 
 namespace getType
@@ -247,12 +247,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getType
 
 namespace isDigit_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 752 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 897 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -266,7 +266,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 752 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 897 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -303,7 +303,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isDigit_C_Z
 
 namespace isDigit_I_Z
@@ -345,12 +345,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isDigit_I_Z
 
 namespace isLetter_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 754 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 899 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -364,7 +364,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 754 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 899 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -401,13 +401,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLetter_C_Z
 
 namespace isLetter_I_Z
 theorem code_0 : code[0]? = some (.iconst 62#32) := rfl
 theorem code_1 : code[1]? = some (.iload 0) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 750 1 .int) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 895 1 .int) := rfl
 theorem code_3 : code[3]? = some (.ishr) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.iand) := rfl
@@ -434,7 +434,7 @@ def conc : St → Frame
   | .b10 codePoint s0 => { pc := 10, locals := [(Value.int codePoint)], stack := [(Value.int s0)] }
 
 def step_b0 (codePoint : I32) (h : Heap) : AStep St :=
-  AStep.call 750 [(Value.int codePoint)] h RetTy.int (fun r1' => (St.b3 codePoint 62#32 r1'))
+  AStep.call 895 [(Value.int codePoint)] h RetTy.int (fun r1' => (St.b3 codePoint 62#32 r1'))
 
 def step_b3 (codePoint s0 s1 : I32) (h : Heap) : AStep St :=
   bif decide (((BitVec.sshiftRight s0 (BitVec.toNat (s1 &&& 31#32))) &&& 1#32) = 0#32) then
@@ -507,12 +507,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLetter_I_Z
 
 namespace isLetterOrDigit_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 756 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 901 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -526,7 +526,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 756 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 901 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -563,13 +563,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLetterOrDigit_C_Z
 
 namespace isLetterOrDigit_I_Z
 theorem code_0 : code[0]? = some (.iconst 574#32) := rfl
 theorem code_1 : code[1]? = some (.iload 0) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 750 1 .int) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 895 1 .int) := rfl
 theorem code_3 : code[3]? = some (.ishr) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.iand) := rfl
@@ -596,7 +596,7 @@ def conc : St → Frame
   | .b10 codePoint s0 => { pc := 10, locals := [(Value.int codePoint)], stack := [(Value.int s0)] }
 
 def step_b0 (codePoint : I32) (h : Heap) : AStep St :=
-  AStep.call 750 [(Value.int codePoint)] h RetTy.int (fun r1' => (St.b3 codePoint 574#32 r1'))
+  AStep.call 895 [(Value.int codePoint)] h RetTy.int (fun r1' => (St.b3 codePoint 574#32 r1'))
 
 def step_b3 (codePoint s0 s1 : I32) (h : Heap) : AStep St :=
   bif decide (((BitVec.sshiftRight s0 (BitVec.toNat (s1 &&& 31#32))) &&& 1#32) = 0#32) then
@@ -669,12 +669,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLetterOrDigit_I_Z
 
 namespace isLowerCase_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 758 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 903 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -688,7 +688,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 758 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 903 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -725,7 +725,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLowerCase_C_Z
 
 namespace isLowerCase_I_Z
@@ -767,12 +767,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLowerCase_I_Z
 
 namespace isUpperCase_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 760 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 905 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -786,7 +786,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 760 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 905 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -823,7 +823,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isUpperCase_C_Z
 
 namespace isUpperCase_I_Z
@@ -865,12 +865,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isUpperCase_I_Z
 
 namespace isWhitespace_C_Z
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 762 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 907 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -884,7 +884,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 762 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 907 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -921,7 +921,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isWhitespace_C_Z
 
 namespace isWhitespace_I_Z
@@ -963,12 +963,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isWhitespace_I_Z
 
 namespace toLowerCase_C_C
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 764 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 909 1 .int) := rfl
 theorem code_2 : code[2]? = some (.i2c) := rfl
 theorem code_3 : code[3]? = some (.ireturn .char) := rfl
 
@@ -983,7 +983,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 764 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 909 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 s0)))))) h)
@@ -1020,7 +1020,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toLowerCase_C_C
 
 namespace toLowerCase_I_I
@@ -1062,12 +1062,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toLowerCase_I_I
 
 namespace toUpperCase_C_C
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 766 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 911 1 .int) := rfl
 theorem code_2 : code[2]? = some (.i2c) := rfl
 theorem code_3 : code[3]? = some (.ireturn .char) := rfl
 
@@ -1082,7 +1082,7 @@ def conc : St → Frame
   | .b2 ch s0 => { pc := 2, locals := [(Value.int ch)], stack := [(Value.int s0)] }
 
 def step_b0 (ch : I32) (h : Heap) : AStep St :=
-  AStep.call 766 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
+  AStep.call 911 [(Value.int ch)] h RetTy.int (fun r1' => (St.b2 ch r1'))
 
 def step_b2 (ch s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 s0)))))) h)
@@ -1119,7 +1119,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ch : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int ch)] h o ↔ AReaches P step (St.b0 ch) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toUpperCase_C_C
 
 namespace toUpperCase_I_I
@@ -1161,7 +1161,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (codePoint : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int codePoint)] h o ↔ AReaches P step (St.b0 codePoint) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toUpperCase_I_I
 
 end Gen.java_lang_Character

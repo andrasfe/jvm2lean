@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .caload,
   .istore 9,
   .iload 9,
-  .invokestatic 748 1 .int,
+  .invokestatic 893 1 .int,
   .istore 10,
   .aload 5,
   .ldc_str " ",
@@ -101,7 +101,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/NumberToWords.convert:(Ljava/math/BigDecimal;)Ljava/lang/String;", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 155
+abbrev id : Nat := 157
 end convert
 
 end Gen.com_thealgorithms_conversions_NumberToWords

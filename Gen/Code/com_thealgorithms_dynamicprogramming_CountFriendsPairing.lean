@@ -60,7 +60,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/CountFriendsPairing.countFriendsPairing:(I[I)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 234
+abbrev id : Nat := 249
 end countFriendsPairing
 
 end Gen.com_thealgorithms_dynamicprogramming_CountFriendsPairing

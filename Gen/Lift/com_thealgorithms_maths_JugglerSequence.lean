@@ -51,12 +51,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (inputNumber : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int inputNumber)] h o ↔ AReaches P step (St.b0 inputNumber) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end jugglerSequence
 
 namespace main
 theorem code_0 : code[0]? = some (.iconst 3#32) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 407 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 466 1 .void) := rfl
 theorem code_2 : code[2]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -70,7 +70,7 @@ def conc : St → Frame
   | .b2 args => { pc := 2, locals := [(Value.ref args)], stack := [] }
 
 def step_b0 (args : Ref) (h : Heap) : AStep St :=
-  AStep.call 407 [(Value.int 3#32)] h RetTy.void (fun _ => (St.b2 args))
+  AStep.call 466 [(Value.int 3#32)] h RetTy.void (fun _ => (St.b2 args))
 
 def step_b2 (args : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -107,7 +107,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (args : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref args)] h o ↔ AReaches P step (St.b0 args) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end main
 
 end Gen.com_thealgorithms_maths_JugglerSequence

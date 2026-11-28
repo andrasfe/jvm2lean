@@ -39,7 +39,7 @@ theorem code_23 : code[23]? = some (.iload 1) := rfl
 theorem code_24 : code[24]? = some (.iconst 1#32) := rfl
 theorem code_25 : code[25]? = some (.iadd) := rfl
 theorem code_26 : code[26]? = some (.iload 2) := rfl
-theorem code_27 : code[27]? = some (.invokestatic 280 3 .int) := rfl
+theorem code_27 : code[27]? = some (.invokestatic 295 3 .int) := rfl
 theorem code_28 : code[28]? = some (.aload 0) := rfl
 theorem code_29 : code[29]? = some (.iload 1) := rfl
 theorem code_30 : code[30]? = some (.iaload) := rfl
@@ -52,7 +52,7 @@ theorem code_36 : code[36]? = some (.iload 1) := rfl
 theorem code_37 : code[37]? = some (.iload 2) := rfl
 theorem code_38 : code[38]? = some (.iconst 1#32) := rfl
 theorem code_39 : code[39]? = some (.isub) := rfl
-theorem code_40 : code[40]? = some (.invokestatic 280 3 .int) := rfl
+theorem code_40 : code[40]? = some (.invokestatic 295 3 .int) := rfl
 theorem code_41 : code[41]? = some (.aload 0) := rfl
 theorem code_42 : code[42]? = some (.iload 2) := rfl
 theorem code_43 : code[43]? = some (.iaload) := rfl
@@ -62,7 +62,7 @@ theorem code_46 : code[46]? = some (.iadd) := rfl
 theorem code_47 : code[47]? = some (.istore 6) := rfl
 theorem code_48 : code[48]? = some (.iload 5) := rfl
 theorem code_49 : code[49]? = some (.iload 6) := rfl
-theorem code_50 : code[50]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_50 : code[50]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_51 : code[51]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -104,7 +104,7 @@ def step_b16 (arr : Ref) (si ei n_ year : I32) (h : Heap) : AStep St :=
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b22 (arr : Ref) (si ei n_ year : I32) (h : Heap) : AStep St :=
-  AStep.call 280 [(Value.ref arr), (Value.int (si + 1#32)), (Value.int ei)] h RetTy.int (fun r1' => (St.b28 arr si ei n_ year r1'))
+  AStep.call 295 [(Value.ref arr), (Value.int (si + 1#32)), (Value.int ei)] h RetTy.int (fun r1' => (St.b28 arr si ei n_ year r1'))
 
 def step_b28 (arr : Ref) (si ei n_ year s0 : I32) (h : Heap) : AStep St :=
   Heap.withIArr h arr isIntKind
@@ -112,7 +112,7 @@ def step_b28 (arr : Ref) (si ei n_ year s0 : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds si (Array.size d1') then
-        AStep.call 280 [(Value.ref arr), (Value.int si), (Value.int (ei - 1#32))] h RetTy.int (fun r2' => (St.b41 arr si ei n_ year (s0 + ((Array.getD d1' (BitVec.toNat si) 0#32) * year)) r2'))
+        AStep.call 295 [(Value.ref arr), (Value.int si), (Value.int (ei - 1#32))] h RetTy.int (fun r2' => (St.b41 arr si ei n_ year (s0 + ((Array.getD d1' (BitVec.toNat si) 0#32) * year)) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -122,7 +122,7 @@ def step_b41 (arr : Ref) (si ei n_ year start s0 : I32) (h : Heap) : AStep St :=
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds ei (Array.size d1') then
-        AStep.call 784 [(Value.int start), (Value.int (s0 + ((Array.getD d1' (BitVec.toNat ei) 0#32) * year)))] h RetTy.int (fun r2' => (St.b51 arr si ei n_ year start (s0 + ((Array.getD d1' (BitVec.toNat ei) 0#32) * year)) r2'))
+        AStep.call 949 [(Value.int start), (Value.int (s0 + ((Array.getD d1' (BitVec.toNat ei) 0#32) * year)))] h RetTy.int (fun r2' => (St.b51 arr si ei n_ year start (s0 + ((Array.getD d1' (BitVec.toNat ei) 0#32) * year)) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -193,7 +193,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (si ei : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int si), (Value.int ei)] h o ↔ AReaches P step (St.b0 arr si ei) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end wpRecursion
 
 namespace wpbu
@@ -302,7 +302,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end wpbu
 
 namespace wptd
@@ -407,7 +407,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (si ei : I32) (strg : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int si), (Value.int ei), (Value.ref strg)] h o ↔ AReaches P step (St.b0 arr si ei strg) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end wptd
 
 end Gen.com_thealgorithms_dynamicprogramming_WineProblem

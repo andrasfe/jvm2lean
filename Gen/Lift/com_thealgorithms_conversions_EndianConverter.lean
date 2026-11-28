@@ -13,7 +13,7 @@ namespace Gen.com_thealgorithms_conversions_EndianConverter
 
 namespace bigToLittleEndian
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 774 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 935 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -27,7 +27,7 @@ def conc : St → Frame
   | .b2 value s0 => { pc := 2, locals := [(Value.int value)], stack := [(Value.int s0)] }
 
 def step_b0 (value : I32) (h : Heap) : AStep St :=
-  AStep.call 774 [(Value.int value)] h RetTy.int (fun r1' => (St.b2 value r1'))
+  AStep.call 935 [(Value.int value)] h RetTy.int (fun r1' => (St.b2 value r1'))
 
 def step_b2 (value s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -64,12 +64,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (value : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int value)] h o ↔ AReaches P step (St.b0 value) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bigToLittleEndian
 
 namespace littleToBigEndian
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 774 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 935 1 .int) := rfl
 theorem code_2 : code[2]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -83,7 +83,7 @@ def conc : St → Frame
   | .b2 value s0 => { pc := 2, locals := [(Value.int value)], stack := [(Value.int s0)] }
 
 def step_b0 (value : I32) (h : Heap) : AStep St :=
-  AStep.call 774 [(Value.int value)] h RetTy.int (fun r1' => (St.b2 value r1'))
+  AStep.call 935 [(Value.int value)] h RetTy.int (fun r1' => (St.b2 value r1'))
 
 def step_b2 (value s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -120,7 +120,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (value : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int value)] h o ↔ AReaches P step (St.b0 value) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end littleToBigEndian
 
 end Gen.com_thealgorithms_conversions_EndianConverter

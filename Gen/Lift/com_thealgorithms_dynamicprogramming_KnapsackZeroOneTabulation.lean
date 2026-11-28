@@ -252,7 +252,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values weights : Ref) (capacity itemCount : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values), (Value.ref weights), (Value.int capacity), (Value.int itemCount)] h o ↔ AReaches P step (St.b0 values weights capacity itemCount) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end compute
 
 end Gen.com_thealgorithms_dynamicprogramming_KnapsackZeroOneTabulation

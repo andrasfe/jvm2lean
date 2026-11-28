@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .aload 2,
-  .invokestatic 294 3 .int,
+  .invokestatic 312 3 .int,
   .istore 3,
   .iload 3,
   .if_ .le 9,
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/ConvexHull.checkPointOrientation:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 288
+abbrev id : Nat := 304
 end checkPointOrientation
 
 namespace distanceSquared
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/ConvexHull.distanceSquared:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)J", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 289
+abbrev id : Nat := 305
 end distanceSquared
 
 namespace lambda_S_sortCounterClockwise_S_0
@@ -74,28 +74,28 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .aload 2,
-  .invokestatic 294 3 .int,
+  .invokestatic 312 3 .int,
   .istore 3,
   .iload 3,
   .if_ .ne 19,
   .aload 0,
   .aload 1,
-  .invokestatic 289 2 .long,
+  .invokestatic 305 2 .long,
   .lstore 4,
   .aload 0,
   .aload 2,
-  .invokestatic 289 2 .long,
+  .invokestatic 305 2 .long,
   .lstore 6,
   .lload 4,
   .lload 6,
-  .invokestatic 777 2 .int,
+  .invokestatic 938 2 .int,
   .ireturn .int,
   .iload 3,
   .ineg,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/ConvexHull.lambda$sortCounterClockwise$0:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 290
+abbrev id : Nat := 306
 end lambda_S_sortCounterClockwise_S_0
 
 end Gen.com_thealgorithms_geometry_ConvexHull

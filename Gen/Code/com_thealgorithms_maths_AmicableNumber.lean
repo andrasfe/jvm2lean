@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .if_icmp .gt 42,
   .iload 3,
   .iload 4,
-  .invokestatic 339 2 .int,
+  .invokestatic 364 2 .int,
   .if_ .eq 40,
   .aload 2,
   .iload 3,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AmicableNumber.findAllInRange:(II)Ljava/util/Set;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 338
+abbrev id : Nat := 363
 end findAllInRange
 
 namespace isAmicableNumber
@@ -71,12 +71,12 @@ def code : Array JVM.Instr := #[
   .athrow,
   .iload 0,
   .iload 0,
-  .invokestatic 340 2 .int,
+  .invokestatic 365 2 .int,
   .iload 1,
   .if_icmp .ne 21,
   .iload 1,
   .iload 1,
-  .invokestatic 340 2 .int,
+  .invokestatic 365 2 .int,
   .iload 0,
   .if_icmp .ne 21,
   .iconst 1#32,
@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AmicableNumber.isAmicableNumber:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 339
+abbrev id : Nat := 364
 end isAmicableNumber
 
 namespace sumOfDividers
@@ -103,17 +103,17 @@ def code : Array JVM.Instr := #[
   .if_ .ne 16,
   .iload 0,
   .iload 1,
-  .invokestatic 340 2 .int,
+  .invokestatic 365 2 .int,
   .iload 1,
   .iadd,
   .ireturn .int,
   .iload 0,
   .iload 1,
-  .invokestatic 340 2 .int,
+  .invokestatic 365 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AmicableNumber.sumOfDividers:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 340
+abbrev id : Nat := 365
 end sumOfDividers
 
 end Gen.com_thealgorithms_maths_AmicableNumber

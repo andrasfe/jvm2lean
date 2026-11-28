@@ -137,7 +137,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long x)] h o ↔ AReaches P step (St.b0 x) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end absOrThrowIfOverflow
 
 namespace gcd_II_I
@@ -197,7 +197,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int a), (Value.int b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd_II_I
 
 namespace gcd_JJ_J
@@ -246,11 +246,11 @@ theorem code_48 : code[48]? = some (.lstore 2) := rfl
 theorem code_49 : code[49]? = some (.lload 0) := rfl
 theorem code_50 : code[50]? = some (.lload 2) := rfl
 theorem code_51 : code[51]? = some (.lor) := rfl
-theorem code_52 : code[52]? = some (.invokestatic 778 1 .int) := rfl
+theorem code_52 : code[52]? = some (.invokestatic 939 1 .int) := rfl
 theorem code_53 : code[53]? = some (.istore 4) := rfl
 theorem code_54 : code[54]? = some (.lload 0) := rfl
 theorem code_55 : code[55]? = some (.lload 0) := rfl
-theorem code_56 : code[56]? = some (.invokestatic 778 1 .int) := rfl
+theorem code_56 : code[56]? = some (.invokestatic 939 1 .int) := rfl
 theorem code_57 : code[57]? = some (.lshr) := rfl
 theorem code_58 : code[58]? = some (.lstore 0) := rfl
 theorem code_59 : code[59]? = some (.lload 2) := rfl
@@ -259,7 +259,7 @@ theorem code_61 : code[61]? = some (.lcmp) := rfl
 theorem code_62 : code[62]? = some (.if_ .eq 83) := rfl
 theorem code_63 : code[63]? = some (.lload 2) := rfl
 theorem code_64 : code[64]? = some (.lload 2) := rfl
-theorem code_65 : code[65]? = some (.invokestatic 778 1 .int) := rfl
+theorem code_65 : code[65]? = some (.invokestatic 939 1 .int) := rfl
 theorem code_66 : code[66]? = some (.lshr) := rfl
 theorem code_67 : code[67]? = some (.lstore 2) := rfl
 theorem code_68 : code[68]? = some (.lload 0) := rfl
@@ -400,10 +400,10 @@ def step_b47 (a b : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b48 a b b) h
 
 def step_b48 (a b s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 778 [(Value.long (a ||| s0))] h RetTy.int (fun r1' => (St.b53 a s0 r1'))
+  AStep.call 939 [(Value.long (a ||| s0))] h RetTy.int (fun r1' => (St.b53 a s0 r1'))
 
 def step_b53 (a b : I64) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 778 [(Value.long a)] h RetTy.int (fun r1' => (St.b57 a b s0 a r1'))
+  AStep.call 939 [(Value.long a)] h RetTy.int (fun r1' => (St.b57 a b s0 a r1'))
 
 def step_b57 (a b : I64) (commonTwos : I32) (s0 : I64) (s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b59 (BitVec.sshiftRight s0 (BitVec.toNat (s1 &&& 63#32))) b commonTwos Value.top) h
@@ -415,7 +415,7 @@ def step_b59 (a b : I64) (commonTwos : I32) (l5 : Value) (h : Heap) : AStep St :
     AStep.jump (St.b63 a b commonTwos l5) h
 
 def step_b63 (a b : I64) (commonTwos : I32) (l5 : Value) (h : Heap) : AStep St :=
-  AStep.call 778 [(Value.long b)] h RetTy.int (fun r1' => (St.b66 a b commonTwos l5 b r1'))
+  AStep.call 939 [(Value.long b)] h RetTy.int (fun r1' => (St.b66 a b commonTwos l5 b r1'))
 
 def step_b66 (a b : I64) (commonTwos : I32) (l5 : Value) (s0 : I64) (s1 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle (lcmpVal a (BitVec.sshiftRight s0 (BitVec.toNat (s1 &&& 63#32)))) 0#32 then
@@ -640,7 +640,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long a), (Value.long b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd_JJ_J
 
 namespace gcd_AJ_J
@@ -724,7 +724,7 @@ def step_b5 (values : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long 0#64)) h)
 
 def step_b7 (values : Ref) (h : Heap) : AStep St :=
-  Heap.withLArr h values
+  Heap.withLArr h values false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun _ d1' =>
@@ -744,7 +744,7 @@ def step_b13 (values : Ref) (result : I64) (i : I32) (h : Heap) : AStep St :=
         AStep.jump (St.b17 values result i) h)
 
 def step_b17 (values : Ref) (result : I64) (i : I32) (h : Heap) : AStep St :=
-  Heap.withLArr h values
+  Heap.withLArr h values false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun _ d1' =>
@@ -864,7 +864,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values)] h o ↔ AReaches P step (St.b0 values) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd_AJ_J
 
 namespace gcdBig
@@ -960,7 +960,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.ref b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcdBig
 
 end Gen.com_thealgorithms_bitmanipulation_BitwiseGCD

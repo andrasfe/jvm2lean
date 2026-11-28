@@ -8,7 +8,7 @@
   Shape: `stepInstr` executes one instruction; `execFrom` iterates it with a
   step budget ("fuel") and handles calls.  `none` means the budget ran out.
 -/
-import JVM.Instr
+import JVM.Native
 
 namespace JVM
 
@@ -56,6 +56,7 @@ def Frame.jump (fr : Frame) (t : Nat) (st : List Value) : Frame :=
 
 def Value.isCat2 : Value → Bool
   | .long _ => true
+  | .double _ => true
   | _ => false
 
 /-- `-1`, `0` or `1` as `a` is less than, equal to or greater than `b` (signed): the `lcmp` instruction. -/
@@ -73,6 +74,7 @@ def storeNorm : ElemKind → I32 → I32
   | .char, v => (v.setWidth 16).setWidth 32
   | .short, v => (v.setWidth 16).signExtend 32
   | .int, v => v
+  | .float, v => v
 
 /-- Pop `n` call arguments (last argument on top). Returns them in declaration order. -/
 def splitArgs : Nat → List Value → List Value → Option (List Value × List Value)
@@ -106,13 +108,13 @@ def withIArr {β : Type} (h : Heap) (r : Ref) (ok : ElemKind → Bool) (onNull o
     | some (.iarr kind data) => bif ok kind then k a kind data else onBad
     | _ => onBad
 
-/-- Dereference `r` as a `long[]`. -/
-def withLArr {β : Type} (h : Heap) (r : Ref) (onNull onBad : β) (k : Nat → Array I64 → β) : β :=
+/-- Dereference `r` as a `long[]` (`dbl = false`) or a `double[]` (`dbl = true`). -/
+def withLArr {β : Type} (h : Heap) (r : Ref) (dbl : Bool) (onNull onBad : β) (k : Nat → Array I64 → β) : β :=
   match r with
   | .null => onNull
   | .addr a =>
     match h.get? a with
-    | some (.larr data) => k a data
+    | some (.larr d data) => bif decide (d = dbl) then k a data else onBad
     | _ => onBad
 
 /-- Length of the array `r` refers to. -/
@@ -122,7 +124,7 @@ def withArrLen {β : Type} (h : Heap) (r : Ref) (onNull onBad : β) (k : Nat →
   | .addr a =>
     match h.get? a with
     | some (.iarr _ data) => k data.size
-    | some (.larr data) => k data.size
+    | some (.larr _ data) => k data.size
     | _ => onBad
 
 /-- Dereference `r` as a not yet initialised exception object. -/
@@ -158,6 +160,9 @@ def isCharKind : ElemKind → Bool
   | _ => false
 def isShortKind : ElemKind → Bool
   | .short => true
+  | _ => false
+def isFloatKind : ElemKind → Bool
+  | .float => true
   | _ => false
 
 /-- `<t>aload` for `int`-like arrays. -/
@@ -205,6 +210,26 @@ def lun (f : I64 → Value) (fr : Frame) (h : Heap) : StepResult :=
   | .long a :: st => .next (fr.advance (f a :: st)) h
   | _ => .done .stuck
 
+def fbin (f : F32 → F32 → F32) (fr : Frame) (h : Heap) : StepResult :=
+  match fr.stack with
+  | .float b :: .float a :: st => .next (fr.advance (.float (f a b) :: st)) h
+  | _ => .done .stuck
+
+def dbin (f : F64 → F64 → F64) (fr : Frame) (h : Heap) : StepResult :=
+  match fr.stack with
+  | .double b :: .double a :: st => .next (fr.advance (.double (f a b) :: st)) h
+  | _ => .done .stuck
+
+def fun_ (f : F32 → Value) (fr : Frame) (h : Heap) : StepResult :=
+  match fr.stack with
+  | .float a :: st => .next (fr.advance (f a :: st)) h
+  | _ => .done .stuck
+
+def dun (f : F64 → Value) (fr : Frame) (h : Heap) : StepResult :=
+  match fr.stack with
+  | .double a :: st => .next (fr.advance (f a :: st)) h
+  | _ => .done .stuck
+
 def stackOp (st : Option (List Value)) (fr : Frame) (h : Heap) : StepResult :=
   match st with
   | some st => .next (fr.advance st) h
@@ -227,6 +252,8 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .aconst_null => .next (fr.advance (.ref .null :: fr.stack)) h
   | .iconst v => .next (fr.advance (.int v :: fr.stack)) h
   | .lconst v => .next (fr.advance (.long v :: fr.stack)) h
+  | .fconst v => .next (fr.advance (.float v :: fr.stack)) h
+  | .dconst v => .next (fr.advance (.double v :: fr.stack)) h
   | .ldc_str s => .next (fr.advance (.str s :: fr.stack)) h
   -- locals
   | .iload n =>
@@ -236,6 +263,14 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .lload n =>
     match getLocal fr.locals n with
     | .long v => .next (fr.advance (.long v :: fr.stack)) h
+    | _ => .done .stuck
+  | .fload n =>
+    match getLocal fr.locals n with
+    | .float v => .next (fr.advance (.float v :: fr.stack)) h
+    | _ => .done .stuck
+  | .dload n =>
+    match getLocal fr.locals n with
+    | .double v => .next (fr.advance (.double v :: fr.stack)) h
     | _ => .done .stuck
   | .aload n =>
     match getLocal fr.locals n with
@@ -249,6 +284,14 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .lstore n =>
     match fr.stack with
     | .long v :: st => .next { pc := fr.pc + 1, locals := setLocal fr.locals n (.long v), stack := st } h
+    | _ => .done .stuck
+  | .fstore n =>
+    match fr.stack with
+    | .float v :: st => .next { pc := fr.pc + 1, locals := setLocal fr.locals n (.float v), stack := st } h
+    | _ => .done .stuck
+  | .dstore n =>
+    match fr.stack with
+    | .double v :: st => .next { pc := fr.pc + 1, locals := setLocal fr.locals n (.double v), stack := st } h
     | _ => .done .stuck
   | .astore n =>
     match fr.stack with
@@ -373,7 +416,46 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .land => lbin (fun a b => a &&& b) fr h
   | .lor => lbin (fun a b => a ||| b) fr h
   | .lxor => lbin (fun a b => a ^^^ b) fr h
+  -- float and double arithmetic (IEEE 754, round to nearest; never throws)
+  | .fadd => fbin F32.add fr h
+  | .fsub => fbin F32.sub fr h
+  | .fmul => fbin F32.mul fr h
+  | .fdiv => fbin F32.div fr h
+  | .frem => fbin F32.rem fr h
+  | .fneg => fun_ (fun a => .float (F32.neg a)) fr h
+  | .dadd => dbin F64.add fr h
+  | .dsub => dbin F64.sub fr h
+  | .dmul => dbin F64.mul fr h
+  | .ddiv => dbin F64.div fr h
+  | .drem => dbin F64.rem fr h
+  | .dneg => dun (fun a => .double (F64.neg a)) fr h
   -- conversions
+  | .i2f => iun (fun a => .float (F32.ofI32 a)) fr h
+  | .i2d => iun (fun a => .double (F64.ofI32 a)) fr h
+  | .l2f => lun (fun a => .float (F32.ofI64 a)) fr h
+  | .l2d => lun (fun a => .double (F64.ofI64 a)) fr h
+  | .f2i => fun_ (fun a => .int (F32.toI32 a)) fr h
+  | .f2l => fun_ (fun a => .long (F32.toI64 a)) fr h
+  | .f2d => fun_ (fun a => .double (F32.toF64 a)) fr h
+  | .d2i => dun (fun a => .int (F64.toI32 a)) fr h
+  | .d2l => dun (fun a => .long (F64.toI64 a)) fr h
+  | .d2f => dun (fun a => .float (F64.toF32 a)) fr h
+  | .fcmpl =>
+    match fr.stack with
+    | .float b :: .float a :: st => .next (fr.advance (.int (F32.cmpl a b) :: st)) h
+    | _ => .done .stuck
+  | .fcmpg =>
+    match fr.stack with
+    | .float b :: .float a :: st => .next (fr.advance (.int (F32.cmpg a b) :: st)) h
+    | _ => .done .stuck
+  | .dcmpl =>
+    match fr.stack with
+    | .double b :: .double a :: st => .next (fr.advance (.int (F64.cmpl a b) :: st)) h
+    | _ => .done .stuck
+  | .dcmpg =>
+    match fr.stack with
+    | .double b :: .double a :: st => .next (fr.advance (.int (F64.cmpg a b) :: st)) h
+    | _ => .done .stuck
   | .i2l => iun (fun a => .long (a.signExtend 64)) fr h
   | .l2i => lun (fun a => .int (a.setWidth 32)) fr h
   | .i2b => iun (fun a => .int ((a.setWidth 8).signExtend 32)) fr h
@@ -433,6 +515,14 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
     match fr.stack with
     | .long v :: _ => .done (.returned (some (.long v)) h)
     | _ => .done .stuck
+  | .freturn =>
+    match fr.stack with
+    | .float v :: _ => .done (.returned (some (.float v)) h)
+    | _ => .done .stuck
+  | .dreturn =>
+    match fr.stack with
+    | .double v :: _ => .done (.returned (some (.double v)) h)
+    | _ => .done .stuck
   | .areturn =>
     match fr.stack with
     | .ref r :: _ => .done (.returned (some (.ref r)) h)
@@ -455,7 +545,13 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
     match fr.stack with
     | .int n :: st =>
       bif n.slt 0#32 then .done (JExn.negativeArraySize.outcome h)
-      else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.larr (Array.replicate n.toNat 0#64)))
+      else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.larr false (Array.replicate n.toNat 0#64)))
+    | _ => .done .stuck
+  | .newarray_double =>
+    match fr.stack with
+    | .int n :: st =>
+      bif n.slt 0#32 then .done (JExn.negativeArraySize.outcome h)
+      else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.larr true (Array.replicate n.toNat 0#64)))
     | _ => .done .stuck
   | .arraylength =>
     match fr.stack with
@@ -470,8 +566,22 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .laload =>
     match fr.stack with
     | .int i :: .ref r :: st =>
-      h.withLArr r (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ data =>
+      h.withLArr r false (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ data =>
         bif inBounds i data.size then .next (fr.advance (.long (data.getD i.toNat 0#64) :: st)) h
+        else .done (JExn.arrayIndex.outcome h)
+    | _ => .done .stuck
+  | .daload =>
+    match fr.stack with
+    | .int i :: .ref r :: st =>
+      h.withLArr r true (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ data =>
+        bif inBounds i data.size then .next (fr.advance (.double (data.getD i.toNat 0#64) :: st)) h
+        else .done (JExn.arrayIndex.outcome h)
+    | _ => .done .stuck
+  | .faload =>
+    match fr.stack with
+    | .int i :: .ref r :: st =>
+      h.withIArr r isFloatKind (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ _ data =>
+        bif inBounds i data.size then .next (fr.advance (.float (data.getD i.toNat 0#32) :: st)) h
         else .done (JExn.arrayIndex.outcome h)
     | _ => .done .stuck
   | .iastore => arrStore isIntKind fr h
@@ -481,9 +591,25 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .lastore =>
     match fr.stack with
     | .long v :: .int i :: .ref r :: st =>
-      h.withLArr r (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a data =>
+      h.withLArr r false (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a data =>
         bif inBounds i data.size then
-          .next (fr.advance st) (h.put a (.larr (data.setIfInBounds i.toNat v)))
+          .next (fr.advance st) (h.put a (.larr false (data.setIfInBounds i.toNat v)))
+        else .done (JExn.arrayIndex.outcome h)
+    | _ => .done .stuck
+  | .dastore =>
+    match fr.stack with
+    | .double v :: .int i :: .ref r :: st =>
+      h.withLArr r true (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a data =>
+        bif inBounds i data.size then
+          .next (fr.advance st) (h.put a (.larr true (data.setIfInBounds i.toNat v)))
+        else .done (JExn.arrayIndex.outcome h)
+    | _ => .done .stuck
+  | .fastore =>
+    match fr.stack with
+    | .float v :: .int i :: .ref r :: st =>
+      h.withIArr r isFloatKind (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a k data =>
+        bif inBounds i data.size then
+          .next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat v)))
         else .done (JExn.arrayIndex.outcome h)
     | _ => .done .stuck
   -- exception objects of the modelled JDK classes
@@ -514,6 +640,8 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .void => Unit
   | .int => I32
   | .long => I64
+  | .float => F32
+  | .double => F64
   | .ref => Ref
 
 /-- Check a returned value against the call site's return kind. -/
@@ -521,6 +649,8 @@ def RetTy.proj : (t : RetTy) → Option Value → Option t.Carrier
   | .void, none => some ()
   | .int, some (.int v) => some v
   | .long, some (.long v) => some v
+  | .float, some (.float v) => some v
+  | .double, some (.double v) => some v
   | .ref, some (.ref r) => some r
   | _, _ => none
 
@@ -529,14 +659,17 @@ def RetTy.pushTo : (t : RetTy) → t.Carrier → List Value → List Value
   | .void, _, st => st
   | .int, v, st => .int v :: st
   | .long, v, st => .long v :: st
+  | .float, v, st => .float v :: st
+  | .double, v, st => .double v :: st
   | .ref, r, st => .ref r :: st
 
-/-- Lay out arguments in the local variable array: a `long` takes two slots;
+/-- Lay out arguments in the local variable array: a `long` or `double` takes two slots;
     the rest up to `maxLocals` is unassigned. -/
 def mkLocals : Nat → List Value → List Value
   | 0, _ => []
   | n+1, [] => .top :: mkLocals n []
   | n+2, .long v :: vs => .long v :: .top :: mkLocals n vs
+  | n+2, .double v :: vs => .double v :: .top :: mkLocals n vs
   | n+1, v :: vs => v :: mkLocals n vs
 
 /-- The caller frame after the callee returned `x`. -/
@@ -575,14 +708,18 @@ def execFrom (P : Program) : Nat → Array Instr → Frame → Heap → Option O
         callThen
           (match P g with
             | none => some .stuck
-            | some gm => execFrom P n gm.code (entryFrame gm args) h')
+            | some gm =>
+              bif gm.native then some (nativeCall gm.name args h')
+              else execFrom P n gm.code (entryFrame gm args) h')
           (retK ret fun x h'' => execFrom P n code (fr'.pushRet ret x) h'')
 
 /-- Invoke method `g` on `args` in heap `h` with budget `n`. -/
 def invoke (P : Program) (n : Nat) (g : Nat) (args : List Value) (h : Heap) : Option Outcome :=
   match P g with
   | none => some .stuck
-  | some gm => execFrom P n gm.code (entryFrame gm args) h
+  | some gm =>
+    bif gm.native then some (nativeCall gm.name args h)
+    else execFrom P n gm.code (entryFrame gm args) h
 
 /-- `Calls P g args h o`: invoking method `g` on `args` in heap `h` terminates with outcome `o`. -/
 def Calls (P : Program) (g : Nat) (args : List Value) (h : Heap) (o : Outcome) : Prop :=

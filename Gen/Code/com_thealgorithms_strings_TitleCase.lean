@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .istore 4,
   .iload 4,
-  .invokestatic 761 1 .int,
+  .invokestatic 906 1 .int,
   .if_ .eq 35,
   .iconst 1#32,
   .istore 2,
@@ -44,11 +44,11 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .if_ .eq 53,
   .iload 4,
-  .invokestatic 753 1 .int,
+  .invokestatic 898 1 .int,
   .if_ .eq 48,
   .aload 1,
   .iload 4,
-  .invokestatic 765 1 .int,
+  .invokestatic 910 1 .int,
   .unsupported "invokevirtual java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;",
   .pop,
   .iconst 0#32,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .goto 58,
   .aload 1,
   .iload 4,
-  .invokestatic 763 1 .int,
+  .invokestatic 908 1 .int,
   .unsupported "invokevirtual java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;",
   .pop,
   .iinc 3 1#32,
@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/TitleCase.toTitleCase:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 742
+abbrev id : Nat := 887
 end toTitleCase
 
 end Gen.com_thealgorithms_strings_TitleCase

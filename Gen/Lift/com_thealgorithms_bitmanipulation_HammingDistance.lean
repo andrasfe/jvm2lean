@@ -17,7 +17,7 @@ theorem code_1 : code[1]? = some (.iload 1) := rfl
 theorem code_2 : code[2]? = some (.ixor) := rfl
 theorem code_3 : code[3]? = some (.istore 2) := rfl
 theorem code_4 : code[4]? = some (.iload 2) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 767 1 .int) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 927 1 .int) := rfl
 theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -31,7 +31,7 @@ def conc : St → Frame
   | .b6 x y xor_ s0 => { pc := 6, locals := [(Value.int x), (Value.int y), (Value.int xor_)], stack := [(Value.int s0)] }
 
 def step_b0 (x y : I32) (h : Heap) : AStep St :=
-  AStep.call 767 [(Value.int (x ^^^ y))] h RetTy.int (fun r1' => (St.b6 x y (x ^^^ y) r1'))
+  AStep.call 927 [(Value.int (x ^^^ y))] h RetTy.int (fun r1' => (St.b6 x y (x ^^^ y) r1'))
 
 def step_b6 (x y xor_ s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -68,7 +68,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x y : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int x), (Value.int y)] h o ↔ AReaches P step (St.b0 x y) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hammingDistance
 
 end Gen.com_thealgorithms_bitmanipulation_HammingDistance

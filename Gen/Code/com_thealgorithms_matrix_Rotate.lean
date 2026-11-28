@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/Rotate.rotate:([[I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 509
+abbrev id : Nat := 599
 end rotate
 
 end Gen.com_thealgorithms_matrix_Rotate

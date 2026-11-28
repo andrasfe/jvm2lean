@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .isub,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .ireturn .int,
   .iload 0,
   .iload 1,
@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GCD.gcd:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 391
+abbrev id : Nat := 447
 end gcd_II_I
 
 namespace gcd_AI_I
@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .istore 5,
   .iload 1,
   .iload 5,
-  .invokestatic 391 2 .int,
+  .invokestatic 447 2 .int,
   .istore 1,
   .iinc 4 1#32,
   .goto 9,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GCD.gcd:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 392
+abbrev id : Nat := 448
 end gcd_AI_I
 
 end Gen.com_thealgorithms_maths_GCD

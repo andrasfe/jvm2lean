@@ -252,7 +252,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 6,
   .unsupported "aaload",
-  .invokestatic 789 2 .int,
+  .invokestatic 963 2 .int,
   .if_ .ne 51,
   .iconst 0#32,
   .ireturn .bool,

@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SecondMinMax.checkInput:([I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 469
+abbrev id : Nat := 534
 end checkInput
 
 namespace checkOutput
@@ -35,14 +35,14 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SecondMinMax.checkOutput:(II)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 470
+abbrev id : Nat := 535
 end checkOutput
 
 namespace secondBest
 /-- Bytecode of `com/thealgorithms/maths/SecondMinMax.secondBest:([IILjava/util/function/BiPredicate;)I`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 469 1 .void,
+  .invokestatic 534 1 .void,
   .iload 1,
   .istore 3,
   .iload 1,
@@ -89,12 +89,12 @@ def code : Array JVM.Instr := #[
   .goto 13,
   .iload 4,
   .iload 1,
-  .invokestatic 470 2 .void,
+  .invokestatic 535 2 .void,
   .iload 4,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SecondMinMax.secondBest:([IILjava/util/function/BiPredicate;)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 471
+abbrev id : Nat := 536
 end secondBest
 
 end Gen.com_thealgorithms_maths_SecondMinMax

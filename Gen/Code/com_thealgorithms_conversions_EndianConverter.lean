@@ -7,22 +7,22 @@ namespace bigToLittleEndian
 /-- Bytecode of `com/thealgorithms/conversions/EndianConverter.bigToLittleEndian:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 774 1 .int,
+  .invokestatic 935 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/EndianConverter.bigToLittleEndian:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 147
+abbrev id : Nat := 149
 end bigToLittleEndian
 
 namespace littleToBigEndian
 /-- Bytecode of `com/thealgorithms/conversions/EndianConverter.littleToBigEndian:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 774 1 .int,
+  .invokestatic 935 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/EndianConverter.littleToBigEndian:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 148
+abbrev id : Nat := 150
 end littleToBigEndian
 
 end Gen.com_thealgorithms_conversions_EndianConverter

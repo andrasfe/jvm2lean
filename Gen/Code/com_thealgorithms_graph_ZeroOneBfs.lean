@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .astore 3,
   .aload 3,
   .iconst 2147483647#32,
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .unsupported "new java/util/ArrayDeque",
   .dup,
   .unsupported "invokespecial java/util/ArrayDeque.<init>:()V",
@@ -125,7 +125,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/ZeroOneBfs.shortestPaths:(ILjava/util/List;I)[I", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 321
+abbrev id : Nat := 342
 end shortestPaths
 
 end Gen.com_thealgorithms_graph_ZeroOneBfs

@@ -121,7 +121,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CentroidDecomposition.buildFromEdges:(I[[I)Lcom/thealgorithms/datastructures/trees/CentroidDecomposition$CentroidTree;", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 192
+abbrev id : Nat := 207
 end buildFromEdges
 
 end Gen.com_thealgorithms_datastructures_trees_CentroidDecomposition

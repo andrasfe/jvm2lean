@@ -11,6 +11,48 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_geometry_BentleyOttmann
 
+namespace crossProduct
+theorem code_0 : code[0]? = some (.aload 1) := rfl
+theorem code_1 : code[1]? = some (.unsupported "getfield java/awt/geom/Point2D$Double.x") := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (a b c : Ref)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 a b c => { pc := 0, locals := [(Value.ref a), (Value.ref b), (Value.ref c)], stack := [] }
+
+def step_b0 (a b c : Ref) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "getfield java/awt/geom/Point2D$Double.x")
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 a b c, h => step_b0 a b c h
+
+def len : St → Nat
+  | .b0 _ _ _ => 2
+
+theorem sim_b0 (P : Program) (a b c : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 0, locals := [(Value.ref a), (Value.ref b), (Value.ref c)], stack := [] } h =
+      (step_b0 a b c h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 a b c => exact sim_b0 P a b c h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (a b c : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref a), (Value.ref b), (Value.ref c)] h o ↔ AReaches P step (St.b0 a b c) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end crossProduct
+
 namespace findIntersections
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 7) := rfl
@@ -86,7 +128,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (segments : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref segments)] h o ↔ AReaches P step (St.b0 segments) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findIntersections
 
 namespace findNewEvent
@@ -129,7 +171,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (s1_ s2_ currentPoint eventQueue eventMap : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref s1_), (Value.ref s2_), (Value.ref currentPoint), (Value.ref eventQueue), (Value.ref eventMap)] h o ↔ AReaches P step (St.b0 s1_ s2_ currentPoint eventQueue eventMap) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findNewEvent
 
 namespace handleEvent
@@ -171,7 +213,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (event status eventQueue eventMap intersections : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref event), (Value.ref status), (Value.ref eventQueue), (Value.ref eventMap), (Value.ref intersections)] h o ↔ AReaches P step (St.b0 event status eventQueue eventMap intersections) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end handleEvent
 
 namespace onSegment
@@ -213,7 +255,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (s_ p : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref s_), (Value.ref p)] h o ↔ AReaches P step (St.b0 s_ p) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end onSegment
 
 namespace pointsEqual
@@ -255,7 +297,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (p1 p2 : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref p1), (Value.ref p2)] h o ↔ AReaches P step (St.b0 p1 p2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end pointsEqual
 
 end Gen.com_thealgorithms_geometry_BentleyOttmann

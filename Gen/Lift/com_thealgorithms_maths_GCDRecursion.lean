@@ -27,7 +27,7 @@ theorem code_11 : code[11]? = some (.if_ .ne 17) := rfl
 theorem code_12 : code[12]? = some (.iload 0) := rfl
 theorem code_13 : code[13]? = some (.iload 1) := rfl
 theorem code_14 : code[14]? = some (.isub) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_16 : code[16]? = some (.ireturn .int) := rfl
 theorem code_17 : code[17]? = some (.iload 0) := rfl
 theorem code_18 : code[18]? = some (.iload 1) := rfl
@@ -39,7 +39,7 @@ theorem code_23 : code[23]? = some (.iload 1) := rfl
 theorem code_24 : code[24]? = some (.iload 0) := rfl
 theorem code_25 : code[25]? = some (.iload 1) := rfl
 theorem code_26 : code[26]? = some (.irem) := rfl
-theorem code_27 : code[27]? = some (.invokestatic 393 2 .int) := rfl
+theorem code_27 : code[27]? = some (.invokestatic 449 2 .int) := rfl
 theorem code_28 : code[28]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -98,7 +98,7 @@ def step_b10 (a b : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b12 a b) h
 
 def step_b12 (a b : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int (a - b))] h RetTy.int (fun r1' => (St.b16 a b r1'))
+  AStep.call 943 [(Value.int (a - b))] h RetTy.int (fun r1' => (St.b16 a b r1'))
 
 def step_b16 (a b s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -119,7 +119,7 @@ def step_b23 (a b : I32) (h : Heap) : AStep St :=
   bif decide (b = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 393 [(Value.int b), (Value.int (BitVec.srem a b))] h RetTy.int (fun r1' => (St.b28 a b r1'))
+    AStep.call 449 [(Value.int b), (Value.int (BitVec.srem a b))] h RetTy.int (fun r1' => (St.b28 a b r1'))
 
 def step_b28 (a b s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -228,7 +228,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int a), (Value.int b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd
 
 end Gen.com_thealgorithms_maths_GCDRecursion

@@ -17,14 +17,14 @@ theorem code_1 : code[1]? = some (.iload 1) := rfl
 theorem code_2 : code[2]? = some (.if_icmp .le 7) := rfl
 theorem code_3 : code[3]? = some (.iload 1) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 279 2 .int) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 294 2 .int) := rfl
 theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 theorem code_7 : code[7]? = some (.iload 1) := rfl
 theorem code_8 : code[8]? = some (.newarray .int) := rfl
 theorem code_9 : code[9]? = some (.astore 2) := rfl
 theorem code_10 : code[10]? = some (.aload 2) := rfl
 theorem code_11 : code[11]? = some (.iconst 1#32) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_13 : code[13]? = some (.iconst 1#32) := rfl
 theorem code_14 : code[14]? = some (.istore 3) := rfl
 theorem code_15 : code[15]? = some (.iload 3) := rfl
@@ -45,7 +45,7 @@ theorem code_29 : code[29]? = some (.iload 4) := rfl
 theorem code_30 : code[30]? = some (.iconst 1#32) := rfl
 theorem code_31 : code[31]? = some (.isub) := rfl
 theorem code_32 : code[32]? = some (.iaload) := rfl
-theorem code_33 : code[33]? = some (.invokestatic 783 2 .int) := rfl
+theorem code_33 : code[33]? = some (.invokestatic 945 2 .int) := rfl
 theorem code_34 : code[34]? = some (.iastore) := rfl
 theorem code_35 : code[35]? = some (.iinc 4 1#32) := rfl
 theorem code_36 : code[36]? = some (.goto 20) := rfl
@@ -95,7 +95,7 @@ def step_b0 (m n_ : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 m n_) h
 
 def step_b3 (m n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 279 [(Value.int n_), (Value.int m)] h RetTy.int (fun r1' => (St.b6 m n_ r1'))
+  AStep.call 294 [(Value.int n_), (Value.int m)] h RetTy.int (fun r1' => (St.b6 m n_ r1'))
 
 def step_b6 (m n_ s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -104,7 +104,7 @@ def step_b7 (m n_ : I32) (h : Heap) : AStep St :=
   bif BitVec.slt n_ 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    AStep.call 793 [(Value.ref (Ref.addr (Array.size h))), (Value.int 1#32)] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat n_) 0#32))) RetTy.void (fun _ => (St.b13 m n_ (Ref.addr (Array.size h))))
+    AStep.call 968 [(Value.ref (Ref.addr (Array.size h))), (Value.int 1#32)] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat n_) 0#32))) RetTy.void (fun _ => (St.b13 m n_ (Ref.addr (Array.size h))))
 
 def step_b13 (m n_ : I32) (dp : Ref) (h : Heap) : AStep St :=
   AStep.jump (St.b15 m n_ dp 1#32 Value.top) h
@@ -135,7 +135,7 @@ def step_b23 (m n_ : I32) (dp : Ref) (i j : I32) (h : Heap) : AStep St :=
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds (j - 1#32) (Array.size d2') then
-              AStep.call 783 [(Value.int (Array.getD d1' (BitVec.toNat j) 0#32)), (Value.int (Array.getD d2' (BitVec.toNat (j - 1#32)) 0#32))] h RetTy.int (fun r3' => (St.b34 m n_ dp i j dp j r3'))
+              AStep.call 945 [(Value.int (Array.getD d1' (BitVec.toNat j) 0#32)), (Value.int (Array.getD d2' (BitVec.toNat (j - 1#32)) 0#32))] h RetTy.int (fun r3' => (St.b34 m n_ dp i j dp j r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
@@ -276,7 +276,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (m n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int m), (Value.int n_)] h o ↔ AReaches P step (St.b0 m n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end uniquePaths
 
 end Gen.com_thealgorithms_dynamicprogramming_UniquePaths

@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .astore 4,
   .aload 4,
   .iconst 2147483647#32,
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .aload 3,
   .iconst 0#32,
   .iconst 1#32,
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 5,
   .iaload,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .iastore,
   .iinc 5 1#32,
   .goto 18,
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 7,
   .iaload,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .iastore,
   .iinc 7 1#32,
   .goto 71,
@@ -114,7 +114,7 @@ def code : Array JVM.Instr := #[
   .istore 9,
   .iload 5,
   .iload 9,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 5,
   .iinc 8 1#32,
   .goto 99,
@@ -122,7 +122,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/greedyalgorithms/KCenters.findKCenters:([[II)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 322
+abbrev id : Nat := 346
 end findKCenters
 
 end Gen.com_thealgorithms_greedyalgorithms_KCenters

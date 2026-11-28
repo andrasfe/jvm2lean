@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .iinc 3 1#32,
   .goto 15,
   .aload 1,
-  .invokestatic 805 1 .void,
+  .invokestatic 980 1 .void,
   .iconst 0#32,
   .istore 4,
   .iload 3,
@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/KeithNumber.isKeith:(I)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 410
+abbrev id : Nat := 469
 end isKeith
 
 end Gen.com_thealgorithms_maths_KeithNumber

@@ -138,7 +138,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (decimal base : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int decimal), (Value.int base)] h o ↔ AReaches P step (St.b0 decimal base) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end convertToAnyBase
 
 namespace convertToChar
@@ -240,7 +240,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (value : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int value)] h o ↔ AReaches P step (St.b0 value) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end convertToChar
 
 end Gen.com_thealgorithms_conversions_DecimalToAnyBase

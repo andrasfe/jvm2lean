@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .iload 4,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .goto 59,
   .unsupported "getstatic com/thealgorithms/divideandconquer/TilingProblem.board",
   .iload 1,
@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iconst 1#32,
   .isub,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .iload 3,
   .iload 1,
   .iload 5,
@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 3,
   .iload 4,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .goto 104,
   .unsupported "getstatic com/thealgorithms/divideandconquer/TilingProblem.board",
   .iload 1,
@@ -109,7 +109,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 5,
   .iadd,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .iload 3,
   .iload 1,
   .iload 5,
@@ -127,7 +127,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .iload 4,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .goto 149,
   .unsupported "getstatic com/thealgorithms/divideandconquer/TilingProblem.board",
   .iload 1,
@@ -154,7 +154,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iconst 1#32,
   .isub,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .iload 3,
   .iload 1,
   .iload 5,
@@ -174,7 +174,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 3,
   .iload 4,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .goto 194,
   .unsupported "getstatic com/thealgorithms/divideandconquer/TilingProblem.board",
   .iload 1,
@@ -199,11 +199,11 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 5,
   .iadd,
-  .invokestatic 222 5 .void,
+  .invokestatic 237 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/divideandconquer/TilingProblem.fillBoard:(IIIII)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 222
+abbrev id : Nat := 237
 end fillBoard
 
 end Gen.com_thealgorithms_divideandconquer_TilingProblem

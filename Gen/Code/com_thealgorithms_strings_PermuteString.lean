@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 2,
   .aload 3,
-  .invokestatic 734 4 .void,
+  .invokestatic 879 4 .void,
   .aload 0,
   .iload 1,
   .iload 4,
@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/strings/PermuteString.generatePermutations:(Ljava/lang/String;IILjava/util/Set;)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 734
+abbrev id : Nat := 879
 end generatePermutations
 
 end Gen.com_thealgorithms_strings_PermuteString

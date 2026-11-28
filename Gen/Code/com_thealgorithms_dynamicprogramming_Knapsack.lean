@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .aload 1,
   .aload 2,
-  .invokestatic 246 3 .void,
+  .invokestatic 261 3 .void,
   .iload 0,
   .iconst 1#32,
   .iadd,
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .iaload,
   .iadd,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .iinc 5 (-1#32),
   .goto 17,
@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Knapsack.knapSack:(I[I[I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 244
+abbrev id : Nat := 259
 end knapSack
 
 namespace lambda_S_throwIfInvalidInput_S_0
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Knapsack.lambda$throwIfInvalidInput$0:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 245
+abbrev id : Nat := 260
 end lambda_S_throwIfInvalidInput_S_0
 
 namespace throwIfInvalidInput
@@ -110,7 +110,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Knapsack.throwIfInvalidInput:(I[I[I)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 246
+abbrev id : Nat := 261
 end throwIfInvalidInput
 
 end Gen.com_thealgorithms_dynamicprogramming_Knapsack

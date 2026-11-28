@@ -42,14 +42,16 @@ def parseCond : String → Option Cond
 
 def parseKind : String → Option ElemKind
   | "bool" => some .bool | "byte" => some .byte | "char" => some .char
-  | "short" => some .short | "int" => some .int
+  | "short" => some .short | "int" => some .int | "float" => some .float
   | _ => none
 
 def kindName : ElemKind → String
   | .bool => "bool" | .byte => "byte" | .char => "char" | .short => "short" | .int => "int"
+  | .float => "float"
 
 def parseRet : String → Option RetTy
   | "V" => some .void | "I" => some .int | "J" => some .long | "A" => some .ref
+  | "F" => some .float | "D" => some .double
   | _ => none
 
 def i32? (s : String) : Option I32 := s.toInt?.map (BitVec.ofInt 32)
@@ -70,7 +72,26 @@ def parseInstr (toks : List String) : Option Instr :=
   | ["aconst_null"] => some .aconst_null
   | ["iconst", v] => (i32? v).map .iconst
   | ["lconst", v] => (i64? v).map .lconst
+  | ["fconst", v] => (i32? v).map .fconst
+  | ["dconst", v] => (i64? v).map .dconst
   | ["ldc_str", s] => (unhex s).map .ldc_str
+  | ["fload", n] => n.toNat?.map .fload
+  | ["dload", n] => n.toNat?.map .dload
+  | ["fstore", n] => n.toNat?.map .fstore
+  | ["dstore", n] => n.toNat?.map .dstore
+  | ["fadd"] => some .fadd | ["fsub"] => some .fsub | ["fmul"] => some .fmul
+  | ["fdiv"] => some .fdiv | ["frem"] => some .frem | ["fneg"] => some .fneg
+  | ["dadd"] => some .dadd | ["dsub"] => some .dsub | ["dmul"] => some .dmul
+  | ["ddiv"] => some .ddiv | ["drem"] => some .drem | ["dneg"] => some .dneg
+  | ["i2f"] => some .i2f | ["i2d"] => some .i2d | ["l2f"] => some .l2f | ["l2d"] => some .l2d
+  | ["f2i"] => some .f2i | ["f2l"] => some .f2l | ["f2d"] => some .f2d
+  | ["d2i"] => some .d2i | ["d2l"] => some .d2l | ["d2f"] => some .d2f
+  | ["fcmpl"] => some .fcmpl | ["fcmpg"] => some .fcmpg
+  | ["dcmpl"] => some .dcmpl | ["dcmpg"] => some .dcmpg
+  | ["freturn"] => some .freturn | ["dreturn"] => some .dreturn
+  | ["newarray_double"] => some .newarray_double
+  | ["faload"] => some .faload | ["daload"] => some .daload
+  | ["fastore"] => some .fastore | ["dastore"] => some .dastore
   | ["iload", n] => n.toNat?.map .iload
   | ["lload", n] => n.toNat?.map .lload
   | ["aload", n] => n.toNat?.map .aload
@@ -137,6 +158,13 @@ def parseProgram (text : String) : Except String (Array (Option Method)) := do
     | t :: _ =>
       if t.startsWith "#" then pure ()
       else match cur, toks with
+        | none, ["native", id, nm] =>
+          match id.toNat?, unhex nm with
+          | some id, some nm =>
+            if prog.size ≤ id then
+              prog := prog ++ Array.replicate (id + 1 - prog.size) none
+            prog := prog.setIfInBounds id (some { name := nm, maxLocals := 0, code := #[], native := true })
+          | _, _ => throw s!"line {lineNo}: bad native header"
         | none, ["method", id, ml, nm] =>
           match id.toNat?, ml.toNat?, unhex nm with
           | some id, some ml, some nm => cur := some (id, ml, nm); code := #[]
@@ -159,9 +187,11 @@ def parseProgram (text : String) : Except String (Array (Option Method)) := do
 inductive Arg where
   | int (v : I32)
   | long (v : I64)
+  | float (v : F32)
+  | double (v : F64)
   | null
   | iarr (k : ElemKind) (data : Array I32)
-  | larr (data : Array I64)
+  | larr (dbl : Bool) (data : Array I64)
 
 structure Case where
   id : String
@@ -173,6 +203,8 @@ def parseArg (toks : List String) : Option Arg :=
   match toks with
   | ["int", v] => (i32? v).map .int
   | ["long", v] => (i64? v).map .long
+  | ["float", v] => (i32? v).map .float
+  | ["double", v] => (i64? v).map .double
   | ["null"] => some .null
   | "iarr" :: k :: _n :: vs => do
     let k ← parseKind k
@@ -180,7 +212,10 @@ def parseArg (toks : List String) : Option Arg :=
     pure (.iarr k vs.toArray)
   | "larr" :: _n :: vs => do
     let vs ← vs.mapM i64?
-    pure (.larr vs.toArray)
+    pure (.larr false vs.toArray)
+  | "darr" :: _n :: vs => do
+    let vs ← vs.mapM i64?
+    pure (.larr true vs.toArray)
   | _ => none
 
 def parseCasesFile (text : String) : Except String (Array Case) := do
@@ -208,7 +243,7 @@ def showI64 (v : I64) : String := toString v.toInt
 
 def showObj : HeapObj → String
   | .iarr k d => s!"iarr {kindName k} {d.size}" ++ d.foldl (fun acc v => acc ++ " " ++ showI32 v) ""
-  | .larr d => s!"larr {d.size}" ++ d.foldl (fun acc v => acc ++ " " ++ showI64 v) ""
+  | .larr dbl d => (if dbl then "darr" else "larr") ++ s!" {d.size}" ++ d.foldl (fun acc v => acc ++ " " ++ showI64 v) ""
   | .uninit c => s!"uninit {c}"
   | .exn c _ => s!"exn {c}"
 
@@ -227,11 +262,13 @@ def setup (args : Array Arg) : Heap × List Value × Array (Nat × Nat) := Id.ru
     match a with
     | .int v => vs := vs.push (.int v)
     | .long v => vs := vs.push (.long v)
+    | .float v => vs := vs.push (.float v)
+    | .double v => vs := vs.push (.double v)
     | .null => vs := vs.push (.ref .null)
     | .iarr k d =>
       arrs := arrs.push (idx, h.size); vs := vs.push (.ref (.addr h.size)); h := h.push (.iarr k d)
-    | .larr d =>
-      arrs := arrs.push (idx, h.size); vs := vs.push (.ref (.addr h.size)); h := h.push (.larr d)
+    | .larr dbl d =>
+      arrs := arrs.push (idx, h.size); vs := vs.push (.ref (.addr h.size)); h := h.push (.larr dbl d)
     idx := idx + 1
   return (h, vs.toList, arrs)
 
@@ -250,6 +287,8 @@ def showOutcome (arrs : Array (Nat × Nat)) : Option Outcome → String
       | none => "ret void"
       | some (.int v) => "ret int " ++ showI32 v
       | some (.long v) => "ret long " ++ showI64 v
+      | some (.float v) => "ret float " ++ showI32 v
+      | some (.double v) => "ret double " ++ showI64 v
       | some (.ref .null) => "ret null"
       | some (.ref (.addr a)) =>
         "ret " ++ (match h[a]? with | some o => showObj o | none => "missing")
@@ -279,7 +318,8 @@ def execCount (P : Program) : Nat → Array Instr → Frame → Heap → Nat →
         match P g with
         | none => (some .stuck, c + 1)
         | some gm =>
-          match execCount P n gm.code (entryFrame gm args) h' (c + 1) with
+          match (if gm.native then (some (nativeCall gm.name args h'), c + 1)
+                 else execCount P n gm.code (entryFrame gm args) h' (c + 1)) with
           | (none, c') => (none, c')
           | (some (.returned rv h''), c') =>
             (match ret.proj rv with

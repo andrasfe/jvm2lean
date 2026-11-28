@@ -129,7 +129,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_naiveLevenshteinDistance_S_1
 
 end Gen.com_thealgorithms_dynamicprogramming_LevenshteinDistance

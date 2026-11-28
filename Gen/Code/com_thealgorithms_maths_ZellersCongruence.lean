@@ -24,14 +24,14 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iconst 12#32,
   .ldc_str "Month must be between 1 and 12.",
-  .invokestatic 499 4 .int,
+  .invokestatic 582 4 .int,
   .istore 1,
   .aload 0,
   .iconst 2#32,
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .istore 2,
   .iload 2,
-  .invokestatic 500 1 .void,
+  .invokestatic 583 1 .void,
   .aload 0,
   .iconst 3#32,
   .iconst 5#32,
@@ -39,14 +39,14 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iconst 31#32,
   .ldc_str "Day must be between 1 and 31.",
-  .invokestatic 499 4 .int,
+  .invokestatic 582 4 .int,
   .istore 3,
   .aload 0,
   .iconst 5#32,
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .istore 4,
   .iload 4,
-  .invokestatic 500 1 .void,
+  .invokestatic 583 1 .void,
   .aload 0,
   .iconst 6#32,
   .iconst 10#32,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .iconst 46#32,
   .iconst 8499#32,
   .ldc_str "Year must be between 46 and 8499.",
-  .invokestatic 499 4 .int,
+  .invokestatic 582 4 .int,
   .istore 5,
   .iload 5,
   .iload 1,
@@ -83,13 +83,13 @@ def code : Array JVM.Instr := #[
   .iconst 100#32,
   .irem,
   .istore 7,
-  .unsupported "ldc2_w (floating point)",
+  .dconst 4613037098315599053#64,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .dmul,
+  .dconst 4617754618925269647#64,
+  .dsub,
+  .d2i,
   .istore 8,
   .iload 6,
   .iconst 4#32,
@@ -112,10 +112,10 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .imul,
   .isub,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "drem (floating point)",
-  .unsupported "invokestatic java/lang/Math.round:(D)J (floating point)",
+  .i2d,
+  .dconst 4619567317775286272#64,
+  .drem,
+  .invokestatic 956 1 .long,
   .l2i,
   .istore 11,
   .iload 11,
@@ -132,7 +132,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ZellersCongruence.calculateDay:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 13, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 498
+abbrev id : Nat := 581
 end calculateDay
 
 namespace parsePart
@@ -164,7 +164,7 @@ def code : Array JVM.Instr := #[
   .athrow]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ZellersCongruence.parsePart:(Ljava/lang/String;IILjava/lang/String;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 499
+abbrev id : Nat := 582
 end parsePart
 
 namespace validateSeparator
@@ -184,7 +184,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ZellersCongruence.validateSeparator:(C)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 500
+abbrev id : Nat := 583
 end validateSeparator
 
 end Gen.com_thealgorithms_maths_ZellersCongruence

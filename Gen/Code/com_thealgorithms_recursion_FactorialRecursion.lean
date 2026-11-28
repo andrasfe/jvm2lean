@@ -25,12 +25,12 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .isub,
-  .invokestatic 590 1 .long,
+  .invokestatic 712 1 .long,
   .lmul,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/FactorialRecursion.factorial:(I)J", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 590
+abbrev id : Nat := 712
 end factorial
 
 end Gen.com_thealgorithms_recursion_FactorialRecursion

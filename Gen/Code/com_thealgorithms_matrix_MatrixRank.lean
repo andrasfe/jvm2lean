@@ -22,8 +22,8 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .unsupported "aaload",
   .iload 2,
-  .unsupported "daload (floating point)",
-  .unsupported "invokestatic com/thealgorithms/matrix/MatrixRank.isZero:(D)Z (floating point)",
+  .daload,
+  .invokestatic 588 1 .int,
   .if_ .ne 21,
   .iload 4,
   .ireturn .int,
@@ -33,7 +33,24 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/MatrixRank.findPivotRow:([[D[ZI)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 503
+abbrev id : Nat := 587
 end findPivotRow
+
+namespace isZero
+/-- Bytecode of `com/thealgorithms/matrix/MatrixRank.isZero:(D)Z`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 942 1 .double,
+  .dconst 4457293557087583675#64,
+  .dcmpg,
+  .if_ .ge 7,
+  .iconst 1#32,
+  .goto 8,
+  .iconst 0#32,
+  .ireturn .bool]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/MatrixRank.isZero:(D)Z", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 588
+end isZero
 
 end Gen.com_thealgorithms_matrix_MatrixRank

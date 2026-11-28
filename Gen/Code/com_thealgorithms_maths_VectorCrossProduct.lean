@@ -6,11 +6,11 @@ namespace Gen.com_thealgorithms_maths_VectorCrossProduct
 namespace main
 /-- Bytecode of `com/thealgorithms/maths/VectorCrossProduct.main:([Ljava/lang/String;)V`. -/
 def code : Array JVM.Instr := #[
-  .invokestatic 497 0 .void,
+  .invokestatic 568 0 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/VectorCrossProduct.main:([Ljava/lang/String;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 496
+abbrev id : Nat := 567
 end main
 
 namespace test
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/VectorCrossProduct.test:()V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 497
+abbrev id : Nat := 568
 end test
 
 end Gen.com_thealgorithms_maths_VectorCrossProduct

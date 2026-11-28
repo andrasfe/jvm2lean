@@ -17,11 +17,11 @@ theorem code_1 : code[1]? = some (.istore 1) := rfl
 theorem code_2 : code[2]? = some (.iload 0) := rfl
 theorem code_3 : code[3]? = some (.istore 2) := rfl
 theorem code_4 : code[4]? = some (.iload 1) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 401 1 .int) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 457 1 .int) := rfl
 theorem code_6 : code[6]? = some (.istore 1) := rfl
 theorem code_7 : code[7]? = some (.iload 2) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 401 1 .int) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 401 1 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 457 1 .int) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 457 1 .int) := rfl
 theorem code_10 : code[10]? = some (.istore 2) := rfl
 theorem code_11 : code[11]? = some (.iload 1) := rfl
 theorem code_12 : code[12]? = some (.iload 2) := rfl
@@ -62,13 +62,13 @@ def step_b0 (n_ : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b4 n_ n_ n_) h
 
 def step_b4 (n_ slow fast : I32) (h : Heap) : AStep St :=
-  AStep.call 401 [(Value.int slow)] h RetTy.int (fun r1' => (St.b6 n_ slow fast r1'))
+  AStep.call 457 [(Value.int slow)] h RetTy.int (fun r1' => (St.b6 n_ slow fast r1'))
 
 def step_b6 (n_ slow fast s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 401 [(Value.int fast)] h RetTy.int (fun r1' => (St.b9 n_ s0 fast r1'))
+  AStep.call 457 [(Value.int fast)] h RetTy.int (fun r1' => (St.b9 n_ s0 fast r1'))
 
 def step_b9 (n_ slow fast s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 401 [(Value.int s0)] h RetTy.int (fun r1' => (St.b10 n_ slow fast r1'))
+  AStep.call 457 [(Value.int s0)] h RetTy.int (fun r1' => (St.b10 n_ slow fast r1'))
 
 def step_b10 (n_ slow fast s0 : I32) (h : Heap) : AStep St :=
   bif !decide (slow = s0) then
@@ -179,7 +179,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isHappy
 
 namespace sumOfSquares
@@ -288,7 +288,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num)] h o ↔ AReaches P step (St.b0 num) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sumOfSquares
 
 end Gen.com_thealgorithms_maths_HappyNumber

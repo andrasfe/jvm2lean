@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 280 3 .int,
+  .invokestatic 295 3 .int,
   .aload 0,
   .iload 1,
   .iaload,
@@ -46,7 +46,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iconst 1#32,
   .isub,
-  .invokestatic 280 3 .int,
+  .invokestatic 295 3 .int,
   .aload 0,
   .iload 2,
   .iaload,
@@ -56,11 +56,11 @@ def code : Array JVM.Instr := #[
   .istore 6,
   .iload 5,
   .iload 6,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/WineProblem.wpRecursion:([III)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 280
+abbrev id : Nat := 295
 end wpRecursion
 
 namespace wpbu
@@ -161,7 +161,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iload 7,
   .iload 8,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .iinc 4 1#32,
   .goto 26,
@@ -177,7 +177,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/WineProblem.wpbu:([I)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 281
+abbrev id : Nat := 296
 end wpbu
 
 namespace wptd
@@ -223,7 +223,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 2,
   .aload 3,
-  .invokestatic 282 4 .int,
+  .invokestatic 297 4 .int,
   .aload 0,
   .iload 1,
   .iaload,
@@ -237,7 +237,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .aload 3,
-  .invokestatic 282 4 .int,
+  .invokestatic 297 4 .int,
   .aload 0,
   .iload 2,
   .iaload,
@@ -247,7 +247,7 @@ def code : Array JVM.Instr := #[
   .istore 7,
   .iload 6,
   .iload 7,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 8,
   .aload 3,
   .iload 1,
@@ -259,7 +259,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/WineProblem.wptd:([III[[I)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 282
+abbrev id : Nat := 297
 end wptd
 
 end Gen.com_thealgorithms_dynamicprogramming_WineProblem

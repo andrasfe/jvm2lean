@@ -25,10 +25,10 @@ macro_rules
         resume_withIArr, resume_withLArr, resume_withArrLen, resume_withUninit, resume_withExn,
         run_withIArr, run_withLArr, run_withArrLen, run_withUninit, run_withExn,
         Heap.withUninit_alloc, Heap.withExn_alloc, Heap.put_alloc_size,
-        stepInstr, ibin, lbin, lshift, iun, lun, stackOp, branch, switchStep, arrLoad, arrStore,
+        stepInstr, ibin, lbin, lshift, iun, lun, fbin, dbin, fun_, dun, stackOp, branch, switchStep, arrLoad, arrStore,
         Frame.advance, Frame.jump, Frame.pushRet, getLocal, setLocal, splitArgs, Value.isCat2,
         Cond.eval, RetTy.pushTo, refEq, isNull,
-        storeNorm_int, storeNorm_bool, storeNorm_byte, storeNorm_char, storeNorm_short,
+        storeNorm_int, storeNorm_bool, storeNorm_byte, storeNorm_char, storeNorm_short, storeNorm_float,
         cond_true', cond_false', Bool.or_false, Bool.false_or, Bool.or_true, Bool.true_or,
         Bool.not_true, Bool.not_false, Nat.reduceAdd, $ls,*])
 

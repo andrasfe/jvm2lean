@@ -10,61 +10,13 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_maths_PerfectSquare
 
-namespace isPerfectSquare
-/-- The methods this one calls are where its bytecode expects them. -/
-def Deps (P : Program) : Prop :=
-  P id = some method ∧ True
-
-@[jvm_fn] def fn_b4 (number : I32) (h : Heap) : Outcome :=
-  (Outcome.unsupported "i2d (floating point)")
-
-theorem fn_b4_ok (P : Program) (hd : Deps P) (number : I32) (h : Heap) :
-    AReaches P step (St.b4 number) h (fn_b4 number h) := by
-  apply AReaches.of_step
-  show AStep.Reaches P step (step_b4 number h) (fn_b4 number h)
-  unfold step_b4 fn_b4
-  exact .halt
-
-@[jvm_fn] def fn_b2 (number : I32) (h : Heap) : Outcome :=
-  (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
-
-theorem fn_b2_ok (P : Program) (hd : Deps P) (number : I32) (h : Heap) :
-    AReaches P step (St.b2 number) h (fn_b2 number h) := by
-  apply AReaches.of_step
-  show AStep.Reaches P step (step_b2 number h) (fn_b2 number h)
-  unfold step_b2 fn_b2
-  exact .halt
-
-@[jvm_fn] def fn_b0 (number : I32) (h : Heap) : Outcome :=
-  bif BitVec.sle 0#32 number then
-    fn_b4 number h
-  else
-    fn_b2 number h
-
-theorem fn_b0_ok (P : Program) (hd : Deps P) (number : I32) (h : Heap) :
-    AReaches P step (St.b0 number) h (fn_b0 number h) := by
-  apply AReaches.of_step
-  show AStep.Reaches P step (step_b0 number h) (fn_b0 number h)
-  unfold step_b0 fn_b0
-  exact .cond (.jump (fn_b4_ok P hd number h)) (.jump (fn_b2_ok P hd number h))
-
-/-- The method as a total function of its arguments and the heap. -/
-@[jvm_fn] def fn (number : I32) (h : Heap) : Outcome :=
-  fn_b0 number h
-
-/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
-theorem fn_ok (P : Program) (hd : Deps P) (number : I32) (h : Heap) :
-    Calls P id [(Value.int number)] h (fn number h) :=
-  (correct P hd.1 number h _).mpr (fn_b0_ok P hd number h)
-end isPerfectSquare
-
 namespace isPerfectSquareUsingPow
 /-- The methods this one calls are where its bytecode expects them. -/
 def Deps (P : Program) : Prop :=
   P id = some method ∧ True
 
 @[jvm_fn] def fn_b6 (number : I64) (h : Heap) : Outcome :=
-  (Outcome.unsupported "l2d (floating point)")
+  (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 theorem fn_b6_ok (P : Program) (hd : Deps P) (number : I64) (h : Heap) :
     AReaches P step (St.b6 number) h (fn_b6 number h) := by

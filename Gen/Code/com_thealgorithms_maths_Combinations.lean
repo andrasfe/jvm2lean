@@ -7,19 +7,19 @@ namespace combinations
 /-- Bytecode of `com/thealgorithms/maths/Combinations.combinations:(II)J`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 353 1 .long,
+  .invokestatic 398 1 .long,
   .iload 1,
-  .invokestatic 353 1 .long,
+  .invokestatic 398 1 .long,
   .iload 0,
   .iload 1,
   .isub,
-  .invokestatic 353 1 .long,
+  .invokestatic 398 1 .long,
   .lmul,
   .ldiv,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Combinations.combinations:(II)J", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 351
+abbrev id : Nat := 396
 end combinations
 
 namespace combinationsOptimized
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Combinations.combinationsOptimized:(II)J", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 352
+abbrev id : Nat := 397
 end combinationsOptimized
 
 namespace factorial
@@ -92,12 +92,12 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .isub,
-  .invokestatic 353 1 .long,
+  .invokestatic 398 1 .long,
   .lmul,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Combinations.factorial:(I)J", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 353
+abbrev id : Nat := 398
 end factorial
 
 end Gen.com_thealgorithms_maths_Combinations

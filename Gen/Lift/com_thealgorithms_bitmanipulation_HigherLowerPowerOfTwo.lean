@@ -117,7 +117,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int x)] h o ↔ AReaches P step (St.b0 x) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end nextHigherPowerOfTwo
 
 namespace nextLowerPowerOfTwo
@@ -127,7 +127,7 @@ theorem code_2 : code[2]? = some (.if_icmp .ge 5) := rfl
 theorem code_3 : code[3]? = some (.iconst 0#32) := rfl
 theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 769 1 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 930 1 .int) := rfl
 theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -154,7 +154,7 @@ def step_b3 (x : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
 
 def step_b5 (x : I32) (h : Heap) : AStep St :=
-  AStep.call 769 [(Value.int x)] h RetTy.int (fun r1' => (St.b7 x r1'))
+  AStep.call 930 [(Value.int x)] h RetTy.int (fun r1' => (St.b7 x r1'))
 
 def step_b7 (x s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -207,7 +207,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int x)] h o ↔ AReaches P step (St.b0 x) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end nextLowerPowerOfTwo
 
 end Gen.com_thealgorithms_bitmanipulation_HigherLowerPowerOfTwo

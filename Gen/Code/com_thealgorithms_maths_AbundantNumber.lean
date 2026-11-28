@@ -7,9 +7,9 @@ namespace isAbundant
 /-- Bytecode of `com/thealgorithms/maths/AbundantNumber.isAbundant:(I)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 334 1 .void,
+  .invokestatic 359 1 .void,
   .iload 0,
-  .invokestatic 333 1 .int,
+  .invokestatic 358 1 .int,
   .iconst 2#32,
   .iload 0,
   .imul,
@@ -20,16 +20,16 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.isAbundant:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 331
+abbrev id : Nat := 356
 end isAbundant
 
 namespace isAbundantNumber
 /-- Bytecode of `com/thealgorithms/maths/AbundantNumber.isAbundantNumber:(I)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 334 1 .void,
+  .invokestatic 359 1 .void,
   .iload 0,
-  .invokestatic 335 1 .int,
+  .invokestatic 360 1 .int,
   .iload 0,
   .if_icmp .le 8,
   .iconst 1#32,
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.isAbundantNumber:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 332
+abbrev id : Nat := 357
 end isAbundantNumber
 
 namespace sumOfDivisors
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.sumOfDivisors:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 333
+abbrev id : Nat := 358
 end sumOfDivisors
 
 namespace validatePositiveNumber
@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbundantNumber.validatePositiveNumber:(I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 334
+abbrev id : Nat := 359
 end validatePositiveNumber
 
 end Gen.com_thealgorithms_maths_AbundantNumber

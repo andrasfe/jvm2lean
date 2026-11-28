@@ -29,7 +29,7 @@ theorem code_13 : code[13]? = some (.lload 0) := rfl
 theorem code_14 : code[14]? = some (.lload 2) := rfl
 theorem code_15 : code[15]? = some (.lconst 1#64) := rfl
 theorem code_16 : code[16]? = some (.lsub) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 217 2 .long) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 232 2 .long) := rfl
 theorem code_18 : code[18]? = some (.lmul) := rfl
 theorem code_19 : code[19]? = some (.lreturn) := rfl
 theorem code_20 : code[20]? = some (.lload 0) := rfl
@@ -38,7 +38,7 @@ theorem code_22 : code[22]? = some (.lmul) := rfl
 theorem code_23 : code[23]? = some (.lload 2) := rfl
 theorem code_24 : code[24]? = some (.lconst 2#64) := rfl
 theorem code_25 : code[25]? = some (.ldiv) := rfl
-theorem code_26 : code[26]? = some (.invokestatic 217 2 .long) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 232 2 .long) := rfl
 theorem code_27 : code[27]? = some (.lreturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -80,7 +80,7 @@ def step_b6 (x y : I64) (h : Heap) : AStep St :=
       AStep.jump (St.b12 x y) h
 
 def step_b12 (x y : I64) (h : Heap) : AStep St :=
-  AStep.call 217 [(Value.long x), (Value.long (y - 1#64))] h RetTy.long (fun r1' => (St.b18 x y x r1'))
+  AStep.call 232 [(Value.long x), (Value.long (y - 1#64))] h RetTy.long (fun r1' => (St.b18 x y x r1'))
 
 def step_b18 (x y s0 s1 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long (s0 * s1))) h)
@@ -89,7 +89,7 @@ def step_b20 (x y : I64) (h : Heap) : AStep St :=
   bif decide (2#64 = 0#64) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 217 [(Value.long (x * x)), (Value.long (BitVec.sdiv y 2#64))] h RetTy.long (fun r1' => (St.b27 x y r1'))
+    AStep.call 232 [(Value.long (x * x)), (Value.long (BitVec.sdiv y 2#64))] h RetTy.long (fun r1' => (St.b27 x y r1'))
 
 def step_b27 (x y s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long s0)) h)
@@ -166,7 +166,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x y : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long x), (Value.long y)] h o ↔ AReaches P step (St.b0 x y) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end calculatePower
 
 end Gen.com_thealgorithms_divideandconquer_BinaryExponentiation

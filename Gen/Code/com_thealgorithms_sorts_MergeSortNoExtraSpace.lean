@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/MergeSortNoExtraSpace.lambda$sort$0:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 645
+abbrev id : Nat := 769
 end lambda_S_sort_S_0
 
 namespace merge
@@ -137,7 +137,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/MergeSortNoExtraSpace.merge:([IIIII)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 646
+abbrev id : Nat := 770
 end merge
 
 namespace mergeSort
@@ -156,24 +156,24 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 4,
   .iload 3,
-  .invokestatic 647 4 .void,
+  .invokestatic 771 4 .void,
   .aload 0,
   .iload 4,
   .iconst 1#32,
   .iadd,
   .iload 2,
   .iload 3,
-  .invokestatic 647 4 .void,
+  .invokestatic 771 4 .void,
   .aload 0,
   .iload 1,
   .iload 4,
   .iload 2,
   .iload 3,
-  .invokestatic 646 5 .void,
+  .invokestatic 770 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/MergeSortNoExtraSpace.mergeSort:([IIII)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 647
+abbrev id : Nat := 771
 end mergeSort
 
 namespace sort
@@ -208,12 +208,12 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iload 1,
-  .invokestatic 647 4 .void,
+  .invokestatic 771 4 .void,
   .aload 0,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/MergeSortNoExtraSpace.sort:([I)[I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 648
+abbrev id : Nat := 772
 end sort
 
 end Gen.com_thealgorithms_sorts_MergeSortNoExtraSpace

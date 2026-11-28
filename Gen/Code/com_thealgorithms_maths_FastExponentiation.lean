@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FastExponentiation.fastExponentiation:(JJJ)J", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 371
+abbrev id : Nat := 424
 end fastExponentiation
 
 end Gen.com_thealgorithms_maths_FastExponentiation

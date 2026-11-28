@@ -29,16 +29,16 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .iaload,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .iload 1,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .if_icmp .gt 39,
   .aload 0,
   .iload 2,
   .iaload,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .iload 1,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .if_icmp .ne 43,
   .aload 0,
   .iload 2,
@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/AbsoluteMax.getMaxValue:([I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 328
+abbrev id : Nat := 353
 end getMaxValue
 
 end Gen.com_thealgorithms_maths_AbsoluteMax

@@ -7,19 +7,19 @@ namespace digitalRoot
 /-- Bytecode of `com/thealgorithms/maths/DigitalRoot.digitalRoot:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 355 1 .int,
+  .invokestatic 403 1 .int,
   .iconst 9#32,
   .if_icmp .gt 7,
   .iload 0,
-  .invokestatic 355 1 .int,
+  .invokestatic 403 1 .int,
   .ireturn .int,
   .iload 0,
-  .invokestatic 355 1 .int,
-  .invokestatic 354 1 .int,
+  .invokestatic 403 1 .int,
+  .invokestatic 402 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DigitalRoot.digitalRoot:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 354
+abbrev id : Nat := 402
 end digitalRoot
 
 namespace single
@@ -36,12 +36,12 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .idiv,
-  .invokestatic 355 1 .int,
+  .invokestatic 403 1 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DigitalRoot.single:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 355
+abbrev id : Nat := 403
 end single
 
 end Gen.com_thealgorithms_maths_DigitalRoot

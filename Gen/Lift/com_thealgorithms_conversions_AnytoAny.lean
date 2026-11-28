@@ -176,7 +176,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (sourceNumber sourceBase destBase : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int sourceNumber), (Value.int sourceBase), (Value.int destBase)] h o ↔ AReaches P step (St.b0 sourceNumber sourceBase destBase) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end convertBase
 
 namespace fromDecimal
@@ -289,7 +289,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (decimal base : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int decimal), (Value.int base)] h o ↔ AReaches P step (St.b0 decimal base) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fromDecimal
 
 namespace toDecimal
@@ -402,7 +402,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number base : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number), (Value.int base)] h o ↔ AReaches P step (St.b0 number base) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toDecimal
 
 end Gen.com_thealgorithms_conversions_AnytoAny

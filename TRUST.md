@@ -10,7 +10,7 @@ here is checked by the Lean kernel and does not need to be trusted.
 | # | What | Where | How it is checked |
 |---|---|---|---|
 | 1 | The Lean kernel and the three axioms of Lean's own library (`propext`, `Quot.sound`, `Classical.choice`) | toolchain pinned in `lean-toolchain` | `lake exe audit` walks every constant of the project and fails on any other axiom. `sorry` shows up as `sorryAx`, `native_decide` as an auxiliary `native_decide` axiom, a declared `axiom` as itself: all rejected, since only the three names above are allowed. CI also runs the audit on a module that contains all three, and requires it to fail. |
-| 2 | The model of the JVM: `JVM/Basic.lean`, `JVM/Instr.lean`, `JVM/Semantics.lean` (about 770 lines) | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode (all 80 modelled instruction kinds) and on the subject's own methods. **Mutation testing**: every single-change mutant of the semantics must be caught by those tests, or be documented as indistinguishable on bytecode the JVM accepts. |
+| 2 | The model of the JVM: `JVM/Float.lean` (IEEE 754 arithmetic), `JVM/Basic.lean`, `JVM/Instr.lean`, `JVM/Native.lean` (hand-written native methods), `JVM/Semantics.lean` | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode (every modelled instruction kind) and on the subject's own methods. **Mutation testing**: every single-change mutant of the semantics must be caught by those tests, or be documented as indistinguishable on bytecode the JVM accepts. |
 | 3 | The transcription of class files to `JVM.Instr` values (`tools/.../Transcriber.java`, `Ir.java`) | `tools/` | The differential tests run the transcribed code, so a wrong transcription shows up as a disagreement with the JVM. Regeneration is byte-for-byte reproducible and CI fails if the committed `Gen/` differs. |
 | 4 | That each formal claim says what the quoted text says | `Specs/**/*.lean`, `registry.json` | Not mechanisable. What *is* checked: the quote exists at the cited file and line of the pinned sources, the theorem exists, and every counterexample reproduces on the real JVM. The `Claim` definitions are short and written to be read. |
 | 5 | The Lean compiler and runtime, for the differential tests only | — | Theorems never depend on compiled code (no `native_decide`). In addition, 464 unit-test assertions are evaluated *by the kernel* on the same definitions and agree. |
@@ -30,9 +30,19 @@ here is checked by the Lean kernel and does not need to be trusted.
 
 - **Unsupported is explicit.** An instruction outside the model is transcribed as
   `Instr.unsupported "<what>"` and executing it yields `Outcome.unsupported "<what>"`.
-  Nothing is approximated. Floating point, objects and fields, virtual and interface calls,
-  lambdas, string operations, reference arrays, exception handlers and static state are all
-  unsupported today; `REPORT.md` counts them.
+  Nothing is approximated. Objects and fields, virtual and interface calls, lambdas, string
+  operations, reference arrays, exception handlers and static state are unsupported today;
+  `REPORT.md` counts them.
+- **Floating point** is IEEE 754 binary32/binary64 with round-to-nearest-even, written from
+  scratch on bit patterns (`JVM/Float.lean`; Lean's own `Float` is opaque to the kernel).
+  The model has exactly one NaN. Which NaN bit pattern an operation produces is the
+  hardware's choice (JLS §4.2.3), so `floatToRawIntBits` / `doubleToRawLongBits` *of a NaN*
+  yield `Outcome.unsupported`; everything else about NaN is modelled. `java.lang.Math`
+  functions that the JDK specifies only to within 1-2 ulp (`sin`, `pow`, `exp`, ...) are
+  unsupported: HotSpot runs platform intrinsics for them. `StrictMath` is exact and is
+  transcribed like any other bytecode.
+- **Native methods** have no bytecode. The four the model implements (`Float`/`Double`
+  bit conversions) are in `JVM/Native.lean`; any other native call is unsupported.
 - **JDK methods are transcribed, not modelled by hand.** `Math.abs`, `Math.multiplyExact`,
   `Integer.numberOfTrailingZeros`, ... are taken from the bytecode of `java.base` of the pinned
   JDK. HotSpot may run intrinsics instead; the differential tests compare against what it

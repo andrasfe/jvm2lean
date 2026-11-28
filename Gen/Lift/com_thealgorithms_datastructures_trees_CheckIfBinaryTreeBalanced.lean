@@ -84,7 +84,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (root : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref root)] h o ↔ AReaches P step (St.b0 root) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBalancedIterative
 
 namespace isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
@@ -102,7 +102,7 @@ theorem code_10 : code[10]? = some (.bastore) := rfl
 theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.iconst 0#32) := rfl
 theorem code_13 : code[13]? = some (.aload 1) := rfl
-theorem code_14 : code[14]? = some (.invokestatic 197 3 .int) := rfl
+theorem code_14 : code[14]? = some (.invokestatic 212 3 .int) := rfl
 theorem code_15 : code[15]? = some (.pop) := rfl
 theorem code_16 : code[16]? = some (.aload 1) := rfl
 theorem code_17 : code[17]? = some (.iconst 0#32) := rfl
@@ -141,7 +141,7 @@ def step_b4 (root : Ref) (h : Heap) : AStep St :=
       (AStep.halt Outcome.stuck)
       (fun a1' k2' d3' =>
         bif inBounds 0#32 (Array.size d3') then
-          AStep.call 197 [(Value.ref root), (Value.int 0#32), (Value.ref (Ref.addr (Array.size h)))] (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat 1#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' 1#32)))) RetTy.int (fun r4' => (St.b15 root (Ref.addr (Array.size h)) r4'))
+          AStep.call 212 [(Value.ref root), (Value.int 0#32), (Value.ref (Ref.addr (Array.size h)))] (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat 1#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' 1#32)))) RetTy.int (fun r4' => (St.b15 root (Ref.addr (Array.size h)) r4'))
         else
           AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat 1#32) 0#32)))))
 
@@ -203,7 +203,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (root : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref root)] h o ↔ AReaches P step (St.b0 root) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
 
 namespace isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeIAZ_I
@@ -305,7 +305,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node : Ref) (depth : I32) (isBalanced : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node), (Value.int depth), (Value.ref isBalanced)] h o ↔ AReaches P step (St.b0 node depth isBalanced) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBalancedRecursive_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeIAZ_I
 
 end Gen.com_thealgorithms_datastructures_trees_CheckIfBinaryTreeBalanced

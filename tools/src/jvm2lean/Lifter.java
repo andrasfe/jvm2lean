@@ -35,8 +35,8 @@ public final class Lifter {
         }
     }
 
-    /** Abstract type of a slot: int, long, reference, string constant, unusable, or unknown. */
-    enum T { I, J, R, S, TOP, V }
+    /** Abstract type of a slot: int, long, float, double, reference, string constant, unusable, or unknown. */
+    enum T { I, J, F, D, R, S, TOP, V }
 
     /** A symbolic value: a Lean term {@code e} of the Lean type that {@code t} stands for. */
     record SV(T t, String e) {
@@ -44,6 +44,8 @@ public final class Lifter {
             switch (t) {
                 case I: return "(Value.int " + e + ")";
                 case J: return "(Value.long " + e + ")";
+                case F: return "(Value.float " + e + ")";
+                case D: return "(Value.double " + e + ")";
                 case R: return "(Value.ref " + e + ")";
                 case S: return "(Value.str " + e + ")";
                 case TOP: return "Value.top";
@@ -58,6 +60,8 @@ public final class Lifter {
         switch (t) {
             case I: return "I32";
             case J: return "I64";
+            case F: return "F32";
+            case D: return "F64";
             case R: return "Ref";
             case S: return "String";
             default: return "Value";
@@ -167,7 +171,7 @@ public final class Lifter {
 
         boolean cat2(SV v) throws LiftFailure {
             if (v.t == T.V || v.t == T.TOP) throw new LiftFailure("stack operation on a value of unknown category at " + pc);
-            return v.t == T.J;
+            return v.t == T.J || v.t == T.D;
         }
 
         Jump jump(int target) {
@@ -190,9 +194,13 @@ public final class Lifter {
                 case aconst_null: st.push(T.R, "Ref.null"); break;
                 case iconst: st.push(T.I, Ir.lit32((int) x.imm)); break;
                 case lconst: st.push(T.J, Ir.lit64(x.imm)); break;
+                case fconst: st.push(T.F, Ir.bits32((int) x.imm)); break;
+                case dconst: st.push(T.D, Ir.bits64(x.imm)); break;
                 case ldc_str: st.push(T.S, Ir.leanString(x.s)); break;
                 case iload: st.push(local(st, x.n, T.I)); break;
                 case lload: st.push(local(st, x.n, T.J)); break;
+                case fload: st.push(local(st, x.n, T.F)); break;
+                case dload: st.push(local(st, x.n, T.D)); break;
                 case aload: {
                     SV v = st.locals[x.n];
                     if (v.t != T.R && v.t != T.S) throw new LiftFailure("aload of a non-reference at " + st.pc);
@@ -201,6 +209,8 @@ public final class Lifter {
                 }
                 case istore: st.locals[x.n] = st.pop(T.I); break;
                 case lstore: st.locals[x.n] = st.pop(T.J); break;
+                case fstore: st.locals[x.n] = st.pop(T.F); break;
+                case dstore: st.locals[x.n] = st.pop(T.D); break;
                 case astore: {
                     SV v = st.pop();
                     if (v.t != T.R && v.t != T.S) throw new LiftFailure("astore of a non-reference at " + st.pc);
@@ -333,6 +343,32 @@ public final class Lifter {
                 case i2c: un(st, T.I, T.I, "(BitVec.setWidth 32 (BitVec.setWidth 16 %s))"); break;
                 case i2s: un(st, T.I, T.I, "(BitVec.signExtend 32 (BitVec.setWidth 16 %s))"); break;
                 case lcmp: bin(st, T.J, T.J, T.I, "(lcmpVal %s %s)"); break;
+                case fadd: bin(st, T.F, T.F, T.F, "(F32.add %s %s)"); break;
+                case fsub: bin(st, T.F, T.F, T.F, "(F32.sub %s %s)"); break;
+                case fmul: bin(st, T.F, T.F, T.F, "(F32.mul %s %s)"); break;
+                case fdiv: bin(st, T.F, T.F, T.F, "(F32.div %s %s)"); break;
+                case frem: bin(st, T.F, T.F, T.F, "(F32.rem %s %s)"); break;
+                case fneg: un(st, T.F, T.F, "(F32.neg %s)"); break;
+                case dadd: bin(st, T.D, T.D, T.D, "(F64.add %s %s)"); break;
+                case dsub: bin(st, T.D, T.D, T.D, "(F64.sub %s %s)"); break;
+                case dmul: bin(st, T.D, T.D, T.D, "(F64.mul %s %s)"); break;
+                case ddiv: bin(st, T.D, T.D, T.D, "(F64.div %s %s)"); break;
+                case drem: bin(st, T.D, T.D, T.D, "(F64.rem %s %s)"); break;
+                case dneg: un(st, T.D, T.D, "(F64.neg %s)"); break;
+                case i2f: un(st, T.I, T.F, "(F32.ofI32 %s)"); break;
+                case i2d: un(st, T.I, T.D, "(F64.ofI32 %s)"); break;
+                case l2f: un(st, T.J, T.F, "(F32.ofI64 %s)"); break;
+                case l2d: un(st, T.J, T.D, "(F64.ofI64 %s)"); break;
+                case f2i: un(st, T.F, T.I, "(F32.toI32 %s)"); break;
+                case f2l: un(st, T.F, T.J, "(F32.toI64 %s)"); break;
+                case f2d: un(st, T.F, T.D, "(F32.toF64 %s)"); break;
+                case d2i: un(st, T.D, T.I, "(F64.toI32 %s)"); break;
+                case d2l: un(st, T.D, T.J, "(F64.toI64 %s)"); break;
+                case d2f: un(st, T.D, T.F, "(F64.toF32 %s)"); break;
+                case fcmpl: bin(st, T.F, T.F, T.I, "(F32.cmpl %s %s)"); break;
+                case fcmpg: bin(st, T.F, T.F, T.I, "(F32.cmpg %s %s)"); break;
+                case dcmpl: bin(st, T.D, T.D, T.I, "(F64.cmpl %s %s)"); break;
+                case dcmpg: bin(st, T.D, T.D, T.I, "(F64.cmpg %s %s)"); break;
                 case idiv: case irem: case ldiv: case lrem: {
                     boolean lng = x.op == Op.ldiv || x.op == Op.lrem;
                     T t = lng ? T.J : T.I;
@@ -386,6 +422,8 @@ public final class Lifter {
                     return new Halt("(Outcome.returned (some (Value.int " + narrow(x.s, v.e) + ")) " + st.heap + ")");
                 }
                 case lreturn: return new Halt("(Outcome.returned (some " + st.pop(T.J).asValue() + ") " + st.heap + ")");
+                case freturn: return new Halt("(Outcome.returned (some " + st.pop(T.F).asValue() + ") " + st.heap + ")");
+                case dreturn: return new Halt("(Outcome.returned (some " + st.pop(T.D).asValue() + ") " + st.heap + ")");
                 case areturn: {
                     SV v = st.pop();
                     if (v.t != T.R && v.t != T.S) throw new LiftFailure("areturn of a non-reference at " + st.pc);
@@ -407,15 +445,17 @@ public final class Lifter {
                     st.freshRef = null;
                     if (x.ret == 'I') st.push(T.I, binder);
                     else if (x.ret == 'J') st.push(T.J, binder);
+                    else if (x.ret == 'F') st.push(T.F, binder);
+                    else if (x.ret == 'D') st.push(T.D, binder);
                     else if (x.ret == 'A') st.push(T.R, binder);
                     // after the call the heap is whatever the callee left: a fresh variable bound by AStep.run
                     Jump cont = new Jump(st.pc, st.locals.clone(), new ArrayList<>(st.stack), null);
                     return new CallN(x.callee, args, popped, heapAtCall, x.ret, binder, cont);
                 }
-                case newarray: case newarray_long: {
+                case newarray: case newarray_long: case newarray_double: {
                     SV n = st.pop(T.I);
-                    String obj = x.op == Op.newarray_long
-                        ? "(HeapObj.larr (Array.replicate (BitVec.toNat " + n.e + ") 0#64))"
+                    String obj = x.op != Op.newarray
+                        ? "(HeapObj.larr " + (x.op == Op.newarray_double) + " (Array.replicate (BitVec.toNat " + n.e + ") 0#64))"
                         : "(HeapObj.iarr ElemKind." + x.s + " (Array.replicate (BitVec.toNat " + n.e + ") 0#32))";
                     Node exn = new Halt("(JExn.negativeArraySize.outcome " + st.heap + ")");
                     st.push(T.R, "(Ref.addr (Array.size " + st.heap + "))");
@@ -433,34 +473,34 @@ public final class Lifter {
                     st.pc++;
                     return new Elim("withArrLen", hd, consts, nb, exec(st, start, end));
                 }
-                case iaload: case baload: case caload: case saload: {
+                case iaload: case baload: case caload: case saload: case faload: {
                     SV i = st.pop(T.I);
                     SV r = st.pop(T.R);
                     String d = fresh("d");
                     String hd = "Heap.withIArr " + st.heap + " " + r.e + " " + kindPred(x.op);
                     List<Node> consts = List.of(new Halt("(JExn.nullPointer.outcome " + st.heap + ")"), new Halt("Outcome.stuck"));
                     Node oob = new Halt("(JExn.arrayIndex.outcome " + st.heap + ")");
-                    st.push(T.I, "(Array.getD " + d + " (BitVec.toNat " + i.e + ") 0#32)");
+                    st.push(x.op == Op.faload ? T.F : T.I, "(Array.getD " + d + " (BitVec.toNat " + i.e + ") 0#32)");
                     st.pc++;
                     Node rest = exec(st, start, end);
                     return new Elim("withIArr", hd, consts, "_ _ " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
-                case laload: {
+                case laload: case daload: {
                     SV i = st.pop(T.I);
                     SV r = st.pop(T.R);
                     String d = fresh("d");
-                    String hd = "Heap.withLArr " + st.heap + " " + r.e;
+                    String hd = "Heap.withLArr " + st.heap + " " + r.e + " " + (x.op == Op.daload);
                     List<Node> consts = List.of(new Halt("(JExn.nullPointer.outcome " + st.heap + ")"), new Halt("Outcome.stuck"));
                     Node oob = new Halt("(JExn.arrayIndex.outcome " + st.heap + ")");
-                    st.push(T.J, "(Array.getD " + d + " (BitVec.toNat " + i.e + ") 0#64)");
+                    st.push(x.op == Op.daload ? T.D : T.J, "(Array.getD " + d + " (BitVec.toNat " + i.e + ") 0#64)");
                     st.pc++;
                     Node rest = exec(st, start, end);
                     return new Elim("withLArr", hd, consts, "_ " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
-                case iastore: case bastore: case castore: case sastore: {
-                    SV v = st.pop(T.I);
+                case iastore: case bastore: case castore: case sastore: case fastore: {
+                    SV v = st.pop(x.op == Op.fastore ? T.F : T.I);
                     SV i = st.pop(T.I);
                     SV r = st.pop(T.R);
                     String a = fresh("a");
@@ -471,24 +511,25 @@ public final class Lifter {
                     List<Node> consts = List.of(new Halt("(JExn.nullPointer.outcome " + h0 + ")"), new Halt("Outcome.stuck"));
                     Node oob = new Halt("(JExn.arrayIndex.outcome " + h0 + ")");
                     st.heap = "(Heap.put " + h0 + " " + a + " (HeapObj.iarr " + k + " (Array.setIfInBounds " + d
-                        + " (BitVec.toNat " + i.e + ") (storeNorm " + k + " " + v.e + "))))";
+                        + " (BitVec.toNat " + i.e + ") " + (x.op == Op.fastore ? v.e : "(storeNorm " + k + " " + v.e + ")") + ")))";
                     st.freshRef = null;
                     st.pc++;
                     Node rest = exec(st, start, end);
                     return new Elim("withIArr", hd, consts, a + " " + k + " " + d,
                         new Cond("inBounds " + i.e + " (Array.size " + d + ")", rest, oob));
                 }
-                case lastore: {
-                    SV v = st.pop(T.J);
+                case lastore: case dastore: {
+                    boolean dbl = x.op == Op.dastore;
+                    SV v = st.pop(dbl ? T.D : T.J);
                     SV i = st.pop(T.I);
                     SV r = st.pop(T.R);
                     String a = fresh("a");
                     String d = fresh("d");
                     String h0 = st.heap;
-                    String hd = "Heap.withLArr " + h0 + " " + r.e;
+                    String hd = "Heap.withLArr " + h0 + " " + r.e + " " + dbl;
                     List<Node> consts = List.of(new Halt("(JExn.nullPointer.outcome " + h0 + ")"), new Halt("Outcome.stuck"));
                     Node oob = new Halt("(JExn.arrayIndex.outcome " + h0 + ")");
-                    st.heap = "(Heap.put " + h0 + " " + a + " (HeapObj.larr (Array.setIfInBounds " + d
+                    st.heap = "(Heap.put " + h0 + " " + a + " (HeapObj.larr " + dbl + " (Array.setIfInBounds " + d
                         + " (BitVec.toNat " + i.e + ") " + v.e + ")))";
                     st.freshRef = null;
                     st.pc++;
@@ -547,6 +588,17 @@ public final class Lifter {
         }
     }
 
+    /** Slot type of a value of descriptor kind {@code k} (see {@link Transcriber#argKind}). */
+    static T typeOf(char k) {
+        switch (k) {
+            case 'I': return T.I;
+            case 'J': return T.J;
+            case 'F': return T.F;
+            case 'D': return T.D;
+            default: return T.R;
+        }
+    }
+
     /** Mirror of {@code storeNorm} for a known kind. */
     private static String narrow(String kind, String e) {
         switch (kind) {
@@ -563,6 +615,7 @@ public final class Lifter {
             case iaload: case iastore: return "isIntKind";
             case baload: case bastore: return "isByteKind";
             case caload: case castore: return "isCharKind";
+            case faload: case fastore: return "isFloatKind";
             default: return "isShortKind";
         }
     }
@@ -684,7 +737,7 @@ public final class Lifter {
         "Type", "Prop", "Sort", "by", "calc", "for", "return", "try", "catch", "finally", "unless", "this",
         "true", "false", "inductive", "abbrev", "example", "axiom", "opaque", "export", "local", "set_option",
         "attribute", "nomatch", "nofun", "using", "termination_by", "decreasing_by", "omit", "include", "fix",
-        "code", "method", "id", "step", "conc", "len", "sim", "St", "Heap", "Value", "Ref", "I32", "I64",
+        "code", "method", "id", "step", "conc", "len", "sim", "St", "Heap", "Value", "Ref", "I32", "I64", "F32", "F64",
         "bif", "suffices", "obtain", "exists", "forall", "rec", "mut", "break", "continue", "elab", "public",
         "meta", "module", "noncomputable", "scoped", "register", "initialize", "builtin_initialize", "run_cmd",
         "print", "check", "eval", "reduce", "exit", "stop", "init_quot", "run_elab", "run_meta",
@@ -735,10 +788,9 @@ public final class Lifter {
         int slot = 0;
         for (ClassDesc p : mt.parameterList()) {
             char k = Transcriber.argKind(p);
-            if (k == 'F') throw new LiftFailure("floating-point parameter");
             if (slot >= entry.length) throw new LiftFailure("parameter slot beyond maxLocals");
-            entry[slot] = new SV(k == 'I' ? T.I : k == 'J' ? T.J : T.R, "_");
-            slot += k == 'J' ? 2 : 1;
+            entry[slot] = new SV(typeOf(k), "_");
+            slot += k == 'J' || k == 'D' ? 2 : 1;
         }
         flow(0, entry, List.of());
         Deque<Integer> work = new ArrayDeque<>();
@@ -925,7 +977,7 @@ public final class Lifter {
             calls(t, cs);
             for (CallN c : cs) {
                 for (SV a : c.argSVs()) {
-                    if (a.t() != T.I && a.t() != T.J && a.t() != T.R) return "passes a string or untyped value to a call";
+                    if (a.t() == T.S || a.t() == T.V || a.t() == T.TOP) return "passes a string or untyped value to a call";
                 }
             }
         }
@@ -1061,11 +1113,11 @@ public final class Lifter {
         int slot = 0;
         for (ClassDesc p : mt.parameterList()) {
             char k = Transcriber.argKind(p);
-            T t = k == 'I' ? T.I : k == 'J' ? T.J : T.R;
+            T t = typeOf(k);
             String nm = uniq(localName(slot, 0), usedNames);
             mps.add(new Param(nm, t, true, slot));
             entry[slot] = new SV(t, nm);
-            slot += k == 'J' ? 2 : 1;
+            slot += k == 'J' || k == 'D' ? 2 : 1;
         }
         List<String> argVals = new ArrayList<>();
         for (Param p : mps) argVals.add(new SV(p.t(), p.name()).asValue());
@@ -1151,7 +1203,7 @@ public final class Lifter {
         sb.append("theorem correct (P : Program) (hP : P id = some method)").append(binders(mps))
             .append(" (h : Heap) (o : Outcome) :\n    Calls P id [").append(String.join(", ", argVals))
             .append("] h o ↔ AReaches P step ").append(ctor(start)).append(" h o :=\n")
-            .append("  lift_calls len_pos (sim P) hP rfl rfl h o\n");
+            .append("  lift_calls len_pos (sim P) hP rfl rfl rfl h o\n");
         return sb.toString();
     }
 }

@@ -107,7 +107,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countOneBits
 
 namespace isEvilNumber
@@ -119,7 +119,7 @@ theorem code_4 : code[4]? = some (.ldc_str "Negative numbers are not allowed.") 
 theorem code_5 : code[5]? = some (.init_exn true) := rfl
 theorem code_6 : code[6]? = some (.athrow) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 363 1 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 416 1 .int) := rfl
 theorem code_9 : code[9]? = some (.istore 1) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
 theorem code_11 : code[11]? = some (.iconst 2#32) := rfl
@@ -160,7 +160,7 @@ def step_b2 (number : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "Negative numbers are not allowed.") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "Negative numbers are not allowed."))))
 
 def step_b7 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 363 [(Value.int number)] h RetTy.int (fun r1' => (St.b9 number r1'))
+  AStep.call 416 [(Value.int number)] h RetTy.int (fun r1' => (St.b9 number r1'))
 
 def step_b9 (number s0 : I32) (h : Heap) : AStep St :=
   bif decide (2#32 = 0#32) then
@@ -252,7 +252,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isEvilNumber
 
 end Gen.com_thealgorithms_maths_EvilNumber

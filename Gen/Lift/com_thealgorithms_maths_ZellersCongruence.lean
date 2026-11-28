@@ -86,7 +86,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end calculateDay
 
 namespace parsePart
@@ -128,7 +128,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (part : Ref) (min max : I32) (error : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref part), (Value.int min), (Value.int max), (Value.ref error)] h o ↔ AReaches P step (St.b0 part min max error) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end parsePart
 
 namespace validateSeparator
@@ -225,7 +225,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (sep : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int sep)] h o ↔ AReaches P step (St.b0 sep) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateSeparator
 
 end Gen.com_thealgorithms_maths_ZellersCongruence

@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.allParentsVisited:(Ljava/lang/Object;Ljava/util/Set;Ljava/util/Map;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 307
+abbrev id : Nat := 328
 end allParentsVisited
 
 namespace appearsAnywhere
@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.appearsAnywhere:(Ljava/util/Map;Ljava/lang/Object;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 308
+abbrev id : Nat := 329
 end appearsAnywhere
 
 namespace dfs
@@ -111,7 +111,7 @@ def code : Array JVM.Instr := #[
   .aload 7,
   .aload 3,
   .aload 2,
-  .invokestatic 307 3 .int,
+  .invokestatic 328 3 .int,
   .if_ .eq 49,
   .aload 7,
   .aload 1,
@@ -119,7 +119,7 @@ def code : Array JVM.Instr := #[
   .aload 3,
   .aload 4,
   .aload 5,
-  .invokestatic 309 6 .void,
+  .invokestatic 330 6 .void,
   .goto 57,
   .aload 5,
   .aload 7,
@@ -133,7 +133,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.dfs:(Ljava/lang/Object;Ljava/util/Map;Ljava/util/Map;Ljava/util/Set;[ILjava/util/List;)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 309
+abbrev id : Nat := 330
 end dfs
 
 namespace dfsRecursiveOrder_Ljava_util_MapLjava_lang_Object_Ljava_util_List
@@ -156,7 +156,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.dfsRecursiveOrder:(Ljava/util/Map;Ljava/lang/Object;)Ljava/util/List;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 310
+abbrev id : Nat := 331
 end dfsRecursiveOrder_Ljava_util_MapLjava_lang_Object_Ljava_util_List
 
 namespace dfsRecursiveOrder_Ljava_util_MapLjava_util_MapLjava_lang_Object_Ljava_util_List
@@ -181,7 +181,7 @@ def code : Array JVM.Instr := #[
   .if_ .ne 23,
   .aload 0,
   .aload 2,
-  .invokestatic 308 2 .int,
+  .invokestatic 329 2 .int,
   .if_ .ne 23,
   .unsupported "invokestatic java/util/List.of:()Ljava/util/List; (returns an object)",
   .areturn,
@@ -206,13 +206,13 @@ def code : Array JVM.Instr := #[
   .aload 4,
   .aload 5,
   .aload 3,
-  .invokestatic 309 6 .void,
+  .invokestatic 330 6 .void,
   .aload 3,
   .unsupported "invokestatic java/util/Collections.unmodifiableList:(Ljava/util/List;)Ljava/util/List; (returns an object)",
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PredecessorConstrainedDfs.dfsRecursiveOrder:(Ljava/util/Map;Ljava/util/Map;Ljava/lang/Object;)Ljava/util/List;", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 311
+abbrev id : Nat := 332
 end dfsRecursiveOrder_Ljava_util_MapLjava_util_MapLjava_lang_Object_Ljava_util_List
 
 end Gen.com_thealgorithms_graph_PredecessorConstrainedDfs

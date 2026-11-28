@@ -11,6 +11,235 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_matrix_QRDecomposition
 
+namespace dotProduct
+theorem code_0 : code[0]? = some (.dconst 0#64) := rfl
+theorem code_1 : code[1]? = some (.dstore 2) := rfl
+theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
+theorem code_3 : code[3]? = some (.istore 4) := rfl
+theorem code_4 : code[4]? = some (.iload 4) := rfl
+theorem code_5 : code[5]? = some (.aload 0) := rfl
+theorem code_6 : code[6]? = some (.arraylength) := rfl
+theorem code_7 : code[7]? = some (.if_icmp .ge 20) := rfl
+theorem code_8 : code[8]? = some (.dload 2) := rfl
+theorem code_9 : code[9]? = some (.aload 0) := rfl
+theorem code_10 : code[10]? = some (.iload 4) := rfl
+theorem code_11 : code[11]? = some (.daload) := rfl
+theorem code_12 : code[12]? = some (.aload 1) := rfl
+theorem code_13 : code[13]? = some (.iload 4) := rfl
+theorem code_14 : code[14]? = some (.daload) := rfl
+theorem code_15 : code[15]? = some (.dmul) := rfl
+theorem code_16 : code[16]? = some (.dadd) := rfl
+theorem code_17 : code[17]? = some (.dstore 2) := rfl
+theorem code_18 : code[18]? = some (.iinc 4 1#32) := rfl
+theorem code_19 : code[19]? = some (.goto 4) := rfl
+theorem code_20 : code[20]? = some (.dload 2) := rfl
+theorem code_21 : code[21]? = some (.dreturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (a b : Ref)
+  | b4 (a b : Ref) (sum : F64) (i : I32)
+  | b8 (a b : Ref) (sum : F64) (i : I32)
+  | b20 (a b : Ref) (sum : F64) (l4 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 a b => { pc := 0, locals := [(Value.ref a), (Value.ref b), Value.top, Value.top, Value.top], stack := [] }
+  | .b4 a b sum i => { pc := 4, locals := [(Value.ref a), (Value.ref b), (Value.double sum), Value.top, (Value.int i)], stack := [] }
+  | .b8 a b sum i => { pc := 8, locals := [(Value.ref a), (Value.ref b), (Value.double sum), Value.top, (Value.int i)], stack := [] }
+  | .b20 a b sum l4 => { pc := 20, locals := [(Value.ref a), (Value.ref b), (Value.double sum), Value.top, (Value.int l4)], stack := [] }
+
+def step_b0 (a b : Ref) (h : Heap) : AStep St :=
+  AStep.jump (St.b4 a b 0#64 0#32) h
+
+def step_b4 (a b : Ref) (sum : F64) (i : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h a
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.sle (BitVec.ofNat 32 n1') i then
+        AStep.jump (St.b20 a b sum i) h
+      else
+        AStep.jump (St.b8 a b sum i) h)
+
+def step_b8 (a b : Ref) (sum : F64) (i : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h a true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds i (Array.size d1') then
+        Heap.withLArr h b true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds i (Array.size d2') then
+              AStep.jump (St.b4 a b (F64.add sum (F64.mul (Array.getD d1' (BitVec.toNat i) 0#64) (Array.getD d2' (BitVec.toNat i) 0#64))) (i + 1#32)) h
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b20 (a b : Ref) (sum : F64) (l4 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.double sum)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 a b, h => step_b0 a b h
+  | .b4 a b sum i, h => step_b4 a b sum i h
+  | .b8 a b sum i, h => step_b8 a b sum i h
+  | .b20 a b sum l4, h => step_b20 a b sum l4 h
+
+def len : St → Nat
+  | .b0 _ _ => 4
+  | .b4 _ _ _ _ => 4
+  | .b8 _ _ _ _ => 12
+  | .b20 _ _ _ _ => 2
+
+theorem sim_b0 (P : Program) (a b : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 0, locals := [(Value.ref a), (Value.ref b), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 a b h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
+
+theorem sim_b4 (P : Program) (a b : Ref) (sum : F64) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 4, locals := [(Value.ref a), (Value.ref b), (Value.double sum), Value.top, (Value.int i)], stack := [] } h =
+      (step_b4 a b sum i h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (a b : Ref) (sum : F64) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 12) code { pc := 8, locals := [(Value.ref a), (Value.ref b), (Value.double sum), Value.top, (Value.int i)], stack := [] } h =
+      (step_b8 a b sum i h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19]
+
+theorem sim_b20 (P : Program) (a b : Ref) (sum : F64) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 20, locals := [(Value.ref a), (Value.ref b), (Value.double sum), Value.top, (Value.int l4)], stack := [] } h =
+      (step_b20 a b sum l4 h).run P n code conc := by
+  jvm_sim [conc, step_b20, code_20, code_21]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 a b => exact sim_b0 P a b h n
+  | b4 a b sum i => exact sim_b4 P a b sum i h n
+  | b8 a b sum i => exact sim_b8 P a b sum i h n
+  | b20 a b sum l4 => exact sim_b20 P a b sum l4 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (a b : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref a), (Value.ref b)] h o ↔ AReaches P step (St.b0 a b) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end dotProduct
+
+namespace getColumn
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.arraylength) := rfl
+theorem code_2 : code[2]? = some (.istore 2) := rfl
+theorem code_3 : code[3]? = some (.iload 2) := rfl
+theorem code_4 : code[4]? = some (.newarray_double) := rfl
+theorem code_5 : code[5]? = some (.astore 3) := rfl
+theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
+theorem code_7 : code[7]? = some (.istore 4) := rfl
+theorem code_8 : code[8]? = some (.iload 4) := rfl
+theorem code_9 : code[9]? = some (.iload 2) := rfl
+theorem code_10 : code[10]? = some (.if_icmp .ge 21) := rfl
+theorem code_11 : code[11]? = some (.aload 3) := rfl
+theorem code_12 : code[12]? = some (.iload 4) := rfl
+theorem code_13 : code[13]? = some (.aload 0) := rfl
+theorem code_14 : code[14]? = some (.iload 4) := rfl
+theorem code_15 : code[15]? = some (.unsupported "aaload") := rfl
+theorem code_21 : code[21]? = some (.aload 3) := rfl
+theorem code_22 : code[22]? = some (.areturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (matrix : Ref) (col : I32)
+  | b8 (matrix : Ref) (col m : I32) (column : Ref) (i : I32)
+  | b11 (matrix : Ref) (col m : I32) (column : Ref) (i : I32)
+  | b21 (matrix : Ref) (col m : I32) (column : Ref) (l4 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 matrix col => { pc := 0, locals := [(Value.ref matrix), (Value.int col), Value.top, Value.top, Value.top], stack := [] }
+  | .b8 matrix col m column i => { pc := 8, locals := [(Value.ref matrix), (Value.int col), (Value.int m), (Value.ref column), (Value.int i)], stack := [] }
+  | .b11 matrix col m column i => { pc := 11, locals := [(Value.ref matrix), (Value.int col), (Value.int m), (Value.ref column), (Value.int i)], stack := [] }
+  | .b21 matrix col m column l4 => { pc := 21, locals := [(Value.ref matrix), (Value.int col), (Value.int m), (Value.ref column), (Value.int l4)], stack := [] }
+
+def step_b0 (matrix : Ref) (col : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h matrix
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.slt (BitVec.ofNat 32 n1') 0#32 then
+        AStep.halt (JExn.negativeArraySize.outcome h)
+      else
+        AStep.jump (St.b8 matrix col (BitVec.ofNat 32 n1') (Ref.addr (Array.size h)) 0#32) (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#64))))
+
+def step_b8 (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) : AStep St :=
+  bif BitVec.sle m i then
+    AStep.jump (St.b21 matrix col m column i) h
+  else
+    AStep.jump (St.b11 matrix col m column i) h
+
+def step_b11 (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "aaload")
+
+def step_b21 (matrix : Ref) (col m : I32) (column : Ref) (l4 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.ref column)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 matrix col, h => step_b0 matrix col h
+  | .b8 matrix col m column i, h => step_b8 matrix col m column i h
+  | .b11 matrix col m column i, h => step_b11 matrix col m column i h
+  | .b21 matrix col m column l4, h => step_b21 matrix col m column l4 h
+
+def len : St → Nat
+  | .b0 _ _ => 8
+  | .b8 _ _ _ _ _ => 3
+  | .b11 _ _ _ _ _ => 5
+  | .b21 _ _ _ _ _ => 2
+
+theorem sim_b0 (P : Program) (matrix : Ref) (col : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 0, locals := [(Value.ref matrix), (Value.int col), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 matrix col h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 8, locals := [(Value.ref matrix), (Value.int col), (Value.int m), (Value.ref column), (Value.int i)], stack := [] } h =
+      (step_b8 matrix col m column i h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8, code_9, code_10]
+
+theorem sim_b11 (P : Program) (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 11, locals := [(Value.ref matrix), (Value.int col), (Value.int m), (Value.ref column), (Value.int i)], stack := [] } h =
+      (step_b11 matrix col m column i h).run P n code conc := by
+  jvm_sim [conc, step_b11, code_11, code_12, code_13, code_14, code_15]
+
+theorem sim_b21 (P : Program) (matrix : Ref) (col m : I32) (column : Ref) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 21, locals := [(Value.ref matrix), (Value.int col), (Value.int m), (Value.ref column), (Value.int l4)], stack := [] } h =
+      (step_b21 matrix col m column l4 h).run P n code conc := by
+  jvm_sim [conc, step_b21, code_21, code_22]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 matrix col => exact sim_b0 P matrix col h n
+  | b8 matrix col m column i => exact sim_b8 P matrix col m column i h n
+  | b11 matrix col m column i => exact sim_b11 P matrix col m column i h n
+  | b21 matrix col m column l4 => exact sim_b21 P matrix col m column l4 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (col : I32) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref matrix), (Value.int col)] h o ↔ AReaches P step (St.b0 matrix col) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end getColumn
+
 namespace hasValidRows
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.astore 1) := rfl
@@ -109,7 +338,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref matrix)] h o ↔ AReaches P step (St.b0 matrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hasValidRows
 
 namespace isJaggedMatrix
@@ -152,8 +381,208 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref matrix)] h o ↔ AReaches P step (St.b0 matrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isJaggedMatrix
+
+namespace norm
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.aload 0) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 590 2 .double) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_4 : code[4]? = some (.dreturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (v : Ref)
+  | b3 (v : Ref) (s0 : F64)
+  | b4 (v : Ref) (s0 : F64)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 v => { pc := 0, locals := [(Value.ref v)], stack := [] }
+  | .b3 v s0 => { pc := 3, locals := [(Value.ref v)], stack := [(Value.double s0)] }
+  | .b4 v s0 => { pc := 4, locals := [(Value.ref v)], stack := [(Value.double s0)] }
+
+def step_b0 (v : Ref) (h : Heap) : AStep St :=
+  AStep.call 590 [(Value.ref v), (Value.ref v)] h RetTy.double (fun r1' => (St.b3 v r1'))
+
+def step_b3 (v : Ref) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.call 957 [(Value.double s0)] h RetTy.double (fun r1' => (St.b4 v r1'))
+
+def step_b4 (v : Ref) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.double s0)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 v, h => step_b0 v h
+  | .b3 v s0, h => step_b3 v s0 h
+  | .b4 v s0, h => step_b4 v s0 h
+
+def len : St → Nat
+  | .b0 _ => 3
+  | .b3 _ _ => 1
+  | .b4 _ _ => 1
+
+theorem sim_b0 (P : Program) (v : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 0, locals := [(Value.ref v)], stack := [] } h =
+      (step_b0 v h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2]
+
+theorem sim_b3 (P : Program) (v : Ref) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 3, locals := [(Value.ref v)], stack := [(Value.double s0)] } h =
+      (step_b3 v s0 h).run P n code conc := by
+  jvm_sim [conc, step_b3, code_3]
+
+theorem sim_b4 (P : Program) (v : Ref) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 4, locals := [(Value.ref v)], stack := [(Value.double s0)] } h =
+      (step_b4 v s0 h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 v => exact sim_b0 P v h n
+  | b3 v s0 => exact sim_b3 P v s0 h n
+  | b4 v s0 => exact sim_b4 P v s0 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (v : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref v)] h o ↔ AReaches P step (St.b0 v) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end norm
+
+namespace scalarMultiply
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.arraylength) := rfl
+theorem code_2 : code[2]? = some (.newarray_double) := rfl
+theorem code_3 : code[3]? = some (.astore 3) := rfl
+theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
+theorem code_5 : code[5]? = some (.istore 4) := rfl
+theorem code_6 : code[6]? = some (.iload 4) := rfl
+theorem code_7 : code[7]? = some (.aload 0) := rfl
+theorem code_8 : code[8]? = some (.arraylength) := rfl
+theorem code_9 : code[9]? = some (.if_icmp .ge 20) := rfl
+theorem code_10 : code[10]? = some (.aload 3) := rfl
+theorem code_11 : code[11]? = some (.iload 4) := rfl
+theorem code_12 : code[12]? = some (.aload 0) := rfl
+theorem code_13 : code[13]? = some (.iload 4) := rfl
+theorem code_14 : code[14]? = some (.daload) := rfl
+theorem code_15 : code[15]? = some (.dload 1) := rfl
+theorem code_16 : code[16]? = some (.dmul) := rfl
+theorem code_17 : code[17]? = some (.dastore) := rfl
+theorem code_18 : code[18]? = some (.iinc 4 1#32) := rfl
+theorem code_19 : code[19]? = some (.goto 6) := rfl
+theorem code_20 : code[20]? = some (.aload 3) := rfl
+theorem code_21 : code[21]? = some (.areturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (v : Ref) (scalar : F64)
+  | b6 (v : Ref) (scalar : F64) (result : Ref) (i : I32)
+  | b10 (v : Ref) (scalar : F64) (result : Ref) (i : I32)
+  | b20 (v : Ref) (scalar : F64) (result : Ref) (l4 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 v scalar => { pc := 0, locals := [(Value.ref v), (Value.double scalar), Value.top, Value.top, Value.top], stack := [] }
+  | .b6 v scalar result i => { pc := 6, locals := [(Value.ref v), (Value.double scalar), Value.top, (Value.ref result), (Value.int i)], stack := [] }
+  | .b10 v scalar result i => { pc := 10, locals := [(Value.ref v), (Value.double scalar), Value.top, (Value.ref result), (Value.int i)], stack := [] }
+  | .b20 v scalar result l4 => { pc := 20, locals := [(Value.ref v), (Value.double scalar), Value.top, (Value.ref result), (Value.int l4)], stack := [] }
+
+def step_b0 (v : Ref) (scalar : F64) (h : Heap) : AStep St :=
+  Heap.withArrLen h v
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.slt (BitVec.ofNat 32 n1') 0#32 then
+        AStep.halt (JExn.negativeArraySize.outcome h)
+      else
+        AStep.jump (St.b6 v scalar (Ref.addr (Array.size h)) 0#32) (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#64))))
+
+def step_b6 (v : Ref) (scalar : F64) (result : Ref) (i : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h v
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.sle (BitVec.ofNat 32 n1') i then
+        AStep.jump (St.b20 v scalar result i) h
+      else
+        AStep.jump (St.b10 v scalar result i) h)
+
+def step_b10 (v : Ref) (scalar : F64) (result : Ref) (i : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h v true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds i (Array.size d1') then
+        Heap.withLArr h result true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun a2' d3' =>
+            bif inBounds i (Array.size d3') then
+              AStep.jump (St.b6 v scalar result (i + 1#32)) (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat i) (F64.mul (Array.getD d1' (BitVec.toNat i) 0#64) scalar))))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b20 (v : Ref) (scalar : F64) (result : Ref) (l4 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.ref result)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 v scalar, h => step_b0 v scalar h
+  | .b6 v scalar result i, h => step_b6 v scalar result i h
+  | .b10 v scalar result i, h => step_b10 v scalar result i h
+  | .b20 v scalar result l4, h => step_b20 v scalar result l4 h
+
+def len : St → Nat
+  | .b0 _ _ => 6
+  | .b6 _ _ _ _ => 4
+  | .b10 _ _ _ _ => 10
+  | .b20 _ _ _ _ => 2
+
+theorem sim_b0 (P : Program) (v : Ref) (scalar : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 0, locals := [(Value.ref v), (Value.double scalar), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 v scalar h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5]
+
+theorem sim_b6 (P : Program) (v : Ref) (scalar : F64) (result : Ref) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 6, locals := [(Value.ref v), (Value.double scalar), Value.top, (Value.ref result), (Value.int i)], stack := [] } h =
+      (step_b6 v scalar result i h).run P n code conc := by
+  jvm_sim [conc, step_b6, code_6, code_7, code_8, code_9]
+
+theorem sim_b10 (P : Program) (v : Ref) (scalar : F64) (result : Ref) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 10) code { pc := 10, locals := [(Value.ref v), (Value.double scalar), Value.top, (Value.ref result), (Value.int i)], stack := [] } h =
+      (step_b10 v scalar result i h).run P n code conc := by
+  jvm_sim [conc, step_b10, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19]
+
+theorem sim_b20 (P : Program) (v : Ref) (scalar : F64) (result : Ref) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 20, locals := [(Value.ref v), (Value.double scalar), Value.top, (Value.ref result), (Value.int l4)], stack := [] } h =
+      (step_b20 v scalar result l4 h).run P n code conc := by
+  jvm_sim [conc, step_b20, code_20, code_21]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 v scalar => exact sim_b0 P v scalar h n
+  | b6 v scalar result i => exact sim_b6 P v scalar result i h n
+  | b10 v scalar result i => exact sim_b10 P v scalar result i h n
+  | b20 v scalar result l4 => exact sim_b20 P v scalar result l4 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (v : Ref) (scalar : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref v), (Value.double scalar)] h o ↔ AReaches P step (St.b0 v scalar) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end scalarMultiply
 
 namespace setColumn
 theorem code_0 : code[0]? = some (.iconst 0#32) := rfl
@@ -248,8 +677,146 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (col : I32) (column : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref matrix), (Value.int col), (Value.ref column)] h o ↔ AReaches P step (St.b0 matrix col column) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end setColumn
+
+namespace subtractVectors
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.arraylength) := rfl
+theorem code_2 : code[2]? = some (.newarray_double) := rfl
+theorem code_3 : code[3]? = some (.astore 2) := rfl
+theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
+theorem code_5 : code[5]? = some (.istore 3) := rfl
+theorem code_6 : code[6]? = some (.iload 3) := rfl
+theorem code_7 : code[7]? = some (.aload 0) := rfl
+theorem code_8 : code[8]? = some (.arraylength) := rfl
+theorem code_9 : code[9]? = some (.if_icmp .ge 22) := rfl
+theorem code_10 : code[10]? = some (.aload 2) := rfl
+theorem code_11 : code[11]? = some (.iload 3) := rfl
+theorem code_12 : code[12]? = some (.aload 0) := rfl
+theorem code_13 : code[13]? = some (.iload 3) := rfl
+theorem code_14 : code[14]? = some (.daload) := rfl
+theorem code_15 : code[15]? = some (.aload 1) := rfl
+theorem code_16 : code[16]? = some (.iload 3) := rfl
+theorem code_17 : code[17]? = some (.daload) := rfl
+theorem code_18 : code[18]? = some (.dsub) := rfl
+theorem code_19 : code[19]? = some (.dastore) := rfl
+theorem code_20 : code[20]? = some (.iinc 3 1#32) := rfl
+theorem code_21 : code[21]? = some (.goto 6) := rfl
+theorem code_22 : code[22]? = some (.aload 2) := rfl
+theorem code_23 : code[23]? = some (.areturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (a b : Ref)
+  | b6 (a b result : Ref) (i : I32)
+  | b10 (a b result : Ref) (i : I32)
+  | b22 (a b result : Ref) (l3 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 a b => { pc := 0, locals := [(Value.ref a), (Value.ref b), Value.top, Value.top], stack := [] }
+  | .b6 a b result i => { pc := 6, locals := [(Value.ref a), (Value.ref b), (Value.ref result), (Value.int i)], stack := [] }
+  | .b10 a b result i => { pc := 10, locals := [(Value.ref a), (Value.ref b), (Value.ref result), (Value.int i)], stack := [] }
+  | .b22 a b result l3 => { pc := 22, locals := [(Value.ref a), (Value.ref b), (Value.ref result), (Value.int l3)], stack := [] }
+
+def step_b0 (a b : Ref) (h : Heap) : AStep St :=
+  Heap.withArrLen h a
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.slt (BitVec.ofNat 32 n1') 0#32 then
+        AStep.halt (JExn.negativeArraySize.outcome h)
+      else
+        AStep.jump (St.b6 a b (Ref.addr (Array.size h)) 0#32) (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#64))))
+
+def step_b6 (a b result : Ref) (i : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h a
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.sle (BitVec.ofNat 32 n1') i then
+        AStep.jump (St.b22 a b result i) h
+      else
+        AStep.jump (St.b10 a b result i) h)
+
+def step_b10 (a b result : Ref) (i : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h a true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds i (Array.size d1') then
+        Heap.withLArr h b true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds i (Array.size d2') then
+              Heap.withLArr h result true
+                (AStep.halt (JExn.nullPointer.outcome h))
+                (AStep.halt Outcome.stuck)
+                (fun a3' d4' =>
+                  bif inBounds i (Array.size d4') then
+                    AStep.jump (St.b6 a b result (i + 1#32)) (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (F64.sub (Array.getD d1' (BitVec.toNat i) 0#64) (Array.getD d2' (BitVec.toNat i) 0#64)))))
+                  else
+                    AStep.halt (JExn.arrayIndex.outcome h))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b22 (a b result : Ref) (l3 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.ref result)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 a b, h => step_b0 a b h
+  | .b6 a b result i, h => step_b6 a b result i h
+  | .b10 a b result i, h => step_b10 a b result i h
+  | .b22 a b result l3, h => step_b22 a b result l3 h
+
+def len : St → Nat
+  | .b0 _ _ => 6
+  | .b6 _ _ _ _ => 4
+  | .b10 _ _ _ _ => 12
+  | .b22 _ _ _ _ => 2
+
+theorem sim_b0 (P : Program) (a b : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 0, locals := [(Value.ref a), (Value.ref b), Value.top, Value.top], stack := [] } h =
+      (step_b0 a b h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5]
+
+theorem sim_b6 (P : Program) (a b result : Ref) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 6, locals := [(Value.ref a), (Value.ref b), (Value.ref result), (Value.int i)], stack := [] } h =
+      (step_b6 a b result i h).run P n code conc := by
+  jvm_sim [conc, step_b6, code_6, code_7, code_8, code_9]
+
+theorem sim_b10 (P : Program) (a b result : Ref) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 12) code { pc := 10, locals := [(Value.ref a), (Value.ref b), (Value.ref result), (Value.int i)], stack := [] } h =
+      (step_b10 a b result i h).run P n code conc := by
+  jvm_sim [conc, step_b10, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19, code_20, code_21]
+
+theorem sim_b22 (P : Program) (a b result : Ref) (l3 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 22, locals := [(Value.ref a), (Value.ref b), (Value.ref result), (Value.int l3)], stack := [] } h =
+      (step_b22 a b result l3 h).run P n code conc := by
+  jvm_sim [conc, step_b22, code_22, code_23]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 a b => exact sim_b0 P a b h n
+  | b6 a b result i => exact sim_b6 P a b result i h n
+  | b10 a b result i => exact sim_b10 P a b result i h n
+  | b22 a b result l3 => exact sim_b22 P a b result l3 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (a b : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref a), (Value.ref b)] h o ↔ AReaches P step (St.b0 a b) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end subtractVectors
 
 namespace validateInputMatrix
 theorem code_0 : code[0]? = some (.aload 0) := rfl
@@ -268,7 +835,7 @@ theorem code_12 : code[12]? = some (.ldc_str "The input matrix cannot be empty")
 theorem code_13 : code[13]? = some (.init_exn true) := rfl
 theorem code_14 : code[14]? = some (.athrow) := rfl
 theorem code_15 : code[15]? = some (.aload 0) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 505 1 .int) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 592 1 .int) := rfl
 theorem code_17 : code[17]? = some (.if_ .ne 23) := rfl
 theorem code_18 : code[18]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
 theorem code_19 : code[19]? = some (.dup) := rfl
@@ -276,7 +843,7 @@ theorem code_20 : code[20]? = some (.ldc_str "The input matrix cannot have null 
 theorem code_21 : code[21]? = some (.init_exn true) := rfl
 theorem code_22 : code[22]? = some (.athrow) := rfl
 theorem code_23 : code[23]? = some (.aload 0) := rfl
-theorem code_24 : code[24]? = some (.invokestatic 506 1 .int) := rfl
+theorem code_24 : code[24]? = some (.invokestatic 593 1 .int) := rfl
 theorem code_25 : code[25]? = some (.if_ .eq 31) := rfl
 theorem code_26 : code[26]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
 theorem code_27 : code[27]? = some (.dup) := rfl
@@ -336,7 +903,7 @@ def step_b10 (matrix : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "The input matrix cannot be empty") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "The input matrix cannot be empty"))))
 
 def step_b15 (matrix : Ref) (h : Heap) : AStep St :=
-  AStep.call 505 [(Value.ref matrix)] h RetTy.int (fun r1' => (St.b17 matrix r1'))
+  AStep.call 592 [(Value.ref matrix)] h RetTy.int (fun r1' => (St.b17 matrix r1'))
 
 def step_b17 (matrix : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = 0#32) then
@@ -348,7 +915,7 @@ def step_b18 (matrix : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "The input matrix cannot have null or empty rows") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "The input matrix cannot have null or empty rows"))))
 
 def step_b23 (matrix : Ref) (h : Heap) : AStep St :=
-  AStep.call 506 [(Value.ref matrix)] h RetTy.int (fun r1' => (St.b25 matrix r1'))
+  AStep.call 593 [(Value.ref matrix)] h RetTy.int (fun r1' => (St.b25 matrix r1'))
 
 def step_b25 (matrix : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -466,7 +1033,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref matrix)] h o ↔ AReaches P step (St.b0 matrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateInputMatrix
 
 end Gen.com_thealgorithms_matrix_QRDecomposition

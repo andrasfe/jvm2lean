@@ -218,7 +218,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (curr end_ : I32) (strg : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int curr), (Value.int end_), (Value.ref strg)] h o ↔ AReaches P step (St.b0 curr end_ strg) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bpIS
 
 namespace bpR
@@ -244,7 +244,7 @@ theorem code_18 : code[18]? = some (.iload 0) := rfl
 theorem code_19 : code[19]? = some (.iload 3) := rfl
 theorem code_20 : code[20]? = some (.iadd) := rfl
 theorem code_21 : code[21]? = some (.iload 1) := rfl
-theorem code_22 : code[22]? = some (.invokestatic 224 2 .int) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 239 2 .int) := rfl
 theorem code_23 : code[23]? = some (.iadd) := rfl
 theorem code_24 : code[24]? = some (.istore 2) := rfl
 theorem code_25 : code[25]? = some (.iinc 3 1#32) := rfl
@@ -304,7 +304,7 @@ def step_b14 (start end_ count dice : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b17 start end_ count dice) h
 
 def step_b17 (start end_ count dice : I32) (h : Heap) : AStep St :=
-  AStep.call 224 [(Value.int (start + dice)), (Value.int end_)] h RetTy.int (fun r1' => (St.b23 start end_ count dice count r1'))
+  AStep.call 239 [(Value.int (start + dice)), (Value.int end_)] h RetTy.int (fun r1' => (St.b23 start end_ count dice count r1'))
 
 def step_b23 (start end_ count dice s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b14 start end_ (s0 + s1) (dice + 1#32)) h
@@ -400,7 +400,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (start end_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int start), (Value.int end_)] h o ↔ AReaches P step (St.b0 start end_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bpR
 
 namespace bpRS
@@ -435,7 +435,7 @@ theorem code_27 : code[27]? = some (.iload 4) := rfl
 theorem code_28 : code[28]? = some (.iadd) := rfl
 theorem code_29 : code[29]? = some (.iload 1) := rfl
 theorem code_30 : code[30]? = some (.aload 2) := rfl
-theorem code_31 : code[31]? = some (.invokestatic 225 3 .int) := rfl
+theorem code_31 : code[31]? = some (.invokestatic 240 3 .int) := rfl
 theorem code_32 : code[32]? = some (.iadd) := rfl
 theorem code_33 : code[33]? = some (.istore 3) := rfl
 theorem code_34 : code[34]? = some (.iinc 4 1#32) := rfl
@@ -526,7 +526,7 @@ def step_b22 (curr end_ : I32) (strg : Ref) (count dice : I32) (h : Heap) : ASte
     AStep.jump (St.b25 curr end_ strg count dice) h
 
 def step_b25 (curr end_ : I32) (strg : Ref) (count dice : I32) (h : Heap) : AStep St :=
-  AStep.call 225 [(Value.int (curr + dice)), (Value.int end_), (Value.ref strg)] h RetTy.int (fun r1' => (St.b32 curr end_ strg count dice count r1'))
+  AStep.call 240 [(Value.int (curr + dice)), (Value.int end_), (Value.ref strg)] h RetTy.int (fun r1' => (St.b32 curr end_ strg count dice count r1'))
 
 def step_b32 (curr end_ : I32) (strg : Ref) (count dice s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b22 curr end_ strg (s0 + s1) (dice + 1#32)) h
@@ -645,7 +645,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (curr end_ : I32) (strg : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int curr), (Value.int end_), (Value.ref strg)] h o ↔ AReaches P step (St.b0 curr end_ strg) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bpRS
 
 end Gen.com_thealgorithms_dynamicprogramming_BoardPath

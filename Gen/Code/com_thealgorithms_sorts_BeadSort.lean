@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BeadSort.lambda$allInputsMustBeNonNegative$0:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 616
+abbrev id : Nat := 740
 end lambda_S_allInputsMustBeNonNegative_S_0
 
 end Gen.com_thealgorithms_sorts_BeadSort

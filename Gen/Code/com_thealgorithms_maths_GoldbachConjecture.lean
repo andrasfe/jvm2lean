@@ -26,12 +26,12 @@ def code : Array JVM.Instr := #[
   .idiv,
   .if_icmp .gt 37,
   .iload 1,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 35,
   .iload 0,
   .iload 1,
   .isub,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 35,
   .unsupported "new com/thealgorithms/maths/GoldbachConjecture$Result",
   .dup,
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .athrow]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GoldbachConjecture.getPrimeSum:(I)Lcom/thealgorithms/maths/GoldbachConjecture$Result;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 399
+abbrev id : Nat := 455
 end getPrimeSum
 
 end Gen.com_thealgorithms_maths_GoldbachConjecture

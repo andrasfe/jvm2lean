@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 2,
   .iload 3,
-  .invokestatic 626 4 .void,
+  .invokestatic 750 4 .void,
   .return_,
   .iload 2,
   .iload 3,
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iconst 1#32,
   .isub,
-  .invokestatic 623 6 .void,
+  .invokestatic 747 6 .void,
   .aload 8,
   .unsupported "invokevirtual java/util/concurrent/CompletableFuture.join:()Ljava/lang/Object;",
   .pop,
@@ -60,11 +60,11 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 7,
   .iload 3,
-  .invokestatic 625 5 .void,
+  .invokestatic 749 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/ConcurrentMergeSort.concurrentMergeSort:([I[IIILjava/util/concurrent/ThreadPoolExecutor;I)V", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 623
+abbrev id : Nat := 747
 end concurrentMergeSort
 
 namespace lambda_S_concurrentMergeSort_S_0
@@ -78,11 +78,11 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .iconst 1#32,
   .isub,
-  .invokestatic 623 6 .void,
+  .invokestatic 747 6 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/ConcurrentMergeSort.lambda$concurrentMergeSort$0:([I[IIILjava/util/concurrent/ThreadPoolExecutor;I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 624
+abbrev id : Nat := 748
 end lambda_S_concurrentMergeSort_S_0
 
 namespace merge
@@ -152,7 +152,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/ConcurrentMergeSort.merge:([I[IIII)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 625
+abbrev id : Nat := 749
 end merge
 
 namespace sequentialMergeSort
@@ -174,24 +174,24 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 2,
   .iload 4,
-  .invokestatic 626 4 .void,
+  .invokestatic 750 4 .void,
   .aload 0,
   .aload 1,
   .iload 4,
   .iconst 1#32,
   .iadd,
   .iload 3,
-  .invokestatic 626 4 .void,
+  .invokestatic 750 4 .void,
   .aload 0,
   .aload 1,
   .iload 2,
   .iload 4,
   .iload 3,
-  .invokestatic 625 5 .void,
+  .invokestatic 749 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/ConcurrentMergeSort.sequentialMergeSort:([I[III)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 626
+abbrev id : Nat := 750
 end sequentialMergeSort
 
 namespace sort
@@ -208,12 +208,12 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/Runtime.availableProcessors:()I",
   .istore 1,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.log:(D)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "invokestatic java/lang/Math.log:(D)D (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .unsupported "invokestatic java/lang/Math.log:(D)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dconst 4611686018427387904#64,
+  .unsupported "invokestatic java/lang/Math.log:(D)D (the JDK specifies the result only to within 1-2 ulp)",
+  .ddiv,
+  .d2i,
   .iconst 1#32,
   .iadd,
   .istore 2,
@@ -253,7 +253,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/ConcurrentMergeSort.sort:([I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 627
+abbrev id : Nat := 751
 end sort
 
 end Gen.com_thealgorithms_sorts_ConcurrentMergeSort

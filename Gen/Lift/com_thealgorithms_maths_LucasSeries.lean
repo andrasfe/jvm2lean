@@ -32,11 +32,11 @@ theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 theorem code_19 : code[19]? = some (.iload 0) := rfl
 theorem code_20 : code[20]? = some (.iconst 1#32) := rfl
 theorem code_21 : code[21]? = some (.isub) := rfl
-theorem code_22 : code[22]? = some (.invokestatic 421 1 .int) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 480 1 .int) := rfl
 theorem code_23 : code[23]? = some (.iload 0) := rfl
 theorem code_24 : code[24]? = some (.iconst 2#32) := rfl
 theorem code_25 : code[25]? = some (.isub) := rfl
-theorem code_26 : code[26]? = some (.invokestatic 421 1 .int) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 480 1 .int) := rfl
 theorem code_27 : code[27]? = some (.iadd) := rfl
 theorem code_28 : code[28]? = some (.ireturn .int) := rfl
 
@@ -92,10 +92,10 @@ def step_b17 (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
 
 def step_b19 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 421 [(Value.int (n_ - 1#32))] h RetTy.int (fun r1' => (St.b23 n_ r1'))
+  AStep.call 480 [(Value.int (n_ - 1#32))] h RetTy.int (fun r1' => (St.b23 n_ r1'))
 
 def step_b23 (n_ s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 421 [(Value.int (n_ - 2#32))] h RetTy.int (fun r1' => (St.b27 n_ s0 r1'))
+  AStep.call 480 [(Value.int (n_ - 2#32))] h RetTy.int (fun r1' => (St.b27 n_ s0 r1'))
 
 def step_b27 (n_ s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + s1))) h)
@@ -188,7 +188,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lucasSeries
 
 namespace lucasSeriesIteration
@@ -395,7 +395,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lucasSeriesIteration
 
 end Gen.com_thealgorithms_maths_LucasSeries

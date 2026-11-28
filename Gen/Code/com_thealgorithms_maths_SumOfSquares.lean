@@ -11,9 +11,9 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .bool,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 1,
   .iload 1,
   .iload 1,
@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfSquares.isPerfectSquare:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 488
+abbrev id : Nat := 559
 end isPerfectSquare
 
 namespace minSquares
@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 0,
-  .invokestatic 488 1 .int,
+  .invokestatic 559 1 .int,
   .if_ .eq 12,
   .iconst 1#32,
   .ireturn .int,
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .istore 2,
   .iload 2,
-  .invokestatic 488 1 .int,
+  .invokestatic 559 1 .int,
   .if_ .eq 30,
   .iconst 2#32,
   .ireturn .int,
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfSquares.minSquares:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 489
+abbrev id : Nat := 560
 end minSquares
 
 end Gen.com_thealgorithms_maths_SumOfSquares

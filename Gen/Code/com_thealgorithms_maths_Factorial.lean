@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Factorial.factorial:(I)Ljava/math/BigInteger;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 370
+abbrev id : Nat := 423
 end factorial
 
 end Gen.com_thealgorithms_maths_Factorial

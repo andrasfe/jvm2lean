@@ -13,15 +13,15 @@ namespace Gen.com_thealgorithms_maths_DigitalRoot
 
 namespace digitalRoot
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 355 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 403 1 .int) := rfl
 theorem code_2 : code[2]? = some (.iconst 9#32) := rfl
 theorem code_3 : code[3]? = some (.if_icmp .gt 7) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 355 1 .int) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 403 1 .int) := rfl
 theorem code_6 : code[6]? = some (.ireturn .int) := rfl
 theorem code_7 : code[7]? = some (.iload 0) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 355 1 .int) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 354 1 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 403 1 .int) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 402 1 .int) := rfl
 theorem code_10 : code[10]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -45,7 +45,7 @@ def conc : St → Frame
   | .b10 n_ s0 => { pc := 10, locals := [(Value.int n_)], stack := [(Value.int s0)] }
 
 def step_b0 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 355 [(Value.int n_)] h RetTy.int (fun r1' => (St.b2 n_ r1'))
+  AStep.call 403 [(Value.int n_)] h RetTy.int (fun r1' => (St.b2 n_ r1'))
 
 def step_b2 (n_ s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.slt 9#32 s0 then
@@ -54,16 +54,16 @@ def step_b2 (n_ s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b4 n_) h
 
 def step_b4 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 355 [(Value.int n_)] h RetTy.int (fun r1' => (St.b6 n_ r1'))
+  AStep.call 403 [(Value.int n_)] h RetTy.int (fun r1' => (St.b6 n_ r1'))
 
 def step_b6 (n_ s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
 
 def step_b7 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 355 [(Value.int n_)] h RetTy.int (fun r1' => (St.b9 n_ r1'))
+  AStep.call 403 [(Value.int n_)] h RetTy.int (fun r1' => (St.b9 n_ r1'))
 
 def step_b9 (n_ s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 354 [(Value.int s0)] h RetTy.int (fun r1' => (St.b10 n_ r1'))
+  AStep.call 402 [(Value.int s0)] h RetTy.int (fun r1' => (St.b10 n_ r1'))
 
 def step_b10 (n_ s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -140,7 +140,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end digitalRoot
 
 namespace single
@@ -155,7 +155,7 @@ theorem code_7 : code[7]? = some (.irem) := rfl
 theorem code_8 : code[8]? = some (.iload 0) := rfl
 theorem code_9 : code[9]? = some (.iconst 10#32) := rfl
 theorem code_10 : code[10]? = some (.idiv) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 355 1 .int) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 403 1 .int) := rfl
 theorem code_12 : code[12]? = some (.iadd) := rfl
 theorem code_13 : code[13]? = some (.ireturn .int) := rfl
 
@@ -189,7 +189,7 @@ def step_b5 (n_ : I32) (h : Heap) : AStep St :=
     bif decide (10#32 = 0#32) then
       AStep.halt (JExn.arithmetic.outcome h)
     else
-      AStep.call 355 [(Value.int (BitVec.sdiv n_ 10#32))] h RetTy.int (fun r1' => (St.b12 n_ (BitVec.srem n_ 10#32) r1'))
+      AStep.call 403 [(Value.int (BitVec.sdiv n_ 10#32))] h RetTy.int (fun r1' => (St.b12 n_ (BitVec.srem n_ 10#32) r1'))
 
 def step_b12 (n_ s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + s1))) h)
@@ -242,7 +242,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end single
 
 end Gen.com_thealgorithms_maths_DigitalRoot

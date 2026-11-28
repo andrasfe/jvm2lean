@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Queue.poll:()Ljava/lang/Object;",
   .astore 1,
   .aload 0,
-  .invokestatic 183 1 .void,
+  .invokestatic 198 1 .void,
   .aload 0,
   .aload 1,
   .unsupported "invokeinterface java/util/Queue.add:(Ljava/lang/Object;)Z",
@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/queues/ReverseQueueRecursion.reverseQueue:(Ljava/util/Queue;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 183
+abbrev id : Nat := 198
 end reverseQueue
 
 end Gen.com_thealgorithms_datastructures_queues_ReverseQueueRecursion

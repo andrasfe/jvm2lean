@@ -51,8 +51,14 @@ theorem invoke_none (P : Program) (n : Nat) (g : Nat) (args : List Value) (h : H
   simp only [invoke, hg]
 
 theorem invoke_some (P : Program) (n : Nat) (g : Nat) (args : List Value) (h : Heap) (m : Method)
-    (hg : P g = some m) : invoke P n g args h = execFrom P n m.code (entryFrame m args) h := by
-  simp only [invoke, hg]
+    (hg : P g = some m) (hn : m.native = false) :
+    invoke P n g args h = execFrom P n m.code (entryFrame m args) h := by
+  simp only [invoke, hg, hn, Bool.cond_false]
+
+theorem invoke_native (P : Program) (n : Nat) (g : Nat) (args : List Value) (h : Heap) (m : Method)
+    (hg : P g = some m) (hn : m.native = true) :
+    invoke P n g args h = some (nativeCall m.name args h) := by
+  simp only [invoke, hg, hn, Bool.cond_true]
 
 theorem execFrom_mono (P : Program) : ∀ (n : Nat) (code : Array Instr) (fr : Frame) (h : Heap) (o : Outcome),
     execFrom P n code fr h = some o → ∀ k, execFrom P (n + k) code fr h = some o := by
@@ -76,33 +82,41 @@ theorem execFrom_mono (P : Program) : ∀ (n : Nat) (code : Array Instr) (fr : F
       | done o' => rw [hs, resume_done] at hx; rw [resume_done]; exact hx
       | call g args ret fr' h' =>
         rw [hs, resume_call, callK_eq] at hx; rw [resume_call, callK_eq]
-        cases hg : P g with
-        | none =>
-          rw [invoke_none P _ g args h' hg] at hx ⊢; exact hx
-        | some gm =>
-          rw [invoke_some P _ g args h' gm hg] at hx ⊢
-          cases hr : execFrom P n gm.code (entryFrame gm args) h' with
-          | none => rw [hr] at hx; cases hx
-          | some o1 =>
-            rw [hr] at hx
-            rw [ih _ _ _ _ hr k]
-            cases o1 with
-            | returned rv h2 =>
-              simp only [callThen, retK] at hx ⊢
-              cases hp : ret.proj rv with
-              | none => rw [hp] at hx; exact hx
-              | some x => rw [hp] at hx; exact ih _ _ _ _ hx k
-            | threw e h2 => exact hx
-            | unsupported w => exact hx
-            | stuck => exact hx
+        have hinv : ∀ o1, invoke P n g args h' = some o1 → invoke P (n + k) g args h' = some o1 := by
+          intro o1 h1
+          cases hg : P g with
+          | none => rw [invoke_none P _ g args h' hg] at h1 ⊢; exact h1
+          | some gm =>
+            cases hnat : gm.native with
+            | true => rw [invoke_native P _ g args h' gm hg hnat] at h1 ⊢; exact h1
+            | false =>
+              rw [invoke_some P _ g args h' gm hg hnat] at h1 ⊢
+              exact ih _ _ _ _ h1 k
+        cases hr : invoke P n g args h' with
+        | none => rw [hr] at hx; cases hx
+        | some o1 =>
+          rw [hr] at hx
+          rw [hinv o1 hr]
+          cases o1 with
+          | returned rv h2 =>
+            simp only [callThen, retK] at hx ⊢
+            cases hp : ret.proj rv with
+            | none => rw [hp] at hx; exact hx
+            | some x => rw [hp] at hx; exact ih _ _ _ _ hx k
+          | threw e h2 => exact hx
+          | unsupported w => exact hx
+          | stuck => exact hx
 
 theorem invoke_mono (P : Program) (n : Nat) (g : Nat) (args : List Value) (h : Heap) (o : Outcome)
     (hx : invoke P n g args h = some o) (k : Nat) : invoke P (n + k) g args h = some o := by
   cases hg : P g with
   | none => rw [invoke_none P _ g args h hg] at hx ⊢; exact hx
   | some gm =>
-    rw [invoke_some P _ g args h gm hg] at hx ⊢
-    exact execFrom_mono P _ _ _ _ _ hx k
+    cases hnat : gm.native with
+    | true => rw [invoke_native P _ g args h gm hg hnat] at hx ⊢; exact hx
+    | false =>
+      rw [invoke_some P _ g args h gm hg hnat] at hx ⊢
+      exact execFrom_mono P _ _ _ _ _ hx k
 
 theorem execFrom_mono_le (P : Program) {n m : Nat} {code : Array Instr} {fr : Frame} {h : Heap} {o : Outcome}
     (hx : execFrom P n code fr h = some o) (hle : n ≤ m) : execFrom P m code fr h = some o := by
@@ -179,9 +193,9 @@ theorem resume_withIArr (h : Heap) (r : Ref) (ok : ElemKind → Bool) (x y : Ste
     | none => rfl
     | some o => cases o <;> first | rfl | (rename_i kind data; dsimp only; cases ok kind <;> rfl)
 
-theorem resume_withLArr (h : Heap) (r : Ref) (x y : StepResult) (k : Nat → Array I64 → StepResult) k1 k2 :
-    (h.withLArr r x y k).resume k1 k2 =
-      h.withLArr r (x.resume k1 k2) (y.resume k1 k2) (fun a d => (k a d).resume k1 k2) := by
+theorem resume_withLArr (h : Heap) (r : Ref) (dbl : Bool) (x y : StepResult) (k : Nat → Array I64 → StepResult) k1 k2 :
+    (h.withLArr r dbl x y k).resume k1 k2 =
+      h.withLArr r dbl (x.resume k1 k2) (y.resume k1 k2) (fun a d => (k a d).resume k1 k2) := by
   unfold Heap.withLArr
   cases r with
   | null => rfl
@@ -190,7 +204,7 @@ theorem resume_withLArr (h : Heap) (r : Ref) (x y : StepResult) (k : Nat → Arr
     generalize h.get? a = g
     cases g with
     | none => rfl
-    | some o => cases o <;> rfl
+    | some o => cases o <;> first | rfl | (rename_i d data; dsimp only; cases decide (d = dbl) <;> rfl)
 
 theorem resume_withArrLen (h : Heap) (r : Ref) (x y : StepResult) (k : Nat → StepResult) k1 k2 :
     (h.withArrLen r x y k).resume k1 k2 =
@@ -249,9 +263,9 @@ theorem run_withIArr (h : Heap) (r : Ref) (ok : ElemKind → Bool) (x y : AStep 
     | none => rfl
     | some o => cases o <;> first | rfl | (rename_i kind data; dsimp only; cases ok kind <;> rfl)
 
-theorem run_withLArr (h : Heap) (r : Ref) (x y : AStep σ) (k : Nat → Array I64 → AStep σ) :
-    (h.withLArr r x y k).run P n code conc =
-      h.withLArr r (x.run P n code conc) (y.run P n code conc) (fun a d => (k a d).run P n code conc) := by
+theorem run_withLArr (h : Heap) (r : Ref) (dbl : Bool) (x y : AStep σ) (k : Nat → Array I64 → AStep σ) :
+    (h.withLArr r dbl x y k).run P n code conc =
+      h.withLArr r dbl (x.run P n code conc) (y.run P n code conc) (fun a d => (k a d).run P n code conc) := by
   unfold Heap.withLArr
   cases r with
   | null => rfl
@@ -260,7 +274,7 @@ theorem run_withLArr (h : Heap) (r : Ref) (x y : AStep σ) (k : Nat → Array I6
     generalize h.get? a = g
     cases g with
     | none => rfl
-    | some o => cases o <;> rfl
+    | some o => cases o <;> first | rfl | (rename_i d data; dsimp only; cases decide (d = dbl) <;> rfl)
 
 theorem run_withArrLen (h : Heap) (r : Ref) (x y : AStep σ) (k : Nat → AStep σ) :
     (h.withArrLen r x y k).run P n code conc =
@@ -303,6 +317,11 @@ theorem run_withExn (h : Heap) (r : Ref) (x y : AStep σ) (k : Exn → AStep σ)
 
 end RunElim
 
+/-- A call of a native method terminates at once, with the outcome `nativeCall` gives. -/
+theorem Calls.native {P : Program} {g : Nat} {m : Method} (hP : P g = some m) (hnat : m.native = true)
+    (args : List Value) (h : Heap) : Calls P g args h (nativeCall m.name args h) :=
+  ⟨0, invoke_native P 0 g args h m hP hnat⟩
+
 theorem Heap.get?_alloc_size (h : Heap) (o : HeapObj) : (h.alloc o).get? h.size = some o := by
   simp [Heap.alloc, Heap.get?]
 
@@ -325,6 +344,7 @@ theorem storeNorm_bool (v : I32) : storeNorm .bool v = v &&& 1#32 := rfl
 theorem storeNorm_byte (v : I32) : storeNorm .byte v = (v.setWidth 8).signExtend 32 := rfl
 theorem storeNorm_char (v : I32) : storeNorm .char v = (v.setWidth 16).setWidth 32 := rfl
 theorem storeNorm_short (v : I32) : storeNorm .short v = (v.setWidth 16).signExtend 32 := rfl
+theorem storeNorm_float (v : I32) : storeNorm .float v = v := rfl
 
 /-- The per-method proof obligation: from the concrete frame of block state `s`, the
     bytecode runs `len s` instructions and then continues exactly as `step s` says. -/
@@ -374,42 +394,37 @@ theorem lift_sound (hlen : ∀ s, 0 < len s) (sim : BlockSim P code conc step le
         rw [show N - len s + len s = N by omega, hx, hs, run_jump] at hsim
         exact .jump hs (ih (N - len s) (by have := hlen s; omega) _ _ _ hsim.symm)
     | call g args h1 ret k =>
-      cases hg : P g with
-      | none =>
-        rw [hs, run_call, invoke_none P _ g args h1 hg] at hbig
-        simp only [callThen] at hbig
-        cases hbig
-        exact .callExit hs ⟨0, invoke_none P _ g args h1 hg⟩ (by intro rv h2 hh; cases hh)
-      | some gm =>
-        by_cases hlt : N < len s
-        · have := hzero hlt
-          rw [hs, run_call, invoke_some P _ g args h1 gm hg, execFrom_zero] at this
-          simp only [callThen] at this; cases this
-        · have hsim := sim s h (N - len s)
-          rw [show N - len s + len s = N by omega, hx, hs, run_call] at hsim
-          have hsim := hsim.symm
-          cases hi : invoke P (N - len s) g args h1 with
-          | none => rw [hi] at hsim; simp only [callThen] at hsim; cases hsim
-          | some o1 =>
-            rw [hi] at hsim
-            have hcalls : Calls P g args h1 o1 := ⟨_, hi⟩
-            cases o1 with
-            | returned rv h2 =>
-              simp only [callThen, retK] at hsim
-              cases hp : ret.proj rv with
-              | none => rw [hp] at hsim; cases hsim; exact .callBad hs hcalls hp
-              | some x =>
-                rw [hp] at hsim
-                exact .callRet hs hcalls hp (ih (N - len s) (by have := hlen s; omega) _ _ _ hsim)
-            | threw e h2 =>
-              simp only [callThen] at hsim; cases hsim
-              exact .callExit hs hcalls (by intro rv h2 hh; cases hh)
-            | unsupported w =>
-              simp only [callThen] at hsim; cases hsim
-              exact .callExit hs hcalls (by intro rv h2 hh; cases hh)
-            | stuck =>
-              simp only [callThen] at hsim; cases hsim
-              exact .callExit hs hcalls (by intro rv h2 hh; cases hh)
+      -- the fuel left after the block (none if the block itself did not fit)
+      have key : ∀ M, (step s h).run P M code conc = some o →
+          (∀ s' h', execFrom P M code (conc s') h' = some o → AReaches P step s' h' o) →
+          AReaches P step s h o := by
+        intro M hrun hrest
+        rw [hs, run_call] at hrun
+        cases hi : invoke P M g args h1 with
+        | none => rw [hi] at hrun; simp only [callThen] at hrun; cases hrun
+        | some o1 =>
+          rw [hi] at hrun
+          have hcalls : Calls P g args h1 o1 := ⟨_, hi⟩
+          cases o1 with
+          | returned rv h2 =>
+            simp only [callThen, retK] at hrun
+            cases hp : ret.proj rv with
+            | none => rw [hp] at hrun; cases hrun; exact .callBad hs hcalls hp
+            | some x => rw [hp] at hrun; exact .callRet hs hcalls hp (hrest _ _ hrun)
+          | threw e h2 =>
+            simp only [callThen] at hrun; cases hrun
+            exact .callExit hs hcalls (by intro rv h2 hh; cases hh)
+          | unsupported w =>
+            simp only [callThen] at hrun; cases hrun
+            exact .callExit hs hcalls (by intro rv h2 hh; cases hh)
+          | stuck =>
+            simp only [callThen] at hrun; cases hrun
+            exact .callExit hs hcalls (by intro rv h2 hh; cases hh)
+      by_cases hlt : N < len s
+      · exact key 0 (hzero hlt) (by intro s' h' hh; rw [execFrom_zero] at hh; cases hh)
+      · have hsim := sim s h (N - len s)
+        rw [show N - len s + len s = N by omega, hx] at hsim
+        exact key (N - len s) hsim.symm (fun s' h' hh => ih (N - len s) (by have := hlen s; omega) _ _ _ hh)
 
 theorem lift_complete (sim : BlockSim P code conc step len) :
     ∀ (s : σ) (h : Heap) (o : Outcome), AReaches P step s h o → Terminates P code (conc s) h o := by
@@ -451,11 +466,11 @@ theorem lift_correct (hlen : ∀ s, 0 < len s) (sim : BlockSim P code conc step 
 
 /-- The same, phrased for a call of the method from outside. -/
 theorem lift_calls (hlen : ∀ s, 0 < len s) (sim : BlockSim P code conc step len)
-    {g : Nat} {m : Method} (hP : P g = some m) (hcode : m.code = code)
+    {g : Nat} {m : Method} (hP : P g = some m) (hnat : m.native = false) (hcode : m.code = code)
     {args : List Value} {s : σ} (hentry : entryFrame m args = conc s) (h : Heap) (o : Outcome) :
     Calls P g args h o ↔ AReaches P step s h o := by
   rw [← lift_correct hlen sim s h o]
-  simp only [Calls, Terminates, invoke_some P _ g args h m hP, hcode, hentry]
+  simp only [Calls, Terminates, invoke_some P _ g args h m hP hnat, hcode, hentry]
 
 end Correct
 

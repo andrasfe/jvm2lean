@@ -126,7 +126,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values : Ref) (from_ to : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values), (Value.int from_), (Value.int to)] h o ↔ AReaches P step (St.b0 values from_ to Value.top) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end reverse
 
 namespace rotation
@@ -135,21 +135,21 @@ theorem code_1 : code[1]? = some (.iconst 0#32) := rfl
 theorem code_2 : code[2]? = some (.iload 1) := rfl
 theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
 theorem code_4 : code[4]? = some (.isub) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 738 3 .void) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 883 3 .void) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
 theorem code_7 : code[7]? = some (.iload 1) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.arraylength) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
 theorem code_11 : code[11]? = some (.isub) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 738 3 .void) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 883 3 .void) := rfl
 theorem code_13 : code[13]? = some (.aload 0) := rfl
 theorem code_14 : code[14]? = some (.iconst 0#32) := rfl
 theorem code_15 : code[15]? = some (.aload 0) := rfl
 theorem code_16 : code[16]? = some (.arraylength) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
 theorem code_18 : code[18]? = some (.isub) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 738 3 .void) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 883 3 .void) := rfl
 theorem code_20 : code[20]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -167,21 +167,21 @@ def conc : St → Frame
   | .b20 values n_ => { pc := 20, locals := [(Value.ref values), (Value.int n_)], stack := [] }
 
 def step_b0 (values : Ref) (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 738 [(Value.ref values), (Value.int 0#32), (Value.int (n_ - 1#32))] h RetTy.void (fun _ => (St.b6 values n_))
+  AStep.call 883 [(Value.ref values), (Value.int 0#32), (Value.int (n_ - 1#32))] h RetTy.void (fun _ => (St.b6 values n_))
 
 def step_b6 (values : Ref) (n_ : I32) (h : Heap) : AStep St :=
   Heap.withArrLen h values
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 738 [(Value.ref values), (Value.int n_), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.void (fun _ => (St.b13 values n_)))
+      AStep.call 883 [(Value.ref values), (Value.int n_), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.void (fun _ => (St.b13 values n_)))
 
 def step_b13 (values : Ref) (n_ : I32) (h : Heap) : AStep St :=
   Heap.withArrLen h values
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 738 [(Value.ref values), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.void (fun _ => (St.b20 values n_)))
+      AStep.call 883 [(Value.ref values), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.void (fun _ => (St.b20 values n_)))
 
 def step_b20 (values : Ref) (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -234,7 +234,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values : Ref) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values), (Value.int n_)] h o ↔ AReaches P step (St.b0 values n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end rotation
 
 end Gen.com_thealgorithms_strings_Rotation

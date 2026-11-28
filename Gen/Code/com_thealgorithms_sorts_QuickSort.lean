@@ -12,22 +12,22 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 656 3 .int,
+  .invokestatic 780 3 .int,
   .istore 3,
   .aload 0,
   .iload 1,
   .iload 3,
   .iconst 1#32,
   .isub,
-  .invokestatic 654 3 .void,
+  .invokestatic 778 3 .void,
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 654 3 .void,
+  .invokestatic 778 3 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/QuickSort.doSort:([Ljava/lang/Comparable;II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 654
+abbrev id : Nat := 778
 end doSort
 
 namespace partition
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .unsupported "aaload",
   .aload 4,
-  .invokestatic 673 2 .int,
+  .invokestatic 797 2 .int,
   .if_ .eq 21,
   .iinc 1 1#32,
   .goto 13,
@@ -58,7 +58,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .unsupported "aaload",
-  .invokestatic 673 2 .int,
+  .invokestatic 797 2 .int,
   .if_ .eq 29,
   .iinc 2 (-1#32),
   .goto 21,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .iinc 1 1#32,
   .iinc 2 (-1#32),
   .goto 10,
@@ -76,36 +76,36 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/QuickSort.partition:([Ljava/lang/Comparable;II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 655
+abbrev id : Nat := 779
 end partition
 
 namespace randomPartition
 /-- Bytecode of `com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I`. -/
 def code : Array JVM.Instr := #[
   .iload 1,
-  .unsupported "invokestatic java/lang/Math.random:()D (floating point)",
+  .invokestatic 955 0 .double,
   .iload 2,
   .iload 1,
   .isub,
   .iconst 1#32,
   .iadd,
-  .unsupported "i2d (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .dmul,
+  .d2i,
   .iadd,
   .istore 3,
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 655 3 .int,
+  .invokestatic 779 3 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 656
+abbrev id : Nat := 780
 end randomPartition
 
 end Gen.com_thealgorithms_sorts_QuickSort

@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .aload 2,
   .aload 3,
-  .invokestatic 296 3 .int,
+  .invokestatic 317 3 .int,
   .istore 5,
   .unsupported "new java/util/HashSet",
   .dup,
@@ -75,7 +75,7 @@ def code : Array JVM.Instr := #[
   .aload 10,
   .aload 3,
   .aload 4,
-  .invokestatic 295 5 .void,
+  .invokestatic 316 5 .void,
   .aload 0,
   .aload 8,
   .unsupported "invokeinterface java/util/Set.remove:(Ljava/lang/Object;)Z",
@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/BronKerbosch.bronKerboschPivot:(Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;Ljava/util/List;)V", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 295
+abbrev id : Nat := 316
 end bronKerboschPivot
 
 namespace choosePivot
@@ -141,7 +141,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/BronKerbosch.choosePivot:(Ljava/util/Set;Ljava/util/Set;Ljava/util/List;)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 296
+abbrev id : Nat := 317
 end choosePivot
 
 namespace findMaximalCliques
@@ -253,12 +253,12 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .aload 2,
   .aload 6,
-  .invokestatic 295 5 .void,
+  .invokestatic 316 5 .void,
   .aload 6,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/BronKerbosch.findMaximalCliques:(Ljava/util/List;)Ljava/util/List;", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 297
+abbrev id : Nat := 318
 end findMaximalCliques
 
 end Gen.com_thealgorithms_graph_BronKerbosch

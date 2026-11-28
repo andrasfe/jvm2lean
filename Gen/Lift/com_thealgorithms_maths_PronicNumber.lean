@@ -189,7 +189,118 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (inputNumber : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int inputNumber)] h o ↔ AReaches P step (St.b0 inputNumber) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPronic
+
+namespace isPronicNumber
+theorem code_0 : code[0]? = some (.iload 0) := rfl
+theorem code_1 : code[1]? = some (.i2d) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_3 : code[3]? = some (.d2i) := rfl
+theorem code_4 : code[4]? = some (.istore 1) := rfl
+theorem code_5 : code[5]? = some (.iload 1) := rfl
+theorem code_6 : code[6]? = some (.iload 1) := rfl
+theorem code_7 : code[7]? = some (.iconst 1#32) := rfl
+theorem code_8 : code[8]? = some (.iadd) := rfl
+theorem code_9 : code[9]? = some (.imul) := rfl
+theorem code_10 : code[10]? = some (.iload 0) := rfl
+theorem code_11 : code[11]? = some (.if_icmp .ne 14) := rfl
+theorem code_12 : code[12]? = some (.iconst 1#32) := rfl
+theorem code_13 : code[13]? = some (.goto 15) := rfl
+theorem code_14 : code[14]? = some (.iconst 0#32) := rfl
+theorem code_15 : code[15]? = some (.ireturn .bool) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (number : I32)
+  | b3 (number : I32) (s0 : F64)
+  | b12 (number squareRoot : I32)
+  | b14 (number squareRoot : I32)
+  | b15 (number squareRoot s0 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 number => { pc := 0, locals := [(Value.int number), Value.top], stack := [] }
+  | .b3 number s0 => { pc := 3, locals := [(Value.int number), Value.top], stack := [(Value.double s0)] }
+  | .b12 number squareRoot => { pc := 12, locals := [(Value.int number), (Value.int squareRoot)], stack := [] }
+  | .b14 number squareRoot => { pc := 14, locals := [(Value.int number), (Value.int squareRoot)], stack := [] }
+  | .b15 number squareRoot s0 => { pc := 15, locals := [(Value.int number), (Value.int squareRoot)], stack := [(Value.int s0)] }
+
+def step_b0 (number : I32) (h : Heap) : AStep St :=
+  AStep.call 957 [(Value.double (F64.ofI32 number))] h RetTy.double (fun r1' => (St.b3 number r1'))
+
+def step_b3 (number : I32) (s0 : F64) (h : Heap) : AStep St :=
+  bif !decide (((F64.toI32 s0) * ((F64.toI32 s0) + 1#32)) = number) then
+    AStep.jump (St.b14 number (F64.toI32 s0)) h
+  else
+    AStep.jump (St.b12 number (F64.toI32 s0)) h
+
+def step_b12 (number squareRoot : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b15 number squareRoot 1#32) h
+
+def step_b14 (number squareRoot : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b15 number squareRoot 0#32) h
+
+def step_b15 (number squareRoot s0 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 number, h => step_b0 number h
+  | .b3 number s0, h => step_b3 number s0 h
+  | .b12 number squareRoot, h => step_b12 number squareRoot h
+  | .b14 number squareRoot, h => step_b14 number squareRoot h
+  | .b15 number squareRoot s0, h => step_b15 number squareRoot s0 h
+
+def len : St → Nat
+  | .b0 _ => 3
+  | .b3 _ _ => 9
+  | .b12 _ _ => 2
+  | .b14 _ _ => 1
+  | .b15 _ _ _ => 1
+
+theorem sim_b0 (P : Program) (number : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 0, locals := [(Value.int number), Value.top], stack := [] } h =
+      (step_b0 number h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2]
+
+theorem sim_b3 (P : Program) (number : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 9) code { pc := 3, locals := [(Value.int number), Value.top], stack := [(Value.double s0)] } h =
+      (step_b3 number s0 h).run P n code conc := by
+  jvm_sim [conc, step_b3, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11]
+
+theorem sim_b12 (P : Program) (number squareRoot : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 12, locals := [(Value.int number), (Value.int squareRoot)], stack := [] } h =
+      (step_b12 number squareRoot h).run P n code conc := by
+  jvm_sim [conc, step_b12, code_12, code_13]
+
+theorem sim_b14 (P : Program) (number squareRoot : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 14, locals := [(Value.int number), (Value.int squareRoot)], stack := [] } h =
+      (step_b14 number squareRoot h).run P n code conc := by
+  jvm_sim [conc, step_b14, code_14]
+
+theorem sim_b15 (P : Program) (number squareRoot s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 15, locals := [(Value.int number), (Value.int squareRoot)], stack := [(Value.int s0)] } h =
+      (step_b15 number squareRoot s0 h).run P n code conc := by
+  jvm_sim [conc, step_b15, code_15]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 number => exact sim_b0 P number h n
+  | b3 number s0 => exact sim_b3 P number s0 h n
+  | b12 number squareRoot => exact sim_b12 P number squareRoot h n
+  | b14 number squareRoot => exact sim_b14 P number squareRoot h n
+  | b15 number squareRoot s0 => exact sim_b15 P number squareRoot s0 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end isPronicNumber
 
 end Gen.com_thealgorithms_maths_PronicNumber

@@ -13,7 +13,7 @@ namespace Gen.com_thealgorithms_matrix_StochasticMatrix
 
 namespace isRowStochastic
 theorem code_0 : code[0]? = some (.aload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 512 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 602 1 .void) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.astore 1) := rfl
 theorem code_4 : code[4]? = some (.aload 1) := rfl
@@ -47,7 +47,7 @@ def conc : St → Frame
   | .b55 matrix l1 l2 l3 => { pc := 55, locals := [(Value.ref matrix), (Value.ref l1), (Value.int l2), (Value.int l3), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (matrix : Ref) (h : Heap) : AStep St :=
-  AStep.call 512 [(Value.ref matrix)] h RetTy.void (fun _ => (St.b2 matrix))
+  AStep.call 602 [(Value.ref matrix)] h RetTy.void (fun _ => (St.b2 matrix))
 
 def step_b2 (matrix : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h matrix
@@ -124,7 +124,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref matrix)] h o ↔ AReaches P step (St.b0 matrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isRowStochastic
 
 namespace validateMatrix
@@ -226,7 +226,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matrix : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref matrix)] h o ↔ AReaches P step (St.b0 matrix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateMatrix
 
 end Gen.com_thealgorithms_matrix_StochasticMatrix

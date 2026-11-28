@@ -38,10 +38,10 @@ import jvm2lean.Ir.MethodIr;
 public final class RandGen {
 
     enum Ty {
-        I, J, S, N, AI, AJ, AB, AC, AS, AZ;
+        I, J, F, D, S, N, AI, AJ, AB, AC, AS, AZ, AF, AD;
 
         boolean ref() {
-            return this != I && this != J;
+            return ordinal() >= S.ordinal();
         }
 
         boolean arr() {
@@ -49,13 +49,17 @@ public final class RandGen {
         }
 
         boolean cat2() {
-            return this == J;
+            return this == J || this == D;
         }
 
         ClassDesc desc() {
             switch (this) {
                 case I: return ConstantDescs.CD_int;
                 case J: return ConstantDescs.CD_long;
+                case F: return ConstantDescs.CD_float;
+                case D: return ConstantDescs.CD_double;
+                case AF: return ConstantDescs.CD_float.arrayType();
+                case AD: return ConstantDescs.CD_double.arrayType();
                 case AI: return ConstantDescs.CD_int.arrayType();
                 case AJ: return ConstantDescs.CD_long.arrayType();
                 case AB: return ConstantDescs.CD_byte.arrayType();
@@ -73,12 +77,28 @@ public final class RandGen {
                 case AB: return TypeKind.BYTE;
                 case AC: return TypeKind.CHAR;
                 case AS: return TypeKind.SHORT;
+                case AF: return TypeKind.FLOAT;
+                case AD: return TypeKind.DOUBLE;
                 default: return TypeKind.BOOLEAN;
+            }
+        }
+
+        /** Type of an element loaded from an array of this type. */
+        Ty loaded() {
+            return this == AJ ? J : this == AF ? F : this == AD ? D : I;
+        }
+
+        static Ty ofDesc(String d) {
+            switch (d) {
+                case "J": return J;
+                case "F": return F;
+                case "D": return D;
+                default: return I;
             }
         }
     }
 
-    static final Ty[] ARR = {Ty.AI, Ty.AJ, Ty.AB, Ty.AC, Ty.AS, Ty.AZ};
+    static final Ty[] ARR = {Ty.AI, Ty.AJ, Ty.AB, Ty.AC, Ty.AS, Ty.AZ, Ty.AF, Ty.AD};
 
     /**
      * @param narrow for an int-like result, the declared return type: I, Z, B, C or S.  The body
@@ -133,6 +153,18 @@ public final class RandGen {
         {"java.lang.Byte", "toUnsignedInt", "(B)I"}, {"java.lang.Short", "toUnsignedInt", "(S)I"},
         {"java.lang.Short", "reverseBytes", "(S)S"}, {"java.lang.Character", "reverseBytes", "(C)C"},
         {"java.lang.Boolean", "logicalXor", "(ZZ)Z"}, {"java.lang.Boolean", "hashCode", "(Z)I"},
+        // floating point: only methods that never ask for the bit pattern of a NaN
+        {"java.lang.Float", "floatToIntBits", "(F)I"}, {"java.lang.Double", "doubleToLongBits", "(D)J"},
+        {"java.lang.Float", "intBitsToFloat", "(I)F"}, {"java.lang.Double", "longBitsToDouble", "(J)D"},
+        {"java.lang.Float", "compare", "(FF)I"}, {"java.lang.Double", "compare", "(DD)I"},
+        {"java.lang.Float", "isNaN", "(F)Z"}, {"java.lang.Double", "isNaN", "(D)Z"},
+        {"java.lang.Float", "isInfinite", "(F)Z"}, {"java.lang.Double", "isInfinite", "(D)Z"},
+        {"java.lang.Float", "isFinite", "(F)Z"}, {"java.lang.Double", "isFinite", "(D)Z"},
+        {"java.lang.Float", "hashCode", "(F)I"}, {"java.lang.Double", "hashCode", "(D)I"},
+        {"java.lang.Float", "sum", "(FF)F"}, {"java.lang.Double", "sum", "(DD)D"},
+        {"java.lang.Math", "max", "(FF)F"}, {"java.lang.Math", "min", "(FF)F"},
+        {"java.lang.Math", "max", "(DD)D"}, {"java.lang.Math", "min", "(DD)D"},
+        {"java.lang.Math", "toRadians", "(D)D"}, {"java.lang.Math", "toDegrees", "(D)D"},
     };
 
     private static final int[] IC = {
@@ -162,17 +194,12 @@ public final class RandGen {
                 clb.withMethodBody("p" + i, mt, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cb -> {
                     int slot = 0;
                     for (ClassDesc p : mt.parameterList()) {
-                        if (p.descriptorString().equals("J")) {
-                            cb.lload(slot);
-                            slot += 2;
-                        } else {
-                            cb.iload(slot);
-                            slot += 1;
-                        }
+                        TypeKind tk = TypeKind.from(p).asLoadable();
+                        cb.loadLocal(tk, slot);
+                        slot += tk.slotSize();
                     }
                     cb.invokestatic(ClassDesc.of(c[0]), c[1], mt);
-                    if (mt.returnType().descriptorString().equals("J")) cb.lreturn();
-                    else cb.ireturn();
+                    cb.return_(TypeKind.from(mt.returnType()).asLoadable());
                 });
             }
         });
@@ -205,6 +232,13 @@ public final class RandGen {
         final List<Integer> wints = new ArrayList<>();     // writable int slots
         final List<Integer> longs = new ArrayList<>();
         final List<Integer> wlongs = new ArrayList<>();
+        final List<Integer> floats = new ArrayList<>();
+        final List<Integer> wfloats = new ArrayList<>();
+        final List<Integer> doubles = new ArrayList<>();
+        final List<Integer> wdoubles = new ArrayList<>();
+        int accF;
+        int accD;
+        int tmpD;
         final Map<Ty, List<Integer>> arrs = new LinkedHashMap<>();
         int acc;
         int accL;
@@ -260,6 +294,14 @@ public final class RandGen {
         return r.nextInt(4) == 0 ? r.nextLong() : r.nextInt(3) == 0 ? r.nextInt(-9, 10) : JC[r.nextInt(JC.length)];
     }
 
+    private float fc() {
+        return Harness.genFloat(r, r.nextInt(3) == 0 ? 1000 : r.nextInt(Harness.FBITS.length));
+    }
+
+    private double dc() {
+        return Harness.genDouble(r, r.nextInt(3) == 0 ? 1000 : r.nextInt(Harness.DBITS.length));
+    }
+
     private void body(Ctx c) {
         CodeBuilder cb = c.cb;
         // parameters
@@ -267,6 +309,8 @@ public final class RandGen {
             int s = c.alloc(t.cat2());
             if (t == Ty.I) c.ints.add(s);
             else if (t == Ty.J) c.longs.add(s);
+            else if (t == Ty.F) c.floats.add(s);
+            else if (t == Ty.D) c.doubles.add(s);
             else c.arrs.get(t).add(s);
         }
         // scratch locals, all initialised here so that every slot has one type for the whole method
@@ -286,6 +330,31 @@ public final class RandGen {
             c.longs.add(s);
             c.wlongs.add(s);
         }
+        for (int i = 0; i < 2; i++) {
+            int s = c.alloc(false);
+            if (c.floats.isEmpty() || r.nextBoolean()) cb.loadConstant(fc());
+            else cb.fload(pick(c.floats));
+            cb.fstore(s);
+            c.floats.add(s);
+            c.wfloats.add(s);
+        }
+        for (int i = 0; i < 2; i++) {
+            int s = c.alloc(true);
+            if (c.doubles.isEmpty() || r.nextBoolean()) cb.loadConstant(dc());
+            else cb.dload(pick(c.doubles));
+            cb.dstore(s);
+            c.doubles.add(s);
+            c.wdoubles.add(s);
+        }
+        c.accF = c.alloc(false);
+        cb.fconst_0();
+        cb.fstore(c.accF);
+        c.accD = c.alloc(true);
+        cb.dconst_0();
+        cb.dstore(c.accD);
+        c.tmpD = c.alloc(true);
+        cb.dconst_0();
+        cb.dstore(c.tmpD);
         for (Ty t : ARR) {
             int s = c.alloc(false);
             cb.loadConstant(r.nextInt(3) == 0 ? 4 : 8);
@@ -333,6 +402,12 @@ public final class RandGen {
             cb.i2l();
             cb.ladd();
             cb.lreturn();
+        } else if (ret == Ty.F) {
+            cb.fload(c.accF);
+            cb.freturn();
+        } else if (ret == Ty.D) {
+            cb.dload(c.accD);
+            cb.dreturn();
         } else {
             cb.aload(pick(c.arrs.get(ret)));
             cb.areturn();
@@ -508,6 +583,23 @@ public final class RandGen {
             cb.lmul();
             cb.ladd();
             cb.lstore(c.accL);
+        } else if (t == Ty.F) {
+            if (r.nextInt(3) == 0) {
+                cb.fstore(c.accF);
+            } else {
+                // exact bits (NaN canonicalised) into the int accumulator
+                cb.invokestatic(ClassDesc.of("java.lang.Float"), "floatToIntBits", MethodTypeDesc.ofDescriptor("(F)I"));
+                c.push(Ty.I);
+                fold(c);
+            }
+        } else if (t == Ty.D) {
+            if (r.nextInt(3) == 0) {
+                cb.dstore(c.accD);
+            } else {
+                cb.invokestatic(ClassDesc.of("java.lang.Double"), "doubleToLongBits", MethodTypeDesc.ofDescriptor("(D)J"));
+                c.push(Ty.J);
+                fold(c);
+            }
         } else if (t.arr() && r.nextBoolean()) {
             Label nul = cb.newLabel();
             Label end = cb.newLabel();
@@ -540,8 +632,116 @@ public final class RandGen {
         }
     }
 
+    /** Floating-point actions: constants, locals, arithmetic, conversions, comparisons, stores. */
+    private boolean fpAction(Ctx c) {
+        CodeBuilder cb = c.cb;
+        int k = r.nextInt(100);
+        if (k < 10) {
+            cb.loadConstant(fc());
+            c.push(Ty.F);
+        } else if (k < 20) {
+            cb.loadConstant(dc());
+            c.push(Ty.D);
+        } else if (k < 32) {
+            cb.fload(r.nextInt(8) == 0 ? c.accF : pick(c.floats));
+            c.push(Ty.F);
+        } else if (k < 44) {
+            cb.dload(r.nextInt(8) == 0 ? c.accD : pick(c.doubles));
+            c.push(Ty.D);
+        } else if (k < 64) {
+            if (!c.has(2)) return false;
+            Ty b = c.top(0);
+            Ty a = c.top(1);
+            if (a == Ty.F && b == Ty.F) {
+                switch (r.nextInt(7)) {
+                    case 0: cb.fadd(); break;
+                    case 1: cb.fsub(); break;
+                    case 2: cb.fmul(); break;
+                    case 3: cb.fdiv(); break;
+                    case 4: cb.frem(); break;
+                    default:
+                        if (r.nextBoolean()) cb.fcmpl();
+                        else cb.fcmpg();
+                        c.pop();
+                        c.pop();
+                        c.push(Ty.I);
+                        return true;
+                }
+                c.pop();
+                return true;
+            }
+            if (a == Ty.D && b == Ty.D) {
+                switch (r.nextInt(7)) {
+                    case 0: cb.dadd(); break;
+                    case 1: cb.dsub(); break;
+                    case 2: cb.dmul(); break;
+                    case 3: cb.ddiv(); break;
+                    case 4: cb.drem(); break;
+                    default:
+                        if (r.nextBoolean()) cb.dcmpl();
+                        else cb.dcmpg();
+                        c.pop();
+                        c.pop();
+                        c.push(Ty.I);
+                        return true;
+                }
+                c.pop();
+                return true;
+            }
+            return false;
+        } else if (k < 90) {
+            if (!c.has(1)) return false;
+            Ty a = c.top(0);
+            Ty to;
+            if (a == Ty.F) {
+                switch (r.nextInt(4)) {
+                    case 0: cb.fneg(); to = Ty.F; break;
+                    case 1: cb.f2i(); to = Ty.I; break;
+                    case 2: cb.f2l(); to = Ty.J; break;
+                    default: cb.f2d(); to = Ty.D; break;
+                }
+            } else if (a == Ty.D) {
+                switch (r.nextInt(4)) {
+                    case 0: cb.dneg(); to = Ty.D; break;
+                    case 1: cb.d2i(); to = Ty.I; break;
+                    case 2: cb.d2l(); to = Ty.J; break;
+                    default: cb.d2f(); to = Ty.F; break;
+                }
+            } else if (a == Ty.I) {
+                if (r.nextBoolean()) {
+                    cb.i2f();
+                    to = Ty.F;
+                } else {
+                    cb.i2d();
+                    to = Ty.D;
+                }
+            } else if (a == Ty.J) {
+                if (r.nextBoolean()) {
+                    cb.l2f();
+                    to = Ty.F;
+                } else {
+                    cb.l2d();
+                    to = Ty.D;
+                }
+            } else {
+                return false;
+            }
+            c.pop();
+            c.push(to);
+        } else {
+            if (!c.has(1)) return false;
+            Ty a = c.top(0);
+            if (a == Ty.F) cb.fstore(pick(c.wfloats));
+            else if (a == Ty.D) cb.dstore(pick(c.wdoubles));
+            else return false;
+            c.pop();
+        }
+        return true;
+    }
+
     private boolean action(Ctx c, int k) {
         CodeBuilder cb = c.cb;
+        if (r.nextInt(4) == 0) return fpAction(c);
         if (k < 5) {
             cb.loadConstant(ic());
             c.push(Ty.I);
@@ -936,11 +1136,13 @@ public final class RandGen {
         switch (t) {
             case AI: cb.iaload(); break;
             case AJ: cb.laload(); break;
+            case AF: cb.faload(); break;
+            case AD: cb.daload(); break;
             case AB: case AZ: cb.baload(); break;
             case AC: cb.caload(); break;
             default: cb.saload(); break;
         }
-        c.push(t == Ty.AJ ? Ty.J : Ty.I);
+        c.push(t.loaded());
         return true;
     }
 
@@ -960,22 +1162,35 @@ public final class RandGen {
                 case AC: cb.castore(); break;
                 default: cb.sastore(); break;
             }
-        } else if (v == Ty.J) {
+        } else if (v == Ty.J || v == Ty.D) {
+            Ty at = v == Ty.J ? Ty.AJ : Ty.AD;
             if (r.nextBoolean()) {
                 // value, array -> array, value -> array, value, index -> array, index, value
-                cb.aload(pick(c.arrs.get(Ty.AJ)));
+                cb.aload(pick(c.arrs.get(at)));
                 cb.dup_x2();
                 cb.pop();
                 pushIndex(c);
                 cb.dup_x2();
                 cb.pop();
-            } else {
+            } else if (v == Ty.J) {
                 cb.lstore(c.tmpJ);
-                cb.aload(pick(c.arrs.get(Ty.AJ)));
+                cb.aload(pick(c.arrs.get(at)));
                 pushIndex(c);
                 cb.lload(c.tmpJ);
+            } else {
+                cb.dstore(c.tmpD);
+                cb.aload(pick(c.arrs.get(at)));
+                pushIndex(c);
+                cb.dload(c.tmpD);
             }
-            cb.lastore();
+            if (v == Ty.J) cb.lastore();
+            else cb.dastore();
+        } else if (v == Ty.F) {
+            cb.aload(pick(c.arrs.get(Ty.AF)));
+            cb.swap();
+            pushIndex(c);
+            cb.swap();
+            cb.fastore();
         } else {
             return false;
         }
@@ -1006,6 +1221,8 @@ public final class RandGen {
             for (Ty p : s.params()) {
                 if (p == Ty.I) pushInt(c);
                 else if (p == Ty.J) cb.lload(pick(c.longs));
+                else if (p == Ty.F) cb.fload(pick(c.floats));
+                else if (p == Ty.D) cb.dload(pick(c.doubles));
                 else cb.aload(pick(c.arrs.get(p)));
             }
             cb.invokestatic(c.self, s.name(), s.desc());
@@ -1016,11 +1233,15 @@ public final class RandGen {
         Lib l = libs.get(r.nextInt(libs.size()));
         MethodTypeDesc mt = l.mtd();
         for (ClassDesc p : mt.parameterList()) {
-            if (p.descriptorString().equals("J")) cb.lload(pick(c.longs));
-            else pushInt(c);
+            switch (Ty.ofDesc(p.descriptorString())) {
+                case J: cb.lload(pick(c.longs)); break;
+                case F: cb.fload(pick(c.floats)); break;
+                case D: cb.dload(pick(c.doubles)); break;
+                default: pushInt(c); break;
+            }
         }
         cb.invokestatic(l.owner(), l.name(), mt);
-        c.push(mt.returnType().descriptorString().equals("J") ? Ty.J : Ty.I);
+        c.push(Ty.ofDesc(mt.returnType().descriptorString()));
         return true;
     }
 
@@ -1030,11 +1251,11 @@ public final class RandGen {
         List<Ty> ps = new ArrayList<>();
         int n = r.nextInt(5);
         for (int i = 0; i < n; i++) {
-            int k = r.nextInt(10);
-            ps.add(k < 4 ? Ty.I : k < 6 ? Ty.J : ARR[r.nextInt(ARR.length)]);
+            int k = r.nextInt(13);
+            ps.add(k < 4 ? Ty.I : k < 6 ? Ty.J : k < 8 ? Ty.F : k < 10 ? Ty.D : ARR[r.nextInt(ARR.length)]);
         }
-        int k = r.nextInt(12);
-        Ty ret = k < 5 ? Ty.I : k < 8 ? Ty.J : k < 9 ? null : ARR[r.nextInt(ARR.length)];
+        int k = r.nextInt(16);
+        Ty ret = k < 5 ? Ty.I : k < 8 ? Ty.J : k < 9 ? null : k < 11 ? Ty.F : k < 13 ? Ty.D : ARR[r.nextInt(ARR.length)];
         char narrow = "IIIIZZBCS".charAt(r.nextInt(9));
         return new Sig(name, ps, ret, narrow);
     }
@@ -1080,10 +1301,13 @@ public final class RandGen {
     private Object genArg(Ty t, int k) {
         if (t == Ty.I) return r.nextInt(3) == 0 ? ic() : r.nextInt(-40, 41);
         if (t == Ty.J) return jc();
+        if (t == Ty.F) return fc();
+        if (t == Ty.D) return dc();
         if (k % 13 == 12) return null;
         int len = k % 7 == 6 ? r.nextInt(0, 4) : (r.nextBoolean() ? 4 : 8) + r.nextInt(3);
         Class<?> comp = t == Ty.AI ? int.class : t == Ty.AJ ? long.class : t == Ty.AB ? byte.class
-            : t == Ty.AC ? char.class : t == Ty.AS ? short.class : boolean.class;
+            : t == Ty.AC ? char.class : t == Ty.AS ? short.class : t == Ty.AF ? float.class
+            : t == Ty.AD ? double.class : boolean.class;
         Object arr = java.lang.reflect.Array.newInstance(comp, len);
         for (int i = 0; i < len; i++) {
             if (comp == int.class) java.lang.reflect.Array.setInt(arr, i, ic());
@@ -1091,6 +1315,8 @@ public final class RandGen {
             else if (comp == byte.class) java.lang.reflect.Array.setByte(arr, i, (byte) ic());
             else if (comp == char.class) java.lang.reflect.Array.setChar(arr, i, (char) ic());
             else if (comp == short.class) java.lang.reflect.Array.setShort(arr, i, (short) ic());
+            else if (comp == float.class) java.lang.reflect.Array.setFloat(arr, i, fc());
+            else if (comp == double.class) java.lang.reflect.Array.setDouble(arr, i, dc());
             else java.lang.reflect.Array.setBoolean(arr, i, r.nextBoolean());
         }
         return arr;
@@ -1100,6 +1326,10 @@ public final class RandGen {
         switch (t) {
             case I: return int.class;
             case J: return long.class;
+            case F: return float.class;
+            case D: return double.class;
+            case AF: return float[].class;
+            case AD: return double[].class;
             case AI: return int[].class;
             case AJ: return long[].class;
             case AB: return byte[].class;
@@ -1136,12 +1366,10 @@ public final class RandGen {
              PrintWriter ew = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.expected"), StandardCharsets.UTF_8))) {
             iw.println("# jvm2lean ir v1: random conformance programs");
             for (MethodIr m : an.program) {
-                iw.println("method " + m.id + " " + m.maxLocals + " " + Ir.hex(m.key()));
+                iw.print(m.text(an::idOf));
                 for (Ins x : m.code) {
-                    iw.println(x.text(an::idOf));
                     if (!m.fromJdk) opCount.merge(x.op.lname(), 1, Integer::sum);
                 }
-                iw.println("end");
             }
             for (GenClass g : classes) {
                 Class<?> k = Class.forName(g.name(), true, loader);

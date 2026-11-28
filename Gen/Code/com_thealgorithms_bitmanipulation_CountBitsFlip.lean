@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .lload 0,
   .lload 2,
   .lxor,
-  .invokestatic 776 1 .int,
+  .invokestatic 937 1 .int,
   .i2l,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/CountBitsFlip.countBitsFlipAlternative:(JJ)J", maxLocals := 4, code := code }

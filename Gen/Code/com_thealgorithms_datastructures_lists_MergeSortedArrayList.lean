@@ -87,7 +87,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/MergeSortedArrayList.merge:(Ljava/util/List;Ljava/util/List;Ljava/util/Collection;)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 179
+abbrev id : Nat := 194
 end merge
 
 end Gen.com_thealgorithms_datastructures_lists_MergeSortedArrayList

@@ -17,7 +17,7 @@ theorem code_1 : code[1]? = some (.newarray .int) := rfl
 theorem code_2 : code[2]? = some (.astore 1) := rfl
 theorem code_3 : code[3]? = some (.aload 1) := rfl
 theorem code_4 : code[4]? = some (.iconst (-1#32)) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_6 : code[6]? = some (.aload 1) := rfl
 theorem code_7 : code[7]? = some (.areturn) := rfl
 
@@ -35,7 +35,7 @@ def step_b0 (numberOfVertices : I32) (h : Heap) : AStep St :=
   bif BitVec.slt numberOfVertices 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    AStep.call 793 [(Value.ref (Ref.addr (Array.size h))), (Value.int (-1#32))] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat numberOfVertices) 0#32))) RetTy.void (fun _ => (St.b6 numberOfVertices (Ref.addr (Array.size h))))
+    AStep.call 968 [(Value.ref (Ref.addr (Array.size h))), (Value.int (-1#32))] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat numberOfVertices) 0#32))) RetTy.void (fun _ => (St.b6 numberOfVertices (Ref.addr (Array.size h))))
 
 def step_b6 (numberOfVertices : I32) (colors : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.ref colors)) h)
@@ -72,7 +72,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (numberOfVertices : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int numberOfVertices)] h o ↔ AReaches P step (St.b0 numberOfVertices) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end initializeColors
 
 namespace isBlank
@@ -161,7 +161,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (color : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int color)] h o ↔ AReaches P step (St.b0 color) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBlank
 
 namespace lambda_S_firstUnusedColor_S_0
@@ -258,7 +258,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (usedColors : Ref) (color : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref usedColors), (Value.int color)] h o ↔ AReaches P step (St.b0 usedColors color) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_firstUnusedColor_S_0
 
 end Gen.com_thealgorithms_datastructures_graphs_WelshPowell

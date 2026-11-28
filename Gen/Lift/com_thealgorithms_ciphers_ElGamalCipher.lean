@@ -122,7 +122,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (cipher x p : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref cipher), (Value.ref x), (Value.ref p)] h o ↔ AReaches P step (St.b0 cipher x p) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end decrypt
 
 namespace encrypt
@@ -254,7 +254,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (message p g y : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref message), (Value.ref p), (Value.ref g), (Value.ref y)] h o ↔ AReaches P step (St.b0 message p g y) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end encrypt
 
 namespace generateKeys
@@ -332,7 +332,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (bitLength : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int bitLength)] h o ↔ AReaches P step (St.b0 bitLength) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end generateKeys
 
 namespace isValidGenerator
@@ -374,7 +374,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (g p q : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref g), (Value.ref p), (Value.ref q)] h o ↔ AReaches P step (St.b0 g p q) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isValidGenerator
 
 end Gen.com_thealgorithms_ciphers_ElGamalCipher

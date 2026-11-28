@@ -97,7 +97,158 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (args : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref args)] h o ↔ AReaches P step (St.b0 args) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end main
+
+namespace pi
+theorem code_0 : code[0]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_1 : code[1]? = some (.dstore 1) := rfl
+theorem code_2 : code[2]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_3 : code[3]? = some (.dconst 13826050856027422720#64) := rfl
+theorem code_4 : code[4]? = some (.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (l : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 l => { pc := 0, locals := [(Value.int l), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+
+def step_b0 (l : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 l, h => step_b0 l h
+
+def len : St → Nat
+  | .b0 _ => 5
+
+theorem sim_b0 (P : Program) (l : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 0, locals := [(Value.int l), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 l h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 l => exact sim_b0 P l h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (l : I32) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.int l)] h o ↔ AReaches P step (St.b0 l) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end pi
+
+namespace update
+theorem code_0 : code[0]? = some (.iconst 4#32) := rfl
+theorem code_1 : code[1]? = some (.newarray_double) := rfl
+theorem code_2 : code[2]? = some (.astore 8) := rfl
+theorem code_3 : code[3]? = some (.aload 8) := rfl
+theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
+theorem code_5 : code[5]? = some (.dload 0) := rfl
+theorem code_6 : code[6]? = some (.dload 2) := rfl
+theorem code_7 : code[7]? = some (.dadd) := rfl
+theorem code_8 : code[8]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_9 : code[9]? = some (.ddiv) := rfl
+theorem code_10 : code[10]? = some (.dastore) := rfl
+theorem code_11 : code[11]? = some (.aload 8) := rfl
+theorem code_12 : code[12]? = some (.iconst 1#32) := rfl
+theorem code_13 : code[13]? = some (.dload 0) := rfl
+theorem code_14 : code[14]? = some (.dload 2) := rfl
+theorem code_15 : code[15]? = some (.dmul) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_17 : code[17]? = some (.dastore) := rfl
+theorem code_18 : code[18]? = some (.aload 8) := rfl
+theorem code_19 : code[19]? = some (.iconst 2#32) := rfl
+theorem code_20 : code[20]? = some (.dload 4) := rfl
+theorem code_21 : code[21]? = some (.dload 6) := rfl
+theorem code_22 : code[22]? = some (.dload 0) := rfl
+theorem code_23 : code[23]? = some (.aload 8) := rfl
+theorem code_24 : code[24]? = some (.iconst 0#32) := rfl
+theorem code_25 : code[25]? = some (.daload) := rfl
+theorem code_26 : code[26]? = some (.dsub) := rfl
+theorem code_27 : code[27]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_28 : code[28]? = some (.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (a b t p : F64)
+  | b17 (a b t p : F64) (values s0 : Ref) (s1 : I32) (s2 : F64)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 a b t p => { pc := 0, locals := [(Value.double a), Value.top, (Value.double b), Value.top, (Value.double t), Value.top, (Value.double p), Value.top, Value.top], stack := [] }
+  | .b17 a b t p values s0 s1 s2 => { pc := 17, locals := [(Value.double a), Value.top, (Value.double b), Value.top, (Value.double t), Value.top, (Value.double p), Value.top, (Value.ref values)], stack := [(Value.double s2), (Value.int s1), (Value.ref s0)] }
+
+def step_b0 (a b t p : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 4#32 0#32 then
+    AStep.halt (JExn.negativeArraySize.outcome h)
+  else
+    Heap.withLArr (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 4#32) 0#64))) (Ref.addr (Array.size h)) true
+      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 4#32) 0#64)))))
+      (AStep.halt Outcome.stuck)
+      (fun a1' d2' =>
+        bif inBounds 0#32 (Array.size d2') then
+          AStep.call 957 [(Value.double (F64.mul a b))] (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 4#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.div (F64.add a b) 4611686018427387904#64)))) RetTy.double (fun r3' => (St.b17 a b t p (Ref.addr (Array.size h)) (Ref.addr (Array.size h)) 1#32 r3'))
+        else
+          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 4#32) 0#64)))))
+
+def step_b17 (a b t p : F64) (values s0 : Ref) (s1 : I32) (s2 : F64) (h : Heap) : AStep St :=
+  Heap.withLArr h s0 true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun a1' d2' =>
+      bif inBounds s1 (Array.size d2') then
+        Heap.withLArr (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat s1) s2))) values true
+          (AStep.halt (JExn.nullPointer.outcome (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat s1) s2)))))
+          (AStep.halt Outcome.stuck)
+          (fun _ d3' =>
+            bif inBounds 0#32 (Array.size d3') then
+              AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
+            else
+              AStep.halt (JExn.arrayIndex.outcome (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat s1) s2)))))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 a b t p, h => step_b0 a b t p h
+  | .b17 a b t p values s0 s1 s2, h => step_b17 a b t p values s0 s1 s2 h
+
+def len : St → Nat
+  | .b0 _ _ _ _ => 17
+  | .b17 _ _ _ _ _ _ _ _ => 12
+
+theorem sim_b0 (P : Program) (a b t p : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 17) code { pc := 0, locals := [(Value.double a), Value.top, (Value.double b), Value.top, (Value.double t), Value.top, (Value.double p), Value.top, Value.top], stack := [] } h =
+      (step_b0 a b t p h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16]
+
+theorem sim_b17 (P : Program) (a b t p : F64) (values s0 : Ref) (s1 : I32) (s2 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 12) code { pc := 17, locals := [(Value.double a), Value.top, (Value.double b), Value.top, (Value.double t), Value.top, (Value.double p), Value.top, (Value.ref values)], stack := [(Value.double s2), (Value.int s1), (Value.ref s0)] } h =
+      (step_b17 a b t p values s0 s1 s2 h).run P n code conc := by
+  jvm_sim [conc, step_b17, code_17, code_18, code_19, code_20, code_21, code_22, code_23, code_24, code_25, code_26, code_27, code_28]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 a b t p => exact sim_b0 P a b t p h n
+  | b17 a b t p values s0 s1 s2 => exact sim_b17 P a b t p values s0 s1 s2 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (a b t p : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.double a), (Value.double b), (Value.double t), (Value.double p)] h o ↔ AReaches P step (St.b0 a b t p) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end update
 
 end Gen.com_thealgorithms_others_GaussLegendre

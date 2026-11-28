@@ -133,7 +133,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iaload,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .iinc 6 1#32,
   .goto 74,
@@ -146,7 +146,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestCommonSubsequence.getLCS:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 251
+abbrev id : Nat := 266
 end getLCS
 
 end Gen.com_thealgorithms_dynamicprogramming_LongestCommonSubsequence

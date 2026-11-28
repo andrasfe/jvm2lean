@@ -210,7 +210,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (position : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int position)] h o ↔ AReaches P step (St.b0 array position) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end deleteElement
 
 namespace insertElement
@@ -369,7 +369,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (element position : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int element), (Value.int position)] h o ↔ AReaches P step (St.b0 array element position) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end insertElement
 
 end Gen.com_thealgorithms_others_InsertDeleteInArray

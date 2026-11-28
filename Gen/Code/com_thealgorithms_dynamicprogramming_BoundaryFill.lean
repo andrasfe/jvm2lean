@@ -13,20 +13,20 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 227 3 .int,
+  .invokestatic 242 3 .int,
   .iload 3,
   .if_icmp .eq 93,
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 227 3 .int,
+  .invokestatic 242 3 .int,
   .iload 4,
   .if_icmp .eq 93,
   .aload 0,
   .iload 1,
   .iload 2,
   .iload 3,
-  .invokestatic 228 4 .void,
+  .invokestatic 243 4 .void,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .iload 4,
-  .invokestatic 226 5 .void,
+  .invokestatic 241 5 .void,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iload 3,
   .iload 4,
-  .invokestatic 226 5 .void,
+  .invokestatic 241 5 .void,
   .aload 0,
   .iload 1,
   .iload 2,
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .iadd,
   .iload 3,
   .iload 4,
-  .invokestatic 226 5 .void,
+  .invokestatic 241 5 .void,
   .aload 0,
   .iload 1,
   .iload 2,
@@ -58,37 +58,37 @@ def code : Array JVM.Instr := #[
   .isub,
   .iload 3,
   .iload 4,
-  .invokestatic 226 5 .void,
-  .aload 0,
-  .iload 1,
-  .iconst 1#32,
-  .iadd,
-  .iload 2,
-  .iconst 1#32,
-  .isub,
-  .iload 3,
-  .iload 4,
-  .invokestatic 226 5 .void,
-  .aload 0,
-  .iload 1,
-  .iconst 1#32,
-  .isub,
-  .iload 2,
-  .iconst 1#32,
-  .iadd,
-  .iload 3,
-  .iload 4,
-  .invokestatic 226 5 .void,
+  .invokestatic 241 5 .void,
   .aload 0,
   .iload 1,
   .iconst 1#32,
   .iadd,
   .iload 2,
   .iconst 1#32,
+  .isub,
+  .iload 3,
+  .iload 4,
+  .invokestatic 241 5 .void,
+  .aload 0,
+  .iload 1,
+  .iconst 1#32,
+  .isub,
+  .iload 2,
+  .iconst 1#32,
   .iadd,
   .iload 3,
   .iload 4,
-  .invokestatic 226 5 .void,
+  .invokestatic 241 5 .void,
+  .aload 0,
+  .iload 1,
+  .iconst 1#32,
+  .iadd,
+  .iload 2,
+  .iconst 1#32,
+  .iadd,
+  .iload 3,
+  .iload 4,
+  .invokestatic 241 5 .void,
   .aload 0,
   .iload 1,
   .iconst 1#32,
@@ -98,11 +98,11 @@ def code : Array JVM.Instr := #[
   .isub,
   .iload 3,
   .iload 4,
-  .invokestatic 226 5 .void,
+  .invokestatic 241 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoundaryFill.boundaryFill:([[IIIII)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 226
+abbrev id : Nat := 241
 end boundaryFill
 
 namespace getPixel
@@ -116,7 +116,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoundaryFill.getPixel:([[III)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 227
+abbrev id : Nat := 242
 end getPixel
 
 namespace putPixel
@@ -131,7 +131,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/BoundaryFill.putPixel:([[IIII)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 228
+abbrev id : Nat := 243
 end putPixel
 
 end Gen.com_thealgorithms_dynamicprogramming_BoundaryFill

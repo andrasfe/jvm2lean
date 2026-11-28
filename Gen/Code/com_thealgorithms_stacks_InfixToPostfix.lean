@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/InfixToPostfix.precedence:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 682
+abbrev id : Nat := 806
 end precedence
 
 end Gen.com_thealgorithms_stacks_InfixToPostfix

@@ -11,11 +11,546 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_streaming_DynamicTimeWarping
 
+namespace distance_ADAD_D
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.aload 1) := rfl
+theorem code_2 : code[2]? = some (.aload 0) := rfl
+theorem code_3 : code[3]? = some (.arraylength) := rfl
+theorem code_4 : code[4]? = some (.aload 1) := rfl
+theorem code_5 : code[5]? = some (.arraylength) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 949 2 .int) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 821 3 .double) := rfl
+theorem code_8 : code[8]? = some (.dreturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (first second : Ref)
+  | b7 (first second s0 s1 : Ref) (s2 : I32)
+  | b8 (first second : Ref) (s0 : F64)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 first second => { pc := 0, locals := [(Value.ref first), (Value.ref second)], stack := [] }
+  | .b7 first second s0 s1 s2 => { pc := 7, locals := [(Value.ref first), (Value.ref second)], stack := [(Value.int s2), (Value.ref s1), (Value.ref s0)] }
+  | .b8 first second s0 => { pc := 8, locals := [(Value.ref first), (Value.ref second)], stack := [(Value.double s0)] }
+
+def step_b0 (first second : Ref) (h : Heap) : AStep St :=
+  Heap.withArrLen h first
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      Heap.withArrLen h second
+        (AStep.halt (JExn.nullPointer.outcome h))
+        (AStep.halt Outcome.stuck)
+        (fun n2' =>
+          AStep.call 949 [(Value.int (BitVec.ofNat 32 n1')), (Value.int (BitVec.ofNat 32 n2'))] h RetTy.int (fun r3' => (St.b7 first second first second r3'))))
+
+def step_b7 (first second s0 s1 : Ref) (s2 : I32) (h : Heap) : AStep St :=
+  AStep.call 821 [(Value.ref s0), (Value.ref s1), (Value.int s2)] h RetTy.double (fun r1' => (St.b8 first second r1'))
+
+def step_b8 (first second : Ref) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.double s0)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 first second, h => step_b0 first second h
+  | .b7 first second s0 s1 s2, h => step_b7 first second s0 s1 s2 h
+  | .b8 first second s0, h => step_b8 first second s0 h
+
+def len : St → Nat
+  | .b0 _ _ => 7
+  | .b7 _ _ _ _ _ => 1
+  | .b8 _ _ _ => 1
+
+theorem sim_b0 (P : Program) (first second : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 7) code { pc := 0, locals := [(Value.ref first), (Value.ref second)], stack := [] } h =
+      (step_b0 first second h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6]
+
+theorem sim_b7 (P : Program) (first second s0 s1 : Ref) (s2 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 7, locals := [(Value.ref first), (Value.ref second)], stack := [(Value.int s2), (Value.ref s1), (Value.ref s0)] } h =
+      (step_b7 first second s0 s1 s2 h).run P n code conc := by
+  jvm_sim [conc, step_b7, code_7]
+
+theorem sim_b8 (P : Program) (first second : Ref) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 8, locals := [(Value.ref first), (Value.ref second)], stack := [(Value.double s0)] } h =
+      (step_b8 first second s0 h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 first second => exact sim_b0 P first second h n
+  | b7 first second s0 s1 s2 => exact sim_b7 P first second s0 s1 s2 h n
+  | b8 first second s0 => exact sim_b8 P first second s0 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (first second : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref first), (Value.ref second)] h o ↔ AReaches P step (St.b0 first second) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end distance_ADAD_D
+
+namespace distance_ADADI_D
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.ldc_str "first") := rfl
+theorem code_2 : code[2]? = some (.invokestatic 823 2 .void) := rfl
+theorem code_3 : code[3]? = some (.aload 1) := rfl
+theorem code_4 : code[4]? = some (.ldc_str "second") := rfl
+theorem code_5 : code[5]? = some (.invokestatic 823 2 .void) := rfl
+theorem code_6 : code[6]? = some (.iload 2) := rfl
+theorem code_7 : code[7]? = some (.aload 0) := rfl
+theorem code_8 : code[8]? = some (.arraylength) := rfl
+theorem code_9 : code[9]? = some (.aload 1) := rfl
+theorem code_10 : code[10]? = some (.arraylength) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 822 3 .void) := rfl
+theorem code_12 : code[12]? = some (.aload 1) := rfl
+theorem code_13 : code[13]? = some (.arraylength) := rfl
+theorem code_14 : code[14]? = some (.iconst 1#32) := rfl
+theorem code_15 : code[15]? = some (.iadd) := rfl
+theorem code_16 : code[16]? = some (.newarray_double) := rfl
+theorem code_17 : code[17]? = some (.astore 3) := rfl
+theorem code_18 : code[18]? = some (.aload 1) := rfl
+theorem code_19 : code[19]? = some (.arraylength) := rfl
+theorem code_20 : code[20]? = some (.iconst 1#32) := rfl
+theorem code_21 : code[21]? = some (.iadd) := rfl
+theorem code_22 : code[22]? = some (.newarray_double) := rfl
+theorem code_23 : code[23]? = some (.astore 4) := rfl
+theorem code_24 : code[24]? = some (.aload 3) := rfl
+theorem code_25 : code[25]? = some (.dconst 9218868437227405312#64) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 967 2 .void) := rfl
+theorem code_27 : code[27]? = some (.aload 3) := rfl
+theorem code_28 : code[28]? = some (.iconst 0#32) := rfl
+theorem code_29 : code[29]? = some (.dconst 0#64) := rfl
+theorem code_30 : code[30]? = some (.dastore) := rfl
+theorem code_31 : code[31]? = some (.iconst 1#32) := rfl
+theorem code_32 : code[32]? = some (.istore 5) := rfl
+theorem code_33 : code[33]? = some (.iload 5) := rfl
+theorem code_34 : code[34]? = some (.aload 0) := rfl
+theorem code_35 : code[35]? = some (.arraylength) := rfl
+theorem code_36 : code[36]? = some (.if_icmp .gt 103) := rfl
+theorem code_37 : code[37]? = some (.aload 4) := rfl
+theorem code_38 : code[38]? = some (.dconst 9218868437227405312#64) := rfl
+theorem code_39 : code[39]? = some (.invokestatic 967 2 .void) := rfl
+theorem code_40 : code[40]? = some (.iconst 1#32) := rfl
+theorem code_41 : code[41]? = some (.iload 5) := rfl
+theorem code_42 : code[42]? = some (.iload 2) := rfl
+theorem code_43 : code[43]? = some (.isub) := rfl
+theorem code_44 : code[44]? = some (.invokestatic 949 2 .int) := rfl
+theorem code_45 : code[45]? = some (.istore 6) := rfl
+theorem code_46 : code[46]? = some (.aload 1) := rfl
+theorem code_47 : code[47]? = some (.arraylength) := rfl
+theorem code_48 : code[48]? = some (.iload 5) := rfl
+theorem code_49 : code[49]? = some (.iload 2) := rfl
+theorem code_50 : code[50]? = some (.iadd) := rfl
+theorem code_51 : code[51]? = some (.invokestatic 952 2 .int) := rfl
+theorem code_52 : code[52]? = some (.istore 7) := rfl
+theorem code_53 : code[53]? = some (.iload 6) := rfl
+theorem code_54 : code[54]? = some (.istore 8) := rfl
+theorem code_55 : code[55]? = some (.iload 8) := rfl
+theorem code_56 : code[56]? = some (.iload 7) := rfl
+theorem code_57 : code[57]? = some (.if_icmp .gt 95) := rfl
+theorem code_58 : code[58]? = some (.aload 0) := rfl
+theorem code_59 : code[59]? = some (.iload 5) := rfl
+theorem code_60 : code[60]? = some (.iconst 1#32) := rfl
+theorem code_61 : code[61]? = some (.isub) := rfl
+theorem code_62 : code[62]? = some (.daload) := rfl
+theorem code_63 : code[63]? = some (.aload 1) := rfl
+theorem code_64 : code[64]? = some (.iload 8) := rfl
+theorem code_65 : code[65]? = some (.iconst 1#32) := rfl
+theorem code_66 : code[66]? = some (.isub) := rfl
+theorem code_67 : code[67]? = some (.daload) := rfl
+theorem code_68 : code[68]? = some (.dsub) := rfl
+theorem code_69 : code[69]? = some (.invokestatic 942 1 .double) := rfl
+theorem code_70 : code[70]? = some (.dstore 9) := rfl
+theorem code_71 : code[71]? = some (.aload 3) := rfl
+theorem code_72 : code[72]? = some (.iload 8) := rfl
+theorem code_73 : code[73]? = some (.daload) := rfl
+theorem code_74 : code[74]? = some (.aload 4) := rfl
+theorem code_75 : code[75]? = some (.iload 8) := rfl
+theorem code_76 : code[76]? = some (.iconst 1#32) := rfl
+theorem code_77 : code[77]? = some (.isub) := rfl
+theorem code_78 : code[78]? = some (.daload) := rfl
+theorem code_79 : code[79]? = some (.aload 3) := rfl
+theorem code_80 : code[80]? = some (.iload 8) := rfl
+theorem code_81 : code[81]? = some (.iconst 1#32) := rfl
+theorem code_82 : code[82]? = some (.isub) := rfl
+theorem code_83 : code[83]? = some (.daload) := rfl
+theorem code_84 : code[84]? = some (.invokestatic 951 2 .double) := rfl
+theorem code_85 : code[85]? = some (.invokestatic 951 2 .double) := rfl
+theorem code_86 : code[86]? = some (.dstore 11) := rfl
+theorem code_87 : code[87]? = some (.aload 4) := rfl
+theorem code_88 : code[88]? = some (.iload 8) := rfl
+theorem code_89 : code[89]? = some (.dload 9) := rfl
+theorem code_90 : code[90]? = some (.dload 11) := rfl
+theorem code_91 : code[91]? = some (.dadd) := rfl
+theorem code_92 : code[92]? = some (.dastore) := rfl
+theorem code_93 : code[93]? = some (.iinc 8 1#32) := rfl
+theorem code_94 : code[94]? = some (.goto 55) := rfl
+theorem code_95 : code[95]? = some (.aload 3) := rfl
+theorem code_96 : code[96]? = some (.astore 8) := rfl
+theorem code_97 : code[97]? = some (.aload 4) := rfl
+theorem code_98 : code[98]? = some (.astore 3) := rfl
+theorem code_99 : code[99]? = some (.aload 8) := rfl
+theorem code_100 : code[100]? = some (.astore 4) := rfl
+theorem code_101 : code[101]? = some (.iinc 5 1#32) := rfl
+theorem code_102 : code[102]? = some (.goto 33) := rfl
+theorem code_103 : code[103]? = some (.aload 3) := rfl
+theorem code_104 : code[104]? = some (.aload 1) := rfl
+theorem code_105 : code[105]? = some (.arraylength) := rfl
+theorem code_106 : code[106]? = some (.daload) := rfl
+theorem code_107 : code[107]? = some (.dreturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (first second : Ref) (band : I32)
+  | b3 (first second : Ref) (band : I32)
+  | b6 (first second : Ref) (band : I32)
+  | b12 (first second : Ref) (band : I32)
+  | b27 (first second : Ref) (band : I32) (previous current : Ref)
+  | b33 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value)
+  | b37 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value)
+  | b40 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value)
+  | b45 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (s0 : I32)
+  | b52 (first second : Ref) (band : I32) (previous current : Ref) (i from_ : I32) (l7 l8 l9 l11 : Value) (s0 : I32)
+  | b55 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value)
+  | b58 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value)
+  | b70 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (s0 : F64)
+  | b85 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (cost : F64) (l11 : Value) (s0 s1 : F64)
+  | b86 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (cost : F64) (l11 : Value) (s0 : F64)
+  | b95 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to l8 : I32) (l9 l11 : Value)
+  | b103 (first second : Ref) (band : I32) (previous current : Ref) (l5 : I32) (l6 l7 l8 l9 l11 : Value)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 first second band => { pc := 0, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b3 first second band => { pc := 3, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b6 first second band => { pc := 6, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b12 first second band => { pc := 12, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b27 first second band previous current => { pc := 27, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b33 first second band previous current i l6 l7 l8 l9 l11 => { pc := 33, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] }
+  | .b37 first second band previous current i l6 l7 l8 l9 l11 => { pc := 37, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] }
+  | .b40 first second band previous current i l6 l7 l8 l9 l11 => { pc := 40, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] }
+  | .b45 first second band previous current i l6 l7 l8 l9 l11 s0 => { pc := 45, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [(Value.int s0)] }
+  | .b52 first second band previous current i from_ l7 l8 l9 l11 s0 => { pc := 52, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), l7, l8, l9, Value.top, l11, Value.top], stack := [(Value.int s0)] }
+  | .b55 first second band previous current i from_ to j l9 l11 => { pc := 55, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), l9, Value.top, l11, Value.top], stack := [] }
+  | .b58 first second band previous current i from_ to j l9 l11 => { pc := 58, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), l9, Value.top, l11, Value.top], stack := [] }
+  | .b70 first second band previous current i from_ to j l9 l11 s0 => { pc := 70, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), l9, Value.top, l11, Value.top], stack := [(Value.double s0)] }
+  | .b85 first second band previous current i from_ to j cost l11 s0 s1 => { pc := 85, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), (Value.double cost), Value.top, l11, Value.top], stack := [(Value.double s1), (Value.double s0)] }
+  | .b86 first second band previous current i from_ to j cost l11 s0 => { pc := 86, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), (Value.double cost), Value.top, l11, Value.top], stack := [(Value.double s0)] }
+  | .b95 first second band previous current i from_ to l8 l9 l11 => { pc := 95, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int l8), l9, Value.top, l11, Value.top], stack := [] }
+  | .b103 first second band previous current l5 l6 l7 l8 l9 l11 => { pc := 103, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int l5), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] }
+
+def step_b0 (first second : Ref) (band : I32) (h : Heap) : AStep St :=
+  AStep.call 823 [(Value.ref first), (Value.str "first")] h RetTy.void (fun _ => (St.b3 first second band))
+
+def step_b3 (first second : Ref) (band : I32) (h : Heap) : AStep St :=
+  AStep.call 823 [(Value.ref second), (Value.str "second")] h RetTy.void (fun _ => (St.b6 first second band))
+
+def step_b6 (first second : Ref) (band : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h first
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      Heap.withArrLen h second
+        (AStep.halt (JExn.nullPointer.outcome h))
+        (AStep.halt Outcome.stuck)
+        (fun n2' =>
+          AStep.call 822 [(Value.int band), (Value.int (BitVec.ofNat 32 n1')), (Value.int (BitVec.ofNat 32 n2'))] h RetTy.void (fun _ => (St.b12 first second band))))
+
+def step_b12 (first second : Ref) (band : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h second
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.slt ((BitVec.ofNat 32 n1') + 1#32) 0#32 then
+        AStep.halt (JExn.negativeArraySize.outcome h)
+      else
+        Heap.withArrLen (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))) second
+          (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64)))))
+          (AStep.halt Outcome.stuck)
+          (fun n2' =>
+            bif BitVec.slt ((BitVec.ofNat 32 n2') + 1#32) 0#32 then
+              AStep.halt (JExn.negativeArraySize.outcome (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))
+            else
+              AStep.call 967 [(Value.ref (Ref.addr (Array.size h))), (Value.double 9218868437227405312#64)] (Heap.alloc (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))) (HeapObj.larr true (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n2') + 1#32)) 0#64))) RetTy.void (fun _ => (St.b27 first second band (Ref.addr (Array.size h)) (Ref.addr (Array.size (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64)))))))))
+
+def step_b27 (first second : Ref) (band : I32) (previous current : Ref) (h : Heap) : AStep St :=
+  Heap.withLArr h previous true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun a1' d2' =>
+      bif inBounds 0#32 (Array.size d2') then
+        AStep.jump (St.b33 first second band previous current 1#32 Value.top Value.top Value.top Value.top Value.top) (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) 0#64)))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b33 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) : AStep St :=
+  Heap.withArrLen h first
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.slt (BitVec.ofNat 32 n1') i then
+        AStep.jump (St.b103 first second band previous current i l6 l7 l8 l9 l11) h
+      else
+        AStep.jump (St.b37 first second band previous current i l6 l7 l8 l9 l11) h)
+
+def step_b37 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) : AStep St :=
+  AStep.call 967 [(Value.ref current), (Value.double 9218868437227405312#64)] h RetTy.void (fun _ => (St.b40 first second band previous current i l6 l7 l8 l9 l11))
+
+def step_b40 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) : AStep St :=
+  AStep.call 949 [(Value.int 1#32), (Value.int (i - band))] h RetTy.int (fun r1' => (St.b45 first second band previous current i l6 l7 l8 l9 l11 r1'))
+
+def step_b45 (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (s0 : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h second
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      AStep.call 952 [(Value.int (BitVec.ofNat 32 n1')), (Value.int (i + band))] h RetTy.int (fun r2' => (St.b52 first second band previous current i s0 l7 l8 l9 l11 r2')))
+
+def step_b52 (first second : Ref) (band : I32) (previous current : Ref) (i from_ : I32) (l7 l8 l9 l11 : Value) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b55 first second band previous current i from_ s0 from_ l9 l11) h
+
+def step_b55 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (h : Heap) : AStep St :=
+  bif BitVec.slt to j then
+    AStep.jump (St.b95 first second band previous current i from_ to j l9 l11) h
+  else
+    AStep.jump (St.b58 first second band previous current i from_ to j l9 l11) h
+
+def step_b58 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (h : Heap) : AStep St :=
+  Heap.withLArr h first true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds (i - 1#32) (Array.size d1') then
+        Heap.withLArr h second true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds (j - 1#32) (Array.size d2') then
+              AStep.call 942 [(Value.double (F64.sub (Array.getD d1' (BitVec.toNat (i - 1#32)) 0#64) (Array.getD d2' (BitVec.toNat (j - 1#32)) 0#64)))] h RetTy.double (fun r3' => (St.b70 first second band previous current i from_ to j l9 l11 r3'))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b70 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (s0 : F64) (h : Heap) : AStep St :=
+  Heap.withLArr h previous true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds j (Array.size d1') then
+        Heap.withLArr h current true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds (j - 1#32) (Array.size d2') then
+              Heap.withLArr h previous true
+                (AStep.halt (JExn.nullPointer.outcome h))
+                (AStep.halt Outcome.stuck)
+                (fun _ d3' =>
+                  bif inBounds (j - 1#32) (Array.size d3') then
+                    AStep.call 951 [(Value.double (Array.getD d2' (BitVec.toNat (j - 1#32)) 0#64)), (Value.double (Array.getD d3' (BitVec.toNat (j - 1#32)) 0#64))] h RetTy.double (fun r4' => (St.b85 first second band previous current i from_ to j s0 l11 (Array.getD d1' (BitVec.toNat j) 0#64) r4'))
+                  else
+                    AStep.halt (JExn.arrayIndex.outcome h))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b85 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (cost : F64) (l11 : Value) (s0 s1 : F64) (h : Heap) : AStep St :=
+  AStep.call 951 [(Value.double s0), (Value.double s1)] h RetTy.double (fun r1' => (St.b86 first second band previous current i from_ to j cost l11 r1'))
+
+def step_b86 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (cost : F64) (l11 : Value) (s0 : F64) (h : Heap) : AStep St :=
+  Heap.withLArr h current true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun a1' d2' =>
+      bif inBounds j (Array.size d2') then
+        AStep.jump (St.b55 first second band previous current i from_ to (j + 1#32) (Value.double cost) (Value.double s0)) (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat j) (F64.add cost s0))))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b95 (first second : Ref) (band : I32) (previous current : Ref) (i from_ to l8 : I32) (l9 l11 : Value) (h : Heap) : AStep St :=
+  AStep.jump (St.b33 first second band current previous (i + 1#32) (Value.int from_) (Value.int to) (Value.ref previous) l9 l11) h
+
+def step_b103 (first second : Ref) (band : I32) (previous current : Ref) (l5 : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) : AStep St :=
+  Heap.withArrLen h second
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      Heap.withLArr h previous true
+        (AStep.halt (JExn.nullPointer.outcome h))
+        (AStep.halt Outcome.stuck)
+        (fun _ d2' =>
+          bif inBounds (BitVec.ofNat 32 n1') (Array.size d2') then
+            AStep.halt (Outcome.returned (some (Value.double (Array.getD d2' (BitVec.toNat (BitVec.ofNat 32 n1')) 0#64))) h)
+          else
+            AStep.halt (JExn.arrayIndex.outcome h)))
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 first second band, h => step_b0 first second band h
+  | .b3 first second band, h => step_b3 first second band h
+  | .b6 first second band, h => step_b6 first second band h
+  | .b12 first second band, h => step_b12 first second band h
+  | .b27 first second band previous current, h => step_b27 first second band previous current h
+  | .b33 first second band previous current i l6 l7 l8 l9 l11, h => step_b33 first second band previous current i l6 l7 l8 l9 l11 h
+  | .b37 first second band previous current i l6 l7 l8 l9 l11, h => step_b37 first second band previous current i l6 l7 l8 l9 l11 h
+  | .b40 first second band previous current i l6 l7 l8 l9 l11, h => step_b40 first second band previous current i l6 l7 l8 l9 l11 h
+  | .b45 first second band previous current i l6 l7 l8 l9 l11 s0, h => step_b45 first second band previous current i l6 l7 l8 l9 l11 s0 h
+  | .b52 first second band previous current i from_ l7 l8 l9 l11 s0, h => step_b52 first second band previous current i from_ l7 l8 l9 l11 s0 h
+  | .b55 first second band previous current i from_ to j l9 l11, h => step_b55 first second band previous current i from_ to j l9 l11 h
+  | .b58 first second band previous current i from_ to j l9 l11, h => step_b58 first second band previous current i from_ to j l9 l11 h
+  | .b70 first second band previous current i from_ to j l9 l11 s0, h => step_b70 first second band previous current i from_ to j l9 l11 s0 h
+  | .b85 first second band previous current i from_ to j cost l11 s0 s1, h => step_b85 first second band previous current i from_ to j cost l11 s0 s1 h
+  | .b86 first second band previous current i from_ to j cost l11 s0, h => step_b86 first second band previous current i from_ to j cost l11 s0 h
+  | .b95 first second band previous current i from_ to l8 l9 l11, h => step_b95 first second band previous current i from_ to l8 l9 l11 h
+  | .b103 first second band previous current l5 l6 l7 l8 l9 l11, h => step_b103 first second band previous current l5 l6 l7 l8 l9 l11 h
+
+def len : St → Nat
+  | .b0 _ _ _ => 3
+  | .b3 _ _ _ => 3
+  | .b6 _ _ _ => 6
+  | .b12 _ _ _ => 15
+  | .b27 _ _ _ _ _ => 6
+  | .b33 _ _ _ _ _ _ _ _ _ _ _ => 4
+  | .b37 _ _ _ _ _ _ _ _ _ _ _ => 3
+  | .b40 _ _ _ _ _ _ _ _ _ _ _ => 5
+  | .b45 _ _ _ _ _ _ _ _ _ _ _ _ => 7
+  | .b52 _ _ _ _ _ _ _ _ _ _ _ _ => 3
+  | .b55 _ _ _ _ _ _ _ _ _ _ _ => 3
+  | .b58 _ _ _ _ _ _ _ _ _ _ _ => 12
+  | .b70 _ _ _ _ _ _ _ _ _ _ _ _ => 15
+  | .b85 _ _ _ _ _ _ _ _ _ _ _ _ _ => 1
+  | .b86 _ _ _ _ _ _ _ _ _ _ _ _ => 9
+  | .b95 _ _ _ _ _ _ _ _ _ _ _ => 8
+  | .b103 _ _ _ _ _ _ _ _ _ _ _ => 5
+
+theorem sim_b0 (P : Program) (first second : Ref) (band : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 0, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 first second band h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2]
+
+theorem sim_b3 (P : Program) (first second : Ref) (band : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 3, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b3 first second band h).run P n code conc := by
+  jvm_sim [conc, step_b3, code_3, code_4, code_5]
+
+theorem sim_b6 (P : Program) (first second : Ref) (band : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 6, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b6 first second band h).run P n code conc := by
+  jvm_sim [conc, step_b6, code_6, code_7, code_8, code_9, code_10, code_11]
+
+theorem sim_b12 (P : Program) (first second : Ref) (band : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 15) code { pc := 12, locals := [(Value.ref first), (Value.ref second), (Value.int band), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b12 first second band h).run P n code conc := by
+  jvm_sim [conc, step_b12, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19, code_20, code_21, code_22, code_23, code_24, code_25, code_26]
+
+theorem sim_b27 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 27, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b27 first second band previous current h).run P n code conc := by
+  jvm_sim [conc, step_b27, code_27, code_28, code_29, code_30, code_31, code_32]
+
+theorem sim_b33 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 33, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b33 first second band previous current i l6 l7 l8 l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b33, code_33, code_34, code_35, code_36]
+
+theorem sim_b37 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 37, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b37 first second band previous current i l6 l7 l8 l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b37, code_37, code_38, code_39]
+
+theorem sim_b40 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 40, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b40 first second band previous current i l6 l7 l8 l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b40, code_40, code_41, code_42, code_43, code_44]
+
+theorem sim_b45 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i : I32) (l6 l7 l8 l9 l11 : Value) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 7) code { pc := 45, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [(Value.int s0)] } h =
+      (step_b45 first second band previous current i l6 l7 l8 l9 l11 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b45, code_45, code_46, code_47, code_48, code_49, code_50, code_51]
+
+theorem sim_b52 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ : I32) (l7 l8 l9 l11 : Value) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 52, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), l7, l8, l9, Value.top, l11, Value.top], stack := [(Value.int s0)] } h =
+      (step_b52 first second band previous current i from_ l7 l8 l9 l11 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b52, code_52, code_53, code_54]
+
+theorem sim_b55 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 55, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b55 first second band previous current i from_ to j l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b55, code_55, code_56, code_57]
+
+theorem sim_b58 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 12) code { pc := 58, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b58 first second band previous current i from_ to j l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b58, code_58, code_59, code_60, code_61, code_62, code_63, code_64, code_65, code_66, code_67, code_68, code_69]
+
+theorem sim_b70 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (l9 l11 : Value) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 15) code { pc := 70, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), l9, Value.top, l11, Value.top], stack := [(Value.double s0)] } h =
+      (step_b70 first second band previous current i from_ to j l9 l11 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b70, code_70, code_71, code_72, code_73, code_74, code_75, code_76, code_77, code_78, code_79, code_80, code_81, code_82, code_83, code_84]
+
+theorem sim_b85 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (cost : F64) (l11 : Value) (s0 s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 85, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), (Value.double cost), Value.top, l11, Value.top], stack := [(Value.double s1), (Value.double s0)] } h =
+      (step_b85 first second band previous current i from_ to j cost l11 s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b85, code_85]
+
+theorem sim_b86 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ to j : I32) (cost : F64) (l11 : Value) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 9) code { pc := 86, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int j), (Value.double cost), Value.top, l11, Value.top], stack := [(Value.double s0)] } h =
+      (step_b86 first second band previous current i from_ to j cost l11 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b86, code_86, code_87, code_88, code_89, code_90, code_91, code_92, code_93, code_94]
+
+theorem sim_b95 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (i from_ to l8 : I32) (l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 95, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int i), (Value.int from_), (Value.int to), (Value.int l8), l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b95 first second band previous current i from_ to l8 l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b95, code_95, code_96, code_97, code_98, code_99, code_100, code_101, code_102]
+
+theorem sim_b103 (P : Program) (first second : Ref) (band : I32) (previous current : Ref) (l5 : I32) (l6 l7 l8 l9 l11 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 103, locals := [(Value.ref first), (Value.ref second), (Value.int band), (Value.ref previous), (Value.ref current), (Value.int l5), l6, l7, l8, l9, Value.top, l11, Value.top], stack := [] } h =
+      (step_b103 first second band previous current l5 l6 l7 l8 l9 l11 h).run P n code conc := by
+  jvm_sim [conc, step_b103, code_103, code_104, code_105, code_106, code_107]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 first second band => exact sim_b0 P first second band h n
+  | b3 first second band => exact sim_b3 P first second band h n
+  | b6 first second band => exact sim_b6 P first second band h n
+  | b12 first second band => exact sim_b12 P first second band h n
+  | b27 first second band previous current => exact sim_b27 P first second band previous current h n
+  | b33 first second band previous current i l6 l7 l8 l9 l11 => exact sim_b33 P first second band previous current i l6 l7 l8 l9 l11 h n
+  | b37 first second band previous current i l6 l7 l8 l9 l11 => exact sim_b37 P first second band previous current i l6 l7 l8 l9 l11 h n
+  | b40 first second band previous current i l6 l7 l8 l9 l11 => exact sim_b40 P first second band previous current i l6 l7 l8 l9 l11 h n
+  | b45 first second band previous current i l6 l7 l8 l9 l11 s0 => exact sim_b45 P first second band previous current i l6 l7 l8 l9 l11 s0 h n
+  | b52 first second band previous current i from_ l7 l8 l9 l11 s0 => exact sim_b52 P first second band previous current i from_ l7 l8 l9 l11 s0 h n
+  | b55 first second band previous current i from_ to j l9 l11 => exact sim_b55 P first second band previous current i from_ to j l9 l11 h n
+  | b58 first second band previous current i from_ to j l9 l11 => exact sim_b58 P first second band previous current i from_ to j l9 l11 h n
+  | b70 first second band previous current i from_ to j l9 l11 s0 => exact sim_b70 P first second band previous current i from_ to j l9 l11 s0 h n
+  | b85 first second band previous current i from_ to j cost l11 s0 s1 => exact sim_b85 P first second band previous current i from_ to j cost l11 s0 s1 h n
+  | b86 first second band previous current i from_ to j cost l11 s0 => exact sim_b86 P first second band previous current i from_ to j cost l11 s0 h n
+  | b95 first second band previous current i from_ to l8 l9 l11 => exact sim_b95 P first second band previous current i from_ to l8 l9 l11 h n
+  | b103 first second band previous current l5 l6 l7 l8 l9 l11 => exact sim_b103 P first second band previous current l5 l6 l7 l8 l9 l11 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (first second : Ref) (band : I32) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref first), (Value.ref second), (Value.int band)] h o ↔ AReaches P step (St.b0 first second band) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end distance_ADADI_D
+
 namespace requireBand
 theorem code_0 : code[0]? = some (.iload 1) := rfl
 theorem code_1 : code[1]? = some (.iload 2) := rfl
 theorem code_2 : code[2]? = some (.isub) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 3) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.iload 3) := rfl
@@ -42,7 +577,7 @@ def conc : St → Frame
   | .b15 band firstLength secondLength minimum => { pc := 15, locals := [(Value.int band), (Value.int firstLength), (Value.int secondLength), (Value.int minimum)], stack := [] }
 
 def step_b0 (band firstLength secondLength : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int (firstLength - secondLength))] h RetTy.int (fun r1' => (St.b4 band firstLength secondLength r1'))
+  AStep.call 943 [(Value.int (firstLength - secondLength))] h RetTy.int (fun r1' => (St.b4 band firstLength secondLength r1'))
 
 def step_b4 (band firstLength secondLength s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle s0 band then
@@ -104,7 +639,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (band firstLength secondLength : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int band), (Value.int firstLength), (Value.int secondLength)] h o ↔ AReaches P step (St.b0 band firstLength secondLength) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end requireBand
 
 namespace requireSeries
@@ -127,7 +662,18 @@ theorem code_17 : code[17]? = some (.iload 3) := rfl
 theorem code_18 : code[18]? = some (.if_icmp .ge 35) := rfl
 theorem code_19 : code[19]? = some (.aload 2) := rfl
 theorem code_20 : code[20]? = some (.iload 4) := rfl
-theorem code_21 : code[21]? = some (.unsupported "daload (floating point)") := rfl
+theorem code_21 : code[21]? = some (.daload) := rfl
+theorem code_22 : code[22]? = some (.dstore 5) := rfl
+theorem code_23 : code[23]? = some (.dload 5) := rfl
+theorem code_24 : code[24]? = some (.invokestatic 915 1 .int) := rfl
+theorem code_25 : code[25]? = some (.if_ .ne 33) := rfl
+theorem code_26 : code[26]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
+theorem code_27 : code[27]? = some (.dup) := rfl
+theorem code_28 : code[28]? = some (.aload 1) := rfl
+theorem code_29 : code[29]? = some (.dload 5) := rfl
+theorem code_30 : code[30]? = some (.unsupported "invokedynamic makeConcatWithConstants (string concatenation)") := rfl
+theorem code_33 : code[33]? = some (.iinc 4 1#32) := rfl
+theorem code_34 : code[34]? = some (.goto 16) := rfl
 theorem code_35 : code[35]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -135,18 +681,24 @@ inductive St where
   | b0 (series name : Ref)
   | b3 (series name : Ref)
   | b9 (series name : Ref)
-  | b16 (series name l2 : Ref) (l3 l4 : I32)
-  | b19 (series name l2 : Ref) (l3 l4 : I32)
-  | b35 (series name l2 : Ref) (l3 l4 : I32)
+  | b16 (series name l2 : Ref) (l3 l4 : I32) (l5 : Value)
+  | b19 (series name l2 : Ref) (l3 l4 : I32) (l5 : Value)
+  | b25 (series name l2 : Ref) (l3 l4 : I32) (value : F64) (s0 : I32)
+  | b26 (series name l2 : Ref) (l3 l4 : I32) (value : F64)
+  | b33 (series name l2 : Ref) (l3 l4 : I32) (l5 : F64)
+  | b35 (series name l2 : Ref) (l3 l4 : I32) (l5 : Value)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 series name => { pc := 0, locals := [(Value.ref series), (Value.ref name), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b3 series name => { pc := 3, locals := [(Value.ref series), (Value.ref name), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b9 series name => { pc := 9, locals := [(Value.ref series), (Value.ref name), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
-  | .b16 series name l2 l3 l4 => { pc := 16, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), Value.top, Value.top], stack := [] }
-  | .b19 series name l2 l3 l4 => { pc := 19, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), Value.top, Value.top], stack := [] }
-  | .b35 series name l2 l3 l4 => { pc := 35, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), Value.top, Value.top], stack := [] }
+  | .b16 series name l2 l3 l4 l5 => { pc := 16, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), l5, Value.top], stack := [] }
+  | .b19 series name l2 l3 l4 l5 => { pc := 19, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), l5, Value.top], stack := [] }
+  | .b25 series name l2 l3 l4 value s0 => { pc := 25, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), (Value.double value), Value.top], stack := [(Value.int s0)] }
+  | .b26 series name l2 l3 l4 value => { pc := 26, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), (Value.double value), Value.top], stack := [] }
+  | .b33 series name l2 l3 l4 l5 => { pc := 33, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), (Value.double l5), Value.top], stack := [] }
+  | .b35 series name l2 l3 l4 l5 => { pc := 35, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), l5, Value.top], stack := [] }
 
 def step_b0 (series name : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h series
@@ -166,18 +718,37 @@ def step_b9 (series name : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.jump (St.b16 series name series (BitVec.ofNat 32 n1') 0#32) h)
+      AStep.jump (St.b16 series name series (BitVec.ofNat 32 n1') 0#32 Value.top) h)
 
-def step_b16 (series name l2 : Ref) (l3 l4 : I32) (h : Heap) : AStep St :=
+def step_b16 (series name l2 : Ref) (l3 l4 : I32) (l5 : Value) (h : Heap) : AStep St :=
   bif BitVec.sle l3 l4 then
-    AStep.jump (St.b35 series name l2 l3 l4) h
+    AStep.jump (St.b35 series name l2 l3 l4 l5) h
   else
-    AStep.jump (St.b19 series name l2 l3 l4) h
+    AStep.jump (St.b19 series name l2 l3 l4 l5) h
 
-def step_b19 (series name l2 : Ref) (l3 l4 : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "daload (floating point)")
+def step_b19 (series name l2 : Ref) (l3 l4 : I32) (l5 : Value) (h : Heap) : AStep St :=
+  Heap.withLArr h l2 true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds l4 (Array.size d1') then
+        AStep.call 915 [(Value.double (Array.getD d1' (BitVec.toNat l4) 0#64))] h RetTy.int (fun r2' => (St.b25 series name l2 l3 l4 (Array.getD d1' (BitVec.toNat l4) 0#64) r2'))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
 
-def step_b35 (series name l2 : Ref) (l3 l4 : I32) (h : Heap) : AStep St :=
+def step_b25 (series name l2 : Ref) (l3 l4 : I32) (value : F64) (s0 : I32) (h : Heap) : AStep St :=
+  bif !decide (s0 = 0#32) then
+    AStep.jump (St.b33 series name l2 l3 l4 value) h
+  else
+    AStep.jump (St.b26 series name l2 l3 l4 value) h
+
+def step_b26 (series name l2 : Ref) (l3 l4 : I32) (value : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "invokedynamic makeConcatWithConstants (string concatenation)")
+
+def step_b33 (series name l2 : Ref) (l3 l4 : I32) (l5 : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b16 series name l2 l3 (l4 + 1#32) (Value.double l5)) h
+
+def step_b35 (series name l2 : Ref) (l3 l4 : I32) (l5 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
 
 /-- The lifted method: what each block does. -/
@@ -185,17 +756,23 @@ def step : St → Heap → AStep St
   | .b0 series name, h => step_b0 series name h
   | .b3 series name, h => step_b3 series name h
   | .b9 series name, h => step_b9 series name h
-  | .b16 series name l2 l3 l4, h => step_b16 series name l2 l3 l4 h
-  | .b19 series name l2 l3 l4, h => step_b19 series name l2 l3 l4 h
-  | .b35 series name l2 l3 l4, h => step_b35 series name l2 l3 l4 h
+  | .b16 series name l2 l3 l4 l5, h => step_b16 series name l2 l3 l4 l5 h
+  | .b19 series name l2 l3 l4 l5, h => step_b19 series name l2 l3 l4 l5 h
+  | .b25 series name l2 l3 l4 value s0, h => step_b25 series name l2 l3 l4 value s0 h
+  | .b26 series name l2 l3 l4 value, h => step_b26 series name l2 l3 l4 value h
+  | .b33 series name l2 l3 l4 l5, h => step_b33 series name l2 l3 l4 l5 h
+  | .b35 series name l2 l3 l4 l5, h => step_b35 series name l2 l3 l4 l5 h
 
 def len : St → Nat
   | .b0 _ _ => 3
   | .b3 _ _ => 4
   | .b9 _ _ => 7
-  | .b16 _ _ _ _ _ => 3
-  | .b19 _ _ _ _ _ => 3
-  | .b35 _ _ _ _ _ => 1
+  | .b16 _ _ _ _ _ _ => 3
+  | .b19 _ _ _ _ _ _ => 6
+  | .b25 _ _ _ _ _ _ _ => 1
+  | .b26 _ _ _ _ _ _ => 5
+  | .b33 _ _ _ _ _ _ => 2
+  | .b35 _ _ _ _ _ _ => 1
 
 theorem sim_b0 (P : Program) (series name : Ref) (h : Heap) (n : Nat) :
     execFrom P (n + 3) code { pc := 0, locals := [(Value.ref series), (Value.ref name), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -212,19 +789,34 @@ theorem sim_b9 (P : Program) (series name : Ref) (h : Heap) (n : Nat) :
       (step_b9 series name h).run P n code conc := by
   jvm_sim [conc, step_b9, code_9, code_10, code_11, code_12, code_13, code_14, code_15]
 
-theorem sim_b16 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 3) code { pc := 16, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), Value.top, Value.top], stack := [] } h =
-      (step_b16 series name l2 l3 l4 h).run P n code conc := by
+theorem sim_b16 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (l5 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 16, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), l5, Value.top], stack := [] } h =
+      (step_b16 series name l2 l3 l4 l5 h).run P n code conc := by
   jvm_sim [conc, step_b16, code_16, code_17, code_18]
 
-theorem sim_b19 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 3) code { pc := 19, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), Value.top, Value.top], stack := [] } h =
-      (step_b19 series name l2 l3 l4 h).run P n code conc := by
-  jvm_sim [conc, step_b19, code_19, code_20, code_21]
+theorem sim_b19 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (l5 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 19, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), l5, Value.top], stack := [] } h =
+      (step_b19 series name l2 l3 l4 l5 h).run P n code conc := by
+  jvm_sim [conc, step_b19, code_19, code_20, code_21, code_22, code_23, code_24]
 
-theorem sim_b35 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 35, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), Value.top, Value.top], stack := [] } h =
-      (step_b35 series name l2 l3 l4 h).run P n code conc := by
+theorem sim_b25 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (value : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 25, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), (Value.double value), Value.top], stack := [(Value.int s0)] } h =
+      (step_b25 series name l2 l3 l4 value s0 h).run P n code conc := by
+  jvm_sim [conc, step_b25, code_25]
+
+theorem sim_b26 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 26, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), (Value.double value), Value.top], stack := [] } h =
+      (step_b26 series name l2 l3 l4 value h).run P n code conc := by
+  jvm_sim [conc, step_b26, code_26, code_27, code_28, code_29, code_30]
+
+theorem sim_b33 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (l5 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 33, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), (Value.double l5), Value.top], stack := [] } h =
+      (step_b33 series name l2 l3 l4 l5 h).run P n code conc := by
+  jvm_sim [conc, step_b33, code_33, code_34]
+
+theorem sim_b35 (P : Program) (series name l2 : Ref) (l3 l4 : I32) (l5 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 35, locals := [(Value.ref series), (Value.ref name), (Value.ref l2), (Value.int l3), (Value.int l4), l5, Value.top], stack := [] } h =
+      (step_b35 series name l2 l3 l4 l5 h).run P n code conc := by
   jvm_sim [conc, step_b35, code_35]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
@@ -233,9 +825,12 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b0 series name => exact sim_b0 P series name h n
   | b3 series name => exact sim_b3 P series name h n
   | b9 series name => exact sim_b9 P series name h n
-  | b16 series name l2 l3 l4 => exact sim_b16 P series name l2 l3 l4 h n
-  | b19 series name l2 l3 l4 => exact sim_b19 P series name l2 l3 l4 h n
-  | b35 series name l2 l3 l4 => exact sim_b35 P series name l2 l3 l4 h n
+  | b16 series name l2 l3 l4 l5 => exact sim_b16 P series name l2 l3 l4 l5 h n
+  | b19 series name l2 l3 l4 l5 => exact sim_b19 P series name l2 l3 l4 l5 h n
+  | b25 series name l2 l3 l4 value s0 => exact sim_b25 P series name l2 l3 l4 value s0 h n
+  | b26 series name l2 l3 l4 value => exact sim_b26 P series name l2 l3 l4 value h n
+  | b33 series name l2 l3 l4 l5 => exact sim_b33 P series name l2 l3 l4 l5 h n
+  | b35 series name l2 l3 l4 l5 => exact sim_b35 P series name l2 l3 l4 l5 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -244,7 +839,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (series name : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref series), (Value.ref name)] h o ↔ AReaches P step (St.b0 series name) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end requireSeries
 
 end Gen.com_thealgorithms_streaming_DynamicTimeWarping

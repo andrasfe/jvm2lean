@@ -29,7 +29,7 @@ theorem code_13 : code[13]? = some (.newarray .int) := rfl
 theorem code_14 : code[14]? = some (.astore 3) := rfl
 theorem code_15 : code[15]? = some (.aload 3) := rfl
 theorem code_16 : code[16]? = some (.iconst 2147483647#32) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_18 : code[18]? = some (.unsupported "new java/util/ArrayDeque") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -75,7 +75,7 @@ def step_b12 (n_ : I32) (adj : Ref) (src : I32) (h : Heap) : AStep St :=
   bif BitVec.slt n_ 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    AStep.call 793 [(Value.ref (Ref.addr (Array.size h))), (Value.int 2147483647#32)] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat n_) 0#32))) RetTy.void (fun _ => (St.b18 n_ adj src (Ref.addr (Array.size h))))
+    AStep.call 968 [(Value.ref (Ref.addr (Array.size h))), (Value.int 2147483647#32)] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat n_) 0#32))) RetTy.void (fun _ => (St.b18 n_ adj src (Ref.addr (Array.size h))))
 
 def step_b18 (n_ : I32) (adj : Ref) (src : I32) (dist : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "new java/util/ArrayDeque")
@@ -144,7 +144,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (adj : Ref) (src : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.ref adj), (Value.int src)] h o ↔ AReaches P step (St.b0 n_ adj src) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end shortestPaths
 
 end Gen.com_thealgorithms_graph_ZeroOneBfs

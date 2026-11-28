@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 18,
   .iload 4,
   .iload 1,
-  .invokestatic 369 2 .int,
+  .invokestatic 422 2 .int,
   .istore 3,
   .iload 4,
   .iload 3,
@@ -21,14 +21,14 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 4,
   .iload 3,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iinc 4 1#32,
   .goto 2,
   .aload 2,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FFT.fftBitReversal:(IILjava/util/ArrayList;)Ljava/util/ArrayList;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 366
+abbrev id : Nat := 419
 end fftBitReversal
 
 namespace findLog2
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FFT.findLog2:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 367
+abbrev id : Nat := 420
 end findLog2
 
 namespace inverseFFT
@@ -70,7 +70,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .aload 4,
   .iload 0,
-  .unsupported "i2d (floating point)",
+  .i2d,
   .unsupported "invokevirtual com/thealgorithms/maths/FFT$Complex.divide:(D)Lcom/thealgorithms/maths/FFT$Complex;",
   .unsupported "invokevirtual java/util/ArrayList.set:(ILjava/lang/Object;)Ljava/lang/Object;",
   .pop,
@@ -80,7 +80,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FFT.inverseFFT:(IZLjava/util/ArrayList;)Ljava/util/ArrayList;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 368
+abbrev id : Nat := 421
 end inverseFFT
 
 namespace reverseBits
@@ -115,7 +115,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FFT.reverseBits:(II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 369
+abbrev id : Nat := 422
 end reverseBits
 
 end Gen.com_thealgorithms_maths_FFT

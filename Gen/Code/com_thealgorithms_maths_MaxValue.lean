@@ -15,7 +15,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/MaxValue.max:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 427
+abbrev id : Nat := 486
 end max
 
 end Gen.com_thealgorithms_maths_MaxValue

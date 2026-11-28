@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SieveOfEratosthenes.findPrimes:(I)Ljava/util/List;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 477
+abbrev id : Nat := 542
 end findPrimes
 
 end Gen.com_thealgorithms_maths_SieveOfEratosthenes

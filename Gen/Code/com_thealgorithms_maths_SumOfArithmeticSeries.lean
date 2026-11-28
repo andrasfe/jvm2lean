@@ -14,24 +14,24 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 4,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dload_0 (floating point)",
-  .unsupported "dmul (floating point)",
+  .i2d,
+  .dconst 4611686018427387904#64,
+  .ddiv,
+  .dconst 4611686018427387904#64,
+  .dload 0,
+  .dmul,
   .iload 4,
   .iconst 1#32,
   .isub,
-  .unsupported "i2d (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "dreturn (floating point)"]
+  .i2d,
+  .dload 2,
+  .dmul,
+  .dadd,
+  .dmul,
+  .dreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfArithmeticSeries.sumOfSeries:(DDI)D", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 483
+abbrev id : Nat := 554
 end sumOfSeries
 
 end Gen.com_thealgorithms_maths_SumOfArithmeticSeries

@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .astore 5,
   .aload 4,
   .aload 5,
-  .invokestatic 214 2 .int,
+  .invokestatic 229 2 .int,
   .if_ .ne 48,
   .iconst 0#32,
   .ireturn .bool,
@@ -60,7 +60,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 5,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
-  .invokestatic 214 2 .int,
+  .invokestatic 229 2 .int,
   .if_ .ne 58,
   .iconst 0#32,
   .ireturn .bool,
@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .aload 5,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
-  .invokestatic 214 2 .int,
+  .invokestatic 229 2 .int,
   .if_ .ne 79,
   .iconst 0#32,
   .ireturn .bool,
@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/SameTreesCheck.check:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 213
+abbrev id : Nat := 228
 end check
 
 namespace equalNodes
@@ -132,7 +132,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/SameTreesCheck.equalNodes:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 214
+abbrev id : Nat := 229
 end equalNodes
 
 end Gen.com_thealgorithms_datastructures_trees_SameTreesCheck

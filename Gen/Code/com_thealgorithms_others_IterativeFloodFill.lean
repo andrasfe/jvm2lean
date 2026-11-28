@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .iload 4,
-  .invokestatic 559 4 .int,
+  .invokestatic 652 4 .int,
   .if_ .eq 18,
   .return_,
   .unsupported "new java/util/LinkedList",
@@ -119,7 +119,7 @@ def code : Array JVM.Instr := #[
   .aload 8,
   .unsupported "getfield com/thealgorithms/others/IterativeFloodFill$Point.y",
   .iload 4,
-  .invokestatic 559 4 .int,
+  .invokestatic 652 4 .int,
   .if_ .eq 116,
   .goto 100,
   .aload 0,
@@ -153,7 +153,7 @@ def code : Array JVM.Instr := #[
   .iload 10,
   .iload 11,
   .iload 4,
-  .invokestatic 559 4 .int,
+  .invokestatic 652 4 .int,
   .if_ .ne 157,
   .aload 5,
   .unsupported "new com/thealgorithms/others/IterativeFloodFill$Point",
@@ -169,7 +169,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/IterativeFloodFill.floodFill:([[IIIII)V", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 558
+abbrev id : Nat := 651
 end floodFill
 
 namespace shouldSkipPixel
@@ -202,7 +202,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/IterativeFloodFill.shouldSkipPixel:([[IIII)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 559
+abbrev id : Nat := 652
 end shouldSkipPixel
 
 end Gen.com_thealgorithms_others_IterativeFloodFill

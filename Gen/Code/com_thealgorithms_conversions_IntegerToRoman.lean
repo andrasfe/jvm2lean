@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iconst 0#32,
   .iload 3,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .unsupported "invokevirtual java/lang/String.repeat:(I)Ljava/lang/String;",
   .unsupported "invokevirtual java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;",
   .pop,
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/IntegerToRoman.integerToRoman:(I)Ljava/lang/String;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 154
+abbrev id : Nat := 156
 end integerToRoman
 
 end Gen.com_thealgorithms_conversions_IntegerToRoman

@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .aload 4,
   .iload 5,
-  .invokestatic 520 6 .void,
+  .invokestatic 611 6 .void,
   .goto 95,
   .aload 0,
   .iload 6,
@@ -46,7 +46,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .aload 4,
   .iload 5,
-  .invokestatic 520 6 .void,
+  .invokestatic 611 6 .void,
   .goto 95,
   .iload 5,
   .if_ .eq 68,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .aload 4,
   .iload 5,
-  .invokestatic 520 6 .void,
+  .invokestatic 611 6 .void,
   .goto 95,
   .iload 6,
   .aload 0,
@@ -100,11 +100,11 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .aload 4,
   .iload 5,
-  .invokestatic 520 6 .void,
+  .invokestatic 611 6 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.alteredBinSearch:([IIII[IZ)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 520
+abbrev id : Nat := 611
 end alteredBinSearch
 
 namespace alteredBinSearchIter
@@ -188,7 +188,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.alteredBinSearchIter:([IIII[IZ)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 521
+abbrev id : Nat := 612
 end alteredBinSearchIter
 
 namespace getCountLessThan
@@ -201,11 +201,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iconst 1#32,
   .isub,
-  .invokestatic 523 4 .int,
+  .invokestatic 614 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.getCountLessThan:([II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 522
+abbrev id : Nat := 613
 end getCountLessThan
 
 namespace getLessThan
@@ -247,7 +247,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.getLessThan:([IIII)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 523
+abbrev id : Nat := 614
 end getLessThan
 
 namespace sortedRange
@@ -273,7 +273,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .aload 2,
   .iconst 1#32,
-  .invokestatic 521 6 .void,
+  .invokestatic 612 6 .void,
   .aload 0,
   .iload 1,
   .iconst 0#32,
@@ -283,12 +283,12 @@ def code : Array JVM.Instr := #[
   .isub,
   .aload 2,
   .iconst 0#32,
-  .invokestatic 521 6 .void,
+  .invokestatic 612 6 .void,
   .aload 2,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/misc/RangeInSortedArray.sortedRange:([II)[I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 524
+abbrev id : Nat := 615
 end sortedRange
 
 end Gen.com_thealgorithms_misc_RangeInSortedArray

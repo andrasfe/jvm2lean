@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfDigits.lambda$sumOfDigitsFast$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 484
+abbrev id : Nat := 555
 end lambda_S_sumOfDigitsFast_S_0
 
 namespace sumOfDigits
@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iconst 10#32,
   .istore 1,
   .iload 0,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .istore 0,
   .iconst 0#32,
   .istore 2,
@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfDigits.sumOfDigits:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 485
+abbrev id : Nat := 556
 end sumOfDigits
 
 namespace sumOfDigitsRecursion
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .iconst 10#32,
   .istore 1,
   .iload 0,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .istore 0,
   .iload 0,
   .iconst 10#32,
@@ -64,12 +64,12 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .idiv,
-  .invokestatic 486 1 .int,
+  .invokestatic 557 1 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SumOfDigits.sumOfDigitsRecursion:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 486
+abbrev id : Nat := 557
 end sumOfDigitsRecursion
 
 end Gen.com_thealgorithms_maths_SumOfDigits

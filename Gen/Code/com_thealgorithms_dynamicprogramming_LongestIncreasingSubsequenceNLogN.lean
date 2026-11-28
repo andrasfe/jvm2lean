@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .iload 6,
   .iload 2,
-  .invokestatic 257 3 .int,
+  .invokestatic 272 3 .int,
   .istore 7,
   .aload 1,
   .iload 7,
@@ -52,7 +52,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequenceNLogN.lengthOfLIS:([I)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 256
+abbrev id : Nat := 271
 end lengthOfLIS
 
 namespace lowerBound
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestIncreasingSubsequenceNLogN.lowerBound:([III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 257
+abbrev id : Nat := 272
 end lowerBound
 
 end Gen.com_thealgorithms_dynamicprogramming_LongestIncreasingSubsequenceNLogN

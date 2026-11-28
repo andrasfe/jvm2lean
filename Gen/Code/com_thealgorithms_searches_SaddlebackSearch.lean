@@ -23,11 +23,11 @@ def code : Array JVM.Instr := #[
   .isub,
   .iconst 0#32,
   .iload 1,
-  .invokestatic 605 4 .ref,
+  .invokestatic 729 4 .ref,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/searches/SaddlebackSearch.find:([[II)[I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 604
+abbrev id : Nat := 728
 end find_AAII_AI
 
 namespace find_AAIIII_AI
@@ -104,7 +104,7 @@ def code : Array JVM.Instr := #[
   .isub,
   .iload 2,
   .iload 3,
-  .invokestatic 605 4 .ref,
+  .invokestatic 729 4 .ref,
   .areturn,
   .aload 0,
   .iload 1,
@@ -112,11 +112,11 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 3,
-  .invokestatic 605 4 .ref,
+  .invokestatic 729 4 .ref,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/searches/SaddlebackSearch.find:([[IIII)[I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 605
+abbrev id : Nat := 729
 end find_AAIIII_AI
 
 end Gen.com_thealgorithms_searches_SaddlebackSearch

@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/HungarianAlgorithm.validate:([[I)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 306
+abbrev id : Nat := 327
 end validate
 
 end Gen.com_thealgorithms_graph_HungarianAlgorithm

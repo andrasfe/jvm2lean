@@ -127,21 +127,21 @@ def step_b12 (n_ : I32) (h : Heap) : AStep St :=
   bif BitVec.slt (n_ + 1#32) 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    Heap.withLArr (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) (Ref.addr (Array.size h))
-      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64)))))
+    Heap.withLArr (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) (Ref.addr (Array.size h)) false
+      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64)))))
       (AStep.halt Outcome.stuck)
       (fun a1' d2' =>
         bif inBounds 0#32 (Array.size d2') then
-          Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64))) (Ref.addr (Array.size h))
-            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64)))))
+          Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64))) (Ref.addr (Array.size h)) false
+            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64)))))
             (AStep.halt Outcome.stuck)
             (fun a3' d4' =>
               bif inBounds 1#32 (Array.size d4') then
-                AStep.jump (St.b27 n_ (Ref.addr (Array.size h)) 2#32 Value.top) (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64))) a3' (HeapObj.larr (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64)))
+                AStep.jump (St.b27 n_ (Ref.addr (Array.size h)) 2#32 Value.top) (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64))) a3' (HeapObj.larr false (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64)))
               else
-                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64)))))
+                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) 1#64)))))
         else
-          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64)))))
+          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat (n_ + 1#32)) 0#64)))))
 
 def step_b27 (n_ : I32) (catalanArray : Ref) (i : I32) (l3 : Value) (h : Heap) : AStep St :=
   bif BitVec.slt n_ i then
@@ -150,12 +150,12 @@ def step_b27 (n_ : I32) (catalanArray : Ref) (i : I32) (l3 : Value) (h : Heap) :
     AStep.jump (St.b30 n_ catalanArray i l3) h
 
 def step_b30 (n_ : I32) (catalanArray : Ref) (i : I32) (l3 : Value) (h : Heap) : AStep St :=
-  Heap.withLArr h catalanArray
+  Heap.withLArr h catalanArray false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun a1' d2' =>
       bif inBounds i (Array.size d2') then
-        AStep.jump (St.b36 n_ catalanArray i 0#32) (Heap.put h a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat i) 0#64)))
+        AStep.jump (St.b36 n_ catalanArray i 0#32) (Heap.put h a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat i) 0#64)))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -166,27 +166,27 @@ def step_b36 (n_ : I32) (catalanArray : Ref) (i j : I32) (h : Heap) : AStep St :
     AStep.jump (St.b39 n_ catalanArray i j) h
 
 def step_b39 (n_ : I32) (catalanArray : Ref) (i j : I32) (h : Heap) : AStep St :=
-  Heap.withLArr h catalanArray
+  Heap.withLArr h catalanArray false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun _ d1' =>
       bif inBounds i (Array.size d1') then
-        Heap.withLArr h catalanArray
+        Heap.withLArr h catalanArray false
           (AStep.halt (JExn.nullPointer.outcome h))
           (AStep.halt Outcome.stuck)
           (fun _ d2' =>
             bif inBounds j (Array.size d2') then
-              Heap.withLArr h catalanArray
+              Heap.withLArr h catalanArray false
                 (AStep.halt (JExn.nullPointer.outcome h))
                 (AStep.halt Outcome.stuck)
                 (fun _ d3' =>
                   bif inBounds ((i - j) - 1#32) (Array.size d3') then
-                    Heap.withLArr h catalanArray
+                    Heap.withLArr h catalanArray false
                       (AStep.halt (JExn.nullPointer.outcome h))
                       (AStep.halt Outcome.stuck)
                       (fun a4' d5' =>
                         bif inBounds i (Array.size d5') then
-                          AStep.jump (St.b36 n_ catalanArray i (j + 1#32)) (Heap.put h a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat i) ((Array.getD d1' (BitVec.toNat i) 0#64) + ((Array.getD d2' (BitVec.toNat j) 0#64) * (Array.getD d3' (BitVec.toNat ((i - j) - 1#32)) 0#64))))))
+                          AStep.jump (St.b36 n_ catalanArray i (j + 1#32)) (Heap.put h a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat i) ((Array.getD d1' (BitVec.toNat i) 0#64) + ((Array.getD d2' (BitVec.toNat j) 0#64) * (Array.getD d3' (BitVec.toNat ((i - j) - 1#32)) 0#64))))))
                         else
                           AStep.halt (JExn.arrayIndex.outcome h))
                   else
@@ -200,7 +200,7 @@ def step_b58 (n_ : I32) (catalanArray : Ref) (i l3 : I32) (h : Heap) : AStep St 
   AStep.jump (St.b27 n_ catalanArray (i + 1#32) (Value.int l3)) h
 
 def step_b60 (n_ : I32) (catalanArray : Ref) (l2 : I32) (l3 : Value) (h : Heap) : AStep St :=
-  Heap.withLArr h catalanArray
+  Heap.withLArr h catalanArray false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun _ d1' =>
@@ -313,7 +313,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findNthCatalan
 
 end Gen.com_thealgorithms_dynamicprogramming_CatalanNumber

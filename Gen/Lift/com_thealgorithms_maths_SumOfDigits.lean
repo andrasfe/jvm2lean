@@ -52,14 +52,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (c : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int c)] h o ↔ AReaches P step (St.b0 c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_sumOfDigitsFast_S_0
 
 namespace sumOfDigits
 theorem code_0 : code[0]? = some (.iconst 10#32) := rfl
 theorem code_1 : code[1]? = some (.istore 1) := rfl
 theorem code_2 : code[2]? = some (.iload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 0) := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
 theorem code_6 : code[6]? = some (.istore 2) := rfl
@@ -96,7 +96,7 @@ def conc : St → Frame
   | .b20 number base sum => { pc := 20, locals := [(Value.int number), (Value.int base), (Value.int sum)], stack := [] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number 10#32 r1'))
+  AStep.call 943 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number 10#32 r1'))
 
 def step_b4 (number base s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b7 s0 base 0#32) h
@@ -175,14 +175,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sumOfDigits
 
 namespace sumOfDigitsRecursion
 theorem code_0 : code[0]? = some (.iconst 10#32) := rfl
 theorem code_1 : code[1]? = some (.istore 1) := rfl
 theorem code_2 : code[2]? = some (.iload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 0) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.iconst 10#32) := rfl
@@ -195,7 +195,7 @@ theorem code_12 : code[12]? = some (.irem) := rfl
 theorem code_13 : code[13]? = some (.iload 0) := rfl
 theorem code_14 : code[14]? = some (.iconst 10#32) := rfl
 theorem code_15 : code[15]? = some (.idiv) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 486 1 .int) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 557 1 .int) := rfl
 theorem code_17 : code[17]? = some (.iadd) := rfl
 theorem code_18 : code[18]? = some (.ireturn .int) := rfl
 
@@ -218,7 +218,7 @@ def conc : St → Frame
   | .b18 number base s0 => { pc := 18, locals := [(Value.int number), (Value.int base)], stack := [(Value.int s0)] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number 10#32 r1'))
+  AStep.call 943 [(Value.int number)] h RetTy.int (fun r1' => (St.b4 number 10#32 r1'))
 
 def step_b4 (number base s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle 10#32 s0 then
@@ -236,7 +236,7 @@ def step_b10 (number base : I32) (h : Heap) : AStep St :=
     bif decide (10#32 = 0#32) then
       AStep.halt (JExn.arithmetic.outcome h)
     else
-      AStep.call 486 [(Value.int (BitVec.sdiv number 10#32))] h RetTy.int (fun r1' => (St.b17 number base (BitVec.srem number 10#32) r1'))
+      AStep.call 557 [(Value.int (BitVec.sdiv number 10#32))] h RetTy.int (fun r1' => (St.b17 number base (BitVec.srem number 10#32) r1'))
 
 def step_b17 (number base s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b18 number base (s0 + s1)) h
@@ -308,7 +308,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sumOfDigitsRecursion
 
 end Gen.com_thealgorithms_maths_SumOfDigits

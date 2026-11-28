@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iload 5,
   .iload 4,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .iinc 3 1#32,
   .goto 19,
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/MaximumSumOfNonAdjacentElements.getMaxSumApproach1:([I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 263
+abbrev id : Nat := 278
 end getMaxSumApproach1
 
 namespace getMaxSumApproach2
@@ -105,7 +105,7 @@ def code : Array JVM.Instr := #[
   .istore 6,
   .iload 6,
   .iload 5,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 7,
   .iload 2,
   .istore 3,
@@ -117,7 +117,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/MaximumSumOfNonAdjacentElements.getMaxSumApproach2:([I)I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 264
+abbrev id : Nat := 279
 end getMaxSumApproach2
 
 end Gen.com_thealgorithms_dynamicprogramming_MaximumSumOfNonAdjacentElements

@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/RemoveDuplicateFromString.removeDuplicate:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 735
+abbrev id : Nat := 880
 end removeDuplicate
 
 end Gen.com_thealgorithms_strings_RemoveDuplicateFromString

@@ -11,12 +11,12 @@ def code : Array JVM.Instr := #[
   .astore 1,
   .aload 1,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .aload 1,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/WelshPowell.initializeColors:(I)[I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 171
+abbrev id : Nat := 186
 end initializeColors
 
 namespace isBlank
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/WelshPowell.isBlank:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 172
+abbrev id : Nat := 187
 end isBlank
 
 namespace lambda_S_firstUnusedColor_S_0
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/WelshPowell.lambda$firstUnusedColor$0:([ZI)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 173
+abbrev id : Nat := 188
 end lambda_S_firstUnusedColor_S_0
 
 end Gen.com_thealgorithms_datastructures_graphs_WelshPowell

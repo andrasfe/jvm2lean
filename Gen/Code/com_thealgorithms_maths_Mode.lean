@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Mode.mode:([I)[I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 430
+abbrev id : Nat := 489
 end mode
 
 end Gen.com_thealgorithms_maths_Mode

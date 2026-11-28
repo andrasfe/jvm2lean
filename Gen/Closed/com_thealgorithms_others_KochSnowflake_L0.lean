@@ -16,7 +16,7 @@ def Deps (P : Program) : Prop :=
   P id = some method ∧ True
 
 @[jvm_fn] def fn_b7 (imageWidth steps : I32) (h : Heap) : Outcome :=
-  (Outcome.unsupported "i2d (floating point)")
+  (Outcome.unsupported "new com/thealgorithms/others/KochSnowflake$Vector2")
 
 theorem fn_b7_ok (P : Program) (hd : Deps P) (imageWidth steps : I32) (h : Heap) :
     AReaches P step (St.b7 imageWidth steps) h (fn_b7 imageWidth steps h) := by

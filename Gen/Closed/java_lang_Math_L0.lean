@@ -406,4 +406,79 @@ theorem fn_ok (P : Program) (hd : Deps P) (a b : I64) (h : Heap) :
   (correct P hd.1 a b h _).mpr (fn_b0_ok P hd a b h)
 end min_JJ_J
 
+namespace random
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b0 (h : Heap) : Outcome :=
+  (Outcome.unsupported "getstatic java/lang/Math$RandomNumberGeneratorHolder.randomNumberGenerator")
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (h : Heap) :
+    AReaches P step St.b0 h (fn_b0 h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 h) (fn_b0 h)
+  unfold step_b0 fn_b0
+  exact .halt
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (h : Heap) : Outcome :=
+  fn_b0 h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (h : Heap) :
+    Calls P id [] h (fn h) :=
+  (correct P hd.1 h _).mpr (fn_b0_ok P hd h)
+end random
+
+namespace toDegrees
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b0 (angrad : F64) (h : Heap) : Outcome :=
+  (Outcome.returned (some (Value.double (F64.mul angrad 4633260481411531256#64))) h)
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (angrad : F64) (h : Heap) :
+    AReaches P step (St.b0 angrad) h (fn_b0 angrad h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 angrad h) (fn_b0 angrad h)
+  unfold step_b0 fn_b0
+  exact .halt
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (angrad : F64) (h : Heap) : Outcome :=
+  fn_b0 angrad h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (angrad : F64) (h : Heap) :
+    Calls P id [(Value.double angrad)] h (fn angrad h) :=
+  (correct P hd.1 angrad h _).mpr (fn_b0_ok P hd angrad h)
+end toDegrees
+
+namespace toRadians
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b0 (angdeg : F64) (h : Heap) : Outcome :=
+  (Outcome.returned (some (Value.double (F64.mul angdeg 4580687790476533049#64))) h)
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (angdeg : F64) (h : Heap) :
+    AReaches P step (St.b0 angdeg) h (fn_b0 angdeg h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 angdeg h) (fn_b0 angdeg h)
+  unfold step_b0 fn_b0
+  exact .halt
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (angdeg : F64) (h : Heap) : Outcome :=
+  fn_b0 angdeg h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (angdeg : F64) (h : Heap) :
+    Calls P id [(Value.double angdeg)] h (fn angdeg h) :=
+  (correct P hd.1 angdeg h _).mpr (fn_b0_ok P hd angdeg h)
+end toRadians
+
 end Gen.java_lang_Math

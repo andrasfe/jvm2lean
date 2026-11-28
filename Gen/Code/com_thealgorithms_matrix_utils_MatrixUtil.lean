@@ -7,10 +7,10 @@ namespace canMultiply
 /-- Bytecode of `com/thealgorithms/matrix/utils/MatrixUtil.canMultiply:([[Ljava/math/BigDecimal;[[Ljava/math/BigDecimal;)Z`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 517 1 .int,
+  .invokestatic 607 1 .int,
   .if_ .eq 15,
   .aload 1,
-  .invokestatic 517 1 .int,
+  .invokestatic 607 1 .int,
   .if_ .eq 15,
   .aload 0,
   .iconst 0#32,
@@ -25,17 +25,17 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.canMultiply:([[Ljava/math/BigDecimal;[[Ljava/math/BigDecimal;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 513
+abbrev id : Nat := 603
 end canMultiply
 
 namespace hasEqualSizes
 /-- Bytecode of `com/thealgorithms/matrix/utils/MatrixUtil.hasEqualSizes:([[Ljava/math/BigDecimal;[[Ljava/math/BigDecimal;)Z`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 517 1 .int,
+  .invokestatic 607 1 .int,
   .if_ .eq 22,
   .aload 1,
-  .invokestatic 517 1 .int,
+  .invokestatic 607 1 .int,
   .if_ .eq 22,
   .aload 0,
   .arraylength,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.hasEqualSizes:([[Ljava/math/BigDecimal;[[Ljava/math/BigDecimal;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 514
+abbrev id : Nat := 604
 end hasEqualSizes
 
 namespace hasValidRows
@@ -90,7 +90,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.hasValidRows:([[D)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 515
+abbrev id : Nat := 605
 end hasValidRows
 
 namespace isJaggedMatrix
@@ -127,7 +127,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.isJaggedMatrix:([[D)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 516
+abbrev id : Nat := 606
 end isJaggedMatrix
 
 namespace isValid
@@ -149,8 +149,41 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.isValid:([[Ljava/math/BigDecimal;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 517
+abbrev id : Nat := 607
 end isValid
+
+namespace reverseRow
+/-- Bytecode of `com/thealgorithms/matrix/utils/MatrixUtil.reverseRow:([D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .newarray_double,
+  .astore 1,
+  .iconst 0#32,
+  .istore 2,
+  .iload 2,
+  .aload 0,
+  .arraylength,
+  .if_icmp .ge 23,
+  .aload 1,
+  .iload 2,
+  .aload 0,
+  .aload 0,
+  .arraylength,
+  .iconst 1#32,
+  .isub,
+  .iload 2,
+  .isub,
+  .daload,
+  .dastore,
+  .iinc 2 1#32,
+  .goto 6,
+  .aload 1,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.reverseRow:([D)[D", maxLocals := 3, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 608
+end reverseRow
 
 namespace validateInputMatrix
 /-- Bytecode of `com/thealgorithms/matrix/utils/MatrixUtil.validateInputMatrix:([[D)V`. -/
@@ -171,7 +204,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .aload 0,
-  .invokestatic 515 1 .int,
+  .invokestatic 605 1 .int,
   .if_ .ne 23,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -179,7 +212,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .aload 0,
-  .invokestatic 516 1 .int,
+  .invokestatic 606 1 .int,
   .if_ .eq 31,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -189,7 +222,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/utils/MatrixUtil.validateInputMatrix:([[D)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 518
+abbrev id : Nat := 609
 end validateInputMatrix
 
 end Gen.com_thealgorithms_matrix_utils_MatrixUtil

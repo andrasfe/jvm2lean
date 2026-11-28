@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/zigZagPattern/ZigZagPattern.encode:(Ljava/lang/String;I)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 745
+abbrev id : Nat := 890
 end encode
 
 end Gen.com_thealgorithms_strings_zigZagPattern_ZigZagPattern

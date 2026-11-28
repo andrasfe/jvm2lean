@@ -85,7 +85,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end generateParentheses
 
 namespace generateParenthesesHelper
@@ -127,7 +127,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (result current : Ref) (open_ close n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref result), (Value.ref current), (Value.int open_), (Value.int close), (Value.int n_)] h o ↔ AReaches P step (St.b0 result current open_ close n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end generateParenthesesHelper
 
 end Gen.com_thealgorithms_backtracking_ParenthesesGenerator

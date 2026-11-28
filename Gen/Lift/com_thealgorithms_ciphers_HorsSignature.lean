@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data)] h o ↔ AReaches P step (St.b0 data) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hash
 
 namespace messageIndices
@@ -298,7 +298,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (digest : Ref) (k tau : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref digest), (Value.int k), (Value.int tau)] h o ↔ AReaches P step (St.b0 digest k tau) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end messageIndices
 
 namespace tauOf
@@ -319,7 +319,7 @@ theorem code_13 : code[13]? = some (.dup) := rfl
 theorem code_14 : code[14]? = some (.iload 0) := rfl
 theorem code_15 : code[15]? = some (.unsupported "invokedynamic makeConcatWithConstants (string concatenation)") := rfl
 theorem code_18 : code[18]? = some (.iload 0) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 771 1 .int) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 932 1 .int) := rfl
 theorem code_20 : code[20]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -362,7 +362,7 @@ def step_b12 (t : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokedynamic makeConcatWithConstants (string concatenation)")
 
 def step_b18 (t : I32) (h : Heap) : AStep St :=
-  AStep.call 771 [(Value.int t)] h RetTy.int (fun r1' => (St.b20 t r1'))
+  AStep.call 932 [(Value.int t)] h RetTy.int (fun r1' => (St.b20 t r1'))
 
 def step_b20 (t s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -431,7 +431,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (t : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int t)] h o ↔ AReaches P step (St.b0 t) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end tauOf
 
 namespace validateK
@@ -532,7 +532,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (k tau : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int k), (Value.int tau)] h o ↔ AReaches P step (St.b0 k tau) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateK
 
 namespace validateValues
@@ -667,7 +667,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values name : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values), (Value.ref name)] h o ↔ AReaches P step (St.b0 values name) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateValues
 
 namespace verify
@@ -943,7 +943,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (message signature publicKey : Ref) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref message), (Value.ref signature), (Value.ref publicKey), (Value.int k)] h o ↔ AReaches P step (St.b0 message signature publicKey k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end verify
 
 end Gen.com_thealgorithms_ciphers_HorsSignature

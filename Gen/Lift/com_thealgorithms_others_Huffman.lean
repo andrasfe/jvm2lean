@@ -221,7 +221,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (charArray charFreq : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref charArray), (Value.ref charFreq)] h o ↔ AReaches P step (St.b0 charArray charFreq) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end buildHuffmanTree
 
 namespace generateCodesHelper
@@ -295,7 +295,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node code_ huffmanCodes : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node), (Value.ref code_), (Value.ref huffmanCodes)] h o ↔ AReaches P step (St.b0 node code_ huffmanCodes) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end generateCodesHelper
 
 namespace printCode
@@ -369,7 +369,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (root code_ : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref root), (Value.ref code_)] h o ↔ AReaches P step (St.b0 root code_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end printCode
 
 end Gen.com_thealgorithms_others_Huffman

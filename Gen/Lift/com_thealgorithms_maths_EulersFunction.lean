@@ -85,12 +85,12 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkInput
 
 namespace getEuler
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 361 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 414 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iload 0) := rfl
 theorem code_3 : code[3]? = some (.istore 1) := rfl
 theorem code_4 : code[4]? = some (.iconst 2#32) := rfl
@@ -162,7 +162,7 @@ def conc : St → Frame
   | .b41 n_ result l2 => { pc := 41, locals := [(Value.int n_), (Value.int result), (Value.int l2)], stack := [] }
 
 def step_b0 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 361 [(Value.int n_)] h RetTy.void (fun _ => (St.b2 n_))
+  AStep.call 414 [(Value.int n_)] h RetTy.void (fun _ => (St.b2 n_))
 
 def step_b2 (n_ : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b6 n_ n_ 2#32) h
@@ -325,7 +325,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getEuler
 
 end Gen.com_thealgorithms_maths_EulersFunction

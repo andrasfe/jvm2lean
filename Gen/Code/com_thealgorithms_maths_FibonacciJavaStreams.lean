@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciJavaStreams.calculate:(Ljava/math/BigDecimal;)Ljava/util/Optional;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 372
+abbrev id : Nat := 427
 end calculate
 
 namespace lambda_S_calculate_S_3
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciJavaStreams.lambda$calculate$3:(Ljava/util/List;Ljava/util/List;)Ljava/util/List;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 373
+abbrev id : Nat := 428
 end lambda_S_calculate_S_3
 
 end Gen.com_thealgorithms_maths_FibonacciJavaStreams

@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/StockSpanProblem.calculateSpan:([I)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 690
+abbrev id : Nat := 814
 end calculateSpan
 
 end Gen.com_thealgorithms_stacks_StockSpanProblem

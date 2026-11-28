@@ -18,7 +18,7 @@ theorem code_2 : code[2]? = some (.lcmp) := rfl
 theorem code_3 : code[3]? = some (.if_ .ge 8) := rfl
 theorem code_4 : code[4]? = some (.lload 2) := rfl
 theorem code_5 : code[5]? = some (.lload 0) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 612 2 .long) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 736 2 .long) := rfl
 theorem code_7 : code[7]? = some (.lreturn) := rfl
 theorem code_8 : code[8]? = some (.lload 2) := rfl
 theorem code_9 : code[9]? = some (.lconst 0#64) := rfl
@@ -30,7 +30,7 @@ theorem code_14 : code[14]? = some (.lload 0) := rfl
 theorem code_15 : code[15]? = some (.lload 2) := rfl
 theorem code_16 : code[16]? = some (.lrem) := rfl
 theorem code_17 : code[17]? = some (.lload 2) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 612 2 .long) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 736 2 .long) := rfl
 theorem code_19 : code[19]? = some (.lreturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -60,7 +60,7 @@ def step_b0 (a b : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b4 a b) h
 
 def step_b4 (a b : I64) (h : Heap) : AStep St :=
-  AStep.call 612 [(Value.long b), (Value.long a)] h RetTy.long (fun r1' => (St.b7 a b r1'))
+  AStep.call 736 [(Value.long b), (Value.long a)] h RetTy.long (fun r1' => (St.b7 a b r1'))
 
 def step_b7 (a b s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long s0)) h)
@@ -78,7 +78,7 @@ def step_b14 (a b : I64) (h : Heap) : AStep St :=
   bif decide (b = 0#64) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 612 [(Value.long (BitVec.srem a b)), (Value.long b)] h RetTy.long (fun r1' => (St.b19 a b r1'))
+    AStep.call 736 [(Value.long (BitVec.srem a b)), (Value.long b)] h RetTy.long (fun r1' => (St.b19 a b r1'))
 
 def step_b19 (a b s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long s0)) h)
@@ -155,7 +155,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long a), (Value.long b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd
 
 namespace legalSegment
@@ -197,7 +197,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (front back : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref front), (Value.ref back)] h o ↔ AReaches P step (St.b0 front back) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end legalSegment
 
 namespace remove
@@ -239,7 +239,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (front back : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref front), (Value.ref back)] h o ↔ AReaches P step (St.b0 front back) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end remove
 
 namespace shortestCoprimeSegment
@@ -287,7 +287,7 @@ def step_b5 (arr : Ref) (h : Heap) : AStep St :=
   bif BitVec.slt 0#32 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 0#32) 0#64))))
+    AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 0#32) 0#64))))
 
 def step_b8 (arr : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "new com/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack")
@@ -340,7 +340,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end shortestCoprimeSegment
 
 end Gen.com_thealgorithms_slidingwindow_ShortestCoprimeSegment

@@ -20,10 +20,10 @@ theorem code_4 : code[4]? = some (.newarray .int) := rfl
 theorem code_5 : code[5]? = some (.astore 4) := rfl
 theorem code_6 : code[6]? = some (.aload 3) := rfl
 theorem code_7 : code[7]? = some (.lconst 9223372036854775807#64) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 794 2 .void) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 969 2 .void) := rfl
 theorem code_9 : code[9]? = some (.aload 4) := rfl
 theorem code_10 : code[10]? = some (.iconst (-1#32)) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_12 : code[12]? = some (.aload 1) := rfl
 theorem code_13 : code[13]? = some (.unsupported "invokeinterface java/util/List.iterator:()Ljava/util/Iterator;") := rfl
 
@@ -44,12 +44,12 @@ def step_b0 (n_ : I32) (edges : Ref) (root : I32) (h : Heap) : AStep St :=
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
     bif BitVec.slt n_ 0#32 then
-      AStep.halt (JExn.negativeArraySize.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat n_) 0#64))))
+      AStep.halt (JExn.negativeArraySize.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat n_) 0#64))))
     else
-      AStep.call 794 [(Value.ref (Ref.addr (Array.size h))), (Value.long 9223372036854775807#64)] (Heap.alloc (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat n_) 0#64))) (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat n_) 0#32))) RetTy.void (fun _ => (St.b9 n_ edges root (Ref.addr (Array.size h)) (Ref.addr (Array.size (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat n_) 0#64)))))))
+      AStep.call 969 [(Value.ref (Ref.addr (Array.size h))), (Value.long 9223372036854775807#64)] (Heap.alloc (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat n_) 0#64))) (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat n_) 0#32))) RetTy.void (fun _ => (St.b9 n_ edges root (Ref.addr (Array.size h)) (Ref.addr (Array.size (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat n_) 0#64)))))))
 
 def step_b9 (n_ : I32) (edges : Ref) (root : I32) (minWeightEdge predecessor : Ref) (h : Heap) : AStep St :=
-  AStep.call 793 [(Value.ref predecessor), (Value.int (-1#32))] h RetTy.void (fun _ => (St.b12 n_ edges root minWeightEdge predecessor))
+  AStep.call 968 [(Value.ref predecessor), (Value.int (-1#32))] h RetTy.void (fun _ => (St.b12 n_ edges root minWeightEdge predecessor))
 
 def step_b12 (n_ : I32) (edges : Ref) (root : I32) (minWeightEdge predecessor : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokeinterface java/util/List.iterator:()Ljava/util/Iterator;")
@@ -94,7 +94,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (edges : Ref) (root : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.ref edges), (Value.int root)] h o ↔ AReaches P step (St.b0 n_ edges root) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMSARecursive
 
 namespace findMinimumSpanningArborescence
@@ -116,7 +116,7 @@ theorem code_14 : code[14]? = some (.lreturn) := rfl
 theorem code_15 : code[15]? = some (.iload 0) := rfl
 theorem code_16 : code[16]? = some (.aload 1) := rfl
 theorem code_17 : code[17]? = some (.iload 2) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 301 3 .long) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 322 3 .long) := rfl
 theorem code_19 : code[19]? = some (.lreturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -164,7 +164,7 @@ def step_b13 (numVertices : I32) (edges : Ref) (root : I32) (h : Heap) : AStep S
   AStep.halt (Outcome.returned (some (Value.long 0#64)) h)
 
 def step_b15 (numVertices : I32) (edges : Ref) (root : I32) (h : Heap) : AStep St :=
-  AStep.call 301 [(Value.int numVertices), (Value.ref edges), (Value.int root)] h RetTy.long (fun r1' => (St.b19 numVertices edges root r1'))
+  AStep.call 322 [(Value.int numVertices), (Value.ref edges), (Value.int root)] h RetTy.long (fun r1' => (St.b19 numVertices edges root r1'))
 
 def step_b19 (numVertices : I32) (edges : Ref) (root : I32) (s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long s0)) h)
@@ -241,7 +241,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (numVertices : I32) (edges : Ref) (root : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int numVertices), (Value.ref edges), (Value.int root)] h o ↔ AReaches P step (St.b0 numVertices edges root) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMinimumSpanningArborescence
 
 end Gen.com_thealgorithms_graph_Edmonds

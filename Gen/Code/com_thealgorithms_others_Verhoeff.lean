@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/Verhoeff.checkInput:(Ljava/lang/String;)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 574
+abbrev id : Nat := 669
 end checkInput
 
 namespace lambda_S_toIntArray_S_0
@@ -30,11 +30,11 @@ namespace lambda_S_toIntArray_S_0
 def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
-  .invokestatic 747 2 .int,
+  .invokestatic 892 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/Verhoeff.lambda$toIntArray$0:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 575
+abbrev id : Nat := 670
 end lambda_S_toIntArray_S_0
 
 namespace toIntArray
@@ -48,16 +48,16 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/Verhoeff.toIntArray:(Ljava/lang/String;)[I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 576
+abbrev id : Nat := 671
 end toIntArray
 
 namespace verhoeffCheck
 /-- Bytecode of `com/thealgorithms/others/Verhoeff.verhoeffCheck:(Ljava/lang/String;)Z`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 574 1 .void,
+  .invokestatic 669 1 .void,
   .aload 0,
-  .invokestatic 576 1 .ref,
+  .invokestatic 671 1 .ref,
   .astore 1,
   .iconst 0#32,
   .istore 2,
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/others/Verhoeff.verhoeffCheck:(Ljava/lang/String;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 577
+abbrev id : Nat := 672
 end verhoeffCheck
 
 end Gen.com_thealgorithms_others_Verhoeff

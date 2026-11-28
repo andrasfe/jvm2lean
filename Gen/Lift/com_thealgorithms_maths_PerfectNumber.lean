@@ -19,19 +19,82 @@ theorem code_3 : code[3]? = some (.ireturn .bool) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.istore 1) := rfl
 theorem code_6 : code[6]? = some (.iload 0) := rfl
-theorem code_7 : code[7]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_7 : code[7]? = some (.i2d) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_9 : code[9]? = some (.dstore 2) := rfl
+theorem code_10 : code[10]? = some (.iconst 2#32) := rfl
+theorem code_11 : code[11]? = some (.istore 4) := rfl
+theorem code_12 : code[12]? = some (.iload 4) := rfl
+theorem code_13 : code[13]? = some (.i2d) := rfl
+theorem code_14 : code[14]? = some (.dload 2) := rfl
+theorem code_15 : code[15]? = some (.dcmpg) := rfl
+theorem code_16 : code[16]? = some (.if_ .gt 31) := rfl
+theorem code_17 : code[17]? = some (.iload 0) := rfl
+theorem code_18 : code[18]? = some (.iload 4) := rfl
+theorem code_19 : code[19]? = some (.irem) := rfl
+theorem code_20 : code[20]? = some (.if_ .ne 29) := rfl
+theorem code_21 : code[21]? = some (.iload 1) := rfl
+theorem code_22 : code[22]? = some (.iload 4) := rfl
+theorem code_23 : code[23]? = some (.iload 0) := rfl
+theorem code_24 : code[24]? = some (.iload 4) := rfl
+theorem code_25 : code[25]? = some (.idiv) := rfl
+theorem code_26 : code[26]? = some (.iadd) := rfl
+theorem code_27 : code[27]? = some (.iadd) := rfl
+theorem code_28 : code[28]? = some (.istore 1) := rfl
+theorem code_29 : code[29]? = some (.iinc 4 1#32) := rfl
+theorem code_30 : code[30]? = some (.goto 12) := rfl
+theorem code_31 : code[31]? = some (.dload 2) := rfl
+theorem code_32 : code[32]? = some (.dload 2) := rfl
+theorem code_33 : code[33]? = some (.d2i) := rfl
+theorem code_34 : code[34]? = some (.i2d) := rfl
+theorem code_35 : code[35]? = some (.dcmpl) := rfl
+theorem code_36 : code[36]? = some (.if_ .ne 42) := rfl
+theorem code_37 : code[37]? = some (.iload 1) := rfl
+theorem code_38 : code[38]? = some (.dload 2) := rfl
+theorem code_39 : code[39]? = some (.d2i) := rfl
+theorem code_40 : code[40]? = some (.isub) := rfl
+theorem code_41 : code[41]? = some (.istore 1) := rfl
+theorem code_42 : code[42]? = some (.iload 1) := rfl
+theorem code_43 : code[43]? = some (.iload 0) := rfl
+theorem code_44 : code[44]? = some (.if_icmp .ne 47) := rfl
+theorem code_45 : code[45]? = some (.iconst 1#32) := rfl
+theorem code_46 : code[46]? = some (.goto 48) := rfl
+theorem code_47 : code[47]? = some (.iconst 0#32) := rfl
+theorem code_48 : code[48]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (n_ : I32)
   | b2 (n_ : I32)
   | b4 (n_ : I32)
+  | b9 (n_ sum : I32) (s0 : F64)
+  | b12 (n_ sum : I32) (root : F64) (i : I32)
+  | b17 (n_ sum : I32) (root : F64) (i : I32)
+  | b21 (n_ sum : I32) (root : F64) (i : I32)
+  | b29 (n_ sum : I32) (root : F64) (i : I32)
+  | b31 (n_ sum : I32) (root : F64) (l4 : I32)
+  | b37 (n_ sum : I32) (root : F64) (l4 : I32)
+  | b42 (n_ sum : I32) (root : F64) (l4 : I32)
+  | b45 (n_ sum : I32) (root : F64) (l4 : I32)
+  | b47 (n_ sum : I32) (root : F64) (l4 : I32)
+  | b48 (n_ sum : I32) (root : F64) (l4 s0 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 n_ => { pc := 0, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b2 n_ => { pc := 2, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b4 n_ => { pc := 4, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b9 n_ sum s0 => { pc := 9, locals := [(Value.int n_), (Value.int sum), Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b12 n_ sum root i => { pc := 12, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] }
+  | .b17 n_ sum root i => { pc := 17, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] }
+  | .b21 n_ sum root i => { pc := 21, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] }
+  | .b29 n_ sum root i => { pc := 29, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] }
+  | .b31 n_ sum root l4 => { pc := 31, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] }
+  | .b37 n_ sum root l4 => { pc := 37, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] }
+  | .b42 n_ sum root l4 => { pc := 42, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] }
+  | .b45 n_ sum root l4 => { pc := 45, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] }
+  | .b47 n_ sum root l4 => { pc := 47, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] }
+  | .b48 n_ sum root l4 s0 => { pc := 48, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [(Value.int s0)] }
 
 def step_b0 (n_ : I32) (h : Heap) : AStep St :=
   bif BitVec.slt 0#32 n_ then
@@ -43,18 +106,91 @@ def step_b2 (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b4 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "i2d (floating point)")
+  AStep.call 957 [(Value.double (F64.ofI32 n_))] h RetTy.double (fun r1' => (St.b9 n_ 1#32 r1'))
+
+def step_b9 (n_ sum : I32) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b12 n_ sum s0 2#32) h
+
+def step_b12 (n_ sum : I32) (root : F64) (i : I32) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg (F64.ofI32 i) root) then
+    AStep.jump (St.b31 n_ sum root i) h
+  else
+    AStep.jump (St.b17 n_ sum root i) h
+
+def step_b17 (n_ sum : I32) (root : F64) (i : I32) (h : Heap) : AStep St :=
+  bif decide (i = 0#32) then
+    AStep.halt (JExn.arithmetic.outcome h)
+  else
+    bif !decide ((BitVec.srem n_ i) = 0#32) then
+      AStep.jump (St.b29 n_ sum root i) h
+    else
+      AStep.jump (St.b21 n_ sum root i) h
+
+def step_b21 (n_ sum : I32) (root : F64) (i : I32) (h : Heap) : AStep St :=
+  bif decide (i = 0#32) then
+    AStep.halt (JExn.arithmetic.outcome h)
+  else
+    AStep.jump (St.b29 n_ (sum + (i + (BitVec.sdiv n_ i))) root i) h
+
+def step_b29 (n_ sum : I32) (root : F64) (i : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b12 n_ sum root (i + 1#32)) h
+
+def step_b31 (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) : AStep St :=
+  bif !decide ((F64.cmpl root (F64.ofI32 (F64.toI32 root))) = 0#32) then
+    AStep.jump (St.b42 n_ sum root l4) h
+  else
+    AStep.jump (St.b37 n_ sum root l4) h
+
+def step_b37 (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b42 n_ (sum - (F64.toI32 root)) root l4) h
+
+def step_b42 (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) : AStep St :=
+  bif !decide (sum = n_) then
+    AStep.jump (St.b47 n_ sum root l4) h
+  else
+    AStep.jump (St.b45 n_ sum root l4) h
+
+def step_b45 (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b48 n_ sum root l4 1#32) h
+
+def step_b47 (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b48 n_ sum root l4 0#32) h
+
+def step_b48 (n_ sum : I32) (root : F64) (l4 s0 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 n_, h => step_b0 n_ h
   | .b2 n_, h => step_b2 n_ h
   | .b4 n_, h => step_b4 n_ h
+  | .b9 n_ sum s0, h => step_b9 n_ sum s0 h
+  | .b12 n_ sum root i, h => step_b12 n_ sum root i h
+  | .b17 n_ sum root i, h => step_b17 n_ sum root i h
+  | .b21 n_ sum root i, h => step_b21 n_ sum root i h
+  | .b29 n_ sum root i, h => step_b29 n_ sum root i h
+  | .b31 n_ sum root l4, h => step_b31 n_ sum root l4 h
+  | .b37 n_ sum root l4, h => step_b37 n_ sum root l4 h
+  | .b42 n_ sum root l4, h => step_b42 n_ sum root l4 h
+  | .b45 n_ sum root l4, h => step_b45 n_ sum root l4 h
+  | .b47 n_ sum root l4, h => step_b47 n_ sum root l4 h
+  | .b48 n_ sum root l4 s0, h => step_b48 n_ sum root l4 s0 h
 
 def len : St → Nat
   | .b0 _ => 2
   | .b2 _ => 2
-  | .b4 _ => 4
+  | .b4 _ => 5
+  | .b9 _ _ _ => 3
+  | .b12 _ _ _ _ => 5
+  | .b17 _ _ _ _ => 4
+  | .b21 _ _ _ _ => 8
+  | .b29 _ _ _ _ => 2
+  | .b31 _ _ _ _ => 6
+  | .b37 _ _ _ _ => 5
+  | .b42 _ _ _ _ => 3
+  | .b45 _ _ _ _ => 2
+  | .b47 _ _ _ _ => 1
+  | .b48 _ _ _ _ _ => 1
 
 theorem sim_b0 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -67,9 +203,64 @@ theorem sim_b2 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b2, code_2, code_3]
 
 theorem sim_b4 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 4) code { pc := 4, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 5) code { pc := 4, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b4 n_ h).run P n code conc := by
-  jvm_sim [conc, step_b4, code_4, code_5, code_6, code_7]
+  jvm_sim [conc, step_b4, code_4, code_5, code_6, code_7, code_8]
+
+theorem sim_b9 (P : Program) (n_ sum : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 9, locals := [(Value.int n_), (Value.int sum), Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b9 n_ sum s0 h).run P n code conc := by
+  jvm_sim [conc, step_b9, code_9, code_10, code_11]
+
+theorem sim_b12 (P : Program) (n_ sum : I32) (root : F64) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 12, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] } h =
+      (step_b12 n_ sum root i h).run P n code conc := by
+  jvm_sim [conc, step_b12, code_12, code_13, code_14, code_15, code_16]
+
+theorem sim_b17 (P : Program) (n_ sum : I32) (root : F64) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 17, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] } h =
+      (step_b17 n_ sum root i h).run P n code conc := by
+  jvm_sim [conc, step_b17, code_17, code_18, code_19, code_20]
+
+theorem sim_b21 (P : Program) (n_ sum : I32) (root : F64) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 21, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] } h =
+      (step_b21 n_ sum root i h).run P n code conc := by
+  jvm_sim [conc, step_b21, code_21, code_22, code_23, code_24, code_25, code_26, code_27, code_28]
+
+theorem sim_b29 (P : Program) (n_ sum : I32) (root : F64) (i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 29, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int i)], stack := [] } h =
+      (step_b29 n_ sum root i h).run P n code conc := by
+  jvm_sim [conc, step_b29, code_29, code_30]
+
+theorem sim_b31 (P : Program) (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 31, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] } h =
+      (step_b31 n_ sum root l4 h).run P n code conc := by
+  jvm_sim [conc, step_b31, code_31, code_32, code_33, code_34, code_35, code_36]
+
+theorem sim_b37 (P : Program) (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 37, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] } h =
+      (step_b37 n_ sum root l4 h).run P n code conc := by
+  jvm_sim [conc, step_b37, code_37, code_38, code_39, code_40, code_41]
+
+theorem sim_b42 (P : Program) (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 42, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] } h =
+      (step_b42 n_ sum root l4 h).run P n code conc := by
+  jvm_sim [conc, step_b42, code_42, code_43, code_44]
+
+theorem sim_b45 (P : Program) (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 45, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] } h =
+      (step_b45 n_ sum root l4 h).run P n code conc := by
+  jvm_sim [conc, step_b45, code_45, code_46]
+
+theorem sim_b47 (P : Program) (n_ sum : I32) (root : F64) (l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 47, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [] } h =
+      (step_b47 n_ sum root l4 h).run P n code conc := by
+  jvm_sim [conc, step_b47, code_47]
+
+theorem sim_b48 (P : Program) (n_ sum : I32) (root : F64) (l4 s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 48, locals := [(Value.int n_), (Value.int sum), (Value.double root), Value.top, (Value.int l4)], stack := [(Value.int s0)] } h =
+      (step_b48 n_ sum root l4 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b48, code_48]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -77,6 +268,17 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b0 n_ => exact sim_b0 P n_ h n
   | b2 n_ => exact sim_b2 P n_ h n
   | b4 n_ => exact sim_b4 P n_ h n
+  | b9 n_ sum s0 => exact sim_b9 P n_ sum s0 h n
+  | b12 n_ sum root i => exact sim_b12 P n_ sum root i h n
+  | b17 n_ sum root i => exact sim_b17 P n_ sum root i h n
+  | b21 n_ sum root i => exact sim_b21 P n_ sum root i h n
+  | b29 n_ sum root i => exact sim_b29 P n_ sum root i h n
+  | b31 n_ sum root l4 => exact sim_b31 P n_ sum root l4 h n
+  | b37 n_ sum root l4 => exact sim_b37 P n_ sum root l4 h n
+  | b42 n_ sum root l4 => exact sim_b42 P n_ sum root l4 h n
+  | b45 n_ sum root l4 => exact sim_b45 P n_ sum root l4 h n
+  | b47 n_ sum root l4 => exact sim_b47 P n_ sum root l4 h n
+  | b48 n_ sum root l4 s0 => exact sim_b48 P n_ sum root l4 s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -85,7 +287,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPerfectNumber2
 
 namespace isPerfectNumber
@@ -298,7 +500,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPerfectNumber
 
 end Gen.com_thealgorithms_maths_PerfectNumber

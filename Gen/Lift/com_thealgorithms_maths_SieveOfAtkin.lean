@@ -126,7 +126,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ limit : I32) (sieve : Ref) (modulo : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int limit), (Value.ref sieve), (Value.int modulo)] h o ↔ AReaches P step (St.b0 n_ limit sieve modulo) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end applyQuadraticForm_IIAZI_V
 
 namespace applyQuadraticForm_IIAZII_V
@@ -268,7 +268,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ limit : I32) (sieve : Ref) (modulo1 modulo2 : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int limit), (Value.ref sieve), (Value.int modulo1), (Value.int modulo2)] h o ↔ AReaches P step (St.b0 n_ limit sieve modulo1 modulo2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end applyQuadraticForm_IIAZII_V
 
 namespace applyQuadraticForm_IIAZIZ_V
@@ -404,7 +404,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ limit : I32) (sieve : Ref) (modulo condition : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int limit), (Value.ref sieve), (Value.int modulo), (Value.int condition)] h o ↔ AReaches P step (St.b0 n_ limit sieve modulo condition) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end applyQuadraticForm_IIAZIZ_V
 
 namespace eliminateMultiplesOfSquares
@@ -602,7 +602,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (limit sqrtLimit : I32) (sieve : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int limit), (Value.int sqrtLimit), (Value.ref sieve)] h o ↔ AReaches P step (St.b0 limit sqrtLimit sieve) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end eliminateMultiplesOfSquares
 
 namespace markQuadraticResidues
@@ -629,7 +629,7 @@ theorem code_19 : code[19]? = some (.iload 0) := rfl
 theorem code_20 : code[20]? = some (.aload 2) := rfl
 theorem code_21 : code[21]? = some (.iconst 1#32) := rfl
 theorem code_22 : code[22]? = some (.iconst 5#32) := rfl
-theorem code_23 : code[23]? = some (.invokestatic 473 5 .void) := rfl
+theorem code_23 : code[23]? = some (.invokestatic 538 5 .void) := rfl
 theorem code_24 : code[24]? = some (.iconst 3#32) := rfl
 theorem code_25 : code[25]? = some (.iload 3) := rfl
 theorem code_26 : code[26]? = some (.imul) := rfl
@@ -642,7 +642,7 @@ theorem code_32 : code[32]? = some (.iadd) := rfl
 theorem code_33 : code[33]? = some (.iload 0) := rfl
 theorem code_34 : code[34]? = some (.aload 2) := rfl
 theorem code_35 : code[35]? = some (.iconst 7#32) := rfl
-theorem code_36 : code[36]? = some (.invokestatic 472 4 .void) := rfl
+theorem code_36 : code[36]? = some (.invokestatic 537 4 .void) := rfl
 theorem code_37 : code[37]? = some (.iconst 3#32) := rfl
 theorem code_38 : code[38]? = some (.iload 3) := rfl
 theorem code_39 : code[39]? = some (.imul) := rfl
@@ -661,7 +661,7 @@ theorem code_51 : code[51]? = some (.if_icmp .le 54) := rfl
 theorem code_52 : code[52]? = some (.iconst 1#32) := rfl
 theorem code_53 : code[53]? = some (.goto 55) := rfl
 theorem code_54 : code[54]? = some (.iconst 0#32) := rfl
-theorem code_55 : code[55]? = some (.invokestatic 474 5 .void) := rfl
+theorem code_55 : code[55]? = some (.invokestatic 539 5 .void) := rfl
 theorem code_56 : code[56]? = some (.iinc 4 1#32) := rfl
 theorem code_57 : code[57]? = some (.goto 7) := rfl
 theorem code_58 : code[58]? = some (.iinc 3 1#32) := rfl
@@ -719,10 +719,10 @@ def step_b7 (limit sqrtLimit : I32) (sieve : Ref) (x y : I32) (h : Heap) : AStep
     AStep.jump (St.b10 limit sqrtLimit sieve x y) h
 
 def step_b10 (limit sqrtLimit : I32) (sieve : Ref) (x y : I32) (h : Heap) : AStep St :=
-  AStep.call 473 [(Value.int (((4#32 * x) * x) + (y * y))), (Value.int limit), (Value.ref sieve), (Value.int 1#32), (Value.int 5#32)] h RetTy.void (fun _ => (St.b24 limit sqrtLimit sieve x y))
+  AStep.call 538 [(Value.int (((4#32 * x) * x) + (y * y))), (Value.int limit), (Value.ref sieve), (Value.int 1#32), (Value.int 5#32)] h RetTy.void (fun _ => (St.b24 limit sqrtLimit sieve x y))
 
 def step_b24 (limit sqrtLimit : I32) (sieve : Ref) (x y : I32) (h : Heap) : AStep St :=
-  AStep.call 472 [(Value.int (((3#32 * x) * x) + (y * y))), (Value.int limit), (Value.ref sieve), (Value.int 7#32)] h RetTy.void (fun _ => (St.b37 limit sqrtLimit sieve x y))
+  AStep.call 537 [(Value.int (((3#32 * x) * x) + (y * y))), (Value.int limit), (Value.ref sieve), (Value.int 7#32)] h RetTy.void (fun _ => (St.b37 limit sqrtLimit sieve x y))
 
 def step_b37 (limit sqrtLimit : I32) (sieve : Ref) (x y : I32) (h : Heap) : AStep St :=
   bif BitVec.sle x y then
@@ -737,7 +737,7 @@ def step_b54 (limit sqrtLimit : I32) (sieve : Ref) (x y s0 s1 : I32) (s2 : Ref) 
   AStep.jump (St.b55 limit sqrtLimit sieve x y s0 s1 s2 s3 0#32) h
 
 def step_b55 (limit sqrtLimit : I32) (sieve : Ref) (x y s0 s1 : I32) (s2 : Ref) (s3 s4 : I32) (h : Heap) : AStep St :=
-  AStep.call 474 [(Value.int s0), (Value.int s1), (Value.ref s2), (Value.int s3), (Value.int s4)] h RetTy.void (fun _ => (St.b56 limit sqrtLimit sieve x y))
+  AStep.call 539 [(Value.int s0), (Value.int s1), (Value.ref s2), (Value.int s3), (Value.int s4)] h RetTy.void (fun _ => (St.b56 limit sqrtLimit sieve x y))
 
 def step_b56 (limit sqrtLimit : I32) (sieve : Ref) (x y : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b7 limit sqrtLimit sieve x (y + 1#32)) h
@@ -868,7 +868,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (limit sqrtLimit : I32) (sieve : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int limit), (Value.int sqrtLimit), (Value.ref sieve)] h o ↔ AReaches P step (St.b0 limit sqrtLimit sieve) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end markQuadraticResidues
 
 end Gen.com_thealgorithms_maths_SieveOfAtkin

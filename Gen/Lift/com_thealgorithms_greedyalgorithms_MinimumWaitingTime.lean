@@ -21,7 +21,7 @@ theorem code_5 : code[5]? = some (.if_icmp .gt 8) := rfl
 theorem code_6 : code[6]? = some (.iconst 0#32) := rfl
 theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 801 1 .void) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 976 1 .void) := rfl
 theorem code_10 : code[10]? = some (.iconst 0#32) := rfl
 theorem code_11 : code[11]? = some (.istore 2) := rfl
 theorem code_12 : code[12]? = some (.iconst 0#32) := rfl
@@ -80,7 +80,7 @@ def step_b6 (queries : Ref) (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
 
 def step_b8 (queries : Ref) (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 801 [(Value.ref queries)] h RetTy.void (fun _ => (St.b10 queries n_))
+  AStep.call 976 [(Value.ref queries)] h RetTy.void (fun _ => (St.b10 queries n_))
 
 def step_b10 (queries : Ref) (n_ : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b14 queries n_ 0#32 0#32) h
@@ -176,7 +176,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (queries : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref queries)] h o ↔ AReaches P step (St.b0 queries) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end minimumWaitingTime
 
 end Gen.com_thealgorithms_greedyalgorithms_MinimumWaitingTime

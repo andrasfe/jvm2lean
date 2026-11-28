@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .istore 3,
   .iload 2,
   .iload 3,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .istore 2,
   .iload 3,
   .if_ .ge 32,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/KadaneAlgorithm.maxSum:([II)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 243
+abbrev id : Nat := 258
 end maxSum
 
 end Gen.com_thealgorithms_dynamicprogramming_KadaneAlgorithm

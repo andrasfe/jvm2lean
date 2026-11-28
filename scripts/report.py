@@ -82,7 +82,11 @@ def main():
       "bytecode terminates with outcome `o` iff the lifted transition system does.")
     notl = [m for m in prog if m.get("lift") != "lifted"]
     for reason, n in collections.Counter(m.get("lift", "?") for m in notl).most_common():
-        w(f"- {n} not lifted ({reason}): **unverified**.")
+        if reason.startswith("native"):
+            w(f"- {n} are native methods: they have no bytecode to lift; the model implements them "
+              "directly (`JVM/Native.lean`).")
+        else:
+            w(f"- {n} not lifted ({reason}): **unverified**.")
     w(f"- **{len(closed)} of them are loop-free** and also get a closed form `fn` (a total Lean function) with the "
       "theorem `calls : Calls Prog id args h (fn args h)`.")
     why = collections.Counter(m.get("closedWhy") for m in prog if m.get("lift") == "lifted" and not m.get("closed"))
@@ -102,7 +106,7 @@ def main():
     w("|---|---:|---:|")
     names = {"field:instance": "instance fields (getfield/putfield)", "object:constructor": "constructor calls",
              "call:virtual": "virtual calls", "object:new": "object creation", "array:reference": "arrays of references",
-             "float": "floating point", "call:returns-object": "static calls returning objects",
+             "float": "floating point", "float:inexact": "`Math` functions specified only to within 1-2 ulp", "call:returns-object": "static calls returning objects",
              "field:static": "static fields", "call:interface": "interface calls", "indy:lambda": "lambdas / method references",
              "indy:string-concat": "string concatenation", "object:typecheck": "checkcast / instanceof",
              "object": "class / method-handle constants", "call:native": "native methods",

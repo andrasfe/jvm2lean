@@ -55,7 +55,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (key nonce : Ref) (counter : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref key), (Value.ref nonce), (Value.long counter)] h o ↔ AReaches P step (St.b0 key nonce counter) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end block
 
 namespace decrypt
@@ -114,7 +114,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input key nonce : Ref) (initialCounter : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input), (Value.ref key), (Value.ref nonce), (Value.long initialCounter)] h o ↔ AReaches P step (St.b0 input key nonce initialCounter) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end decrypt
 
 namespace encrypt
@@ -177,7 +177,7 @@ theorem code_55 : code[55]? = some (.aload 0) := rfl
 theorem code_56 : code[56]? = some (.arraylength) := rfl
 theorem code_57 : code[57]? = some (.iload 8) := rfl
 theorem code_58 : code[58]? = some (.isub) := rfl
-theorem code_59 : code[59]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_59 : code[59]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_60 : code[60]? = some (.istore 12) := rfl
 theorem code_61 : code[61]? = some (.iconst 0#32) := rfl
 theorem code_62 : code[62]? = some (.istore 13) := rfl
@@ -294,7 +294,7 @@ def step_b53 (input key nonce : Ref) (initialCounter blockCount : I64) (output :
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 786 [(Value.int 64#32), (Value.int ((BitVec.ofNat 32 n1') - offset))] h RetTy.int (fun r2' => (St.b60 input key nonce initialCounter blockCount output offset counter s0 l12 l13 r2')))
+      AStep.call 952 [(Value.int 64#32), (Value.int ((BitVec.ofNat 32 n1') - offset))] h RetTy.int (fun r2' => (St.b60 input key nonce initialCounter blockCount output offset counter s0 l12 l13 r2')))
 
 def step_b60 (input key nonce : Ref) (initialCounter blockCount : I64) (output : Ref) (offset : I32) (counter : I64) (keyStream : Ref) (l12 l13 : Value) (s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b63 input key nonce initialCounter blockCount output offset counter keyStream s0 0#32) h
@@ -455,7 +455,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input key nonce : Ref) (initialCounter : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input), (Value.ref key), (Value.ref nonce), (Value.long initialCounter)] h o ↔ AReaches P step (St.b0 input key nonce initialCounter) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end encrypt
 
 namespace littleEndianInt
@@ -559,7 +559,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (bytes : Ref) (offset : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref bytes), (Value.int offset)] h o ↔ AReaches P step (St.b0 bytes offset) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end littleEndianInt
 
 namespace quarterRound
@@ -582,7 +582,7 @@ theorem code_15 : code[15]? = some (.iload 1) := rfl
 theorem code_16 : code[16]? = some (.iaload) := rfl
 theorem code_17 : code[17]? = some (.ixor) := rfl
 theorem code_18 : code[18]? = some (.iconst 16#32) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 775 2 .int) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 936 2 .int) := rfl
 theorem code_20 : code[20]? = some (.iastore) := rfl
 theorem code_21 : code[21]? = some (.aload 0) := rfl
 theorem code_22 : code[22]? = some (.iload 3) := rfl
@@ -603,7 +603,7 @@ theorem code_36 : code[36]? = some (.iload 3) := rfl
 theorem code_37 : code[37]? = some (.iaload) := rfl
 theorem code_38 : code[38]? = some (.ixor) := rfl
 theorem code_39 : code[39]? = some (.iconst 12#32) := rfl
-theorem code_40 : code[40]? = some (.invokestatic 775 2 .int) := rfl
+theorem code_40 : code[40]? = some (.invokestatic 936 2 .int) := rfl
 theorem code_41 : code[41]? = some (.iastore) := rfl
 theorem code_42 : code[42]? = some (.aload 0) := rfl
 theorem code_43 : code[43]? = some (.iload 1) := rfl
@@ -624,7 +624,7 @@ theorem code_57 : code[57]? = some (.iload 1) := rfl
 theorem code_58 : code[58]? = some (.iaload) := rfl
 theorem code_59 : code[59]? = some (.ixor) := rfl
 theorem code_60 : code[60]? = some (.iconst 8#32) := rfl
-theorem code_61 : code[61]? = some (.invokestatic 775 2 .int) := rfl
+theorem code_61 : code[61]? = some (.invokestatic 936 2 .int) := rfl
 theorem code_62 : code[62]? = some (.iastore) := rfl
 theorem code_63 : code[63]? = some (.aload 0) := rfl
 theorem code_64 : code[64]? = some (.iload 3) := rfl
@@ -645,7 +645,7 @@ theorem code_78 : code[78]? = some (.iload 3) := rfl
 theorem code_79 : code[79]? = some (.iaload) := rfl
 theorem code_80 : code[80]? = some (.ixor) := rfl
 theorem code_81 : code[81]? = some (.iconst 7#32) := rfl
-theorem code_82 : code[82]? = some (.invokestatic 775 2 .int) := rfl
+theorem code_82 : code[82]? = some (.invokestatic 936 2 .int) := rfl
 theorem code_83 : code[83]? = some (.iastore) := rfl
 theorem code_84 : code[84]? = some (.return_) := rfl
 
@@ -691,7 +691,7 @@ def step_b0 (state : Ref) (a b c d : I32) (h : Heap) : AStep St :=
                             (AStep.halt Outcome.stuck)
                             (fun _ _ d7' =>
                               bif inBounds a (Array.size d7') then
-                                AStep.call 775 [(Value.int ((Array.getD d6' (BitVec.toNat d) 0#32) ^^^ (Array.getD d7' (BitVec.toNat a) 0#32))), (Value.int 16#32)] (Heap.put h a3' (HeapObj.iarr k4' (Array.setIfInBounds d5' (BitVec.toNat a) (storeNorm k4' ((Array.getD d1' (BitVec.toNat a) 0#32) + (Array.getD d2' (BitVec.toNat b) 0#32)))))) RetTy.int (fun r8' => (St.b20 state a b c d state d r8'))
+                                AStep.call 936 [(Value.int ((Array.getD d6' (BitVec.toNat d) 0#32) ^^^ (Array.getD d7' (BitVec.toNat a) 0#32))), (Value.int 16#32)] (Heap.put h a3' (HeapObj.iarr k4' (Array.setIfInBounds d5' (BitVec.toNat a) (storeNorm k4' ((Array.getD d1' (BitVec.toNat a) 0#32) + (Array.getD d2' (BitVec.toNat b) 0#32)))))) RetTy.int (fun r8' => (St.b20 state a b c d state d r8'))
                               else
                                 AStep.halt (JExn.arrayIndex.outcome (Heap.put h a3' (HeapObj.iarr k4' (Array.setIfInBounds d5' (BitVec.toNat a) (storeNorm k4' ((Array.getD d1' (BitVec.toNat a) 0#32) + (Array.getD d2' (BitVec.toNat b) 0#32))))))))
                         else
@@ -734,7 +734,7 @@ def step_b20 (state : Ref) (a b c d : I32) (s0 : Ref) (s1 s2 : I32) (h : Heap) :
                                   (AStep.halt Outcome.stuck)
                                   (fun _ _ d10' =>
                                     bif inBounds c (Array.size d10') then
-                                      AStep.call 775 [(Value.int ((Array.getD d9' (BitVec.toNat b) 0#32) ^^^ (Array.getD d10' (BitVec.toNat c) 0#32))), (Value.int 12#32)] (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat c) (storeNorm k7' ((Array.getD d4' (BitVec.toNat c) 0#32) + (Array.getD d5' (BitVec.toNat d) 0#32)))))) RetTy.int (fun r11' => (St.b41 state a b c d state b r11'))
+                                      AStep.call 936 [(Value.int ((Array.getD d9' (BitVec.toNat b) 0#32) ^^^ (Array.getD d10' (BitVec.toNat c) 0#32))), (Value.int 12#32)] (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat c) (storeNorm k7' ((Array.getD d4' (BitVec.toNat c) 0#32) + (Array.getD d5' (BitVec.toNat d) 0#32)))))) RetTy.int (fun r11' => (St.b41 state a b c d state b r11'))
                                     else
                                       AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat c) (storeNorm k7' ((Array.getD d4' (BitVec.toNat c) 0#32) + (Array.getD d5' (BitVec.toNat d) 0#32))))))))
                               else
@@ -779,7 +779,7 @@ def step_b41 (state : Ref) (a b c d : I32) (s0 : Ref) (s1 s2 : I32) (h : Heap) :
                                   (AStep.halt Outcome.stuck)
                                   (fun _ _ d10' =>
                                     bif inBounds a (Array.size d10') then
-                                      AStep.call 775 [(Value.int ((Array.getD d9' (BitVec.toNat d) 0#32) ^^^ (Array.getD d10' (BitVec.toNat a) 0#32))), (Value.int 8#32)] (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat a) (storeNorm k7' ((Array.getD d4' (BitVec.toNat a) 0#32) + (Array.getD d5' (BitVec.toNat b) 0#32)))))) RetTy.int (fun r11' => (St.b62 state a b c d state d r11'))
+                                      AStep.call 936 [(Value.int ((Array.getD d9' (BitVec.toNat d) 0#32) ^^^ (Array.getD d10' (BitVec.toNat a) 0#32))), (Value.int 8#32)] (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat a) (storeNorm k7' ((Array.getD d4' (BitVec.toNat a) 0#32) + (Array.getD d5' (BitVec.toNat b) 0#32)))))) RetTy.int (fun r11' => (St.b62 state a b c d state d r11'))
                                     else
                                       AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat a) (storeNorm k7' ((Array.getD d4' (BitVec.toNat a) 0#32) + (Array.getD d5' (BitVec.toNat b) 0#32))))))))
                               else
@@ -824,7 +824,7 @@ def step_b62 (state : Ref) (a b c d : I32) (s0 : Ref) (s1 s2 : I32) (h : Heap) :
                                   (AStep.halt Outcome.stuck)
                                   (fun _ _ d10' =>
                                     bif inBounds c (Array.size d10') then
-                                      AStep.call 775 [(Value.int ((Array.getD d9' (BitVec.toNat b) 0#32) ^^^ (Array.getD d10' (BitVec.toNat c) 0#32))), (Value.int 7#32)] (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat c) (storeNorm k7' ((Array.getD d4' (BitVec.toNat c) 0#32) + (Array.getD d5' (BitVec.toNat d) 0#32)))))) RetTy.int (fun r11' => (St.b83 state a b c d state b r11'))
+                                      AStep.call 936 [(Value.int ((Array.getD d9' (BitVec.toNat b) 0#32) ^^^ (Array.getD d10' (BitVec.toNat c) 0#32))), (Value.int 7#32)] (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat c) (storeNorm k7' ((Array.getD d4' (BitVec.toNat c) 0#32) + (Array.getD d5' (BitVec.toNat d) 0#32)))))) RetTy.int (fun r11' => (St.b83 state a b c d state b r11'))
                                     else
                                       AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put h a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat s1) (storeNorm k2' s2)))) a6' (HeapObj.iarr k7' (Array.setIfInBounds d8' (BitVec.toNat c) (storeNorm k7' ((Array.getD d4' (BitVec.toNat c) 0#32) + (Array.getD d5' (BitVec.toNat d) 0#32))))))))
                               else
@@ -904,7 +904,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (state : Ref) (a b c d : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref state), (Value.int a), (Value.int b), (Value.int c), (Value.int d)] h o ↔ AReaches P step (St.b0 state a b c d) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end quarterRound
 
 namespace validateInputs
@@ -947,7 +947,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input key nonce : Ref) (counter : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input), (Value.ref key), (Value.ref nonce), (Value.long counter)] h o ↔ AReaches P step (St.b0 input key nonce counter) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateInputs
 
 end Gen.com_thealgorithms_ciphers_ChaCha20

@@ -17,19 +17,19 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iload 1,
   .if_icmp .ge 40,
-  .unsupported "invokestatic java/lang/Math.random:()D (floating point)",
+  .invokestatic 955 0 .double,
   .iload 4,
   .iload 5,
   .isub,
   .iconst 1#32,
   .iadd,
-  .unsupported "i2d (floating point)",
-  .unsupported "dmul (floating point)",
+  .i2d,
+  .dmul,
   .iload 5,
-  .unsupported "i2d (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "invokestatic java/lang/Math.floor:(D)D (floating point)",
-  .unsupported "d2l (floating point)",
+  .i2d,
+  .dadd,
+  .invokestatic 946 1 .double,
+  .d2l,
   .lstore 2,
   .lload 2,
   .iload 0,
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .i2l,
   .iload 0,
   .i2l,
-  .invokestatic 464 3 .long,
+  .invokestatic 528 3 .long,
   .lconst 1#64,
   .lcmp,
   .if_ .eq 38,
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/PrimeCheck.fermatPrimeChecking:(II)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 462
+abbrev id : Nat := 526
 end fermatPrimeChecking
 
 namespace isPrime
@@ -73,9 +73,9 @@ def code : Array JVM.Instr := #[
   .iconst 3#32,
   .istore 1,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 2,
   .iload 1,
   .iload 2,
@@ -92,7 +92,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/PrimeCheck.isPrime:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 463
+abbrev id : Nat := 527
 end isPrime
 
 namespace modPow
@@ -123,7 +123,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/PrimeCheck.modPow:(JJJ)J", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 464
+abbrev id : Nat := 528
 end modPow
 
 end Gen.com_thealgorithms_maths_Prime_PrimeCheck

@@ -20,14 +20,14 @@ theorem code_4 : code[4]? = some (.dup) := rfl
 theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.unsupported "invokedynamic makeConcatWithConstants (string concatenation)") := rfl
 theorem code_9 : code[9]? = some (.iload 0) := rfl
-theorem code_10 : code[10]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_10 : code[10]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_11 : code[11]? = some (.if_ .eq 21) := rfl
 theorem code_12 : code[12]? = some (.iconst 2#32) := rfl
 theorem code_13 : code[13]? = some (.iload 0) := rfl
 theorem code_14 : code[14]? = some (.imul) := rfl
 theorem code_15 : code[15]? = some (.iconst 1#32) := rfl
 theorem code_16 : code[16]? = some (.iadd) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_18 : code[18]? = some (.if_ .eq 21) := rfl
 theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
 theorem code_20 : code[20]? = some (.goto 22) := rfl
@@ -68,7 +68,7 @@ def step_b3 (number : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokedynamic makeConcatWithConstants (string concatenation)")
 
 def step_b9 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int number)] h RetTy.int (fun r1' => (St.b11 number r1'))
+  AStep.call 527 [(Value.int number)] h RetTy.int (fun r1' => (St.b11 number r1'))
 
 def step_b11 (number s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -77,7 +77,7 @@ def step_b11 (number s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b12 number) h
 
 def step_b12 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int ((2#32 * number) + 1#32))] h RetTy.int (fun r1' => (St.b18 number r1'))
+  AStep.call 527 [(Value.int ((2#32 * number) + 1#32))] h RetTy.int (fun r1' => (St.b18 number r1'))
 
 def step_b18 (number s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -182,7 +182,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isGermainPrime
 
 namespace isSafePrime
@@ -200,14 +200,14 @@ theorem code_12 : code[12]? = some (.iconst 2#32) := rfl
 theorem code_13 : code[13]? = some (.irem) := rfl
 theorem code_14 : code[14]? = some (.if_ .ne 27) := rfl
 theorem code_15 : code[15]? = some (.iload 0) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_17 : code[17]? = some (.if_ .eq 27) := rfl
 theorem code_18 : code[18]? = some (.iload 0) := rfl
 theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
 theorem code_20 : code[20]? = some (.isub) := rfl
 theorem code_21 : code[21]? = some (.iconst 2#32) := rfl
 theorem code_22 : code[22]? = some (.idiv) := rfl
-theorem code_23 : code[23]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_23 : code[23]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_24 : code[24]? = some (.if_ .eq 27) := rfl
 theorem code_25 : code[25]? = some (.iconst 1#32) := rfl
 theorem code_26 : code[26]? = some (.goto 28) := rfl
@@ -259,7 +259,7 @@ def step_b9 (number : I32) (h : Heap) : AStep St :=
       AStep.jump (St.b15 number) h
 
 def step_b15 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int number)] h RetTy.int (fun r1' => (St.b17 number r1'))
+  AStep.call 527 [(Value.int number)] h RetTy.int (fun r1' => (St.b17 number r1'))
 
 def step_b17 (number s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -271,7 +271,7 @@ def step_b18 (number : I32) (h : Heap) : AStep St :=
   bif decide (2#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 463 [(Value.int (BitVec.sdiv (number - 1#32) 2#32))] h RetTy.int (fun r1' => (St.b24 number r1'))
+    AStep.call 527 [(Value.int (BitVec.sdiv (number - 1#32) 2#32))] h RetTy.int (fun r1' => (St.b24 number r1'))
 
 def step_b24 (number s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -384,7 +384,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isSafePrime
 
 end Gen.com_thealgorithms_maths_GermainPrimeAndSafePrime

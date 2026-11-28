@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/BSTFromSortedArray.createBST:([I)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 187
+abbrev id : Nat := 202
 end createBST_AI_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createBST_AIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -69,7 +69,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/BSTFromSortedArray.createBST:([III)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 188
+abbrev id : Nat := 203
 end createBST_AIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 end Gen.com_thealgorithms_datastructures_trees_BSTFromSortedArray

@@ -75,7 +75,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/MergeSortedSinglyLinkedList.merge:(Lcom/thealgorithms/datastructures/lists/SinglyLinkedList;Lcom/thealgorithms/datastructures/lists/SinglyLinkedList;)Lcom/thealgorithms/datastructures/lists/SinglyLinkedList;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 180
+abbrev id : Nat := 195
 end merge
 
 end Gen.com_thealgorithms_datastructures_lists_MergeSortedSinglyLinkedList

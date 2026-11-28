@@ -19,7 +19,7 @@ theorem code_3 : code[3]? = some (.iload 0) := rfl
 theorem code_4 : code[4]? = some (.if_icmp .ge 18) := rfl
 theorem code_5 : code[5]? = some (.iload 4) := rfl
 theorem code_6 : code[6]? = some (.iload 1) := rfl
-theorem code_7 : code[7]? = some (.invokestatic 369 2 .int) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 422 2 .int) := rfl
 theorem code_8 : code[8]? = some (.istore 3) := rfl
 theorem code_9 : code[9]? = some (.iload 4) := rfl
 theorem code_10 : code[10]? = some (.iload 3) := rfl
@@ -27,7 +27,7 @@ theorem code_11 : code[11]? = some (.if_icmp .ge 16) := rfl
 theorem code_12 : code[12]? = some (.aload 2) := rfl
 theorem code_13 : code[13]? = some (.iload 4) := rfl
 theorem code_14 : code[14]? = some (.iload 3) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 809 3 .void) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 984 3 .void) := rfl
 theorem code_16 : code[16]? = some (.iinc 4 1#32) := rfl
 theorem code_17 : code[17]? = some (.goto 2) := rfl
 theorem code_18 : code[18]? = some (.aload 2) := rfl
@@ -63,7 +63,7 @@ def step_b2 (n_ log2n : I32) (x : Ref) (l3 : Value) (i : I32) (h : Heap) : AStep
     AStep.jump (St.b5 n_ log2n x l3 i) h
 
 def step_b5 (n_ log2n : I32) (x : Ref) (l3 : Value) (i : I32) (h : Heap) : AStep St :=
-  AStep.call 369 [(Value.int i), (Value.int log2n)] h RetTy.int (fun r1' => (St.b8 n_ log2n x l3 i r1'))
+  AStep.call 422 [(Value.int i), (Value.int log2n)] h RetTy.int (fun r1' => (St.b8 n_ log2n x l3 i r1'))
 
 def step_b8 (n_ log2n : I32) (x : Ref) (l3 : Value) (i s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle s0 i then
@@ -72,7 +72,7 @@ def step_b8 (n_ log2n : I32) (x : Ref) (l3 : Value) (i s0 : I32) (h : Heap) : AS
     AStep.jump (St.b12 n_ log2n x s0 i) h
 
 def step_b12 (n_ log2n : I32) (x : Ref) (reverse i : I32) (h : Heap) : AStep St :=
-  AStep.call 809 [(Value.ref x), (Value.int i), (Value.int reverse)] h RetTy.void (fun _ => (St.b16 n_ log2n x reverse i))
+  AStep.call 984 [(Value.ref x), (Value.int i), (Value.int reverse)] h RetTy.void (fun _ => (St.b16 n_ log2n x reverse i))
 
 def step_b16 (n_ log2n : I32) (x : Ref) (reverse i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b2 n_ log2n x (Value.int reverse) (i + 1#32)) h
@@ -152,7 +152,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ log2n : I32) (x : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int log2n), (Value.ref x)] h o ↔ AReaches P step (St.b0 n_ log2n x) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fftBitReversal
 
 namespace findLog2
@@ -245,7 +245,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findLog2
 
 namespace inverseFFT
@@ -336,7 +336,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ inverse : I32) (x : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int inverse), (Value.ref x)] h o ↔ AReaches P step (St.b0 n_ inverse x) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end inverseFFT
 
 namespace reverseBits
@@ -474,7 +474,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num log2n : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num), (Value.int log2n)] h o ↔ AReaches P step (St.b0 num log2n) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end reverseBits
 
 end Gen.com_thealgorithms_maths_FFT

@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .iadd,
-  .invokestatic 791 3 .ref,
+  .invokestatic 965 3 .ref,
   .invokestatic 100 1 .ref,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/ciphers/LamportSignature.sha256:([BII)[B", maxLocals := 3, code := code }

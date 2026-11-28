@@ -19,7 +19,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/graphs/BoruvkaAlgorithm.checkEdgeVertices:(II)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 168
+abbrev id : Nat := 181
 end checkEdgeVertices
 
 end Gen.com_thealgorithms_datastructures_graphs_BoruvkaAlgorithm

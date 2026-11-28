@@ -33,7 +33,31 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PronicNumber.isPronic:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 466
+abbrev id : Nat := 530
 end isPronic
+
+namespace isPronicNumber
+/-- Bytecode of `com/thealgorithms/maths/PronicNumber.isPronicNumber:(I)Z`. -/
+def code : Array JVM.Instr := #[
+  .iload 0,
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
+  .istore 1,
+  .iload 1,
+  .iload 1,
+  .iconst 1#32,
+  .iadd,
+  .imul,
+  .iload 0,
+  .if_icmp .ne 14,
+  .iconst 1#32,
+  .goto 15,
+  .iconst 0#32,
+  .ireturn .bool]
+def method : JVM.Method := { name := "com/thealgorithms/maths/PronicNumber.isPronicNumber:(I)Z", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 531
+end isPronicNumber
 
 end Gen.com_thealgorithms_maths_PronicNumber

@@ -15,7 +15,7 @@ namespace checkComposite
 theorem code_0 : code[0]? = some (.lload 2) := rfl
 theorem code_1 : code[1]? = some (.lload 4) := rfl
 theorem code_2 : code[2]? = some (.lload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 460 3 .long) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 524 3 .long) := rfl
 theorem code_4 : code[4]? = some (.lstore 7) := rfl
 theorem code_5 : code[5]? = some (.lload 7) := rfl
 theorem code_6 : code[6]? = some (.lconst 1#64) := rfl
@@ -37,7 +37,7 @@ theorem code_21 : code[21]? = some (.if_icmp .ge 37) := rfl
 theorem code_22 : code[22]? = some (.lload 7) := rfl
 theorem code_23 : code[23]? = some (.lconst 2#64) := rfl
 theorem code_24 : code[24]? = some (.lload 0) := rfl
-theorem code_25 : code[25]? = some (.invokestatic 460 3 .long) := rfl
+theorem code_25 : code[25]? = some (.invokestatic 524 3 .long) := rfl
 theorem code_26 : code[26]? = some (.lstore 7) := rfl
 theorem code_27 : code[27]? = some (.lload 7) := rfl
 theorem code_28 : code[28]? = some (.lload 0) := rfl
@@ -81,7 +81,7 @@ def conc : St → Frame
   | .b37 n_ a d s_ x l9 => { pc := 37, locals := [(Value.long n_), Value.top, (Value.long a), Value.top, (Value.long d), Value.top, (Value.int s_), (Value.long x), Value.top, (Value.int l9)], stack := [] }
 
 def step_b0 (n_ a d : I64) (s_ : I32) (h : Heap) : AStep St :=
-  AStep.call 460 [(Value.long a), (Value.long d), (Value.long n_)] h RetTy.long (fun r1' => (St.b4 n_ a d s_ r1'))
+  AStep.call 524 [(Value.long a), (Value.long d), (Value.long n_)] h RetTy.long (fun r1' => (St.b4 n_ a d s_ r1'))
 
 def step_b4 (n_ a d : I64) (s_ : I32) (s0 : I64) (h : Heap) : AStep St :=
   bif decide ((lcmpVal s0 1#64) = 0#32) then
@@ -108,7 +108,7 @@ def step_b19 (n_ a d : I64) (s_ : I32) (x : I64) (r : I32) (h : Heap) : AStep St
     AStep.jump (St.b22 n_ a d s_ x r) h
 
 def step_b22 (n_ a d : I64) (s_ : I32) (x : I64) (r : I32) (h : Heap) : AStep St :=
-  AStep.call 460 [(Value.long x), (Value.long 2#64), (Value.long n_)] h RetTy.long (fun r1' => (St.b26 n_ a d s_ x r r1'))
+  AStep.call 524 [(Value.long x), (Value.long 2#64), (Value.long n_)] h RetTy.long (fun r1' => (St.b26 n_ a d s_ x r r1'))
 
 def step_b26 (n_ a d : I64) (s_ : I32) (x : I64) (r : I32) (s0 : I64) (h : Heap) : AStep St :=
   bif !decide ((lcmpVal s0 (n_ - 1#64)) = 0#32) then
@@ -229,7 +229,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ a d : I64) (s_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long n_), (Value.long a), (Value.long d), (Value.int s_)] h o ↔ AReaches P step (St.b0 n_ a d s_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkComposite
 
 namespace deterministicMillerRabin
@@ -332,7 +332,7 @@ theorem code_95 : code[95]? = some (.iload 8) := rfl
 theorem code_96 : code[96]? = some (.i2l) := rfl
 theorem code_97 : code[97]? = some (.lload 3) := rfl
 theorem code_98 : code[98]? = some (.iload 2) := rfl
-theorem code_99 : code[99]? = some (.invokestatic 456 4 .int) := rfl
+theorem code_99 : code[99]? = some (.invokestatic 520 4 .int) := rfl
 theorem code_100 : code[100]? = some (.if_ .eq 103) := rfl
 theorem code_101 : code[101]? = some (.iconst 0#32) := rfl
 theorem code_102 : code[102]? = some (.ireturn .bool) := rfl
@@ -513,7 +513,7 @@ def step_b92 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a : I32) (h : Heap
   AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b94 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a : I32) (h : Heap) : AStep St :=
-  AStep.call 456 [(Value.long n_), (Value.long (BitVec.signExtend 64 a)), (Value.long d), (Value.int r)] h RetTy.int (fun r1' => (St.b100 n_ r d l5 l6 l7 a r1'))
+  AStep.call 520 [(Value.long n_), (Value.long (BitVec.signExtend 64 a)), (Value.long d), (Value.int r)] h RetTy.int (fun r1' => (St.b100 n_ r d l5 l6 l7 a r1'))
 
 def step_b100 (n_ : I64) (r : I32) (d : I64) (l5 : Ref) (l6 l7 a s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -658,7 +658,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end deterministicMillerRabin
 
 namespace millerRabin
@@ -862,7 +862,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I64) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end millerRabin
 
 namespace multiplyModP
@@ -961,7 +961,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b p : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long a), (Value.long b), (Value.long p)] h o ↔ AReaches P step (St.b0 a b p) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end multiplyModP
 
 namespace powerModP
@@ -990,7 +990,7 @@ theorem code_21 : code[21]? = some (.if_ .ne 27) := rfl
 theorem code_22 : code[22]? = some (.lload 6) := rfl
 theorem code_23 : code[23]? = some (.lload 0) := rfl
 theorem code_24 : code[24]? = some (.lload 4) := rfl
-theorem code_25 : code[25]? = some (.invokestatic 459 3 .long) := rfl
+theorem code_25 : code[25]? = some (.invokestatic 523 3 .long) := rfl
 theorem code_26 : code[26]? = some (.lstore 6) := rfl
 theorem code_27 : code[27]? = some (.lload 2) := rfl
 theorem code_28 : code[28]? = some (.iconst 1#32) := rfl
@@ -999,7 +999,7 @@ theorem code_30 : code[30]? = some (.lstore 2) := rfl
 theorem code_31 : code[31]? = some (.lload 0) := rfl
 theorem code_32 : code[32]? = some (.lload 0) := rfl
 theorem code_33 : code[33]? = some (.lload 4) := rfl
-theorem code_34 : code[34]? = some (.invokestatic 459 3 .long) := rfl
+theorem code_34 : code[34]? = some (.invokestatic 523 3 .long) := rfl
 theorem code_35 : code[35]? = some (.lstore 0) := rfl
 theorem code_36 : code[36]? = some (.goto 12) := rfl
 theorem code_37 : code[37]? = some (.lload 6) := rfl
@@ -1054,13 +1054,13 @@ def step_b16 (x y p res : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b22 x y p res) h
 
 def step_b22 (x y p res : I64) (h : Heap) : AStep St :=
-  AStep.call 459 [(Value.long res), (Value.long x), (Value.long p)] h RetTy.long (fun r1' => (St.b26 x y p res r1'))
+  AStep.call 523 [(Value.long res), (Value.long x), (Value.long p)] h RetTy.long (fun r1' => (St.b26 x y p res r1'))
 
 def step_b26 (x y p res s0 : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b27 x y p s0) h
 
 def step_b27 (x y p res : I64) (h : Heap) : AStep St :=
-  AStep.call 459 [(Value.long x), (Value.long x), (Value.long p)] h RetTy.long (fun r1' => (St.b35 x (BitVec.sshiftRight y (BitVec.toNat (1#32 &&& 63#32))) p res r1'))
+  AStep.call 523 [(Value.long x), (Value.long x), (Value.long p)] h RetTy.long (fun r1' => (St.b35 x (BitVec.sshiftRight y (BitVec.toNat (1#32 &&& 63#32))) p res r1'))
 
 def step_b35 (x y p res s0 : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b12 s0 y p res) h
@@ -1156,7 +1156,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x y p : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long x), (Value.long y), (Value.long p)] h o ↔ AReaches P step (St.b0 x y p) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end powerModP
 
 end Gen.com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck

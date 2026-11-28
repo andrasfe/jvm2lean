@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .if_ .ge 8,
   .lload 2,
   .lload 0,
-  .invokestatic 612 2 .long,
+  .invokestatic 736 2 .long,
   .lreturn,
   .lload 2,
   .lconst 0#64,
@@ -24,11 +24,11 @@ def code : Array JVM.Instr := #[
   .lload 2,
   .lrem,
   .lload 2,
-  .invokestatic 612 2 .long,
+  .invokestatic 736 2 .long,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/ShortestCoprimeSegment.gcd:(JJ)J", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 612
+abbrev id : Nat := 736
 end gcd
 
 namespace legalSegment
@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual com/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack.top:()J",
   .aload 1,
   .unsupported "invokevirtual com/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack.top:()J",
-  .invokestatic 612 2 .long,
+  .invokestatic 736 2 .long,
   .lconst 1#64,
   .lcmp,
   .if_ .ne 10,
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/ShortestCoprimeSegment.legalSegment:(Lcom/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack;Lcom/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 613
+abbrev id : Nat := 737
 end legalSegment
 
 namespace remove
@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/ShortestCoprimeSegment.remove:(Lcom/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack;Lcom/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 614
+abbrev id : Nat := 738
 end remove
 
 namespace shortestCoprimeSegment
@@ -116,11 +116,11 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual com/thealgorithms/slidingwindow/ShortestCoprimeSegment$DoubleStack.push:(J)V",
   .aload 1,
   .aload 2,
-  .invokestatic 613 2 .int,
+  .invokestatic 737 2 .int,
   .if_ .eq 61,
   .aload 1,
   .aload 2,
-  .invokestatic 614 2 .void,
+  .invokestatic 738 2 .void,
   .iload 5,
   .iload 7,
   .iload 4,
@@ -156,11 +156,11 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iload 5,
   .iadd,
-  .invokestatic 792 3 .ref,
+  .invokestatic 966 3 .ref,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/slidingwindow/ShortestCoprimeSegment.shortestCoprimeSegment:([J)[J", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 615
+abbrev id : Nat := 739
 end shortestCoprimeSegment
 
 end Gen.com_thealgorithms_slidingwindow_ShortestCoprimeSegment

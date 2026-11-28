@@ -22,9 +22,9 @@ theorem code_6 : code[6]? = some (.goto 8) := rfl
 theorem code_7 : code[7]? = some (.iconst 0#32) := rfl
 theorem code_8 : code[8]? = some (.ireturn .bool) := rfl
 theorem code_9 : code[9]? = some (.iload 0) := rfl
-theorem code_10 : code[10]? = some (.invokestatic 763 1 .int) := rfl
+theorem code_10 : code[10]? = some (.invokestatic 908 1 .int) := rfl
 theorem code_11 : code[11]? = some (.iload 1) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 763 1 .int) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 908 1 .int) := rfl
 theorem code_13 : code[13]? = some (.if_icmp .ne 16) := rfl
 theorem code_14 : code[14]? = some (.iconst 1#32) := rfl
 theorem code_15 : code[15]? = some (.goto 17) := rfl
@@ -81,10 +81,10 @@ def step_b8 (c1 c2 caseSensitive s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 def step_b9 (c1 c2 caseSensitive : I32) (h : Heap) : AStep St :=
-  AStep.call 763 [(Value.int c1)] h RetTy.int (fun r1' => (St.b11 c1 c2 caseSensitive r1'))
+  AStep.call 908 [(Value.int c1)] h RetTy.int (fun r1' => (St.b11 c1 c2 caseSensitive r1'))
 
 def step_b11 (c1 c2 caseSensitive s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 763 [(Value.int c2)] h RetTy.int (fun r1' => (St.b13 c1 c2 caseSensitive s0 r1'))
+  AStep.call 908 [(Value.int c2)] h RetTy.int (fun r1' => (St.b13 c1 c2 caseSensitive s0 r1'))
 
 def step_b13 (c1 c2 caseSensitive s0 s1 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = s1) then
@@ -205,14 +205,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (c1 c2 caseSensitive : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int c1), (Value.int c2), (Value.int caseSensitive)] h o ↔ AReaches P step (St.b0 c1 c2 caseSensitive) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end charEquals
 
 namespace findFirst
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.iconst 1#32) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 719 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 864 3 .int) := rfl
 theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -226,7 +226,7 @@ def conc : St → Frame
   | .b4 pattern text s0 => { pc := 4, locals := [(Value.ref pattern), (Value.ref text)], stack := [(Value.int s0)] }
 
 def step_b0 (pattern text : Ref) (h : Heap) : AStep St :=
-  AStep.call 719 [(Value.ref pattern), (Value.ref text), (Value.int 1#32)] h RetTy.int (fun r1' => (St.b4 pattern text r1'))
+  AStep.call 864 [(Value.ref pattern), (Value.ref text), (Value.int 1#32)] h RetTy.int (fun r1' => (St.b4 pattern text r1'))
 
 def step_b4 (pattern text : Ref) (s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -263,14 +263,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (pattern text : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref pattern), (Value.ref text)] h o ↔ AReaches P step (St.b0 pattern text) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findFirst
 
 namespace findFirstInsensitive
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 719 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 864 3 .int) := rfl
 theorem code_4 : code[4]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -284,7 +284,7 @@ def conc : St → Frame
   | .b4 pattern text s0 => { pc := 4, locals := [(Value.ref pattern), (Value.ref text)], stack := [(Value.int s0)] }
 
 def step_b0 (pattern text : Ref) (h : Heap) : AStep St :=
-  AStep.call 719 [(Value.ref pattern), (Value.ref text), (Value.int 0#32)] h RetTy.int (fun r1' => (St.b4 pattern text r1'))
+  AStep.call 864 [(Value.ref pattern), (Value.ref text), (Value.int 0#32)] h RetTy.int (fun r1' => (St.b4 pattern text r1'))
 
 def step_b4 (pattern text : Ref) (s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -321,7 +321,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (pattern text : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref pattern), (Value.ref text)] h o ↔ AReaches P step (St.b0 pattern text) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findFirstInsensitive
 
 namespace firstOccurrence
@@ -364,7 +364,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (pattern text : Ref) (caseSensitive : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref pattern), (Value.ref text), (Value.int caseSensitive)] h o ↔ AReaches P step (St.b0 pattern text caseSensitive) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end firstOccurrence
 
 end Gen.com_thealgorithms_strings_HorspoolSearch

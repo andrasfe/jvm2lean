@@ -3,6 +3,85 @@ import JVM
 
 namespace Gen.com_thealgorithms_maths_ChebyshevIteration
 
+namespace matrixVectorMultiply
+/-- Bytecode of `com/thealgorithms/maths/ChebyshevIteration.matrixVectorMultiply:([[D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .istore 2,
+  .iload 2,
+  .newarray_double,
+  .astore 3,
+  .iconst 0#32,
+  .istore 4,
+  .iload 4,
+  .iload 2,
+  .if_icmp .ge 38,
+  .dconst 0#64,
+  .dstore 5,
+  .iconst 0#32,
+  .istore 7,
+  .iload 7,
+  .iload 2,
+  .if_icmp .ge 32,
+  .dload 5,
+  .aload 0,
+  .iload 4,
+  .unsupported "aaload",
+  .iload 7,
+  .daload,
+  .aload 1,
+  .iload 7,
+  .daload,
+  .dmul,
+  .dadd,
+  .dstore 5,
+  .iinc 7 1#32,
+  .goto 15,
+  .aload 3,
+  .iload 4,
+  .dload 5,
+  .dastore,
+  .iinc 4 1#32,
+  .goto 8,
+  .aload 3,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/ChebyshevIteration.matrixVectorMultiply:([[D[D)[D", maxLocals := 8, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 389
+end matrixVectorMultiply
+
+namespace scalarMultiply
+/-- Bytecode of `com/thealgorithms/maths/ChebyshevIteration.scalarMultiply:(D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 2,
+  .arraylength,
+  .istore 3,
+  .iload 3,
+  .newarray_double,
+  .astore 4,
+  .iconst 0#32,
+  .istore 5,
+  .iload 5,
+  .iload 3,
+  .if_icmp .ge 21,
+  .aload 4,
+  .iload 5,
+  .dload 0,
+  .aload 2,
+  .iload 5,
+  .daload,
+  .dmul,
+  .dastore,
+  .iinc 5 1#32,
+  .goto 8,
+  .aload 4,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/ChebyshevIteration.scalarMultiply:(D[D)[D", maxLocals := 6, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 390
+end scalarMultiply
+
 namespace validateInputs
 /-- Bytecode of `com/thealgorithms/maths/ChebyshevIteration.validateInputs:([[D[D[DDDID)V`. -/
 def code : Array JVM.Instr := #[
@@ -45,18 +124,18 @@ def code : Array JVM.Instr := #[
   .ldc_str "Matrix A and vector x0 dimensions do not match.",
   .init_exn true,
   .athrow,
-  .unsupported "dload_3 (floating point)",
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .dload 3,
+  .dconst 0#64,
+  .dcmpg,
   .if_ .gt 48,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
   .ldc_str "Smallest eigenvalue must be positive (matrix must be positive-definite).",
   .init_exn true,
   .athrow,
-  .unsupported "dload (floating point)",
-  .unsupported "dload_3 (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .dload 5,
+  .dload 3,
+  .dcmpg,
   .if_ .gt 57,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -70,9 +149,9 @@ def code : Array JVM.Instr := #[
   .ldc_str "Max iterations must be positive.",
   .init_exn true,
   .athrow,
-  .unsupported "dload (floating point)",
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .dload 8,
+  .dconst 0#64,
+  .dcmpg,
   .if_ .gt 73,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -82,7 +161,108 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ChebyshevIteration.validateInputs:([[D[D[DDDID)V", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 349
+abbrev id : Nat := 391
 end validateInputs
+
+namespace vectorAdd
+/-- Bytecode of `com/thealgorithms/maths/ChebyshevIteration.vectorAdd:([D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .istore 2,
+  .iload 2,
+  .newarray_double,
+  .astore 3,
+  .iconst 0#32,
+  .istore 4,
+  .iload 4,
+  .iload 2,
+  .if_icmp .ge 23,
+  .aload 3,
+  .iload 4,
+  .aload 0,
+  .iload 4,
+  .daload,
+  .aload 1,
+  .iload 4,
+  .daload,
+  .dadd,
+  .dastore,
+  .iinc 4 1#32,
+  .goto 8,
+  .aload 3,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/ChebyshevIteration.vectorAdd:([D[D)[D", maxLocals := 5, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 392
+end vectorAdd
+
+namespace vectorNorm
+/-- Bytecode of `com/thealgorithms/maths/ChebyshevIteration.vectorNorm:([D)D`. -/
+def code : Array JVM.Instr := #[
+  .dconst 0#64,
+  .dstore 1,
+  .aload 0,
+  .astore 3,
+  .aload 3,
+  .arraylength,
+  .istore 4,
+  .iconst 0#32,
+  .istore 5,
+  .iload 5,
+  .iload 4,
+  .if_icmp .ge 24,
+  .aload 3,
+  .iload 5,
+  .daload,
+  .dstore 6,
+  .dload 1,
+  .dload 6,
+  .dload 6,
+  .dmul,
+  .dadd,
+  .dstore 1,
+  .iinc 5 1#32,
+  .goto 9,
+  .dload 1,
+  .invokestatic 957 1 .double,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/ChebyshevIteration.vectorNorm:([D)D", maxLocals := 8, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 393
+end vectorNorm
+
+namespace vectorSubtract
+/-- Bytecode of `com/thealgorithms/maths/ChebyshevIteration.vectorSubtract:([D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .istore 2,
+  .iload 2,
+  .newarray_double,
+  .astore 3,
+  .iconst 0#32,
+  .istore 4,
+  .iload 4,
+  .iload 2,
+  .if_icmp .ge 23,
+  .aload 3,
+  .iload 4,
+  .aload 0,
+  .iload 4,
+  .daload,
+  .aload 1,
+  .iload 4,
+  .daload,
+  .dsub,
+  .dastore,
+  .iinc 4 1#32,
+  .goto 8,
+  .aload 3,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/maths/ChebyshevIteration.vectorSubtract:([D[D)[D", maxLocals := 5, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 394
+end vectorSubtract
 
 end Gen.com_thealgorithms_maths_ChebyshevIteration

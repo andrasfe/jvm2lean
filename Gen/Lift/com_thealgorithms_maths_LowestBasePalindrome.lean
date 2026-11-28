@@ -86,7 +86,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (base : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int base)] h o ↔ AReaches P step (St.b0 base) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkBase
 
 namespace checkNumber
@@ -163,7 +163,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkNumber
 
 namespace isPalindromic
@@ -205,14 +205,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (list : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref list)] h o ↔ AReaches P step (St.b0 list) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPalindromic
 
 namespace isPalindromicInBase
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 417 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 476 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iload 1) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 416 1 .void) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 475 1 .void) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.if_icmp .gt 9) := rfl
@@ -249,10 +249,10 @@ def conc : St → Frame
   | .b15 number base => { pc := 15, locals := [(Value.int number), (Value.int base)], stack := [] }
 
 def step_b0 (number base : I32) (h : Heap) : AStep St :=
-  AStep.call 417 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number base))
+  AStep.call 476 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number base))
 
 def step_b2 (number base : I32) (h : Heap) : AStep St :=
-  AStep.call 416 [(Value.int base)] h RetTy.void (fun _ => (St.b4 number base))
+  AStep.call 475 [(Value.int base)] h RetTy.void (fun _ => (St.b4 number base))
 
 def step_b4 (number base : I32) (h : Heap) : AStep St :=
   bif BitVec.slt 1#32 number then
@@ -350,17 +350,17 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number base : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number), (Value.int base)] h o ↔ AReaches P step (St.b0 number base) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPalindromicInBase
 
 namespace lowestBasePalindrome
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 417 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 476 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iconst 2#32) := rfl
 theorem code_3 : code[3]? = some (.istore 1) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.iload 1) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 419 2 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 478 2 .int) := rfl
 theorem code_7 : code[7]? = some (.if_ .ne 10) := rfl
 theorem code_8 : code[8]? = some (.iinc 1 1#32) := rfl
 theorem code_9 : code[9]? = some (.goto 4) := rfl
@@ -386,13 +386,13 @@ def conc : St → Frame
   | .b10 number base => { pc := 10, locals := [(Value.int number), (Value.int base)], stack := [] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 417 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
+  AStep.call 476 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
 
 def step_b2 (number : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b4 number 2#32) h
 
 def step_b4 (number base : I32) (h : Heap) : AStep St :=
-  AStep.call 419 [(Value.int number), (Value.int base)] h RetTy.int (fun r1' => (St.b7 number base r1'))
+  AStep.call 478 [(Value.int number), (Value.int base)] h RetTy.int (fun r1' => (St.b7 number base r1'))
 
 def step_b7 (number base s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = 0#32) then
@@ -470,7 +470,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lowestBasePalindrome
 
 end Gen.com_thealgorithms_maths_LowestBasePalindrome

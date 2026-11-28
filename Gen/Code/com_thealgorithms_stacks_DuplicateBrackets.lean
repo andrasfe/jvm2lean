@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/DuplicateBrackets.check:(Ljava/lang/String;)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 681
+abbrev id : Nat := 805
 end check
 
 end Gen.com_thealgorithms_stacks_DuplicateBrackets

@@ -13,8 +13,8 @@ def code : Array JVM.Instr := #[
   .if_icmp .le 9,
   .aload 1,
   .aload 0,
-  .unsupported "invokestatic com/thealgorithms/divideandconquer/MedianOfTwoSortedArrays.findMedianSortedArrays:([I[I)D (floating point)",
-  .unsupported "dreturn (floating point)",
+  .invokestatic 236 2 .double,
+  .dreturn,
   .aload 0,
   .arraylength,
   .istore 2,
@@ -97,20 +97,20 @@ def code : Array JVM.Instr := #[
   .if_icmp .ne 94,
   .iload 8,
   .iload 10,
-  .invokestatic 784 2 .int,
-  .unsupported "i2d (floating point)",
-  .unsupported "dreturn (floating point)",
+  .invokestatic 949 2 .int,
+  .i2d,
+  .dreturn,
   .iload 8,
   .iload 10,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iload 9,
   .iload 11,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .iadd,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dreturn (floating point)",
+  .i2d,
+  .dconst 4611686018427387904#64,
+  .ddiv,
+  .dreturn,
   .iload 8,
   .iload 11,
   .if_icmp .le 113,
@@ -131,7 +131,7 @@ def code : Array JVM.Instr := #[
   .athrow]
 def method : JVM.Method := { name := "com/thealgorithms/divideandconquer/MedianOfTwoSortedArrays.findMedianSortedArrays:([I[I)D", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 221
+abbrev id : Nat := 236
 end findMedianSortedArrays
 
 end Gen.com_thealgorithms_divideandconquer_MedianOfTwoSortedArrays

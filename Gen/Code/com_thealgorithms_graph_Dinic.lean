@@ -8,7 +8,7 @@ namespace bfsBuildLevelGraph
 def code : Array JVM.Instr := #[
   .aload 3,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .aload 3,
   .iload 1,
   .iconst 0#32,
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Dinic.bfsBuildLevelGraph:([[III[I)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 298
+abbrev id : Nat := 319
 end bfsBuildLevelGraph
 
 namespace dfsBlocking
@@ -128,8 +128,8 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 7,
   .iaload,
-  .invokestatic 786 2 .int,
-  .invokestatic 299 6 .int,
+  .invokestatic 952 2 .int,
+  .invokestatic 320 6 .int,
   .istore 8,
   .iload 8,
   .if_ .le 68,
@@ -163,7 +163,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Dinic.dfsBlocking:([[I[I[IIII)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 299
+abbrev id : Nat := 320
 end dfsBlocking
 
 namespace maxFlow
@@ -257,7 +257,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .unsupported "aaload",
   .iload 3,
-  .invokestatic 790 2 .ref,
+  .invokestatic 964 2 .ref,
   .unsupported "aastore",
   .iinc 5 1#32,
   .goto 79,
@@ -270,7 +270,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .aload 5,
-  .invokestatic 298 4 .int,
+  .invokestatic 319 4 .int,
   .if_ .eq 121,
   .iload 3,
   .newarray .int,
@@ -281,7 +281,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .iconst 2147483647#32,
-  .invokestatic 299 6 .int,
+  .invokestatic 320 6 .int,
   .istore 8,
   .iload 6,
   .iload 8,
@@ -294,7 +294,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/Dinic.maxFlow:([[III)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 300
+abbrev id : Nat := 321
 end maxFlow
 
 end Gen.com_thealgorithms_graph_Dinic

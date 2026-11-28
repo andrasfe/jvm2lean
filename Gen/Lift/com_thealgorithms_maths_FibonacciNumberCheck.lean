@@ -29,10 +29,10 @@ theorem code_13 : code[13]? = some (.lconst 4#64) := rfl
 theorem code_14 : code[14]? = some (.lsub) := rfl
 theorem code_15 : code[15]? = some (.lstore 4) := rfl
 theorem code_16 : code[16]? = some (.lload 2) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 376 1 .int) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 431 1 .int) := rfl
 theorem code_18 : code[18]? = some (.if_ .ne 22) := rfl
 theorem code_19 : code[19]? = some (.lload 4) := rfl
-theorem code_20 : code[20]? = some (.invokestatic 376 1 .int) := rfl
+theorem code_20 : code[20]? = some (.invokestatic 431 1 .int) := rfl
 theorem code_21 : code[21]? = some (.if_ .eq 24) := rfl
 theorem code_22 : code[22]? = some (.iconst 1#32) := rfl
 theorem code_23 : code[23]? = some (.goto 25) := rfl
@@ -60,7 +60,7 @@ def conc : St → Frame
   | .b25 number value1 value2 s0 => { pc := 25, locals := [(Value.long number), Value.top, (Value.long value1), Value.top, (Value.long value2), Value.top], stack := [(Value.int s0)] }
 
 def step_b0 (number : I64) (h : Heap) : AStep St :=
-  AStep.call 376 [(Value.long (((5#64 * number) * number) + 4#64))] h RetTy.int (fun r1' => (St.b18 number (((5#64 * number) * number) + 4#64) (((5#64 * number) * number) - 4#64) r1'))
+  AStep.call 431 [(Value.long (((5#64 * number) * number) + 4#64))] h RetTy.int (fun r1' => (St.b18 number (((5#64 * number) * number) + 4#64) (((5#64 * number) * number) - 4#64) r1'))
 
 def step_b18 (number value1 value2 : I64) (s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = 0#32) then
@@ -69,7 +69,7 @@ def step_b18 (number value1 value2 : I64) (s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b19 number value1 value2) h
 
 def step_b19 (number value1 value2 : I64) (h : Heap) : AStep St :=
-  AStep.call 376 [(Value.long value2)] h RetTy.int (fun r1' => (St.b21 number value1 value2 r1'))
+  AStep.call 431 [(Value.long value2)] h RetTy.int (fun r1' => (St.b21 number value1 value2 r1'))
 
 def step_b21 (number value1 value2 : I64) (s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -158,40 +158,108 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isFibonacciNumber
 
 namespace isPerfectSquare
 theorem code_0 : code[0]? = some (.lload 0) := rfl
-theorem code_1 : code[1]? = some (.unsupported "l2d (floating point)") := rfl
+theorem code_1 : code[1]? = some (.l2d) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_3 : code[3]? = some (.d2l) := rfl
+theorem code_4 : code[4]? = some (.lstore 2) := rfl
+theorem code_5 : code[5]? = some (.lload 2) := rfl
+theorem code_6 : code[6]? = some (.lload 2) := rfl
+theorem code_7 : code[7]? = some (.lmul) := rfl
+theorem code_8 : code[8]? = some (.lload 0) := rfl
+theorem code_9 : code[9]? = some (.lcmp) := rfl
+theorem code_10 : code[10]? = some (.if_ .ne 13) := rfl
+theorem code_11 : code[11]? = some (.iconst 1#32) := rfl
+theorem code_12 : code[12]? = some (.goto 14) := rfl
+theorem code_13 : code[13]? = some (.iconst 0#32) := rfl
+theorem code_14 : code[14]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (number : I64)
+  | b3 (number : I64) (s0 : F64)
+  | b11 (number sqrt : I64)
+  | b13 (number sqrt : I64)
+  | b14 (number sqrt : I64) (s0 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 number => { pc := 0, locals := [(Value.long number), Value.top, Value.top, Value.top], stack := [] }
+  | .b3 number s0 => { pc := 3, locals := [(Value.long number), Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b11 number sqrt => { pc := 11, locals := [(Value.long number), Value.top, (Value.long sqrt), Value.top], stack := [] }
+  | .b13 number sqrt => { pc := 13, locals := [(Value.long number), Value.top, (Value.long sqrt), Value.top], stack := [] }
+  | .b14 number sqrt s0 => { pc := 14, locals := [(Value.long number), Value.top, (Value.long sqrt), Value.top], stack := [(Value.int s0)] }
 
 def step_b0 (number : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "l2d (floating point)")
+  AStep.call 957 [(Value.double (F64.ofI64 number))] h RetTy.double (fun r1' => (St.b3 number r1'))
+
+def step_b3 (number : I64) (s0 : F64) (h : Heap) : AStep St :=
+  bif !decide ((lcmpVal ((F64.toI64 s0) * (F64.toI64 s0)) number) = 0#32) then
+    AStep.jump (St.b13 number (F64.toI64 s0)) h
+  else
+    AStep.jump (St.b11 number (F64.toI64 s0)) h
+
+def step_b11 (number sqrt : I64) (h : Heap) : AStep St :=
+  AStep.jump (St.b14 number sqrt 1#32) h
+
+def step_b13 (number sqrt : I64) (h : Heap) : AStep St :=
+  AStep.jump (St.b14 number sqrt 0#32) h
+
+def step_b14 (number sqrt : I64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 number, h => step_b0 number h
+  | .b3 number s0, h => step_b3 number s0 h
+  | .b11 number sqrt, h => step_b11 number sqrt h
+  | .b13 number sqrt, h => step_b13 number sqrt h
+  | .b14 number sqrt s0, h => step_b14 number sqrt s0 h
 
 def len : St → Nat
-  | .b0 _ => 2
+  | .b0 _ => 3
+  | .b3 _ _ => 8
+  | .b11 _ _ => 2
+  | .b13 _ _ => 1
+  | .b14 _ _ _ => 1
 
 theorem sim_b0 (P : Program) (number : I64) (h : Heap) (n : Nat) :
-    execFrom P (n + 2) code { pc := 0, locals := [(Value.long number), Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 3) code { pc := 0, locals := [(Value.long number), Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 number h).run P n code conc := by
-  jvm_sim [conc, step_b0, code_0, code_1]
+  jvm_sim [conc, step_b0, code_0, code_1, code_2]
+
+theorem sim_b3 (P : Program) (number : I64) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 3, locals := [(Value.long number), Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b3 number s0 h).run P n code conc := by
+  jvm_sim [conc, step_b3, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10]
+
+theorem sim_b11 (P : Program) (number sqrt : I64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 11, locals := [(Value.long number), Value.top, (Value.long sqrt), Value.top], stack := [] } h =
+      (step_b11 number sqrt h).run P n code conc := by
+  jvm_sim [conc, step_b11, code_11, code_12]
+
+theorem sim_b13 (P : Program) (number sqrt : I64) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 13, locals := [(Value.long number), Value.top, (Value.long sqrt), Value.top], stack := [] } h =
+      (step_b13 number sqrt h).run P n code conc := by
+  jvm_sim [conc, step_b13, code_13]
+
+theorem sim_b14 (P : Program) (number sqrt : I64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 14, locals := [(Value.long number), Value.top, (Value.long sqrt), Value.top], stack := [(Value.int s0)] } h =
+      (step_b14 number sqrt s0 h).run P n code conc := by
+  jvm_sim [conc, step_b14, code_14]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 number => exact sim_b0 P number h n
+  | b3 number s0 => exact sim_b3 P number s0 h n
+  | b11 number sqrt => exact sim_b11 P number sqrt h n
+  | b13 number sqrt => exact sim_b13 P number sqrt h n
+  | b14 number sqrt s0 => exact sim_b14 P number sqrt s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -200,7 +268,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isPerfectSquare
 
 end Gen.com_thealgorithms_maths_FibonacciNumberCheck

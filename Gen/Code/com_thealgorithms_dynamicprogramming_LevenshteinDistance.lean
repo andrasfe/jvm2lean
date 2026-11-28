@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LevenshteinDistance.lambda$naiveLevenshteinDistance$1:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 249
+abbrev id : Nat := 264
 end lambda_S_naiveLevenshteinDistance_S_1
 
 end Gen.com_thealgorithms_dynamicprogramming_LevenshteinDistance

@@ -28,10 +28,10 @@ def code : Array JVM.Instr := #[
   .ldc_str "At least one measurement is required",
   .init_exn true,
   .athrow,
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dstore_2 (floating point)",
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dstore (floating point)",
+  .dconst 0#64,
+  .dstore 2,
+  .dconst 0#64,
+  .dstore 4,
   .iconst 0#32,
   .istore 6,
   .iload 6,
@@ -40,47 +40,112 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 62,
   .aload 0,
   .iload 6,
-  .unsupported "daload (floating point)",
+  .daload,
   .ldc_str "measurement",
-  .unsupported "invokestatic com/thealgorithms/streaming/KalmanFilter.requireFinite:(DLjava/lang/String;)V (floating point)",
+  .invokestatic 841 2 .void,
   .aload 1,
   .iload 6,
-  .unsupported "daload (floating point)",
+  .daload,
   .ldc_str "variance",
-  .unsupported "invokestatic com/thealgorithms/streaming/KalmanFilter.requirePositiveVariance:(DLjava/lang/String;)V (floating point)",
-  .unsupported "dconst_1 (floating point)",
+  .invokestatic 843 2 .void,
+  .dconst 4607182418800017408#64,
   .aload 1,
   .iload 6,
-  .unsupported "daload (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dstore_2 (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dload (floating point)",
+  .daload,
+  .ddiv,
+  .dstore 7,
+  .dload 2,
+  .dload 7,
+  .dadd,
+  .dstore 2,
+  .dload 4,
+  .dload 7,
   .aload 0,
   .iload 6,
-  .unsupported "daload (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dstore (floating point)",
+  .daload,
+  .dmul,
+  .dadd,
+  .dstore 4,
   .iinc 6 1#32,
   .goto 28,
   .unsupported "new com/thealgorithms/streaming/KalmanFilter$Estimate",
   .dup,
-  .unsupported "dload (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dconst_1 (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "ddiv (floating point)",
+  .dload 4,
+  .dload 2,
+  .ddiv,
+  .dconst 4607182418800017408#64,
+  .dload 2,
+  .ddiv,
   .unsupported "invokespecial com/thealgorithms/streaming/KalmanFilter$Estimate.<init>:(DD)V",
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/KalmanFilter.fuse:([D[D)Lcom/thealgorithms/streaming/KalmanFilter$Estimate;", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 700
+abbrev id : Nat := 840
 end fuse
+
+namespace requireFinite
+/-- Bytecode of `com/thealgorithms/streaming/KalmanFilter.requireFinite:(DLjava/lang/String;)V`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 915 1 .int,
+  .if_ .ne 10,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .aload 2,
+  .dload 0,
+  .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
+  .init_exn true,
+  .athrow,
+  .return_]
+def method : JVM.Method := { name := "com/thealgorithms/streaming/KalmanFilter.requireFinite:(DLjava/lang/String;)V", maxLocals := 3, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 841
+end requireFinite
+
+namespace requireNonNegativeVariance
+/-- Bytecode of `com/thealgorithms/streaming/KalmanFilter.requireNonNegativeVariance:(DLjava/lang/String;)V`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dconst 0#64,
+  .dcmpl,
+  .if_ .lt 7,
+  .dload 0,
+  .invokestatic 915 1 .int,
+  .if_ .ne 14,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .aload 2,
+  .dload 0,
+  .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
+  .init_exn true,
+  .athrow,
+  .return_]
+def method : JVM.Method := { name := "com/thealgorithms/streaming/KalmanFilter.requireNonNegativeVariance:(DLjava/lang/String;)V", maxLocals := 3, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 842
+end requireNonNegativeVariance
+
+namespace requirePositiveVariance
+/-- Bytecode of `com/thealgorithms/streaming/KalmanFilter.requirePositiveVariance:(DLjava/lang/String;)V`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dconst 0#64,
+  .dcmpl,
+  .if_ .le 7,
+  .dload 0,
+  .invokestatic 915 1 .int,
+  .if_ .ne 14,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .aload 2,
+  .dload 0,
+  .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
+  .init_exn true,
+  .athrow,
+  .return_]
+def method : JVM.Method := { name := "com/thealgorithms/streaming/KalmanFilter.requirePositiveVariance:(DLjava/lang/String;)V", maxLocals := 3, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 843
+end requirePositiveVariance
 
 end Gen.com_thealgorithms_streaming_KalmanFilter

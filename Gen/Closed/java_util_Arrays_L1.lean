@@ -205,18 +205,18 @@ theorem fn_b43_ok (P : Program) (hd : Deps P) (original : Ref) (from_ to newLeng
   bif BitVec.slt newLength 0#32 then
     (JExn.negativeArraySize.outcome h)
   else
-    Heap.withArrLen (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64))) original
-      ((JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64)))))
+    Heap.withArrLen (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64))) original
+      ((JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64)))))
       (Outcome.stuck)
       (fun n1' =>
-        Outcome.andThen (Gen.java_lang_Math.min_II_I.fn ((BitVec.ofNat 32 n1') - from_) newLength (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64)))) RetTy.int (fun r2' hr2' => fn_b43 original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2' hr2'))
+        Outcome.andThen (Gen.java_lang_Math.min_II_I.fn ((BitVec.ofNat 32 n1') - from_) newLength (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64)))) RetTy.int (fun r2' hr2' => fn_b43 original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2' hr2'))
 
 theorem fn_b30_ok (P : Program) (hd : Deps P) (original : Ref) (from_ to newLength : I32) (h : Heap) :
     AReaches P step (St.b30 original from_ to newLength) h (fn_b30 original from_ to newLength h) := by
   apply AReaches.of_step
   show AStep.Reaches P step (step_b30 original from_ to newLength h) (fn_b30 original from_ to newLength h)
   unfold step_b30 fn_b30
-  exact .cond (.halt) (.withArrLen (.halt) (.halt) (fun n1' => .call (Gen.java_lang_Math.min_II_I.fn_ok P hd.2.1 ((BitVec.ofNat 32 n1') - from_) newLength (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64)))) (fun r2' hr2' => fn_b43_ok P hd original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2' hr2')))
+  exact .cond (.halt) (.withArrLen (.halt) (.halt) (fun n1' => .call (Gen.java_lang_Math.min_II_I.fn_ok P hd.2.1 ((BitVec.ofNat 32 n1') - from_) newLength (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64)))) (fun r2' hr2' => fn_b43_ok P hd original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2' hr2')))
 
 @[jvm_fn] def fn_b16 (original : Ref) (from_ to newLength : I32) (h : Heap) : Outcome :=
   (Outcome.unsupported "new java/lang/StringBuilder")

@@ -90,6 +90,26 @@ public final class Transcriber {
         "java/lang/ArrayStoreException", "java/util/NoSuchElementException",
         "java/util/InputMismatchException", "java/util/ConcurrentModificationException");
 
+    /**
+     * {@code java.lang.Math} methods whose result the JDK specifies only up to an error bound
+     * ("within 1 ulp", "within 2 ulps"): HotSpot replaces them by platform intrinsics that need not
+     * agree with the bytecode in {@code java.base}.  They have no exact meaning to model.
+     * ({@code StrictMath} is exact and is transcribed like any other method.)
+     */
+    public static final Set<String> INEXACT_MATH = Set.of(
+        "java/lang/Math.sin:(D)D", "java/lang/Math.cos:(D)D", "java/lang/Math.tan:(D)D",
+        "java/lang/Math.asin:(D)D", "java/lang/Math.acos:(D)D", "java/lang/Math.atan:(D)D",
+        "java/lang/Math.exp:(D)D", "java/lang/Math.log:(D)D", "java/lang/Math.log10:(D)D",
+        "java/lang/Math.cbrt:(D)D", "java/lang/Math.atan2:(DD)D", "java/lang/Math.pow:(DD)D",
+        "java/lang/Math.sinh:(D)D", "java/lang/Math.cosh:(D)D", "java/lang/Math.tanh:(D)D",
+        "java/lang/Math.asinh:(D)D", "java/lang/Math.acosh:(D)D", "java/lang/Math.atanh:(D)D",
+        "java/lang/Math.hypot:(DD)D", "java/lang/Math.expm1:(D)D", "java/lang/Math.log1p:(D)D");
+
+    /** Native methods implemented by {@code JVM.nativeCall} in the Lean model (same keys). */
+    public static final Set<String> MODELED_NATIVES = Set.of(
+        "java/lang/Float.floatToRawIntBits:(F)I", "java/lang/Float.intBitsToFloat:(I)F",
+        "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D");
+
     /** Subject classes by internal name. */
     public final Map<String, ClassModel> subject = new TreeMap<>();
     private final Map<String, Optional<ClassModel>> jdkCache = new HashMap<>();
@@ -206,7 +226,8 @@ public final class Transcriber {
         m.isStatic = mm.flags().has(AccessFlag.STATIC);
         Optional<CodeModel> code = mm.code();
         if (code.isEmpty()) {
-            m.skipReason = mm.flags().has(AccessFlag.NATIVE) ? "native method" : "abstract method";
+            if (mm.flags().has(AccessFlag.NATIVE) && MODELED_NATIVES.contains(m.key())) m.isNative = true;
+            else m.skipReason = mm.flags().has(AccessFlag.NATIVE) ? "native method" : "abstract method";
             return m;
         }
         if (mm.flags().has(AccessFlag.SYNCHRONIZED)) {
@@ -268,9 +289,9 @@ public final class Transcriber {
     private static boolean mayThrow(Op op) {
         switch (op) {
             case idiv: case irem: case ldiv: case lrem:
-            case iaload: case laload: case baload: case caload: case saload:
-            case iastore: case lastore: case bastore: case castore: case sastore:
-            case arraylength: case newarray: case newarray_long:
+            case iaload: case laload: case faload: case daload: case baload: case caload: case saload:
+            case iastore: case lastore: case fastore: case dastore: case bastore: case castore: case sastore:
+            case arraylength: case newarray: case newarray_long: case newarray_double:
             case athrow: case invokestatic:
                 return true;
             default:
@@ -298,6 +319,16 @@ public final class Transcriber {
             {Opcode.CALOAD, Op.caload}, {Opcode.SALOAD, Op.saload},
             {Opcode.IASTORE, Op.iastore}, {Opcode.LASTORE, Op.lastore}, {Opcode.BASTORE, Op.bastore},
             {Opcode.CASTORE, Op.castore}, {Opcode.SASTORE, Op.sastore},
+            {Opcode.FADD, Op.fadd}, {Opcode.FSUB, Op.fsub}, {Opcode.FMUL, Op.fmul}, {Opcode.FDIV, Op.fdiv},
+            {Opcode.FREM, Op.frem}, {Opcode.FNEG, Op.fneg},
+            {Opcode.DADD, Op.dadd}, {Opcode.DSUB, Op.dsub}, {Opcode.DMUL, Op.dmul}, {Opcode.DDIV, Op.ddiv},
+            {Opcode.DREM, Op.drem}, {Opcode.DNEG, Op.dneg},
+            {Opcode.I2F, Op.i2f}, {Opcode.I2D, Op.i2d}, {Opcode.L2F, Op.l2f}, {Opcode.L2D, Op.l2d},
+            {Opcode.F2I, Op.f2i}, {Opcode.F2L, Op.f2l}, {Opcode.F2D, Op.f2d},
+            {Opcode.D2I, Op.d2i}, {Opcode.D2L, Op.d2l}, {Opcode.D2F, Op.d2f},
+            {Opcode.FCMPL, Op.fcmpl}, {Opcode.FCMPG, Op.fcmpg}, {Opcode.DCMPL, Op.dcmpl}, {Opcode.DCMPG, Op.dcmpg},
+            {Opcode.FALOAD, Op.faload}, {Opcode.DALOAD, Op.daload},
+            {Opcode.FASTORE, Op.fastore}, {Opcode.DASTORE, Op.dastore},
         };
         for (Object[] r : t) SIMPLE.put((Opcode) r[0], (Op) r[1]);
     }
@@ -326,11 +357,23 @@ public final class Transcriber {
                     o.s = s;
                     return o;
                 }
-                if (v instanceof Float || v instanceof Double) return Ins.unsupported(mn + " (floating point)", "float");
+                if (v instanceof Float f) {
+                    // floatToIntBits: every NaN constant becomes the canonical NaN (the model has only one)
+                    Ins o = Ins.of(Op.fconst);
+                    o.imm = Float.floatToIntBits(f);
+                    return o;
+                }
+                if (v instanceof Double d) {
+                    Ins o = Ins.of(Op.dconst);
+                    o.imm = Double.doubleToLongBits(d);
+                    return o;
+                }
                 return Ins.unsupported(mn + " of a non-primitive constant", "object");
             }
-            case LoadInstruction x: return local(x.typeKind(), x.slot(), Op.iload, Op.lload, Op.aload, mn);
-            case StoreInstruction x: return local(x.typeKind(), x.slot(), Op.istore, Op.lstore, Op.astore, mn);
+            case LoadInstruction x:
+                return local(x.typeKind(), x.slot(), Op.iload, Op.lload, Op.fload, Op.dload, Op.aload, mn);
+            case StoreInstruction x:
+                return local(x.typeKind(), x.slot(), Op.istore, Op.lstore, Op.fstore, Op.dstore, Op.astore, mn);
             case IncrementInstruction x: {
                 Ins o = Ins.of(Op.iinc);
                 o.n = x.slot();
@@ -338,12 +381,12 @@ public final class Transcriber {
                 return o;
             }
             case StackInstruction x: return simple(opc, mn, "stack");
-            case OperatorInstruction x: return simple(opc, mn, "float");
-            case ConvertInstruction x: return simple(opc, mn, "float");
+            case OperatorInstruction x: return simple(opc, mn, "other");
+            case ConvertInstruction x: return simple(opc, mn, "other");
             case ArrayLoadInstruction x:
-                return simple(opc, mn, opc == Opcode.AALOAD ? "array:reference" : "float");
+                return simple(opc, mn, opc == Opcode.AALOAD ? "array:reference" : "other");
             case ArrayStoreInstruction x:
-                return simple(opc, mn, opc == Opcode.AASTORE ? "array:reference" : "float");
+                return simple(opc, mn, opc == Opcode.AASTORE ? "array:reference" : "other");
             case BranchInstruction x: {
                 int t = labelIdx.get(x.target());
                 String name = opc.name();
@@ -384,13 +427,15 @@ public final class Transcriber {
                         return o;
                     }
                     case LONG: return Ins.of(Op.lreturn);
-                    case REFERENCE: return Ins.of(Op.areturn);
-                    default: return Ins.unsupported(mn + " (floating point)", "float");
+                    case FLOAT: return Ins.of(Op.freturn);
+                    case DOUBLE: return Ins.of(Op.dreturn);
+                    default: return Ins.of(Op.areturn);
                 }
             case NewPrimitiveArrayInstruction x: {
                 String k = elemKind(x.typeKind());
                 if (x.typeKind() == TypeKind.LONG) return Ins.of(Op.newarray_long);
-                if (k == null) return Ins.unsupported("newarray of " + x.typeKind().name().toLowerCase(), "float");
+                if (x.typeKind() == TypeKind.DOUBLE) return Ins.of(Op.newarray_double);
+                if (k == null) return Ins.unsupported("newarray of " + x.typeKind().name().toLowerCase(), "other");
                 Ins o = Ins.of(Op.newarray);
                 o.s = k;
                 return o;
@@ -425,13 +470,15 @@ public final class Transcriber {
         }
     }
 
-    private static Ins local(TypeKind k, int slot, Op i, Op l, Op a, String mn) {
+    private static Ins local(TypeKind k, int slot, Op i, Op l, Op f, Op d, Op a, String mn) {
         Op op;
         switch (k) {
             case INT: case BOOLEAN: case BYTE: case CHAR: case SHORT: op = i; break;
             case LONG: op = l; break;
+            case FLOAT: op = f; break;
+            case DOUBLE: op = d; break;
             case REFERENCE: op = a; break;
-            default: return Ins.unsupported(mn + " (floating point)", "float");
+            default: return Ins.unsupported(mn, "other");
         }
         Ins o = Ins.of(op);
         o.n = slot;
@@ -441,8 +488,7 @@ public final class Transcriber {
     private static Ins simple(Opcode opc, String mn, String category) {
         Op op = SIMPLE.get(opc);
         if (op != null) return Ins.of(op);
-        String cat = category.equals("float") ? "float" : category;
-        return Ins.unsupported(mn + (cat.equals("float") ? " (floating point)" : ""), cat);
+        return Ins.unsupported(mn, category);
     }
 
     private static Ins sw(Op op, List<SwitchCase> cases, Label def, Map<Label, Integer> labelIdx) {
@@ -457,7 +503,7 @@ public final class Transcriber {
         return o;
     }
 
-    /** Element kind of a modelled {@code int}-like primitive array. */
+    /** Element kind of a primitive array with 32-bit storage. */
     static String elemKind(TypeKind k) {
         switch (k) {
             case BOOLEAN: return "bool";
@@ -465,17 +511,19 @@ public final class Transcriber {
             case CHAR: return "char";
             case SHORT: return "short";
             case INT: return "int";
+            case FLOAT: return "float";
             default: return null;
         }
     }
 
-    /** Value kind of a descriptor type at a call boundary: I, J, A (reference), F (unsupported). */
+    /** Value kind of a descriptor type at a call boundary: I, J, F, D, A (reference). */
     static char argKind(ClassDesc d) {
         String s = d.descriptorString();
         switch (s.charAt(0)) {
             case 'I': case 'Z': case 'B': case 'S': case 'C': return 'I';
             case 'J': return 'J';
-            case 'F': case 'D': return 'F';
+            case 'F': return 'F';
+            case 'D': return 'D';
             default: return 'A';
         }
     }
@@ -487,7 +535,9 @@ public final class Transcriber {
             case "V": return 'V';
             case "I": case "Z": case "B": case "S": case "C": return 'I';
             case "J": return 'J';
-            case "[I": case "[Z": case "[B": case "[S": case "[C": case "[J": return 'A';
+            case "F": return 'F';
+            case "D": return 'D';
+            case "[I": case "[Z": case "[B": case "[S": case "[C": case "[J": case "[F": case "[D": return 'A';
             default: return 0;
         }
     }
@@ -509,20 +559,18 @@ public final class Transcriber {
             return Ins.unsupported(opc.name().toLowerCase() + " " + ref, cat);
         }
         MethodTypeDesc mt = x.typeSymbol();
-        for (ClassDesc p : mt.parameterList()) {
-            if (argKind(p) == 'F') return Ins.unsupported("invokestatic " + ref + " (floating point)", "float");
-        }
         char rk = retKind(mt.returnType());
-        if (rk == 0) {
-            String rs = mt.returnType().descriptorString();
-            boolean fp = rs.equals("F") || rs.equals("D");
-            return Ins.unsupported("invokestatic " + ref + (fp ? " (floating point)" : " (returns an object)"),
-                fp ? "float" : "call:returns-object");
+        if (rk == 0) return Ins.unsupported("invokestatic " + ref + " (returns an object)", "call:returns-object");
+        if (INEXACT_MATH.contains(ref)) {
+            return Ins.unsupported("invokestatic " + ref + " (the JDK specifies the result only to within 1-2 ulp)",
+                "float:inexact");
         }
         Resolved r = resolveStatic(owner, name, desc);
         if (r == null) return Ins.unsupported("invokestatic " + ref + " (class not available)", "call:unresolved");
         if (!r.mm().flags().has(AccessFlag.STATIC)) return Ins.unsupported("invokestatic " + ref + " (not static)", "call:unresolved");
-        if (r.mm().code().isEmpty()) return Ins.unsupported("invokestatic " + ref + " (native)", "call:native");
+        if (r.mm().code().isEmpty() && !MODELED_NATIVES.contains(r.key())) {
+            return Ins.unsupported("invokestatic " + ref + " (native)", "call:native");
+        }
         if (r.mm().flags().has(AccessFlag.SYNCHRONIZED)) return Ins.unsupported("invokestatic " + ref + " (synchronized)", "monitor");
         Ins o = Ins.of(Op.invokestatic);
         o.callee = r.key();

@@ -11,6 +11,1384 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_conversions_RgbHsvConversion
 
+namespace approximatelyEqualHsv
+theorem code_0 : code[0]? = some (.aload 0) := rfl
+theorem code_1 : code[1]? = some (.iconst 0#32) := rfl
+theorem code_2 : code[2]? = some (.daload) := rfl
+theorem code_3 : code[3]? = some (.aload 1) := rfl
+theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
+theorem code_5 : code[5]? = some (.daload) := rfl
+theorem code_6 : code[6]? = some (.dsub) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 942 1 .double) := rfl
+theorem code_8 : code[8]? = some (.dconst 4596373779694328218#64) := rfl
+theorem code_9 : code[9]? = some (.dcmpg) := rfl
+theorem code_10 : code[10]? = some (.if_ .ge 13) := rfl
+theorem code_11 : code[11]? = some (.iconst 1#32) := rfl
+theorem code_12 : code[12]? = some (.goto 14) := rfl
+theorem code_13 : code[13]? = some (.iconst 0#32) := rfl
+theorem code_14 : code[14]? = some (.istore 2) := rfl
+theorem code_15 : code[15]? = some (.aload 0) := rfl
+theorem code_16 : code[16]? = some (.iconst 1#32) := rfl
+theorem code_17 : code[17]? = some (.daload) := rfl
+theorem code_18 : code[18]? = some (.aload 1) := rfl
+theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
+theorem code_20 : code[20]? = some (.daload) := rfl
+theorem code_21 : code[21]? = some (.dsub) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 942 1 .double) := rfl
+theorem code_23 : code[23]? = some (.dconst 4566758108544739836#64) := rfl
+theorem code_24 : code[24]? = some (.dcmpg) := rfl
+theorem code_25 : code[25]? = some (.if_ .ge 28) := rfl
+theorem code_26 : code[26]? = some (.iconst 1#32) := rfl
+theorem code_27 : code[27]? = some (.goto 29) := rfl
+theorem code_28 : code[28]? = some (.iconst 0#32) := rfl
+theorem code_29 : code[29]? = some (.istore 3) := rfl
+theorem code_30 : code[30]? = some (.aload 0) := rfl
+theorem code_31 : code[31]? = some (.iconst 2#32) := rfl
+theorem code_32 : code[32]? = some (.daload) := rfl
+theorem code_33 : code[33]? = some (.aload 1) := rfl
+theorem code_34 : code[34]? = some (.iconst 2#32) := rfl
+theorem code_35 : code[35]? = some (.daload) := rfl
+theorem code_36 : code[36]? = some (.dsub) := rfl
+theorem code_37 : code[37]? = some (.invokestatic 942 1 .double) := rfl
+theorem code_38 : code[38]? = some (.dconst 4566758108544739836#64) := rfl
+theorem code_39 : code[39]? = some (.dcmpg) := rfl
+theorem code_40 : code[40]? = some (.if_ .ge 43) := rfl
+theorem code_41 : code[41]? = some (.iconst 1#32) := rfl
+theorem code_42 : code[42]? = some (.goto 44) := rfl
+theorem code_43 : code[43]? = some (.iconst 0#32) := rfl
+theorem code_44 : code[44]? = some (.istore 4) := rfl
+theorem code_45 : code[45]? = some (.iload 2) := rfl
+theorem code_46 : code[46]? = some (.if_ .eq 53) := rfl
+theorem code_47 : code[47]? = some (.iload 3) := rfl
+theorem code_48 : code[48]? = some (.if_ .eq 53) := rfl
+theorem code_49 : code[49]? = some (.iload 4) := rfl
+theorem code_50 : code[50]? = some (.if_ .eq 53) := rfl
+theorem code_51 : code[51]? = some (.iconst 1#32) := rfl
+theorem code_52 : code[52]? = some (.goto 54) := rfl
+theorem code_53 : code[53]? = some (.iconst 0#32) := rfl
+theorem code_54 : code[54]? = some (.ireturn .bool) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (hsv1 hsv2 : Ref)
+  | b8 (hsv1 hsv2 : Ref) (s0 : F64)
+  | b11 (hsv1 hsv2 : Ref)
+  | b13 (hsv1 hsv2 : Ref)
+  | b14 (hsv1 hsv2 : Ref) (s0 : I32)
+  | b23 (hsv1 hsv2 : Ref) (bHue : I32) (s0 : F64)
+  | b26 (hsv1 hsv2 : Ref) (bHue : I32)
+  | b28 (hsv1 hsv2 : Ref) (bHue : I32)
+  | b29 (hsv1 hsv2 : Ref) (bHue s0 : I32)
+  | b38 (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (s0 : F64)
+  | b41 (hsv1 hsv2 : Ref) (bHue bSaturation : I32)
+  | b43 (hsv1 hsv2 : Ref) (bHue bSaturation : I32)
+  | b44 (hsv1 hsv2 : Ref) (bHue bSaturation s0 : I32)
+  | b47 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32)
+  | b49 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32)
+  | b51 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32)
+  | b53 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32)
+  | b54 (hsv1 hsv2 : Ref) (bHue bSaturation bValue s0 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 hsv1 hsv2 => { pc := 0, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [] }
+  | .b8 hsv1 hsv2 s0 => { pc := 8, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b11 hsv1 hsv2 => { pc := 11, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [] }
+  | .b13 hsv1 hsv2 => { pc := 13, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [] }
+  | .b14 hsv1 hsv2 s0 => { pc := 14, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b23 hsv1 hsv2 bHue s0 => { pc := 23, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b26 hsv1 hsv2 bHue => { pc := 26, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [] }
+  | .b28 hsv1 hsv2 bHue => { pc := 28, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [] }
+  | .b29 hsv1 hsv2 bHue s0 => { pc := 29, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b38 hsv1 hsv2 bHue bSaturation s0 => { pc := 38, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [(Value.double s0)] }
+  | .b41 hsv1 hsv2 bHue bSaturation => { pc := 41, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [] }
+  | .b43 hsv1 hsv2 bHue bSaturation => { pc := 43, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [] }
+  | .b44 hsv1 hsv2 bHue bSaturation s0 => { pc := 44, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [(Value.int s0)] }
+  | .b47 hsv1 hsv2 bHue bSaturation bValue => { pc := 47, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] }
+  | .b49 hsv1 hsv2 bHue bSaturation bValue => { pc := 49, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] }
+  | .b51 hsv1 hsv2 bHue bSaturation bValue => { pc := 51, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] }
+  | .b53 hsv1 hsv2 bHue bSaturation bValue => { pc := 53, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] }
+  | .b54 hsv1 hsv2 bHue bSaturation bValue s0 => { pc := 54, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [(Value.int s0)] }
+
+def step_b0 (hsv1 hsv2 : Ref) (h : Heap) : AStep St :=
+  Heap.withLArr h hsv1 true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds 0#32 (Array.size d1') then
+        Heap.withLArr h hsv2 true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds 0#32 (Array.size d2') then
+              AStep.call 942 [(Value.double (F64.sub (Array.getD d1' (BitVec.toNat 0#32) 0#64) (Array.getD d2' (BitVec.toNat 0#32) 0#64)))] h RetTy.double (fun r3' => (St.b8 hsv1 hsv2 r3'))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b8 (hsv1 hsv2 : Ref) (s0 : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle 0#32 (F64.cmpg s0 4596373779694328218#64) then
+    AStep.jump (St.b13 hsv1 hsv2) h
+  else
+    AStep.jump (St.b11 hsv1 hsv2) h
+
+def step_b11 (hsv1 hsv2 : Ref) (h : Heap) : AStep St :=
+  AStep.jump (St.b14 hsv1 hsv2 1#32) h
+
+def step_b13 (hsv1 hsv2 : Ref) (h : Heap) : AStep St :=
+  AStep.jump (St.b14 hsv1 hsv2 0#32) h
+
+def step_b14 (hsv1 hsv2 : Ref) (s0 : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h hsv1 true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds 1#32 (Array.size d1') then
+        Heap.withLArr h hsv2 true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds 1#32 (Array.size d2') then
+              AStep.call 942 [(Value.double (F64.sub (Array.getD d1' (BitVec.toNat 1#32) 0#64) (Array.getD d2' (BitVec.toNat 1#32) 0#64)))] h RetTy.double (fun r3' => (St.b23 hsv1 hsv2 s0 r3'))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b23 (hsv1 hsv2 : Ref) (bHue : I32) (s0 : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle 0#32 (F64.cmpg s0 4566758108544739836#64) then
+    AStep.jump (St.b28 hsv1 hsv2 bHue) h
+  else
+    AStep.jump (St.b26 hsv1 hsv2 bHue) h
+
+def step_b26 (hsv1 hsv2 : Ref) (bHue : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b29 hsv1 hsv2 bHue 1#32) h
+
+def step_b28 (hsv1 hsv2 : Ref) (bHue : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b29 hsv1 hsv2 bHue 0#32) h
+
+def step_b29 (hsv1 hsv2 : Ref) (bHue s0 : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h hsv1 true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds 2#32 (Array.size d1') then
+        Heap.withLArr h hsv2 true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds 2#32 (Array.size d2') then
+              AStep.call 942 [(Value.double (F64.sub (Array.getD d1' (BitVec.toNat 2#32) 0#64) (Array.getD d2' (BitVec.toNat 2#32) 0#64)))] h RetTy.double (fun r3' => (St.b38 hsv1 hsv2 bHue s0 r3'))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b38 (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (s0 : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle 0#32 (F64.cmpg s0 4566758108544739836#64) then
+    AStep.jump (St.b43 hsv1 hsv2 bHue bSaturation) h
+  else
+    AStep.jump (St.b41 hsv1 hsv2 bHue bSaturation) h
+
+def step_b41 (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b44 hsv1 hsv2 bHue bSaturation 1#32) h
+
+def step_b43 (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b44 hsv1 hsv2 bHue bSaturation 0#32) h
+
+def step_b44 (hsv1 hsv2 : Ref) (bHue bSaturation s0 : I32) (h : Heap) : AStep St :=
+  bif decide (bHue = 0#32) then
+    AStep.jump (St.b53 hsv1 hsv2 bHue bSaturation s0) h
+  else
+    AStep.jump (St.b47 hsv1 hsv2 bHue bSaturation s0) h
+
+def step_b47 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) : AStep St :=
+  bif decide (bSaturation = 0#32) then
+    AStep.jump (St.b53 hsv1 hsv2 bHue bSaturation bValue) h
+  else
+    AStep.jump (St.b49 hsv1 hsv2 bHue bSaturation bValue) h
+
+def step_b49 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) : AStep St :=
+  bif decide (bValue = 0#32) then
+    AStep.jump (St.b53 hsv1 hsv2 bHue bSaturation bValue) h
+  else
+    AStep.jump (St.b51 hsv1 hsv2 bHue bSaturation bValue) h
+
+def step_b51 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b54 hsv1 hsv2 bHue bSaturation bValue 1#32) h
+
+def step_b53 (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b54 hsv1 hsv2 bHue bSaturation bValue 0#32) h
+
+def step_b54 (hsv1 hsv2 : Ref) (bHue bSaturation bValue s0 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 hsv1 hsv2, h => step_b0 hsv1 hsv2 h
+  | .b8 hsv1 hsv2 s0, h => step_b8 hsv1 hsv2 s0 h
+  | .b11 hsv1 hsv2, h => step_b11 hsv1 hsv2 h
+  | .b13 hsv1 hsv2, h => step_b13 hsv1 hsv2 h
+  | .b14 hsv1 hsv2 s0, h => step_b14 hsv1 hsv2 s0 h
+  | .b23 hsv1 hsv2 bHue s0, h => step_b23 hsv1 hsv2 bHue s0 h
+  | .b26 hsv1 hsv2 bHue, h => step_b26 hsv1 hsv2 bHue h
+  | .b28 hsv1 hsv2 bHue, h => step_b28 hsv1 hsv2 bHue h
+  | .b29 hsv1 hsv2 bHue s0, h => step_b29 hsv1 hsv2 bHue s0 h
+  | .b38 hsv1 hsv2 bHue bSaturation s0, h => step_b38 hsv1 hsv2 bHue bSaturation s0 h
+  | .b41 hsv1 hsv2 bHue bSaturation, h => step_b41 hsv1 hsv2 bHue bSaturation h
+  | .b43 hsv1 hsv2 bHue bSaturation, h => step_b43 hsv1 hsv2 bHue bSaturation h
+  | .b44 hsv1 hsv2 bHue bSaturation s0, h => step_b44 hsv1 hsv2 bHue bSaturation s0 h
+  | .b47 hsv1 hsv2 bHue bSaturation bValue, h => step_b47 hsv1 hsv2 bHue bSaturation bValue h
+  | .b49 hsv1 hsv2 bHue bSaturation bValue, h => step_b49 hsv1 hsv2 bHue bSaturation bValue h
+  | .b51 hsv1 hsv2 bHue bSaturation bValue, h => step_b51 hsv1 hsv2 bHue bSaturation bValue h
+  | .b53 hsv1 hsv2 bHue bSaturation bValue, h => step_b53 hsv1 hsv2 bHue bSaturation bValue h
+  | .b54 hsv1 hsv2 bHue bSaturation bValue s0, h => step_b54 hsv1 hsv2 bHue bSaturation bValue s0 h
+
+def len : St → Nat
+  | .b0 _ _ => 8
+  | .b8 _ _ _ => 3
+  | .b11 _ _ => 2
+  | .b13 _ _ => 1
+  | .b14 _ _ _ => 9
+  | .b23 _ _ _ _ => 3
+  | .b26 _ _ _ => 2
+  | .b28 _ _ _ => 1
+  | .b29 _ _ _ _ => 9
+  | .b38 _ _ _ _ _ => 3
+  | .b41 _ _ _ _ => 2
+  | .b43 _ _ _ _ => 1
+  | .b44 _ _ _ _ _ => 3
+  | .b47 _ _ _ _ _ => 2
+  | .b49 _ _ _ _ _ => 2
+  | .b51 _ _ _ _ _ => 2
+  | .b53 _ _ _ _ _ => 1
+  | .b54 _ _ _ _ _ _ => 1
+
+theorem sim_b0 (P : Program) (hsv1 hsv2 : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 0, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 hsv1 hsv2 h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (hsv1 hsv2 : Ref) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 8, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b8 hsv1 hsv2 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8, code_9, code_10]
+
+theorem sim_b11 (P : Program) (hsv1 hsv2 : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 11, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b11 hsv1 hsv2 h).run P n code conc := by
+  jvm_sim [conc, step_b11, code_11, code_12]
+
+theorem sim_b13 (P : Program) (hsv1 hsv2 : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 13, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b13 hsv1 hsv2 h).run P n code conc := by
+  jvm_sim [conc, step_b13, code_13]
+
+theorem sim_b14 (P : Program) (hsv1 hsv2 : Ref) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 9) code { pc := 14, locals := [(Value.ref hsv1), (Value.ref hsv2), Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b14 hsv1 hsv2 s0 h).run P n code conc := by
+  jvm_sim [conc, step_b14, code_14, code_15, code_16, code_17, code_18, code_19, code_20, code_21, code_22]
+
+theorem sim_b23 (P : Program) (hsv1 hsv2 : Ref) (bHue : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 23, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b23 hsv1 hsv2 bHue s0 h).run P n code conc := by
+  jvm_sim [conc, step_b23, code_23, code_24, code_25]
+
+theorem sim_b26 (P : Program) (hsv1 hsv2 : Ref) (bHue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 26, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [] } h =
+      (step_b26 hsv1 hsv2 bHue h).run P n code conc := by
+  jvm_sim [conc, step_b26, code_26, code_27]
+
+theorem sim_b28 (P : Program) (hsv1 hsv2 : Ref) (bHue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 28, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [] } h =
+      (step_b28 hsv1 hsv2 bHue h).run P n code conc := by
+  jvm_sim [conc, step_b28, code_28]
+
+theorem sim_b29 (P : Program) (hsv1 hsv2 : Ref) (bHue s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 9) code { pc := 29, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b29 hsv1 hsv2 bHue s0 h).run P n code conc := by
+  jvm_sim [conc, step_b29, code_29, code_30, code_31, code_32, code_33, code_34, code_35, code_36, code_37]
+
+theorem sim_b38 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 38, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [(Value.double s0)] } h =
+      (step_b38 hsv1 hsv2 bHue bSaturation s0 h).run P n code conc := by
+  jvm_sim [conc, step_b38, code_38, code_39, code_40]
+
+theorem sim_b41 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 41, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [] } h =
+      (step_b41 hsv1 hsv2 bHue bSaturation h).run P n code conc := by
+  jvm_sim [conc, step_b41, code_41, code_42]
+
+theorem sim_b43 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 43, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [] } h =
+      (step_b43 hsv1 hsv2 bHue bSaturation h).run P n code conc := by
+  jvm_sim [conc, step_b43, code_43]
+
+theorem sim_b44 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 44, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), Value.top], stack := [(Value.int s0)] } h =
+      (step_b44 hsv1 hsv2 bHue bSaturation s0 h).run P n code conc := by
+  jvm_sim [conc, step_b44, code_44, code_45, code_46]
+
+theorem sim_b47 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 47, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] } h =
+      (step_b47 hsv1 hsv2 bHue bSaturation bValue h).run P n code conc := by
+  jvm_sim [conc, step_b47, code_47, code_48]
+
+theorem sim_b49 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 49, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] } h =
+      (step_b49 hsv1 hsv2 bHue bSaturation bValue h).run P n code conc := by
+  jvm_sim [conc, step_b49, code_49, code_50]
+
+theorem sim_b51 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 51, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] } h =
+      (step_b51 hsv1 hsv2 bHue bSaturation bValue h).run P n code conc := by
+  jvm_sim [conc, step_b51, code_51, code_52]
+
+theorem sim_b53 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation bValue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 53, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [] } h =
+      (step_b53 hsv1 hsv2 bHue bSaturation bValue h).run P n code conc := by
+  jvm_sim [conc, step_b53, code_53]
+
+theorem sim_b54 (P : Program) (hsv1 hsv2 : Ref) (bHue bSaturation bValue s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 54, locals := [(Value.ref hsv1), (Value.ref hsv2), (Value.int bHue), (Value.int bSaturation), (Value.int bValue)], stack := [(Value.int s0)] } h =
+      (step_b54 hsv1 hsv2 bHue bSaturation bValue s0 h).run P n code conc := by
+  jvm_sim [conc, step_b54, code_54]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 hsv1 hsv2 => exact sim_b0 P hsv1 hsv2 h n
+  | b8 hsv1 hsv2 s0 => exact sim_b8 P hsv1 hsv2 s0 h n
+  | b11 hsv1 hsv2 => exact sim_b11 P hsv1 hsv2 h n
+  | b13 hsv1 hsv2 => exact sim_b13 P hsv1 hsv2 h n
+  | b14 hsv1 hsv2 s0 => exact sim_b14 P hsv1 hsv2 s0 h n
+  | b23 hsv1 hsv2 bHue s0 => exact sim_b23 P hsv1 hsv2 bHue s0 h n
+  | b26 hsv1 hsv2 bHue => exact sim_b26 P hsv1 hsv2 bHue h n
+  | b28 hsv1 hsv2 bHue => exact sim_b28 P hsv1 hsv2 bHue h n
+  | b29 hsv1 hsv2 bHue s0 => exact sim_b29 P hsv1 hsv2 bHue s0 h n
+  | b38 hsv1 hsv2 bHue bSaturation s0 => exact sim_b38 P hsv1 hsv2 bHue bSaturation s0 h n
+  | b41 hsv1 hsv2 bHue bSaturation => exact sim_b41 P hsv1 hsv2 bHue bSaturation h n
+  | b43 hsv1 hsv2 bHue bSaturation => exact sim_b43 P hsv1 hsv2 bHue bSaturation h n
+  | b44 hsv1 hsv2 bHue bSaturation s0 => exact sim_b44 P hsv1 hsv2 bHue bSaturation s0 h n
+  | b47 hsv1 hsv2 bHue bSaturation bValue => exact sim_b47 P hsv1 hsv2 bHue bSaturation bValue h n
+  | b49 hsv1 hsv2 bHue bSaturation bValue => exact sim_b49 P hsv1 hsv2 bHue bSaturation bValue h n
+  | b51 hsv1 hsv2 bHue bSaturation bValue => exact sim_b51 P hsv1 hsv2 bHue bSaturation bValue h n
+  | b53 hsv1 hsv2 bHue bSaturation bValue => exact sim_b53 P hsv1 hsv2 bHue bSaturation bValue h n
+  | b54 hsv1 hsv2 bHue bSaturation bValue s0 => exact sim_b54 P hsv1 hsv2 bHue bSaturation bValue s0 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (hsv1 hsv2 : Ref) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref hsv1), (Value.ref hsv2)] h o ↔ AReaches P step (St.b0 hsv1 hsv2) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end approximatelyEqualHsv
+
+namespace convertToInt
+theorem code_0 : code[0]? = some (.dconst 4643176031446892544#64) := rfl
+theorem code_1 : code[1]? = some (.dload 0) := rfl
+theorem code_2 : code[2]? = some (.dmul) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 956 1 .long) := rfl
+theorem code_4 : code[4]? = some (.l2i) := rfl
+theorem code_5 : code[5]? = some (.ireturn .int) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (input : F64)
+  | b4 (input : F64) (s0 : I64)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 input => { pc := 0, locals := [(Value.double input), Value.top], stack := [] }
+  | .b4 input s0 => { pc := 4, locals := [(Value.double input), Value.top], stack := [(Value.long s0)] }
+
+def step_b0 (input : F64) (h : Heap) : AStep St :=
+  AStep.call 956 [(Value.double (F64.mul 4643176031446892544#64 input))] h RetTy.long (fun r1' => (St.b4 input r1'))
+
+def step_b4 (input : F64) (s0 : I64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (BitVec.setWidth 32 s0))) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 input, h => step_b0 input h
+  | .b4 input s0, h => step_b4 input s0 h
+
+def len : St → Nat
+  | .b0 _ => 4
+  | .b4 _ _ => 2
+
+theorem sim_b0 (P : Program) (input : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 0, locals := [(Value.double input), Value.top], stack := [] } h =
+      (step_b0 input h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
+
+theorem sim_b4 (P : Program) (input : F64) (s0 : I64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 4, locals := [(Value.double input), Value.top], stack := [(Value.long s0)] } h =
+      (step_b4 input s0 h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4, code_5]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 input => exact sim_b0 P input h n
+  | b4 input s0 => exact sim_b4 P input s0 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (input : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.double input)] h o ↔ AReaches P step (St.b0 input) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end convertToInt
+
+namespace getRgbBySection
+theorem code_0 : code[0]? = some (.dload 0) := rfl
+theorem code_1 : code[1]? = some (.dconst 0#64) := rfl
+theorem code_2 : code[2]? = some (.dcmpl) := rfl
+theorem code_3 : code[3]? = some (.if_ .lt 22) := rfl
+theorem code_4 : code[4]? = some (.dload 0) := rfl
+theorem code_5 : code[5]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_6 : code[6]? = some (.dcmpg) := rfl
+theorem code_7 : code[7]? = some (.if_ .gt 22) := rfl
+theorem code_8 : code[8]? = some (.dload 2) := rfl
+theorem code_9 : code[9]? = some (.dload 4) := rfl
+theorem code_10 : code[10]? = some (.dadd) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_12 : code[12]? = some (.istore 8) := rfl
+theorem code_13 : code[13]? = some (.dload 6) := rfl
+theorem code_14 : code[14]? = some (.dload 4) := rfl
+theorem code_15 : code[15]? = some (.dadd) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_17 : code[17]? = some (.istore 9) := rfl
+theorem code_18 : code[18]? = some (.dload 4) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_20 : code[20]? = some (.istore 10) := rfl
+theorem code_21 : code[21]? = some (.goto 123) := rfl
+theorem code_22 : code[22]? = some (.dload 0) := rfl
+theorem code_23 : code[23]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_24 : code[24]? = some (.dcmpl) := rfl
+theorem code_25 : code[25]? = some (.if_ .le 44) := rfl
+theorem code_26 : code[26]? = some (.dload 0) := rfl
+theorem code_27 : code[27]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_28 : code[28]? = some (.dcmpg) := rfl
+theorem code_29 : code[29]? = some (.if_ .gt 44) := rfl
+theorem code_30 : code[30]? = some (.dload 6) := rfl
+theorem code_31 : code[31]? = some (.dload 4) := rfl
+theorem code_32 : code[32]? = some (.dadd) := rfl
+theorem code_33 : code[33]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_34 : code[34]? = some (.istore 8) := rfl
+theorem code_35 : code[35]? = some (.dload 2) := rfl
+theorem code_36 : code[36]? = some (.dload 4) := rfl
+theorem code_37 : code[37]? = some (.dadd) := rfl
+theorem code_38 : code[38]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_39 : code[39]? = some (.istore 9) := rfl
+theorem code_40 : code[40]? = some (.dload 4) := rfl
+theorem code_41 : code[41]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_42 : code[42]? = some (.istore 10) := rfl
+theorem code_43 : code[43]? = some (.goto 123) := rfl
+theorem code_44 : code[44]? = some (.dload 0) := rfl
+theorem code_45 : code[45]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_46 : code[46]? = some (.dcmpl) := rfl
+theorem code_47 : code[47]? = some (.if_ .le 66) := rfl
+theorem code_48 : code[48]? = some (.dload 0) := rfl
+theorem code_49 : code[49]? = some (.dconst 4613937818241073152#64) := rfl
+theorem code_50 : code[50]? = some (.dcmpg) := rfl
+theorem code_51 : code[51]? = some (.if_ .gt 66) := rfl
+theorem code_52 : code[52]? = some (.dload 4) := rfl
+theorem code_53 : code[53]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_54 : code[54]? = some (.istore 8) := rfl
+theorem code_55 : code[55]? = some (.dload 2) := rfl
+theorem code_56 : code[56]? = some (.dload 4) := rfl
+theorem code_57 : code[57]? = some (.dadd) := rfl
+theorem code_58 : code[58]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_59 : code[59]? = some (.istore 9) := rfl
+theorem code_60 : code[60]? = some (.dload 6) := rfl
+theorem code_61 : code[61]? = some (.dload 4) := rfl
+theorem code_62 : code[62]? = some (.dadd) := rfl
+theorem code_63 : code[63]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_64 : code[64]? = some (.istore 10) := rfl
+theorem code_65 : code[65]? = some (.goto 123) := rfl
+theorem code_66 : code[66]? = some (.dload 0) := rfl
+theorem code_67 : code[67]? = some (.dconst 4613937818241073152#64) := rfl
+theorem code_68 : code[68]? = some (.dcmpl) := rfl
+theorem code_69 : code[69]? = some (.if_ .le 88) := rfl
+theorem code_70 : code[70]? = some (.dload 0) := rfl
+theorem code_71 : code[71]? = some (.dconst 4616189618054758400#64) := rfl
+theorem code_72 : code[72]? = some (.dcmpg) := rfl
+theorem code_73 : code[73]? = some (.if_ .gt 88) := rfl
+theorem code_74 : code[74]? = some (.dload 4) := rfl
+theorem code_75 : code[75]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_76 : code[76]? = some (.istore 8) := rfl
+theorem code_77 : code[77]? = some (.dload 6) := rfl
+theorem code_78 : code[78]? = some (.dload 4) := rfl
+theorem code_79 : code[79]? = some (.dadd) := rfl
+theorem code_80 : code[80]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_81 : code[81]? = some (.istore 9) := rfl
+theorem code_82 : code[82]? = some (.dload 2) := rfl
+theorem code_83 : code[83]? = some (.dload 4) := rfl
+theorem code_84 : code[84]? = some (.dadd) := rfl
+theorem code_85 : code[85]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_86 : code[86]? = some (.istore 10) := rfl
+theorem code_87 : code[87]? = some (.goto 123) := rfl
+theorem code_88 : code[88]? = some (.dload 0) := rfl
+theorem code_89 : code[89]? = some (.dconst 4616189618054758400#64) := rfl
+theorem code_90 : code[90]? = some (.dcmpl) := rfl
+theorem code_91 : code[91]? = some (.if_ .le 110) := rfl
+theorem code_92 : code[92]? = some (.dload 0) := rfl
+theorem code_93 : code[93]? = some (.dconst 4617315517961601024#64) := rfl
+theorem code_94 : code[94]? = some (.dcmpg) := rfl
+theorem code_95 : code[95]? = some (.if_ .gt 110) := rfl
+theorem code_96 : code[96]? = some (.dload 6) := rfl
+theorem code_97 : code[97]? = some (.dload 4) := rfl
+theorem code_98 : code[98]? = some (.dadd) := rfl
+theorem code_99 : code[99]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_100 : code[100]? = some (.istore 8) := rfl
+theorem code_101 : code[101]? = some (.dload 4) := rfl
+theorem code_102 : code[102]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_103 : code[103]? = some (.istore 9) := rfl
+theorem code_104 : code[104]? = some (.dload 2) := rfl
+theorem code_105 : code[105]? = some (.dload 4) := rfl
+theorem code_106 : code[106]? = some (.dadd) := rfl
+theorem code_107 : code[107]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_108 : code[108]? = some (.istore 10) := rfl
+theorem code_109 : code[109]? = some (.goto 123) := rfl
+theorem code_110 : code[110]? = some (.dload 2) := rfl
+theorem code_111 : code[111]? = some (.dload 4) := rfl
+theorem code_112 : code[112]? = some (.dadd) := rfl
+theorem code_113 : code[113]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_114 : code[114]? = some (.istore 8) := rfl
+theorem code_115 : code[115]? = some (.dload 4) := rfl
+theorem code_116 : code[116]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_117 : code[117]? = some (.istore 9) := rfl
+theorem code_118 : code[118]? = some (.dload 6) := rfl
+theorem code_119 : code[119]? = some (.dload 4) := rfl
+theorem code_120 : code[120]? = some (.dadd) := rfl
+theorem code_121 : code[121]? = some (.invokestatic 164 1 .int) := rfl
+theorem code_122 : code[122]? = some (.istore 10) := rfl
+theorem code_123 : code[123]? = some (.iconst 3#32) := rfl
+theorem code_124 : code[124]? = some (.newarray .int) := rfl
+theorem code_125 : code[125]? = some (.dup) := rfl
+theorem code_126 : code[126]? = some (.iconst 0#32) := rfl
+theorem code_127 : code[127]? = some (.iload 8) := rfl
+theorem code_128 : code[128]? = some (.iastore) := rfl
+theorem code_129 : code[129]? = some (.dup) := rfl
+theorem code_130 : code[130]? = some (.iconst 1#32) := rfl
+theorem code_131 : code[131]? = some (.iload 9) := rfl
+theorem code_132 : code[132]? = some (.iastore) := rfl
+theorem code_133 : code[133]? = some (.dup) := rfl
+theorem code_134 : code[134]? = some (.iconst 2#32) := rfl
+theorem code_135 : code[135]? = some (.iload 10) := rfl
+theorem code_136 : code[136]? = some (.iastore) := rfl
+theorem code_137 : code[137]? = some (.areturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b4 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b8 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b12 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32)
+  | b17 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32)
+  | b20 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32)
+  | b22 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b26 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b30 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b34 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32)
+  | b39 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32)
+  | b42 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32)
+  | b44 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b48 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b52 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b54 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32)
+  | b59 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32)
+  | b64 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32)
+  | b66 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b70 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b74 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b76 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32)
+  | b81 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32)
+  | b86 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32)
+  | b88 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b92 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b96 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b100 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32)
+  | b103 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32)
+  | b108 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32)
+  | b110 (hueSection chroma matchValue secondLargestComponent : F64)
+  | b114 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32)
+  | b117 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32)
+  | b122 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32)
+  | b123 (hueSection chroma matchValue secondLargestComponent : F64) (red green blue : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 hueSection chroma matchValue secondLargestComponent => { pc := 0, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b4 hueSection chroma matchValue secondLargestComponent => { pc := 4, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b8 hueSection chroma matchValue secondLargestComponent => { pc := 8, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b12 hueSection chroma matchValue secondLargestComponent s0 => { pc := 12, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b17 hueSection chroma matchValue secondLargestComponent red s0 => { pc := 17, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b20 hueSection chroma matchValue secondLargestComponent red green s0 => { pc := 20, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] }
+  | .b22 hueSection chroma matchValue secondLargestComponent => { pc := 22, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b26 hueSection chroma matchValue secondLargestComponent => { pc := 26, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b30 hueSection chroma matchValue secondLargestComponent => { pc := 30, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b34 hueSection chroma matchValue secondLargestComponent s0 => { pc := 34, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b39 hueSection chroma matchValue secondLargestComponent red s0 => { pc := 39, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b42 hueSection chroma matchValue secondLargestComponent red green s0 => { pc := 42, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] }
+  | .b44 hueSection chroma matchValue secondLargestComponent => { pc := 44, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b48 hueSection chroma matchValue secondLargestComponent => { pc := 48, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b52 hueSection chroma matchValue secondLargestComponent => { pc := 52, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b54 hueSection chroma matchValue secondLargestComponent s0 => { pc := 54, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b59 hueSection chroma matchValue secondLargestComponent red s0 => { pc := 59, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b64 hueSection chroma matchValue secondLargestComponent red green s0 => { pc := 64, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] }
+  | .b66 hueSection chroma matchValue secondLargestComponent => { pc := 66, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b70 hueSection chroma matchValue secondLargestComponent => { pc := 70, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b74 hueSection chroma matchValue secondLargestComponent => { pc := 74, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b76 hueSection chroma matchValue secondLargestComponent s0 => { pc := 76, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b81 hueSection chroma matchValue secondLargestComponent red s0 => { pc := 81, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b86 hueSection chroma matchValue secondLargestComponent red green s0 => { pc := 86, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] }
+  | .b88 hueSection chroma matchValue secondLargestComponent => { pc := 88, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b92 hueSection chroma matchValue secondLargestComponent => { pc := 92, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b96 hueSection chroma matchValue secondLargestComponent => { pc := 96, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b100 hueSection chroma matchValue secondLargestComponent s0 => { pc := 100, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b103 hueSection chroma matchValue secondLargestComponent red s0 => { pc := 103, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b108 hueSection chroma matchValue secondLargestComponent red green s0 => { pc := 108, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] }
+  | .b110 hueSection chroma matchValue secondLargestComponent => { pc := 110, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b114 hueSection chroma matchValue secondLargestComponent s0 => { pc := 114, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b117 hueSection chroma matchValue secondLargestComponent red s0 => { pc := 117, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] }
+  | .b122 hueSection chroma matchValue secondLargestComponent red green s0 => { pc := 122, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] }
+  | .b123 hueSection chroma matchValue secondLargestComponent red green blue => { pc := 123, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), (Value.int blue)], stack := [] }
+
+def step_b0 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt (F64.cmpl hueSection 0#64) 0#32 then
+    AStep.jump (St.b22 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b4 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b4 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg hueSection 4607182418800017408#64) then
+    AStep.jump (St.b22 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b8 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b8 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add chroma matchValue))] h RetTy.int (fun r1' => (St.b12 hueSection chroma matchValue secondLargestComponent r1'))
+
+def step_b12 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add secondLargestComponent matchValue))] h RetTy.int (fun r1' => (St.b17 hueSection chroma matchValue secondLargestComponent s0 r1'))
+
+def step_b17 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double matchValue)] h RetTy.int (fun r1' => (St.b20 hueSection chroma matchValue secondLargestComponent red s0 r1'))
+
+def step_b20 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b123 hueSection chroma matchValue secondLargestComponent red green s0) h
+
+def step_b22 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl hueSection 4607182418800017408#64) 0#32 then
+    AStep.jump (St.b44 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b26 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b26 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg hueSection 4611686018427387904#64) then
+    AStep.jump (St.b44 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b30 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b30 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add secondLargestComponent matchValue))] h RetTy.int (fun r1' => (St.b34 hueSection chroma matchValue secondLargestComponent r1'))
+
+def step_b34 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add chroma matchValue))] h RetTy.int (fun r1' => (St.b39 hueSection chroma matchValue secondLargestComponent s0 r1'))
+
+def step_b39 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double matchValue)] h RetTy.int (fun r1' => (St.b42 hueSection chroma matchValue secondLargestComponent red s0 r1'))
+
+def step_b42 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b123 hueSection chroma matchValue secondLargestComponent red green s0) h
+
+def step_b44 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl hueSection 4611686018427387904#64) 0#32 then
+    AStep.jump (St.b66 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b48 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b48 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg hueSection 4613937818241073152#64) then
+    AStep.jump (St.b66 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b52 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b52 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double matchValue)] h RetTy.int (fun r1' => (St.b54 hueSection chroma matchValue secondLargestComponent r1'))
+
+def step_b54 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add chroma matchValue))] h RetTy.int (fun r1' => (St.b59 hueSection chroma matchValue secondLargestComponent s0 r1'))
+
+def step_b59 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add secondLargestComponent matchValue))] h RetTy.int (fun r1' => (St.b64 hueSection chroma matchValue secondLargestComponent red s0 r1'))
+
+def step_b64 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b123 hueSection chroma matchValue secondLargestComponent red green s0) h
+
+def step_b66 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl hueSection 4613937818241073152#64) 0#32 then
+    AStep.jump (St.b88 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b70 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b70 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg hueSection 4616189618054758400#64) then
+    AStep.jump (St.b88 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b74 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b74 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double matchValue)] h RetTy.int (fun r1' => (St.b76 hueSection chroma matchValue secondLargestComponent r1'))
+
+def step_b76 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add secondLargestComponent matchValue))] h RetTy.int (fun r1' => (St.b81 hueSection chroma matchValue secondLargestComponent s0 r1'))
+
+def step_b81 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add chroma matchValue))] h RetTy.int (fun r1' => (St.b86 hueSection chroma matchValue secondLargestComponent red s0 r1'))
+
+def step_b86 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b123 hueSection chroma matchValue secondLargestComponent red green s0) h
+
+def step_b88 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl hueSection 4616189618054758400#64) 0#32 then
+    AStep.jump (St.b110 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b92 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b92 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg hueSection 4617315517961601024#64) then
+    AStep.jump (St.b110 hueSection chroma matchValue secondLargestComponent) h
+  else
+    AStep.jump (St.b96 hueSection chroma matchValue secondLargestComponent) h
+
+def step_b96 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add secondLargestComponent matchValue))] h RetTy.int (fun r1' => (St.b100 hueSection chroma matchValue secondLargestComponent r1'))
+
+def step_b100 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double matchValue)] h RetTy.int (fun r1' => (St.b103 hueSection chroma matchValue secondLargestComponent s0 r1'))
+
+def step_b103 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add chroma matchValue))] h RetTy.int (fun r1' => (St.b108 hueSection chroma matchValue secondLargestComponent red s0 r1'))
+
+def step_b108 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b123 hueSection chroma matchValue secondLargestComponent red green s0) h
+
+def step_b110 (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add chroma matchValue))] h RetTy.int (fun r1' => (St.b114 hueSection chroma matchValue secondLargestComponent r1'))
+
+def step_b114 (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double matchValue)] h RetTy.int (fun r1' => (St.b117 hueSection chroma matchValue secondLargestComponent s0 r1'))
+
+def step_b117 (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) : AStep St :=
+  AStep.call 164 [(Value.double (F64.add secondLargestComponent matchValue))] h RetTy.int (fun r1' => (St.b122 hueSection chroma matchValue secondLargestComponent red s0 r1'))
+
+def step_b122 (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b123 hueSection chroma matchValue secondLargestComponent red green s0) h
+
+def step_b123 (hueSection chroma matchValue secondLargestComponent : F64) (red green blue : I32) (h : Heap) : AStep St :=
+  bif BitVec.slt 3#32 0#32 then
+    AStep.halt (JExn.negativeArraySize.outcome h)
+  else
+    Heap.withIArr (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) (Ref.addr (Array.size h)) isIntKind
+      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32)))))
+      (AStep.halt Outcome.stuck)
+      (fun a1' k2' d3' =>
+        bif inBounds 0#32 (Array.size d3') then
+          Heap.withIArr (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red)))) (Ref.addr (Array.size h)) isIntKind
+            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red))))))
+            (AStep.halt Outcome.stuck)
+            (fun a4' k5' d6' =>
+              bif inBounds 1#32 (Array.size d6') then
+                Heap.withIArr (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' green)))) (Ref.addr (Array.size h)) isIntKind
+                  (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' green))))))
+                  (AStep.halt Outcome.stuck)
+                  (fun a7' k8' d9' =>
+                    bif inBounds 2#32 (Array.size d9') then
+                      AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' green)))) a7' (HeapObj.iarr k8' (Array.setIfInBounds d9' (BitVec.toNat 2#32) (storeNorm k8' blue)))))
+                    else
+                      AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red)))) a4' (HeapObj.iarr k5' (Array.setIfInBounds d6' (BitVec.toNat 1#32) (storeNorm k5' green))))))
+              else
+                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32))) a1' (HeapObj.iarr k2' (Array.setIfInBounds d3' (BitVec.toNat 0#32) (storeNorm k2' red))))))
+        else
+          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat 3#32) 0#32)))))
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 hueSection chroma matchValue secondLargestComponent, h => step_b0 hueSection chroma matchValue secondLargestComponent h
+  | .b4 hueSection chroma matchValue secondLargestComponent, h => step_b4 hueSection chroma matchValue secondLargestComponent h
+  | .b8 hueSection chroma matchValue secondLargestComponent, h => step_b8 hueSection chroma matchValue secondLargestComponent h
+  | .b12 hueSection chroma matchValue secondLargestComponent s0, h => step_b12 hueSection chroma matchValue secondLargestComponent s0 h
+  | .b17 hueSection chroma matchValue secondLargestComponent red s0, h => step_b17 hueSection chroma matchValue secondLargestComponent red s0 h
+  | .b20 hueSection chroma matchValue secondLargestComponent red green s0, h => step_b20 hueSection chroma matchValue secondLargestComponent red green s0 h
+  | .b22 hueSection chroma matchValue secondLargestComponent, h => step_b22 hueSection chroma matchValue secondLargestComponent h
+  | .b26 hueSection chroma matchValue secondLargestComponent, h => step_b26 hueSection chroma matchValue secondLargestComponent h
+  | .b30 hueSection chroma matchValue secondLargestComponent, h => step_b30 hueSection chroma matchValue secondLargestComponent h
+  | .b34 hueSection chroma matchValue secondLargestComponent s0, h => step_b34 hueSection chroma matchValue secondLargestComponent s0 h
+  | .b39 hueSection chroma matchValue secondLargestComponent red s0, h => step_b39 hueSection chroma matchValue secondLargestComponent red s0 h
+  | .b42 hueSection chroma matchValue secondLargestComponent red green s0, h => step_b42 hueSection chroma matchValue secondLargestComponent red green s0 h
+  | .b44 hueSection chroma matchValue secondLargestComponent, h => step_b44 hueSection chroma matchValue secondLargestComponent h
+  | .b48 hueSection chroma matchValue secondLargestComponent, h => step_b48 hueSection chroma matchValue secondLargestComponent h
+  | .b52 hueSection chroma matchValue secondLargestComponent, h => step_b52 hueSection chroma matchValue secondLargestComponent h
+  | .b54 hueSection chroma matchValue secondLargestComponent s0, h => step_b54 hueSection chroma matchValue secondLargestComponent s0 h
+  | .b59 hueSection chroma matchValue secondLargestComponent red s0, h => step_b59 hueSection chroma matchValue secondLargestComponent red s0 h
+  | .b64 hueSection chroma matchValue secondLargestComponent red green s0, h => step_b64 hueSection chroma matchValue secondLargestComponent red green s0 h
+  | .b66 hueSection chroma matchValue secondLargestComponent, h => step_b66 hueSection chroma matchValue secondLargestComponent h
+  | .b70 hueSection chroma matchValue secondLargestComponent, h => step_b70 hueSection chroma matchValue secondLargestComponent h
+  | .b74 hueSection chroma matchValue secondLargestComponent, h => step_b74 hueSection chroma matchValue secondLargestComponent h
+  | .b76 hueSection chroma matchValue secondLargestComponent s0, h => step_b76 hueSection chroma matchValue secondLargestComponent s0 h
+  | .b81 hueSection chroma matchValue secondLargestComponent red s0, h => step_b81 hueSection chroma matchValue secondLargestComponent red s0 h
+  | .b86 hueSection chroma matchValue secondLargestComponent red green s0, h => step_b86 hueSection chroma matchValue secondLargestComponent red green s0 h
+  | .b88 hueSection chroma matchValue secondLargestComponent, h => step_b88 hueSection chroma matchValue secondLargestComponent h
+  | .b92 hueSection chroma matchValue secondLargestComponent, h => step_b92 hueSection chroma matchValue secondLargestComponent h
+  | .b96 hueSection chroma matchValue secondLargestComponent, h => step_b96 hueSection chroma matchValue secondLargestComponent h
+  | .b100 hueSection chroma matchValue secondLargestComponent s0, h => step_b100 hueSection chroma matchValue secondLargestComponent s0 h
+  | .b103 hueSection chroma matchValue secondLargestComponent red s0, h => step_b103 hueSection chroma matchValue secondLargestComponent red s0 h
+  | .b108 hueSection chroma matchValue secondLargestComponent red green s0, h => step_b108 hueSection chroma matchValue secondLargestComponent red green s0 h
+  | .b110 hueSection chroma matchValue secondLargestComponent, h => step_b110 hueSection chroma matchValue secondLargestComponent h
+  | .b114 hueSection chroma matchValue secondLargestComponent s0, h => step_b114 hueSection chroma matchValue secondLargestComponent s0 h
+  | .b117 hueSection chroma matchValue secondLargestComponent red s0, h => step_b117 hueSection chroma matchValue secondLargestComponent red s0 h
+  | .b122 hueSection chroma matchValue secondLargestComponent red green s0, h => step_b122 hueSection chroma matchValue secondLargestComponent red green s0 h
+  | .b123 hueSection chroma matchValue secondLargestComponent red green blue, h => step_b123 hueSection chroma matchValue secondLargestComponent red green blue h
+
+def len : St → Nat
+  | .b0 _ _ _ _ => 4
+  | .b4 _ _ _ _ => 4
+  | .b8 _ _ _ _ => 4
+  | .b12 _ _ _ _ _ => 5
+  | .b17 _ _ _ _ _ _ => 3
+  | .b20 _ _ _ _ _ _ _ => 2
+  | .b22 _ _ _ _ => 4
+  | .b26 _ _ _ _ => 4
+  | .b30 _ _ _ _ => 4
+  | .b34 _ _ _ _ _ => 5
+  | .b39 _ _ _ _ _ _ => 3
+  | .b42 _ _ _ _ _ _ _ => 2
+  | .b44 _ _ _ _ => 4
+  | .b48 _ _ _ _ => 4
+  | .b52 _ _ _ _ => 2
+  | .b54 _ _ _ _ _ => 5
+  | .b59 _ _ _ _ _ _ => 5
+  | .b64 _ _ _ _ _ _ _ => 2
+  | .b66 _ _ _ _ => 4
+  | .b70 _ _ _ _ => 4
+  | .b74 _ _ _ _ => 2
+  | .b76 _ _ _ _ _ => 5
+  | .b81 _ _ _ _ _ _ => 5
+  | .b86 _ _ _ _ _ _ _ => 2
+  | .b88 _ _ _ _ => 4
+  | .b92 _ _ _ _ => 4
+  | .b96 _ _ _ _ => 4
+  | .b100 _ _ _ _ _ => 3
+  | .b103 _ _ _ _ _ _ => 5
+  | .b108 _ _ _ _ _ _ _ => 2
+  | .b110 _ _ _ _ => 4
+  | .b114 _ _ _ _ _ => 3
+  | .b117 _ _ _ _ _ _ => 5
+  | .b122 _ _ _ _ _ _ _ => 1
+  | .b123 _ _ _ _ _ _ _ => 15
+
+theorem sim_b0 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 0, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
+
+theorem sim_b4 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 4, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b4 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 8, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b8 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8, code_9, code_10, code_11]
+
+theorem sim_b12 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 12, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b12 hueSection chroma matchValue secondLargestComponent s0 h).run P n code conc := by
+  jvm_sim [conc, step_b12, code_12, code_13, code_14, code_15, code_16]
+
+theorem sim_b17 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 17, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b17 hueSection chroma matchValue secondLargestComponent red s0 h).run P n code conc := by
+  jvm_sim [conc, step_b17, code_17, code_18, code_19]
+
+theorem sim_b20 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 20, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] } h =
+      (step_b20 hueSection chroma matchValue secondLargestComponent red green s0 h).run P n code conc := by
+  jvm_sim [conc, step_b20, code_20, code_21]
+
+theorem sim_b22 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 22, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b22 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b22, code_22, code_23, code_24, code_25]
+
+theorem sim_b26 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 26, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b26 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b26, code_26, code_27, code_28, code_29]
+
+theorem sim_b30 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 30, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b30 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b30, code_30, code_31, code_32, code_33]
+
+theorem sim_b34 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 34, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b34 hueSection chroma matchValue secondLargestComponent s0 h).run P n code conc := by
+  jvm_sim [conc, step_b34, code_34, code_35, code_36, code_37, code_38]
+
+theorem sim_b39 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 39, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b39 hueSection chroma matchValue secondLargestComponent red s0 h).run P n code conc := by
+  jvm_sim [conc, step_b39, code_39, code_40, code_41]
+
+theorem sim_b42 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 42, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] } h =
+      (step_b42 hueSection chroma matchValue secondLargestComponent red green s0 h).run P n code conc := by
+  jvm_sim [conc, step_b42, code_42, code_43]
+
+theorem sim_b44 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 44, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b44 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b44, code_44, code_45, code_46, code_47]
+
+theorem sim_b48 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 48, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b48 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b48, code_48, code_49, code_50, code_51]
+
+theorem sim_b52 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 52, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b52 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b52, code_52, code_53]
+
+theorem sim_b54 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 54, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b54 hueSection chroma matchValue secondLargestComponent s0 h).run P n code conc := by
+  jvm_sim [conc, step_b54, code_54, code_55, code_56, code_57, code_58]
+
+theorem sim_b59 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 59, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b59 hueSection chroma matchValue secondLargestComponent red s0 h).run P n code conc := by
+  jvm_sim [conc, step_b59, code_59, code_60, code_61, code_62, code_63]
+
+theorem sim_b64 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 64, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] } h =
+      (step_b64 hueSection chroma matchValue secondLargestComponent red green s0 h).run P n code conc := by
+  jvm_sim [conc, step_b64, code_64, code_65]
+
+theorem sim_b66 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 66, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b66 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b66, code_66, code_67, code_68, code_69]
+
+theorem sim_b70 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 70, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b70 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b70, code_70, code_71, code_72, code_73]
+
+theorem sim_b74 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 74, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b74 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b74, code_74, code_75]
+
+theorem sim_b76 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 76, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b76 hueSection chroma matchValue secondLargestComponent s0 h).run P n code conc := by
+  jvm_sim [conc, step_b76, code_76, code_77, code_78, code_79, code_80]
+
+theorem sim_b81 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 81, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b81 hueSection chroma matchValue secondLargestComponent red s0 h).run P n code conc := by
+  jvm_sim [conc, step_b81, code_81, code_82, code_83, code_84, code_85]
+
+theorem sim_b86 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 86, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] } h =
+      (step_b86 hueSection chroma matchValue secondLargestComponent red green s0 h).run P n code conc := by
+  jvm_sim [conc, step_b86, code_86, code_87]
+
+theorem sim_b88 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 88, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b88 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b88, code_88, code_89, code_90, code_91]
+
+theorem sim_b92 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 92, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b92 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b92, code_92, code_93, code_94, code_95]
+
+theorem sim_b96 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 96, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b96 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b96, code_96, code_97, code_98, code_99]
+
+theorem sim_b100 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 100, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b100 hueSection chroma matchValue secondLargestComponent s0 h).run P n code conc := by
+  jvm_sim [conc, step_b100, code_100, code_101, code_102]
+
+theorem sim_b103 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 103, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b103 hueSection chroma matchValue secondLargestComponent red s0 h).run P n code conc := by
+  jvm_sim [conc, step_b103, code_103, code_104, code_105, code_106, code_107]
+
+theorem sim_b108 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 108, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] } h =
+      (step_b108 hueSection chroma matchValue secondLargestComponent red green s0 h).run P n code conc := by
+  jvm_sim [conc, step_b108, code_108, code_109]
+
+theorem sim_b110 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 110, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b110 hueSection chroma matchValue secondLargestComponent h).run P n code conc := by
+  jvm_sim [conc, step_b110, code_110, code_111, code_112, code_113]
+
+theorem sim_b114 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 114, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, Value.top, Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b114 hueSection chroma matchValue secondLargestComponent s0 h).run P n code conc := by
+  jvm_sim [conc, step_b114, code_114, code_115, code_116]
+
+theorem sim_b117 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 117, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), Value.top, Value.top], stack := [(Value.int s0)] } h =
+      (step_b117 hueSection chroma matchValue secondLargestComponent red s0 h).run P n code conc := by
+  jvm_sim [conc, step_b117, code_117, code_118, code_119, code_120, code_121]
+
+theorem sim_b122 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green s0 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 122, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), Value.top], stack := [(Value.int s0)] } h =
+      (step_b122 hueSection chroma matchValue secondLargestComponent red green s0 h).run P n code conc := by
+  jvm_sim [conc, step_b122, code_122]
+
+theorem sim_b123 (P : Program) (hueSection chroma matchValue secondLargestComponent : F64) (red green blue : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 15) code { pc := 123, locals := [(Value.double hueSection), Value.top, (Value.double chroma), Value.top, (Value.double matchValue), Value.top, (Value.double secondLargestComponent), Value.top, (Value.int red), (Value.int green), (Value.int blue)], stack := [] } h =
+      (step_b123 hueSection chroma matchValue secondLargestComponent red green blue h).run P n code conc := by
+  jvm_sim [conc, step_b123, code_123, code_124, code_125, code_126, code_127, code_128, code_129, code_130, code_131, code_132, code_133, code_134, code_135, code_136, code_137]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 hueSection chroma matchValue secondLargestComponent => exact sim_b0 P hueSection chroma matchValue secondLargestComponent h n
+  | b4 hueSection chroma matchValue secondLargestComponent => exact sim_b4 P hueSection chroma matchValue secondLargestComponent h n
+  | b8 hueSection chroma matchValue secondLargestComponent => exact sim_b8 P hueSection chroma matchValue secondLargestComponent h n
+  | b12 hueSection chroma matchValue secondLargestComponent s0 => exact sim_b12 P hueSection chroma matchValue secondLargestComponent s0 h n
+  | b17 hueSection chroma matchValue secondLargestComponent red s0 => exact sim_b17 P hueSection chroma matchValue secondLargestComponent red s0 h n
+  | b20 hueSection chroma matchValue secondLargestComponent red green s0 => exact sim_b20 P hueSection chroma matchValue secondLargestComponent red green s0 h n
+  | b22 hueSection chroma matchValue secondLargestComponent => exact sim_b22 P hueSection chroma matchValue secondLargestComponent h n
+  | b26 hueSection chroma matchValue secondLargestComponent => exact sim_b26 P hueSection chroma matchValue secondLargestComponent h n
+  | b30 hueSection chroma matchValue secondLargestComponent => exact sim_b30 P hueSection chroma matchValue secondLargestComponent h n
+  | b34 hueSection chroma matchValue secondLargestComponent s0 => exact sim_b34 P hueSection chroma matchValue secondLargestComponent s0 h n
+  | b39 hueSection chroma matchValue secondLargestComponent red s0 => exact sim_b39 P hueSection chroma matchValue secondLargestComponent red s0 h n
+  | b42 hueSection chroma matchValue secondLargestComponent red green s0 => exact sim_b42 P hueSection chroma matchValue secondLargestComponent red green s0 h n
+  | b44 hueSection chroma matchValue secondLargestComponent => exact sim_b44 P hueSection chroma matchValue secondLargestComponent h n
+  | b48 hueSection chroma matchValue secondLargestComponent => exact sim_b48 P hueSection chroma matchValue secondLargestComponent h n
+  | b52 hueSection chroma matchValue secondLargestComponent => exact sim_b52 P hueSection chroma matchValue secondLargestComponent h n
+  | b54 hueSection chroma matchValue secondLargestComponent s0 => exact sim_b54 P hueSection chroma matchValue secondLargestComponent s0 h n
+  | b59 hueSection chroma matchValue secondLargestComponent red s0 => exact sim_b59 P hueSection chroma matchValue secondLargestComponent red s0 h n
+  | b64 hueSection chroma matchValue secondLargestComponent red green s0 => exact sim_b64 P hueSection chroma matchValue secondLargestComponent red green s0 h n
+  | b66 hueSection chroma matchValue secondLargestComponent => exact sim_b66 P hueSection chroma matchValue secondLargestComponent h n
+  | b70 hueSection chroma matchValue secondLargestComponent => exact sim_b70 P hueSection chroma matchValue secondLargestComponent h n
+  | b74 hueSection chroma matchValue secondLargestComponent => exact sim_b74 P hueSection chroma matchValue secondLargestComponent h n
+  | b76 hueSection chroma matchValue secondLargestComponent s0 => exact sim_b76 P hueSection chroma matchValue secondLargestComponent s0 h n
+  | b81 hueSection chroma matchValue secondLargestComponent red s0 => exact sim_b81 P hueSection chroma matchValue secondLargestComponent red s0 h n
+  | b86 hueSection chroma matchValue secondLargestComponent red green s0 => exact sim_b86 P hueSection chroma matchValue secondLargestComponent red green s0 h n
+  | b88 hueSection chroma matchValue secondLargestComponent => exact sim_b88 P hueSection chroma matchValue secondLargestComponent h n
+  | b92 hueSection chroma matchValue secondLargestComponent => exact sim_b92 P hueSection chroma matchValue secondLargestComponent h n
+  | b96 hueSection chroma matchValue secondLargestComponent => exact sim_b96 P hueSection chroma matchValue secondLargestComponent h n
+  | b100 hueSection chroma matchValue secondLargestComponent s0 => exact sim_b100 P hueSection chroma matchValue secondLargestComponent s0 h n
+  | b103 hueSection chroma matchValue secondLargestComponent red s0 => exact sim_b103 P hueSection chroma matchValue secondLargestComponent red s0 h n
+  | b108 hueSection chroma matchValue secondLargestComponent red green s0 => exact sim_b108 P hueSection chroma matchValue secondLargestComponent red green s0 h n
+  | b110 hueSection chroma matchValue secondLargestComponent => exact sim_b110 P hueSection chroma matchValue secondLargestComponent h n
+  | b114 hueSection chroma matchValue secondLargestComponent s0 => exact sim_b114 P hueSection chroma matchValue secondLargestComponent s0 h n
+  | b117 hueSection chroma matchValue secondLargestComponent red s0 => exact sim_b117 P hueSection chroma matchValue secondLargestComponent red s0 h n
+  | b122 hueSection chroma matchValue secondLargestComponent red green s0 => exact sim_b122 P hueSection chroma matchValue secondLargestComponent red green s0 h n
+  | b123 hueSection chroma matchValue secondLargestComponent red green blue => exact sim_b123 P hueSection chroma matchValue secondLargestComponent red green blue h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.double hueSection), (Value.double chroma), (Value.double matchValue), (Value.double secondLargestComponent)] h o ↔ AReaches P step (St.b0 hueSection chroma matchValue secondLargestComponent) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end getRgbBySection
+
+namespace hsvToRgb
+theorem code_0 : code[0]? = some (.dload 0) := rfl
+theorem code_1 : code[1]? = some (.dconst 0#64) := rfl
+theorem code_2 : code[2]? = some (.dcmpg) := rfl
+theorem code_3 : code[3]? = some (.if_ .lt 8) := rfl
+theorem code_4 : code[4]? = some (.dload 0) := rfl
+theorem code_5 : code[5]? = some (.dconst 4645040803167600640#64) := rfl
+theorem code_6 : code[6]? = some (.dcmpl) := rfl
+theorem code_7 : code[7]? = some (.if_ .le 13) := rfl
+theorem code_8 : code[8]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
+theorem code_9 : code[9]? = some (.dup) := rfl
+theorem code_10 : code[10]? = some (.ldc_str "hue should be between 0 and 360") := rfl
+theorem code_11 : code[11]? = some (.init_exn true) := rfl
+theorem code_12 : code[12]? = some (.athrow) := rfl
+theorem code_13 : code[13]? = some (.dload 2) := rfl
+theorem code_14 : code[14]? = some (.dconst 0#64) := rfl
+theorem code_15 : code[15]? = some (.dcmpg) := rfl
+theorem code_16 : code[16]? = some (.if_ .lt 21) := rfl
+theorem code_17 : code[17]? = some (.dload 2) := rfl
+theorem code_18 : code[18]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_19 : code[19]? = some (.dcmpl) := rfl
+theorem code_20 : code[20]? = some (.if_ .le 26) := rfl
+theorem code_21 : code[21]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
+theorem code_22 : code[22]? = some (.dup) := rfl
+theorem code_23 : code[23]? = some (.ldc_str "saturation should be between 0 and 1") := rfl
+theorem code_24 : code[24]? = some (.init_exn true) := rfl
+theorem code_25 : code[25]? = some (.athrow) := rfl
+theorem code_26 : code[26]? = some (.dload 4) := rfl
+theorem code_27 : code[27]? = some (.dconst 0#64) := rfl
+theorem code_28 : code[28]? = some (.dcmpg) := rfl
+theorem code_29 : code[29]? = some (.if_ .lt 34) := rfl
+theorem code_30 : code[30]? = some (.dload 4) := rfl
+theorem code_31 : code[31]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_32 : code[32]? = some (.dcmpl) := rfl
+theorem code_33 : code[33]? = some (.if_ .le 39) := rfl
+theorem code_34 : code[34]? = some (.new_exn "java/lang/IllegalArgumentException") := rfl
+theorem code_35 : code[35]? = some (.dup) := rfl
+theorem code_36 : code[36]? = some (.ldc_str "value should be between 0 and 1") := rfl
+theorem code_37 : code[37]? = some (.init_exn true) := rfl
+theorem code_38 : code[38]? = some (.athrow) := rfl
+theorem code_39 : code[39]? = some (.dload 4) := rfl
+theorem code_40 : code[40]? = some (.dload 2) := rfl
+theorem code_41 : code[41]? = some (.dmul) := rfl
+theorem code_42 : code[42]? = some (.dstore 6) := rfl
+theorem code_43 : code[43]? = some (.dload 0) := rfl
+theorem code_44 : code[44]? = some (.dconst 4633641066610819072#64) := rfl
+theorem code_45 : code[45]? = some (.ddiv) := rfl
+theorem code_46 : code[46]? = some (.dstore 8) := rfl
+theorem code_47 : code[47]? = some (.dload 6) := rfl
+theorem code_48 : code[48]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_49 : code[49]? = some (.dload 8) := rfl
+theorem code_50 : code[50]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_51 : code[51]? = some (.drem) := rfl
+theorem code_52 : code[52]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_53 : code[53]? = some (.dsub) := rfl
+theorem code_54 : code[54]? = some (.invokestatic 942 1 .double) := rfl
+theorem code_55 : code[55]? = some (.dsub) := rfl
+theorem code_56 : code[56]? = some (.dmul) := rfl
+theorem code_57 : code[57]? = some (.dstore 10) := rfl
+theorem code_58 : code[58]? = some (.dload 4) := rfl
+theorem code_59 : code[59]? = some (.dload 6) := rfl
+theorem code_60 : code[60]? = some (.dsub) := rfl
+theorem code_61 : code[61]? = some (.dstore 12) := rfl
+theorem code_62 : code[62]? = some (.dload 8) := rfl
+theorem code_63 : code[63]? = some (.dload 6) := rfl
+theorem code_64 : code[64]? = some (.dload 12) := rfl
+theorem code_65 : code[65]? = some (.dload 10) := rfl
+theorem code_66 : code[66]? = some (.invokestatic 165 4 .ref) := rfl
+theorem code_67 : code[67]? = some (.areturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (hue saturation value : F64)
+  | b4 (hue saturation value : F64)
+  | b8 (hue saturation value : F64)
+  | b13 (hue saturation value : F64)
+  | b17 (hue saturation value : F64)
+  | b21 (hue saturation value : F64)
+  | b26 (hue saturation value : F64)
+  | b30 (hue saturation value : F64)
+  | b34 (hue saturation value : F64)
+  | b39 (hue saturation value : F64)
+  | b55 (hue saturation value chroma hueSection s0 s1 s2 : F64)
+  | b67 (hue saturation value chroma hueSection secondLargestComponent matchValue : F64) (s0 : Ref)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 hue saturation value => { pc := 0, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b4 hue saturation value => { pc := 4, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b8 hue saturation value => { pc := 8, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b13 hue saturation value => { pc := 13, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b17 hue saturation value => { pc := 17, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b21 hue saturation value => { pc := 21, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b26 hue saturation value => { pc := 26, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b30 hue saturation value => { pc := 30, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b34 hue saturation value => { pc := 34, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b39 hue saturation value => { pc := 39, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b55 hue saturation value chroma hueSection s0 s1 s2 => { pc := 55, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double hueSection), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s2), (Value.double s1), (Value.double s0)] }
+  | .b67 hue saturation value chroma hueSection secondLargestComponent matchValue s0 => { pc := 67, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double hueSection), Value.top, (Value.double secondLargestComponent), Value.top, (Value.double matchValue), Value.top], stack := [(Value.ref s0)] }
+
+def step_b0 (hue saturation value : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt (F64.cmpg hue 0#64) 0#32 then
+    AStep.jump (St.b8 hue saturation value) h
+  else
+    AStep.jump (St.b4 hue saturation value) h
+
+def step_b4 (hue saturation value : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl hue 4645040803167600640#64) 0#32 then
+    AStep.jump (St.b13 hue saturation value) h
+  else
+    AStep.jump (St.b8 hue saturation value) h
+
+def step_b8 (hue saturation value : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "hue should be between 0 and 360") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "hue should be between 0 and 360"))))
+
+def step_b13 (hue saturation value : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt (F64.cmpg saturation 0#64) 0#32 then
+    AStep.jump (St.b21 hue saturation value) h
+  else
+    AStep.jump (St.b17 hue saturation value) h
+
+def step_b17 (hue saturation value : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl saturation 4607182418800017408#64) 0#32 then
+    AStep.jump (St.b26 hue saturation value) h
+  else
+    AStep.jump (St.b21 hue saturation value) h
+
+def step_b21 (hue saturation value : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "saturation should be between 0 and 1") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "saturation should be between 0 and 1"))))
+
+def step_b26 (hue saturation value : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt (F64.cmpg value 0#64) 0#32 then
+    AStep.jump (St.b34 hue saturation value) h
+  else
+    AStep.jump (St.b30 hue saturation value) h
+
+def step_b30 (hue saturation value : F64) (h : Heap) : AStep St :=
+  bif BitVec.sle (F64.cmpl value 4607182418800017408#64) 0#32 then
+    AStep.jump (St.b39 hue saturation value) h
+  else
+    AStep.jump (St.b34 hue saturation value) h
+
+def step_b34 (hue saturation value : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "value should be between 0 and 1") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "value should be between 0 and 1"))))
+
+def step_b39 (hue saturation value : F64) (h : Heap) : AStep St :=
+  AStep.call 942 [(Value.double (F64.sub (F64.rem (F64.div hue 4633641066610819072#64) 4611686018427387904#64) 4607182418800017408#64))] h RetTy.double (fun r1' => (St.b55 hue saturation value (F64.mul value saturation) (F64.div hue 4633641066610819072#64) (F64.mul value saturation) 4607182418800017408#64 r1'))
+
+def step_b55 (hue saturation value chroma hueSection s0 s1 s2 : F64) (h : Heap) : AStep St :=
+  AStep.call 165 [(Value.double hueSection), (Value.double chroma), (Value.double (F64.sub value chroma)), (Value.double (F64.mul s0 (F64.sub s1 s2)))] h RetTy.ref (fun r1' => (St.b67 hue saturation value chroma hueSection (F64.mul s0 (F64.sub s1 s2)) (F64.sub value chroma) r1'))
+
+def step_b67 (hue saturation value chroma hueSection secondLargestComponent matchValue : F64) (s0 : Ref) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.ref s0)) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 hue saturation value, h => step_b0 hue saturation value h
+  | .b4 hue saturation value, h => step_b4 hue saturation value h
+  | .b8 hue saturation value, h => step_b8 hue saturation value h
+  | .b13 hue saturation value, h => step_b13 hue saturation value h
+  | .b17 hue saturation value, h => step_b17 hue saturation value h
+  | .b21 hue saturation value, h => step_b21 hue saturation value h
+  | .b26 hue saturation value, h => step_b26 hue saturation value h
+  | .b30 hue saturation value, h => step_b30 hue saturation value h
+  | .b34 hue saturation value, h => step_b34 hue saturation value h
+  | .b39 hue saturation value, h => step_b39 hue saturation value h
+  | .b55 hue saturation value chroma hueSection s0 s1 s2, h => step_b55 hue saturation value chroma hueSection s0 s1 s2 h
+  | .b67 hue saturation value chroma hueSection secondLargestComponent matchValue s0, h => step_b67 hue saturation value chroma hueSection secondLargestComponent matchValue s0 h
+
+def len : St → Nat
+  | .b0 _ _ _ => 4
+  | .b4 _ _ _ => 4
+  | .b8 _ _ _ => 5
+  | .b13 _ _ _ => 4
+  | .b17 _ _ _ => 4
+  | .b21 _ _ _ => 5
+  | .b26 _ _ _ => 4
+  | .b30 _ _ _ => 4
+  | .b34 _ _ _ => 5
+  | .b39 _ _ _ => 16
+  | .b55 _ _ _ _ _ _ _ _ => 12
+  | .b67 _ _ _ _ _ _ _ _ => 1
+
+theorem sim_b0 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 0, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
+
+theorem sim_b4 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 4, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b4 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 8, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b8 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8, code_9, code_10, code_11, code_12]
+
+theorem sim_b13 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 13, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b13 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b13, code_13, code_14, code_15, code_16]
+
+theorem sim_b17 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 17, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b17 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b17, code_17, code_18, code_19, code_20]
+
+theorem sim_b21 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 21, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b21 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b21, code_21, code_22, code_23, code_24, code_25]
+
+theorem sim_b26 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 26, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b26 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b26, code_26, code_27, code_28, code_29]
+
+theorem sim_b30 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 30, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b30 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b30, code_30, code_31, code_32, code_33]
+
+theorem sim_b34 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 34, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b34 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b34, code_34, code_35, code_36, code_37, code_38]
+
+theorem sim_b39 (P : Program) (hue saturation value : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 16) code { pc := 39, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b39 hue saturation value h).run P n code conc := by
+  jvm_sim [conc, step_b39, code_39, code_40, code_41, code_42, code_43, code_44, code_45, code_46, code_47, code_48, code_49, code_50, code_51, code_52, code_53, code_54]
+
+theorem sim_b55 (P : Program) (hue saturation value chroma hueSection s0 s1 s2 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 12) code { pc := 55, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double hueSection), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s2), (Value.double s1), (Value.double s0)] } h =
+      (step_b55 hue saturation value chroma hueSection s0 s1 s2 h).run P n code conc := by
+  jvm_sim [conc, step_b55, code_55, code_56, code_57, code_58, code_59, code_60, code_61, code_62, code_63, code_64, code_65, code_66]
+
+theorem sim_b67 (P : Program) (hue saturation value chroma hueSection secondLargestComponent matchValue : F64) (s0 : Ref) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 67, locals := [(Value.double hue), Value.top, (Value.double saturation), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double hueSection), Value.top, (Value.double secondLargestComponent), Value.top, (Value.double matchValue), Value.top], stack := [(Value.ref s0)] } h =
+      (step_b67 hue saturation value chroma hueSection secondLargestComponent matchValue s0 h).run P n code conc := by
+  jvm_sim [conc, step_b67, code_67]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 hue saturation value => exact sim_b0 P hue saturation value h n
+  | b4 hue saturation value => exact sim_b4 P hue saturation value h n
+  | b8 hue saturation value => exact sim_b8 P hue saturation value h n
+  | b13 hue saturation value => exact sim_b13 P hue saturation value h n
+  | b17 hue saturation value => exact sim_b17 P hue saturation value h n
+  | b21 hue saturation value => exact sim_b21 P hue saturation value h n
+  | b26 hue saturation value => exact sim_b26 P hue saturation value h n
+  | b30 hue saturation value => exact sim_b30 P hue saturation value h n
+  | b34 hue saturation value => exact sim_b34 P hue saturation value h n
+  | b39 hue saturation value => exact sim_b39 P hue saturation value h n
+  | b55 hue saturation value chroma hueSection s0 s1 s2 => exact sim_b55 P hue saturation value chroma hueSection s0 s1 s2 h n
+  | b67 hue saturation value chroma hueSection secondLargestComponent matchValue s0 => exact sim_b67 P hue saturation value chroma hueSection secondLargestComponent matchValue s0 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (hue saturation value : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.double hue), (Value.double saturation), (Value.double value)] h o ↔ AReaches P step (St.b0 hue saturation value) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end hsvToRgb
+
 namespace rgbToHsv
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.if_ .lt 5) := rfl
@@ -43,7 +1421,112 @@ theorem code_27 : code[27]? = some (.ldc_str "blue should be between 0 and 255")
 theorem code_28 : code[28]? = some (.init_exn true) := rfl
 theorem code_29 : code[29]? = some (.athrow) := rfl
 theorem code_30 : code[30]? = some (.iload 0) := rfl
-theorem code_31 : code[31]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_31 : code[31]? = some (.i2d) := rfl
+theorem code_32 : code[32]? = some (.dconst 4643176031446892544#64) := rfl
+theorem code_33 : code[33]? = some (.ddiv) := rfl
+theorem code_34 : code[34]? = some (.dstore 3) := rfl
+theorem code_35 : code[35]? = some (.iload 1) := rfl
+theorem code_36 : code[36]? = some (.i2d) := rfl
+theorem code_37 : code[37]? = some (.dconst 4643176031446892544#64) := rfl
+theorem code_38 : code[38]? = some (.ddiv) := rfl
+theorem code_39 : code[39]? = some (.dstore 5) := rfl
+theorem code_40 : code[40]? = some (.iload 2) := rfl
+theorem code_41 : code[41]? = some (.i2d) := rfl
+theorem code_42 : code[42]? = some (.dconst 4643176031446892544#64) := rfl
+theorem code_43 : code[43]? = some (.ddiv) := rfl
+theorem code_44 : code[44]? = some (.dstore 7) := rfl
+theorem code_45 : code[45]? = some (.dload 3) := rfl
+theorem code_46 : code[46]? = some (.dload 5) := rfl
+theorem code_47 : code[47]? = some (.invokestatic 948 2 .double) := rfl
+theorem code_48 : code[48]? = some (.dload 7) := rfl
+theorem code_49 : code[49]? = some (.invokestatic 948 2 .double) := rfl
+theorem code_50 : code[50]? = some (.dstore 9) := rfl
+theorem code_51 : code[51]? = some (.dload 9) := rfl
+theorem code_52 : code[52]? = some (.dload 3) := rfl
+theorem code_53 : code[53]? = some (.dload 5) := rfl
+theorem code_54 : code[54]? = some (.invokestatic 951 2 .double) := rfl
+theorem code_55 : code[55]? = some (.dload 7) := rfl
+theorem code_56 : code[56]? = some (.invokestatic 951 2 .double) := rfl
+theorem code_57 : code[57]? = some (.dsub) := rfl
+theorem code_58 : code[58]? = some (.dstore 11) := rfl
+theorem code_59 : code[59]? = some (.dload 9) := rfl
+theorem code_60 : code[60]? = some (.dconst 0#64) := rfl
+theorem code_61 : code[61]? = some (.dcmpl) := rfl
+theorem code_62 : code[62]? = some (.if_ .ne 65) := rfl
+theorem code_63 : code[63]? = some (.dconst 0#64) := rfl
+theorem code_64 : code[64]? = some (.goto 68) := rfl
+theorem code_65 : code[65]? = some (.dload 11) := rfl
+theorem code_66 : code[66]? = some (.dload 9) := rfl
+theorem code_67 : code[67]? = some (.ddiv) := rfl
+theorem code_68 : code[68]? = some (.dstore 13) := rfl
+theorem code_69 : code[69]? = some (.dload 11) := rfl
+theorem code_70 : code[70]? = some (.dconst 0#64) := rfl
+theorem code_71 : code[71]? = some (.dcmpl) := rfl
+theorem code_72 : code[72]? = some (.if_ .ne 76) := rfl
+theorem code_73 : code[73]? = some (.dconst 0#64) := rfl
+theorem code_74 : code[74]? = some (.dstore 15) := rfl
+theorem code_75 : code[75]? = some (.goto 116) := rfl
+theorem code_76 : code[76]? = some (.dload 9) := rfl
+theorem code_77 : code[77]? = some (.dload 3) := rfl
+theorem code_78 : code[78]? = some (.dcmpl) := rfl
+theorem code_79 : code[79]? = some (.if_ .ne 91) := rfl
+theorem code_80 : code[80]? = some (.dconst 4633641066610819072#64) := rfl
+theorem code_81 : code[81]? = some (.dconst 0#64) := rfl
+theorem code_82 : code[82]? = some (.dload 5) := rfl
+theorem code_83 : code[83]? = some (.dload 7) := rfl
+theorem code_84 : code[84]? = some (.dsub) := rfl
+theorem code_85 : code[85]? = some (.dload 11) := rfl
+theorem code_86 : code[86]? = some (.ddiv) := rfl
+theorem code_87 : code[87]? = some (.dadd) := rfl
+theorem code_88 : code[88]? = some (.dmul) := rfl
+theorem code_89 : code[89]? = some (.dstore 15) := rfl
+theorem code_90 : code[90]? = some (.goto 116) := rfl
+theorem code_91 : code[91]? = some (.dload 9) := rfl
+theorem code_92 : code[92]? = some (.dload 5) := rfl
+theorem code_93 : code[93]? = some (.dcmpl) := rfl
+theorem code_94 : code[94]? = some (.if_ .ne 106) := rfl
+theorem code_95 : code[95]? = some (.dconst 4633641066610819072#64) := rfl
+theorem code_96 : code[96]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_97 : code[97]? = some (.dload 7) := rfl
+theorem code_98 : code[98]? = some (.dload 3) := rfl
+theorem code_99 : code[99]? = some (.dsub) := rfl
+theorem code_100 : code[100]? = some (.dload 11) := rfl
+theorem code_101 : code[101]? = some (.ddiv) := rfl
+theorem code_102 : code[102]? = some (.dadd) := rfl
+theorem code_103 : code[103]? = some (.dmul) := rfl
+theorem code_104 : code[104]? = some (.dstore 15) := rfl
+theorem code_105 : code[105]? = some (.goto 116) := rfl
+theorem code_106 : code[106]? = some (.dconst 4633641066610819072#64) := rfl
+theorem code_107 : code[107]? = some (.dconst 4616189618054758400#64) := rfl
+theorem code_108 : code[108]? = some (.dload 3) := rfl
+theorem code_109 : code[109]? = some (.dload 5) := rfl
+theorem code_110 : code[110]? = some (.dsub) := rfl
+theorem code_111 : code[111]? = some (.dload 11) := rfl
+theorem code_112 : code[112]? = some (.ddiv) := rfl
+theorem code_113 : code[113]? = some (.dadd) := rfl
+theorem code_114 : code[114]? = some (.dmul) := rfl
+theorem code_115 : code[115]? = some (.dstore 15) := rfl
+theorem code_116 : code[116]? = some (.dload 15) := rfl
+theorem code_117 : code[117]? = some (.dconst 4645040803167600640#64) := rfl
+theorem code_118 : code[118]? = some (.dadd) := rfl
+theorem code_119 : code[119]? = some (.dconst 4645040803167600640#64) := rfl
+theorem code_120 : code[120]? = some (.drem) := rfl
+theorem code_121 : code[121]? = some (.dstore 15) := rfl
+theorem code_122 : code[122]? = some (.iconst 3#32) := rfl
+theorem code_123 : code[123]? = some (.newarray_double) := rfl
+theorem code_124 : code[124]? = some (.dup) := rfl
+theorem code_125 : code[125]? = some (.iconst 0#32) := rfl
+theorem code_126 : code[126]? = some (.dload 15) := rfl
+theorem code_127 : code[127]? = some (.dastore) := rfl
+theorem code_128 : code[128]? = some (.dup) := rfl
+theorem code_129 : code[129]? = some (.iconst 1#32) := rfl
+theorem code_130 : code[130]? = some (.dload 13) := rfl
+theorem code_131 : code[131]? = some (.dastore) := rfl
+theorem code_132 : code[132]? = some (.dup) := rfl
+theorem code_133 : code[133]? = some (.iconst 2#32) := rfl
+theorem code_134 : code[134]? = some (.dload 9) := rfl
+theorem code_135 : code[135]? = some (.dastore) := rfl
+theorem code_136 : code[136]? = some (.areturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -57,6 +1540,20 @@ inductive St where
   | b22 (red green blue : I32)
   | b25 (red green blue : I32)
   | b30 (red green blue : I32)
+  | b48 (red green blue : I32) (dRed dGreen dBlue s0 : F64)
+  | b50 (red green blue : I32) (dRed dGreen dBlue s0 : F64)
+  | b55 (red green blue : I32) (dRed dGreen dBlue value s0 s1 : F64)
+  | b57 (red green blue : I32) (dRed dGreen dBlue value s0 s1 : F64)
+  | b63 (red green blue : I32) (dRed dGreen dBlue value chroma : F64)
+  | b65 (red green blue : I32) (dRed dGreen dBlue value chroma : F64)
+  | b68 (red green blue : I32) (dRed dGreen dBlue value chroma s0 : F64)
+  | b73 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64)
+  | b76 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64)
+  | b80 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64)
+  | b91 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64)
+  | b95 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64)
+  | b106 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64)
+  | b116 (red green blue : I32) (dRed dGreen dBlue value chroma saturation hue : F64)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
@@ -70,6 +1567,20 @@ def conc : St → Frame
   | .b22 red green blue => { pc := 22, locals := [(Value.int red), (Value.int green), (Value.int blue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b25 red green blue => { pc := 25, locals := [(Value.int red), (Value.int green), (Value.int blue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b30 red green blue => { pc := 30, locals := [(Value.int red), (Value.int green), (Value.int blue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b48 red green blue dRed dGreen dBlue s0 => { pc := 48, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b50 red green blue dRed dGreen dBlue s0 => { pc := 50, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b55 red green blue dRed dGreen dBlue value s0 s1 => { pc := 55, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.double s0)] }
+  | .b57 red green blue dRed dGreen dBlue value s0 s1 => { pc := 57, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.double s0)] }
+  | .b63 red green blue dRed dGreen dBlue value chroma => { pc := 63, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b65 red green blue dRed dGreen dBlue value chroma => { pc := 65, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b68 red green blue dRed dGreen dBlue value chroma s0 => { pc := 68, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
+  | .b73 red green blue dRed dGreen dBlue value chroma saturation => { pc := 73, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] }
+  | .b76 red green blue dRed dGreen dBlue value chroma saturation => { pc := 76, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] }
+  | .b80 red green blue dRed dGreen dBlue value chroma saturation => { pc := 80, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] }
+  | .b91 red green blue dRed dGreen dBlue value chroma saturation => { pc := 91, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] }
+  | .b95 red green blue dRed dGreen dBlue value chroma saturation => { pc := 95, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] }
+  | .b106 red green blue dRed dGreen dBlue value chroma saturation => { pc := 106, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] }
+  | .b116 red green blue dRed dGreen dBlue value chroma saturation hue => { pc := 116, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, (Value.double hue), Value.top], stack := [] }
 
 def step_b0 (red green blue : I32) (h : Heap) : AStep St :=
   bif BitVec.slt red 0#32 then
@@ -117,7 +1628,85 @@ def step_b25 (red green blue : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "blue should be between 0 and 255") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "blue should be between 0 and 255"))))
 
 def step_b30 (red green blue : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "i2d (floating point)")
+  AStep.call 948 [(Value.double (F64.div (F64.ofI32 red) 4643176031446892544#64)), (Value.double (F64.div (F64.ofI32 green) 4643176031446892544#64))] h RetTy.double (fun r1' => (St.b48 red green blue (F64.div (F64.ofI32 red) 4643176031446892544#64) (F64.div (F64.ofI32 green) 4643176031446892544#64) (F64.div (F64.ofI32 blue) 4643176031446892544#64) r1'))
+
+def step_b48 (red green blue : I32) (dRed dGreen dBlue s0 : F64) (h : Heap) : AStep St :=
+  AStep.call 948 [(Value.double s0), (Value.double dBlue)] h RetTy.double (fun r1' => (St.b50 red green blue dRed dGreen dBlue r1'))
+
+def step_b50 (red green blue : I32) (dRed dGreen dBlue s0 : F64) (h : Heap) : AStep St :=
+  AStep.call 951 [(Value.double dRed), (Value.double dGreen)] h RetTy.double (fun r1' => (St.b55 red green blue dRed dGreen dBlue s0 s0 r1'))
+
+def step_b55 (red green blue : I32) (dRed dGreen dBlue value s0 s1 : F64) (h : Heap) : AStep St :=
+  AStep.call 951 [(Value.double s1), (Value.double dBlue)] h RetTy.double (fun r1' => (St.b57 red green blue dRed dGreen dBlue value s0 r1'))
+
+def step_b57 (red green blue : I32) (dRed dGreen dBlue value s0 s1 : F64) (h : Heap) : AStep St :=
+  bif !decide ((F64.cmpl value 0#64) = 0#32) then
+    AStep.jump (St.b65 red green blue dRed dGreen dBlue value (F64.sub s0 s1)) h
+  else
+    AStep.jump (St.b63 red green blue dRed dGreen dBlue value (F64.sub s0 s1)) h
+
+def step_b63 (red green blue : I32) (dRed dGreen dBlue value chroma : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b68 red green blue dRed dGreen dBlue value chroma 0#64) h
+
+def step_b65 (red green blue : I32) (dRed dGreen dBlue value chroma : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b68 red green blue dRed dGreen dBlue value chroma (F64.div chroma value)) h
+
+def step_b68 (red green blue : I32) (dRed dGreen dBlue value chroma s0 : F64) (h : Heap) : AStep St :=
+  bif !decide ((F64.cmpl chroma 0#64) = 0#32) then
+    AStep.jump (St.b76 red green blue dRed dGreen dBlue value chroma s0) h
+  else
+    AStep.jump (St.b73 red green blue dRed dGreen dBlue value chroma s0) h
+
+def step_b73 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b116 red green blue dRed dGreen dBlue value chroma saturation 0#64) h
+
+def step_b76 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) : AStep St :=
+  bif !decide ((F64.cmpl value dRed) = 0#32) then
+    AStep.jump (St.b91 red green blue dRed dGreen dBlue value chroma saturation) h
+  else
+    AStep.jump (St.b80 red green blue dRed dGreen dBlue value chroma saturation) h
+
+def step_b80 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b116 red green blue dRed dGreen dBlue value chroma saturation (F64.mul 4633641066610819072#64 (F64.add 0#64 (F64.div (F64.sub dGreen dBlue) chroma)))) h
+
+def step_b91 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) : AStep St :=
+  bif !decide ((F64.cmpl value dGreen) = 0#32) then
+    AStep.jump (St.b106 red green blue dRed dGreen dBlue value chroma saturation) h
+  else
+    AStep.jump (St.b95 red green blue dRed dGreen dBlue value chroma saturation) h
+
+def step_b95 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b116 red green blue dRed dGreen dBlue value chroma saturation (F64.mul 4633641066610819072#64 (F64.add 4611686018427387904#64 (F64.div (F64.sub dBlue dRed) chroma)))) h
+
+def step_b106 (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) : AStep St :=
+  AStep.jump (St.b116 red green blue dRed dGreen dBlue value chroma saturation (F64.mul 4633641066610819072#64 (F64.add 4616189618054758400#64 (F64.div (F64.sub dRed dGreen) chroma)))) h
+
+def step_b116 (red green blue : I32) (dRed dGreen dBlue value chroma saturation hue : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 3#32 0#32 then
+    AStep.halt (JExn.negativeArraySize.outcome h)
+  else
+    Heap.withLArr (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) (Ref.addr (Array.size h)) true
+      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64)))))
+      (AStep.halt Outcome.stuck)
+      (fun a1' d2' =>
+        bif inBounds 0#32 (Array.size d2') then
+          Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64)))) (Ref.addr (Array.size h)) true
+            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64))))))
+            (AStep.halt Outcome.stuck)
+            (fun a3' d4' =>
+              bif inBounds 1#32 (Array.size d4') then
+                Heap.withLArr (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64)))) a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat 1#32) saturation))) (Ref.addr (Array.size h)) true
+                  (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64)))) a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat 1#32) saturation)))))
+                  (AStep.halt Outcome.stuck)
+                  (fun a5' d6' =>
+                    bif inBounds 2#32 (Array.size d6') then
+                      AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64)))) a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat 1#32) saturation))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat 2#32) value))))
+                    else
+                      AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64)))) a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat 1#32) saturation)))))
+              else
+                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat 0#32) (F64.rem (F64.add hue 4645040803167600640#64) 4645040803167600640#64))))))
+        else
+          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat 3#32) 0#64)))))
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -131,6 +1720,20 @@ def step : St → Heap → AStep St
   | .b22 red green blue, h => step_b22 red green blue h
   | .b25 red green blue, h => step_b25 red green blue h
   | .b30 red green blue, h => step_b30 red green blue h
+  | .b48 red green blue dRed dGreen dBlue s0, h => step_b48 red green blue dRed dGreen dBlue s0 h
+  | .b50 red green blue dRed dGreen dBlue s0, h => step_b50 red green blue dRed dGreen dBlue s0 h
+  | .b55 red green blue dRed dGreen dBlue value s0 s1, h => step_b55 red green blue dRed dGreen dBlue value s0 s1 h
+  | .b57 red green blue dRed dGreen dBlue value s0 s1, h => step_b57 red green blue dRed dGreen dBlue value s0 s1 h
+  | .b63 red green blue dRed dGreen dBlue value chroma, h => step_b63 red green blue dRed dGreen dBlue value chroma h
+  | .b65 red green blue dRed dGreen dBlue value chroma, h => step_b65 red green blue dRed dGreen dBlue value chroma h
+  | .b68 red green blue dRed dGreen dBlue value chroma s0, h => step_b68 red green blue dRed dGreen dBlue value chroma s0 h
+  | .b73 red green blue dRed dGreen dBlue value chroma saturation, h => step_b73 red green blue dRed dGreen dBlue value chroma saturation h
+  | .b76 red green blue dRed dGreen dBlue value chroma saturation, h => step_b76 red green blue dRed dGreen dBlue value chroma saturation h
+  | .b80 red green blue dRed dGreen dBlue value chroma saturation, h => step_b80 red green blue dRed dGreen dBlue value chroma saturation h
+  | .b91 red green blue dRed dGreen dBlue value chroma saturation, h => step_b91 red green blue dRed dGreen dBlue value chroma saturation h
+  | .b95 red green blue dRed dGreen dBlue value chroma saturation, h => step_b95 red green blue dRed dGreen dBlue value chroma saturation h
+  | .b106 red green blue dRed dGreen dBlue value chroma saturation, h => step_b106 red green blue dRed dGreen dBlue value chroma saturation h
+  | .b116 red green blue dRed dGreen dBlue value chroma saturation hue, h => step_b116 red green blue dRed dGreen dBlue value chroma saturation hue h
 
 def len : St → Nat
   | .b0 _ _ _ => 2
@@ -142,7 +1745,21 @@ def len : St → Nat
   | .b20 _ _ _ => 2
   | .b22 _ _ _ => 3
   | .b25 _ _ _ => 5
-  | .b30 _ _ _ => 2
+  | .b30 _ _ _ => 18
+  | .b48 _ _ _ _ _ _ _ => 2
+  | .b50 _ _ _ _ _ _ _ => 5
+  | .b55 _ _ _ _ _ _ _ _ _ => 2
+  | .b57 _ _ _ _ _ _ _ _ _ => 6
+  | .b63 _ _ _ _ _ _ _ _ => 2
+  | .b65 _ _ _ _ _ _ _ _ => 3
+  | .b68 _ _ _ _ _ _ _ _ _ => 5
+  | .b73 _ _ _ _ _ _ _ _ _ => 3
+  | .b76 _ _ _ _ _ _ _ _ _ => 4
+  | .b80 _ _ _ _ _ _ _ _ _ => 11
+  | .b91 _ _ _ _ _ _ _ _ _ => 4
+  | .b95 _ _ _ _ _ _ _ _ _ => 11
+  | .b106 _ _ _ _ _ _ _ _ _ => 10
+  | .b116 _ _ _ _ _ _ _ _ _ _ => 21
 
 theorem sim_b0 (P : Program) (red green blue : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.int red), (Value.int green), (Value.int blue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -190,9 +1807,79 @@ theorem sim_b25 (P : Program) (red green blue : I32) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b25, code_25, code_26, code_27, code_28, code_29]
 
 theorem sim_b30 (P : Program) (red green blue : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 2) code { pc := 30, locals := [(Value.int red), (Value.int green), (Value.int blue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 18) code { pc := 30, locals := [(Value.int red), (Value.int green), (Value.int blue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b30 red green blue h).run P n code conc := by
-  jvm_sim [conc, step_b30, code_30, code_31]
+  jvm_sim [conc, step_b30, code_30, code_31, code_32, code_33, code_34, code_35, code_36, code_37, code_38, code_39, code_40, code_41, code_42, code_43, code_44, code_45, code_46, code_47]
+
+theorem sim_b48 (P : Program) (red green blue : I32) (dRed dGreen dBlue s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 48, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b48 red green blue dRed dGreen dBlue s0 h).run P n code conc := by
+  jvm_sim [conc, step_b48, code_48, code_49]
+
+theorem sim_b50 (P : Program) (red green blue : I32) (dRed dGreen dBlue s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 50, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b50 red green blue dRed dGreen dBlue s0 h).run P n code conc := by
+  jvm_sim [conc, step_b50, code_50, code_51, code_52, code_53, code_54]
+
+theorem sim_b55 (P : Program) (red green blue : I32) (dRed dGreen dBlue value s0 s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 55, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.double s0)] } h =
+      (step_b55 red green blue dRed dGreen dBlue value s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b55, code_55, code_56]
+
+theorem sim_b57 (P : Program) (red green blue : I32) (dRed dGreen dBlue value s0 s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 57, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.double s0)] } h =
+      (step_b57 red green blue dRed dGreen dBlue value s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b57, code_57, code_58, code_59, code_60, code_61, code_62]
+
+theorem sim_b63 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 63, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b63 red green blue dRed dGreen dBlue value chroma h).run P n code conc := by
+  jvm_sim [conc, step_b63, code_63, code_64]
+
+theorem sim_b65 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 65, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b65 red green blue dRed dGreen dBlue value chroma h).run P n code conc := by
+  jvm_sim [conc, step_b65, code_65, code_66, code_67]
+
+theorem sim_b68 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 68, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b68 red green blue dRed dGreen dBlue value chroma s0 h).run P n code conc := by
+  jvm_sim [conc, step_b68, code_68, code_69, code_70, code_71, code_72]
+
+theorem sim_b73 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 73, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b73 red green blue dRed dGreen dBlue value chroma saturation h).run P n code conc := by
+  jvm_sim [conc, step_b73, code_73, code_74, code_75]
+
+theorem sim_b76 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 76, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b76 red green blue dRed dGreen dBlue value chroma saturation h).run P n code conc := by
+  jvm_sim [conc, step_b76, code_76, code_77, code_78, code_79]
+
+theorem sim_b80 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 11) code { pc := 80, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b80 red green blue dRed dGreen dBlue value chroma saturation h).run P n code conc := by
+  jvm_sim [conc, step_b80, code_80, code_81, code_82, code_83, code_84, code_85, code_86, code_87, code_88, code_89, code_90]
+
+theorem sim_b91 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 91, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b91 red green blue dRed dGreen dBlue value chroma saturation h).run P n code conc := by
+  jvm_sim [conc, step_b91, code_91, code_92, code_93, code_94]
+
+theorem sim_b95 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 11) code { pc := 95, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b95 red green blue dRed dGreen dBlue value chroma saturation h).run P n code conc := by
+  jvm_sim [conc, step_b95, code_95, code_96, code_97, code_98, code_99, code_100, code_101, code_102, code_103, code_104, code_105]
+
+theorem sim_b106 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 10) code { pc := 106, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b106 red green blue dRed dGreen dBlue value chroma saturation h).run P n code conc := by
+  jvm_sim [conc, step_b106, code_106, code_107, code_108, code_109, code_110, code_111, code_112, code_113, code_114, code_115]
+
+theorem sim_b116 (P : Program) (red green blue : I32) (dRed dGreen dBlue value chroma saturation hue : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 21) code { pc := 116, locals := [(Value.int red), (Value.int green), (Value.int blue), (Value.double dRed), Value.top, (Value.double dGreen), Value.top, (Value.double dBlue), Value.top, (Value.double value), Value.top, (Value.double chroma), Value.top, (Value.double saturation), Value.top, (Value.double hue), Value.top], stack := [] } h =
+      (step_b116 red green blue dRed dGreen dBlue value chroma saturation hue h).run P n code conc := by
+  jvm_sim [conc, step_b116, code_116, code_117, code_118, code_119, code_120, code_121, code_122, code_123, code_124, code_125, code_126, code_127, code_128, code_129, code_130, code_131, code_132, code_133, code_134, code_135, code_136]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -207,6 +1894,20 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b22 red green blue => exact sim_b22 P red green blue h n
   | b25 red green blue => exact sim_b25 P red green blue h n
   | b30 red green blue => exact sim_b30 P red green blue h n
+  | b48 red green blue dRed dGreen dBlue s0 => exact sim_b48 P red green blue dRed dGreen dBlue s0 h n
+  | b50 red green blue dRed dGreen dBlue s0 => exact sim_b50 P red green blue dRed dGreen dBlue s0 h n
+  | b55 red green blue dRed dGreen dBlue value s0 s1 => exact sim_b55 P red green blue dRed dGreen dBlue value s0 s1 h n
+  | b57 red green blue dRed dGreen dBlue value s0 s1 => exact sim_b57 P red green blue dRed dGreen dBlue value s0 s1 h n
+  | b63 red green blue dRed dGreen dBlue value chroma => exact sim_b63 P red green blue dRed dGreen dBlue value chroma h n
+  | b65 red green blue dRed dGreen dBlue value chroma => exact sim_b65 P red green blue dRed dGreen dBlue value chroma h n
+  | b68 red green blue dRed dGreen dBlue value chroma s0 => exact sim_b68 P red green blue dRed dGreen dBlue value chroma s0 h n
+  | b73 red green blue dRed dGreen dBlue value chroma saturation => exact sim_b73 P red green blue dRed dGreen dBlue value chroma saturation h n
+  | b76 red green blue dRed dGreen dBlue value chroma saturation => exact sim_b76 P red green blue dRed dGreen dBlue value chroma saturation h n
+  | b80 red green blue dRed dGreen dBlue value chroma saturation => exact sim_b80 P red green blue dRed dGreen dBlue value chroma saturation h n
+  | b91 red green blue dRed dGreen dBlue value chroma saturation => exact sim_b91 P red green blue dRed dGreen dBlue value chroma saturation h n
+  | b95 red green blue dRed dGreen dBlue value chroma saturation => exact sim_b95 P red green blue dRed dGreen dBlue value chroma saturation h n
+  | b106 red green blue dRed dGreen dBlue value chroma saturation => exact sim_b106 P red green blue dRed dGreen dBlue value chroma saturation h n
+  | b116 red green blue dRed dGreen dBlue value chroma saturation hue => exact sim_b116 P red green blue dRed dGreen dBlue value chroma saturation hue h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -215,7 +1916,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (red green blue : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int red), (Value.int green), (Value.int blue)] h o ↔ AReaches P step (St.b0 red green blue) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end rgbToHsv
 
 end Gen.com_thealgorithms_conversions_RgbHsvConversion

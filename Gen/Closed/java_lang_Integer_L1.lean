@@ -11,6 +11,41 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.java_lang_Integer
 
+namespace compareUnsigned
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ Gen.java_lang_Integer.compare.Deps P ∧ True
+
+@[jvm_fn] def fn_b7 (x y s0 : I32) (h : Heap) : Outcome :=
+  (Outcome.returned (some (Value.int s0)) h)
+
+theorem fn_b7_ok (P : Program) (hd : Deps P) (x y s0 : I32) (h : Heap) :
+    AReaches P step (St.b7 x y s0) h (fn_b7 x y s0 h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b7 x y s0 h) (fn_b7 x y s0 h)
+  unfold step_b7 fn_b7
+  exact .halt
+
+@[jvm_fn] def fn_b0 (x y : I32) (h : Heap) : Outcome :=
+  Outcome.andThen (Gen.java_lang_Integer.compare.fn (x + (-2147483648#32)) (y + (-2147483648#32)) h) RetTy.int (fun r1' hr1' => fn_b7 x y r1' hr1')
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (x y : I32) (h : Heap) :
+    AReaches P step (St.b0 x y) h (fn_b0 x y h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 x y h) (fn_b0 x y h)
+  unfold step_b0 fn_b0
+  exact .call (Gen.java_lang_Integer.compare.fn_ok P hd.2.1 (x + (-2147483648#32)) (y + (-2147483648#32)) h) (fun r1' hr1' => fn_b7_ok P hd x y r1' hr1')
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (x y : I32) (h : Heap) : Outcome :=
+  fn_b0 x y h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (x y : I32) (h : Heap) :
+    Calls P id [(Value.int x), (Value.int y)] h (fn x y h) :=
+  (correct P hd.1 x y h _).mpr (fn_b0_ok P hd x y h)
+end compareUnsigned
+
 namespace highestOneBit
 /-- The methods this one calls are where its bytecode expects them. -/
 def Deps (P : Program) : Prop :=

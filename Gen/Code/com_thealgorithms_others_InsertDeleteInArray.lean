@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/InsertDeleteInArray.deleteElement:([II)[I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 556
+abbrev id : Nat := 649
 end deleteElement
 
 namespace insertElement
@@ -122,7 +122,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/InsertDeleteInArray.insertElement:([III)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 557
+abbrev id : Nat := 650
 end insertElement
 
 end Gen.com_thealgorithms_others_InsertDeleteInArray

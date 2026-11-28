@@ -70,6 +70,7 @@ import Gen.Lift.com_thealgorithms_conversions_AnytoAny
 import Gen.Lift.com_thealgorithms_conversions_Base64
 import Gen.Lift.com_thealgorithms_conversions_BinaryToDecimal
 import Gen.Lift.com_thealgorithms_conversions_BinaryToOctal
+import Gen.Lift.com_thealgorithms_conversions_CoordinateConverter
 import Gen.Lift.com_thealgorithms_conversions_DecimalToAnyBase
 import Gen.Lift.com_thealgorithms_conversions_DecimalToBinary
 import Gen.Lift.com_thealgorithms_conversions_DecimalToHexadecimal
@@ -85,11 +86,13 @@ import Gen.Lift.com_thealgorithms_conversions_OctalToDecimal
 import Gen.Lift.com_thealgorithms_conversions_OctalToHexadecimal
 import Gen.Lift.com_thealgorithms_conversions_RgbHsvConversion
 import Gen.Lift.com_thealgorithms_conversions_RomanToInteger
+import Gen.Lift.com_thealgorithms_conversions_TemperatureConverter
 import Gen.Lift.com_thealgorithms_conversions_TimeConverter
 import Gen.Lift.com_thealgorithms_conversions_TurkishToLatinConversion
 import Gen.Lift.com_thealgorithms_datastructures_graphs_BipartiteGraphDFS
 import Gen.Lift.com_thealgorithms_datastructures_graphs_BoruvkaAlgorithm
 import Gen.Lift.com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm
+import Gen.Lift.com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm
 import Gen.Lift.com_thealgorithms_datastructures_graphs_WelshPowell
 import Gen.Lift.com_thealgorithms_datastructures_heaps_MergeKSortedArrays
 import Gen.Lift.com_thealgorithms_datastructures_lists_CreateAndDetectLoop
@@ -165,7 +168,9 @@ import Gen.Lift.com_thealgorithms_dynamicprogramming_WineProblem
 import Gen.Lift.com_thealgorithms_geometry_BentleyOttmann
 import Gen.Lift.com_thealgorithms_geometry_ConvexHull
 import Gen.Lift.com_thealgorithms_geometry_LineIntersection
+import Gen.Lift.com_thealgorithms_geometry_MidpointEllipse
 import Gen.Lift.com_thealgorithms_geometry_Point
+import Gen.Lift.com_thealgorithms_geometry_WusLine
 import Gen.Lift.com_thealgorithms_graph_BronKerbosch
 import Gen.Lift.com_thealgorithms_graph_Dinic
 import Gen.Lift.com_thealgorithms_graph_Edmonds
@@ -178,10 +183,14 @@ import Gen.Lift.com_thealgorithms_graph_TarjanBridges
 import Gen.Lift.com_thealgorithms_graph_TravelingSalesman
 import Gen.Lift.com_thealgorithms_graph_YensKShortestPaths
 import Gen.Lift.com_thealgorithms_graph_ZeroOneBfs
+import Gen.Lift.com_thealgorithms_greedyalgorithms_ActivitySelection
+import Gen.Lift.com_thealgorithms_greedyalgorithms_BandwidthAllocation
+import Gen.Lift.com_thealgorithms_greedyalgorithms_FractionalKnapsack
 import Gen.Lift.com_thealgorithms_greedyalgorithms_KCenters
 import Gen.Lift.com_thealgorithms_greedyalgorithms_MergeIntervals
 import Gen.Lift.com_thealgorithms_greedyalgorithms_MinimumWaitingTime
 import Gen.Lift.com_thealgorithms_greedyalgorithms_StockProfitCalculator
+import Gen.Lift.com_thealgorithms_machinelearning_KNearestNeighbors
 import Gen.Lift.com_thealgorithms_machinelearning_Perceptron
 import Gen.Lift.com_thealgorithms_maths_AbsoluteMax
 import Gen.Lift.com_thealgorithms_maths_AbsoluteMin
@@ -189,16 +198,24 @@ import Gen.Lift.com_thealgorithms_maths_AbsoluteValue
 import Gen.Lift.com_thealgorithms_maths_AbundantNumber
 import Gen.Lift.com_thealgorithms_maths_AliquotSum
 import Gen.Lift.com_thealgorithms_maths_AmicableNumber
+import Gen.Lift.com_thealgorithms_maths_Area
+import Gen.Lift.com_thealgorithms_maths_AutoCorrelation
 import Gen.Lift.com_thealgorithms_maths_AutomorphicNumber
 import Gen.Lift.com_thealgorithms_maths_Average
 import Gen.Lift.com_thealgorithms_maths_BellNumbers
 import Gen.Lift.com_thealgorithms_maths_BinaryPow
 import Gen.Lift.com_thealgorithms_maths_BinomialCoefficient
 import Gen.Lift.com_thealgorithms_maths_CatalanNumbers
+import Gen.Lift.com_thealgorithms_maths_Ceil
+import Gen.Lift.com_thealgorithms_maths_ChebyshevIteration
 import Gen.Lift.com_thealgorithms_maths_ChineseRemainderTheorem
 import Gen.Lift.com_thealgorithms_maths_Combinations
+import Gen.Lift.com_thealgorithms_maths_Convolution
+import Gen.Lift.com_thealgorithms_maths_Correlation
+import Gen.Lift.com_thealgorithms_maths_CrossCorrelation
 import Gen.Lift.com_thealgorithms_maths_DigitalRoot
 import Gen.Lift.com_thealgorithms_maths_DisariumNumber
+import Gen.Lift.com_thealgorithms_maths_DistanceBetweenTwoPoints
 import Gen.Lift.com_thealgorithms_maths_DistanceFormula
 import Gen.Lift.com_thealgorithms_maths_DudeneyNumber
 import Gen.Lift.com_thealgorithms_maths_EulerMethod
@@ -208,6 +225,7 @@ import Gen.Lift.com_thealgorithms_maths_ExtendedEuclideanAlgorithm
 import Gen.Lift.com_thealgorithms_maths_FFT
 import Gen.Lift.com_thealgorithms_maths_Factorial
 import Gen.Lift.com_thealgorithms_maths_FastExponentiation
+import Gen.Lift.com_thealgorithms_maths_FastInverseSqrt
 import Gen.Lift.com_thealgorithms_maths_FibonacciJavaStreams
 import Gen.Lift.com_thealgorithms_maths_FibonacciLoop
 import Gen.Lift.com_thealgorithms_maths_FibonacciNumberCheck
@@ -217,6 +235,7 @@ import Gen.Lift.com_thealgorithms_maths_FindMax
 import Gen.Lift.com_thealgorithms_maths_FindMaxRecursion
 import Gen.Lift.com_thealgorithms_maths_FindMin
 import Gen.Lift.com_thealgorithms_maths_FindMinRecursion
+import Gen.Lift.com_thealgorithms_maths_Floor
 import Gen.Lift.com_thealgorithms_maths_FriendlyNumber
 import Gen.Lift.com_thealgorithms_maths_GCD
 import Gen.Lift.com_thealgorithms_maths_GCDRecursion
@@ -226,6 +245,7 @@ import Gen.Lift.com_thealgorithms_maths_GermainPrimeAndSafePrime
 import Gen.Lift.com_thealgorithms_maths_GoldbachConjecture
 import Gen.Lift.com_thealgorithms_maths_HappyNumber
 import Gen.Lift.com_thealgorithms_maths_HarshadNumber
+import Gen.Lift.com_thealgorithms_maths_HeronsFormula
 import Gen.Lift.com_thealgorithms_maths_JacobsthalNumber
 import Gen.Lift.com_thealgorithms_maths_JosephusProblem
 import Gen.Lift.com_thealgorithms_maths_JugglerSequence
@@ -242,6 +262,7 @@ import Gen.Lift.com_thealgorithms_maths_MaxValue
 import Gen.Lift.com_thealgorithms_maths_Median
 import Gen.Lift.com_thealgorithms_maths_MinValue
 import Gen.Lift.com_thealgorithms_maths_Mode
+import Gen.Lift.com_thealgorithms_maths_Neville
 import Gen.Lift.com_thealgorithms_maths_NonRepeatingElement
 import Gen.Lift.com_thealgorithms_maths_NumberOfDigits
 import Gen.Lift.com_thealgorithms_maths_NumberPersistence
@@ -251,12 +272,14 @@ import Gen.Lift.com_thealgorithms_maths_PalindromePrime
 import Gen.Lift.com_thealgorithms_maths_ParseInteger
 import Gen.Lift.com_thealgorithms_maths_PerfectNumber
 import Gen.Lift.com_thealgorithms_maths_PerfectSquare
+import Gen.Lift.com_thealgorithms_maths_Perimeter
 import Gen.Lift.com_thealgorithms_maths_PerrinNumber
 import Gen.Lift.com_thealgorithms_maths_PiNilakantha
 import Gen.Lift.com_thealgorithms_maths_PollardRho
 import Gen.Lift.com_thealgorithms_maths_Pow
 import Gen.Lift.com_thealgorithms_maths_PowerOfFour
 import Gen.Lift.com_thealgorithms_maths_PowerOfTwoOrNot
+import Gen.Lift.com_thealgorithms_maths_PowerUsingRecursion
 import Gen.Lift.com_thealgorithms_maths_Prime_LiouvilleLambdaFunction
 import Gen.Lift.com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck
 import Gen.Lift.com_thealgorithms_maths_Prime_MobiusFunction
@@ -268,9 +291,15 @@ import Gen.Lift.com_thealgorithms_maths_ReverseNumber
 import Gen.Lift.com_thealgorithms_maths_SecondMinMax
 import Gen.Lift.com_thealgorithms_maths_SieveOfAtkin
 import Gen.Lift.com_thealgorithms_maths_SieveOfEratosthenes
+import Gen.Lift.com_thealgorithms_maths_SigmoidActivation
 import Gen.Lift.com_thealgorithms_maths_SmithNumber
 import Gen.Lift.com_thealgorithms_maths_SociableNumber
 import Gen.Lift.com_thealgorithms_maths_SolovayStrassenPrimalityTest
+import Gen.Lift.com_thealgorithms_maths_SquareRootWithBabylonianMethod
+import Gen.Lift.com_thealgorithms_maths_SquareRootWithNewtonRaphsonMethod
+import Gen.Lift.com_thealgorithms_maths_StandardDeviation
+import Gen.Lift.com_thealgorithms_maths_StandardScore
+import Gen.Lift.com_thealgorithms_maths_SumOfArithmeticSeries
 import Gen.Lift.com_thealgorithms_maths_SumOfDigits
 import Gen.Lift.com_thealgorithms_maths_SumOfOddNumbers
 import Gen.Lift.com_thealgorithms_maths_SumOfSquares
@@ -278,7 +307,9 @@ import Gen.Lift.com_thealgorithms_maths_TrinomialTriangle
 import Gen.Lift.com_thealgorithms_maths_TwinPrime
 import Gen.Lift.com_thealgorithms_maths_UniformNumbers
 import Gen.Lift.com_thealgorithms_maths_VectorCrossProduct
+import Gen.Lift.com_thealgorithms_maths_Volume
 import Gen.Lift.com_thealgorithms_maths_ZellersCongruence
+import Gen.Lift.com_thealgorithms_matrix_InverseOfMatrix
 import Gen.Lift.com_thealgorithms_matrix_LUDecomposition
 import Gen.Lift.com_thealgorithms_matrix_MatrixMultiplication
 import Gen.Lift.com_thealgorithms_matrix_MatrixRank
@@ -309,15 +340,26 @@ import Gen.Lift.com_thealgorithms_others_KochSnowflake
 import Gen.Lift.com_thealgorithms_others_LineSweep
 import Gen.Lift.com_thealgorithms_others_Luhn_S_CreditCard
 import Gen.Lift.com_thealgorithms_others_Luhn
+import Gen.Lift.com_thealgorithms_others_Mandelbrot
 import Gen.Lift.com_thealgorithms_others_MaximumSumOfDistinctSubarraysWithLengthK
 import Gen.Lift.com_thealgorithms_others_MosAlgorithm
 import Gen.Lift.com_thealgorithms_others_PasswordGen
+import Gen.Lift.com_thealgorithms_others_PerlinNoise
 import Gen.Lift.com_thealgorithms_others_TwoPointers
 import Gen.Lift.com_thealgorithms_others_Verhoeff
 import Gen.Lift.com_thealgorithms_others_WorstFitCPU
+import Gen.Lift.com_thealgorithms_physics_CoulombsLaw
+import Gen.Lift.com_thealgorithms_physics_Gravitation
+import Gen.Lift.com_thealgorithms_physics_GroundToGroundProjectileMotion
+import Gen.Lift.com_thealgorithms_physics_Kinematics
+import Gen.Lift.com_thealgorithms_physics_ProjectileMotion
+import Gen.Lift.com_thealgorithms_physics_Relativity
+import Gen.Lift.com_thealgorithms_physics_ThinLens
 import Gen.Lift.com_thealgorithms_prefixsum_RangeSumQuery
 import Gen.Lift.com_thealgorithms_prefixsum_SubarraySumEqualsK
 import Gen.Lift.com_thealgorithms_puzzlesandgames_TowerOfHanoi
+import Gen.Lift.com_thealgorithms_randomized_MonteCarloIntegration
+import Gen.Lift.com_thealgorithms_randomized_RandomizedClosestPair
 import Gen.Lift.com_thealgorithms_randomized_RandomizedQuickSort
 import Gen.Lift.com_thealgorithms_randomized_ReservoirSampling
 import Gen.Lift.com_thealgorithms_recursion_DiceThrower
@@ -325,6 +367,7 @@ import Gen.Lift.com_thealgorithms_recursion_FactorialRecursion
 import Gen.Lift.com_thealgorithms_recursion_FibonacciSeries
 import Gen.Lift.com_thealgorithms_recursion_SylvesterSequence
 import Gen.Lift.com_thealgorithms_scheduling_HighestResponseRatioNextScheduling
+import Gen.Lift.com_thealgorithms_scheduling_NonPreemptivePriorityScheduling
 import Gen.Lift.com_thealgorithms_searches_BinarySearch2dArray
 import Gen.Lift.com_thealgorithms_searches_HowManyTimesRotated
 import Gen.Lift.com_thealgorithms_searches_OrderAgnosticBinarySearch
@@ -369,11 +412,15 @@ import Gen.Lift.com_thealgorithms_stacks_PrefixToInfix
 import Gen.Lift.com_thealgorithms_stacks_StockSpanProblem
 import Gen.Lift.com_thealgorithms_stacks_TrappingRainwater
 import Gen.Lift.com_thealgorithms_stacks_ValidParentheses
+import Gen.Lift.com_thealgorithms_streaming_ComplementaryFilter
+import Gen.Lift.com_thealgorithms_streaming_CusumDetector
 import Gen.Lift.com_thealgorithms_streaming_DynamicTimeWarping
 import Gen.Lift.com_thealgorithms_streaming_ExtendedKalmanFilter
+import Gen.Lift.com_thealgorithms_streaming_GeneralizedEsd
 import Gen.Lift.com_thealgorithms_streaming_KalmanFilter
 import Gen.Lift.com_thealgorithms_streaming_TDigest
 import Gen.Lift.com_thealgorithms_streaming_UnscentedKalmanFilter
+import Gen.Lift.com_thealgorithms_streaming_WelfordAlgorithm
 import Gen.Lift.com_thealgorithms_strings_Alphabetical
 import Gen.Lift.com_thealgorithms_strings_AlternativeStringArrange
 import Gen.Lift.com_thealgorithms_strings_BoothsAlgorithm
@@ -403,9 +450,14 @@ import Gen.Lift.com_thealgorithms_strings_TopKFrequentWords
 import Gen.Lift.com_thealgorithms_strings_Upper
 import Gen.Lift.com_thealgorithms_strings_zigZagPattern_ZigZagPattern
 import Gen.Lift.java_lang_Character
+import Gen.Lift.java_lang_Double
+import Gen.Lift.java_lang_FdLibm_S_Sqrt
+import Gen.Lift.java_lang_FdLibm
+import Gen.Lift.java_lang_Float
 import Gen.Lift.java_lang_Integer
 import Gen.Lift.java_lang_Long
 import Gen.Lift.java_lang_Math
+import Gen.Lift.java_lang_StrictMath
 import Gen.Lift.java_security_MessageDigest
 import Gen.Lift.java_util_Arrays
 import Gen.Lift.java_util_Collections
@@ -474,6 +526,7 @@ import Gen.Closed.com_thealgorithms_conversions_Base64_L0
 import Gen.Closed.com_thealgorithms_conversions_Base64_L1
 import Gen.Closed.com_thealgorithms_conversions_BinaryToDecimal_L0
 import Gen.Closed.com_thealgorithms_conversions_BinaryToOctal_L0
+import Gen.Closed.com_thealgorithms_conversions_CoordinateConverter_L3
 import Gen.Closed.com_thealgorithms_conversions_DecimalToAnyBase_L0
 import Gen.Closed.com_thealgorithms_conversions_DecimalToHexadecimal_L0
 import Gen.Closed.com_thealgorithms_conversions_EndianConverter_L1
@@ -483,8 +536,11 @@ import Gen.Closed.com_thealgorithms_conversions_IntegerToRoman_L0
 import Gen.Closed.com_thealgorithms_conversions_NumberToWords_L0
 import Gen.Closed.com_thealgorithms_conversions_OctalToDecimal_L0
 import Gen.Closed.com_thealgorithms_conversions_OctalToHexadecimal_L0
-import Gen.Closed.com_thealgorithms_conversions_RgbHsvConversion_L0
+import Gen.Closed.com_thealgorithms_conversions_RgbHsvConversion_L2
+import Gen.Closed.com_thealgorithms_conversions_RgbHsvConversion_L3
+import Gen.Closed.com_thealgorithms_conversions_RgbHsvConversion_L4
 import Gen.Closed.com_thealgorithms_conversions_RomanToInteger_L0
+import Gen.Closed.com_thealgorithms_conversions_TemperatureConverter_L0
 import Gen.Closed.com_thealgorithms_conversions_TimeConverter_L0
 import Gen.Closed.com_thealgorithms_conversions_TurkishToLatinConversion_L0
 import Gen.Closed.com_thealgorithms_datastructures_graphs_BipartiteGraphDFS_L0
@@ -547,7 +603,10 @@ import Gen.Closed.com_thealgorithms_geometry_ConvexHull_L0
 import Gen.Closed.com_thealgorithms_geometry_ConvexHull_L1
 import Gen.Closed.com_thealgorithms_geometry_LineIntersection_L0
 import Gen.Closed.com_thealgorithms_geometry_LineIntersection_L1
+import Gen.Closed.com_thealgorithms_geometry_MidpointEllipse_L0
 import Gen.Closed.com_thealgorithms_geometry_Point_L0
+import Gen.Closed.com_thealgorithms_geometry_WusLine_L5
+import Gen.Closed.com_thealgorithms_geometry_WusLine_L6
 import Gen.Closed.com_thealgorithms_graph_BronKerbosch_L0
 import Gen.Closed.com_thealgorithms_graph_Dinic_L0
 import Gen.Closed.com_thealgorithms_graph_EdmondsKarp_L0
@@ -559,19 +618,23 @@ import Gen.Closed.com_thealgorithms_graph_PushRelabel_L1
 import Gen.Closed.com_thealgorithms_graph_TarjanBridges_L0
 import Gen.Closed.com_thealgorithms_graph_TravelingSalesman_L0
 import Gen.Closed.com_thealgorithms_graph_YensKShortestPaths_L0
+import Gen.Closed.com_thealgorithms_greedyalgorithms_ActivitySelection_L0
+import Gen.Closed.com_thealgorithms_greedyalgorithms_BandwidthAllocation_L3
+import Gen.Closed.com_thealgorithms_greedyalgorithms_FractionalKnapsack_L0
 import Gen.Closed.com_thealgorithms_greedyalgorithms_MergeIntervals_L1
-import Gen.Closed.com_thealgorithms_machinelearning_Perceptron_L0
-import Gen.Closed.com_thealgorithms_machinelearning_Perceptron_L1
 import Gen.Closed.com_thealgorithms_maths_AbsoluteValue_L1
 import Gen.Closed.com_thealgorithms_maths_AbundantNumber_L0
-import Gen.Closed.com_thealgorithms_maths_AbundantNumber_L1
 import Gen.Closed.com_thealgorithms_maths_AliquotSum_L0
 import Gen.Closed.com_thealgorithms_maths_AmicableNumber_L0
+import Gen.Closed.com_thealgorithms_maths_Area_L0
 import Gen.Closed.com_thealgorithms_maths_AutomorphicNumber_L0
-import Gen.Closed.com_thealgorithms_maths_Average_L0
 import Gen.Closed.com_thealgorithms_maths_BellNumbers_L0
 import Gen.Closed.com_thealgorithms_maths_CatalanNumbers_L0
+import Gen.Closed.com_thealgorithms_maths_Ceil_L3
+import Gen.Closed.com_thealgorithms_maths_ChebyshevIteration_L0
 import Gen.Closed.com_thealgorithms_maths_DisariumNumber_L0
+import Gen.Closed.com_thealgorithms_maths_DistanceFormula_L0
+import Gen.Closed.com_thealgorithms_maths_DistanceFormula_L2
 import Gen.Closed.com_thealgorithms_maths_DudeneyNumber_L0
 import Gen.Closed.com_thealgorithms_maths_EulerMethod_L0
 import Gen.Closed.com_thealgorithms_maths_EulersFunction_L0
@@ -579,16 +642,12 @@ import Gen.Closed.com_thealgorithms_maths_FFT_L0
 import Gen.Closed.com_thealgorithms_maths_Factorial_L0
 import Gen.Closed.com_thealgorithms_maths_FibonacciJavaStreams_L0
 import Gen.Closed.com_thealgorithms_maths_FibonacciLoop_L0
-import Gen.Closed.com_thealgorithms_maths_FibonacciNumberCheck_L0
-import Gen.Closed.com_thealgorithms_maths_FibonacciNumberCheck_L1
-import Gen.Closed.com_thealgorithms_maths_FibonacciNumberGoldenRation_L0
 import Gen.Closed.com_thealgorithms_maths_FindKthNumber_L0
 import Gen.Closed.com_thealgorithms_maths_FindKthNumber_L1
-import Gen.Closed.com_thealgorithms_maths_FriendlyNumber_L0
-import Gen.Closed.com_thealgorithms_maths_FriendlyNumber_L1
+import Gen.Closed.com_thealgorithms_maths_Floor_L0
 import Gen.Closed.com_thealgorithms_maths_GenericRoot_L0
-import Gen.Closed.com_thealgorithms_maths_GermainPrimeAndSafePrime_L1
 import Gen.Closed.com_thealgorithms_maths_HarshadNumber_L0
+import Gen.Closed.com_thealgorithms_maths_HeronsFormula_L0
 import Gen.Closed.com_thealgorithms_maths_JugglerSequence_L0
 import Gen.Closed.com_thealgorithms_maths_JugglerSequence_L1
 import Gen.Closed.com_thealgorithms_maths_KaprekarNumbers_L0
@@ -601,36 +660,37 @@ import Gen.Closed.com_thealgorithms_maths_LuckyNumber_L0
 import Gen.Closed.com_thealgorithms_maths_MaxValue_L0
 import Gen.Closed.com_thealgorithms_maths_MinValue_L0
 import Gen.Closed.com_thealgorithms_maths_Mode_L0
+import Gen.Closed.com_thealgorithms_maths_Neville_L0
 import Gen.Closed.com_thealgorithms_maths_NumberOfDigits_L1
-import Gen.Closed.com_thealgorithms_maths_PalindromePrime_L0
 import Gen.Closed.com_thealgorithms_maths_ParseInteger_L0
-import Gen.Closed.com_thealgorithms_maths_PerfectNumber_L0
 import Gen.Closed.com_thealgorithms_maths_PerfectSquare_L0
-import Gen.Closed.com_thealgorithms_maths_PiNilakantha_L0
+import Gen.Closed.com_thealgorithms_maths_Perimeter_L0
 import Gen.Closed.com_thealgorithms_maths_PollardRho_L0
 import Gen.Closed.com_thealgorithms_maths_PowerOfFour_L0
 import Gen.Closed.com_thealgorithms_maths_PowerOfTwoOrNot_L0
 import Gen.Closed.com_thealgorithms_maths_Prime_LiouvilleLambdaFunction_L0
 import Gen.Closed.com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck_L0
-import Gen.Closed.com_thealgorithms_maths_Prime_PrimeCheck_L0
 import Gen.Closed.com_thealgorithms_maths_Prime_SquareFreeInteger_L0
 import Gen.Closed.com_thealgorithms_maths_SecondMinMax_L0
 import Gen.Closed.com_thealgorithms_maths_SecondMinMax_L1
 import Gen.Closed.com_thealgorithms_maths_SieveOfAtkin_L0
-import Gen.Closed.com_thealgorithms_maths_SociableNumber_L0
+import Gen.Closed.com_thealgorithms_maths_SigmoidActivation_L0
+import Gen.Closed.com_thealgorithms_maths_SigmoidActivation_L1
+import Gen.Closed.com_thealgorithms_maths_StandardScore_L0
+import Gen.Closed.com_thealgorithms_maths_SumOfArithmeticSeries_L0
 import Gen.Closed.com_thealgorithms_maths_SumOfDigits_L0
 import Gen.Closed.com_thealgorithms_maths_SumOfOddNumbers_L0
-import Gen.Closed.com_thealgorithms_maths_SumOfSquares_L0
 import Gen.Closed.com_thealgorithms_maths_TrinomialTriangle_L0
 import Gen.Closed.com_thealgorithms_maths_TrinomialTriangle_L1
-import Gen.Closed.com_thealgorithms_maths_TwinPrime_L1
 import Gen.Closed.com_thealgorithms_maths_UniformNumbers_L0
 import Gen.Closed.com_thealgorithms_maths_UniformNumbers_L1
 import Gen.Closed.com_thealgorithms_maths_VectorCrossProduct_L0
 import Gen.Closed.com_thealgorithms_maths_VectorCrossProduct_L1
+import Gen.Closed.com_thealgorithms_maths_Volume_L0
 import Gen.Closed.com_thealgorithms_maths_ZellersCongruence_L0
 import Gen.Closed.com_thealgorithms_matrix_LUDecomposition_L0
 import Gen.Closed.com_thealgorithms_matrix_MatrixMultiplication_L0
+import Gen.Closed.com_thealgorithms_matrix_MatrixRank_L2
 import Gen.Closed.com_thealgorithms_matrix_MatrixTranspose_L0
 import Gen.Closed.com_thealgorithms_matrix_QRDecomposition_L0
 import Gen.Closed.com_thealgorithms_matrix_QRDecomposition_L1
@@ -652,19 +712,31 @@ import Gen.Closed.com_thealgorithms_others_IterativeFloodFill_L0
 import Gen.Closed.com_thealgorithms_others_KochSnowflake_L0
 import Gen.Closed.com_thealgorithms_others_LineSweep_L0
 import Gen.Closed.com_thealgorithms_others_Luhn_S_CreditCard_L1
+import Gen.Closed.com_thealgorithms_others_Mandelbrot_L0
 import Gen.Closed.com_thealgorithms_others_MaximumSumOfDistinctSubarraysWithLengthK_L0
-import Gen.Closed.com_thealgorithms_others_MosAlgorithm_L0
 import Gen.Closed.com_thealgorithms_others_PasswordGen_L0
+import Gen.Closed.com_thealgorithms_others_PerlinNoise_L0
 import Gen.Closed.com_thealgorithms_others_Verhoeff_L0
 import Gen.Closed.com_thealgorithms_others_Verhoeff_L1
+import Gen.Closed.com_thealgorithms_physics_GroundToGroundProjectileMotion_L0
+import Gen.Closed.com_thealgorithms_physics_GroundToGroundProjectileMotion_L1
+import Gen.Closed.com_thealgorithms_physics_GroundToGroundProjectileMotion_L2
+import Gen.Closed.com_thealgorithms_physics_Kinematics_L0
+import Gen.Closed.com_thealgorithms_physics_ProjectileMotion_L1
+import Gen.Closed.com_thealgorithms_physics_Relativity_L2
+import Gen.Closed.com_thealgorithms_physics_ThinLens_L0
 import Gen.Closed.com_thealgorithms_prefixsum_RangeSumQuery_L0
 import Gen.Closed.com_thealgorithms_prefixsum_SubarraySumEqualsK_L0
+import Gen.Closed.com_thealgorithms_randomized_MonteCarloIntegration_L0
+import Gen.Closed.com_thealgorithms_randomized_MonteCarloIntegration_L1
+import Gen.Closed.com_thealgorithms_randomized_RandomizedClosestPair_L0
 import Gen.Closed.com_thealgorithms_randomized_RandomizedQuickSort_L0
 import Gen.Closed.com_thealgorithms_randomized_ReservoirSampling_L0
 import Gen.Closed.com_thealgorithms_recursion_DiceThrower_L0
 import Gen.Closed.com_thealgorithms_recursion_SylvesterSequence_L0
 import Gen.Closed.com_thealgorithms_scheduling_HighestResponseRatioNextScheduling_L0
 import Gen.Closed.com_thealgorithms_scheduling_HighestResponseRatioNextScheduling_L1
+import Gen.Closed.com_thealgorithms_scheduling_NonPreemptivePriorityScheduling_L0
 import Gen.Closed.com_thealgorithms_searches_BinarySearch2dArray_L0
 import Gen.Closed.com_thealgorithms_searches_QuickSelect_L0
 import Gen.Closed.com_thealgorithms_searches_RowColumnWiseSorted2dArrayBinarySearch_L0
@@ -679,10 +751,12 @@ import Gen.Closed.com_thealgorithms_sorts_ConcurrentMergeSort_L0
 import Gen.Closed.com_thealgorithms_sorts_CountingSort_L0
 import Gen.Closed.com_thealgorithms_sorts_DualPivotQuickSort_L0
 import Gen.Closed.com_thealgorithms_sorts_IntrospectiveSort_L0
+import Gen.Closed.com_thealgorithms_sorts_IntrospectiveSort_L1
 import Gen.Closed.com_thealgorithms_sorts_MergeSortNoExtraSpace_L0
 import Gen.Closed.com_thealgorithms_sorts_PigeonholeSort_L0
 import Gen.Closed.com_thealgorithms_sorts_PriorityQueueSort_L0
 import Gen.Closed.com_thealgorithms_sorts_QuickSort_L0
+import Gen.Closed.com_thealgorithms_sorts_QuickSort_L1
 import Gen.Closed.com_thealgorithms_sorts_RadixSort_L0
 import Gen.Closed.com_thealgorithms_sorts_SelectionSort_L0
 import Gen.Closed.com_thealgorithms_sorts_SortUtils_L0
@@ -699,12 +773,17 @@ import Gen.Closed.com_thealgorithms_stacks_PostfixToInfix_L0
 import Gen.Closed.com_thealgorithms_stacks_PrefixToInfix_L0
 import Gen.Closed.com_thealgorithms_stacks_StockSpanProblem_L0
 import Gen.Closed.com_thealgorithms_stacks_ValidParentheses_L0
-import Gen.Closed.com_thealgorithms_streaming_DynamicTimeWarping_L0
+import Gen.Closed.com_thealgorithms_streaming_ComplementaryFilter_L3
+import Gen.Closed.com_thealgorithms_streaming_CusumDetector_L3
 import Gen.Closed.com_thealgorithms_streaming_DynamicTimeWarping_L1
 import Gen.Closed.com_thealgorithms_streaming_ExtendedKalmanFilter_L0
-import Gen.Closed.com_thealgorithms_streaming_KalmanFilter_L0
+import Gen.Closed.com_thealgorithms_streaming_GeneralizedEsd_L0
+import Gen.Closed.com_thealgorithms_streaming_GeneralizedEsd_L1
+import Gen.Closed.com_thealgorithms_streaming_GeneralizedEsd_L2
+import Gen.Closed.com_thealgorithms_streaming_KalmanFilter_L3
 import Gen.Closed.com_thealgorithms_streaming_TDigest_L0
 import Gen.Closed.com_thealgorithms_streaming_UnscentedKalmanFilter_L0
+import Gen.Closed.com_thealgorithms_streaming_WelfordAlgorithm_L3
 import Gen.Closed.com_thealgorithms_strings_Alphabetical_L0
 import Gen.Closed.com_thealgorithms_strings_AlternativeStringArrange_L0
 import Gen.Closed.com_thealgorithms_strings_BoothsAlgorithm_L0
@@ -737,12 +816,21 @@ import Gen.Closed.com_thealgorithms_strings_zigZagPattern_ZigZagPattern_L0
 import Gen.Closed.java_lang_Character_L0
 import Gen.Closed.java_lang_Character_L1
 import Gen.Closed.java_lang_Character_L2
+import Gen.Closed.java_lang_Double_L0
+import Gen.Closed.java_lang_Double_L1
+import Gen.Closed.java_lang_Double_L2
+import Gen.Closed.java_lang_FdLibm_L1
+import Gen.Closed.java_lang_Float_L0
+import Gen.Closed.java_lang_Float_L1
 import Gen.Closed.java_lang_Integer_L0
 import Gen.Closed.java_lang_Integer_L1
 import Gen.Closed.java_lang_Long_L0
 import Gen.Closed.java_lang_Long_L1
 import Gen.Closed.java_lang_Math_L0
 import Gen.Closed.java_lang_Math_L1
+import Gen.Closed.java_lang_Math_L4
+import Gen.Closed.java_lang_StrictMath_L2
+import Gen.Closed.java_lang_StrictMath_L3
 import Gen.Closed.java_util_Arrays_L0
 import Gen.Closed.java_util_Arrays_L1
 import Gen.Closed.java_util_Collections_L0
@@ -1070,6 +1158,14 @@ theorem prog_correct (number base : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number base h o
 end com_thealgorithms_conversions_AnytoAny.toDecimal
 
+namespace com_thealgorithms_conversions_CoordinateConverter.cartesianToPolar
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/CoordinateConverter.cartesianToPolar:(DD)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x y : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x), (Value.double y)] h o ↔ AReaches Prog step (St.b0 x y) h o :=
+  correct Prog at_prog x y h o
+end com_thealgorithms_conversions_CoordinateConverter.cartesianToPolar
+
 namespace com_thealgorithms_conversions_DecimalToBinary.convertUsingBitwiseAlgorithm
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/conversions/DecimalToBinary.convertUsingBitwiseAlgorithm:(I)I` with its lifted form, for the concrete program. -/
@@ -1157,6 +1253,22 @@ theorem prog_correct (match_ parent : Ref) (u : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.ref match_), (Value.ref parent), (Value.int u)] h o ↔ AReaches Prog step (St.b0 match_ parent u Value.top Value.top) h o :=
   correct Prog at_prog match_ parent u h o
 end com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm.updateMatching
+
+namespace com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm.dijkstra
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/datastructures/graphs/JohnsonsAlgorithm.dijkstra:([[DI[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (reweightedGraph : Ref) (source : I32) (modifiedWeights : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref reweightedGraph), (Value.int source), (Value.ref modifiedWeights)] h o ↔ AReaches Prog step (St.b0 reweightedGraph source modifiedWeights) h o :=
+  correct Prog at_prog reweightedGraph source modifiedWeights h o
+end com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm.dijkstra
+
+namespace com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm.minDistance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/datastructures/graphs/JohnsonsAlgorithm.minDistance:([D[Z)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (dist visited : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref dist), (Value.ref visited)] h o ↔ AReaches Prog step (St.b0 dist visited) h o :=
+  correct Prog at_prog dist visited h o
+end com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm.minDistance
 
 namespace com_thealgorithms_datastructures_graphs_WelshPowell.initializeColors
 theorem at_prog : Prog id = some method := rfl
@@ -1285,6 +1397,14 @@ theorem prog_correct (n_ : I32) (a : Ref) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int n_), (Value.ref a)] h o ↔ AReaches Prog step (St.b0 n_ a) h o :=
   correct Prog at_prog n_ a h o
 end com_thealgorithms_dynamicprogramming_CountFriendsPairing.countFriendsPairing
+
+namespace com_thealgorithms_dynamicprogramming_Fibonacci.fibBinet
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/dynamicprogramming/Fibonacci.fibBinet:(I)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_dynamicprogramming_Fibonacci.fibBinet
 
 namespace com_thealgorithms_dynamicprogramming_Fibonacci.fibOptimized
 theorem at_prog : Prog id = some method := rfl
@@ -1486,6 +1606,14 @@ theorem prog_correct (arr : Ref) (si ei : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog arr si ei h o
 end com_thealgorithms_dynamicprogramming_WineProblem.wpRecursion
 
+namespace com_thealgorithms_geometry_MidpointEllipse.computeEllipsePoints
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/geometry/MidpointEllipse.computeEllipsePoints:(Ljava/util/Collection;IIII)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (points : Ref) (centerX centerY a b : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref points), (Value.int centerX), (Value.int centerY), (Value.int a), (Value.int b)] h o ↔ AReaches Prog step (St.b0 points centerX centerY a b) h o :=
+  correct Prog at_prog points centerX centerY a b h o
+end com_thealgorithms_geometry_MidpointEllipse.computeEllipsePoints
+
 namespace com_thealgorithms_graph_Dinic.bfsBuildLevelGraph
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/graph/Dinic.bfsBuildLevelGraph:([[III[I)Z` with its lifted form, for the concrete program. -/
@@ -1550,6 +1678,30 @@ theorem prog_correct (prices : Ref) (h : Heap) (o : Outcome) :
   correct Prog at_prog prices h o
 end com_thealgorithms_greedyalgorithms_StockProfitCalculator.maxProfit
 
+namespace com_thealgorithms_machinelearning_KNearestNeighbors.euclideanDistance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/machinelearning/KNearestNeighbors.euclideanDistance:([D[D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (first second : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref first), (Value.ref second)] h o ↔ AReaches Prog step (St.b0 first second) h o :=
+  correct Prog at_prog first second h o
+end com_thealgorithms_machinelearning_KNearestNeighbors.euclideanDistance
+
+namespace com_thealgorithms_machinelearning_Perceptron.isFinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/machinelearning/Perceptron.isFinite:([D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (values : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref values)] h o ↔ AReaches Prog step (St.b0 values) h o :=
+  correct Prog at_prog values h o
+end com_thealgorithms_machinelearning_Perceptron.isFinite
+
+namespace com_thealgorithms_machinelearning_Perceptron.validateFiniteValues
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/machinelearning/Perceptron.validateFiniteValues:([D)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (values : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref values)] h o ↔ AReaches Prog step (St.b0 values) h o :=
+  correct Prog at_prog values h o
+end com_thealgorithms_machinelearning_Perceptron.validateFiniteValues
+
 namespace com_thealgorithms_maths_AbsoluteMax.getMaxValue
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/AbsoluteMax.getMaxValue:([I)I` with its lifted form, for the concrete program. -/
@@ -1574,6 +1726,14 @@ theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number h o
 end com_thealgorithms_maths_AbundantNumber.isAbundant
 
+namespace com_thealgorithms_maths_AbundantNumber.isAbundantNumber
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/AbundantNumber.isAbundantNumber:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_AbundantNumber.isAbundantNumber
+
 namespace com_thealgorithms_maths_AbundantNumber.sumOfDivisors
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/AbundantNumber.sumOfDivisors:(I)I` with its lifted form, for the concrete program. -/
@@ -1581,6 +1741,14 @@ theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_AbundantNumber.sumOfDivisors
+
+namespace com_thealgorithms_maths_AliquotSum.getAliquotSum
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/AliquotSum.getAliquotSum:(I)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_maths_AliquotSum.getAliquotSum
 
 namespace com_thealgorithms_maths_AmicableNumber.isAmicableNumber
 theorem at_prog : Prog id = some method := rfl
@@ -1598,6 +1766,14 @@ theorem prog_correct (number divisor : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number divisor h o
 end com_thealgorithms_maths_AmicableNumber.sumOfDividers
 
+namespace com_thealgorithms_maths_AutoCorrelation.autoCorrelation
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/AutoCorrelation.autoCorrelation:([D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+end com_thealgorithms_maths_AutoCorrelation.autoCorrelation
+
 namespace com_thealgorithms_maths_AutomorphicNumber.isAutomorphic
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/AutomorphicNumber.isAutomorphic:(J)Z` with its lifted form, for the concrete program. -/
@@ -1605,6 +1781,14 @@ theorem prog_correct (n_ : I64) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.long n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_AutomorphicNumber.isAutomorphic
+
+namespace com_thealgorithms_maths_Average.average_AD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Average.average:([D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (numbers : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref numbers)] h o ↔ AReaches Prog step (St.b0 numbers) h o :=
+  correct Prog at_prog numbers h o
+end com_thealgorithms_maths_Average.average_AD_D
 
 namespace com_thealgorithms_maths_Average.average_AI_J
 theorem at_prog : Prog id = some method := rfl
@@ -1629,6 +1813,46 @@ theorem prog_correct (totalObjects numberOfObjects : I32) (h : Heap) (o : Outcom
     Calls Prog id [(Value.int totalObjects), (Value.int numberOfObjects)] h o ↔ AReaches Prog step (St.b0 totalObjects numberOfObjects) h o :=
   correct Prog at_prog totalObjects numberOfObjects h o
 end com_thealgorithms_maths_BinomialCoefficient.binomialCoefficient
+
+namespace com_thealgorithms_maths_ChebyshevIteration.matrixVectorMultiply
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/ChebyshevIteration.matrixVectorMultiply:([[D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a v : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref v)] h o ↔ AReaches Prog step (St.b0 a v) h o :=
+  correct Prog at_prog a v h o
+end com_thealgorithms_maths_ChebyshevIteration.matrixVectorMultiply
+
+namespace com_thealgorithms_maths_ChebyshevIteration.scalarMultiply
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/ChebyshevIteration.scalarMultiply:(D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (scalar : F64) (v : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double scalar), (Value.ref v)] h o ↔ AReaches Prog step (St.b0 scalar v) h o :=
+  correct Prog at_prog scalar v h o
+end com_thealgorithms_maths_ChebyshevIteration.scalarMultiply
+
+namespace com_thealgorithms_maths_ChebyshevIteration.vectorAdd
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/ChebyshevIteration.vectorAdd:([D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v1 v2 : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref v1), (Value.ref v2)] h o ↔ AReaches Prog step (St.b0 v1 v2) h o :=
+  correct Prog at_prog v1 v2 h o
+end com_thealgorithms_maths_ChebyshevIteration.vectorAdd
+
+namespace com_thealgorithms_maths_ChebyshevIteration.vectorNorm
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/ChebyshevIteration.vectorNorm:([D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref v)] h o ↔ AReaches Prog step (St.b0 v) h o :=
+  correct Prog at_prog v h o
+end com_thealgorithms_maths_ChebyshevIteration.vectorNorm
+
+namespace com_thealgorithms_maths_ChebyshevIteration.vectorSubtract
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/ChebyshevIteration.vectorSubtract:([D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v1 v2 : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref v1), (Value.ref v2)] h o ↔ AReaches Prog step (St.b0 v1 v2) h o :=
+  correct Prog at_prog v1 v2 h o
+end com_thealgorithms_maths_ChebyshevIteration.vectorSubtract
 
 namespace com_thealgorithms_maths_ChineseRemainderTheorem.modInverse
 theorem at_prog : Prog id = some method := rfl
@@ -1662,6 +1886,30 @@ theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_Combinations.factorial
 
+namespace com_thealgorithms_maths_Convolution.convolution
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Convolution.convolution:([D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+end com_thealgorithms_maths_Convolution.convolution
+
+namespace com_thealgorithms_maths_Correlation.correlation
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Correlation.correlation:([D[DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x y : Ref) (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref x), (Value.ref y), (Value.int n_)] h o ↔ AReaches Prog step (St.b0 x y n_) h o :=
+  correct Prog at_prog x y n_ h o
+end com_thealgorithms_maths_Correlation.correlation
+
+namespace com_thealgorithms_maths_CrossCorrelation.crossCorrelation
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/CrossCorrelation.crossCorrelation:([D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x y : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref x), (Value.ref y)] h o ↔ AReaches Prog step (St.b0 x y) h o :=
+  correct Prog at_prog x y h o
+end com_thealgorithms_maths_CrossCorrelation.crossCorrelation
+
 namespace com_thealgorithms_maths_DigitalRoot.digitalRoot
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/DigitalRoot.digitalRoot:(I)I` with its lifted form, for the concrete program. -/
@@ -1677,6 +1925,14 @@ theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_DigitalRoot.single
+
+namespace com_thealgorithms_maths_DistanceBetweenTwoPoints.calculate
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/DistanceBetweenTwoPoints.calculate:(DDDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x1 y1 x2 y2 : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x1), (Value.double y1), (Value.double x2), (Value.double y2)] h o ↔ AReaches Prog step (St.b0 x1 y1 x2 y2) h o :=
+  correct Prog at_prog x1 y1 x2 y2 h o
+end com_thealgorithms_maths_DistanceBetweenTwoPoints.calculate
 
 namespace com_thealgorithms_maths_DistanceFormula.hammingDistance
 theorem at_prog : Prog id = some method := rfl
@@ -1750,6 +2006,46 @@ theorem prog_correct (base exp mod : I64) (h : Heap) (o : Outcome) :
   correct Prog at_prog base exp mod h o
 end com_thealgorithms_maths_FastExponentiation.fastExponentiation
 
+namespace com_thealgorithms_maths_FastInverseSqrt.inverseSqrt_D_Z
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FastInverseSqrt.inverseSqrt:(D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_FastInverseSqrt.inverseSqrt_D_Z
+
+namespace com_thealgorithms_maths_FastInverseSqrt.inverseSqrt_F_Z
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FastInverseSqrt.inverseSqrt:(F)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_FastInverseSqrt.inverseSqrt_F_Z
+
+namespace com_thealgorithms_maths_FibonacciNumberCheck.isFibonacciNumber
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FibonacciNumberCheck.isFibonacciNumber:(J)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.long number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_FibonacciNumberCheck.isFibonacciNumber
+
+namespace com_thealgorithms_maths_FibonacciNumberCheck.isPerfectSquare
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FibonacciNumberCheck.isPerfectSquare:(J)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.long number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_FibonacciNumberCheck.isPerfectSquare
+
+namespace com_thealgorithms_maths_FibonacciNumberGoldenRation.compute
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FibonacciNumberGoldenRation.compute:(I)J` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_maths_FibonacciNumberGoldenRation.compute
+
 namespace com_thealgorithms_maths_FindKthNumber.partition
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/FindKthNumber.partition:([IIII)I` with its lifted form, for the concrete program. -/
@@ -1806,6 +2102,22 @@ theorem prog_correct (array : Ref) (low high : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog array low high h o
 end com_thealgorithms_maths_FindMinRecursion.min_AIII_I
 
+namespace com_thealgorithms_maths_FriendlyNumber.areFriendly
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FriendlyNumber.areFriendly:(II)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int a), (Value.int b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+end com_thealgorithms_maths_FriendlyNumber.areFriendly
+
+namespace com_thealgorithms_maths_FriendlyNumber.sumOfDivisors
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/FriendlyNumber.sumOfDivisors:(I)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_FriendlyNumber.sumOfDivisors
+
 namespace com_thealgorithms_maths_GCD.gcd_II_I
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/GCD.gcd:(II)I` with its lifted form, for the concrete program. -/
@@ -1846,6 +2158,22 @@ theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_GenericRoot.genericRoot
 
+namespace com_thealgorithms_maths_GermainPrimeAndSafePrime.isGermainPrime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/GermainPrimeAndSafePrime.isGermainPrime:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_GermainPrimeAndSafePrime.isGermainPrime
+
+namespace com_thealgorithms_maths_GermainPrimeAndSafePrime.isSafePrime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/GermainPrimeAndSafePrime.isSafePrime:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_GermainPrimeAndSafePrime.isSafePrime
+
 namespace com_thealgorithms_maths_GoldbachConjecture.getPrimeSum
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/GoldbachConjecture.getPrimeSum:(I)Lcom/thealgorithms/maths/GoldbachConjecture$Result;` with its lifted form, for the concrete program. -/
@@ -1877,6 +2205,14 @@ theorem prog_correct (n_ : I64) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.long n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_HarshadNumber.isHarshad_J_Z
+
+namespace com_thealgorithms_maths_HeronsFormula.herons
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/HeronsFormula.herons:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b c : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h o ↔ AReaches Prog step (St.b0 a b c) h o :=
+  correct Prog at_prog a b c h o
+end com_thealgorithms_maths_HeronsFormula.herons
 
 namespace com_thealgorithms_maths_JacobsthalNumber.jacobsthal
 theorem at_prog : Prog id = some method := rfl
@@ -2038,6 +2374,14 @@ theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number h o
 end com_thealgorithms_maths_PalindromeNumber.isPalindrome
 
+namespace com_thealgorithms_maths_PalindromePrime.prime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/PalindromePrime.prime:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (num : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int num)] h o ↔ AReaches Prog step (St.b0 num) h o :=
+  correct Prog at_prog num h o
+end com_thealgorithms_maths_PalindromePrime.prime
+
 namespace com_thealgorithms_maths_PalindromePrime.reverse
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/PalindromePrime.reverse:(I)I` with its lifted form, for the concrete program. -/
@@ -2045,6 +2389,14 @@ theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_PalindromePrime.reverse
+
+namespace com_thealgorithms_maths_PerfectNumber.isPerfectNumber2
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/PerfectNumber.isPerfectNumber2:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_maths_PerfectNumber.isPerfectNumber2
 
 namespace com_thealgorithms_maths_PerfectNumber.isPerfectNumber
 theorem at_prog : Prog id = some method := rfl
@@ -2054,6 +2406,22 @@ theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number h o
 end com_thealgorithms_maths_PerfectNumber.isPerfectNumber
 
+namespace com_thealgorithms_maths_PerfectSquare.isPerfectSquare
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/PerfectSquare.isPerfectSquare:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_PerfectSquare.isPerfectSquare
+
+namespace com_thealgorithms_maths_Perimeter.perimeterIrregularPolygon
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Perimeter.perimeterIrregularPolygon:(FFF[F)F` with its lifted form, for the concrete program. -/
+theorem prog_correct (side1 side2 side3 : F32) (sides : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float side1), (Value.float side2), (Value.float side3), (Value.ref sides)] h o ↔ AReaches Prog step (St.b0 side1 side2 side3 sides) h o :=
+  correct Prog at_prog side1 side2 side3 sides h o
+end com_thealgorithms_maths_Perimeter.perimeterIrregularPolygon
+
 namespace com_thealgorithms_maths_PerrinNumber.perrin
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/PerrinNumber.perrin:(I)J` with its lifted form, for the concrete program. -/
@@ -2061,6 +2429,14 @@ theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
   correct Prog at_prog n_ h o
 end com_thealgorithms_maths_PerrinNumber.perrin
+
+namespace com_thealgorithms_maths_PiNilakantha.calculatePi
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/PiNilakantha.calculatePi:(I)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (iterations : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int iterations)] h o ↔ AReaches Prog step (St.b0 iterations) h o :=
+  correct Prog at_prog iterations h o
+end com_thealgorithms_maths_PiNilakantha.calculatePi
 
 namespace com_thealgorithms_maths_PollardRho.pollardRho
 theorem at_prog : Prog id = some method := rfl
@@ -2077,6 +2453,14 @@ theorem prog_correct (a b : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int a), (Value.int b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
   correct Prog at_prog a b h o
 end com_thealgorithms_maths_Pow.pow
+
+namespace com_thealgorithms_maths_PowerUsingRecursion.power
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/PowerUsingRecursion.power:(DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (base : F64) (exponent : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double base), (Value.int exponent)] h o ↔ AReaches Prog step (St.b0 base exponent) h o :=
+  correct Prog at_prog base exponent h o
+end com_thealgorithms_maths_PowerUsingRecursion.power
 
 namespace com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck.checkComposite
 theorem at_prog : Prog id = some method := rfl
@@ -2118,6 +2502,22 @@ theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number h o
 end com_thealgorithms_maths_Prime_MobiusFunction.mobius
 
+namespace com_thealgorithms_maths_Prime_PrimeCheck.fermatPrimeChecking
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Prime/PrimeCheck.fermatPrimeChecking:(II)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ iteration : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_), (Value.int iteration)] h o ↔ AReaches Prog step (St.b0 n_ iteration) h o :=
+  correct Prog at_prog n_ iteration h o
+end com_thealgorithms_maths_Prime_PrimeCheck.fermatPrimeChecking
+
+namespace com_thealgorithms_maths_Prime_PrimeCheck.isPrime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Prime/PrimeCheck.isPrime:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_maths_Prime_PrimeCheck.isPrime
+
 namespace com_thealgorithms_maths_Prime_PrimeCheck.modPow
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/Prime/PrimeCheck.modPow:(JJJ)J` with its lifted form, for the concrete program. -/
@@ -2133,6 +2533,14 @@ theorem prog_correct (inputNumber : I32) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.int inputNumber)] h o ↔ AReaches Prog step (St.b0 inputNumber) h o :=
   correct Prog at_prog inputNumber h o
 end com_thealgorithms_maths_PronicNumber.isPronic
+
+namespace com_thealgorithms_maths_PronicNumber.isPronicNumber
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/PronicNumber.isPronicNumber:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_PronicNumber.isPronicNumber
 
 namespace com_thealgorithms_maths_PythagoreanTriple.isPythagTriple
 theorem at_prog : Prog id = some method := rfl
@@ -2198,6 +2606,14 @@ theorem prog_correct (number cycleLength : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number cycleLength h o
 end com_thealgorithms_maths_SociableNumber.isSociable
 
+namespace com_thealgorithms_maths_SociableNumber.sumOfProperDivisors
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/SociableNumber.sumOfProperDivisors:(I)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+end com_thealgorithms_maths_SociableNumber.sumOfProperDivisors
+
 namespace com_thealgorithms_maths_SolovayStrassenPrimalityTest.calculateModularExponentiation
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/SolovayStrassenPrimalityTest.calculateModularExponentiation:(JJJ)J` with its lifted form, for the concrete program. -/
@@ -2205,6 +2621,30 @@ theorem prog_correct (base exponent mod : I64) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.long base), (Value.long exponent), (Value.long mod)] h o ↔ AReaches Prog step (St.b0 base exponent mod) h o :=
   correct Prog at_prog base exponent mod h o
 end com_thealgorithms_maths_SolovayStrassenPrimalityTest.calculateModularExponentiation
+
+namespace com_thealgorithms_maths_SquareRootWithBabylonianMethod.squareRoot
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/SquareRootWithBabylonianMethod.squareRoot:(F)F` with its lifted form, for the concrete program. -/
+theorem prog_correct (num : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float num)] h o ↔ AReaches Prog step (St.b0 num) h o :=
+  correct Prog at_prog num h o
+end com_thealgorithms_maths_SquareRootWithBabylonianMethod.squareRoot
+
+namespace com_thealgorithms_maths_SquareRootWithNewtonRaphsonMethod.squareRoot
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/SquareRootWithNewtonRaphsonMethod.squareRoot:(I)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_maths_SquareRootWithNewtonRaphsonMethod.squareRoot
+
+namespace com_thealgorithms_maths_StandardDeviation.stdDev
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/StandardDeviation.stdDev:([D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (data : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref data)] h o ↔ AReaches Prog step (St.b0 data) h o :=
+  correct Prog at_prog data h o
+end com_thealgorithms_maths_StandardDeviation.stdDev
 
 namespace com_thealgorithms_maths_SumOfDigits.sumOfDigits
 theorem at_prog : Prog id = some method := rfl
@@ -2222,6 +2662,14 @@ theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog number h o
 end com_thealgorithms_maths_SumOfDigits.sumOfDigitsRecursion
 
+namespace com_thealgorithms_maths_SumOfSquares.isPerfectSquare
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/SumOfSquares.isPerfectSquare:(I)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
+  correct Prog at_prog n_ h o
+end com_thealgorithms_maths_SumOfSquares.isPerfectSquare
+
 namespace com_thealgorithms_maths_SumOfSquares.minSquares
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/SumOfSquares.minSquares:(I)I` with its lifted form, for the concrete program. -/
@@ -2238,6 +2686,30 @@ theorem prog_correct (n_ k : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog n_ k h o
 end com_thealgorithms_maths_TrinomialTriangle.trinomialValue
 
+namespace com_thealgorithms_maths_TwinPrime.getTwinPrime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/TwinPrime.getTwinPrime:(I)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (inputNumber : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int inputNumber)] h o ↔ AReaches Prog step (St.b0 inputNumber) h o :=
+  correct Prog at_prog inputNumber h o
+end com_thealgorithms_maths_TwinPrime.getTwinPrime
+
+namespace com_thealgorithms_maths_Volume.volumeFrustumOfPyramid
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeFrustumOfPyramid:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (upperBaseArea lowerBaseArea height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double upperBaseArea), (Value.double lowerBaseArea), (Value.double height)] h o ↔ AReaches Prog step (St.b0 upperBaseArea lowerBaseArea height) h o :=
+  correct Prog at_prog upperBaseArea lowerBaseArea height h o
+end com_thealgorithms_maths_Volume.volumeFrustumOfPyramid
+
+namespace com_thealgorithms_matrix_InverseOfMatrix.gaussian
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/InverseOfMatrix.gaussian:([[D[I)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (a index : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref index)] h o ↔ AReaches Prog step (St.b0 a index) h o :=
+  correct Prog at_prog a index h o
+end com_thealgorithms_matrix_InverseOfMatrix.gaussian
+
 namespace com_thealgorithms_matrix_MatrixRank.findPivotRow
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/matrix/MatrixRank.findPivotRow:([[D[ZI)I` with its lifted form, for the concrete program. -/
@@ -2246,6 +2718,38 @@ theorem prog_correct (matrix rowMarked : Ref) (colIndex : I32) (h : Heap) (o : O
   correct Prog at_prog matrix rowMarked colIndex h o
 end com_thealgorithms_matrix_MatrixRank.findPivotRow
 
+namespace com_thealgorithms_matrix_QRDecomposition.dotProduct
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/QRDecomposition.dotProduct:([D[D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+end com_thealgorithms_matrix_QRDecomposition.dotProduct
+
+namespace com_thealgorithms_matrix_QRDecomposition.norm
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/QRDecomposition.norm:([D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref v)] h o ↔ AReaches Prog step (St.b0 v) h o :=
+  correct Prog at_prog v h o
+end com_thealgorithms_matrix_QRDecomposition.norm
+
+namespace com_thealgorithms_matrix_QRDecomposition.scalarMultiply
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/QRDecomposition.scalarMultiply:([DD)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : Ref) (scalar : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref v), (Value.double scalar)] h o ↔ AReaches Prog step (St.b0 v scalar) h o :=
+  correct Prog at_prog v scalar h o
+end com_thealgorithms_matrix_QRDecomposition.scalarMultiply
+
+namespace com_thealgorithms_matrix_QRDecomposition.subtractVectors
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/QRDecomposition.subtractVectors:([D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+end com_thealgorithms_matrix_QRDecomposition.subtractVectors
+
 namespace com_thealgorithms_matrix_Rotate.rotate
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/matrix/Rotate.rotate:([[I)V` with its lifted form, for the concrete program. -/
@@ -2253,6 +2757,14 @@ theorem prog_correct (a : Ref) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.ref a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
   correct Prog at_prog a h o
 end com_thealgorithms_matrix_Rotate.rotate
+
+namespace com_thealgorithms_matrix_utils_MatrixUtil.reverseRow
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/utils/MatrixUtil.reverseRow:([D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (inRow : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref inRow)] h o ↔ AReaches Prog step (St.b0 inRow) h o :=
+  correct Prog at_prog inRow h o
+end com_thealgorithms_matrix_utils_MatrixUtil.reverseRow
 
 namespace com_thealgorithms_misc_MoveZeroes.moveZeroes
 theorem at_prog : Prog id = some method := rfl
@@ -2438,6 +2950,14 @@ theorem prog_correct (blockSizes : Ref) (processSize : I32) (h : Heap) (o : Outc
   correct Prog at_prog blockSizes processSize h o
 end com_thealgorithms_others_FirstFitCPU.findFirstFit
 
+namespace com_thealgorithms_others_GaussLegendre.update
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/GaussLegendre.update:(DDDD)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b t p : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double t), (Value.double p)] h o ↔ AReaches Prog step (St.b0 a b t p) h o :=
+  correct Prog at_prog a b t p h o
+end com_thealgorithms_others_GaussLegendre.update
+
 namespace com_thealgorithms_others_LineSweep.isOverlap
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/others/LineSweep.isOverlap:([[I)Z` with its lifted form, for the concrete program. -/
@@ -2453,6 +2973,30 @@ theorem prog_correct (digits : Ref) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.ref digits)] h o ↔ AReaches Prog step (St.b0 digits) h o :=
   correct Prog at_prog digits h o
 end com_thealgorithms_others_Luhn.luhnCheck
+
+namespace com_thealgorithms_others_Mandelbrot.getDistance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/Mandelbrot.getDistance:(DDI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (figureX figureY : F64) (maxStep : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double figureX), (Value.double figureY), (Value.int maxStep)] h o ↔ AReaches Prog step (St.b0 figureX figureY maxStep) h o :=
+  correct Prog at_prog figureX figureY maxStep h o
+end com_thealgorithms_others_Mandelbrot.getDistance
+
+namespace com_thealgorithms_others_MosAlgorithm.solveRangeFrequencyQueries
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/MosAlgorithm.solveRangeFrequencyQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;I)[I` with its lifted form, for the concrete program. -/
+theorem prog_correct (arr queries : Ref) (targetValue : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref arr), (Value.ref queries), (Value.int targetValue)] h o ↔ AReaches Prog step (St.b0 arr queries targetValue) h o :=
+  correct Prog at_prog arr queries targetValue h o
+end com_thealgorithms_others_MosAlgorithm.solveRangeFrequencyQueries
+
+namespace com_thealgorithms_others_MosAlgorithm.solveRangeSumQueries
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/MosAlgorithm.solveRangeSumQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;)[I` with its lifted form, for the concrete program. -/
+theorem prog_correct (arr queries : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref arr), (Value.ref queries)] h o ↔ AReaches Prog step (St.b0 arr queries) h o :=
+  correct Prog at_prog arr queries h o
+end com_thealgorithms_others_MosAlgorithm.solveRangeSumQueries
 
 namespace com_thealgorithms_others_TwoPointers.isPairedSum
 theorem at_prog : Prog id = some method := rfl
@@ -2470,6 +3014,62 @@ theorem prog_correct (blockSizes : Ref) (processSize : I32) (h : Heap) (o : Outc
   correct Prog at_prog blockSizes processSize h o
 end com_thealgorithms_others_WorstFitCPU.findWorstFit
 
+namespace com_thealgorithms_physics_CoulombsLaw.calculateCircularOrbitVelocity
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/CoulombsLaw.calculateCircularOrbitVelocity:(DDDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (centralCharge orbitingCharge orbitingMass radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double centralCharge), (Value.double orbitingCharge), (Value.double orbitingMass), (Value.double radius)] h o ↔ AReaches Prog step (St.b0 centralCharge orbitingCharge orbitingMass radius) h o :=
+  correct Prog at_prog centralCharge orbitingCharge orbitingMass radius h o
+end com_thealgorithms_physics_CoulombsLaw.calculateCircularOrbitVelocity
+
+namespace com_thealgorithms_physics_CoulombsLaw.calculateForceVector
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/CoulombsLaw.calculateForceVector:(DDDDDD)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (q1 x1 y1 q2 x2 y2 : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double q1), (Value.double x1), (Value.double y1), (Value.double q2), (Value.double x2), (Value.double y2)] h o ↔ AReaches Prog step (St.b0 q1 x1 y1 q2 x2 y2) h o :=
+  correct Prog at_prog q1 x1 y1 q2 x2 y2 h o
+end com_thealgorithms_physics_CoulombsLaw.calculateForceVector
+
+namespace com_thealgorithms_physics_Gravitation.calculateCircularOrbitVelocity
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Gravitation.calculateCircularOrbitVelocity:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (centralMass radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double centralMass), (Value.double radius)] h o ↔ AReaches Prog step (St.b0 centralMass radius) h o :=
+  correct Prog at_prog centralMass radius h o
+end com_thealgorithms_physics_Gravitation.calculateCircularOrbitVelocity
+
+namespace com_thealgorithms_physics_Gravitation.calculateGravitationalForce
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Gravitation.calculateGravitationalForce:(DDDDDD)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (m1 x1 y1 m2 x2 y2 : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double m1), (Value.double x1), (Value.double y1), (Value.double m2), (Value.double x2), (Value.double y2)] h o ↔ AReaches Prog step (St.b0 m1 x1 y1 m2 x2 y2) h o :=
+  correct Prog at_prog m1 x1 y1 m2 x2 y2 h o
+end com_thealgorithms_physics_Gravitation.calculateGravitationalForce
+
+namespace com_thealgorithms_physics_Relativity.gamma
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Relativity.gamma:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double v)] h o ↔ AReaches Prog step (St.b0 v) h o :=
+  correct Prog at_prog v h o
+end com_thealgorithms_physics_Relativity.gamma
+
+namespace com_thealgorithms_physics_Relativity.lengthContraction
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Relativity.lengthContraction:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (length v : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double length), (Value.double v)] h o ↔ AReaches Prog step (St.b0 length v) h o :=
+  correct Prog at_prog length v h o
+end com_thealgorithms_physics_Relativity.lengthContraction
+
+namespace com_thealgorithms_physics_Relativity.timeDilation
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Relativity.timeDilation:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (time v : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double time), (Value.double v)] h o ↔ AReaches Prog step (St.b0 time v) h o :=
+  correct Prog at_prog time v h o
+end com_thealgorithms_physics_Relativity.timeDilation
+
 namespace com_thealgorithms_prefixsum_RangeSumQuery.buildPrefixSum
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/prefixsum/RangeSumQuery.buildPrefixSum:([I)[I` with its lifted form, for the concrete program. -/
@@ -2485,6 +3085,30 @@ theorem prog_correct (n_ : I32) (startPole intermediatePole endPole result : Ref
     Calls Prog id [(Value.int n_), (Value.ref startPole), (Value.ref intermediatePole), (Value.ref endPole), (Value.ref result)] h o ↔ AReaches Prog step (St.b0 n_ startPole intermediatePole endPole result) h o :=
   correct Prog at_prog n_ startPole intermediatePole endPole result h o
 end com_thealgorithms_puzzlesandgames_TowerOfHanoi.shift
+
+namespace com_thealgorithms_randomized_RandomizedClosestPair.bruteForce
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/randomized/RandomizedClosestPair.bruteForce:([Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (points : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref points)] h o ↔ AReaches Prog step (St.b0 points) h o :=
+  correct Prog at_prog points h o
+end com_thealgorithms_randomized_RandomizedClosestPair.bruteForce
+
+namespace com_thealgorithms_randomized_RandomizedClosestPair.closestPair
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/randomized/RandomizedClosestPair.closestPair:([Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;[Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (px py : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref px), (Value.ref py)] h o ↔ AReaches Prog step (St.b0 px py) h o :=
+  correct Prog at_prog px py h o
+end com_thealgorithms_randomized_RandomizedClosestPair.closestPair
+
+namespace com_thealgorithms_randomized_RandomizedQuickSort.partition
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/randomized/RandomizedQuickSort.partition:([III)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (arr : Ref) (low high : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref arr), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 arr low high) h o :=
+  correct Prog at_prog arr low high h o
+end com_thealgorithms_randomized_RandomizedQuickSort.partition
 
 namespace com_thealgorithms_randomized_RandomizedQuickSort.randomizedQuickSort
 theorem at_prog : Prog id = some method := rfl
@@ -2878,6 +3502,126 @@ theorem prog_correct (height : Ref) (h : Heap) (o : Outcome) :
   correct Prog at_prog height h o
 end com_thealgorithms_stacks_TrappingRainwater.trap
 
+namespace com_thealgorithms_streaming_DynamicTimeWarping.distance_ADAD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/DynamicTimeWarping.distance:([D[D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (first second : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref first), (Value.ref second)] h o ↔ AReaches Prog step (St.b0 first second) h o :=
+  correct Prog at_prog first second h o
+end com_thealgorithms_streaming_DynamicTimeWarping.distance_ADAD_D
+
+namespace com_thealgorithms_streaming_DynamicTimeWarping.distance_ADADI_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/DynamicTimeWarping.distance:([D[DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (first second : Ref) (band : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref first), (Value.ref second), (Value.int band)] h o ↔ AReaches Prog step (St.b0 first second band) h o :=
+  correct Prog at_prog first second band h o
+end com_thealgorithms_streaming_DynamicTimeWarping.distance_ADADI_D
+
+namespace com_thealgorithms_streaming_DynamicTimeWarping.requireSeries
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/DynamicTimeWarping.requireSeries:([DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (series name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref series), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 series name) h o :=
+  correct Prog at_prog series name h o
+end com_thealgorithms_streaming_DynamicTimeWarping.requireSeries
+
+namespace com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_predict_S_0
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$predict$0:([[D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (transition current : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref transition), (Value.ref current)] h o ↔ AReaches Prog step (St.b0 transition current) h o :=
+  correct Prog at_prog transition current h o
+end com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_predict_S_0
+
+namespace com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_update_S_0
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$update$0:([[D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (model current : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref model), (Value.ref current)] h o ↔ AReaches Prog step (St.b0 model current) h o :=
+  correct Prog at_prog model current h o
+end com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_update_S_0
+
+namespace com_thealgorithms_streaming_ExtendedKalmanFilter.multiply
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/ExtendedKalmanFilter.multiply:([[D[D)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (matrix vector : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref matrix), (Value.ref vector)] h o ↔ AReaches Prog step (St.b0 matrix vector) h o :=
+  correct Prog at_prog matrix vector h o
+end com_thealgorithms_streaming_ExtendedKalmanFilter.multiply
+
+namespace com_thealgorithms_streaming_ExtendedKalmanFilter.requireVector
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/ExtendedKalmanFilter.requireVector:([DILjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (vector : Ref) (size : I32) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref vector), (Value.int size), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 vector size name) h o :=
+  correct Prog at_prog vector size name h o
+end com_thealgorithms_streaming_ExtendedKalmanFilter.requireVector
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.betaContinuedFraction
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.betaContinuedFraction:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double x)] h o ↔ AReaches Prog step (St.b0 a b x) h o :=
+  correct Prog at_prog a b x h o
+end com_thealgorithms_streaming_GeneralizedEsd.betaContinuedFraction
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.indexOfLargestDeviation
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.indexOfLargestDeviation:([DID)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (values : Ref) (size : I32) (mean : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref values), (Value.int size), (Value.double mean)] h o ↔ AReaches Prog step (St.b0 values size mean) h o :=
+  correct Prog at_prog values size mean h o
+end com_thealgorithms_streaming_GeneralizedEsd.indexOfLargestDeviation
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.mean
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.mean:([DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (values : Ref) (size : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref values), (Value.int size)] h o ↔ AReaches Prog step (St.b0 values size) h o :=
+  correct Prog at_prog values size h o
+end com_thealgorithms_streaming_GeneralizedEsd.mean
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.standardDeviation
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.standardDeviation:([DID)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (values : Ref) (size : I32) (mean : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref values), (Value.int size), (Value.double mean)] h o ↔ AReaches Prog step (St.b0 values size mean) h o :=
+  correct Prog at_prog values size mean h o
+end com_thealgorithms_streaming_GeneralizedEsd.standardDeviation
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.studentTQuantile
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.studentTQuantile:(DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (probability : F64) (degreesOfFreedom : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double probability), (Value.int degreesOfFreedom)] h o ↔ AReaches Prog step (St.b0 probability degreesOfFreedom) h o :=
+  correct Prog at_prog probability degreesOfFreedom h o
+end com_thealgorithms_streaming_GeneralizedEsd.studentTQuantile
+
+namespace com_thealgorithms_streaming_KalmanFilter.fuse
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/KalmanFilter.fuse:([D[D)Lcom/thealgorithms/streaming/KalmanFilter$Estimate;` with its lifted form, for the concrete program. -/
+theorem prog_correct (measurements variances : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref measurements), (Value.ref variances)] h o ↔ AReaches Prog step (St.b0 measurements variances) h o :=
+  correct Prog at_prog measurements variances h o
+end com_thealgorithms_streaming_KalmanFilter.fuse
+
+namespace com_thealgorithms_streaming_TDigest.insertionSort
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/TDigest.insertionSort:([D[DII)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (means weights : Ref) (low high : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 means weights low high) h o :=
+  correct Prog at_prog means weights low high h o
+end com_thealgorithms_streaming_TDigest.insertionSort
+
+namespace com_thealgorithms_streaming_TDigest.partition
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/TDigest.partition:([D[DII)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (means weights : Ref) (low high : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 means weights low high) h o :=
+  correct Prog at_prog means weights low high h o
+end com_thealgorithms_streaming_TDigest.partition
+
 namespace com_thealgorithms_streaming_TDigest.sortByMean
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/streaming/TDigest.sortByMean:([D[DII)V` with its lifted form, for the concrete program. -/
@@ -2885,6 +3629,14 @@ theorem prog_correct (means weights : Ref) (from_ to : I32) (h : Heap) (o : Outc
     Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int from_), (Value.int to)] h o ↔ AReaches Prog step (St.b0 means weights from_ to) h o :=
   correct Prog at_prog means weights from_ to h o
 end com_thealgorithms_streaming_TDigest.sortByMean
+
+namespace com_thealgorithms_streaming_UnscentedKalmanFilter.requireVector
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/UnscentedKalmanFilter.requireVector:([DILjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (vector : Ref) (size : I32) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref vector), (Value.int size), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 vector size name) h o :=
+  correct Prog at_prog vector size name h o
+end com_thealgorithms_streaming_UnscentedKalmanFilter.requireVector
 
 namespace com_thealgorithms_strings_Rotation.reverse
 theorem at_prog : Prog id = some method := rfl
@@ -2902,6 +3654,30 @@ theorem prog_correct (values : Ref) (n_ : I32) (h : Heap) (o : Outcome) :
   correct Prog at_prog values n_ h o
 end com_thealgorithms_strings_Rotation.rotation
 
+namespace java_lang_FdLibm_S_Sqrt.compute
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/FdLibm$Sqrt.compute:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+end java_lang_FdLibm_S_Sqrt.compute
+
+namespace java_lang_Math.sqrt
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.sqrt:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
+  correct Prog at_prog a h o
+end java_lang_Math.sqrt
+
+namespace java_lang_StrictMath.sqrt
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/StrictMath.sqrt:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
+  correct Prog at_prog a h o
+end java_lang_StrictMath.sqrt
+
 namespace java_security_MessageDigest.isEqual
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `java/security/MessageDigest.isEqual:([B[B)Z` with its lifted form, for the concrete program. -/
@@ -2909,6 +3685,14 @@ theorem prog_correct (digesta digestb : Ref) (h : Heap) (o : Outcome) :
     Calls Prog id [(Value.ref digesta), (Value.ref digestb)] h o ↔ AReaches Prog step (St.b0 digesta digestb) h o :=
   correct Prog at_prog digesta digestb h o
 end java_security_MessageDigest.isEqual
+
+namespace java_util_Arrays.fill_ADD_V
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/util/Arrays.fill:([DD)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : Ref) (val : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.double val)] h o ↔ AReaches Prog step (St.b0 a val) h o :=
+  correct Prog at_prog a val h o
+end java_util_Arrays.fill_ADD_V
 
 namespace java_util_Arrays.fill_AII_V
 theorem at_prog : Prog id = some method := rfl
@@ -4336,19 +5120,6 @@ theorem calls (octalNumber : Ref) (h : Heap) :
   fn_ok Prog deps octalNumber h
 end com_thealgorithms_conversions_OctalToHexadecimal.octalToDecimal
 
-namespace com_thealgorithms_conversions_RgbHsvConversion.rgbToHsv
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/conversions/RgbHsvConversion.rgbToHsv:(III)[D` with its lifted form, for the concrete program. -/
-theorem prog_correct (red green blue : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int red), (Value.int green), (Value.int blue)] h o ↔ AReaches Prog step (St.b0 red green blue) h o :=
-  correct Prog at_prog red green blue h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/conversions/RgbHsvConversion.rgbToHsv:(III)[D` terminates with outcome `fn args h`. -/
-theorem calls (red green blue : I32) (h : Heap) :
-    Calls Prog id [(Value.int red), (Value.int green), (Value.int blue)] h (fn red green blue h) :=
-  fn_ok Prog deps red green blue h
-end com_thealgorithms_conversions_RgbHsvConversion.rgbToHsv
-
 namespace com_thealgorithms_conversions_RomanToInteger.romanSymbolToInt
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/conversions/RomanToInteger.romanSymbolToInt:(C)I` with its lifted form, for the concrete program. -/
@@ -4374,6 +5145,97 @@ theorem calls (roman : Ref) (h : Heap) :
     Calls Prog id [(Value.ref roman)] h (fn roman h) :=
   fn_ok Prog deps roman h
 end com_thealgorithms_conversions_RomanToInteger.romanToInt
+
+namespace com_thealgorithms_conversions_TemperatureConverter.celsiusToFahrenheit
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TemperatureConverter.celsiusToFahrenheit:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (celsius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double celsius)] h o ↔ AReaches Prog step (St.b0 celsius) h o :=
+  correct Prog at_prog celsius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TemperatureConverter.celsiusToFahrenheit:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (celsius : F64) (h : Heap) :
+    Calls Prog id [(Value.double celsius)] h (fn celsius h) :=
+  fn_ok Prog deps celsius h
+end com_thealgorithms_conversions_TemperatureConverter.celsiusToFahrenheit
+
+namespace com_thealgorithms_conversions_TemperatureConverter.celsiusToKelvin
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TemperatureConverter.celsiusToKelvin:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (celsius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double celsius)] h o ↔ AReaches Prog step (St.b0 celsius) h o :=
+  correct Prog at_prog celsius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TemperatureConverter.celsiusToKelvin:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (celsius : F64) (h : Heap) :
+    Calls Prog id [(Value.double celsius)] h (fn celsius h) :=
+  fn_ok Prog deps celsius h
+end com_thealgorithms_conversions_TemperatureConverter.celsiusToKelvin
+
+namespace com_thealgorithms_conversions_TemperatureConverter.fahrenheitToCelsius
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TemperatureConverter.fahrenheitToCelsius:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (fahrenheit : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double fahrenheit)] h o ↔ AReaches Prog step (St.b0 fahrenheit) h o :=
+  correct Prog at_prog fahrenheit h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TemperatureConverter.fahrenheitToCelsius:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (fahrenheit : F64) (h : Heap) :
+    Calls Prog id [(Value.double fahrenheit)] h (fn fahrenheit h) :=
+  fn_ok Prog deps fahrenheit h
+end com_thealgorithms_conversions_TemperatureConverter.fahrenheitToCelsius
+
+namespace com_thealgorithms_conversions_TemperatureConverter.fahrenheitToKelvin
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TemperatureConverter.fahrenheitToKelvin:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (fahrenheit : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double fahrenheit)] h o ↔ AReaches Prog step (St.b0 fahrenheit) h o :=
+  correct Prog at_prog fahrenheit h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TemperatureConverter.fahrenheitToKelvin:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (fahrenheit : F64) (h : Heap) :
+    Calls Prog id [(Value.double fahrenheit)] h (fn fahrenheit h) :=
+  fn_ok Prog deps fahrenheit h
+end com_thealgorithms_conversions_TemperatureConverter.fahrenheitToKelvin
+
+namespace com_thealgorithms_conversions_TemperatureConverter.kelvinToCelsius
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TemperatureConverter.kelvinToCelsius:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (kelvin : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double kelvin)] h o ↔ AReaches Prog step (St.b0 kelvin) h o :=
+  correct Prog at_prog kelvin h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TemperatureConverter.kelvinToCelsius:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (kelvin : F64) (h : Heap) :
+    Calls Prog id [(Value.double kelvin)] h (fn kelvin h) :=
+  fn_ok Prog deps kelvin h
+end com_thealgorithms_conversions_TemperatureConverter.kelvinToCelsius
+
+namespace com_thealgorithms_conversions_TemperatureConverter.kelvinToFahrenheit
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TemperatureConverter.kelvinToFahrenheit:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (kelvin : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double kelvin)] h o ↔ AReaches Prog step (St.b0 kelvin) h o :=
+  correct Prog at_prog kelvin h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TemperatureConverter.kelvinToFahrenheit:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (kelvin : F64) (h : Heap) :
+    Calls Prog id [(Value.double kelvin)] h (fn kelvin h) :=
+  fn_ok Prog deps kelvin h
+end com_thealgorithms_conversions_TemperatureConverter.kelvinToFahrenheit
+
+namespace com_thealgorithms_conversions_TimeConverter.convertTime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/TimeConverter.convertTime:(DLjava/lang/String;Ljava/lang/String;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double timeValue), (Value.ref unitFrom), (Value.ref unitTo)] h o ↔ AReaches Prog step (St.b0 timeValue unitFrom unitTo) h o :=
+  correct Prog at_prog timeValue unitFrom unitTo h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/conversions/TimeConverter.convertTime:(DLjava/lang/String;Ljava/lang/String;)D` terminates with outcome `fn args h`. -/
+theorem calls (timeValue : F64) (unitFrom unitTo : Ref) (h : Heap) :
+    Calls Prog id [(Value.double timeValue), (Value.ref unitFrom), (Value.ref unitTo)] h (fn timeValue unitFrom unitTo h) :=
+  fn_ok Prog deps timeValue unitFrom unitTo h
+end com_thealgorithms_conversions_TimeConverter.convertTime
 
 namespace com_thealgorithms_conversions_TimeConverter.resolveUnit
 theorem at_prog : Prog id = some method := rfl
@@ -5038,19 +5900,6 @@ theorem calls (index currentSum tight : I32) (numStr : Ref) (target : I32) (dp :
   fn_ok Prog deps index currentSum tight numStr target dp h
 end com_thealgorithms_dynamicprogramming_DigitDP.solve
 
-namespace com_thealgorithms_dynamicprogramming_Fibonacci.fibBinet
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/dynamicprogramming/Fibonacci.fibBinet:(I)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
-  correct Prog at_prog n_ h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/dynamicprogramming/Fibonacci.fibBinet:(I)I` terminates with outcome `fn args h`. -/
-theorem calls (n_ : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_)] h (fn n_ h) :=
-  fn_ok Prog deps n_ h
-end com_thealgorithms_dynamicprogramming_Fibonacci.fibBinet
-
 namespace com_thealgorithms_dynamicprogramming_Fibonacci.fibBotUp
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/dynamicprogramming/Fibonacci.fibBotUp:(I)I` with its lifted form, for the concrete program. -/
@@ -5285,6 +6134,19 @@ theorem calls (arr : Ref) (si ei : I32) (strg : Ref) (h : Heap) :
   fn_ok Prog deps arr si ei strg h
 end com_thealgorithms_dynamicprogramming_WineProblem.wptd
 
+namespace com_thealgorithms_geometry_BentleyOttmann.crossProduct
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/geometry/BentleyOttmann.crossProduct:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b c : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref b), (Value.ref c)] h o ↔ AReaches Prog step (St.b0 a b c) h o :=
+  correct Prog at_prog a b c h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/geometry/BentleyOttmann.crossProduct:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)D` terminates with outcome `fn args h`. -/
+theorem calls (a b c : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref a), (Value.ref b), (Value.ref c)] h (fn a b c h) :=
+  fn_ok Prog deps a b c h
+end com_thealgorithms_geometry_BentleyOttmann.crossProduct
+
 namespace com_thealgorithms_geometry_BentleyOttmann.findIntersections
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/geometry/BentleyOttmann.findIntersections:(Ljava/util/List;)Ljava/util/Set;` with its lifted form, for the concrete program. -/
@@ -5388,6 +6250,19 @@ theorem calls (a b c : Ref) (h : Heap) :
     Calls Prog id [(Value.ref a), (Value.ref b), (Value.ref c)] h (fn a b c h) :=
   fn_ok Prog deps a b c h
 end com_thealgorithms_geometry_LineIntersection.orientation
+
+namespace com_thealgorithms_geometry_MidpointEllipse.addEllipsePoints
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/geometry/MidpointEllipse.addEllipsePoints:(Ljava/util/Collection;IIII)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (points : Ref) (centerX centerY x y : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref points), (Value.int centerX), (Value.int centerY), (Value.int x), (Value.int y)] h o ↔ AReaches Prog step (St.b0 points centerX centerY x y) h o :=
+  correct Prog at_prog points centerX centerY x y h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/geometry/MidpointEllipse.addEllipsePoints:(Ljava/util/Collection;IIII)V` terminates with outcome `fn args h`. -/
+theorem calls (points : Ref) (centerX centerY x y : I32) (h : Heap) :
+    Calls Prog id [(Value.ref points), (Value.int centerX), (Value.int centerY), (Value.int x), (Value.int y)] h (fn points centerX centerY x y h) :=
+  fn_ok Prog deps points centerX centerY x y h
+end com_thealgorithms_geometry_MidpointEllipse.addEllipsePoints
 
 namespace com_thealgorithms_geometry_Point.orientation
 theorem at_prog : Prog id = some method := rfl
@@ -5675,18 +6550,31 @@ theorem calls (weights : Ref) (src dst k : I32) (h : Heap) :
   fn_ok Prog deps weights src dst k h
 end com_thealgorithms_graph_YensKShortestPaths.validate
 
-namespace com_thealgorithms_machinelearning_Perceptron.isFinite
+namespace com_thealgorithms_greedyalgorithms_ActivitySelection.lambda_S_activitySelection_S_0
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/machinelearning/Perceptron.isFinite:([D)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (values : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref values)] h o ↔ AReaches Prog step (St.b0 values) h o :=
-  correct Prog at_prog values h o
+/-- Equivalence of `com/thealgorithms/greedyalgorithms/ActivitySelection.lambda$activitySelection$0:([I)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (activity : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref activity)] h o ↔ AReaches Prog step (St.b0 activity) h o :=
+  correct Prog at_prog activity h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/machinelearning/Perceptron.isFinite:([D)Z` terminates with outcome `fn args h`. -/
-theorem calls (values : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref values)] h (fn values h) :=
-  fn_ok Prog deps values h
-end com_thealgorithms_machinelearning_Perceptron.isFinite
+/-- Calling `com/thealgorithms/greedyalgorithms/ActivitySelection.lambda$activitySelection$0:([I)D` terminates with outcome `fn args h`. -/
+theorem calls (activity : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref activity)] h (fn activity h) :=
+  fn_ok Prog deps activity h
+end com_thealgorithms_greedyalgorithms_ActivitySelection.lambda_S_activitySelection_S_0
+
+namespace com_thealgorithms_greedyalgorithms_FractionalKnapsack.lambda_S_fractionalKnapsack_S_0
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/greedyalgorithms/FractionalKnapsack.lambda$fractionalKnapsack$0:([D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (o_ : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref o_)] h o ↔ AReaches Prog step (St.b0 o_) h o :=
+  correct Prog at_prog o_ h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/greedyalgorithms/FractionalKnapsack.lambda$fractionalKnapsack$0:([D)D` terminates with outcome `fn args h`. -/
+theorem calls (o_ : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref o_)] h (fn o_ h) :=
+  fn_ok Prog deps o_ h
+end com_thealgorithms_greedyalgorithms_FractionalKnapsack.lambda_S_fractionalKnapsack_S_0
 
 namespace com_thealgorithms_maths_AbundantNumber.validatePositiveNumber
 theorem at_prog : Prog id = some method := rfl
@@ -5700,19 +6588,6 @@ theorem calls (number : I32) (h : Heap) :
     Calls Prog id [(Value.int number)] h (fn number h) :=
   fn_ok Prog deps number h
 end com_thealgorithms_maths_AbundantNumber.validatePositiveNumber
-
-namespace com_thealgorithms_maths_AliquotSum.getAliquotSum
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/AliquotSum.getAliquotSum:(I)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
-  correct Prog at_prog n_ h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/AliquotSum.getAliquotSum:(I)I` terminates with outcome `fn args h`. -/
-theorem calls (n_ : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_)] h (fn n_ h) :=
-  fn_ok Prog deps n_ h
-end com_thealgorithms_maths_AliquotSum.getAliquotSum
 
 namespace com_thealgorithms_maths_AliquotSum.lambda_S_getAliquotValue_S_0
 theorem at_prog : Prog id = some method := rfl
@@ -5753,6 +6628,175 @@ theorem calls (from_ to : I32) (h : Heap) :
   fn_ok Prog deps from_ to h
 end com_thealgorithms_maths_AmicableNumber.findAllInRange
 
+namespace com_thealgorithms_maths_Area.surfaceAreaCircle
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaCircle:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius)] h o ↔ AReaches Prog step (St.b0 radius) h o :=
+  correct Prog at_prog radius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaCircle:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (radius : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius)] h (fn radius h) :=
+  fn_ok Prog deps radius h
+end com_thealgorithms_maths_Area.surfaceAreaCircle
+
+namespace com_thealgorithms_maths_Area.surfaceAreaCone
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaCone:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h o ↔ AReaches Prog step (St.b0 radius height) h o :=
+  correct Prog at_prog radius height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaCone:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (radius height : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h (fn radius height h) :=
+  fn_ok Prog deps radius height h
+end com_thealgorithms_maths_Area.surfaceAreaCone
+
+namespace com_thealgorithms_maths_Area.surfaceAreaCube
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaCube:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (sideLength : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double sideLength)] h o ↔ AReaches Prog step (St.b0 sideLength) h o :=
+  correct Prog at_prog sideLength h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaCube:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (sideLength : F64) (h : Heap) :
+    Calls Prog id [(Value.double sideLength)] h (fn sideLength h) :=
+  fn_ok Prog deps sideLength h
+end com_thealgorithms_maths_Area.surfaceAreaCube
+
+namespace com_thealgorithms_maths_Area.surfaceAreaCuboid
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaCuboid:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (length width height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double length), (Value.double width), (Value.double height)] h o ↔ AReaches Prog step (St.b0 length width height) h o :=
+  correct Prog at_prog length width height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaCuboid:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (length width height : F64) (h : Heap) :
+    Calls Prog id [(Value.double length), (Value.double width), (Value.double height)] h (fn length width height h) :=
+  fn_ok Prog deps length width height h
+end com_thealgorithms_maths_Area.surfaceAreaCuboid
+
+namespace com_thealgorithms_maths_Area.surfaceAreaCylinder
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaCylinder:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h o ↔ AReaches Prog step (St.b0 radius height) h o :=
+  correct Prog at_prog radius height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaCylinder:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (radius height : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h (fn radius height h) :=
+  fn_ok Prog deps radius height h
+end com_thealgorithms_maths_Area.surfaceAreaCylinder
+
+namespace com_thealgorithms_maths_Area.surfaceAreaHemisphere
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaHemisphere:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius)] h o ↔ AReaches Prog step (St.b0 radius) h o :=
+  correct Prog at_prog radius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaHemisphere:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (radius : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius)] h (fn radius h) :=
+  fn_ok Prog deps radius h
+end com_thealgorithms_maths_Area.surfaceAreaHemisphere
+
+namespace com_thealgorithms_maths_Area.surfaceAreaParallelogram
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaParallelogram:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (baseLength height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double baseLength), (Value.double height)] h o ↔ AReaches Prog step (St.b0 baseLength height) h o :=
+  correct Prog at_prog baseLength height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaParallelogram:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (baseLength height : F64) (h : Heap) :
+    Calls Prog id [(Value.double baseLength), (Value.double height)] h (fn baseLength height h) :=
+  fn_ok Prog deps baseLength height h
+end com_thealgorithms_maths_Area.surfaceAreaParallelogram
+
+namespace com_thealgorithms_maths_Area.surfaceAreaPyramid
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaPyramid:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (sideLength slantHeight : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double sideLength), (Value.double slantHeight)] h o ↔ AReaches Prog step (St.b0 sideLength slantHeight) h o :=
+  correct Prog at_prog sideLength slantHeight h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaPyramid:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (sideLength slantHeight : F64) (h : Heap) :
+    Calls Prog id [(Value.double sideLength), (Value.double slantHeight)] h (fn sideLength slantHeight h) :=
+  fn_ok Prog deps sideLength slantHeight h
+end com_thealgorithms_maths_Area.surfaceAreaPyramid
+
+namespace com_thealgorithms_maths_Area.surfaceAreaRectangle
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaRectangle:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (length width : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double length), (Value.double width)] h o ↔ AReaches Prog step (St.b0 length width) h o :=
+  correct Prog at_prog length width h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaRectangle:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (length width : F64) (h : Heap) :
+    Calls Prog id [(Value.double length), (Value.double width)] h (fn length width h) :=
+  fn_ok Prog deps length width h
+end com_thealgorithms_maths_Area.surfaceAreaRectangle
+
+namespace com_thealgorithms_maths_Area.surfaceAreaSphere
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaSphere:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius)] h o ↔ AReaches Prog step (St.b0 radius) h o :=
+  correct Prog at_prog radius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaSphere:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (radius : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius)] h (fn radius h) :=
+  fn_ok Prog deps radius h
+end com_thealgorithms_maths_Area.surfaceAreaSphere
+
+namespace com_thealgorithms_maths_Area.surfaceAreaSquare
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaSquare:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (sideLength : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double sideLength)] h o ↔ AReaches Prog step (St.b0 sideLength) h o :=
+  correct Prog at_prog sideLength h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaSquare:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (sideLength : F64) (h : Heap) :
+    Calls Prog id [(Value.double sideLength)] h (fn sideLength h) :=
+  fn_ok Prog deps sideLength h
+end com_thealgorithms_maths_Area.surfaceAreaSquare
+
+namespace com_thealgorithms_maths_Area.surfaceAreaTrapezium
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaTrapezium:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (baseLength1 baseLength2 height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double baseLength1), (Value.double baseLength2), (Value.double height)] h o ↔ AReaches Prog step (St.b0 baseLength1 baseLength2 height) h o :=
+  correct Prog at_prog baseLength1 baseLength2 height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaTrapezium:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (baseLength1 baseLength2 height : F64) (h : Heap) :
+    Calls Prog id [(Value.double baseLength1), (Value.double baseLength2), (Value.double height)] h (fn baseLength1 baseLength2 height h) :=
+  fn_ok Prog deps baseLength1 baseLength2 height h
+end com_thealgorithms_maths_Area.surfaceAreaTrapezium
+
+namespace com_thealgorithms_maths_Area.surfaceAreaTriangle
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Area.surfaceAreaTriangle:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (baseLength height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double baseLength), (Value.double height)] h o ↔ AReaches Prog step (St.b0 baseLength height) h o :=
+  correct Prog at_prog baseLength height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Area.surfaceAreaTriangle:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (baseLength height : F64) (h : Heap) :
+    Calls Prog id [(Value.double baseLength), (Value.double height)] h (fn baseLength height h) :=
+  fn_ok Prog deps baseLength height h
+end com_thealgorithms_maths_Area.surfaceAreaTriangle
+
 namespace com_thealgorithms_maths_AutomorphicNumber.isAutomorphic2
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/AutomorphicNumber.isAutomorphic2:(J)Z` with its lifted form, for the concrete program. -/
@@ -5765,19 +6809,6 @@ theorem calls (n_ : I64) (h : Heap) :
     Calls Prog id [(Value.long n_)] h (fn n_ h) :=
   fn_ok Prog deps n_ h
 end com_thealgorithms_maths_AutomorphicNumber.isAutomorphic2
-
-namespace com_thealgorithms_maths_Average.average_AD_D
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/Average.average:([D)D` with its lifted form, for the concrete program. -/
-theorem prog_correct (numbers : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref numbers)] h o ↔ AReaches Prog step (St.b0 numbers) h o :=
-  correct Prog at_prog numbers h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/Average.average:([D)D` terminates with outcome `fn args h`. -/
-theorem calls (numbers : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref numbers)] h (fn numbers h) :=
-  fn_ok Prog deps numbers h
-end com_thealgorithms_maths_Average.average_AD_D
 
 namespace com_thealgorithms_maths_BellNumbers.compute
 theorem at_prog : Prog id = some method := rfl
@@ -5805,6 +6836,19 @@ theorem calls (n_ : I32) (h : Heap) :
   fn_ok Prog deps n_ h
 end com_thealgorithms_maths_CatalanNumbers.catalan
 
+namespace com_thealgorithms_maths_ChebyshevIteration.validateInputs
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/ChebyshevIteration.validateInputs:([[D[D[DDDID)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b x0 : Ref) (minEigenvalue maxEigenvalue : F64) (maxIterations : I32) (tolerance : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref b), (Value.ref x0), (Value.double minEigenvalue), (Value.double maxEigenvalue), (Value.int maxIterations), (Value.double tolerance)] h o ↔ AReaches Prog step (St.b0 a b x0 minEigenvalue maxEigenvalue maxIterations tolerance) h o :=
+  correct Prog at_prog a b x0 minEigenvalue maxEigenvalue maxIterations tolerance h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/ChebyshevIteration.validateInputs:([[D[D[DDDID)V` terminates with outcome `fn args h`. -/
+theorem calls (a b x0 : Ref) (minEigenvalue maxEigenvalue : F64) (maxIterations : I32) (tolerance : F64) (h : Heap) :
+    Calls Prog id [(Value.ref a), (Value.ref b), (Value.ref x0), (Value.double minEigenvalue), (Value.double maxEigenvalue), (Value.int maxIterations), (Value.double tolerance)] h (fn a b x0 minEigenvalue maxEigenvalue maxIterations tolerance h) :=
+  fn_ok Prog deps a b x0 minEigenvalue maxEigenvalue maxIterations tolerance h
+end com_thealgorithms_maths_ChebyshevIteration.validateInputs
+
 namespace com_thealgorithms_maths_DisariumNumber.isDisarium
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/DisariumNumber.isDisarium:(I)Z` with its lifted form, for the concrete program. -/
@@ -5818,6 +6862,19 @@ theorem calls (number : I32) (h : Heap) :
   fn_ok Prog deps number h
 end com_thealgorithms_maths_DisariumNumber.isDisarium
 
+namespace com_thealgorithms_maths_DistanceFormula.minkowskiDistance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/DistanceFormula.minkowskiDistance:([D[DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (p1 p2 : Ref) (p : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref p1), (Value.ref p2), (Value.int p)] h o ↔ AReaches Prog step (St.b0 p1 p2 p) h o :=
+  correct Prog at_prog p1 p2 p h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/DistanceFormula.minkowskiDistance:([D[DI)D` terminates with outcome `fn args h`. -/
+theorem calls (p1 p2 : Ref) (p : I32) (h : Heap) :
+    Calls Prog id [(Value.ref p1), (Value.ref p2), (Value.int p)] h (fn p1 p2 p h) :=
+  fn_ok Prog deps p1 p2 p h
+end com_thealgorithms_maths_DistanceFormula.minkowskiDistance
+
 namespace com_thealgorithms_maths_DudeneyNumber.isDudeney
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/DudeneyNumber.isDudeney:(I)Z` with its lifted form, for the concrete program. -/
@@ -5830,6 +6887,32 @@ theorem calls (n_ : I32) (h : Heap) :
     Calls Prog id [(Value.int n_)] h (fn n_ h) :=
   fn_ok Prog deps n_ h
 end com_thealgorithms_maths_DudeneyNumber.isDudeney
+
+namespace com_thealgorithms_maths_EulerMethod.eulerFull
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/EulerMethod.eulerFull:(DDDDLjava/util/function/BiFunction;)Ljava/util/ArrayList;` with its lifted form, for the concrete program. -/
+theorem prog_correct (xStart xEnd stepSize yStart : F64) (differentialEquation : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double xStart), (Value.double xEnd), (Value.double stepSize), (Value.double yStart), (Value.ref differentialEquation)] h o ↔ AReaches Prog step (St.b0 xStart xEnd stepSize yStart differentialEquation) h o :=
+  correct Prog at_prog xStart xEnd stepSize yStart differentialEquation h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/EulerMethod.eulerFull:(DDDDLjava/util/function/BiFunction;)Ljava/util/ArrayList;` terminates with outcome `fn args h`. -/
+theorem calls (xStart xEnd stepSize yStart : F64) (differentialEquation : Ref) (h : Heap) :
+    Calls Prog id [(Value.double xStart), (Value.double xEnd), (Value.double stepSize), (Value.double yStart), (Value.ref differentialEquation)] h (fn xStart xEnd stepSize yStart differentialEquation h) :=
+  fn_ok Prog deps xStart xEnd stepSize yStart differentialEquation h
+end com_thealgorithms_maths_EulerMethod.eulerFull
+
+namespace com_thealgorithms_maths_EulerMethod.eulerStep
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/EulerMethod.eulerStep:(DDDLjava/util/function/BiFunction;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (xCurrent stepSize yCurrent : F64) (differentialEquation : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double xCurrent), (Value.double stepSize), (Value.double yCurrent), (Value.ref differentialEquation)] h o ↔ AReaches Prog step (St.b0 xCurrent stepSize yCurrent differentialEquation) h o :=
+  correct Prog at_prog xCurrent stepSize yCurrent differentialEquation h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/EulerMethod.eulerStep:(DDDLjava/util/function/BiFunction;)D` terminates with outcome `fn args h`. -/
+theorem calls (xCurrent stepSize yCurrent : F64) (differentialEquation : Ref) (h : Heap) :
+    Calls Prog id [(Value.double xCurrent), (Value.double stepSize), (Value.double yCurrent), (Value.ref differentialEquation)] h (fn xCurrent stepSize yCurrent differentialEquation h) :=
+  fn_ok Prog deps xCurrent stepSize yCurrent differentialEquation h
+end com_thealgorithms_maths_EulerMethod.eulerStep
 
 namespace com_thealgorithms_maths_EulerMethod.lambda_S_main_S_0
 theorem at_prog : Prog id = some method := rfl
@@ -5935,32 +7018,6 @@ theorem calls (n_ : I32) (h : Heap) :
   fn_ok Prog deps n_ h
 end com_thealgorithms_maths_FibonacciLoop.compute
 
-namespace com_thealgorithms_maths_FibonacciNumberCheck.isPerfectSquare
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/FibonacciNumberCheck.isPerfectSquare:(J)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I64) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.long number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/FibonacciNumberCheck.isPerfectSquare:(J)Z` terminates with outcome `fn args h`. -/
-theorem calls (number : I64) (h : Heap) :
-    Calls Prog id [(Value.long number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_FibonacciNumberCheck.isPerfectSquare
-
-namespace com_thealgorithms_maths_FibonacciNumberGoldenRation.compute
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/FibonacciNumberGoldenRation.compute:(I)J` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
-  correct Prog at_prog n_ h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/FibonacciNumberGoldenRation.compute:(I)J` terminates with outcome `fn args h`. -/
-theorem calls (n_ : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_)] h (fn n_ h) :=
-  fn_ok Prog deps n_ h
-end com_thealgorithms_maths_FibonacciNumberGoldenRation.compute
-
 namespace com_thealgorithms_maths_FindKthNumber.findKthMaxUsingHeap
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/FindKthNumber.findKthMaxUsingHeap:([II)I` with its lifted form, for the concrete program. -/
@@ -6000,18 +7057,18 @@ theorem calls (array : Ref) (i j : I32) (h : Heap) :
   fn_ok Prog deps array i j h
 end com_thealgorithms_maths_FindKthNumber.swap
 
-namespace com_thealgorithms_maths_FriendlyNumber.sumOfDivisors
+namespace com_thealgorithms_maths_Floor.floor
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/FriendlyNumber.sumOfDivisors:(I)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+/-- Equivalence of `com/thealgorithms/maths/Floor.floor:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
   correct Prog at_prog number h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/FriendlyNumber.sumOfDivisors:(I)I` terminates with outcome `fn args h`. -/
-theorem calls (number : I32) (h : Heap) :
-    Calls Prog id [(Value.int number)] h (fn number h) :=
+/-- Calling `com/thealgorithms/maths/Floor.floor:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (number : F64) (h : Heap) :
+    Calls Prog id [(Value.double number)] h (fn number h) :=
   fn_ok Prog deps number h
-end com_thealgorithms_maths_FriendlyNumber.sumOfDivisors
+end com_thealgorithms_maths_Floor.floor
 
 namespace com_thealgorithms_maths_GenericRoot.sumOfDigits
 theorem at_prog : Prog id = some method := rfl
@@ -6038,6 +7095,32 @@ theorem calls (s_ : Ref) (h : Heap) :
     Calls Prog id [(Value.ref s_)] h (fn s_ h) :=
   fn_ok Prog deps s_ h
 end com_thealgorithms_maths_HarshadNumber.isHarshad_Ljava_lang_String_Z
+
+namespace com_thealgorithms_maths_HeronsFormula.areAllSidesPositive
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/HeronsFormula.areAllSidesPositive:(DDD)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b c : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h o ↔ AReaches Prog step (St.b0 a b c) h o :=
+  correct Prog at_prog a b c h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/HeronsFormula.areAllSidesPositive:(DDD)Z` terminates with outcome `fn args h`. -/
+theorem calls (a b c : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h (fn a b c h) :=
+  fn_ok Prog deps a b c h
+end com_thealgorithms_maths_HeronsFormula.areAllSidesPositive
+
+namespace com_thealgorithms_maths_HeronsFormula.canFormTriangle
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/HeronsFormula.canFormTriangle:(DDD)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b c : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h o ↔ AReaches Prog step (St.b0 a b c) h o :=
+  correct Prog at_prog a b c h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/HeronsFormula.canFormTriangle:(DDD)Z` terminates with outcome `fn args h`. -/
+theorem calls (a b c : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h (fn a b c h) :=
+  fn_ok Prog deps a b c h
+end com_thealgorithms_maths_HeronsFormula.canFormTriangle
 
 namespace com_thealgorithms_maths_JugglerSequence.jugglerSequence
 theorem at_prog : Prog id = some method := rfl
@@ -6195,18 +7278,18 @@ theorem calls (numbers : Ref) (h : Heap) :
   fn_ok Prog deps numbers h
 end com_thealgorithms_maths_Mode.mode
 
-namespace com_thealgorithms_maths_PalindromePrime.prime
+namespace com_thealgorithms_maths_Neville.interpolate
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/PalindromePrime.prime:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (num : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int num)] h o ↔ AReaches Prog step (St.b0 num) h o :=
-  correct Prog at_prog num h o
+/-- Equivalence of `com/thealgorithms/maths/Neville.interpolate:([D[DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x y : Ref) (target : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref x), (Value.ref y), (Value.double target)] h o ↔ AReaches Prog step (St.b0 x y target) h o :=
+  correct Prog at_prog x y target h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/PalindromePrime.prime:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (num : I32) (h : Heap) :
-    Calls Prog id [(Value.int num)] h (fn num h) :=
-  fn_ok Prog deps num h
-end com_thealgorithms_maths_PalindromePrime.prime
+/-- Calling `com/thealgorithms/maths/Neville.interpolate:([D[DD)D` terminates with outcome `fn args h`. -/
+theorem calls (x y : Ref) (target : F64) (h : Heap) :
+    Calls Prog id [(Value.ref x), (Value.ref y), (Value.double target)] h (fn x y target h) :=
+  fn_ok Prog deps x y target h
+end com_thealgorithms_maths_Neville.interpolate
 
 namespace com_thealgorithms_maths_ParseInteger.checkInput
 theorem at_prog : Prog id = some method := rfl
@@ -6234,32 +7317,6 @@ theorem calls (digit : I32) (h : Heap) :
   fn_ok Prog deps digit h
 end com_thealgorithms_maths_ParseInteger.digitToInt
 
-namespace com_thealgorithms_maths_PerfectNumber.isPerfectNumber2
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/PerfectNumber.isPerfectNumber2:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
-  correct Prog at_prog n_ h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/PerfectNumber.isPerfectNumber2:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (n_ : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_)] h (fn n_ h) :=
-  fn_ok Prog deps n_ h
-end com_thealgorithms_maths_PerfectNumber.isPerfectNumber2
-
-namespace com_thealgorithms_maths_PerfectSquare.isPerfectSquare
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/PerfectSquare.isPerfectSquare:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/PerfectSquare.isPerfectSquare:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (number : I32) (h : Heap) :
-    Calls Prog id [(Value.int number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_PerfectSquare.isPerfectSquare
-
 namespace com_thealgorithms_maths_PerfectSquare.isPerfectSquareUsingPow
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/PerfectSquare.isPerfectSquareUsingPow:(J)Z` with its lifted form, for the concrete program. -/
@@ -6273,18 +7330,44 @@ theorem calls (number : I64) (h : Heap) :
   fn_ok Prog deps number h
 end com_thealgorithms_maths_PerfectSquare.isPerfectSquareUsingPow
 
-namespace com_thealgorithms_maths_PiNilakantha.calculatePi
+namespace com_thealgorithms_maths_Perimeter.perimeterCircle
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/PiNilakantha.calculatePi:(I)D` with its lifted form, for the concrete program. -/
-theorem prog_correct (iterations : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int iterations)] h o ↔ AReaches Prog step (St.b0 iterations) h o :=
-  correct Prog at_prog iterations h o
+/-- Equivalence of `com/thealgorithms/maths/Perimeter.perimeterCircle:(F)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (r : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float r)] h o ↔ AReaches Prog step (St.b0 r) h o :=
+  correct Prog at_prog r h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/PiNilakantha.calculatePi:(I)D` terminates with outcome `fn args h`. -/
-theorem calls (iterations : I32) (h : Heap) :
-    Calls Prog id [(Value.int iterations)] h (fn iterations h) :=
-  fn_ok Prog deps iterations h
-end com_thealgorithms_maths_PiNilakantha.calculatePi
+/-- Calling `com/thealgorithms/maths/Perimeter.perimeterCircle:(F)D` terminates with outcome `fn args h`. -/
+theorem calls (r : F32) (h : Heap) :
+    Calls Prog id [(Value.float r)] h (fn r h) :=
+  fn_ok Prog deps r h
+end com_thealgorithms_maths_Perimeter.perimeterCircle
+
+namespace com_thealgorithms_maths_Perimeter.perimeterRectangle
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Perimeter.perimeterRectangle:(FF)F` with its lifted form, for the concrete program. -/
+theorem prog_correct (length breadth : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float length), (Value.float breadth)] h o ↔ AReaches Prog step (St.b0 length breadth) h o :=
+  correct Prog at_prog length breadth h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Perimeter.perimeterRectangle:(FF)F` terminates with outcome `fn args h`. -/
+theorem calls (length breadth : F32) (h : Heap) :
+    Calls Prog id [(Value.float length), (Value.float breadth)] h (fn length breadth h) :=
+  fn_ok Prog deps length breadth h
+end com_thealgorithms_maths_Perimeter.perimeterRectangle
+
+namespace com_thealgorithms_maths_Perimeter.perimeterRegularPolygon
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Perimeter.perimeterRegularPolygon:(IF)F` with its lifted form, for the concrete program. -/
+theorem prog_correct (n_ : I32) (side : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int n_), (Value.float side)] h o ↔ AReaches Prog step (St.b0 n_ side) h o :=
+  correct Prog at_prog n_ side h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Perimeter.perimeterRegularPolygon:(IF)F` terminates with outcome `fn args h`. -/
+theorem calls (n_ : I32) (side : F32) (h : Heap) :
+    Calls Prog id [(Value.int n_), (Value.float side)] h (fn n_ side h) :=
+  fn_ok Prog deps n_ side h
+end com_thealgorithms_maths_Perimeter.perimeterRegularPolygon
 
 namespace com_thealgorithms_maths_PollardRho.g
 theorem at_prog : Prog id = some method := rfl
@@ -6350,32 +7433,6 @@ theorem calls (a b p : I64) (h : Heap) :
     Calls Prog id [(Value.long a), (Value.long b), (Value.long p)] h (fn a b p h) :=
   fn_ok Prog deps a b p h
 end com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck.multiplyModP
-
-namespace com_thealgorithms_maths_Prime_PrimeCheck.fermatPrimeChecking
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/Prime/PrimeCheck.fermatPrimeChecking:(II)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ iteration : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_), (Value.int iteration)] h o ↔ AReaches Prog step (St.b0 n_ iteration) h o :=
-  correct Prog at_prog n_ iteration h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/Prime/PrimeCheck.fermatPrimeChecking:(II)Z` terminates with outcome `fn args h`. -/
-theorem calls (n_ iteration : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_), (Value.int iteration)] h (fn n_ iteration h) :=
-  fn_ok Prog deps n_ iteration h
-end com_thealgorithms_maths_Prime_PrimeCheck.fermatPrimeChecking
-
-namespace com_thealgorithms_maths_Prime_PrimeCheck.isPrime
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/Prime/PrimeCheck.isPrime:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
-  correct Prog at_prog n_ h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/Prime/PrimeCheck.isPrime:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (n_ : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_)] h (fn n_ h) :=
-  fn_ok Prog deps n_ h
-end com_thealgorithms_maths_Prime_PrimeCheck.isPrime
 
 namespace com_thealgorithms_maths_Prime_SquareFreeInteger.isSquareFreeInteger
 theorem at_prog : Prog id = some method := rfl
@@ -6455,18 +7512,44 @@ theorem calls (n_ limit : I32) (sieve : Ref) (modulo condition : I32) (h : Heap)
   fn_ok Prog deps n_ limit sieve modulo condition h
 end com_thealgorithms_maths_SieveOfAtkin.applyQuadraticForm_IIAZIZ_V
 
-namespace com_thealgorithms_maths_SociableNumber.sumOfProperDivisors
+namespace com_thealgorithms_maths_SigmoidActivation.grad
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/SociableNumber.sumOfProperDivisors:(I)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
+/-- Equivalence of `com/thealgorithms/maths/SigmoidActivation.grad:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (y : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double y)] h o ↔ AReaches Prog step (St.b0 y) h o :=
+  correct Prog at_prog y h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/SociableNumber.sumOfProperDivisors:(I)I` terminates with outcome `fn args h`. -/
-theorem calls (number : I32) (h : Heap) :
-    Calls Prog id [(Value.int number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_SociableNumber.sumOfProperDivisors
+/-- Calling `com/thealgorithms/maths/SigmoidActivation.grad:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (y : F64) (h : Heap) :
+    Calls Prog id [(Value.double y)] h (fn y h) :=
+  fn_ok Prog deps y h
+end com_thealgorithms_maths_SigmoidActivation.grad
+
+namespace com_thealgorithms_maths_StandardScore.zScore
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/StandardScore.zScore:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (num mean stdDev : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double num), (Value.double mean), (Value.double stdDev)] h o ↔ AReaches Prog step (St.b0 num mean stdDev) h o :=
+  correct Prog at_prog num mean stdDev h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/StandardScore.zScore:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (num mean stdDev : F64) (h : Heap) :
+    Calls Prog id [(Value.double num), (Value.double mean), (Value.double stdDev)] h (fn num mean stdDev h) :=
+  fn_ok Prog deps num mean stdDev h
+end com_thealgorithms_maths_StandardScore.zScore
+
+namespace com_thealgorithms_maths_SumOfArithmeticSeries.sumOfSeries
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/SumOfArithmeticSeries.sumOfSeries:(DDI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (firstTerm commonDiff : F64) (numOfTerms : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double firstTerm), (Value.double commonDiff), (Value.int numOfTerms)] h o ↔ AReaches Prog step (St.b0 firstTerm commonDiff numOfTerms) h o :=
+  correct Prog at_prog firstTerm commonDiff numOfTerms h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/SumOfArithmeticSeries.sumOfSeries:(DDI)D` terminates with outcome `fn args h`. -/
+theorem calls (firstTerm commonDiff : F64) (numOfTerms : I32) (h : Heap) :
+    Calls Prog id [(Value.double firstTerm), (Value.double commonDiff), (Value.int numOfTerms)] h (fn firstTerm commonDiff numOfTerms h) :=
+  fn_ok Prog deps firstTerm commonDiff numOfTerms h
+end com_thealgorithms_maths_SumOfArithmeticSeries.sumOfSeries
 
 namespace com_thealgorithms_maths_SumOfDigits.lambda_S_sumOfDigitsFast_S_0
 theorem at_prog : Prog id = some method := rfl
@@ -6493,19 +7576,6 @@ theorem calls (n_ : I32) (h : Heap) :
     Calls Prog id [(Value.int n_)] h (fn n_ h) :=
   fn_ok Prog deps n_ h
 end com_thealgorithms_maths_SumOfOddNumbers.sumOfFirstNOddNumbers
-
-namespace com_thealgorithms_maths_SumOfSquares.isPerfectSquare
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/SumOfSquares.isPerfectSquare:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (n_ : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int n_)] h o ↔ AReaches Prog step (St.b0 n_) h o :=
-  correct Prog at_prog n_ h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/maths/SumOfSquares.isPerfectSquare:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (n_ : I32) (h : Heap) :
-    Calls Prog id [(Value.int n_)] h (fn n_ h) :=
-  fn_ok Prog deps n_ h
-end com_thealgorithms_maths_SumOfSquares.isPerfectSquare
 
 namespace com_thealgorithms_maths_TrinomialTriangle.printTrinomial
 theorem at_prog : Prog id = some method := rfl
@@ -6545,6 +7615,149 @@ theorem calls (h : Heap) :
     Calls Prog id [] h (fn h) :=
   fn_ok Prog deps h
 end com_thealgorithms_maths_VectorCrossProduct.test
+
+namespace com_thealgorithms_maths_Volume.volumeCone
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeCone:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h o ↔ AReaches Prog step (St.b0 radius height) h o :=
+  correct Prog at_prog radius height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeCone:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (radius height : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h (fn radius height h) :=
+  fn_ok Prog deps radius height h
+end com_thealgorithms_maths_Volume.volumeCone
+
+namespace com_thealgorithms_maths_Volume.volumeCube
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeCube:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (sideLength : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double sideLength)] h o ↔ AReaches Prog step (St.b0 sideLength) h o :=
+  correct Prog at_prog sideLength h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeCube:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (sideLength : F64) (h : Heap) :
+    Calls Prog id [(Value.double sideLength)] h (fn sideLength h) :=
+  fn_ok Prog deps sideLength h
+end com_thealgorithms_maths_Volume.volumeCube
+
+namespace com_thealgorithms_maths_Volume.volumeCuboid
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeCuboid:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (width height length : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double width), (Value.double height), (Value.double length)] h o ↔ AReaches Prog step (St.b0 width height length) h o :=
+  correct Prog at_prog width height length h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeCuboid:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (width height length : F64) (h : Heap) :
+    Calls Prog id [(Value.double width), (Value.double height), (Value.double length)] h (fn width height length h) :=
+  fn_ok Prog deps width height length h
+end com_thealgorithms_maths_Volume.volumeCuboid
+
+namespace com_thealgorithms_maths_Volume.volumeCylinder
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeCylinder:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h o ↔ AReaches Prog step (St.b0 radius height) h o :=
+  correct Prog at_prog radius height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeCylinder:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (radius height : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius), (Value.double height)] h (fn radius height h) :=
+  fn_ok Prog deps radius height h
+end com_thealgorithms_maths_Volume.volumeCylinder
+
+namespace com_thealgorithms_maths_Volume.volumeEllipsoid
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeEllipsoid:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b c : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h o ↔ AReaches Prog step (St.b0 a b c) h o :=
+  correct Prog at_prog a b c h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeEllipsoid:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (a b c : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double c)] h (fn a b c h) :=
+  fn_ok Prog deps a b c h
+end com_thealgorithms_maths_Volume.volumeEllipsoid
+
+namespace com_thealgorithms_maths_Volume.volumeFrustumOfCone
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeFrustumOfCone:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (r1 r2 height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double r1), (Value.double r2), (Value.double height)] h o ↔ AReaches Prog step (St.b0 r1 r2 height) h o :=
+  correct Prog at_prog r1 r2 height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeFrustumOfCone:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (r1 r2 height : F64) (h : Heap) :
+    Calls Prog id [(Value.double r1), (Value.double r2), (Value.double height)] h (fn r1 r2 height h) :=
+  fn_ok Prog deps r1 r2 height h
+end com_thealgorithms_maths_Volume.volumeFrustumOfCone
+
+namespace com_thealgorithms_maths_Volume.volumeHemisphere
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeHemisphere:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius)] h o ↔ AReaches Prog step (St.b0 radius) h o :=
+  correct Prog at_prog radius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeHemisphere:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (radius : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius)] h (fn radius h) :=
+  fn_ok Prog deps radius h
+end com_thealgorithms_maths_Volume.volumeHemisphere
+
+namespace com_thealgorithms_maths_Volume.volumePrism
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumePrism:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (baseArea height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double baseArea), (Value.double height)] h o ↔ AReaches Prog step (St.b0 baseArea height) h o :=
+  correct Prog at_prog baseArea height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumePrism:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (baseArea height : F64) (h : Heap) :
+    Calls Prog id [(Value.double baseArea), (Value.double height)] h (fn baseArea height h) :=
+  fn_ok Prog deps baseArea height h
+end com_thealgorithms_maths_Volume.volumePrism
+
+namespace com_thealgorithms_maths_Volume.volumePyramid
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumePyramid:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (baseArea height : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double baseArea), (Value.double height)] h o ↔ AReaches Prog step (St.b0 baseArea height) h o :=
+  correct Prog at_prog baseArea height h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumePyramid:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (baseArea height : F64) (h : Heap) :
+    Calls Prog id [(Value.double baseArea), (Value.double height)] h (fn baseArea height h) :=
+  fn_ok Prog deps baseArea height h
+end com_thealgorithms_maths_Volume.volumePyramid
+
+namespace com_thealgorithms_maths_Volume.volumeSphere
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeSphere:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (radius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double radius)] h o ↔ AReaches Prog step (St.b0 radius) h o :=
+  correct Prog at_prog radius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeSphere:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (radius : F64) (h : Heap) :
+    Calls Prog id [(Value.double radius)] h (fn radius h) :=
+  fn_ok Prog deps radius h
+end com_thealgorithms_maths_Volume.volumeSphere
+
+namespace com_thealgorithms_maths_Volume.volumeTorus
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Volume.volumeTorus:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (majorRadius minorRadius : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double majorRadius), (Value.double minorRadius)] h o ↔ AReaches Prog step (St.b0 majorRadius minorRadius) h o :=
+  correct Prog at_prog majorRadius minorRadius h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/maths/Volume.volumeTorus:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (majorRadius minorRadius : F64) (h : Heap) :
+    Calls Prog id [(Value.double majorRadius), (Value.double minorRadius)] h (fn majorRadius minorRadius h) :=
+  fn_ok Prog deps majorRadius minorRadius h
+end com_thealgorithms_maths_Volume.volumeTorus
 
 namespace com_thealgorithms_maths_ZellersCongruence.calculateDay
 theorem at_prog : Prog id = some method := rfl
@@ -6623,6 +7836,19 @@ theorem calls (matrix : Ref) (h : Heap) :
     Calls Prog id [(Value.ref matrix)] h (fn matrix h) :=
   fn_ok Prog deps matrix h
 end com_thealgorithms_matrix_MatrixTranspose.transpose
+
+namespace com_thealgorithms_matrix_QRDecomposition.getColumn
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/QRDecomposition.getColumn:([[DI)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (matrix : Ref) (col : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref matrix), (Value.int col)] h o ↔ AReaches Prog step (St.b0 matrix col) h o :=
+  correct Prog at_prog matrix col h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/matrix/QRDecomposition.getColumn:([[DI)[D` terminates with outcome `fn args h`. -/
+theorem calls (matrix : Ref) (col : I32) (h : Heap) :
+    Calls Prog id [(Value.ref matrix), (Value.int col)] h (fn matrix col h) :=
+  fn_ok Prog deps matrix col h
+end com_thealgorithms_matrix_QRDecomposition.getColumn
 
 namespace com_thealgorithms_matrix_QRDecomposition.hasValidRows
 theorem at_prog : Prog id = some method := rfl
@@ -6845,6 +8071,19 @@ theorem calls (args : Ref) (h : Heap) :
   fn_ok Prog deps args h
 end com_thealgorithms_others_GaussLegendre.main
 
+namespace com_thealgorithms_others_GaussLegendre.pi
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/GaussLegendre.pi:(I)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (l : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int l)] h o ↔ AReaches Prog step (St.b0 l) h o :=
+  correct Prog at_prog l h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/others/GaussLegendre.pi:(I)D` terminates with outcome `fn args h`. -/
+theorem calls (l : I32) (h : Heap) :
+    Calls Prog id [(Value.int l)] h (fn l h) :=
+  fn_ok Prog deps l h
+end com_thealgorithms_others_GaussLegendre.pi
+
 namespace com_thealgorithms_others_Huffman.buildHuffmanTree
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/others/Huffman.buildHuffmanTree:([C[I)Lcom/thealgorithms/others/HuffmanNode;` with its lifted form, for the concrete program. -/
@@ -6988,6 +8227,19 @@ theorem calls (range : Ref) (h : Heap) :
   fn_ok Prog deps range h
 end com_thealgorithms_others_LineSweep.lambda_S_findMaximumEndPoint_S_0
 
+namespace com_thealgorithms_others_Mandelbrot.getImage
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/Mandelbrot.getImage:(IIDDDIZ)Ljava/awt/image/BufferedImage;` with its lifted form, for the concrete program. -/
+theorem prog_correct (imageWidth imageHeight : I32) (figureCenterX figureCenterY figureWidth : F64) (maxStep useDistanceColorCoding : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int imageWidth), (Value.int imageHeight), (Value.double figureCenterX), (Value.double figureCenterY), (Value.double figureWidth), (Value.int maxStep), (Value.int useDistanceColorCoding)] h o ↔ AReaches Prog step (St.b0 imageWidth imageHeight figureCenterX figureCenterY figureWidth maxStep useDistanceColorCoding) h o :=
+  correct Prog at_prog imageWidth imageHeight figureCenterX figureCenterY figureWidth maxStep useDistanceColorCoding h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/others/Mandelbrot.getImage:(IIDDDIZ)Ljava/awt/image/BufferedImage;` terminates with outcome `fn args h`. -/
+theorem calls (imageWidth imageHeight : I32) (figureCenterX figureCenterY figureWidth : F64) (maxStep useDistanceColorCoding : I32) (h : Heap) :
+    Calls Prog id [(Value.int imageWidth), (Value.int imageHeight), (Value.double figureCenterX), (Value.double figureCenterY), (Value.double figureWidth), (Value.int maxStep), (Value.int useDistanceColorCoding)] h (fn imageWidth imageHeight figureCenterX figureCenterY figureWidth maxStep useDistanceColorCoding h) :=
+  fn_ok Prog deps imageWidth imageHeight figureCenterX figureCenterY figureWidth maxStep useDistanceColorCoding h
+end com_thealgorithms_others_Mandelbrot.getImage
+
 namespace com_thealgorithms_others_MaximumSumOfDistinctSubarraysWithLengthK.maximumSubarraySum
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/others/MaximumSumOfDistinctSubarraysWithLengthK.maximumSubarraySum:(I[I)J` with its lifted form, for the concrete program. -/
@@ -7001,32 +8253,6 @@ theorem calls (k : I32) (nums : Ref) (h : Heap) :
   fn_ok Prog deps k nums h
 end com_thealgorithms_others_MaximumSumOfDistinctSubarraysWithLengthK.maximumSubarraySum
 
-namespace com_thealgorithms_others_MosAlgorithm.solveRangeFrequencyQueries
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/others/MosAlgorithm.solveRangeFrequencyQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;I)[I` with its lifted form, for the concrete program. -/
-theorem prog_correct (arr queries : Ref) (targetValue : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref arr), (Value.ref queries), (Value.int targetValue)] h o ↔ AReaches Prog step (St.b0 arr queries targetValue) h o :=
-  correct Prog at_prog arr queries targetValue h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/others/MosAlgorithm.solveRangeFrequencyQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;I)[I` terminates with outcome `fn args h`. -/
-theorem calls (arr queries : Ref) (targetValue : I32) (h : Heap) :
-    Calls Prog id [(Value.ref arr), (Value.ref queries), (Value.int targetValue)] h (fn arr queries targetValue h) :=
-  fn_ok Prog deps arr queries targetValue h
-end com_thealgorithms_others_MosAlgorithm.solveRangeFrequencyQueries
-
-namespace com_thealgorithms_others_MosAlgorithm.solveRangeSumQueries
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/others/MosAlgorithm.solveRangeSumQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;)[I` with its lifted form, for the concrete program. -/
-theorem prog_correct (arr queries : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref arr), (Value.ref queries)] h o ↔ AReaches Prog step (St.b0 arr queries) h o :=
-  correct Prog at_prog arr queries h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/others/MosAlgorithm.solveRangeSumQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;)[I` terminates with outcome `fn args h`. -/
-theorem calls (arr queries : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref arr), (Value.ref queries)] h (fn arr queries h) :=
-  fn_ok Prog deps arr queries h
-end com_thealgorithms_others_MosAlgorithm.solveRangeSumQueries
-
 namespace com_thealgorithms_others_PasswordGen.generatePassword
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/others/PasswordGen.generatePassword:(II)Ljava/lang/String;` with its lifted form, for the concrete program. -/
@@ -7039,6 +8265,32 @@ theorem calls (minLength maxLength : I32) (h : Heap) :
     Calls Prog id [(Value.int minLength), (Value.int maxLength)] h (fn minLength maxLength h) :=
   fn_ok Prog deps minLength maxLength h
 end com_thealgorithms_others_PasswordGen.generatePassword
+
+namespace com_thealgorithms_others_PerlinNoise.generatePerlinNoise
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/PerlinNoise.generatePerlinNoise:(IIIFJ)[[F` with its lifted form, for the concrete program. -/
+theorem prog_correct (width height octaveCount : I32) (persistence : F32) (seed : I64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int width), (Value.int height), (Value.int octaveCount), (Value.float persistence), (Value.long seed)] h o ↔ AReaches Prog step (St.b0 width height octaveCount persistence seed) h o :=
+  correct Prog at_prog width height octaveCount persistence seed h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/others/PerlinNoise.generatePerlinNoise:(IIIFJ)[[F` terminates with outcome `fn args h`. -/
+theorem calls (width height octaveCount : I32) (persistence : F32) (seed : I64) (h : Heap) :
+    Calls Prog id [(Value.int width), (Value.int height), (Value.int octaveCount), (Value.float persistence), (Value.long seed)] h (fn width height octaveCount persistence seed h) :=
+  fn_ok Prog deps width height octaveCount persistence seed h
+end com_thealgorithms_others_PerlinNoise.generatePerlinNoise
+
+namespace com_thealgorithms_others_PerlinNoise.interpolate
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/others/PerlinNoise.interpolate:(FFF)F` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b alpha : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float a), (Value.float b), (Value.float alpha)] h o ↔ AReaches Prog step (St.b0 a b alpha) h o :=
+  correct Prog at_prog a b alpha h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/others/PerlinNoise.interpolate:(FFF)F` terminates with outcome `fn args h`. -/
+theorem calls (a b alpha : F32) (h : Heap) :
+    Calls Prog id [(Value.float a), (Value.float b), (Value.float alpha)] h (fn a b alpha h) :=
+  fn_ok Prog deps a b alpha h
+end com_thealgorithms_others_PerlinNoise.interpolate
 
 namespace com_thealgorithms_others_Verhoeff.checkInput
 theorem at_prog : Prog id = some method := rfl
@@ -7066,6 +8318,110 @@ theorem calls (string : Ref) (h : Heap) :
   fn_ok Prog deps string h
 end com_thealgorithms_others_Verhoeff.toIntArray
 
+namespace com_thealgorithms_physics_GroundToGroundProjectileMotion.degreesToRadians
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/GroundToGroundProjectileMotion.degreesToRadians:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (degrees : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double degrees)] h o ↔ AReaches Prog step (St.b0 degrees) h o :=
+  correct Prog at_prog degrees h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/GroundToGroundProjectileMotion.degreesToRadians:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (degrees : F64) (h : Heap) :
+    Calls Prog id [(Value.double degrees)] h (fn degrees h) :=
+  fn_ok Prog deps degrees h
+end com_thealgorithms_physics_GroundToGroundProjectileMotion.degreesToRadians
+
+namespace com_thealgorithms_physics_Kinematics.calculateDisplacement
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Kinematics.calculateDisplacement:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (u a t : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double u), (Value.double a), (Value.double t)] h o ↔ AReaches Prog step (St.b0 u a t) h o :=
+  correct Prog at_prog u a t h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/Kinematics.calculateDisplacement:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (u a t : F64) (h : Heap) :
+    Calls Prog id [(Value.double u), (Value.double a), (Value.double t)] h (fn u a t h) :=
+  fn_ok Prog deps u a t h
+end com_thealgorithms_physics_Kinematics.calculateDisplacement
+
+namespace com_thealgorithms_physics_Kinematics.calculateDisplacementFromVelocities
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Kinematics.calculateDisplacementFromVelocities:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (u v t : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double u), (Value.double v), (Value.double t)] h o ↔ AReaches Prog step (St.b0 u v t) h o :=
+  correct Prog at_prog u v t h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/Kinematics.calculateDisplacementFromVelocities:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (u v t : F64) (h : Heap) :
+    Calls Prog id [(Value.double u), (Value.double v), (Value.double t)] h (fn u v t h) :=
+  fn_ok Prog deps u v t h
+end com_thealgorithms_physics_Kinematics.calculateDisplacementFromVelocities
+
+namespace com_thealgorithms_physics_Kinematics.calculateFinalVelocity
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Kinematics.calculateFinalVelocity:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (u a t : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double u), (Value.double a), (Value.double t)] h o ↔ AReaches Prog step (St.b0 u a t) h o :=
+  correct Prog at_prog u a t h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/Kinematics.calculateFinalVelocity:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (u a t : F64) (h : Heap) :
+    Calls Prog id [(Value.double u), (Value.double a), (Value.double t)] h (fn u a t h) :=
+  fn_ok Prog deps u a t h
+end com_thealgorithms_physics_Kinematics.calculateFinalVelocity
+
+namespace com_thealgorithms_physics_Kinematics.calculateFinalVelocitySquared
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Kinematics.calculateFinalVelocitySquared:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (u a s_ : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double u), (Value.double a), (Value.double s_)] h o ↔ AReaches Prog step (St.b0 u a s_) h o :=
+  correct Prog at_prog u a s_ h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/Kinematics.calculateFinalVelocitySquared:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (u a s_ : F64) (h : Heap) :
+    Calls Prog id [(Value.double u), (Value.double a), (Value.double s_)] h (fn u a s_ h) :=
+  fn_ok Prog deps u a s_ h
+end com_thealgorithms_physics_Kinematics.calculateFinalVelocitySquared
+
+namespace com_thealgorithms_physics_ThinLens.imageDistance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/ThinLens.imageDistance:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (focalLength objectDistance : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double focalLength), (Value.double objectDistance)] h o ↔ AReaches Prog step (St.b0 focalLength objectDistance) h o :=
+  correct Prog at_prog focalLength objectDistance h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/ThinLens.imageDistance:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (focalLength objectDistance : F64) (h : Heap) :
+    Calls Prog id [(Value.double focalLength), (Value.double objectDistance)] h (fn focalLength objectDistance h) :=
+  fn_ok Prog deps focalLength objectDistance h
+end com_thealgorithms_physics_ThinLens.imageDistance
+
+namespace com_thealgorithms_physics_ThinLens.isRealImage
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/ThinLens.isRealImage:(D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (imageDistance : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double imageDistance)] h o ↔ AReaches Prog step (St.b0 imageDistance) h o :=
+  correct Prog at_prog imageDistance h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/ThinLens.isRealImage:(D)Z` terminates with outcome `fn args h`. -/
+theorem calls (imageDistance : F64) (h : Heap) :
+    Calls Prog id [(Value.double imageDistance)] h (fn imageDistance h) :=
+  fn_ok Prog deps imageDistance h
+end com_thealgorithms_physics_ThinLens.isRealImage
+
+namespace com_thealgorithms_physics_ThinLens.magnification
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/ThinLens.magnification:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (imageDistance objectDistance : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double imageDistance), (Value.double objectDistance)] h o ↔ AReaches Prog step (St.b0 imageDistance objectDistance) h o :=
+  correct Prog at_prog imageDistance objectDistance h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/physics/ThinLens.magnification:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (imageDistance objectDistance : F64) (h : Heap) :
+    Calls Prog id [(Value.double imageDistance), (Value.double objectDistance)] h (fn imageDistance objectDistance h) :=
+  fn_ok Prog deps imageDistance objectDistance h
+end com_thealgorithms_physics_ThinLens.magnification
+
 namespace com_thealgorithms_prefixsum_RangeSumQuery.sumRange
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/prefixsum/RangeSumQuery.sumRange:([III)I` with its lifted form, for the concrete program. -/
@@ -7092,18 +8448,44 @@ theorem calls (nums : Ref) (k : I32) (h : Heap) :
   fn_ok Prog deps nums k h
 end com_thealgorithms_prefixsum_SubarraySumEqualsK.countSubarrays
 
-namespace com_thealgorithms_randomized_RandomizedQuickSort.partition
+namespace com_thealgorithms_randomized_MonteCarloIntegration.validate
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/randomized/RandomizedQuickSort.partition:([III)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (arr : Ref) (low high : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref arr), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 arr low high) h o :=
-  correct Prog at_prog arr low high h o
+/-- Equivalence of `com/thealgorithms/randomized/MonteCarloIntegration.validate:(Ljava/util/function/Function;DDI)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (fx : Ref) (a b : F64) (n_ : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref fx), (Value.double a), (Value.double b), (Value.int n_)] h o ↔ AReaches Prog step (St.b0 fx a b n_) h o :=
+  correct Prog at_prog fx a b n_ h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/randomized/RandomizedQuickSort.partition:([III)I` terminates with outcome `fn args h`. -/
-theorem calls (arr : Ref) (low high : I32) (h : Heap) :
-    Calls Prog id [(Value.ref arr), (Value.int low), (Value.int high)] h (fn arr low high h) :=
-  fn_ok Prog deps arr low high h
-end com_thealgorithms_randomized_RandomizedQuickSort.partition
+/-- Calling `com/thealgorithms/randomized/MonteCarloIntegration.validate:(Ljava/util/function/Function;DDI)Z` terminates with outcome `fn args h`. -/
+theorem calls (fx : Ref) (a b : F64) (n_ : I32) (h : Heap) :
+    Calls Prog id [(Value.ref fx), (Value.double a), (Value.double b), (Value.int n_)] h (fn fx a b n_ h) :=
+  fn_ok Prog deps fx a b n_ h
+end com_thealgorithms_randomized_MonteCarloIntegration.validate
+
+namespace com_thealgorithms_randomized_RandomizedClosestPair.distance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/randomized/RandomizedClosestPair.distance:(Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (p1 p2 : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref p1), (Value.ref p2)] h o ↔ AReaches Prog step (St.b0 p1 p2) h o :=
+  correct Prog at_prog p1 p2 h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/randomized/RandomizedClosestPair.distance:(Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;Lcom/thealgorithms/randomized/RandomizedClosestPair$Point;)D` terminates with outcome `fn args h`. -/
+theorem calls (p1 p2 : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref p1), (Value.ref p2)] h (fn p1 p2 h) :=
+  fn_ok Prog deps p1 p2 h
+end com_thealgorithms_randomized_RandomizedClosestPair.distance
+
+namespace com_thealgorithms_randomized_RandomizedClosestPair.stripClosest
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/randomized/RandomizedClosestPair.stripClosest:(Ljava/util/List;D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (strip : Ref) (d : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref strip), (Value.double d)] h o ↔ AReaches Prog step (St.b0 strip d) h o :=
+  correct Prog at_prog strip d h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/randomized/RandomizedClosestPair.stripClosest:(Ljava/util/List;D)D` terminates with outcome `fn args h`. -/
+theorem calls (strip : Ref) (d : F64) (h : Heap) :
+    Calls Prog id [(Value.ref strip), (Value.double d)] h (fn strip d h) :=
+  fn_ok Prog deps strip d h
+end com_thealgorithms_randomized_RandomizedClosestPair.stripClosest
 
 namespace com_thealgorithms_randomized_RandomizedQuickSort.swap
 theorem at_prog : Prog id = some method := rfl
@@ -7182,6 +8564,32 @@ theorem calls (processes : Ref) (currentTime : I32) (h : Heap) :
     Calls Prog id [(Value.ref processes), (Value.int currentTime)] h (fn processes currentTime h) :=
   fn_ok Prog deps processes currentTime h
 end com_thealgorithms_scheduling_HighestResponseRatioNextScheduling.findHighestResponseRatio
+
+namespace com_thealgorithms_scheduling_NonPreemptivePriorityScheduling.calculateAverageTurnaroundTime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/scheduling/NonPreemptivePriorityScheduling.calculateAverageTurnaroundTime:([Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;[Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (processes executionOrder : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref processes), (Value.ref executionOrder)] h o ↔ AReaches Prog step (St.b0 processes executionOrder) h o :=
+  correct Prog at_prog processes executionOrder h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/scheduling/NonPreemptivePriorityScheduling.calculateAverageTurnaroundTime:([Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;[Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;)D` terminates with outcome `fn args h`. -/
+theorem calls (processes executionOrder : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref processes), (Value.ref executionOrder)] h (fn processes executionOrder h) :=
+  fn_ok Prog deps processes executionOrder h
+end com_thealgorithms_scheduling_NonPreemptivePriorityScheduling.calculateAverageTurnaroundTime
+
+namespace com_thealgorithms_scheduling_NonPreemptivePriorityScheduling.calculateAverageWaitingTime
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/scheduling/NonPreemptivePriorityScheduling.calculateAverageWaitingTime:([Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;[Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (processes executionOrder : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref processes), (Value.ref executionOrder)] h o ↔ AReaches Prog step (St.b0 processes executionOrder) h o :=
+  correct Prog at_prog processes executionOrder h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `com/thealgorithms/scheduling/NonPreemptivePriorityScheduling.calculateAverageWaitingTime:([Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;[Lcom/thealgorithms/scheduling/NonPreemptivePriorityScheduling$Process;)D` terminates with outcome `fn args h`. -/
+theorem calls (processes executionOrder : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref processes), (Value.ref executionOrder)] h (fn processes executionOrder h) :=
+  fn_ok Prog deps processes executionOrder h
+end com_thealgorithms_scheduling_NonPreemptivePriorityScheduling.calculateAverageWaitingTime
 
 namespace com_thealgorithms_searches_BinarySearch2dArray.binarySearch
 theorem at_prog : Prog id = some method := rfl
@@ -7404,19 +8812,6 @@ theorem calls (array : Ref) (low high : I32) (h : Heap) :
   fn_ok Prog deps array low high h
 end com_thealgorithms_sorts_IntrospectiveSort.insertionSort
 
-namespace com_thealgorithms_sorts_IntrospectiveSort.partition
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (array : Ref) (low high : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref array), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 array low high) h o :=
-  correct Prog at_prog array low high h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I` terminates with outcome `fn args h`. -/
-theorem calls (array : Ref) (low high : I32) (h : Heap) :
-    Calls Prog id [(Value.ref array), (Value.int low), (Value.int high)] h (fn array low high h) :=
-  fn_ok Prog deps array low high h
-end com_thealgorithms_sorts_IntrospectiveSort.partition
-
 namespace com_thealgorithms_sorts_MergeSortNoExtraSpace.lambda_S_sort_S_0
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/sorts/MergeSortNoExtraSpace.lambda$sort$0:(I)Z` with its lifted form, for the concrete program. -/
@@ -7494,19 +8889,6 @@ theorem calls (array : Ref) (left right : I32) (h : Heap) :
     Calls Prog id [(Value.ref array), (Value.int left), (Value.int right)] h (fn array left right h) :=
   fn_ok Prog deps array left right h
 end com_thealgorithms_sorts_QuickSort.partition
-
-namespace com_thealgorithms_sorts_QuickSort.randomPartition
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches Prog step (St.b0 array left right) h o :=
-  correct Prog at_prog array left right h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I` terminates with outcome `fn args h`. -/
-theorem calls (array : Ref) (left right : I32) (h : Heap) :
-    Calls Prog id [(Value.ref array), (Value.int left), (Value.int right)] h (fn array left right h) :=
-  fn_ok Prog deps array left right h
-end com_thealgorithms_sorts_QuickSort.randomPartition
 
 namespace com_thealgorithms_sorts_RadixSort.copyOutput
 theorem at_prog : Prog id = some method := rfl
@@ -7833,19 +9215,6 @@ theorem calls (s_ : Ref) (h : Heap) :
   fn_ok Prog deps s_ h
 end com_thealgorithms_stacks_ValidParentheses.isValid
 
-namespace com_thealgorithms_streaming_DynamicTimeWarping.requireSeries
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/streaming/DynamicTimeWarping.requireSeries:([DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
-theorem prog_correct (series name : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref series), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 series name) h o :=
-  correct Prog at_prog series name h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/streaming/DynamicTimeWarping.requireSeries:([DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
-theorem calls (series name : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref series), (Value.ref name)] h (fn series name h) :=
-  fn_ok Prog deps series name h
-end com_thealgorithms_streaming_DynamicTimeWarping.requireSeries
-
 namespace com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_predict_S_1
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/streaming/ExtendedKalmanFilter.lambda$predict$1:([[D[D)[[D` with its lifted form, for the concrete program. -/
@@ -7898,57 +9267,31 @@ theorem calls (matrix : Ref) (rows columns : I32) (name : Ref) (h : Heap) :
   fn_ok Prog deps matrix rows columns name h
 end com_thealgorithms_streaming_ExtendedKalmanFilter.requireMatrix
 
-namespace com_thealgorithms_streaming_ExtendedKalmanFilter.requireVector
+namespace com_thealgorithms_streaming_GeneralizedEsd.logGamma
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/streaming/ExtendedKalmanFilter.requireVector:([DILjava/lang/String;)V` with its lifted form, for the concrete program. -/
-theorem prog_correct (vector : Ref) (size : I32) (name : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref vector), (Value.int size), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 vector size name) h o :=
-  correct Prog at_prog vector size name h o
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.logGamma:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/streaming/ExtendedKalmanFilter.requireVector:([DILjava/lang/String;)V` terminates with outcome `fn args h`. -/
-theorem calls (vector : Ref) (size : I32) (name : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref vector), (Value.int size), (Value.ref name)] h (fn vector size name h) :=
-  fn_ok Prog deps vector size name h
-end com_thealgorithms_streaming_ExtendedKalmanFilter.requireVector
+/-- Calling `com/thealgorithms/streaming/GeneralizedEsd.logGamma:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end com_thealgorithms_streaming_GeneralizedEsd.logGamma
 
-namespace com_thealgorithms_streaming_KalmanFilter.fuse
+namespace com_thealgorithms_streaming_TDigest.interpolate
 theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/streaming/KalmanFilter.fuse:([D[D)Lcom/thealgorithms/streaming/KalmanFilter$Estimate;` with its lifted form, for the concrete program. -/
-theorem prog_correct (measurements variances : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref measurements), (Value.ref variances)] h o ↔ AReaches Prog step (St.b0 measurements variances) h o :=
-  correct Prog at_prog measurements variances h o
+/-- Equivalence of `com/thealgorithms/streaming/TDigest.interpolate:(DDDDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x0 y0 x1 y1 x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x0), (Value.double y0), (Value.double x1), (Value.double y1), (Value.double x)] h o ↔ AReaches Prog step (St.b0 x0 y0 x1 y1 x) h o :=
+  correct Prog at_prog x0 y0 x1 y1 x h o
 theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/streaming/KalmanFilter.fuse:([D[D)Lcom/thealgorithms/streaming/KalmanFilter$Estimate;` terminates with outcome `fn args h`. -/
-theorem calls (measurements variances : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref measurements), (Value.ref variances)] h (fn measurements variances h) :=
-  fn_ok Prog deps measurements variances h
-end com_thealgorithms_streaming_KalmanFilter.fuse
-
-namespace com_thealgorithms_streaming_TDigest.insertionSort
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/streaming/TDigest.insertionSort:([D[DII)V` with its lifted form, for the concrete program. -/
-theorem prog_correct (means weights : Ref) (low high : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 means weights low high) h o :=
-  correct Prog at_prog means weights low high h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/streaming/TDigest.insertionSort:([D[DII)V` terminates with outcome `fn args h`. -/
-theorem calls (means weights : Ref) (low high : I32) (h : Heap) :
-    Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h (fn means weights low high h) :=
-  fn_ok Prog deps means weights low high h
-end com_thealgorithms_streaming_TDigest.insertionSort
-
-namespace com_thealgorithms_streaming_TDigest.partition
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/streaming/TDigest.partition:([D[DII)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (means weights : Ref) (low high : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 means weights low high) h o :=
-  correct Prog at_prog means weights low high h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/streaming/TDigest.partition:([D[DII)I` terminates with outcome `fn args h`. -/
-theorem calls (means weights : Ref) (low high : I32) (h : Heap) :
-    Calls Prog id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h (fn means weights low high h) :=
-  fn_ok Prog deps means weights low high h
-end com_thealgorithms_streaming_TDigest.partition
+/-- Calling `com/thealgorithms/streaming/TDigest.interpolate:(DDDDD)D` terminates with outcome `fn args h`. -/
+theorem calls (x0 y0 x1 y1 x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x0), (Value.double y0), (Value.double x1), (Value.double y1), (Value.double x)] h (fn x0 y0 x1 y1 x h) :=
+  fn_ok Prog deps x0 y0 x1 y1 x h
+end com_thealgorithms_streaming_TDigest.interpolate
 
 namespace com_thealgorithms_streaming_TDigest.swap
 theorem at_prog : Prog id = some method := rfl
@@ -7988,19 +9331,6 @@ theorem calls (matrix : Ref) (rows columns : I32) (name : Ref) (h : Heap) :
     Calls Prog id [(Value.ref matrix), (Value.int rows), (Value.int columns), (Value.ref name)] h (fn matrix rows columns name h) :=
   fn_ok Prog deps matrix rows columns name h
 end com_thealgorithms_streaming_UnscentedKalmanFilter.requireMatrix
-
-namespace com_thealgorithms_streaming_UnscentedKalmanFilter.requireVector
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/streaming/UnscentedKalmanFilter.requireVector:([DILjava/lang/String;)V` with its lifted form, for the concrete program. -/
-theorem prog_correct (vector : Ref) (size : I32) (name : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref vector), (Value.int size), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 vector size name) h o :=
-  correct Prog at_prog vector size name h o
-theorem deps : Deps Prog := ⟨at_prog, trivial⟩
-/-- Calling `com/thealgorithms/streaming/UnscentedKalmanFilter.requireVector:([DILjava/lang/String;)V` terminates with outcome `fn args h`. -/
-theorem calls (vector : Ref) (size : I32) (name : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref vector), (Value.int size), (Value.ref name)] h (fn vector size name h) :=
-  fn_ok Prog deps vector size name h
-end com_thealgorithms_streaming_UnscentedKalmanFilter.requireVector
 
 namespace com_thealgorithms_strings_Alphabetical.isAlphabetical
 theorem at_prog : Prog id = some method := rfl
@@ -8535,6 +9865,68 @@ theorem calls (codePoint : I32) (h : Heap) :
   fn_ok Prog deps codePoint h
 end java_lang_Character.toUpperCase_I_I
 
+namespace java_lang_Double.doubleToRawLongBits
+theorem at_prog : Prog id = some method := rfl
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling the native method `java/lang/Double.doubleToRawLongBits:(D)J` yields `fn args h`. -/
+theorem calls (a0 : F64) (h : Heap) :
+    Calls Prog id [(Value.double a0)] h (fn a0 h) :=
+  fn_ok Prog deps a0 h
+end java_lang_Double.doubleToRawLongBits
+
+namespace java_lang_Double.isNaN
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Double.isNaN:(D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double v)] h o ↔ AReaches Prog step (St.b0 v) h o :=
+  correct Prog at_prog v h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `java/lang/Double.isNaN:(D)Z` terminates with outcome `fn args h`. -/
+theorem calls (v : F64) (h : Heap) :
+    Calls Prog id [(Value.double v)] h (fn v h) :=
+  fn_ok Prog deps v h
+end java_lang_Double.isNaN
+
+namespace java_lang_Double.longBitsToDouble
+theorem at_prog : Prog id = some method := rfl
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling the native method `java/lang/Double.longBitsToDouble:(J)D` yields `fn args h`. -/
+theorem calls (a0 : I64) (h : Heap) :
+    Calls Prog id [(Value.long a0)] h (fn a0 h) :=
+  fn_ok Prog deps a0 h
+end java_lang_Double.longBitsToDouble
+
+namespace java_lang_Float.floatToRawIntBits
+theorem at_prog : Prog id = some method := rfl
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling the native method `java/lang/Float.floatToRawIntBits:(F)I` yields `fn args h`. -/
+theorem calls (a0 : F32) (h : Heap) :
+    Calls Prog id [(Value.float a0)] h (fn a0 h) :=
+  fn_ok Prog deps a0 h
+end java_lang_Float.floatToRawIntBits
+
+namespace java_lang_Float.intBitsToFloat
+theorem at_prog : Prog id = some method := rfl
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling the native method `java/lang/Float.intBitsToFloat:(I)F` yields `fn args h`. -/
+theorem calls (a0 : I32) (h : Heap) :
+    Calls Prog id [(Value.int a0)] h (fn a0 h) :=
+  fn_ok Prog deps a0 h
+end java_lang_Float.intBitsToFloat
+
+namespace java_lang_Float.isNaN
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Float.isNaN:(F)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float v)] h o ↔ AReaches Prog step (St.b0 v) h o :=
+  correct Prog at_prog v h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `java/lang/Float.isNaN:(F)Z` terminates with outcome `fn args h`. -/
+theorem calls (v : F32) (h : Heap) :
+    Calls Prog id [(Value.float v)] h (fn v h) :=
+  fn_ok Prog deps v h
+end java_lang_Float.isNaN
+
 namespace java_lang_Integer.bitCount
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `java/lang/Integer.bitCount:(I)I` with its lifted form, for the concrete program. -/
@@ -8755,6 +10147,45 @@ theorem calls (a b : I64) (h : Heap) :
     Calls Prog id [(Value.long a), (Value.long b)] h (fn a b h) :=
   fn_ok Prog deps a b h
 end java_lang_Math.min_JJ_J
+
+namespace java_lang_Math.random
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.random:()D` with its lifted form, for the concrete program. -/
+theorem prog_correct (h : Heap) (o : Outcome) :
+    Calls Prog id [] h o ↔ AReaches Prog step St.b0 h o :=
+  correct Prog at_prog h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `java/lang/Math.random:()D` terminates with outcome `fn args h`. -/
+theorem calls (h : Heap) :
+    Calls Prog id [] h (fn h) :=
+  fn_ok Prog deps h
+end java_lang_Math.random
+
+namespace java_lang_Math.toDegrees
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.toDegrees:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (angrad : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double angrad)] h o ↔ AReaches Prog step (St.b0 angrad) h o :=
+  correct Prog at_prog angrad h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `java/lang/Math.toDegrees:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (angrad : F64) (h : Heap) :
+    Calls Prog id [(Value.double angrad)] h (fn angrad h) :=
+  fn_ok Prog deps angrad h
+end java_lang_Math.toDegrees
+
+namespace java_lang_Math.toRadians
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.toRadians:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (angdeg : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double angdeg)] h o ↔ AReaches Prog step (St.b0 angdeg) h o :=
+  correct Prog at_prog angdeg h o
+theorem deps : Deps Prog := ⟨at_prog, trivial⟩
+/-- Calling `java/lang/Math.toRadians:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (angdeg : F64) (h : Heap) :
+    Calls Prog id [(Value.double angdeg)] h (fn angdeg h) :=
+  fn_ok Prog deps angdeg h
+end java_lang_Math.toRadians
 
 namespace java_util_Arrays.legacyMergeSort_ALjava_lang_Object_V
 theorem at_prog : Prog id = some method := rfl
@@ -9328,19 +10759,6 @@ theorem calls (a b : Ref) (h : Heap) :
   fn_ok Prog deps a b h
 end com_thealgorithms_greedyalgorithms_MergeIntervals.lambda_S_merge_S_0
 
-namespace com_thealgorithms_machinelearning_Perceptron.validateFiniteValues
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/machinelearning/Perceptron.validateFiniteValues:([D)V` with its lifted form, for the concrete program. -/
-theorem prog_correct (values : Ref) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.ref values)] h o ↔ AReaches Prog step (St.b0 values) h o :=
-  correct Prog at_prog values h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_machinelearning_Perceptron.isFinite.deps, trivial⟩
-/-- Calling `com/thealgorithms/machinelearning/Perceptron.validateFiniteValues:([D)V` terminates with outcome `fn args h`. -/
-theorem calls (values : Ref) (h : Heap) :
-    Calls Prog id [(Value.ref values)] h (fn values h) :=
-  fn_ok Prog deps values h
-end com_thealgorithms_machinelearning_Perceptron.validateFiniteValues
-
 namespace com_thealgorithms_maths_AbsoluteValue.getAbsValue
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/AbsoluteValue.getAbsValue:(J)J` with its lifted form, for the concrete program. -/
@@ -9354,32 +10772,6 @@ theorem calls (number : I64) (h : Heap) :
   fn_ok Prog deps number h
 end com_thealgorithms_maths_AbsoluteValue.getAbsValue
 
-namespace com_thealgorithms_maths_AbundantNumber.isAbundantNumber
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/AbundantNumber.isAbundantNumber:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_maths_AbundantNumber.validatePositiveNumber.deps, Gen.com_thealgorithms_maths_AliquotSum.getAliquotSum.deps, trivial⟩
-/-- Calling `com/thealgorithms/maths/AbundantNumber.isAbundantNumber:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (number : I32) (h : Heap) :
-    Calls Prog id [(Value.int number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_AbundantNumber.isAbundantNumber
-
-namespace com_thealgorithms_maths_FibonacciNumberCheck.isFibonacciNumber
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/FibonacciNumberCheck.isFibonacciNumber:(J)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I64) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.long number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_maths_FibonacciNumberCheck.isPerfectSquare.deps, trivial⟩
-/-- Calling `com/thealgorithms/maths/FibonacciNumberCheck.isFibonacciNumber:(J)Z` terminates with outcome `fn args h`. -/
-theorem calls (number : I64) (h : Heap) :
-    Calls Prog id [(Value.long number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_FibonacciNumberCheck.isFibonacciNumber
-
 namespace com_thealgorithms_maths_FindKthNumber.findKthMax
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/FindKthNumber.findKthMax:([II)I` with its lifted form, for the concrete program. -/
@@ -9392,45 +10784,6 @@ theorem calls (array : Ref) (k : I32) (h : Heap) :
     Calls Prog id [(Value.ref array), (Value.int k)] h (fn array k h) :=
   fn_ok Prog deps array k h
 end com_thealgorithms_maths_FindKthNumber.findKthMax
-
-namespace com_thealgorithms_maths_FriendlyNumber.areFriendly
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/FriendlyNumber.areFriendly:(II)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (a b : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int a), (Value.int b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
-  correct Prog at_prog a b h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_maths_FriendlyNumber.sumOfDivisors.deps, trivial⟩
-/-- Calling `com/thealgorithms/maths/FriendlyNumber.areFriendly:(II)Z` terminates with outcome `fn args h`. -/
-theorem calls (a b : I32) (h : Heap) :
-    Calls Prog id [(Value.int a), (Value.int b)] h (fn a b h) :=
-  fn_ok Prog deps a b h
-end com_thealgorithms_maths_FriendlyNumber.areFriendly
-
-namespace com_thealgorithms_maths_GermainPrimeAndSafePrime.isGermainPrime
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/GermainPrimeAndSafePrime.isGermainPrime:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_maths_Prime_PrimeCheck.isPrime.deps, trivial⟩
-/-- Calling `com/thealgorithms/maths/GermainPrimeAndSafePrime.isGermainPrime:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (number : I32) (h : Heap) :
-    Calls Prog id [(Value.int number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_GermainPrimeAndSafePrime.isGermainPrime
-
-namespace com_thealgorithms_maths_GermainPrimeAndSafePrime.isSafePrime
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/GermainPrimeAndSafePrime.isSafePrime:(I)Z` with its lifted form, for the concrete program. -/
-theorem prog_correct (number : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
-  correct Prog at_prog number h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_maths_Prime_PrimeCheck.isPrime.deps, trivial⟩
-/-- Calling `com/thealgorithms/maths/GermainPrimeAndSafePrime.isSafePrime:(I)Z` terminates with outcome `fn args h`. -/
-theorem calls (number : I32) (h : Heap) :
-    Calls Prog id [(Value.int number)] h (fn number h) :=
-  fn_ok Prog deps number h
-end com_thealgorithms_maths_GermainPrimeAndSafePrime.isSafePrime
 
 namespace com_thealgorithms_maths_JugglerSequence.main
 theorem at_prog : Prog id = some method := rfl
@@ -9484,6 +10837,19 @@ theorem calls (arr : Ref) (initialVal : I32) (isBetter : Ref) (h : Heap) :
   fn_ok Prog deps arr initialVal isBetter h
 end com_thealgorithms_maths_SecondMinMax.secondBest
 
+namespace com_thealgorithms_maths_SigmoidActivation.activate
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/SigmoidActivation.activate:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isNaN.deps, trivial⟩
+/-- Calling `com/thealgorithms/maths/SigmoidActivation.activate:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end com_thealgorithms_maths_SigmoidActivation.activate
+
 namespace com_thealgorithms_maths_TrinomialTriangle.main
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/maths/TrinomialTriangle.main:([Ljava/lang/String;)V` with its lifted form, for the concrete program. -/
@@ -9496,19 +10862,6 @@ theorem calls (argc : Ref) (h : Heap) :
     Calls Prog id [(Value.ref argc)] h (fn argc h) :=
   fn_ok Prog deps argc h
 end com_thealgorithms_maths_TrinomialTriangle.main
-
-namespace com_thealgorithms_maths_TwinPrime.getTwinPrime
-theorem at_prog : Prog id = some method := rfl
-/-- Equivalence of `com/thealgorithms/maths/TwinPrime.getTwinPrime:(I)I` with its lifted form, for the concrete program. -/
-theorem prog_correct (inputNumber : I32) (h : Heap) (o : Outcome) :
-    Calls Prog id [(Value.int inputNumber)] h o ↔ AReaches Prog step (St.b0 inputNumber) h o :=
-  correct Prog at_prog inputNumber h o
-theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_maths_Prime_PrimeCheck.isPrime.deps, trivial⟩
-/-- Calling `com/thealgorithms/maths/TwinPrime.getTwinPrime:(I)I` terminates with outcome `fn args h`. -/
-theorem calls (inputNumber : I32) (h : Heap) :
-    Calls Prog id [(Value.int inputNumber)] h (fn inputNumber h) :=
-  fn_ok Prog deps inputNumber h
-end com_thealgorithms_maths_TwinPrime.getTwinPrime
 
 namespace com_thealgorithms_maths_UniformNumbers.countUniformIntegers
 theorem at_prog : Prog id = some method := rfl
@@ -9666,6 +11019,58 @@ theorem calls (digits : Ref) (h : Heap) :
   fn_ok Prog deps digits h
 end com_thealgorithms_others_Verhoeff.verhoeffCheck
 
+namespace com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DDD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/GroundToGroundProjectileMotion.maxHeight:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (initialVelocity angle gravity : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle), (Value.double gravity)] h o ↔ AReaches Prog step (St.b0 initialVelocity angle gravity) h o :=
+  correct Prog at_prog initialVelocity angle gravity h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_physics_GroundToGroundProjectileMotion.degreesToRadians.deps, trivial⟩
+/-- Calling `com/thealgorithms/physics/GroundToGroundProjectileMotion.maxHeight:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (initialVelocity angle gravity : F64) (h : Heap) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle), (Value.double gravity)] h (fn initialVelocity angle gravity h) :=
+  fn_ok Prog deps initialVelocity angle gravity h
+end com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DDD_D
+
+namespace com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DDD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/GroundToGroundProjectileMotion.timeOfFlight:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (initialVelocity angle gravity : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle), (Value.double gravity)] h o ↔ AReaches Prog step (St.b0 initialVelocity angle gravity) h o :=
+  correct Prog at_prog initialVelocity angle gravity h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_physics_GroundToGroundProjectileMotion.degreesToRadians.deps, trivial⟩
+/-- Calling `com/thealgorithms/physics/GroundToGroundProjectileMotion.timeOfFlight:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (initialVelocity angle gravity : F64) (h : Heap) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle), (Value.double gravity)] h (fn initialVelocity angle gravity h) :=
+  fn_ok Prog deps initialVelocity angle gravity h
+end com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DDD_D
+
+namespace com_thealgorithms_physics_ProjectileMotion.calculateTrajectory
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/ProjectileMotion.calculateTrajectory:(DDDD)Lcom/thealgorithms/physics/ProjectileMotion$Result;` with its lifted form, for the concrete program. -/
+theorem prog_correct (initialVelocity launchAngleDegrees initialHeight gravity : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double launchAngleDegrees), (Value.double initialHeight), (Value.double gravity)] h o ↔ AReaches Prog step (St.b0 initialVelocity launchAngleDegrees initialHeight gravity) h o :=
+  correct Prog at_prog initialVelocity launchAngleDegrees initialHeight gravity h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.toRadians.deps, trivial⟩
+/-- Calling `com/thealgorithms/physics/ProjectileMotion.calculateTrajectory:(DDDD)Lcom/thealgorithms/physics/ProjectileMotion$Result;` terminates with outcome `fn args h`. -/
+theorem calls (initialVelocity launchAngleDegrees initialHeight gravity : F64) (h : Heap) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double launchAngleDegrees), (Value.double initialHeight), (Value.double gravity)] h (fn initialVelocity launchAngleDegrees initialHeight gravity h) :=
+  fn_ok Prog deps initialVelocity launchAngleDegrees initialHeight gravity h
+end com_thealgorithms_physics_ProjectileMotion.calculateTrajectory
+
+namespace com_thealgorithms_randomized_MonteCarloIntegration.doApproximate
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/randomized/MonteCarloIntegration.doApproximate:(Ljava/util/function/Function;DDILjava/util/Random;)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (fx : Ref) (a b : F64) (n_ : I32) (generator : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref fx), (Value.double a), (Value.double b), (Value.int n_), (Value.ref generator)] h o ↔ AReaches Prog step (St.b0 fx a b n_ generator) h o :=
+  correct Prog at_prog fx a b n_ generator h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_randomized_MonteCarloIntegration.validate.deps, trivial⟩
+/-- Calling `com/thealgorithms/randomized/MonteCarloIntegration.doApproximate:(Ljava/util/function/Function;DDILjava/util/Random;)D` terminates with outcome `fn args h`. -/
+theorem calls (fx : Ref) (a b : F64) (n_ : I32) (generator : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref fx), (Value.double a), (Value.double b), (Value.int n_), (Value.ref generator)] h (fn fx a b n_ generator h) :=
+  fn_ok Prog deps fx a b n_ generator h
+end com_thealgorithms_randomized_MonteCarloIntegration.doApproximate
+
 namespace com_thealgorithms_scheduling_HighestResponseRatioNextScheduling.findNextProcess
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.findNextProcess:([Lcom/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process;I)I` with its lifted form, for the concrete program. -/
@@ -9718,6 +11123,32 @@ theorem calls (a b : Ref) (h : Heap) :
   fn_ok Prog deps a b h
 end com_thealgorithms_sorts_BitonicSort.lambda_S_bitonicMerge_S_1
 
+namespace com_thealgorithms_sorts_IntrospectiveSort.partition
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (array : Ref) (low high : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref array), (Value.int low), (Value.int high)] h o ↔ AReaches Prog step (St.b0 array low high) h o :=
+  correct Prog at_prog array low high h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.random.deps, Gen.com_thealgorithms_sorts_SortUtils.swap.deps, trivial⟩
+/-- Calling `com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I` terminates with outcome `fn args h`. -/
+theorem calls (array : Ref) (low high : I32) (h : Heap) :
+    Calls Prog id [(Value.ref array), (Value.int low), (Value.int high)] h (fn array low high h) :=
+  fn_ok Prog deps array low high h
+end com_thealgorithms_sorts_IntrospectiveSort.partition
+
+namespace com_thealgorithms_sorts_QuickSort.randomPartition
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (array : Ref) (left right : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref array), (Value.int left), (Value.int right)] h o ↔ AReaches Prog step (St.b0 array left right) h o :=
+  correct Prog at_prog array left right h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.random.deps, Gen.com_thealgorithms_sorts_SortUtils.swap.deps, Gen.com_thealgorithms_sorts_QuickSort.partition.deps, trivial⟩
+/-- Calling `com/thealgorithms/sorts/QuickSort.randomPartition:([Ljava/lang/Comparable;II)I` terminates with outcome `fn args h`. -/
+theorem calls (array : Ref) (left right : I32) (h : Heap) :
+    Calls Prog id [(Value.ref array), (Value.int left), (Value.int right)] h (fn array left right h) :=
+  fn_ok Prog deps array left right h
+end com_thealgorithms_sorts_QuickSort.randomPartition
+
 namespace com_thealgorithms_streaming_DynamicTimeWarping.requireBand
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/streaming/DynamicTimeWarping.requireBand:(III)V` with its lifted form, for the concrete program. -/
@@ -9730,6 +11161,19 @@ theorem calls (band firstLength secondLength : I32) (h : Heap) :
     Calls Prog id [(Value.int band), (Value.int firstLength), (Value.int secondLength)] h (fn band firstLength secondLength h) :=
   fn_ok Prog deps band firstLength secondLength h
 end com_thealgorithms_streaming_DynamicTimeWarping.requireBand
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.regularizedIncompleteBeta
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.regularizedIncompleteBeta:(DDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double x)] h o ↔ AReaches Prog step (St.b0 a b x) h o :=
+  correct Prog at_prog a b x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_streaming_GeneralizedEsd.logGamma.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/GeneralizedEsd.regularizedIncompleteBeta:(DDD)D` terminates with outcome `fn args h`. -/
+theorem calls (a b x : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double b), (Value.double x)] h (fn a b x h) :=
+  fn_ok Prog deps a b x h
+end com_thealgorithms_streaming_GeneralizedEsd.regularizedIncompleteBeta
 
 namespace com_thealgorithms_strings_HorspoolSearch.findFirst
 theorem at_prog : Prog id = some method := rfl
@@ -9900,6 +11344,84 @@ theorem calls (ch : I32) (h : Heap) :
   fn_ok Prog deps ch h
 end java_lang_Character.toUpperCase_C_C
 
+namespace java_lang_Double.doubleToLongBits
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Double.doubleToLongBits:(D)J` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value)] h o ↔ AReaches Prog step (St.b0 value) h o :=
+  correct Prog at_prog value h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isNaN.deps, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/Double.doubleToLongBits:(D)J` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (h : Heap) :
+    Calls Prog id [(Value.double value)] h (fn value h) :=
+  fn_ok Prog deps value h
+end java_lang_Double.doubleToLongBits
+
+namespace java_lang_FdLibm.__HI
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/FdLibm.__HI:(D)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/FdLibm.__HI:(D)I` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end java_lang_FdLibm.__HI
+
+namespace java_lang_FdLibm.__HI_LO
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/FdLibm.__HI_LO:(II)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (high low : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int high), (Value.int low)] h o ↔ AReaches Prog step (St.b0 high low) h o :=
+  correct Prog at_prog high low h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.longBitsToDouble.deps, trivial⟩
+/-- Calling `java/lang/FdLibm.__HI_LO:(II)D` terminates with outcome `fn args h`. -/
+theorem calls (high low : I32) (h : Heap) :
+    Calls Prog id [(Value.int high), (Value.int low)] h (fn high low h) :=
+  fn_ok Prog deps high low h
+end java_lang_FdLibm.__HI_LO
+
+namespace java_lang_FdLibm.__LO
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/FdLibm.__LO:(D)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/FdLibm.__LO:(D)I` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end java_lang_FdLibm.__LO
+
+namespace java_lang_Float.floatToIntBits
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Float.floatToIntBits:(F)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.float value)] h o ↔ AReaches Prog step (St.b0 value) h o :=
+  correct Prog at_prog value h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Float.isNaN.deps, Gen.java_lang_Float.floatToRawIntBits.deps, trivial⟩
+/-- Calling `java/lang/Float.floatToIntBits:(F)I` terminates with outcome `fn args h`. -/
+theorem calls (value : F32) (h : Heap) :
+    Calls Prog id [(Value.float value)] h (fn value h) :=
+  fn_ok Prog deps value h
+end java_lang_Float.floatToIntBits
+
+namespace java_lang_Integer.compareUnsigned
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Integer.compareUnsigned:(II)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (x y : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int x), (Value.int y)] h o ↔ AReaches Prog step (St.b0 x y) h o :=
+  correct Prog at_prog x y h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Integer.compare.deps, trivial⟩
+/-- Calling `java/lang/Integer.compareUnsigned:(II)I` terminates with outcome `fn args h`. -/
+theorem calls (x y : I32) (h : Heap) :
+    Calls Prog id [(Value.int x), (Value.int y)] h (fn x y h) :=
+  fn_ok Prog deps x y h
+end java_lang_Integer.compareUnsigned
+
 namespace java_lang_Integer.highestOneBit
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `java/lang/Integer.highestOneBit:(I)I` with its lifted form, for the concrete program. -/
@@ -9952,6 +11474,58 @@ theorem calls (s_ : Ref) (h : Heap) :
   fn_ok Prog deps s_ h
 end java_lang_Long.parseLong_Ljava_lang_String_J
 
+namespace java_lang_Math.abs_D_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.abs:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
+  correct Prog at_prog a h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, Gen.java_lang_Double.longBitsToDouble.deps, trivial⟩
+/-- Calling `java/lang/Math.abs:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (a : F64) (h : Heap) :
+    Calls Prog id [(Value.double a)] h (fn a h) :=
+  fn_ok Prog deps a h
+end java_lang_Math.abs_D_D
+
+namespace java_lang_Math.getExponent
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.getExponent:(D)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (d : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double d)] h o ↔ AReaches Prog step (St.b0 d) h o :=
+  correct Prog at_prog d h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/Math.getExponent:(D)I` terminates with outcome `fn args h`. -/
+theorem calls (d : F64) (h : Heap) :
+    Calls Prog id [(Value.double d)] h (fn d h) :=
+  fn_ok Prog deps d h
+end java_lang_Math.getExponent
+
+namespace java_lang_Math.max_DD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.max:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/Math.max:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (a b : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double b)] h (fn a b h) :=
+  fn_ok Prog deps a b h
+end java_lang_Math.max_DD_D
+
+namespace java_lang_Math.min_DD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.min:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/Math.min:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (a b : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double b)] h (fn a b h) :=
+  fn_ok Prog deps a b h
+end java_lang_Math.min_DD_D
+
 namespace java_lang_Math.multiplyExact
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `java/lang/Math.multiplyExact:(JJ)J` with its lifted form, for the concrete program. -/
@@ -9964,6 +11538,19 @@ theorem calls (x y : I64) (h : Heap) :
     Calls Prog id [(Value.long x), (Value.long y)] h (fn x y h) :=
   fn_ok Prog deps x y h
 end java_lang_Math.multiplyExact
+
+namespace java_lang_Math.round
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.round:(D)J` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
+  correct Prog at_prog a h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToRawLongBits.deps, trivial⟩
+/-- Calling `java/lang/Math.round:(D)J` terminates with outcome `fn args h`. -/
+theorem calls (a : F64) (h : Heap) :
+    Calls Prog id [(Value.double a)] h (fn a h) :=
+  fn_ok Prog deps a h
+end java_lang_Math.round
 
 namespace java_util_Arrays.copyOf
 theorem at_prog : Prog id = some method := rfl
@@ -10069,6 +11656,123 @@ theorem calls (character : I32) (h : Heap) :
   fn_ok Prog deps character h
 end com_thealgorithms_conversions_AnyBaseToDecimal.valOfChar
 
+namespace com_thealgorithms_conversions_RgbHsvConversion.approximatelyEqualHsv
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/RgbHsvConversion.approximatelyEqualHsv:([D[D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (hsv1 hsv2 : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref hsv1), (Value.ref hsv2)] h o ↔ AReaches Prog step (St.b0 hsv1 hsv2) h o :=
+  correct Prog at_prog hsv1 hsv2 h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/conversions/RgbHsvConversion.approximatelyEqualHsv:([D[D)Z` terminates with outcome `fn args h`. -/
+theorem calls (hsv1 hsv2 : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref hsv1), (Value.ref hsv2)] h (fn hsv1 hsv2 h) :=
+  fn_ok Prog deps hsv1 hsv2 h
+end com_thealgorithms_conversions_RgbHsvConversion.approximatelyEqualHsv
+
+namespace com_thealgorithms_conversions_RgbHsvConversion.convertToInt
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/RgbHsvConversion.convertToInt:(D)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (input : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double input)] h o ↔ AReaches Prog step (St.b0 input) h o :=
+  correct Prog at_prog input h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.round.deps, trivial⟩
+/-- Calling `com/thealgorithms/conversions/RgbHsvConversion.convertToInt:(D)I` terminates with outcome `fn args h`. -/
+theorem calls (input : F64) (h : Heap) :
+    Calls Prog id [(Value.double input)] h (fn input h) :=
+  fn_ok Prog deps input h
+end com_thealgorithms_conversions_RgbHsvConversion.convertToInt
+
+namespace com_thealgorithms_conversions_RgbHsvConversion.rgbToHsv
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/RgbHsvConversion.rgbToHsv:(III)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (red green blue : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.int red), (Value.int green), (Value.int blue)] h o ↔ AReaches Prog step (St.b0 red green blue) h o :=
+  correct Prog at_prog red green blue h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.max_DD_D.deps, Gen.java_lang_Math.min_DD_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/conversions/RgbHsvConversion.rgbToHsv:(III)[D` terminates with outcome `fn args h`. -/
+theorem calls (red green blue : I32) (h : Heap) :
+    Calls Prog id [(Value.int red), (Value.int green), (Value.int blue)] h (fn red green blue h) :=
+  fn_ok Prog deps red green blue h
+end com_thealgorithms_conversions_RgbHsvConversion.rgbToHsv
+
+namespace com_thealgorithms_maths_DistanceFormula.manhattanDistance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/DistanceFormula.manhattanDistance:(DDDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x1 y1 x2 y2 : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x1), (Value.double y1), (Value.double x2), (Value.double y2)] h o ↔ AReaches Prog step (St.b0 x1 y1 x2 y2) h o :=
+  correct Prog at_prog x1 y1 x2 y2 h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/maths/DistanceFormula.manhattanDistance:(DDDD)D` terminates with outcome `fn args h`. -/
+theorem calls (x1 y1 x2 y2 : F64) (h : Heap) :
+    Calls Prog id [(Value.double x1), (Value.double y1), (Value.double x2), (Value.double y2)] h (fn x1 y1 x2 y2 h) :=
+  fn_ok Prog deps x1 y1 x2 y2 h
+end com_thealgorithms_maths_DistanceFormula.manhattanDistance
+
+namespace com_thealgorithms_matrix_MatrixRank.isZero
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/matrix/MatrixRank.isZero:(D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value)] h o ↔ AReaches Prog step (St.b0 value) h o :=
+  correct Prog at_prog value h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/matrix/MatrixRank.isZero:(D)Z` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (h : Heap) :
+    Calls Prog id [(Value.double value)] h (fn value h) :=
+  fn_ok Prog deps value h
+end com_thealgorithms_matrix_MatrixRank.isZero
+
+namespace com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/GroundToGroundProjectileMotion.maxHeight:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (initialVelocity angle : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle)] h o ↔ AReaches Prog step (St.b0 initialVelocity angle) h o :=
+  correct Prog at_prog initialVelocity angle h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DDD_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/physics/GroundToGroundProjectileMotion.maxHeight:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (initialVelocity angle : F64) (h : Heap) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle)] h (fn initialVelocity angle h) :=
+  fn_ok Prog deps initialVelocity angle h
+end com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DD_D
+
+namespace com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DD_D
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/GroundToGroundProjectileMotion.timeOfFlight:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (initialVelocity angle : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle)] h o ↔ AReaches Prog step (St.b0 initialVelocity angle) h o :=
+  correct Prog at_prog initialVelocity angle h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DDD_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/physics/GroundToGroundProjectileMotion.timeOfFlight:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (initialVelocity angle : F64) (h : Heap) :
+    Calls Prog id [(Value.double initialVelocity), (Value.double angle)] h (fn initialVelocity angle h) :=
+  fn_ok Prog deps initialVelocity angle h
+end com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DD_D
+
+namespace com_thealgorithms_physics_Relativity.velocityAddition
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/physics/Relativity.velocityAddition:(DD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (v1 v : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double v1), (Value.double v)] h o ↔ AReaches Prog step (St.b0 v1 v) h o :=
+  correct Prog at_prog v1 v h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, trivial⟩
+/-- Calling `com/thealgorithms/physics/Relativity.velocityAddition:(DD)D` terminates with outcome `fn args h`. -/
+theorem calls (v1 v : F64) (h : Heap) :
+    Calls Prog id [(Value.double v1), (Value.double v)] h (fn v1 v h) :=
+  fn_ok Prog deps v1 v h
+end com_thealgorithms_physics_Relativity.velocityAddition
+
+namespace com_thealgorithms_streaming_GeneralizedEsd.studentTCumulative
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/GeneralizedEsd.studentTCumulative:(DI)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (t : F64) (degreesOfFreedom : I32) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double t), (Value.int degreesOfFreedom)] h o ↔ AReaches Prog step (St.b0 t degreesOfFreedom) h o :=
+  correct Prog at_prog t degreesOfFreedom h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_streaming_GeneralizedEsd.regularizedIncompleteBeta.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/GeneralizedEsd.studentTCumulative:(DI)D` terminates with outcome `fn args h`. -/
+theorem calls (t : F64) (degreesOfFreedom : I32) (h : Heap) :
+    Calls Prog id [(Value.double t), (Value.int degreesOfFreedom)] h (fn t degreesOfFreedom h) :=
+  fn_ok Prog deps t degreesOfFreedom h
+end com_thealgorithms_streaming_GeneralizedEsd.studentTCumulative
+
 namespace com_thealgorithms_strings_HorspoolSearch.charEquals
 theorem at_prog : Prog id = some method := rfl
 /-- Equivalence of `com/thealgorithms/strings/HorspoolSearch.charEquals:(CCZ)Z` with its lifted form, for the concrete program. -/
@@ -10107,5 +11811,278 @@ theorem calls (ch : I32) (h : Heap) :
     Calls Prog id [(Value.int ch)] h (fn ch h) :=
   fn_ok Prog deps ch h
 end java_lang_Character.isLetterOrDigit_C_Z
+
+namespace java_lang_Double.compare
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Double.compare:(DD)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (d1 d2 : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double d1), (Value.double d2)] h o ↔ AReaches Prog step (St.b0 d1 d2) h o :=
+  correct Prog at_prog d1 d2 h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.doubleToLongBits.deps, trivial⟩
+/-- Calling `java/lang/Double.compare:(DD)I` terminates with outcome `fn args h`. -/
+theorem calls (d1 d2 : F64) (h : Heap) :
+    Calls Prog id [(Value.double d1), (Value.double d2)] h (fn d1 d2 h) :=
+  fn_ok Prog deps d1 d2 h
+end java_lang_Double.compare
+
+namespace java_lang_Double.isFinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Double.isFinite:(D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (d : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double d)] h o ↔ AReaches Prog step (St.b0 d) h o :=
+  correct Prog at_prog d h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, trivial⟩
+/-- Calling `java/lang/Double.isFinite:(D)Z` terminates with outcome `fn args h`. -/
+theorem calls (d : F64) (h : Heap) :
+    Calls Prog id [(Value.double d)] h (fn d h) :=
+  fn_ok Prog deps d h
+end java_lang_Double.isFinite
+
+namespace java_lang_Double.isInfinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Double.isInfinite:(D)Z` with its lifted form, for the concrete program. -/
+theorem prog_correct (v : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double v)] h o ↔ AReaches Prog step (St.b0 v) h o :=
+  correct Prog at_prog v h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, trivial⟩
+/-- Calling `java/lang/Double.isInfinite:(D)Z` terminates with outcome `fn args h`. -/
+theorem calls (v : F64) (h : Heap) :
+    Calls Prog id [(Value.double v)] h (fn v h) :=
+  fn_ok Prog deps v h
+end java_lang_Double.isInfinite
+
+namespace java_lang_StrictMath.floorOrCeil
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/StrictMath.floorOrCeil:(DDDD)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a negativeBoundary positiveBoundary sign : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a), (Value.double negativeBoundary), (Value.double positiveBoundary), (Value.double sign)] h o ↔ AReaches Prog step (St.b0 a negativeBoundary positiveBoundary sign) h o :=
+  correct Prog at_prog a negativeBoundary positiveBoundary sign h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.getExponent.deps, trivial⟩
+/-- Calling `java/lang/StrictMath.floorOrCeil:(DDDD)D` terminates with outcome `fn args h`. -/
+theorem calls (a negativeBoundary positiveBoundary sign : F64) (h : Heap) :
+    Calls Prog id [(Value.double a), (Value.double negativeBoundary), (Value.double positiveBoundary), (Value.double sign)] h (fn a negativeBoundary positiveBoundary sign h) :=
+  fn_ok Prog deps a negativeBoundary positiveBoundary sign h
+end java_lang_StrictMath.floorOrCeil
+
+namespace com_thealgorithms_conversions_CoordinateConverter.polarToCartesian
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/CoordinateConverter.polarToCartesian:(DD)[D` with its lifted form, for the concrete program. -/
+theorem prog_correct (r thetaDegrees : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double r), (Value.double thetaDegrees)] h o ↔ AReaches Prog step (St.b0 r thetaDegrees) h o :=
+  correct Prog at_prog r thetaDegrees h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, Gen.java_lang_Math.toRadians.deps, trivial⟩
+/-- Calling `com/thealgorithms/conversions/CoordinateConverter.polarToCartesian:(DD)[D` terminates with outcome `fn args h`. -/
+theorem calls (r thetaDegrees : F64) (h : Heap) :
+    Calls Prog id [(Value.double r), (Value.double thetaDegrees)] h (fn r thetaDegrees h) :=
+  fn_ok Prog deps r thetaDegrees h
+end com_thealgorithms_conversions_CoordinateConverter.polarToCartesian
+
+namespace com_thealgorithms_conversions_RgbHsvConversion.getRgbBySection
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/RgbHsvConversion.getRgbBySection:(DDDD)[I` with its lifted form, for the concrete program. -/
+theorem prog_correct (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double hueSection), (Value.double chroma), (Value.double matchValue), (Value.double secondLargestComponent)] h o ↔ AReaches Prog step (St.b0 hueSection chroma matchValue secondLargestComponent) h o :=
+  correct Prog at_prog hueSection chroma matchValue secondLargestComponent h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_conversions_RgbHsvConversion.convertToInt.deps, trivial⟩
+/-- Calling `com/thealgorithms/conversions/RgbHsvConversion.getRgbBySection:(DDDD)[I` terminates with outcome `fn args h`. -/
+theorem calls (hueSection chroma matchValue secondLargestComponent : F64) (h : Heap) :
+    Calls Prog id [(Value.double hueSection), (Value.double chroma), (Value.double matchValue), (Value.double secondLargestComponent)] h (fn hueSection chroma matchValue secondLargestComponent h) :=
+  fn_ok Prog deps hueSection chroma matchValue secondLargestComponent h
+end com_thealgorithms_conversions_RgbHsvConversion.getRgbBySection
+
+namespace com_thealgorithms_greedyalgorithms_BandwidthAllocation.lambda_S_maxValue_S_0
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/greedyalgorithms/BandwidthAllocation.lambda$maxValue$0:([D[D)I` with its lifted form, for the concrete program. -/
+theorem prog_correct (a b : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.ref a), (Value.ref b)] h o ↔ AReaches Prog step (St.b0 a b) h o :=
+  correct Prog at_prog a b h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.compare.deps, trivial⟩
+/-- Calling `com/thealgorithms/greedyalgorithms/BandwidthAllocation.lambda$maxValue$0:([D[D)I` terminates with outcome `fn args h`. -/
+theorem calls (a b : Ref) (h : Heap) :
+    Calls Prog id [(Value.ref a), (Value.ref b)] h (fn a b h) :=
+  fn_ok Prog deps a b h
+end com_thealgorithms_greedyalgorithms_BandwidthAllocation.lambda_S_maxValue_S_0
+
+namespace com_thealgorithms_maths_Ceil.ceil
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/maths/Ceil.ceil:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (number : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double number)] h o ↔ AReaches Prog step (St.b0 number) h o :=
+  correct Prog at_prog number h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isNaN.deps, Gen.java_lang_Double.isInfinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/maths/Ceil.ceil:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (number : F64) (h : Heap) :
+    Calls Prog id [(Value.double number)] h (fn number h) :=
+  fn_ok Prog deps number h
+end com_thealgorithms_maths_Ceil.ceil
+
+namespace com_thealgorithms_streaming_ComplementaryFilter.requireFinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/ComplementaryFilter.requireFinite:(DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 value name) h o :=
+  correct Prog at_prog value name h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/ComplementaryFilter.requireFinite:(DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (name : Ref) (h : Heap) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h (fn value name h) :=
+  fn_ok Prog deps value name h
+end com_thealgorithms_streaming_ComplementaryFilter.requireFinite
+
+namespace com_thealgorithms_streaming_ComplementaryFilter.requirePositive
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/ComplementaryFilter.requirePositive:(DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 value name) h o :=
+  correct Prog at_prog value name h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/ComplementaryFilter.requirePositive:(DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (name : Ref) (h : Heap) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h (fn value name h) :=
+  fn_ok Prog deps value name h
+end com_thealgorithms_streaming_ComplementaryFilter.requirePositive
+
+namespace com_thealgorithms_streaming_CusumDetector.requireFinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/CusumDetector.requireFinite:(DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 value name) h o :=
+  correct Prog at_prog value name h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/CusumDetector.requireFinite:(DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (name : Ref) (h : Heap) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h (fn value name h) :=
+  fn_ok Prog deps value name h
+end com_thealgorithms_streaming_CusumDetector.requireFinite
+
+namespace com_thealgorithms_streaming_KalmanFilter.requireFinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/KalmanFilter.requireFinite:(DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 value name) h o :=
+  correct Prog at_prog value name h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/KalmanFilter.requireFinite:(DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (name : Ref) (h : Heap) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h (fn value name h) :=
+  fn_ok Prog deps value name h
+end com_thealgorithms_streaming_KalmanFilter.requireFinite
+
+namespace com_thealgorithms_streaming_KalmanFilter.requireNonNegativeVariance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/KalmanFilter.requireNonNegativeVariance:(DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 value name) h o :=
+  correct Prog at_prog value name h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/KalmanFilter.requireNonNegativeVariance:(DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (name : Ref) (h : Heap) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h (fn value name h) :=
+  fn_ok Prog deps value name h
+end com_thealgorithms_streaming_KalmanFilter.requireNonNegativeVariance
+
+namespace com_thealgorithms_streaming_KalmanFilter.requirePositiveVariance
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/KalmanFilter.requirePositiveVariance:(DLjava/lang/String;)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (name : Ref) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h o ↔ AReaches Prog step (St.b0 value name) h o :=
+  correct Prog at_prog value name h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/KalmanFilter.requirePositiveVariance:(DLjava/lang/String;)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (name : Ref) (h : Heap) :
+    Calls Prog id [(Value.double value), (Value.ref name)] h (fn value name h) :=
+  fn_ok Prog deps value name h
+end com_thealgorithms_streaming_KalmanFilter.requirePositiveVariance
+
+namespace com_thealgorithms_streaming_WelfordAlgorithm.requireFinite
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/streaming/WelfordAlgorithm.requireFinite:(D)V` with its lifted form, for the concrete program. -/
+theorem prog_correct (value : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double value)] h o ↔ AReaches Prog step (St.b0 value) h o :=
+  correct Prog at_prog value h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Double.isFinite.deps, trivial⟩
+/-- Calling `com/thealgorithms/streaming/WelfordAlgorithm.requireFinite:(D)V` terminates with outcome `fn args h`. -/
+theorem calls (value : F64) (h : Heap) :
+    Calls Prog id [(Value.double value)] h (fn value h) :=
+  fn_ok Prog deps value h
+end com_thealgorithms_streaming_WelfordAlgorithm.requireFinite
+
+namespace java_lang_StrictMath.floor
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/StrictMath.floor:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
+  correct Prog at_prog a h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_StrictMath.floorOrCeil.deps, trivial⟩
+/-- Calling `java/lang/StrictMath.floor:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (a : F64) (h : Heap) :
+    Calls Prog id [(Value.double a)] h (fn a h) :=
+  fn_ok Prog deps a h
+end java_lang_StrictMath.floor
+
+namespace com_thealgorithms_conversions_RgbHsvConversion.hsvToRgb
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/conversions/RgbHsvConversion.hsvToRgb:(DDD)[I` with its lifted form, for the concrete program. -/
+theorem prog_correct (hue saturation value : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double hue), (Value.double saturation), (Value.double value)] h o ↔ AReaches Prog step (St.b0 hue saturation value) h o :=
+  correct Prog at_prog hue saturation value h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.abs_D_D.deps, Gen.com_thealgorithms_conversions_RgbHsvConversion.getRgbBySection.deps, trivial⟩
+/-- Calling `com/thealgorithms/conversions/RgbHsvConversion.hsvToRgb:(DDD)[I` terminates with outcome `fn args h`. -/
+theorem calls (hue saturation value : F64) (h : Heap) :
+    Calls Prog id [(Value.double hue), (Value.double saturation), (Value.double value)] h (fn hue saturation value h) :=
+  fn_ok Prog deps hue saturation value h
+end com_thealgorithms_conversions_RgbHsvConversion.hsvToRgb
+
+namespace java_lang_Math.floor
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `java/lang/Math.floor:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (a : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double a)] h o ↔ AReaches Prog step (St.b0 a) h o :=
+  correct Prog at_prog a h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_StrictMath.floor.deps, trivial⟩
+/-- Calling `java/lang/Math.floor:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (a : F64) (h : Heap) :
+    Calls Prog id [(Value.double a)] h (fn a h) :=
+  fn_ok Prog deps a h
+end java_lang_Math.floor
+
+namespace com_thealgorithms_geometry_WusLine.fpart
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/geometry/WusLine.fpart:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.floor.deps, trivial⟩
+/-- Calling `com/thealgorithms/geometry/WusLine.fpart:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end com_thealgorithms_geometry_WusLine.fpart
+
+namespace com_thealgorithms_geometry_WusLine.round
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/geometry/WusLine.round:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.java_lang_Math.floor.deps, trivial⟩
+/-- Calling `com/thealgorithms/geometry/WusLine.round:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end com_thealgorithms_geometry_WusLine.round
+
+namespace com_thealgorithms_geometry_WusLine.rfpart
+theorem at_prog : Prog id = some method := rfl
+/-- Equivalence of `com/thealgorithms/geometry/WusLine.rfpart:(D)D` with its lifted form, for the concrete program. -/
+theorem prog_correct (x : F64) (h : Heap) (o : Outcome) :
+    Calls Prog id [(Value.double x)] h o ↔ AReaches Prog step (St.b0 x) h o :=
+  correct Prog at_prog x h o
+theorem deps : Deps Prog := ⟨at_prog, Gen.com_thealgorithms_geometry_WusLine.fpart.deps, trivial⟩
+/-- Calling `com/thealgorithms/geometry/WusLine.rfpart:(D)D` terminates with outcome `fn args h`. -/
+theorem calls (x : F64) (h : Heap) :
+    Calls Prog id [(Value.double x)] h (fn x h) :=
+  fn_ok Prog deps x h
+end com_thealgorithms_geometry_WusLine.rfpart
 
 end Gen

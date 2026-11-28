@@ -239,7 +239,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (base exp mod : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long base), (Value.long exp), (Value.long mod)] h o ↔ AReaches P step (St.b0 base exp mod) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fastExponentiation
 
 end Gen.com_thealgorithms_maths_FastExponentiation

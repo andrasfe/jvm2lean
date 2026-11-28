@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/searches/BinarySearch2dArray.binarySearch:([[IIIII)[I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 596
+abbrev id : Nat := 720
 end binarySearch
 
 end Gen.com_thealgorithms_searches_BinarySearch2dArray

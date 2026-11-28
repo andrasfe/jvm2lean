@@ -13,7 +13,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/KDTree.lambda$delete$0:()Ljava/lang/IllegalArgumentException;", maxLocals := 0, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 206
+abbrev id : Nat := 221
 end lambda_S_delete_S_0
 
 end Gen.com_thealgorithms_datastructures_trees_KDTree

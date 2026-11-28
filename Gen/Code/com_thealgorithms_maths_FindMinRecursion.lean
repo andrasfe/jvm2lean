@@ -12,11 +12,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iconst 1#32,
   .isub,
-  .invokestatic 388 3 .int,
+  .invokestatic 443 3 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMinRecursion.min:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 387
+abbrev id : Nat := 442
 end min_AI_I
 
 namespace min_AIII_I
@@ -46,22 +46,22 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 3,
-  .invokestatic 388 3 .int,
+  .invokestatic 443 3 .int,
   .istore 4,
   .aload 0,
   .iload 3,
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 388 3 .int,
+  .invokestatic 443 3 .int,
   .istore 5,
   .iload 4,
   .iload 5,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FindMinRecursion.min:([III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 388
+abbrev id : Nat := 443
 end min_AIII_I
 
 end Gen.com_thealgorithms_maths_FindMinRecursion

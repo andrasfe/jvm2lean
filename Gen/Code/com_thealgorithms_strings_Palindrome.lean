@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Palindrome.isPalindrome:(Ljava/lang/String;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 731
+abbrev id : Nat := 876
 end isPalindrome
 
 namespace isPalindromeRecursion
@@ -60,11 +60,11 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .unsupported "invokevirtual java/lang/String.substring:(II)Ljava/lang/String;",
-  .invokestatic 732 1 .int,
+  .invokestatic 877 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Palindrome.isPalindromeRecursion:(Ljava/lang/String;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 732
+abbrev id : Nat := 877
 end isPalindromeRecursion
 
 namespace isPalindromeTwoPointer
@@ -104,7 +104,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Palindrome.isPalindromeTwoPointer:(Ljava/lang/String;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 733
+abbrev id : Nat := 878
 end isPalindromeTwoPointer
 
 end Gen.com_thealgorithms_strings_Palindrome

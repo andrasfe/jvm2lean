@@ -39,12 +39,12 @@ theorem code_23 : code[23]? = some (.isub) := rfl
 theorem code_24 : code[24]? = some (.iload 1) := rfl
 theorem code_25 : code[25]? = some (.iconst 1#32) := rfl
 theorem code_26 : code[26]? = some (.isub) := rfl
-theorem code_27 : code[27]? = some (.invokestatic 347 2 .int) := rfl
+theorem code_27 : code[27]? = some (.invokestatic 386 2 .int) := rfl
 theorem code_28 : code[28]? = some (.iload 0) := rfl
 theorem code_29 : code[29]? = some (.iconst 1#32) := rfl
 theorem code_30 : code[30]? = some (.isub) := rfl
 theorem code_31 : code[31]? = some (.iload 1) := rfl
-theorem code_32 : code[32]? = some (.invokestatic 347 2 .int) := rfl
+theorem code_32 : code[32]? = some (.invokestatic 386 2 .int) := rfl
 theorem code_33 : code[33]? = some (.iadd) := rfl
 theorem code_34 : code[34]? = some (.ireturn .int) := rfl
 
@@ -116,10 +116,10 @@ def step_b19 (totalObjects numberOfObjects : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int 1#32)) h)
 
 def step_b21 (totalObjects numberOfObjects : I32) (h : Heap) : AStep St :=
-  AStep.call 347 [(Value.int (totalObjects - 1#32)), (Value.int (numberOfObjects - 1#32))] h RetTy.int (fun r1' => (St.b28 totalObjects numberOfObjects r1'))
+  AStep.call 386 [(Value.int (totalObjects - 1#32)), (Value.int (numberOfObjects - 1#32))] h RetTy.int (fun r1' => (St.b28 totalObjects numberOfObjects r1'))
 
 def step_b28 (totalObjects numberOfObjects s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 347 [(Value.int (totalObjects - 1#32)), (Value.int numberOfObjects)] h RetTy.int (fun r1' => (St.b33 totalObjects numberOfObjects s0 r1'))
+  AStep.call 386 [(Value.int (totalObjects - 1#32)), (Value.int numberOfObjects)] h RetTy.int (fun r1' => (St.b33 totalObjects numberOfObjects s0 r1'))
 
 def step_b33 (totalObjects numberOfObjects s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + s1))) h)
@@ -228,7 +228,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (totalObjects numberOfObjects : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int totalObjects), (Value.int numberOfObjects)] h o ↔ AReaches P step (St.b0 totalObjects numberOfObjects) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end binomialCoefficient
 
 end Gen.com_thealgorithms_maths_BinomialCoefficient

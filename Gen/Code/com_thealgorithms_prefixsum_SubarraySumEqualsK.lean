@@ -85,7 +85,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/prefixsum/SubarraySumEqualsK.countSubarrays:([II)I", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 581
+abbrev id : Nat := 697
 end countSubarrays
 
 end Gen.com_thealgorithms_prefixsum_SubarraySumEqualsK

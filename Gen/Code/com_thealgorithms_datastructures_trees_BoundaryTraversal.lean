@@ -10,7 +10,7 @@ def code : Array JVM.Instr := #[
   .ifnonnull 3,
   .return_,
   .aload 0,
-  .invokestatic 190 1 .int,
+  .invokestatic 205 1 .int,
   .if_ .eq 13,
   .aload 1,
   .aload 0,
@@ -22,15 +22,15 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 1,
-  .invokestatic 189 2 .void,
+  .invokestatic 204 2 .void,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .aload 1,
-  .invokestatic 189 2 .void,
+  .invokestatic 204 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/BoundaryTraversal.addLeaves:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Ljava/util/List;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 189
+abbrev id : Nat := 204
 end addLeaves
 
 namespace isLeaf
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/BoundaryTraversal.isLeaf:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 190
+abbrev id : Nat := 205
 end isLeaf
 
 end Gen.com_thealgorithms_datastructures_trees_BoundaryTraversal

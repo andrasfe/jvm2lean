@@ -50,13 +50,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input)] h o ↔ AReaches P step (St.b0 input) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkInput
 
 namespace lambda_S_toIntArray_S_0
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 10#32) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 747 2 .int) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 892 2 .int) := rfl
 theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -70,7 +70,7 @@ def conc : St → Frame
   | .b3 i s0 => { pc := 3, locals := [(Value.int i)], stack := [(Value.int s0)] }
 
 def step_b0 (i : I32) (h : Heap) : AStep St :=
-  AStep.call 747 [(Value.int i), (Value.int 10#32)] h RetTy.int (fun r1' => (St.b3 i r1'))
+  AStep.call 892 [(Value.int i), (Value.int 10#32)] h RetTy.int (fun r1' => (St.b3 i r1'))
 
 def step_b3 (i s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -107,7 +107,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (i : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int i)] h o ↔ AReaches P step (St.b0 i) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_toIntArray_S_0
 
 namespace toIntArray
@@ -149,14 +149,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (string : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref string)] h o ↔ AReaches P step (St.b0 string) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end toIntArray
 
 namespace verhoeffCheck
 theorem code_0 : code[0]? = some (.aload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 574 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 669 1 .void) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 576 1 .ref) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 671 1 .ref) := rfl
 theorem code_4 : code[4]? = some (.astore 1) := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
 theorem code_6 : code[6]? = some (.istore 2) := rfl
@@ -206,10 +206,10 @@ def conc : St → Frame
   | .b43 digits numbers checksum l3 s0 => { pc := 43, locals := [(Value.ref digits), (Value.ref numbers), (Value.int checksum), (Value.int l3), Value.top, Value.top], stack := [(Value.int s0)] }
 
 def step_b0 (digits : Ref) (h : Heap) : AStep St :=
-  AStep.call 574 [(Value.ref digits)] h RetTy.void (fun _ => (St.b2 digits))
+  AStep.call 669 [(Value.ref digits)] h RetTy.void (fun _ => (St.b2 digits))
 
 def step_b2 (digits : Ref) (h : Heap) : AStep St :=
-  AStep.call 576 [(Value.ref digits)] h RetTy.ref (fun r1' => (St.b4 digits r1'))
+  AStep.call 671 [(Value.ref digits)] h RetTy.ref (fun r1' => (St.b4 digits r1'))
 
 def step_b4 (digits s0 : Ref) (h : Heap) : AStep St :=
   AStep.jump (St.b9 digits s0 0#32 0#32) h
@@ -334,7 +334,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (digits : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref digits)] h o ↔ AReaches P step (St.b0 digits) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end verhoeffCheck
 
 end Gen.com_thealgorithms_others_Verhoeff

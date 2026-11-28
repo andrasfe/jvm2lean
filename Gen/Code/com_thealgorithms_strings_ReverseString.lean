@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/ReverseString.reverse2:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 736
+abbrev id : Nat := 881
 end reverse2
 
 namespace reverseStringUsingStack
@@ -112,7 +112,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/ReverseString.reverseStringUsingStack:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 737
+abbrev id : Nat := 882
 end reverseStringUsingStack
 
 end Gen.com_thealgorithms_strings_ReverseString

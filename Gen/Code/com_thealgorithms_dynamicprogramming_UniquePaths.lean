@@ -11,14 +11,14 @@ def code : Array JVM.Instr := #[
   .if_icmp .le 7,
   .iload 1,
   .iload 0,
-  .invokestatic 279 2 .int,
+  .invokestatic 294 2 .int,
   .ireturn .int,
   .iload 1,
   .newarray .int,
   .astore 2,
   .aload 2,
   .iconst 1#32,
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .iconst 1#32,
   .istore 3,
   .iload 3,
@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iaload,
-  .invokestatic 783 2 .int,
+  .invokestatic 945 2 .int,
   .iastore,
   .iinc 4 1#32,
   .goto 20,
@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/UniquePaths.uniquePaths:(II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 279
+abbrev id : Nat := 294
 end uniquePaths
 
 end Gen.com_thealgorithms_dynamicprogramming_UniquePaths

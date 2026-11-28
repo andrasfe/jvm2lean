@@ -15,7 +15,7 @@ namespace knapSack
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.aload 2) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 246 3 .void) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 261 3 .void) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
 theorem code_6 : code[6]? = some (.iadd) := rfl
@@ -50,7 +50,7 @@ theorem code_34 : code[34]? = some (.aload 2) := rfl
 theorem code_35 : code[35]? = some (.iload 4) := rfl
 theorem code_36 : code[36]? = some (.iaload) := rfl
 theorem code_37 : code[37]? = some (.iadd) := rfl
-theorem code_38 : code[38]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_38 : code[38]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_39 : code[39]? = some (.iastore) := rfl
 theorem code_40 : code[40]? = some (.iinc 5 (-1#32)) := rfl
 theorem code_41 : code[41]? = some (.goto 17) := rfl
@@ -86,7 +86,7 @@ def conc : St → Frame
   | .b44 weightCapacity weights values dp l4 l5 => { pc := 44, locals := [(Value.int weightCapacity), (Value.ref weights), (Value.ref values), (Value.ref dp), (Value.int l4), l5], stack := [] }
 
 def step_b0 (weightCapacity : I32) (weights values : Ref) (h : Heap) : AStep St :=
-  AStep.call 246 [(Value.int weightCapacity), (Value.ref weights), (Value.ref values)] h RetTy.void (fun _ => (St.b4 weightCapacity weights values))
+  AStep.call 261 [(Value.int weightCapacity), (Value.ref weights), (Value.ref values)] h RetTy.void (fun _ => (St.b4 weightCapacity weights values))
 
 def step_b4 (weightCapacity : I32) (weights values : Ref) (h : Heap) : AStep St :=
   bif BitVec.slt (weightCapacity + 1#32) 0#32 then
@@ -141,7 +141,7 @@ def step_b22 (weightCapacity : I32) (weights values dp : Ref) (i w : I32) (h : H
                       (AStep.halt Outcome.stuck)
                       (fun _ _ d4' =>
                         bif inBounds i (Array.size d4') then
-                          AStep.call 784 [(Value.int (Array.getD d1' (BitVec.toNat w) 0#32)), (Value.int ((Array.getD d3' (BitVec.toNat (w - (Array.getD d2' (BitVec.toNat i) 0#32))) 0#32) + (Array.getD d4' (BitVec.toNat i) 0#32)))] h RetTy.int (fun r5' => (St.b39 weightCapacity weights values dp i w dp w r5'))
+                          AStep.call 949 [(Value.int (Array.getD d1' (BitVec.toNat w) 0#32)), (Value.int ((Array.getD d3' (BitVec.toNat (w - (Array.getD d2' (BitVec.toNat i) 0#32))) 0#32) + (Array.getD d4' (BitVec.toNat i) 0#32)))] h RetTy.int (fun r5' => (St.b39 weightCapacity weights values dp i w dp w r5'))
                         else
                           AStep.halt (JExn.arrayIndex.outcome h))
                   else
@@ -262,7 +262,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (weightCapacity : I32) (weights values : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int weightCapacity), (Value.ref weights), (Value.ref values)] h o ↔ AReaches P step (St.b0 weightCapacity weights values) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end knapSack
 
 namespace lambda_S_throwIfInvalidInput_S_0
@@ -350,7 +350,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (w : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int w)] h o ↔ AReaches P step (St.b0 w) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_throwIfInvalidInput_S_0
 
 namespace throwIfInvalidInput
@@ -511,7 +511,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (weightCapacity : I32) (weights values : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int weightCapacity), (Value.ref weights), (Value.ref values)] h o ↔ AReaches P step (St.b0 weightCapacity weights values) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end throwIfInvalidInput
 
 end Gen.com_thealgorithms_dynamicprogramming_Knapsack

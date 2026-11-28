@@ -115,7 +115,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref leftSubtreeRoot), (Value.ref rightSubtreeRoot)] h o ↔ AReaches P step (St.b0 leftSubtreeRoot rightSubtreeRoot) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isInvalidSubtree
 
 namespace isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
@@ -190,7 +190,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (root : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref root)] h o ↔ AReaches P step (St.b0 root) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
 
 namespace isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeLcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
@@ -202,7 +202,7 @@ theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.ireturn .bool) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
 theorem code_7 : code[7]? = some (.aload 1) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 198 2 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 213 2 .int) := rfl
 theorem code_9 : code[9]? = some (.if_ .eq 12) := rfl
 theorem code_10 : code[10]? = some (.iconst 0#32) := rfl
 theorem code_11 : code[11]? = some (.ireturn .bool) := rfl
@@ -245,7 +245,7 @@ def step_b4 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 def step_b6 (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) : AStep St :=
-  AStep.call 198 [(Value.ref leftSubtreeRoot), (Value.ref rightSubtreeRoot)] h RetTy.int (fun r1' => (St.b9 leftSubtreeRoot rightSubtreeRoot r1'))
+  AStep.call 213 [(Value.ref leftSubtreeRoot), (Value.ref rightSubtreeRoot)] h RetTy.int (fun r1' => (St.b9 leftSubtreeRoot rightSubtreeRoot r1'))
 
 def step_b9 (leftSubtreeRoot rightSubtreeRoot : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -331,7 +331,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (leftSubtreeRoot rightSubtreeRoot : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref leftSubtreeRoot), (Value.ref rightSubtreeRoot)] h o ↔ AReaches P step (St.b0 leftSubtreeRoot rightSubtreeRoot) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeLcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
 
 end Gen.com_thealgorithms_datastructures_trees_CheckTreeIsSymmetric

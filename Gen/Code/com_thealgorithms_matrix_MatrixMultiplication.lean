@@ -85,20 +85,20 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 7,
   .dup2,
-  .unsupported "daload (floating point)",
+  .daload,
   .aload 0,
   .iload 6,
   .unsupported "aaload",
   .iload 8,
-  .unsupported "daload (floating point)",
+  .daload,
   .aload 1,
   .iload 8,
   .unsupported "aaload",
   .iload 7,
-  .unsupported "daload (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dastore (floating point)",
+  .daload,
+  .dmul,
+  .dadd,
+  .dastore,
   .iinc 8 1#32,
   .goto 71,
   .iinc 7 1#32,
@@ -109,7 +109,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/MatrixMultiplication.multiply:([[D[[D)[[D", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 502
+abbrev id : Nat := 586
 end multiply
 
 end Gen.com_thealgorithms_matrix_MatrixMultiplication

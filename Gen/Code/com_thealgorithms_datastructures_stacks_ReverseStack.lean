@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .istore 2,
   .aload 0,
   .iload 1,
-  .invokestatic 185 2 .void,
+  .invokestatic 200 2 .void,
   .aload 0,
   .iload 2,
   .unsupported "invokestatic java/lang/Integer.valueOf:(I)Ljava/lang/Integer; (returns an object)",
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/stacks/ReverseStack.insertAtBottom:(Ljava/util/Stack;I)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 185
+abbrev id : Nat := 200
 end insertAtBottom
 
 namespace reverseStack
@@ -54,14 +54,14 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/Integer.intValue:()I",
   .istore 1,
   .aload 0,
-  .invokestatic 186 1 .void,
+  .invokestatic 201 1 .void,
   .aload 0,
   .iload 1,
-  .invokestatic 185 2 .void,
+  .invokestatic 200 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/stacks/ReverseStack.reverseStack:(Ljava/util/Stack;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 186
+abbrev id : Nat := 201
 end reverseStack
 
 end Gen.com_thealgorithms_datastructures_stacks_ReverseStack

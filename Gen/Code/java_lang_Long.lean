@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Long.bitCount:(J)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 776
+abbrev id : Nat := 937
 end bitCount
 
 namespace compare
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Long.compare:(JJ)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 777
+abbrev id : Nat := 938
 end compare
 
 namespace numberOfTrailingZeros
@@ -95,15 +95,15 @@ def code : Array JVM.Instr := #[
   .iconst 32#32,
   .lushr,
   .l2i,
-  .invokestatic 771 1 .int,
+  .invokestatic 932 1 .int,
   .iadd,
   .goto 15,
   .iload 2,
-  .invokestatic 771 1 .int,
+  .invokestatic 932 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Long.numberOfTrailingZeros:(J)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 778
+abbrev id : Nat := 939
 end numberOfTrailingZeros
 
 namespace parseLong_Ljava_lang_String_J
@@ -111,11 +111,11 @@ namespace parseLong_Ljava_lang_String_J
 def code : Array JVM.Instr := #[
   .aload 0,
   .iconst 10#32,
-  .invokestatic 780 2 .long,
+  .invokestatic 941 2 .long,
   .lreturn]
 def method : JVM.Method := { name := "java/lang/Long.parseLong:(Ljava/lang/String;)J", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 779
+abbrev id : Nat := 940
 end parseLong_Ljava_lang_String_J
 
 namespace parseLong_Ljava_lang_StringI_J
@@ -186,7 +186,7 @@ def code : Array JVM.Instr := #[
   .if_icmp .eq 67,
   .iload 5,
   .iload 1,
-  .invokestatic 746 2 .int,
+  .invokestatic 891 2 .int,
   .istore 3,
   .iload 3,
   .if_ .ge 75,
@@ -224,7 +224,7 @@ def code : Array JVM.Instr := #[
   .iinc 4 1#32,
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .iload 1,
-  .invokestatic 746 2 .int,
+  .invokestatic 891 2 .int,
   .dup,
   .istore 3,
   .if_ .lt 139,
@@ -281,7 +281,7 @@ def code : Array JVM.Instr := #[
   .athrow]
 def method : JVM.Method := { name := "java/lang/Long.parseLong:(Ljava/lang/String;I)J", maxLocals := 13, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 780
+abbrev id : Nat := 941
 end parseLong_Ljava_lang_StringI_J
 
 end Gen.java_lang_Long

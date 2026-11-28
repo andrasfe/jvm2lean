@@ -59,7 +59,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/MoveHashToEnd.moveHashToEnd:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 729
+abbrev id : Nat := 874
 end moveHashToEnd
 
 end Gen.com_thealgorithms_strings_MoveHashToEnd

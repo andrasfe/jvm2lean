@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CheckVowels.hasVowels:(Ljava/lang/String;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 711
+abbrev id : Nat := 856
 end hasVowels
 
 end Gen.com_thealgorithms_strings_CheckVowels

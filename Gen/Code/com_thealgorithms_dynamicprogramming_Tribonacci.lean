@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Tribonacci.compute:(I)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 278
+abbrev id : Nat := 293
 end compute
 
 end Gen.com_thealgorithms_dynamicprogramming_Tribonacci

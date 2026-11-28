@@ -52,7 +52,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/LCA.getLCA:(II[I[I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 207
+abbrev id : Nat := 222
 end getLCA
 
 end Gen.com_thealgorithms_datastructures_trees_LCA

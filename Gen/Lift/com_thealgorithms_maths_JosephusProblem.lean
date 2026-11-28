@@ -14,7 +14,7 @@ namespace Gen.com_thealgorithms_maths_JosephusProblem
 namespace findTheWinner
 theorem code_0 : code[0]? = some (.iload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 1) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 406 2 .int) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 465 2 .int) := rfl
 theorem code_3 : code[3]? = some (.iconst 1#32) := rfl
 theorem code_4 : code[4]? = some (.iadd) := rfl
 theorem code_5 : code[5]? = some (.ireturn .int) := rfl
@@ -30,7 +30,7 @@ def conc : St → Frame
   | .b3 n_ k s0 => { pc := 3, locals := [(Value.int n_), (Value.int k)], stack := [(Value.int s0)] }
 
 def step_b0 (n_ k : I32) (h : Heap) : AStep St :=
-  AStep.call 406 [(Value.int n_), (Value.int k)] h RetTy.int (fun r1' => (St.b3 n_ k r1'))
+  AStep.call 465 [(Value.int n_), (Value.int k)] h RetTy.int (fun r1' => (St.b3 n_ k r1'))
 
 def step_b3 (n_ k s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + 1#32))) h)
@@ -67,7 +67,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findTheWinner
 
 namespace winner
@@ -80,7 +80,7 @@ theorem code_5 : code[5]? = some (.iload 0) := rfl
 theorem code_6 : code[6]? = some (.iconst 1#32) := rfl
 theorem code_7 : code[7]? = some (.isub) := rfl
 theorem code_8 : code[8]? = some (.iload 1) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 406 2 .int) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 465 2 .int) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
 theorem code_11 : code[11]? = some (.iadd) := rfl
 theorem code_12 : code[12]? = some (.iload 0) := rfl
@@ -111,7 +111,7 @@ def step_b3 (n_ k : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int 0#32)) h)
 
 def step_b5 (n_ k : I32) (h : Heap) : AStep St :=
-  AStep.call 406 [(Value.int (n_ - 1#32)), (Value.int k)] h RetTy.int (fun r1' => (St.b10 n_ k r1'))
+  AStep.call 465 [(Value.int (n_ - 1#32)), (Value.int k)] h RetTy.int (fun r1' => (St.b10 n_ k r1'))
 
 def step_b10 (n_ k s0 : I32) (h : Heap) : AStep St :=
   bif decide (n_ = 0#32) then
@@ -167,7 +167,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end winner
 
 end Gen.com_thealgorithms_maths_JosephusProblem

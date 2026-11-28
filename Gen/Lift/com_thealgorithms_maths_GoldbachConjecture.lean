@@ -32,12 +32,12 @@ theorem code_16 : code[16]? = some (.iconst 2#32) := rfl
 theorem code_17 : code[17]? = some (.idiv) := rfl
 theorem code_18 : code[18]? = some (.if_icmp .gt 37) := rfl
 theorem code_19 : code[19]? = some (.iload 1) := rfl
-theorem code_20 : code[20]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_20 : code[20]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_21 : code[21]? = some (.if_ .eq 35) := rfl
 theorem code_22 : code[22]? = some (.iload 0) := rfl
 theorem code_23 : code[23]? = some (.iload 1) := rfl
 theorem code_24 : code[24]? = some (.isub) := rfl
-theorem code_25 : code[25]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_25 : code[25]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_26 : code[26]? = some (.if_ .eq 35) := rfl
 theorem code_27 : code[27]? = some (.unsupported "new com/thealgorithms/maths/GoldbachConjecture$Result") := rfl
 theorem code_35 : code[35]? = some (.iinc 1 1#32) := rfl
@@ -109,7 +109,7 @@ def step_b14 (number i : I32) (h : Heap) : AStep St :=
       AStep.jump (St.b19 number i) h
 
 def step_b19 (number i : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int i)] h RetTy.int (fun r1' => (St.b21 number i r1'))
+  AStep.call 527 [(Value.int i)] h RetTy.int (fun r1' => (St.b21 number i r1'))
 
 def step_b21 (number i s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -118,7 +118,7 @@ def step_b21 (number i s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b22 number i) h
 
 def step_b22 (number i : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int (number - i))] h RetTy.int (fun r1' => (St.b26 number i r1'))
+  AStep.call 527 [(Value.int (number - i))] h RetTy.int (fun r1' => (St.b26 number i r1'))
 
 def step_b26 (number i s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -247,7 +247,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getPrimeSum
 
 end Gen.com_thealgorithms_maths_GoldbachConjecture

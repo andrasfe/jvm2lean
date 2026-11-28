@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .unsupported "aaload",
-  .invokestatic 673 2 .int,
+  .invokestatic 797 2 .int,
   .if_ .eq 20,
   .iconst 0#32,
   .ireturn .bool,
@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BogoSort.isSorted:([Ljava/lang/Comparable;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 620
+abbrev id : Nat := 744
 end isSorted
 
 namespace nextPermutation
@@ -58,13 +58,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .iinc 2 1#32,
   .goto 5,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BogoSort.nextPermutation:([Ljava/lang/Object;)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 621
+abbrev id : Nat := 745
 end nextPermutation
 
 end Gen.com_thealgorithms_sorts_BogoSort

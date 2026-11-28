@@ -1,5 +1,7 @@
+import JVM.Float
 import JVM.Basic
 import JVM.Instr
+import JVM.Native
 import JVM.Semantics
 import JVM.Lift
 import JVM.Attr

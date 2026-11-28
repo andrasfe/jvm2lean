@@ -130,7 +130,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (count : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref count)] h o ↔ AReaches P step (St.b0 count) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end accumulateCounts
 
 namespace buildOutput
@@ -149,7 +149,7 @@ theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.iload 4) := rfl
 theorem code_13 : code[13]? = some (.iaload) := rfl
 theorem code_14 : code[14]? = some (.iload 1) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 663 2 .int) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 787 2 .int) := rfl
 theorem code_16 : code[16]? = some (.istore 5) := rfl
 theorem code_17 : code[17]? = some (.aload 3) := rfl
 theorem code_18 : code[18]? = some (.aload 2) := rfl
@@ -215,7 +215,7 @@ def step_b11 (array : Ref) (exp : I32) (count output : Ref) (i : I32) (l5 : Valu
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds i (Array.size d1') then
-        AStep.call 663 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32)), (Value.int exp)] h RetTy.int (fun r2' => (St.b16 array exp count output i l5 r2'))
+        AStep.call 787 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32)), (Value.int exp)] h RetTy.int (fun r2' => (St.b16 array exp count output i l5 r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -316,7 +316,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (exp : I32) (count : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int exp), (Value.ref count)] h o ↔ AReaches P step (St.b0 array exp count) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end buildOutput
 
 namespace checkForNegativeInput
@@ -462,7 +462,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkForNegativeInput
 
 namespace copyOutput
@@ -513,7 +513,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array output : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.ref output)] h o ↔ AReaches P step (St.b0 array output) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end copyOutput
 
 namespace countDigits
@@ -531,7 +531,7 @@ theorem code_10 : code[10]? = some (.aload 0) := rfl
 theorem code_11 : code[11]? = some (.iload 3) := rfl
 theorem code_12 : code[12]? = some (.iaload) := rfl
 theorem code_13 : code[13]? = some (.iload 1) := rfl
-theorem code_14 : code[14]? = some (.invokestatic 663 2 .int) := rfl
+theorem code_14 : code[14]? = some (.invokestatic 787 2 .int) := rfl
 theorem code_15 : code[15]? = some (.dup2) := rfl
 theorem code_16 : code[16]? = some (.iaload) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
@@ -580,7 +580,7 @@ def step_b9 (array : Ref) (exp : I32) (count : Ref) (i : I32) (h : Heap) : AStep
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds i (Array.size d1') then
-        AStep.call 663 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32)), (Value.int exp)] h RetTy.int (fun r2' => (St.b15 array exp count i count r2'))
+        AStep.call 787 [(Value.int (Array.getD d1' (BitVec.toNat i) 0#32)), (Value.int exp)] h RetTy.int (fun r2' => (St.b15 array exp count i count r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -660,24 +660,24 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (exp : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int exp)] h o ↔ AReaches P step (St.b0 array exp) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countDigits
 
 namespace countingSortByDigit
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 1) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 661 2 .ref) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 785 2 .ref) := rfl
 theorem code_3 : code[3]? = some (.astore 2) := rfl
 theorem code_4 : code[4]? = some (.aload 2) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 657 1 .void) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 781 1 .void) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
 theorem code_7 : code[7]? = some (.iload 1) := rfl
 theorem code_8 : code[8]? = some (.aload 2) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 658 3 .ref) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 782 3 .ref) := rfl
 theorem code_10 : code[10]? = some (.astore 3) := rfl
 theorem code_11 : code[11]? = some (.aload 0) := rfl
 theorem code_12 : code[12]? = some (.aload 3) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 660 2 .void) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 784 2 .void) := rfl
 theorem code_14 : code[14]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -697,16 +697,16 @@ def conc : St → Frame
   | .b14 array exp count output => { pc := 14, locals := [(Value.ref array), (Value.int exp), (Value.ref count), (Value.ref output)], stack := [] }
 
 def step_b0 (array : Ref) (exp : I32) (h : Heap) : AStep St :=
-  AStep.call 661 [(Value.ref array), (Value.int exp)] h RetTy.ref (fun r1' => (St.b3 array exp r1'))
+  AStep.call 785 [(Value.ref array), (Value.int exp)] h RetTy.ref (fun r1' => (St.b3 array exp r1'))
 
 def step_b3 (array : Ref) (exp : I32) (s0 : Ref) (h : Heap) : AStep St :=
-  AStep.call 657 [(Value.ref s0)] h RetTy.void (fun _ => (St.b6 array exp s0))
+  AStep.call 781 [(Value.ref s0)] h RetTy.void (fun _ => (St.b6 array exp s0))
 
 def step_b6 (array : Ref) (exp : I32) (count : Ref) (h : Heap) : AStep St :=
-  AStep.call 658 [(Value.ref array), (Value.int exp), (Value.ref count)] h RetTy.ref (fun r1' => (St.b10 array exp count r1'))
+  AStep.call 782 [(Value.ref array), (Value.int exp), (Value.ref count)] h RetTy.ref (fun r1' => (St.b10 array exp count r1'))
 
 def step_b10 (array : Ref) (exp : I32) (count s0 : Ref) (h : Heap) : AStep St :=
-  AStep.call 660 [(Value.ref array), (Value.ref s0)] h RetTy.void (fun _ => (St.b14 array exp count s0))
+  AStep.call 784 [(Value.ref array), (Value.ref s0)] h RetTy.void (fun _ => (St.b14 array exp count s0))
 
 def step_b14 (array : Ref) (exp : I32) (count output : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -767,7 +767,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (exp : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int exp)] h o ↔ AReaches P step (St.b0 array exp) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countingSortByDigit
 
 namespace getDigit
@@ -819,7 +819,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number position : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number), (Value.int position)] h o ↔ AReaches P step (St.b0 number position) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getDigit
 
 namespace radixSort
@@ -861,7 +861,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end radixSort
 
 namespace sort
@@ -871,9 +871,9 @@ theorem code_2 : code[2]? = some (.if_ .ne 5) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.areturn) := rfl
 theorem code_5 : code[5]? = some (.aload 0) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 659 1 .void) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 783 1 .void) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 664 1 .void) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 788 1 .void) := rfl
 theorem code_9 : code[9]? = some (.aload 0) := rfl
 theorem code_10 : code[10]? = some (.areturn) := rfl
 
@@ -907,10 +907,10 @@ def step_b3 (array : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.ref array)) h)
 
 def step_b5 (array : Ref) (h : Heap) : AStep St :=
-  AStep.call 659 [(Value.ref array)] h RetTy.void (fun _ => (St.b7 array))
+  AStep.call 783 [(Value.ref array)] h RetTy.void (fun _ => (St.b7 array))
 
 def step_b7 (array : Ref) (h : Heap) : AStep St :=
-  AStep.call 664 [(Value.ref array)] h RetTy.void (fun _ => (St.b9 array))
+  AStep.call 788 [(Value.ref array)] h RetTy.void (fun _ => (St.b9 array))
 
 def step_b9 (array : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.ref array)) h)
@@ -971,7 +971,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 end Gen.com_thealgorithms_sorts_RadixSort

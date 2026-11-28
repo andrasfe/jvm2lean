@@ -9,22 +9,22 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 1,
   .aload 2,
-  .invokestatic 293 3 .int,
+  .invokestatic 309 3 .int,
   .istore 4,
   .aload 0,
   .aload 1,
   .aload 3,
-  .invokestatic 293 3 .int,
+  .invokestatic 309 3 .int,
   .istore 5,
   .aload 2,
   .aload 3,
   .aload 0,
-  .invokestatic 293 3 .int,
+  .invokestatic 309 3 .int,
   .istore 6,
   .aload 2,
   .aload 3,
   .aload 1,
-  .invokestatic 293 3 .int,
+  .invokestatic 309 3 .int,
   .istore 7,
   .iload 4,
   .iload 5,
@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 2,
   .aload 1,
-  .invokestatic 292 3 .int,
+  .invokestatic 308 3 .int,
   .if_ .eq 37,
   .iconst 1#32,
   .ireturn .bool,
@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .aload 3,
   .aload 1,
-  .invokestatic 292 3 .int,
+  .invokestatic 308 3 .int,
   .if_ .eq 46,
   .iconst 1#32,
   .ireturn .bool,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .aload 0,
   .aload 3,
-  .invokestatic 292 3 .int,
+  .invokestatic 308 3 .int,
   .if_ .eq 55,
   .iconst 1#32,
   .ireturn .bool,
@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .aload 1,
   .aload 3,
-  .invokestatic 292 3 .int,
+  .invokestatic 308 3 .int,
   .if_ .eq 64,
   .iconst 1#32,
   .ireturn .bool,
@@ -74,7 +74,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/LineIntersection.intersects:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 291
+abbrev id : Nat := 307
 end intersects
 
 namespace onSegment
@@ -86,7 +86,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.x:()I",
   .aload 2,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.x:()I",
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .if_icmp .lt 34,
   .aload 1,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.x:()I",
@@ -94,7 +94,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.x:()I",
   .aload 2,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.x:()I",
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .if_icmp .gt 34,
   .aload 1,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.y:()I",
@@ -102,7 +102,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.y:()I",
   .aload 2,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.y:()I",
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .if_icmp .lt 34,
   .aload 1,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.y:()I",
@@ -110,7 +110,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.y:()I",
   .aload 2,
   .unsupported "invokevirtual com/thealgorithms/geometry/Point.y:()I",
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .if_icmp .gt 34,
   .iconst 1#32,
   .goto 35,
@@ -118,7 +118,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/LineIntersection.onSegment:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 292
+abbrev id : Nat := 308
 end onSegment
 
 namespace orientation
@@ -158,11 +158,11 @@ def code : Array JVM.Instr := #[
   .lstore 3,
   .lload 3,
   .lconst 0#64,
-  .invokestatic 777 2 .int,
+  .invokestatic 938 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/LineIntersection.orientation:(Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;Lcom/thealgorithms/geometry/Point;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 293
+abbrev id : Nat := 309
 end orientation
 
 end Gen.com_thealgorithms_geometry_LineIntersection

@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EvilNumber.countOneBits:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 363
+abbrev id : Nat := 416
 end countOneBits
 
 namespace isEvilNumber
@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 0,
-  .invokestatic 363 1 .int,
+  .invokestatic 416 1 .int,
   .istore 1,
   .iload 1,
   .iconst 2#32,
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EvilNumber.isEvilNumber:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 364
+abbrev id : Nat := 417
 end isEvilNumber
 
 end Gen.com_thealgorithms_maths_EvilNumber

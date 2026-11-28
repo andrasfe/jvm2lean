@@ -3,6 +3,67 @@ import JVM
 
 namespace Gen.com_thealgorithms_matrix_QRDecomposition
 
+namespace dotProduct
+/-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.dotProduct:([D[D)D`. -/
+def code : Array JVM.Instr := #[
+  .dconst 0#64,
+  .dstore 2,
+  .iconst 0#32,
+  .istore 4,
+  .iload 4,
+  .aload 0,
+  .arraylength,
+  .if_icmp .ge 20,
+  .dload 2,
+  .aload 0,
+  .iload 4,
+  .daload,
+  .aload 1,
+  .iload 4,
+  .daload,
+  .dmul,
+  .dadd,
+  .dstore 2,
+  .iinc 4 1#32,
+  .goto 4,
+  .dload 2,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.dotProduct:([D[D)D", maxLocals := 5, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 590
+end dotProduct
+
+namespace getColumn
+/-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.getColumn:([[DI)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .istore 2,
+  .iload 2,
+  .newarray_double,
+  .astore 3,
+  .iconst 0#32,
+  .istore 4,
+  .iload 4,
+  .iload 2,
+  .if_icmp .ge 21,
+  .aload 3,
+  .iload 4,
+  .aload 0,
+  .iload 4,
+  .unsupported "aaload",
+  .iload 1,
+  .daload,
+  .dastore,
+  .iinc 4 1#32,
+  .goto 8,
+  .aload 3,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.getColumn:([[DI)[D", maxLocals := 5, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 591
+end getColumn
+
 namespace hasValidRows
 /-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.hasValidRows:([[D)Z`. -/
 def code : Array JVM.Instr := #[
@@ -33,7 +94,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.hasValidRows:([[D)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 505
+abbrev id : Nat := 592
 end hasValidRows
 
 namespace isJaggedMatrix
@@ -70,8 +131,51 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.isJaggedMatrix:([[D)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 506
+abbrev id : Nat := 593
 end isJaggedMatrix
+
+namespace norm
+/-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.norm:([D)D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .aload 0,
+  .invokestatic 590 2 .double,
+  .invokestatic 957 1 .double,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.norm:([D)D", maxLocals := 1, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 594
+end norm
+
+namespace scalarMultiply
+/-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.scalarMultiply:([DD)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .newarray_double,
+  .astore 3,
+  .iconst 0#32,
+  .istore 4,
+  .iload 4,
+  .aload 0,
+  .arraylength,
+  .if_icmp .ge 20,
+  .aload 3,
+  .iload 4,
+  .aload 0,
+  .iload 4,
+  .daload,
+  .dload 1,
+  .dmul,
+  .dastore,
+  .iinc 4 1#32,
+  .goto 6,
+  .aload 3,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.scalarMultiply:([DD)[D", maxLocals := 5, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 595
+end scalarMultiply
 
 namespace setColumn
 /-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.setColumn:([[DI[D)V`. -/
@@ -88,15 +192,47 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .aload 2,
   .iload 3,
-  .unsupported "daload (floating point)",
-  .unsupported "dastore (floating point)",
+  .daload,
+  .dastore,
   .iinc 3 1#32,
   .goto 2,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.setColumn:([[DI[D)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 507
+abbrev id : Nat := 596
 end setColumn
+
+namespace subtractVectors
+/-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.subtractVectors:([D[D)[D`. -/
+def code : Array JVM.Instr := #[
+  .aload 0,
+  .arraylength,
+  .newarray_double,
+  .astore 2,
+  .iconst 0#32,
+  .istore 3,
+  .iload 3,
+  .aload 0,
+  .arraylength,
+  .if_icmp .ge 22,
+  .aload 2,
+  .iload 3,
+  .aload 0,
+  .iload 3,
+  .daload,
+  .aload 1,
+  .iload 3,
+  .daload,
+  .dsub,
+  .dastore,
+  .iinc 3 1#32,
+  .goto 6,
+  .aload 2,
+  .areturn]
+def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.subtractVectors:([D[D)[D", maxLocals := 4, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 597
+end subtractVectors
 
 namespace validateInputMatrix
 /-- Bytecode of `com/thealgorithms/matrix/QRDecomposition.validateInputMatrix:([[D)V`. -/
@@ -117,7 +253,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .aload 0,
-  .invokestatic 505 1 .int,
+  .invokestatic 592 1 .int,
   .if_ .ne 23,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -125,7 +261,7 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .aload 0,
-  .invokestatic 506 1 .int,
+  .invokestatic 593 1 .int,
   .if_ .eq 31,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -135,7 +271,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/QRDecomposition.validateInputMatrix:([[D)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 508
+abbrev id : Nat := 598
 end validateInputMatrix
 
 end Gen.com_thealgorithms_matrix_QRDecomposition

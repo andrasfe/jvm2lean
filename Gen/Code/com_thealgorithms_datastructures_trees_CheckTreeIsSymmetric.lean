@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckTreeIsSymmetric.isInvalidSubtree:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 198
+abbrev id : Nat := 213
 end isInvalidSubtree
 
 namespace isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
@@ -35,11 +35,11 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
-  .invokestatic 200 2 .int,
+  .invokestatic 215 2 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckTreeIsSymmetric.isSymmetric:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 199
+abbrev id : Nat := 214
 end isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
 
 namespace isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeLcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool,
   .aload 0,
   .aload 1,
-  .invokestatic 198 2 .int,
+  .invokestatic 213 2 .int,
   .if_ .eq 12,
   .iconst 0#32,
   .ireturn .bool,
@@ -61,13 +61,13 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .aload 1,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
-  .invokestatic 200 2 .int,
+  .invokestatic 215 2 .int,
   .if_ .eq 26,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 1,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
-  .invokestatic 200 2 .int,
+  .invokestatic 215 2 .int,
   .if_ .eq 26,
   .iconst 1#32,
   .goto 27,
@@ -75,7 +75,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckTreeIsSymmetric.isSymmetric:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 200
+abbrev id : Nat := 215
 end isSymmetric_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_NodeLcom_thealgorithms_datastructures_trees_BinaryTree_S_Node_Z
 
 end Gen.com_thealgorithms_datastructures_trees_CheckTreeIsSymmetric

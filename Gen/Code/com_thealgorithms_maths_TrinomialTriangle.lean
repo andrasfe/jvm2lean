@@ -9,11 +9,11 @@ def code : Array JVM.Instr := #[
   .iconst 6#32,
   .istore 1,
   .iload 1,
-  .invokestatic 491 1 .void,
+  .invokestatic 562 1 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/TrinomialTriangle.main:([Ljava/lang/String;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 490
+abbrev id : Nat := 561
 end main
 
 namespace printTrinomial
@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getstatic java/lang/System.out",
   .iload 1,
   .iload 2,
-  .invokestatic 492 2 .int,
+  .invokestatic 563 2 .int,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .unsupported "invokevirtual java/io/PrintStream.print:(Ljava/lang/String;)V",
   .iinc 2 1#32,
@@ -45,7 +45,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getstatic java/lang/System.out",
   .iload 1,
   .iload 2,
-  .invokestatic 492 2 .int,
+  .invokestatic 563 2 .int,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .unsupported "invokevirtual java/io/PrintStream.print:(Ljava/lang/String;)V",
   .iinc 2 1#32,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/TrinomialTriangle.printTrinomial:(I)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 491
+abbrev id : Nat := 562
 end printTrinomial
 
 namespace trinomialValue
@@ -84,12 +84,12 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 492 2 .int,
+  .invokestatic 563 2 .int,
   .iload 0,
   .iconst 1#32,
   .isub,
   .iload 1,
-  .invokestatic 492 2 .int,
+  .invokestatic 563 2 .int,
   .iadd,
   .iload 0,
   .iconst 1#32,
@@ -97,12 +97,12 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .iadd,
-  .invokestatic 492 2 .int,
+  .invokestatic 563 2 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/TrinomialTriangle.trinomialValue:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 492
+abbrev id : Nat := 563
 end trinomialValue
 
 end Gen.com_thealgorithms_maths_TrinomialTriangle

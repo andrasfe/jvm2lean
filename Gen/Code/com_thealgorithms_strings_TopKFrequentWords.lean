@@ -88,7 +88,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .aload 3,
   .unsupported "invokeinterface java/util/List.size:()I",
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 4,
   .unsupported "new java/util/ArrayList",
   .dup,
@@ -100,7 +100,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/TopKFrequentWords.findTopKFrequentWords:([Ljava/lang/String;I)Ljava/util/List;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 743
+abbrev id : Nat := 888
 end findTopKFrequentWords
 
 end Gen.com_thealgorithms_strings_TopKFrequentWords

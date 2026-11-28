@@ -73,6 +73,10 @@ public final class Analysis {
     private void classifyLocal(MethodIr m) {
         List<Ins> bl = new ArrayList<>();
         blockers.put(m.key(), bl);
+        if (m.isNative) {
+            status.put(m.key(), Status.MODELED);
+            return;
+        }
         if (m.skipReason != null || m.code.isEmpty()) {
             status.put(m.key(), Status.SKIPPED);
             if (!m.code.isEmpty()) {
@@ -89,7 +93,9 @@ public final class Analysis {
             Ins x = m.code.get(i);
             switch (x.op) {
                 case unsupported: bl.add(x); break;
-                case ireturn: case lreturn: case areturn: case return_: case athrow: exit = true; break;
+                case ireturn: case lreturn: case freturn: case dreturn: case areturn: case return_: case athrow:
+                    exit = true;
+                    break;
                 default: break;
             }
         }

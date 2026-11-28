@@ -73,7 +73,7 @@ def code : Array JVM.Instr := #[
   .if_icmp .gt 21,
   .iload 1,
   .iload 2,
-  .invokestatic 767 1 .int,
+  .invokestatic 927 1 .int,
   .iadd,
   .istore 1,
   .iinc 2 1#32,

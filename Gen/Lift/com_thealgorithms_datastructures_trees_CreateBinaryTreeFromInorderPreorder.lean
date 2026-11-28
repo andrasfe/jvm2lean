@@ -110,7 +110,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (preorder inorder : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref preorder), (Value.ref inorder)] h o ↔ AReaches P step (St.b0 preorder inorder) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createTree_ALjava_lang_IntegerALjava_lang_Integer_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createTree_ALjava_lang_IntegerALjava_lang_IntegerIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -184,7 +184,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (preorder inorder : Ref) (preStart inStart size : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref preorder), (Value.ref inorder), (Value.int preStart), (Value.int inStart), (Value.int size)] h o ↔ AReaches P step (St.b0 preorder inorder preStart inStart size) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createTree_ALjava_lang_IntegerALjava_lang_IntegerIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createTreeOptimized_ALjava_lang_IntegerLjava_util_MapIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -258,7 +258,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (preorder inorderMap : Ref) (preStart inStart size : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref preorder), (Value.ref inorderMap), (Value.int preStart), (Value.int inStart), (Value.int size)] h o ↔ AReaches P step (St.b0 preorder inorderMap preStart inStart size) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createTreeOptimized_ALjava_lang_IntegerLjava_util_MapIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createTreeOptimized_ALjava_lang_IntegerALjava_lang_Integer_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -350,7 +350,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (preorder inorder : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref preorder), (Value.ref inorder)] h o ↔ AReaches P step (St.b0 preorder inorder) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createTreeOptimized_ALjava_lang_IntegerALjava_lang_Integer_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 end Gen.com_thealgorithms_datastructures_trees_CreateBinaryTreeFromInorderPreorder

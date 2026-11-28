@@ -13,15 +13,15 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .istore 1,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "dstore_2 (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .dstore 2,
   .iconst 2#32,
   .istore 4,
   .iload 4,
-  .unsupported "i2d (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .i2d,
+  .dload 2,
+  .dcmpg,
   .if_ .gt 31,
   .iload 0,
   .iload 4,
@@ -37,15 +37,15 @@ def code : Array JVM.Instr := #[
   .istore 1,
   .iinc 4 1#32,
   .goto 12,
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "d2i (floating point)",
-  .unsupported "i2d (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .dload 2,
+  .dload 2,
+  .d2i,
+  .i2d,
+  .dcmpl,
   .if_ .ne 42,
   .iload 1,
-  .unsupported "dload_2 (floating point)",
-  .unsupported "d2i (floating point)",
+  .dload 2,
+  .d2i,
   .isub,
   .istore 1,
   .iload 1,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectNumber.isPerfectNumber2:(I)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 444
+abbrev id : Nat := 503
 end isPerfectNumber2
 
 namespace isPerfectNumber
@@ -93,7 +93,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PerfectNumber.isPerfectNumber:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 445
+abbrev id : Nat := 504
 end isPerfectNumber
 
 end Gen.com_thealgorithms_maths_PerfectNumber

@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (r p x graph cliques : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref r), (Value.ref p), (Value.ref x), (Value.ref graph), (Value.ref cliques)] h o ↔ AReaches P step (St.b0 r p x graph cliques) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bronKerboschPivot
 
 namespace choosePivot
@@ -95,7 +95,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (p x graph : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref p), (Value.ref x), (Value.ref graph)] h o ↔ AReaches P step (St.b0 p x graph) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end choosePivot
 
 namespace findMaximalCliques
@@ -173,7 +173,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (adjacency : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref adjacency)] h o ↔ AReaches P step (St.b0 adjacency) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMaximalCliques
 
 end Gen.com_thealgorithms_graph_BronKerbosch

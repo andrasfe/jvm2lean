@@ -18,7 +18,7 @@ theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.arraylength) := rfl
 theorem code_4 : code[4]? = some (.iconst 1#32) := rfl
 theorem code_5 : code[5]? = some (.isub) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 220 3 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 235 3 .int) := rfl
 theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -36,7 +36,7 @@ def step_b0 (arr : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 220 [(Value.ref arr), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.int (fun r2' => (St.b7 arr r2')))
+      AStep.call 235 [(Value.ref arr), (Value.int 0#32), (Value.int ((BitVec.ofNat 32 n1') - 1#32))] h RetTy.int (fun r2' => (St.b7 arr r2')))
 
 def step_b7 (arr : Ref) (s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -73,7 +73,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr)] h o ↔ AReaches P step (St.b0 arr) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countInversions
 
 namespace mergeAndCount
@@ -141,7 +141,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (left mid right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int left), (Value.int mid), (Value.int right)] h o ↔ AReaches P step (St.b0 arr left mid right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end mergeAndCount
 
 namespace mergeSortAndCount
@@ -164,7 +164,7 @@ theorem code_15 : code[15]? = some (.iload 4) := rfl
 theorem code_16 : code[16]? = some (.aload 0) := rfl
 theorem code_17 : code[17]? = some (.iload 1) := rfl
 theorem code_18 : code[18]? = some (.iload 3) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 220 3 .int) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 235 3 .int) := rfl
 theorem code_20 : code[20]? = some (.iadd) := rfl
 theorem code_21 : code[21]? = some (.istore 4) := rfl
 theorem code_22 : code[22]? = some (.iload 4) := rfl
@@ -173,7 +173,7 @@ theorem code_24 : code[24]? = some (.iload 3) := rfl
 theorem code_25 : code[25]? = some (.iconst 1#32) := rfl
 theorem code_26 : code[26]? = some (.iadd) := rfl
 theorem code_27 : code[27]? = some (.iload 2) := rfl
-theorem code_28 : code[28]? = some (.invokestatic 220 3 .int) := rfl
+theorem code_28 : code[28]? = some (.invokestatic 235 3 .int) := rfl
 theorem code_29 : code[29]? = some (.iadd) := rfl
 theorem code_30 : code[30]? = some (.istore 4) := rfl
 theorem code_31 : code[31]? = some (.iload 4) := rfl
@@ -181,7 +181,7 @@ theorem code_32 : code[32]? = some (.aload 0) := rfl
 theorem code_33 : code[33]? = some (.iload 1) := rfl
 theorem code_34 : code[34]? = some (.iload 3) := rfl
 theorem code_35 : code[35]? = some (.iload 2) := rfl
-theorem code_36 : code[36]? = some (.invokestatic 219 4 .int) := rfl
+theorem code_36 : code[36]? = some (.invokestatic 234 4 .int) := rfl
 theorem code_37 : code[37]? = some (.iadd) := rfl
 theorem code_38 : code[38]? = some (.istore 4) := rfl
 theorem code_39 : code[39]? = some (.iload 4) := rfl
@@ -218,13 +218,13 @@ def step_b5 (arr : Ref) (left right : I32) (h : Heap) : AStep St :=
   bif decide (2#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 220 [(Value.ref arr), (Value.int left), (Value.int (left + (BitVec.sdiv (right - left) 2#32)))] h RetTy.int (fun r1' => (St.b20 arr left right (left + (BitVec.sdiv (right - left) 2#32)) 0#32 0#32 r1'))
+    AStep.call 235 [(Value.ref arr), (Value.int left), (Value.int (left + (BitVec.sdiv (right - left) 2#32)))] h RetTy.int (fun r1' => (St.b20 arr left right (left + (BitVec.sdiv (right - left) 2#32)) 0#32 0#32 r1'))
 
 def step_b20 (arr : Ref) (left right mid inversions s0 s1 : I32) (h : Heap) : AStep St :=
-  AStep.call 220 [(Value.ref arr), (Value.int (mid + 1#32)), (Value.int right)] h RetTy.int (fun r1' => (St.b29 arr left right mid (s0 + s1) (s0 + s1) r1'))
+  AStep.call 235 [(Value.ref arr), (Value.int (mid + 1#32)), (Value.int right)] h RetTy.int (fun r1' => (St.b29 arr left right mid (s0 + s1) (s0 + s1) r1'))
 
 def step_b29 (arr : Ref) (left right mid inversions s0 s1 : I32) (h : Heap) : AStep St :=
-  AStep.call 219 [(Value.ref arr), (Value.int left), (Value.int mid), (Value.int right)] h RetTy.int (fun r1' => (St.b37 arr left right mid (s0 + s1) (s0 + s1) r1'))
+  AStep.call 234 [(Value.ref arr), (Value.int left), (Value.int mid), (Value.int right)] h RetTy.int (fun r1' => (St.b37 arr left right mid (s0 + s1) (s0 + s1) r1'))
 
 def step_b37 (arr : Ref) (left right mid inversions s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + s1))) h)
@@ -293,7 +293,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (left right : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int left), (Value.int right)] h o ↔ AReaches P step (St.b0 arr left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end mergeSortAndCount
 
 end Gen.com_thealgorithms_divideandconquer_CountingInversions

@@ -69,6 +69,7 @@ import Gen.Code.com_thealgorithms_conversions_AnytoAny
 import Gen.Code.com_thealgorithms_conversions_Base64
 import Gen.Code.com_thealgorithms_conversions_BinaryToDecimal
 import Gen.Code.com_thealgorithms_conversions_BinaryToOctal
+import Gen.Code.com_thealgorithms_conversions_CoordinateConverter
 import Gen.Code.com_thealgorithms_conversions_DecimalToAnyBase
 import Gen.Code.com_thealgorithms_conversions_DecimalToBinary
 import Gen.Code.com_thealgorithms_conversions_DecimalToHexadecimal
@@ -84,11 +85,13 @@ import Gen.Code.com_thealgorithms_conversions_OctalToDecimal
 import Gen.Code.com_thealgorithms_conversions_OctalToHexadecimal
 import Gen.Code.com_thealgorithms_conversions_RgbHsvConversion
 import Gen.Code.com_thealgorithms_conversions_RomanToInteger
+import Gen.Code.com_thealgorithms_conversions_TemperatureConverter
 import Gen.Code.com_thealgorithms_conversions_TimeConverter
 import Gen.Code.com_thealgorithms_conversions_TurkishToLatinConversion
 import Gen.Code.com_thealgorithms_datastructures_graphs_BipartiteGraphDFS
 import Gen.Code.com_thealgorithms_datastructures_graphs_BoruvkaAlgorithm
 import Gen.Code.com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm
+import Gen.Code.com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm
 import Gen.Code.com_thealgorithms_datastructures_graphs_WelshPowell
 import Gen.Code.com_thealgorithms_datastructures_heaps_MergeKSortedArrays
 import Gen.Code.com_thealgorithms_datastructures_lists_CreateAndDetectLoop
@@ -164,7 +167,9 @@ import Gen.Code.com_thealgorithms_dynamicprogramming_WineProblem
 import Gen.Code.com_thealgorithms_geometry_BentleyOttmann
 import Gen.Code.com_thealgorithms_geometry_ConvexHull
 import Gen.Code.com_thealgorithms_geometry_LineIntersection
+import Gen.Code.com_thealgorithms_geometry_MidpointEllipse
 import Gen.Code.com_thealgorithms_geometry_Point
+import Gen.Code.com_thealgorithms_geometry_WusLine
 import Gen.Code.com_thealgorithms_graph_BronKerbosch
 import Gen.Code.com_thealgorithms_graph_Dinic
 import Gen.Code.com_thealgorithms_graph_Edmonds
@@ -177,10 +182,14 @@ import Gen.Code.com_thealgorithms_graph_TarjanBridges
 import Gen.Code.com_thealgorithms_graph_TravelingSalesman
 import Gen.Code.com_thealgorithms_graph_YensKShortestPaths
 import Gen.Code.com_thealgorithms_graph_ZeroOneBfs
+import Gen.Code.com_thealgorithms_greedyalgorithms_ActivitySelection
+import Gen.Code.com_thealgorithms_greedyalgorithms_BandwidthAllocation
+import Gen.Code.com_thealgorithms_greedyalgorithms_FractionalKnapsack
 import Gen.Code.com_thealgorithms_greedyalgorithms_KCenters
 import Gen.Code.com_thealgorithms_greedyalgorithms_MergeIntervals
 import Gen.Code.com_thealgorithms_greedyalgorithms_MinimumWaitingTime
 import Gen.Code.com_thealgorithms_greedyalgorithms_StockProfitCalculator
+import Gen.Code.com_thealgorithms_machinelearning_KNearestNeighbors
 import Gen.Code.com_thealgorithms_machinelearning_Perceptron
 import Gen.Code.com_thealgorithms_maths_AbsoluteMax
 import Gen.Code.com_thealgorithms_maths_AbsoluteMin
@@ -188,17 +197,24 @@ import Gen.Code.com_thealgorithms_maths_AbsoluteValue
 import Gen.Code.com_thealgorithms_maths_AbundantNumber
 import Gen.Code.com_thealgorithms_maths_AliquotSum
 import Gen.Code.com_thealgorithms_maths_AmicableNumber
+import Gen.Code.com_thealgorithms_maths_Area
+import Gen.Code.com_thealgorithms_maths_AutoCorrelation
 import Gen.Code.com_thealgorithms_maths_AutomorphicNumber
 import Gen.Code.com_thealgorithms_maths_Average
 import Gen.Code.com_thealgorithms_maths_BellNumbers
 import Gen.Code.com_thealgorithms_maths_BinaryPow
 import Gen.Code.com_thealgorithms_maths_BinomialCoefficient
 import Gen.Code.com_thealgorithms_maths_CatalanNumbers
+import Gen.Code.com_thealgorithms_maths_Ceil
 import Gen.Code.com_thealgorithms_maths_ChebyshevIteration
 import Gen.Code.com_thealgorithms_maths_ChineseRemainderTheorem
 import Gen.Code.com_thealgorithms_maths_Combinations
+import Gen.Code.com_thealgorithms_maths_Convolution
+import Gen.Code.com_thealgorithms_maths_Correlation
+import Gen.Code.com_thealgorithms_maths_CrossCorrelation
 import Gen.Code.com_thealgorithms_maths_DigitalRoot
 import Gen.Code.com_thealgorithms_maths_DisariumNumber
+import Gen.Code.com_thealgorithms_maths_DistanceBetweenTwoPoints
 import Gen.Code.com_thealgorithms_maths_DistanceFormula
 import Gen.Code.com_thealgorithms_maths_DudeneyNumber
 import Gen.Code.com_thealgorithms_maths_EulerMethod
@@ -208,6 +224,7 @@ import Gen.Code.com_thealgorithms_maths_ExtendedEuclideanAlgorithm
 import Gen.Code.com_thealgorithms_maths_FFT
 import Gen.Code.com_thealgorithms_maths_Factorial
 import Gen.Code.com_thealgorithms_maths_FastExponentiation
+import Gen.Code.com_thealgorithms_maths_FastInverseSqrt
 import Gen.Code.com_thealgorithms_maths_FibonacciJavaStreams
 import Gen.Code.com_thealgorithms_maths_FibonacciLoop
 import Gen.Code.com_thealgorithms_maths_FibonacciNumberCheck
@@ -217,6 +234,7 @@ import Gen.Code.com_thealgorithms_maths_FindMax
 import Gen.Code.com_thealgorithms_maths_FindMaxRecursion
 import Gen.Code.com_thealgorithms_maths_FindMin
 import Gen.Code.com_thealgorithms_maths_FindMinRecursion
+import Gen.Code.com_thealgorithms_maths_Floor
 import Gen.Code.com_thealgorithms_maths_FriendlyNumber
 import Gen.Code.com_thealgorithms_maths_GCD
 import Gen.Code.com_thealgorithms_maths_GCDRecursion
@@ -226,6 +244,7 @@ import Gen.Code.com_thealgorithms_maths_GermainPrimeAndSafePrime
 import Gen.Code.com_thealgorithms_maths_GoldbachConjecture
 import Gen.Code.com_thealgorithms_maths_HappyNumber
 import Gen.Code.com_thealgorithms_maths_HarshadNumber
+import Gen.Code.com_thealgorithms_maths_HeronsFormula
 import Gen.Code.com_thealgorithms_maths_JacobsthalNumber
 import Gen.Code.com_thealgorithms_maths_JosephusProblem
 import Gen.Code.com_thealgorithms_maths_JugglerSequence
@@ -252,12 +271,14 @@ import Gen.Code.com_thealgorithms_maths_PalindromePrime
 import Gen.Code.com_thealgorithms_maths_ParseInteger
 import Gen.Code.com_thealgorithms_maths_PerfectNumber
 import Gen.Code.com_thealgorithms_maths_PerfectSquare
+import Gen.Code.com_thealgorithms_maths_Perimeter
 import Gen.Code.com_thealgorithms_maths_PerrinNumber
 import Gen.Code.com_thealgorithms_maths_PiNilakantha
 import Gen.Code.com_thealgorithms_maths_PollardRho
 import Gen.Code.com_thealgorithms_maths_Pow
 import Gen.Code.com_thealgorithms_maths_PowerOfFour
 import Gen.Code.com_thealgorithms_maths_PowerOfTwoOrNot
+import Gen.Code.com_thealgorithms_maths_PowerUsingRecursion
 import Gen.Code.com_thealgorithms_maths_Prime_LiouvilleLambdaFunction
 import Gen.Code.com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck
 import Gen.Code.com_thealgorithms_maths_Prime_MobiusFunction
@@ -269,9 +290,14 @@ import Gen.Code.com_thealgorithms_maths_ReverseNumber
 import Gen.Code.com_thealgorithms_maths_SecondMinMax
 import Gen.Code.com_thealgorithms_maths_SieveOfAtkin
 import Gen.Code.com_thealgorithms_maths_SieveOfEratosthenes
+import Gen.Code.com_thealgorithms_maths_SigmoidActivation
 import Gen.Code.com_thealgorithms_maths_SmithNumber
 import Gen.Code.com_thealgorithms_maths_SociableNumber
 import Gen.Code.com_thealgorithms_maths_SolovayStrassenPrimalityTest
+import Gen.Code.com_thealgorithms_maths_SquareRootWithBabylonianMethod
+import Gen.Code.com_thealgorithms_maths_SquareRootWithNewtonRaphsonMethod
+import Gen.Code.com_thealgorithms_maths_StandardDeviation
+import Gen.Code.com_thealgorithms_maths_StandardScore
 import Gen.Code.com_thealgorithms_maths_SumOfArithmeticSeries
 import Gen.Code.com_thealgorithms_maths_SumOfDigits
 import Gen.Code.com_thealgorithms_maths_SumOfOddNumbers
@@ -280,7 +306,9 @@ import Gen.Code.com_thealgorithms_maths_TrinomialTriangle
 import Gen.Code.com_thealgorithms_maths_TwinPrime
 import Gen.Code.com_thealgorithms_maths_UniformNumbers
 import Gen.Code.com_thealgorithms_maths_VectorCrossProduct
+import Gen.Code.com_thealgorithms_maths_Volume
 import Gen.Code.com_thealgorithms_maths_ZellersCongruence
+import Gen.Code.com_thealgorithms_matrix_InverseOfMatrix
 import Gen.Code.com_thealgorithms_matrix_LUDecomposition
 import Gen.Code.com_thealgorithms_matrix_MatrixMultiplication
 import Gen.Code.com_thealgorithms_matrix_MatrixRank
@@ -319,9 +347,18 @@ import Gen.Code.com_thealgorithms_others_PerlinNoise
 import Gen.Code.com_thealgorithms_others_TwoPointers
 import Gen.Code.com_thealgorithms_others_Verhoeff
 import Gen.Code.com_thealgorithms_others_WorstFitCPU
+import Gen.Code.com_thealgorithms_physics_CoulombsLaw
+import Gen.Code.com_thealgorithms_physics_Gravitation
+import Gen.Code.com_thealgorithms_physics_GroundToGroundProjectileMotion
+import Gen.Code.com_thealgorithms_physics_Kinematics
+import Gen.Code.com_thealgorithms_physics_ProjectileMotion
+import Gen.Code.com_thealgorithms_physics_Relativity
+import Gen.Code.com_thealgorithms_physics_ThinLens
 import Gen.Code.com_thealgorithms_prefixsum_RangeSumQuery
 import Gen.Code.com_thealgorithms_prefixsum_SubarraySumEqualsK
 import Gen.Code.com_thealgorithms_puzzlesandgames_TowerOfHanoi
+import Gen.Code.com_thealgorithms_randomized_MonteCarloIntegration
+import Gen.Code.com_thealgorithms_randomized_RandomizedClosestPair
 import Gen.Code.com_thealgorithms_randomized_RandomizedQuickSort
 import Gen.Code.com_thealgorithms_randomized_ReservoirSampling
 import Gen.Code.com_thealgorithms_recursion_DiceThrower
@@ -329,6 +366,7 @@ import Gen.Code.com_thealgorithms_recursion_FactorialRecursion
 import Gen.Code.com_thealgorithms_recursion_FibonacciSeries
 import Gen.Code.com_thealgorithms_recursion_SylvesterSequence
 import Gen.Code.com_thealgorithms_scheduling_HighestResponseRatioNextScheduling
+import Gen.Code.com_thealgorithms_scheduling_NonPreemptivePriorityScheduling
 import Gen.Code.com_thealgorithms_searches_BinarySearch2dArray
 import Gen.Code.com_thealgorithms_searches_HowManyTimesRotated
 import Gen.Code.com_thealgorithms_searches_OrderAgnosticBinarySearch
@@ -373,11 +411,15 @@ import Gen.Code.com_thealgorithms_stacks_PrefixToInfix
 import Gen.Code.com_thealgorithms_stacks_StockSpanProblem
 import Gen.Code.com_thealgorithms_stacks_TrappingRainwater
 import Gen.Code.com_thealgorithms_stacks_ValidParentheses
+import Gen.Code.com_thealgorithms_streaming_ComplementaryFilter
+import Gen.Code.com_thealgorithms_streaming_CusumDetector
 import Gen.Code.com_thealgorithms_streaming_DynamicTimeWarping
 import Gen.Code.com_thealgorithms_streaming_ExtendedKalmanFilter
+import Gen.Code.com_thealgorithms_streaming_GeneralizedEsd
 import Gen.Code.com_thealgorithms_streaming_KalmanFilter
 import Gen.Code.com_thealgorithms_streaming_TDigest
 import Gen.Code.com_thealgorithms_streaming_UnscentedKalmanFilter
+import Gen.Code.com_thealgorithms_streaming_WelfordAlgorithm
 import Gen.Code.com_thealgorithms_strings_Alphabetical
 import Gen.Code.com_thealgorithms_strings_AlternativeStringArrange
 import Gen.Code.com_thealgorithms_strings_BoothsAlgorithm
@@ -407,9 +449,14 @@ import Gen.Code.com_thealgorithms_strings_TopKFrequentWords
 import Gen.Code.com_thealgorithms_strings_Upper
 import Gen.Code.com_thealgorithms_strings_zigZagPattern_ZigZagPattern
 import Gen.Code.java_lang_Character
+import Gen.Code.java_lang_Double
+import Gen.Code.java_lang_FdLibm_S_Sqrt
+import Gen.Code.java_lang_FdLibm
+import Gen.Code.java_lang_Float
 import Gen.Code.java_lang_Integer
 import Gen.Code.java_lang_Long
 import Gen.Code.java_lang_Math
+import Gen.Code.java_lang_StrictMath
 import Gen.Code.java_security_MessageDigest
 import Gen.Code.java_util_Arrays
 import Gen.Code.java_util_Collections
@@ -562,6 +609,8 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_conversions_Base64.getBase64Value.method,
   com_thealgorithms_conversions_BinaryToDecimal.binaryToDecimal.method,
   com_thealgorithms_conversions_BinaryToOctal.convertBinaryToOctal.method,
+  com_thealgorithms_conversions_CoordinateConverter.cartesianToPolar.method,
+  com_thealgorithms_conversions_CoordinateConverter.polarToCartesian.method,
   com_thealgorithms_conversions_DecimalToAnyBase.convertToAnyBase.method,
   com_thealgorithms_conversions_DecimalToAnyBase.convertToChar.method,
   com_thealgorithms_conversions_DecimalToBinary.convertUsingBitwiseAlgorithm.method,
@@ -582,9 +631,20 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_conversions_OctalToDecimal.convertOctalToDecimal.method,
   com_thealgorithms_conversions_OctalToHexadecimal.decimalToHexadecimal.method,
   com_thealgorithms_conversions_OctalToHexadecimal.octalToDecimal.method,
+  com_thealgorithms_conversions_RgbHsvConversion.approximatelyEqualHsv.method,
+  com_thealgorithms_conversions_RgbHsvConversion.convertToInt.method,
+  com_thealgorithms_conversions_RgbHsvConversion.getRgbBySection.method,
+  com_thealgorithms_conversions_RgbHsvConversion.hsvToRgb.method,
   com_thealgorithms_conversions_RgbHsvConversion.rgbToHsv.method,
   com_thealgorithms_conversions_RomanToInteger.romanSymbolToInt.method,
   com_thealgorithms_conversions_RomanToInteger.romanToInt.method,
+  com_thealgorithms_conversions_TemperatureConverter.celsiusToFahrenheit.method,
+  com_thealgorithms_conversions_TemperatureConverter.celsiusToKelvin.method,
+  com_thealgorithms_conversions_TemperatureConverter.fahrenheitToCelsius.method,
+  com_thealgorithms_conversions_TemperatureConverter.fahrenheitToKelvin.method,
+  com_thealgorithms_conversions_TemperatureConverter.kelvinToCelsius.method,
+  com_thealgorithms_conversions_TemperatureConverter.kelvinToFahrenheit.method,
+  com_thealgorithms_conversions_TimeConverter.convertTime.method,
   com_thealgorithms_conversions_TimeConverter.resolveUnit.method,
   com_thealgorithms_conversions_TurkishToLatinConversion.convertTurkishToLatin.method,
   com_thealgorithms_datastructures_graphs_BipartiteGraphDFS.bipartite.method,
@@ -592,6 +652,8 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_datastructures_graphs_BoruvkaAlgorithm.checkEdgeVertices.method,
   com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm.findBase.method,
   com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm.updateMatching.method,
+  com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm.dijkstra.method,
+  com_thealgorithms_datastructures_graphs_JohnsonsAlgorithm.minDistance.method,
   com_thealgorithms_datastructures_graphs_WelshPowell.initializeColors.method,
   com_thealgorithms_datastructures_graphs_WelshPowell.isBlank.method,
   com_thealgorithms_datastructures_graphs_WelshPowell.lambda_S_firstUnusedColor_S_0.method,
@@ -704,6 +766,7 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_dynamicprogramming_WineProblem.wpRecursion.method,
   com_thealgorithms_dynamicprogramming_WineProblem.wpbu.method,
   com_thealgorithms_dynamicprogramming_WineProblem.wptd.method,
+  com_thealgorithms_geometry_BentleyOttmann.crossProduct.method,
   com_thealgorithms_geometry_BentleyOttmann.findIntersections.method,
   com_thealgorithms_geometry_BentleyOttmann.findNewEvent.method,
   com_thealgorithms_geometry_BentleyOttmann.handleEvent.method,
@@ -715,7 +778,12 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_geometry_LineIntersection.intersects.method,
   com_thealgorithms_geometry_LineIntersection.onSegment.method,
   com_thealgorithms_geometry_LineIntersection.orientation.method,
+  com_thealgorithms_geometry_MidpointEllipse.addEllipsePoints.method,
+  com_thealgorithms_geometry_MidpointEllipse.computeEllipsePoints.method,
   com_thealgorithms_geometry_Point.orientation.method,
+  com_thealgorithms_geometry_WusLine.fpart.method,
+  com_thealgorithms_geometry_WusLine.rfpart.method,
+  com_thealgorithms_geometry_WusLine.round.method,
   com_thealgorithms_graph_BronKerbosch.bronKerboschPivot.method,
   com_thealgorithms_graph_BronKerbosch.choosePivot.method,
   com_thealgorithms_graph_BronKerbosch.findMaximalCliques.method,
@@ -743,10 +811,14 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_graph_TravelingSalesman.dynamicProgramming.method,
   com_thealgorithms_graph_YensKShortestPaths.validate.method,
   com_thealgorithms_graph_ZeroOneBfs.shortestPaths.method,
+  com_thealgorithms_greedyalgorithms_ActivitySelection.lambda_S_activitySelection_S_0.method,
+  com_thealgorithms_greedyalgorithms_BandwidthAllocation.lambda_S_maxValue_S_0.method,
+  com_thealgorithms_greedyalgorithms_FractionalKnapsack.lambda_S_fractionalKnapsack_S_0.method,
   com_thealgorithms_greedyalgorithms_KCenters.findKCenters.method,
   com_thealgorithms_greedyalgorithms_MergeIntervals.lambda_S_merge_S_0.method,
   com_thealgorithms_greedyalgorithms_MinimumWaitingTime.minimumWaitingTime.method,
   com_thealgorithms_greedyalgorithms_StockProfitCalculator.maxProfit.method,
+  com_thealgorithms_machinelearning_KNearestNeighbors.euclideanDistance.method,
   com_thealgorithms_machinelearning_Perceptron.isFinite.method,
   com_thealgorithms_machinelearning_Perceptron.validateFiniteValues.method,
   com_thealgorithms_maths_AbsoluteMax.getMaxValue.method,
@@ -762,6 +834,20 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_AmicableNumber.findAllInRange.method,
   com_thealgorithms_maths_AmicableNumber.isAmicableNumber.method,
   com_thealgorithms_maths_AmicableNumber.sumOfDividers.method,
+  com_thealgorithms_maths_Area.surfaceAreaCircle.method,
+  com_thealgorithms_maths_Area.surfaceAreaCone.method,
+  com_thealgorithms_maths_Area.surfaceAreaCube.method,
+  com_thealgorithms_maths_Area.surfaceAreaCuboid.method,
+  com_thealgorithms_maths_Area.surfaceAreaCylinder.method,
+  com_thealgorithms_maths_Area.surfaceAreaHemisphere.method,
+  com_thealgorithms_maths_Area.surfaceAreaParallelogram.method,
+  com_thealgorithms_maths_Area.surfaceAreaPyramid.method,
+  com_thealgorithms_maths_Area.surfaceAreaRectangle.method,
+  com_thealgorithms_maths_Area.surfaceAreaSphere.method,
+  com_thealgorithms_maths_Area.surfaceAreaSquare.method,
+  com_thealgorithms_maths_Area.surfaceAreaTrapezium.method,
+  com_thealgorithms_maths_Area.surfaceAreaTriangle.method,
+  com_thealgorithms_maths_AutoCorrelation.autoCorrelation.method,
   com_thealgorithms_maths_AutomorphicNumber.isAutomorphic2.method,
   com_thealgorithms_maths_AutomorphicNumber.isAutomorphic.method,
   com_thealgorithms_maths_Average.average_AD_D.method,
@@ -770,16 +856,30 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_BinaryPow.binPow.method,
   com_thealgorithms_maths_BinomialCoefficient.binomialCoefficient.method,
   com_thealgorithms_maths_CatalanNumbers.catalan.method,
+  com_thealgorithms_maths_Ceil.ceil.method,
+  com_thealgorithms_maths_ChebyshevIteration.matrixVectorMultiply.method,
+  com_thealgorithms_maths_ChebyshevIteration.scalarMultiply.method,
   com_thealgorithms_maths_ChebyshevIteration.validateInputs.method,
+  com_thealgorithms_maths_ChebyshevIteration.vectorAdd.method,
+  com_thealgorithms_maths_ChebyshevIteration.vectorNorm.method,
+  com_thealgorithms_maths_ChebyshevIteration.vectorSubtract.method,
   com_thealgorithms_maths_ChineseRemainderTheorem.modInverse.method,
   com_thealgorithms_maths_Combinations.combinations.method,
   com_thealgorithms_maths_Combinations.combinationsOptimized.method,
   com_thealgorithms_maths_Combinations.factorial.method,
+  com_thealgorithms_maths_Convolution.convolution.method,
+  com_thealgorithms_maths_Correlation.correlation.method,
+  com_thealgorithms_maths_CrossCorrelation.crossCorrelation.method,
   com_thealgorithms_maths_DigitalRoot.digitalRoot.method,
   com_thealgorithms_maths_DigitalRoot.single.method,
   com_thealgorithms_maths_DisariumNumber.isDisarium.method,
+  com_thealgorithms_maths_DistanceBetweenTwoPoints.calculate.method,
   com_thealgorithms_maths_DistanceFormula.hammingDistance.method,
+  com_thealgorithms_maths_DistanceFormula.manhattanDistance.method,
+  com_thealgorithms_maths_DistanceFormula.minkowskiDistance.method,
   com_thealgorithms_maths_DudeneyNumber.isDudeney.method,
+  com_thealgorithms_maths_EulerMethod.eulerFull.method,
+  com_thealgorithms_maths_EulerMethod.eulerStep.method,
   com_thealgorithms_maths_EulerMethod.lambda_S_main_S_0.method,
   com_thealgorithms_maths_EulerMethod.lambda_S_main_S_2.method,
   com_thealgorithms_maths_EulersFunction.checkInput.method,
@@ -793,6 +893,8 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_FFT.reverseBits.method,
   com_thealgorithms_maths_Factorial.factorial.method,
   com_thealgorithms_maths_FastExponentiation.fastExponentiation.method,
+  com_thealgorithms_maths_FastInverseSqrt.inverseSqrt_D_Z.method,
+  com_thealgorithms_maths_FastInverseSqrt.inverseSqrt_F_Z.method,
   com_thealgorithms_maths_FibonacciJavaStreams.calculate.method,
   com_thealgorithms_maths_FibonacciJavaStreams.lambda_S_calculate_S_3.method,
   com_thealgorithms_maths_FibonacciLoop.compute.method,
@@ -810,6 +912,7 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_FindMin.findMin.method,
   com_thealgorithms_maths_FindMinRecursion.min_AI_I.method,
   com_thealgorithms_maths_FindMinRecursion.min_AIII_I.method,
+  com_thealgorithms_maths_Floor.floor.method,
   com_thealgorithms_maths_FriendlyNumber.areFriendly.method,
   com_thealgorithms_maths_FriendlyNumber.sumOfDivisors.method,
   com_thealgorithms_maths_GCD.gcd_II_I.method,
@@ -825,6 +928,9 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_HappyNumber.sumOfSquares.method,
   com_thealgorithms_maths_HarshadNumber.isHarshad_J_Z.method,
   com_thealgorithms_maths_HarshadNumber.isHarshad_Ljava_lang_String_Z.method,
+  com_thealgorithms_maths_HeronsFormula.areAllSidesPositive.method,
+  com_thealgorithms_maths_HeronsFormula.canFormTriangle.method,
+  com_thealgorithms_maths_HeronsFormula.herons.method,
   com_thealgorithms_maths_JacobsthalNumber.jacobsthal.method,
   com_thealgorithms_maths_JosephusProblem.findTheWinner.method,
   com_thealgorithms_maths_JosephusProblem.winner.method,
@@ -869,6 +975,10 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_PerfectNumber.isPerfectNumber.method,
   com_thealgorithms_maths_PerfectSquare.isPerfectSquare.method,
   com_thealgorithms_maths_PerfectSquare.isPerfectSquareUsingPow.method,
+  com_thealgorithms_maths_Perimeter.perimeterCircle.method,
+  com_thealgorithms_maths_Perimeter.perimeterIrregularPolygon.method,
+  com_thealgorithms_maths_Perimeter.perimeterRectangle.method,
+  com_thealgorithms_maths_Perimeter.perimeterRegularPolygon.method,
   com_thealgorithms_maths_PerrinNumber.perrin.method,
   com_thealgorithms_maths_PiNilakantha.calculatePi.method,
   com_thealgorithms_maths_PollardRho.g.method,
@@ -876,6 +986,7 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_Pow.pow.method,
   com_thealgorithms_maths_PowerOfFour.isPowerOfFour.method,
   com_thealgorithms_maths_PowerOfTwoOrNot.checkIfPowerOfTwoOrNot.method,
+  com_thealgorithms_maths_PowerUsingRecursion.power.method,
   com_thealgorithms_maths_Prime_LiouvilleLambdaFunction.liouvilleLambda.method,
   com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck.checkComposite.method,
   com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck.deterministicMillerRabin.method,
@@ -888,6 +999,7 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_Prime_PrimeCheck.modPow.method,
   com_thealgorithms_maths_Prime_SquareFreeInteger.isSquareFreeInteger.method,
   com_thealgorithms_maths_PronicNumber.isPronic.method,
+  com_thealgorithms_maths_PronicNumber.isPronicNumber.method,
   com_thealgorithms_maths_PythagoreanTriple.isPythagTriple.method,
   com_thealgorithms_maths_ReverseNumber.reverseNumber.method,
   com_thealgorithms_maths_SecondMinMax.checkInput.method,
@@ -899,11 +1011,17 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_SieveOfAtkin.eliminateMultiplesOfSquares.method,
   com_thealgorithms_maths_SieveOfAtkin.markQuadraticResidues.method,
   com_thealgorithms_maths_SieveOfEratosthenes.findPrimes.method,
+  com_thealgorithms_maths_SigmoidActivation.activate.method,
+  com_thealgorithms_maths_SigmoidActivation.grad.method,
   com_thealgorithms_maths_SmithNumber.isSmithNumber.method,
   com_thealgorithms_maths_SmithNumber.primeFactorDigitSum.method,
   com_thealgorithms_maths_SociableNumber.isSociable.method,
   com_thealgorithms_maths_SociableNumber.sumOfProperDivisors.method,
   com_thealgorithms_maths_SolovayStrassenPrimalityTest.calculateModularExponentiation.method,
+  com_thealgorithms_maths_SquareRootWithBabylonianMethod.squareRoot.method,
+  com_thealgorithms_maths_SquareRootWithNewtonRaphsonMethod.squareRoot.method,
+  com_thealgorithms_maths_StandardDeviation.stdDev.method,
+  com_thealgorithms_maths_StandardScore.zScore.method,
   com_thealgorithms_maths_SumOfArithmeticSeries.sumOfSeries.method,
   com_thealgorithms_maths_SumOfDigits.lambda_S_sumOfDigitsFast_S_0.method,
   com_thealgorithms_maths_SumOfDigits.sumOfDigits.method,
@@ -919,16 +1037,35 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_maths_UniformNumbers.uniformNumbers.method,
   com_thealgorithms_maths_VectorCrossProduct.main.method,
   com_thealgorithms_maths_VectorCrossProduct.test.method,
+  com_thealgorithms_maths_Volume.volumeCone.method,
+  com_thealgorithms_maths_Volume.volumeCube.method,
+  com_thealgorithms_maths_Volume.volumeCuboid.method,
+  com_thealgorithms_maths_Volume.volumeCylinder.method,
+  com_thealgorithms_maths_Volume.volumeEllipsoid.method,
+  com_thealgorithms_maths_Volume.volumeFrustumOfCone.method,
+  com_thealgorithms_maths_Volume.volumeFrustumOfPyramid.method,
+  com_thealgorithms_maths_Volume.volumeHemisphere.method,
+  com_thealgorithms_maths_Volume.volumePrism.method,
+  com_thealgorithms_maths_Volume.volumePyramid.method,
+  com_thealgorithms_maths_Volume.volumeSphere.method,
+  com_thealgorithms_maths_Volume.volumeTorus.method,
   com_thealgorithms_maths_ZellersCongruence.calculateDay.method,
   com_thealgorithms_maths_ZellersCongruence.parsePart.method,
   com_thealgorithms_maths_ZellersCongruence.validateSeparator.method,
+  com_thealgorithms_matrix_InverseOfMatrix.gaussian.method,
   com_thealgorithms_matrix_LUDecomposition.printMatrix.method,
   com_thealgorithms_matrix_MatrixMultiplication.multiply.method,
   com_thealgorithms_matrix_MatrixRank.findPivotRow.method,
+  com_thealgorithms_matrix_MatrixRank.isZero.method,
   com_thealgorithms_matrix_MatrixTranspose.transpose.method,
+  com_thealgorithms_matrix_QRDecomposition.dotProduct.method,
+  com_thealgorithms_matrix_QRDecomposition.getColumn.method,
   com_thealgorithms_matrix_QRDecomposition.hasValidRows.method,
   com_thealgorithms_matrix_QRDecomposition.isJaggedMatrix.method,
+  com_thealgorithms_matrix_QRDecomposition.norm.method,
+  com_thealgorithms_matrix_QRDecomposition.scalarMultiply.method,
   com_thealgorithms_matrix_QRDecomposition.setColumn.method,
+  com_thealgorithms_matrix_QRDecomposition.subtractVectors.method,
   com_thealgorithms_matrix_QRDecomposition.validateInputMatrix.method,
   com_thealgorithms_matrix_Rotate.rotate.method,
   com_thealgorithms_matrix_RotateMatrixBy90Degrees.printMatrix.method,
@@ -939,6 +1076,7 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_matrix_utils_MatrixUtil.hasValidRows.method,
   com_thealgorithms_matrix_utils_MatrixUtil.isJaggedMatrix.method,
   com_thealgorithms_matrix_utils_MatrixUtil.isValid.method,
+  com_thealgorithms_matrix_utils_MatrixUtil.reverseRow.method,
   com_thealgorithms_matrix_utils_MatrixUtil.validateInputMatrix.method,
   com_thealgorithms_misc_MoveZeroes.moveZeroes.method,
   com_thealgorithms_misc_RangeInSortedArray.alteredBinSearch.method,
@@ -974,6 +1112,8 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_others_Damm.toIntArray.method,
   com_thealgorithms_others_FirstFitCPU.findFirstFit.method,
   com_thealgorithms_others_GaussLegendre.main.method,
+  com_thealgorithms_others_GaussLegendre.pi.method,
+  com_thealgorithms_others_GaussLegendre.update.method,
   com_thealgorithms_others_Huffman.buildHuffmanTree.method,
   com_thealgorithms_others_Huffman.generateCodesHelper.method,
   com_thealgorithms_others_Huffman.printCode.method,
@@ -988,22 +1128,51 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_others_LineSweep.lambda_S_findMaximumEndPoint_S_0.method,
   com_thealgorithms_others_Luhn_S_CreditCard.lambda_S_toIntArray_S_0.method,
   com_thealgorithms_others_Luhn.luhnCheck.method,
+  com_thealgorithms_others_Mandelbrot.getDistance.method,
   com_thealgorithms_others_Mandelbrot.getImage.method,
   com_thealgorithms_others_MaximumSumOfDistinctSubarraysWithLengthK.maximumSubarraySum.method,
   com_thealgorithms_others_MosAlgorithm.solveRangeFrequencyQueries.method,
   com_thealgorithms_others_MosAlgorithm.solveRangeSumQueries.method,
   com_thealgorithms_others_PasswordGen.generatePassword.method,
   com_thealgorithms_others_PerlinNoise.generatePerlinNoise.method,
+  com_thealgorithms_others_PerlinNoise.interpolate.method,
   com_thealgorithms_others_TwoPointers.isPairedSum.method,
   com_thealgorithms_others_Verhoeff.checkInput.method,
   com_thealgorithms_others_Verhoeff.lambda_S_toIntArray_S_0.method,
   com_thealgorithms_others_Verhoeff.toIntArray.method,
   com_thealgorithms_others_Verhoeff.verhoeffCheck.method,
   com_thealgorithms_others_WorstFitCPU.findWorstFit.method,
+  com_thealgorithms_physics_CoulombsLaw.calculateCircularOrbitVelocity.method,
+  com_thealgorithms_physics_CoulombsLaw.calculateForceVector.method,
+  com_thealgorithms_physics_Gravitation.calculateCircularOrbitVelocity.method,
+  com_thealgorithms_physics_Gravitation.calculateGravitationalForce.method,
+  com_thealgorithms_physics_GroundToGroundProjectileMotion.degreesToRadians.method,
+  com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DD_D.method,
+  com_thealgorithms_physics_GroundToGroundProjectileMotion.maxHeight_DDD_D.method,
+  com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DD_D.method,
+  com_thealgorithms_physics_GroundToGroundProjectileMotion.timeOfFlight_DDD_D.method,
+  com_thealgorithms_physics_Kinematics.calculateDisplacement.method,
+  com_thealgorithms_physics_Kinematics.calculateDisplacementFromVelocities.method,
+  com_thealgorithms_physics_Kinematics.calculateFinalVelocity.method,
+  com_thealgorithms_physics_Kinematics.calculateFinalVelocitySquared.method,
+  com_thealgorithms_physics_ProjectileMotion.calculateTrajectory.method,
+  com_thealgorithms_physics_Relativity.gamma.method,
+  com_thealgorithms_physics_Relativity.lengthContraction.method,
+  com_thealgorithms_physics_Relativity.timeDilation.method,
+  com_thealgorithms_physics_Relativity.velocityAddition.method,
+  com_thealgorithms_physics_ThinLens.imageDistance.method,
+  com_thealgorithms_physics_ThinLens.isRealImage.method,
+  com_thealgorithms_physics_ThinLens.magnification.method,
   com_thealgorithms_prefixsum_RangeSumQuery.buildPrefixSum.method,
   com_thealgorithms_prefixsum_RangeSumQuery.sumRange.method,
   com_thealgorithms_prefixsum_SubarraySumEqualsK.countSubarrays.method,
   com_thealgorithms_puzzlesandgames_TowerOfHanoi.shift.method,
+  com_thealgorithms_randomized_MonteCarloIntegration.doApproximate.method,
+  com_thealgorithms_randomized_MonteCarloIntegration.validate.method,
+  com_thealgorithms_randomized_RandomizedClosestPair.bruteForce.method,
+  com_thealgorithms_randomized_RandomizedClosestPair.closestPair.method,
+  com_thealgorithms_randomized_RandomizedClosestPair.distance.method,
+  com_thealgorithms_randomized_RandomizedClosestPair.stripClosest.method,
   com_thealgorithms_randomized_RandomizedQuickSort.partition.method,
   com_thealgorithms_randomized_RandomizedQuickSort.randomizedQuickSort.method,
   com_thealgorithms_randomized_RandomizedQuickSort.swap.method,
@@ -1017,6 +1186,8 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_scheduling_HighestResponseRatioNextScheduling.calculateWaitingTime.method,
   com_thealgorithms_scheduling_HighestResponseRatioNextScheduling.findHighestResponseRatio.method,
   com_thealgorithms_scheduling_HighestResponseRatioNextScheduling.findNextProcess.method,
+  com_thealgorithms_scheduling_NonPreemptivePriorityScheduling.calculateAverageTurnaroundTime.method,
+  com_thealgorithms_scheduling_NonPreemptivePriorityScheduling.calculateAverageWaitingTime.method,
   com_thealgorithms_searches_BinarySearch2dArray.binarySearch.method,
   com_thealgorithms_searches_HowManyTimesRotated.rotated.method,
   com_thealgorithms_searches_OrderAgnosticBinarySearch.binSearchAlgo.method,
@@ -1114,21 +1285,42 @@ def progArr : Array JVM.Method := #[
   com_thealgorithms_stacks_StockSpanProblem.calculateSpan.method,
   com_thealgorithms_stacks_TrappingRainwater.trap.method,
   com_thealgorithms_stacks_ValidParentheses.isValid.method,
+  com_thealgorithms_streaming_ComplementaryFilter.requireFinite.method,
+  com_thealgorithms_streaming_ComplementaryFilter.requirePositive.method,
+  com_thealgorithms_streaming_CusumDetector.requireFinite.method,
+  com_thealgorithms_streaming_DynamicTimeWarping.distance_ADAD_D.method,
+  com_thealgorithms_streaming_DynamicTimeWarping.distance_ADADI_D.method,
   com_thealgorithms_streaming_DynamicTimeWarping.requireBand.method,
   com_thealgorithms_streaming_DynamicTimeWarping.requireSeries.method,
+  com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_predict_S_0.method,
   com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_predict_S_1.method,
+  com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_update_S_0.method,
   com_thealgorithms_streaming_ExtendedKalmanFilter.lambda_S_update_S_1.method,
+  com_thealgorithms_streaming_ExtendedKalmanFilter.multiply.method,
   com_thealgorithms_streaming_ExtendedKalmanFilter.requireFiniteMatrix.method,
   com_thealgorithms_streaming_ExtendedKalmanFilter.requireMatrix.method,
   com_thealgorithms_streaming_ExtendedKalmanFilter.requireVector.method,
+  com_thealgorithms_streaming_GeneralizedEsd.betaContinuedFraction.method,
+  com_thealgorithms_streaming_GeneralizedEsd.indexOfLargestDeviation.method,
+  com_thealgorithms_streaming_GeneralizedEsd.logGamma.method,
+  com_thealgorithms_streaming_GeneralizedEsd.mean.method,
+  com_thealgorithms_streaming_GeneralizedEsd.regularizedIncompleteBeta.method,
+  com_thealgorithms_streaming_GeneralizedEsd.standardDeviation.method,
+  com_thealgorithms_streaming_GeneralizedEsd.studentTCumulative.method,
+  com_thealgorithms_streaming_GeneralizedEsd.studentTQuantile.method,
   com_thealgorithms_streaming_KalmanFilter.fuse.method,
+  com_thealgorithms_streaming_KalmanFilter.requireFinite.method,
+  com_thealgorithms_streaming_KalmanFilter.requireNonNegativeVariance.method,
+  com_thealgorithms_streaming_KalmanFilter.requirePositiveVariance.method,
   com_thealgorithms_streaming_TDigest.insertionSort.method,
+  com_thealgorithms_streaming_TDigest.interpolate.method,
   com_thealgorithms_streaming_TDigest.partition.method,
   com_thealgorithms_streaming_TDigest.sortByMean.method,
   com_thealgorithms_streaming_TDigest.swap.method,
   com_thealgorithms_streaming_UnscentedKalmanFilter.requireFiniteMatrix.method,
   com_thealgorithms_streaming_UnscentedKalmanFilter.requireMatrix.method,
   com_thealgorithms_streaming_UnscentedKalmanFilter.requireVector.method,
+  com_thealgorithms_streaming_WelfordAlgorithm.requireFinite.method,
   com_thealgorithms_strings_Alphabetical.isAlphabetical.method,
   com_thealgorithms_strings_AlternativeStringArrange.arrange.method,
   com_thealgorithms_strings_BoothsAlgorithm.minimalRotationIndex.method,
@@ -1188,8 +1380,24 @@ def progArr : Array JVM.Method := #[
   java_lang_Character.toLowerCase_I_I.method,
   java_lang_Character.toUpperCase_C_C.method,
   java_lang_Character.toUpperCase_I_I.method,
+  java_lang_Double.compare.method,
+  java_lang_Double.doubleToLongBits.method,
+  java_lang_Double.doubleToRawLongBits.method,
+  java_lang_Double.isFinite.method,
+  java_lang_Double.isInfinite.method,
+  java_lang_Double.isNaN.method,
+  java_lang_Double.longBitsToDouble.method,
+  java_lang_FdLibm_S_Sqrt.compute.method,
+  java_lang_FdLibm.__HI.method,
+  java_lang_FdLibm.__HI_LO.method,
+  java_lang_FdLibm.__LO.method,
+  java_lang_Float.floatToIntBits.method,
+  java_lang_Float.floatToRawIntBits.method,
+  java_lang_Float.intBitsToFloat.method,
+  java_lang_Float.isNaN.method,
   java_lang_Integer.bitCount.method,
   java_lang_Integer.compare.method,
+  java_lang_Integer.compareUnsigned.method,
   java_lang_Integer.highestOneBit.method,
   java_lang_Integer.numberOfLeadingZeros.method,
   java_lang_Integer.numberOfTrailingZeros.method,
@@ -1202,18 +1410,32 @@ def progArr : Array JVM.Method := #[
   java_lang_Long.numberOfTrailingZeros.method,
   java_lang_Long.parseLong_Ljava_lang_String_J.method,
   java_lang_Long.parseLong_Ljava_lang_StringI_J.method,
+  java_lang_Math.abs_D_D.method,
   java_lang_Math.abs_I_I.method,
   java_lang_Math.abs_J_J.method,
   java_lang_Math.addExact.method,
+  java_lang_Math.floor.method,
+  java_lang_Math.getExponent.method,
+  java_lang_Math.max_DD_D.method,
   java_lang_Math.max_II_I.method,
   java_lang_Math.max_JJ_J.method,
+  java_lang_Math.min_DD_D.method,
   java_lang_Math.min_II_I.method,
   java_lang_Math.min_JJ_J.method,
   java_lang_Math.multiplyExact.method,
+  java_lang_Math.random.method,
+  java_lang_Math.round.method,
+  java_lang_Math.sqrt.method,
+  java_lang_Math.toDegrees.method,
+  java_lang_Math.toRadians.method,
+  java_lang_StrictMath.floor.method,
+  java_lang_StrictMath.floorOrCeil.method,
+  java_lang_StrictMath.sqrt.method,
   java_security_MessageDigest.isEqual.method,
   java_util_Arrays.copyOf.method,
   java_util_Arrays.copyOfRange_ABII_AB.method,
   java_util_Arrays.copyOfRange_AJII_AJ.method,
+  java_util_Arrays.fill_ADD_V.method,
   java_util_Arrays.fill_AII_V.method,
   java_util_Arrays.fill_AJJ_V.method,
   java_util_Arrays.fill_AZZ_V.method,

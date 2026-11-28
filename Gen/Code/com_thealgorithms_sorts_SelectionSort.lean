@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 2,
   .unsupported "aaload",
-  .invokestatic 673 2 .int,
+  .invokestatic 797 2 .int,
   .if_ .eq 20,
   .iload 3,
   .istore 2,
@@ -32,7 +32,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/SelectionSort.findIndexOfMin:([Ljava/lang/Comparable;I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 666
+abbrev id : Nat := 790
 end findIndexOfMin
 
 end Gen.com_thealgorithms_sorts_SelectionSort

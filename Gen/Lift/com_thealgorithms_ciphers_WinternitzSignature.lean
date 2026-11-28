@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x : Ref) (iterations : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref x), (Value.int iterations)] h o ↔ AReaches P step (St.b0 x iterations) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end chain
 
 namespace hash
@@ -92,7 +92,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data)] h o ↔ AReaches P step (St.b0 data) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end hash
 
 namespace messageDigits
@@ -134,7 +134,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (digest params : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref digest), (Value.ref params)] h o ↔ AReaches P step (St.b0 digest params) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end messageDigits
 
 namespace validateShape
@@ -317,7 +317,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (values : Ref) (expectedLength : I32) (name : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref values), (Value.int expectedLength), (Value.ref name)] h o ↔ AReaches P step (St.b0 values expectedLength name) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateShape
 
 namespace verify
@@ -359,7 +359,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (message signature publicKey : Ref) (w : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref message), (Value.ref signature), (Value.ref publicKey), (Value.int w)] h o ↔ AReaches P step (St.b0 message signature publicKey w) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end verify
 
 end Gen.com_thealgorithms_ciphers_WinternitzSignature

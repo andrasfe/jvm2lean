@@ -50,7 +50,7 @@ theorem code_34 : code[34]? = some (.iload 4) := rfl
 theorem code_35 : code[35]? = some (.isub) := rfl
 theorem code_36 : code[36]? = some (.iconst 1#32) := rfl
 theorem code_37 : code[37]? = some (.iadd) := rfl
-theorem code_38 : code[38]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_38 : code[38]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_39 : code[39]? = some (.istore 2) := rfl
 theorem code_40 : code[40]? = some (.iinc 5 1#32) := rfl
 theorem code_41 : code[41]? = some (.goto 8) := rfl
@@ -127,7 +127,7 @@ def step_b24 (arr : Ref) (k maxLength currentSum left right : I32) (h : Heap) : 
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b32 (arr : Ref) (k maxLength currentSum left right : I32) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int maxLength), (Value.int ((right - left) + 1#32))] h RetTy.int (fun r1' => (St.b39 arr k maxLength currentSum left right r1'))
+  AStep.call 949 [(Value.int maxLength), (Value.int ((right - left) + 1#32))] h RetTy.int (fun r1' => (St.b39 arr k maxLength currentSum left right r1'))
 
 def step_b39 (arr : Ref) (k maxLength currentSum left right s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b8 arr k s0 currentSum left (right + 1#32)) h
@@ -223,7 +223,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int k)] h o ↔ AReaches P step (St.b0 arr k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end longestSubarrayWithSumLEK
 
 end Gen.com_thealgorithms_slidingwindow_LongestSubarrayWithSumLessOrEqualToK

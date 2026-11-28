@@ -3,6 +3,20 @@ import JVM
 
 namespace Gen.java_lang_Math
 
+namespace abs_D_D
+/-- Bytecode of `java/lang/Math.abs:(D)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 914 1 .long,
+  .lconst 9223372036854775807#64,
+  .land,
+  .invokestatic 918 1 .double,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.abs:(D)D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 942
+end abs_D_D
+
 namespace abs_I_I
 /-- Bytecode of `java/lang/Math.abs:(I)I`. -/
 def code : Array JVM.Instr := #[
@@ -15,7 +29,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.abs:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 781
+abbrev id : Nat := 943
 end abs_I_I
 
 namespace abs_J_J
@@ -32,7 +46,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "java/lang/Math.abs:(J)J", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 782
+abbrev id : Nat := 944
 end abs_J_J
 
 namespace addExact
@@ -59,8 +73,74 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.addExact:(II)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 783
+abbrev id : Nat := 945
 end addExact
+
+namespace floor
+/-- Bytecode of `java/lang/Math.floor:(D)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 960 1 .double,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.floor:(D)D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 946
+end floor
+
+namespace getExponent
+/-- Bytecode of `java/lang/Math.getExponent:(D)I`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 914 1 .long,
+  .lconst 9218868437227405312#64,
+  .land,
+  .iconst 52#32,
+  .lshr,
+  .lconst 1023#64,
+  .lsub,
+  .l2i,
+  .ireturn .int]
+def method : JVM.Method := { name := "java/lang/Math.getExponent:(D)I", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 947
+end getExponent
+
+namespace max_DD_D
+/-- Bytecode of `java/lang/Math.max:(DD)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dload 0,
+  .dcmpl,
+  .if_ .eq 6,
+  .dload 0,
+  .dreturn,
+  .dload 0,
+  .dconst 0#64,
+  .dcmpl,
+  .if_ .ne 21,
+  .dload 2,
+  .dconst 0#64,
+  .dcmpl,
+  .if_ .ne 21,
+  .dload 0,
+  .invokestatic 914 1 .long,
+  .unsupported "getstatic java/lang/Math.negativeZeroDoubleBits",
+  .lcmp,
+  .if_ .ne 21,
+  .dload 2,
+  .dreturn,
+  .dload 0,
+  .dload 2,
+  .dcmpl,
+  .if_ .lt 27,
+  .dload 0,
+  .goto 28,
+  .dload 2,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.max:(DD)D", maxLocals := 4, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 948
+end max_DD_D
 
 namespace max_II_I
 /-- Bytecode of `java/lang/Math.max:(II)I`. -/
@@ -74,7 +154,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.max:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 784
+abbrev id : Nat := 949
 end max_II_I
 
 namespace max_JJ_J
@@ -90,8 +170,45 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "java/lang/Math.max:(JJ)J", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 785
+abbrev id : Nat := 950
 end max_JJ_J
+
+namespace min_DD_D
+/-- Bytecode of `java/lang/Math.min:(DD)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dload 0,
+  .dcmpl,
+  .if_ .eq 6,
+  .dload 0,
+  .dreturn,
+  .dload 0,
+  .dconst 0#64,
+  .dcmpl,
+  .if_ .ne 21,
+  .dload 2,
+  .dconst 0#64,
+  .dcmpl,
+  .if_ .ne 21,
+  .dload 2,
+  .invokestatic 914 1 .long,
+  .unsupported "getstatic java/lang/Math.negativeZeroDoubleBits",
+  .lcmp,
+  .if_ .ne 21,
+  .dload 2,
+  .dreturn,
+  .dload 0,
+  .dload 2,
+  .dcmpg,
+  .if_ .gt 27,
+  .dload 0,
+  .goto 28,
+  .dload 2,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.min:(DD)D", maxLocals := 4, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 951
+end min_DD_D
 
 namespace min_II_I
 /-- Bytecode of `java/lang/Math.min:(II)I`. -/
@@ -105,7 +222,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/lang/Math.min:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 786
+abbrev id : Nat := 952
 end min_II_I
 
 namespace min_JJ_J
@@ -121,7 +238,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "java/lang/Math.min:(JJ)J", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 787
+abbrev id : Nat := 953
 end min_JJ_J
 
 namespace multiplyExact
@@ -132,10 +249,10 @@ def code : Array JVM.Instr := #[
   .lmul,
   .lstore 4,
   .lload 0,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lstore 6,
   .lload 2,
-  .invokestatic 782 1 .long,
+  .invokestatic 944 1 .long,
   .lstore 8,
   .lload 6,
   .lload 8,
@@ -172,7 +289,105 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "java/lang/Math.multiplyExact:(JJ)J", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 788
+abbrev id : Nat := 954
 end multiplyExact
+
+namespace random
+/-- Bytecode of `java/lang/Math.random:()D`. -/
+def code : Array JVM.Instr := #[
+  .unsupported "getstatic java/lang/Math$RandomNumberGeneratorHolder.randomNumberGenerator",
+  .unsupported "invokevirtual java/util/Random.nextDouble:()D",
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.random:()D", maxLocals := 0, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 955
+end random
+
+namespace round
+/-- Bytecode of `java/lang/Math.round:(D)J`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 914 1 .long,
+  .lstore 2,
+  .lload 2,
+  .lconst 9218868437227405312#64,
+  .land,
+  .iconst 52#32,
+  .lshr,
+  .lstore 4,
+  .lconst 1074#64,
+  .lload 4,
+  .lsub,
+  .lstore 6,
+  .lload 6,
+  .lconst (-64#64),
+  .land,
+  .lconst 0#64,
+  .lcmp,
+  .if_ .ne 41,
+  .lload 2,
+  .lconst 4503599627370495#64,
+  .land,
+  .lconst 4503599627370496#64,
+  .lor,
+  .lstore 8,
+  .lload 2,
+  .lconst 0#64,
+  .lcmp,
+  .if_ .ge 32,
+  .lload 8,
+  .lneg,
+  .lstore 8,
+  .lload 8,
+  .lload 6,
+  .l2i,
+  .lshr,
+  .lconst 1#64,
+  .ladd,
+  .iconst 1#32,
+  .lshr,
+  .lreturn,
+  .dload 0,
+  .d2l,
+  .lreturn]
+def method : JVM.Method := { name := "java/lang/Math.round:(D)J", maxLocals := 10, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 956
+end round
+
+namespace sqrt
+/-- Bytecode of `java/lang/Math.sqrt:(D)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .invokestatic 962 1 .double,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.sqrt:(D)D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 957
+end sqrt
+
+namespace toDegrees
+/-- Bytecode of `java/lang/Math.toDegrees:(D)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dconst 4633260481411531256#64,
+  .dmul,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.toDegrees:(D)D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 958
+end toDegrees
+
+namespace toRadians
+/-- Bytecode of `java/lang/Math.toRadians:(D)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dconst 4580687790476533049#64,
+  .dmul,
+  .dreturn]
+def method : JVM.Method := { name := "java/lang/Math.toRadians:(D)D", maxLocals := 2, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 959
+end toRadians
 
 end Gen.java_lang_Math

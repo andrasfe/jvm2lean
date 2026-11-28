@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 1,
-  .invokestatic 205 2 .void,
+  .invokestatic 220 2 .void,
   .aload 1,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data",
@@ -22,11 +22,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .aload 1,
-  .invokestatic 205 2 .void,
+  .invokestatic 220 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/InorderTraversal.recursiveInorder:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Ljava/util/List;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 205
+abbrev id : Nat := 220
 end recursiveInorder
 
 end Gen.com_thealgorithms_datastructures_trees_InorderTraversal

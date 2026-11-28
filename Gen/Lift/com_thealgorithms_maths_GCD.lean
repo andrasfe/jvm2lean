@@ -27,7 +27,7 @@ theorem code_11 : code[11]? = some (.if_ .ne 17) := rfl
 theorem code_12 : code[12]? = some (.iload 0) := rfl
 theorem code_13 : code[13]? = some (.iload 1) := rfl
 theorem code_14 : code[14]? = some (.isub) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 781 1 .int) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 943 1 .int) := rfl
 theorem code_16 : code[16]? = some (.ireturn .int) := rfl
 theorem code_17 : code[17]? = some (.iload 0) := rfl
 theorem code_18 : code[18]? = some (.iload 1) := rfl
@@ -99,7 +99,7 @@ def step_b10 (num1 num2 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b12 num1 num2) h
 
 def step_b12 (num1 num2 : I32) (h : Heap) : AStep St :=
-  AStep.call 781 [(Value.int (num1 - num2))] h RetTy.int (fun r1' => (St.b16 num1 num2 r1'))
+  AStep.call 943 [(Value.int (num1 - num2))] h RetTy.int (fun r1' => (St.b16 num1 num2 r1'))
 
 def step_b16 (num1 num2 s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -218,7 +218,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num1 num2 : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num1), (Value.int num2)] h o ↔ AReaches P step (St.b0 num1 num2) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd_II_I
 
 namespace gcd_AI_I
@@ -240,7 +240,7 @@ theorem code_14 : code[14]? = some (.iaload) := rfl
 theorem code_15 : code[15]? = some (.istore 5) := rfl
 theorem code_16 : code[16]? = some (.iload 1) := rfl
 theorem code_17 : code[17]? = some (.iload 5) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 391 2 .int) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 447 2 .int) := rfl
 theorem code_19 : code[19]? = some (.istore 1) := rfl
 theorem code_20 : code[20]? = some (.iinc 4 1#32) := rfl
 theorem code_21 : code[21]? = some (.goto 9) := rfl
@@ -282,7 +282,7 @@ def step_b12 (numbers : Ref) (result : I32) (l2 : Ref) (l3 l4 : I32) (l5 : Value
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds l4 (Array.size d1') then
-        AStep.call 391 [(Value.int result), (Value.int (Array.getD d1' (BitVec.toNat l4) 0#32))] h RetTy.int (fun r2' => (St.b19 numbers result l2 l3 l4 (Array.getD d1' (BitVec.toNat l4) 0#32) r2'))
+        AStep.call 447 [(Value.int result), (Value.int (Array.getD d1' (BitVec.toNat l4) 0#32))] h RetTy.int (fun r2' => (St.b19 numbers result l2 l3 l4 (Array.getD d1' (BitVec.toNat l4) 0#32) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -348,7 +348,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (numbers : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref numbers)] h o ↔ AReaches P step (St.b0 numbers) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gcd_AI_I
 
 end Gen.com_thealgorithms_maths_GCD

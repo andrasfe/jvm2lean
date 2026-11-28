@@ -29,7 +29,7 @@ theorem code_13 : code[13]? = some (.iconst 1#32) := rfl
 theorem code_14 : code[14]? = some (.isub) := rfl
 theorem code_15 : code[15]? = some (.iconst 0#32) := rfl
 theorem code_16 : code[16]? = some (.iload 1) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 605 4 .ref) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 729 4 .ref) := rfl
 theorem code_18 : code[18]? = some (.areturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -72,7 +72,7 @@ def step_b10 (arr : Ref) (key : I32) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 605 [(Value.ref arr), (Value.int ((BitVec.ofNat 32 n1') - 1#32)), (Value.int 0#32), (Value.int key)] h RetTy.ref (fun r2' => (St.b18 arr key r2')))
+      AStep.call 729 [(Value.ref arr), (Value.int ((BitVec.ofNat 32 n1') - 1#32)), (Value.int 0#32), (Value.int key)] h RetTy.ref (fun r2' => (St.b18 arr key r2')))
 
 def step_b18 (arr : Ref) (key : I32) (s0 : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.ref s0)) h)
@@ -133,7 +133,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (key : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int key)] h o ↔ AReaches P step (St.b0 arr key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end find_AAII_AI
 
 namespace find_AAIIII_AI
@@ -320,7 +320,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (row col key : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int row), (Value.int col), (Value.int key)] h o ↔ AReaches P step (St.b0 arr row col key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end find_AAIIII_AI
 
 end Gen.com_thealgorithms_searches_SaddlebackSearch

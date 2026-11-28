@@ -26,7 +26,7 @@ theorem fn_b29_ok (P : Program) (hd : Deps P) (sortedNodes prefixSums : Ref) (l2
   exact .halt
 
 @[jvm_fn] def fn_b12 (sortedNodes prefixSums : Ref) (index : I32) (h : Heap) : Outcome :=
-  Heap.withLArr h prefixSums
+  Heap.withLArr h prefixSums false
     ((JExn.nullPointer.outcome h))
     (Outcome.stuck)
     (fun _ d1' =>
@@ -67,14 +67,14 @@ theorem fn_b8_ok (P : Program) (hd : Deps P) (sortedNodes prefixSums : Ref) (ind
       bif BitVec.slt ((BitVec.ofNat 32 n1') + 1#32) 0#32 then
         (JExn.negativeArraySize.outcome h)
       else
-        fn_b8 sortedNodes (Ref.addr (Array.size h)) 0#32 (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))
+        fn_b8 sortedNodes (Ref.addr (Array.size h)) 0#32 (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))
 
 theorem fn_b0_ok (P : Program) (hd : Deps P) (sortedNodes : Ref) (h : Heap) :
     AReaches P step (St.b0 sortedNodes) h (fn_b0 sortedNodes h) := by
   apply AReaches.of_step
   show AStep.Reaches P step (step_b0 sortedNodes h) (fn_b0 sortedNodes h)
   unfold step_b0 fn_b0
-  exact .withArrLen (.halt) (.halt) (fun n1' => .cond (.halt) (.jump (fn_b8_ok P hd sortedNodes (Ref.addr (Array.size h)) 0#32 (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))))
+  exact .withArrLen (.halt) (.halt) (fun n1' => .cond (.halt) (.jump (fn_b8_ok P hd sortedNodes (Ref.addr (Array.size h)) 0#32 (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))))
 
 /-- The method as a total function of its arguments and the heap. -/
 @[jvm_fn] def fn (sortedNodes : Ref) (h : Heap) : Outcome :=

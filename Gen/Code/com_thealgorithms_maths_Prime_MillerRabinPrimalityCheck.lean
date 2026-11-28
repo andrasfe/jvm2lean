@@ -9,7 +9,7 @@ def code : Array JVM.Instr := #[
   .lload 2,
   .lload 4,
   .lload 0,
-  .invokestatic 460 3 .long,
+  .invokestatic 524 3 .long,
   .lstore 7,
   .lload 7,
   .lconst 1#64,
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .lload 7,
   .lconst 2#64,
   .lload 0,
-  .invokestatic 460 3 .long,
+  .invokestatic 524 3 .long,
   .lstore 7,
   .lload 7,
   .lload 0,
@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.checkComposite:(JJJI)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 456
+abbrev id : Nat := 520
 end checkComposite
 
 namespace deterministicMillerRabin
@@ -152,7 +152,7 @@ def code : Array JVM.Instr := #[
   .i2l,
   .lload 3,
   .iload 2,
-  .invokestatic 456 4 .int,
+  .invokestatic 520 4 .int,
   .if_ .eq 103,
   .iconst 0#32,
   .ireturn .bool,
@@ -162,7 +162,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.deterministicMillerRabin:(J)Z", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 457
+abbrev id : Nat := 521
 end deterministicMillerRabin
 
 namespace millerRabin
@@ -225,7 +225,7 @@ def code : Array JVM.Instr := #[
   .lload 8,
   .lload 4,
   .iload 3,
-  .invokestatic 456 4 .int,
+  .invokestatic 520 4 .int,
   .if_ .eq 61,
   .iconst 0#32,
   .ireturn .bool,
@@ -235,7 +235,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.millerRabin:(JI)Z", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 458
+abbrev id : Nat := 522
 end millerRabin
 
 namespace multiplyModP
@@ -293,7 +293,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.multiplyModP:(JJJ)J", maxLocals := 16, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 459
+abbrev id : Nat := 523
 end multiplyModP
 
 namespace powerModP
@@ -324,7 +324,7 @@ def code : Array JVM.Instr := #[
   .lload 6,
   .lload 0,
   .lload 4,
-  .invokestatic 459 3 .long,
+  .invokestatic 523 3 .long,
   .lstore 6,
   .lload 2,
   .iconst 1#32,
@@ -333,14 +333,14 @@ def code : Array JVM.Instr := #[
   .lload 0,
   .lload 0,
   .lload 4,
-  .invokestatic 459 3 .long,
+  .invokestatic 523 3 .long,
   .lstore 0,
   .goto 12,
   .lload 6,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MillerRabinPrimalityCheck.powerModP:(JJJ)J", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 460
+abbrev id : Nat := 524
 end powerModP
 
 end Gen.com_thealgorithms_maths_Prime_MillerRabinPrimalityCheck

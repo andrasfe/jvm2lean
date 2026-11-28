@@ -8,7 +8,7 @@ namespace bfs
 def code : Array JVM.Instr := #[
   .aload 3,
   .iconst (-1#32),
-  .invokestatic 793 2 .void,
+  .invokestatic 968 2 .void,
   .aload 3,
   .iload 1,
   .iload 1,
@@ -68,7 +68,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/graph/EdmondsKarp.bfs:([[III[I)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 303
+abbrev id : Nat := 324
 end bfs
 
 namespace maxFlow
@@ -162,7 +162,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .unsupported "aaload",
   .iload 3,
-  .invokestatic 790 2 .ref,
+  .invokestatic 964 2 .ref,
   .unsupported "aastore",
   .iinc 5 1#32,
   .goto 79,
@@ -175,7 +175,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .aload 5,
-  .invokestatic 303 4 .int,
+  .invokestatic 324 4 .int,
   .if_ .eq 164,
   .iconst 2147483647#32,
   .istore 7,
@@ -194,7 +194,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 8,
   .iaload,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 7,
   .aload 5,
   .iload 8,
@@ -242,7 +242,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/EdmondsKarp.maxFlow:([[III)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 304
+abbrev id : Nat := 325
 end maxFlow
 
 end Gen.com_thealgorithms_graph_EdmondsKarp

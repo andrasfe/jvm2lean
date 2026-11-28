@@ -30,7 +30,7 @@ theorem code_31 : code[31]? = some (.aload 0) := rfl
 theorem code_32 : code[32]? = some (.iload 1) := rfl
 theorem code_33 : code[33]? = some (.iconst 1#32) := rfl
 theorem code_34 : code[34]? = some (.isub) := rfl
-theorem code_35 : code[35]? = some (.invokestatic 622 2 .void) := rfl
+theorem code_35 : code[35]? = some (.invokestatic 746 2 .void) := rfl
 theorem code_36 : code[36]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -70,7 +70,7 @@ def step_b29 (array : Ref) (len_ swapped l3 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b31 array len_ swapped l3) h
 
 def step_b31 (array : Ref) (len_ swapped l3 : I32) (h : Heap) : AStep St :=
-  AStep.call 622 [(Value.ref array), (Value.int (len_ - 1#32))] h RetTy.void (fun _ => (St.b36 array len_ swapped l3))
+  AStep.call 746 [(Value.ref array), (Value.int (len_ - 1#32))] h RetTy.void (fun _ => (St.b36 array len_ swapped l3))
 
 def step_b36 (array : Ref) (len_ swapped l3 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -139,7 +139,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (len_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int len_)] h o ↔ AReaches P step (St.b0 array len_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bubbleSort
 
 end Gen.com_thealgorithms_sorts_BubbleSortRecursive

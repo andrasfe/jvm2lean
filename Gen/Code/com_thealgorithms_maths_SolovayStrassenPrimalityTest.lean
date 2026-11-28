@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SolovayStrassenPrimalityTest.calculateModularExponentiation:(JJJ)J", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 482
+abbrev id : Nat := 549
 end calculateModularExponentiation
 
 end Gen.com_thealgorithms_maths_SolovayStrassenPrimalityTest

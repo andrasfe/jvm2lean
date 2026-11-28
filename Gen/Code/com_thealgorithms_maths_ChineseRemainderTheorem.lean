@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/ChineseRemainderTheorem.modInverse:(II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 350
+abbrev id : Nat := 395
 end modInverse
 
 end Gen.com_thealgorithms_maths_ChineseRemainderTheorem

@@ -43,7 +43,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PalindromeNumber.isPalindrome:(I)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 439
+abbrev id : Nat := 498
 end isPalindrome
 
 end Gen.com_thealgorithms_maths_PalindromeNumber

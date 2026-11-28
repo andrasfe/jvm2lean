@@ -8,13 +8,13 @@ namespace findTheWinner
 def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
-  .invokestatic 406 2 .int,
+  .invokestatic 465 2 .int,
   .iconst 1#32,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JosephusProblem.findTheWinner:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 405
+abbrev id : Nat := 464
 end findTheWinner
 
 namespace winner
@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .isub,
   .iload 1,
-  .invokestatic 406 2 .int,
+  .invokestatic 465 2 .int,
   .iload 1,
   .iadd,
   .iload 0,
@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JosephusProblem.winner:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 406
+abbrev id : Nat := 465
 end winner
 
 end Gen.com_thealgorithms_maths_JosephusProblem

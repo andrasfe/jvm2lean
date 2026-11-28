@@ -18,15 +18,15 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.left",
   .aload 1,
-  .invokestatic 212 2 .void,
+  .invokestatic 227 2 .void,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .aload 1,
-  .invokestatic 212 2 .void,
+  .invokestatic 227 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/PreOrderTraversal.recursivePreOrder:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;Ljava/util/List;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 212
+abbrev id : Nat := 227
 end recursivePreOrder
 
 end Gen.com_thealgorithms_datastructures_trees_PreOrderTraversal

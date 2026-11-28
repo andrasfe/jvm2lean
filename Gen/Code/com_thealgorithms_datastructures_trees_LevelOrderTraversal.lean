@@ -29,17 +29,17 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 209 2 .void,
+  .invokestatic 224 2 .void,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 209 2 .void,
+  .invokestatic 224 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/LevelOrderTraversal.printGivenLevel:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;I)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 209
+abbrev id : Nat := 224
 end printGivenLevel
 
 end Gen.com_thealgorithms_datastructures_trees_LevelOrderTraversal

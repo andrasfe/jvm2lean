@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.toCharArray:()[C",
   .astore 4,
   .aload 4,
-  .invokestatic 800 1 .void,
+  .invokestatic 975 1 .void,
   .iload 2,
   .newarray .int,
   .astore 5,

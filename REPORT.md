@@ -9,16 +9,16 @@ The subject has **4884 methods**. 3327 are not candidates at all (constructors, 
 
 | status | methods | meaning |
 |---|---:|---|
-| MODELED | 271 | every reachable instruction, in the method and in everything it calls, is in the model |
-| PARTIAL | 391 | some paths are in the model; the others end in `Outcome.unsupported` and are **unverified** |
-| UNSUPPORTED | 895 | every path reaches an unsupported instruction: **unverified** |
+| MODELED | 393 | every reachable instruction, in the method and in everything it calls, is in the model |
+| PARTIAL | 412 | some paths are in the model; the others end in `Outcome.unsupported` and are **unverified** |
+| UNSUPPORTED | 752 | every path reaches an unsupported instruction: **unverified** |
 
-155 JDK methods called by the subject were transcribed from the JDK's own bytecode (`java.base`), not hand-modelled. The Lean program contains 835 methods in total.
+200 JDK methods called by the subject were transcribed from the JDK's own bytecode (`java.base`), not hand-modelled. The Lean program contains 1010 methods in total.
 
-- **830 methods lifted**, each with a kernel-checked theorem `correct` stating that calling the bytecode terminates with outcome `o` iff the lifted transition system does.
-- 5 not lifted (not lifted: floating-point parameter): **unverified**.
-- **542 of them are loop-free** and also get a closed form `fn` (a total Lean function) with the theorem `calls : Calls Prog id args h (fn args h)`.
-- No closed form: 202 × has a loop, 48 × calls a method without a closed form, 36 × is recursive, 2 × passes a string or untyped value to a call.
+- **1006 methods lifted**, each with a kernel-checked theorem `correct` stating that calling the bytecode terminates with outcome `o` iff the lifted transition system does.
+- 4 are native methods: they have no bytecode to lift; the model implements them directly (`JVM/Native.lean`).
+- **635 of them are loop-free** and also get a closed form `fn` (a total Lean function) with the theorem `calls : Calls Prog id args h (fn args h)`.
+- No closed form: 252 × has a loop, 85 × calls a method without a closed form, 36 × is recursive, 2 × passes a string or untyped value to a call.
 
 ### Unsupported Java/JDK features (reachable instructions in subject methods)
 
@@ -26,51 +26,36 @@ These are reported, never approximated: reaching one yields `Outcome.unsupported
 
 | feature | instructions | methods |
 |---|---:|---:|
-| instance fields (getfield/putfield) | 1320 | 1299 |
-| constructor calls | 1140 | 1140 |
-| virtual calls | 532 | 524 |
-| object creation | 457 | 448 |
-| arrays of references | 318 | 303 |
-| floating point | 297 | 292 |
-| static fields | 161 | 150 |
-| static calls returning objects | 160 | 154 |
-| interface calls | 79 | 78 |
+| instance fields (getfield/putfield) | 1359 | 1338 |
+| constructor calls | 1149 | 1149 |
+| virtual calls | 556 | 546 |
+| object creation | 477 | 461 |
+| arrays of references | 340 | 317 |
+| static fields | 167 | 156 |
+| static calls returning objects | 163 | 157 |
+| string concatenation | 84 | 73 |
+| interface calls | 81 | 80 |
 | lambdas / method references | 65 | 65 |
-| string concatenation | 62 | 56 |
+| `Math` functions specified only to within 1-2 ulp | 36 | 34 |
 | checkcast / instanceof | 32 | 32 |
 | class / method-handle constants | 26 | 26 |
-| native methods | 16 | 15 |
+| native methods | 17 | 16 |
 | throwing inside try blocks | 1 | 1 |
 
 Not candidates: 2046 × instance method (objects are not modelled); 1163 × constructor (objects are not modelled); 82 × static initialiser (static state is not modelled); 30 × abstract method; 6 × synchronized method (threads are not modelled).
 
-77 converted methods live in (or call into) classes with a static initialiser. Theorems about them assume that initialiser completed normally; the differential tester does not run them.
+93 converted methods live in (or call into) classes with a static initialiser. Theorems about them assume that initialiser completed normally; the differential tester does not run them.
 
 ## 2. Is the Lean model of the JVM right?
 
-**Random bytecode (conformance).** Seed 7: 600 generated classes, 10758 runs on HotSpot vs. the Lean model: **10758 agree, 0 disagree**, 0 inconclusive.
-All 80 modelled instruction kinds occur (least frequent: `land` 85×, `lcmp` 93×, `lsub` 95×).
+**Random bytecode (conformance).** Seed 7: 600 generated classes, 3642 runs on HotSpot vs. the Lean model: **3642 agree, 0 disagree**, 0 inconclusive.
+All 119 modelled instruction kinds occur (least frequent: `ldiv` 5×, `frem` 10×, `lcmp` 10×).
 
-**Subject methods.** Seed 20261126: 270 fully modelled methods, 31005 runs: **31005 agree, 0 disagree**. 1395 further runs were inconclusive on the JVM side (budget exceeded, stack overflow, huge allocation) and are not counted.
+**Subject methods.** Seed 20261126: 398 fully modelled methods, 46220 runs: **46136 agree, 0 disagree**. 1540 further runs were inconclusive on the JVM side (budget exceeded, stack overflow, huge allocation) and are not counted.
 
-Methods not differentially tested: 419 × not fully modelled (PARTIAL); 115 × not fully modelled (UNSUPPORTED); 14 × class has a static initialiser, which the harness does not run; 12 × JDK method with loops (cannot be instrumented with a budget); 5 × signature outside the harness's input generators.
+Methods not differentially tested: 445 × not fully modelled (PARTIAL); 118 × not fully modelled (UNSUPPORTED); 24 × class has a static initialiser, which the harness does not run; 16 × JDK method with loops (cannot be instrumented with a budget); 6 × signature outside the harness's input generators; 3 × non-public JDK method.
 
-**Mutation testing of the model.** 246 single-change mutants of `JVM/Basic.lean` and `JVM/Semantics.lean` (1 do not compile). Of the 245 valid ones the differential suite **kills 235**; 10 survive and are documented as equivalent on bytecode the JVM accepts (`scripts/mutation_equivalent.json`); **0 undocumented survivors**.
-
-| equivalent mutant | why no test can kill it |
-|---|---|
-| `inBounds`: `.slt` → `.ult` | `!i.ult 0` is always true, which leaves `i.toNat < n`. A negative index has toNat >= 2^31 and no JVM array is that long (array lengths are non-negative ints), so the sign test is redundant on every heap a JVM can produce. |
-| `arrLoad`: `0#32` → `1#32` | The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds. |
-| `stepInstr`: `0#64` → `1#64` | Same as above for `laload`: the default of `getD` is unreachable after the bounds check. |
-| `stepInstr`: `setWidth 32` → `signExtend 32` | Narrowing a 64-bit value to 32 bits: `setWidth 32` and `signExtend 32` both truncate; they differ only when widening. |
-| `isIntKind`: `=> false` → `=> true` | The predicate rejects `iaload`/`iastore` on a non-int array. Bytecode accepted by the JVM verifier never does that (JVMS 4.10.1.9), so the mutant differs only on programs the JVM refuses to load. |
-| `isByteKind`: `=> false` → `=> true` | As above for `baload`/`bastore`: the verifier guarantees a byte[] or boolean[]. |
-| `isCharKind`: `=> false` → `=> true` | As above for `caload`/`castore`: the verifier guarantees a char[]. |
-| `isShortKind`: `=> false` → `=> true` | As above for `saload`/`sastore`: the verifier guarantees a short[]. |
-| `stepInstr`: `||` → `&&` | dup_x1: the mutant differs only when exactly one of the two top values is a long, which the verifier rejects (both must be category 1). |
-| `stepInstr`: `||` → `&&` | swap: as for dup_x1, the two forms differ only on operand stacks the verifier rejects. |
-
-**Axiom audit.** `101167 constants in project modules, 43938 theorems / axioms reachable: #[Classical.choice, Quot.sound, propext] / OK — only propext / Quot.sound / Classical.choice are used`
+**Axiom audit.** `124156 constants in project modules, 54694 theorems / axioms reachable: #[Classical.choice, Quot.sound, propext] / OK — only propext / Quot.sound / Classical.choice are used`
 
 ## 3. Does the code do what its documentation and tests say?
 
@@ -92,7 +77,7 @@ Methods not differentially tested: 419 × not fully modelled (PARTIAL); 115 × n
 | `GCD.gcd` | `GCD.java:6` “The Greatest Common Divisor (GCD) of two or more integers is the largest positive integer that divides each of the integers without leaving a remainder.” | **verified** | For non-negative arguments the method returns their greatest common divisor. | `GCD.gcd_correct` |
 | `GCD.gcd` | `GCDTest.java:20` “Assertions.assertThrows(ArithmeticException.class, () -> GCD.gcd(-5, -3));” | **verified** | If an argument is negative the method throws ArithmeticException. | `GCD.gcd_negative_throws` |
 
-**The subject's own unit tests as theorems.** 744 assertions of a simple literal form on converted methods were found: **464 are proved** for the Lean model by kernel evaluation (`Specs/TheAlgorithms/Tests.lean`); 19 hold in the compiled interpreter but are too long to replay in the kernel; 261 reach an unsupported feature and are **unverified**; **0 contradict the model**.
+**The subject's own unit tests as theorems.** 744 assertions of a simple literal form on converted methods were found: **465 are proved** for the Lean model by kernel evaluation (`Specs/TheAlgorithms/Tests.lean`); 73 hold in the compiled interpreter but are too long to replay in the kernel; 206 reach an unsupported feature and are **unverified**; **0 contradict the model**.
 
 ## 4. What these results do and do not mean
 

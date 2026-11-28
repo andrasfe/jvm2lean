@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/JacobsthalNumber.jacobsthal:(I)J", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 404
+abbrev id : Nat := 463
 end jacobsthal
 
 end Gen.com_thealgorithms_maths_JacobsthalNumber

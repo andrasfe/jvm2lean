@@ -59,7 +59,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/MobiusFunction.mobius:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 461
+abbrev id : Nat := 525
 end mobius
 
 end Gen.com_thealgorithms_maths_Prime_MobiusFunction

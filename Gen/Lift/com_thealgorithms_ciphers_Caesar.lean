@@ -116,7 +116,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (c : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int c)] h o ↔ AReaches P step (St.b0 c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isCapitalLatinLetter
 
 namespace isSmallLatinLetter
@@ -224,7 +224,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (c : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int c)] h o ↔ AReaches P step (St.b0 c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isSmallLatinLetter
 
 namespace normalizeShift
@@ -278,7 +278,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (shift : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int shift)] h o ↔ AReaches P step (St.b0 shift) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end normalizeShift
 
 end Gen.com_thealgorithms_ciphers_Caesar

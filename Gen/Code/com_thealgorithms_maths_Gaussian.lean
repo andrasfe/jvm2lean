@@ -28,14 +28,14 @@ def code : Array JVM.Instr := #[
   .iadd,
   .unsupported "aaload",
   .iload 3,
-  .unsupported "daload (floating point)",
+  .daload,
   .aload 2,
   .iload 3,
   .unsupported "aaload",
   .iload 3,
-  .unsupported "daload (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dstore (floating point)",
+  .daload,
+  .ddiv,
+  .dstore 4,
   .iload 3,
   .istore 6,
   .iload 6,
@@ -53,16 +53,16 @@ def code : Array JVM.Instr := #[
   .iadd,
   .unsupported "aaload",
   .iload 6,
-  .unsupported "daload (floating point)",
-  .unsupported "dload (floating point)",
+  .daload,
+  .dload 4,
   .aload 2,
   .iload 3,
   .unsupported "aaload",
   .iload 6,
-  .unsupported "daload (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dastore (floating point)",
+  .daload,
+  .dmul,
+  .dsub,
+  .dastore,
   .iinc 6 1#32,
   .goto 32,
   .iinc 1 1#32,
@@ -73,7 +73,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Gaussian.gaussianElimination:(II[[D)[[D", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 394
+abbrev id : Nat := 450
 end gaussianElimination
 
 end Gen.com_thealgorithms_maths_Gaussian

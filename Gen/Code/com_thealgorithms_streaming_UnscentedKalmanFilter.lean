@@ -32,10 +32,10 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 38,
   .aload 6,
   .iload 8,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 9,
+  .dload 9,
+  .invokestatic 915 1 .int,
   .if_ .ne 36,
   .new_exn "java/lang/ArithmeticException",
   .dup,
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/UnscentedKalmanFilter.requireFiniteMatrix:([[DLjava/lang/String;)V", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 705
+abbrev id : Nat := 849
 end requireFiniteMatrix
 
 namespace requireMatrix
@@ -107,15 +107,15 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 66,
   .aload 8,
   .iload 10,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 11,
+  .dload 11,
+  .invokestatic 915 1 .int,
   .if_ .ne 64,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
   .aload 3,
-  .unsupported "dload (floating point)",
+  .dload 11,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .init_exn true,
   .athrow,
@@ -126,7 +126,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/UnscentedKalmanFilter.requireMatrix:([[DIILjava/lang/String;)V", maxLocals := 13, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 706
+abbrev id : Nat := 850
 end requireMatrix
 
 namespace requireVector
@@ -157,15 +157,15 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 39,
   .aload 3,
   .iload 5,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "invokestatic java/lang/Double.isFinite:(D)Z (floating point)",
+  .daload,
+  .dstore 6,
+  .dload 6,
+  .invokestatic 915 1 .int,
   .if_ .ne 37,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
   .aload 2,
-  .unsupported "dload (floating point)",
+  .dload 6,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .init_exn true,
   .athrow,
@@ -174,7 +174,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/streaming/UnscentedKalmanFilter.requireVector:([DILjava/lang/String;)V", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 707
+abbrev id : Nat := 851
 end requireVector
 
 end Gen.com_thealgorithms_streaming_UnscentedKalmanFilter

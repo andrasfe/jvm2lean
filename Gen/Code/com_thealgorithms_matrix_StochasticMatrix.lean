@@ -7,7 +7,7 @@ namespace isRowStochastic
 /-- Bytecode of `com/thealgorithms/matrix/StochasticMatrix.isRowStochastic:([[D)Z`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 512 1 .void,
+  .invokestatic 602 1 .void,
   .aload 0,
   .astore 1,
   .aload 1,
@@ -22,8 +22,8 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .unsupported "aaload",
   .astore 4,
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dstore (floating point)",
+  .dconst 0#64,
+  .dstore 5,
   .aload 4,
   .astore 7,
   .aload 7,
@@ -36,26 +36,26 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 44,
   .aload 7,
   .iload 9,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .daload,
+  .dstore 10,
+  .dload 10,
+  .dconst 0#64,
+  .dcmpg,
   .if_ .ge 38,
   .iconst 0#32,
   .ireturn .bool,
-  .unsupported "dload (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dstore (floating point)",
+  .dload 5,
+  .dload 10,
+  .dadd,
+  .dstore 5,
   .iinc 9 1#32,
   .goto 25,
-  .unsupported "dload (floating point)",
-  .unsupported "dconst_1 (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "invokestatic java/lang/Math.abs:(D)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .dload 5,
+  .dconst 4607182418800017408#64,
+  .dsub,
+  .invokestatic 942 1 .double,
+  .dconst 4472406533629990549#64,
+  .dcmpl,
   .if_ .le 53,
   .iconst 0#32,
   .ireturn .bool,
@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/StochasticMatrix.isRowStochastic:([[D)Z", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 511
+abbrev id : Nat := 601
 end isRowStochastic
 
 namespace validateMatrix
@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/StochasticMatrix.validateMatrix:([[D)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 512
+abbrev id : Nat := 602
 end validateMatrix
 
 end Gen.com_thealgorithms_matrix_StochasticMatrix

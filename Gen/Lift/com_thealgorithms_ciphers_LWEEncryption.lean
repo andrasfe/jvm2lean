@@ -93,7 +93,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (samples errorBound modulus : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int samples), (Value.int errorBound), (Value.int modulus)] h o ↔ AReaches P step (St.b0 samples errorBound modulus) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end checkDecryptionBound
 
 end Gen.com_thealgorithms_ciphers_LWEEncryption

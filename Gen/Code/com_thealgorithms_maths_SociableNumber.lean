@@ -21,7 +21,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .if_icmp .ge 31,
   .iload 2,
-  .invokestatic 481 1 .int,
+  .invokestatic 548 1 .int,
   .istore 2,
   .iload 2,
   .iload 0,
@@ -41,7 +41,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SociableNumber.isSociable:(II)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 480
+abbrev id : Nat := 547
 end isSociable
 
 namespace sumOfProperDivisors
@@ -55,9 +55,9 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .istore 1,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 2,
   .iconst 2#32,
   .istore 3,
@@ -89,7 +89,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SociableNumber.sumOfProperDivisors:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 481
+abbrev id : Nat := 548
 end sumOfProperDivisors
 
 end Gen.com_thealgorithms_maths_SociableNumber

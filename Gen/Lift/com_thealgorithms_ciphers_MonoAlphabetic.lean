@@ -52,7 +52,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (c : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int c)] h o ↔ AReaches P step (St.b0 c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end charToPos
 
 namespace posToChar
@@ -97,7 +97,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (pos : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int pos)] h o ↔ AReaches P step (St.b0 pos) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end posToChar
 
 end Gen.com_thealgorithms_ciphers_MonoAlphabetic

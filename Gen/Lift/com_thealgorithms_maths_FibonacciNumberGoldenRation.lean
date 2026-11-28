@@ -33,7 +33,25 @@ theorem code_17 : code[17]? = some (.if_icmp .gt 21) := rfl
 theorem code_18 : code[18]? = some (.iload 0) := rfl
 theorem code_19 : code[19]? = some (.i2l) := rfl
 theorem code_20 : code[20]? = some (.lreturn) := rfl
-theorem code_21 : code[21]? = some (.unsupported "ldc2_w (floating point)") := rfl
+theorem code_21 : code[21]? = some (.dconst 4617315517961601024#64) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_23 : code[23]? = some (.dstore 1) := rfl
+theorem code_24 : code[24]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_25 : code[25]? = some (.dload 1) := rfl
+theorem code_26 : code[26]? = some (.dadd) := rfl
+theorem code_27 : code[27]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_28 : code[28]? = some (.ddiv) := rfl
+theorem code_29 : code[29]? = some (.dstore 3) := rfl
+theorem code_30 : code[30]? = some (.dconst 4607182418800017408#64) := rfl
+theorem code_31 : code[31]? = some (.dload 1) := rfl
+theorem code_32 : code[32]? = some (.dsub) := rfl
+theorem code_33 : code[33]? = some (.dconst 4611686018427387904#64) := rfl
+theorem code_34 : code[34]? = some (.ddiv) := rfl
+theorem code_35 : code[35]? = some (.dstore 5) := rfl
+theorem code_36 : code[36]? = some (.dload 3) := rfl
+theorem code_37 : code[37]? = some (.iload 0) := rfl
+theorem code_38 : code[38]? = some (.i2d) := rfl
+theorem code_39 : code[39]? = some (.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -44,6 +62,7 @@ inductive St where
   | b15 (n_ : I32)
   | b18 (n_ : I32)
   | b21 (n_ : I32)
+  | b23 (n_ : I32) (s0 : F64)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
@@ -54,6 +73,7 @@ def conc : St → Frame
   | .b15 n_ => { pc := 15, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b18 n_ => { pc := 18, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
   | .b21 n_ => { pc := 21, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b23 n_ s0 => { pc := 23, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] }
 
 def step_b0 (n_ : I32) (h : Heap) : AStep St :=
   bif BitVec.sle 0#32 n_ then
@@ -83,7 +103,10 @@ def step_b18 (n_ : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long (BitVec.signExtend 64 n_))) h)
 
 def step_b21 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "ldc2_w (floating point)")
+  AStep.call 957 [(Value.double 4617315517961601024#64)] h RetTy.double (fun r1' => (St.b23 n_ r1'))
+
+def step_b23 (n_ : I32) (s0 : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -94,6 +117,7 @@ def step : St → Heap → AStep St
   | .b15 n_, h => step_b15 n_ h
   | .b18 n_, h => step_b18 n_ h
   | .b21 n_, h => step_b21 n_ h
+  | .b23 n_ s0, h => step_b23 n_ s0 h
 
 def len : St → Nat
   | .b0 _ => 2
@@ -102,7 +126,8 @@ def len : St → Nat
   | .b10 _ => 5
   | .b15 _ => 3
   | .b18 _ => 3
-  | .b21 _ => 1
+  | .b21 _ => 2
+  | .b23 _ _ => 17
 
 theorem sim_b0 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -135,9 +160,14 @@ theorem sim_b18 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b18, code_18, code_19, code_20]
 
 theorem sim_b21 (P : Program) (n_ : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 21, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 2) code { pc := 21, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b21 n_ h).run P n code conc := by
-  jvm_sim [conc, step_b21, code_21]
+  jvm_sim [conc, step_b21, code_21, code_22]
+
+theorem sim_b23 (P : Program) (n_ : I32) (s0 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 17) code { pc := 23, locals := [(Value.int n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s0)] } h =
+      (step_b23 n_ s0 h).run P n code conc := by
+  jvm_sim [conc, step_b23, code_23, code_24, code_25, code_26, code_27, code_28, code_29, code_30, code_31, code_32, code_33, code_34, code_35, code_36, code_37, code_38, code_39]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -149,6 +179,7 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b15 n_ => exact sim_b15 P n_ h n
   | b18 n_ => exact sim_b18 P n_ h n
   | b21 n_ => exact sim_b21 P n_ h n
+  | b23 n_ s0 => exact sim_b23 P n_ s0 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -157,7 +188,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end compute
 
 end Gen.com_thealgorithms_maths_FibonacciNumberGoldenRation

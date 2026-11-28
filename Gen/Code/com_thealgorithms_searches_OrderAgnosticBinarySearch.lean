@@ -71,7 +71,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/OrderAgnosticBinarySearch.binSearchAlgo:([IIII)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 598
+abbrev id : Nat := 722
 end binSearchAlgo
 
 end Gen.com_thealgorithms_searches_OrderAgnosticBinarySearch

@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SubsetSumSpaceOptimized.isSubsetSum:([II)Z", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 276
+abbrev id : Nat := 291
 end isSubsetSum
 
 end Gen.com_thealgorithms_dynamicprogramming_SubsetSumSpaceOptimized

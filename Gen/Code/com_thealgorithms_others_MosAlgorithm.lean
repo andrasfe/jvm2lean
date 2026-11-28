@@ -20,16 +20,16 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .istore 3,
   .iload 3,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 4,
   .aload 1,
   .unsupported "new com/thealgorithms/others/MosAlgorithm$MoComparator",
   .dup,
   .iload 4,
   .unsupported "invokespecial com/thealgorithms/others/MosAlgorithm$MoComparator.<init>:(I)V",
-  .invokestatic 803 2 .void,
+  .invokestatic 978 2 .void,
   .iconst 0#32,
   .istore 5,
   .iconst (-1#32),
@@ -133,7 +133,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/MosAlgorithm.solveRangeFrequencyQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;I)[I", maxLocals := 13, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 569
+abbrev id : Nat := 663
 end solveRangeFrequencyQueries
 
 namespace solveRangeSumQueries
@@ -153,16 +153,16 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .istore 2,
   .iload 2,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 3,
   .aload 1,
   .unsupported "new com/thealgorithms/others/MosAlgorithm$MoComparator",
   .dup,
   .iload 3,
   .unsupported "invokespecial com/thealgorithms/others/MosAlgorithm$MoComparator.<init>:(I)V",
-  .invokestatic 803 2 .void,
+  .invokestatic 978 2 .void,
   .iconst 0#32,
   .istore 4,
   .iconst (-1#32),
@@ -266,7 +266,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/MosAlgorithm.solveRangeSumQueries:([I[Lcom/thealgorithms/others/MosAlgorithm$Query;)[I", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 570
+abbrev id : Nat := 664
 end solveRangeSumQueries
 
 end Gen.com_thealgorithms_others_MosAlgorithm

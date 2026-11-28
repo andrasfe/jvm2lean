@@ -7,7 +7,7 @@ namespace genericRoot
 /-- Bytecode of `com/thealgorithms/maths/GenericRoot.genericRoot:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .istore 1,
   .iload 1,
   .iconst 10#32,
@@ -15,12 +15,12 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .ireturn .int,
   .iload 1,
-  .invokestatic 396 1 .int,
-  .invokestatic 395 1 .int,
+  .invokestatic 452 1 .int,
+  .invokestatic 451 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GenericRoot.genericRoot:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 395
+abbrev id : Nat := 451
 end genericRoot
 
 namespace sumOfDigits
@@ -45,12 +45,12 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 10#32,
   .idiv,
-  .invokestatic 396 1 .int,
+  .invokestatic 452 1 .int,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/GenericRoot.sumOfDigits:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 396
+abbrev id : Nat := 452
 end sumOfDigits
 
 end Gen.com_thealgorithms_maths_GenericRoot

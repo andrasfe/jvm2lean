@@ -35,11 +35,11 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .istore 3,
   .iload 3,
-  .invokestatic 757 1 .int,
+  .invokestatic 902 1 .int,
   .if_ .eq 37,
   .aload 1,
   .iload 3,
-  .invokestatic 765 1 .int,
+  .invokestatic 910 1 .int,
   .unsupported "invokevirtual java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;",
   .pop,
   .goto 41,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Upper.toUpperCase:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 744
+abbrev id : Nat := 889
 end toUpperCase
 
 end Gen.com_thealgorithms_strings_Upper

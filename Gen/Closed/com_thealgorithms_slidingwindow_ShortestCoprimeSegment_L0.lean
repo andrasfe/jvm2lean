@@ -69,7 +69,7 @@ def Deps (P : Program) : Prop :=
   bif BitVec.slt 0#32 0#32 then
     (JExn.negativeArraySize.outcome h)
   else
-    (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 0#32) 0#64))))
+    (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 0#32) 0#64))))
 
 theorem fn_b5_ok (P : Program) (hd : Deps P) (arr : Ref) (h : Heap) :
     AReaches P step (St.b5 arr) h (fn_b5 arr h) := by

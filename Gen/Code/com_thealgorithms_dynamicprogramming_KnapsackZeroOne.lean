@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iconst 1#32,
   .isub,
-  .invokestatic 247 4 .int,
+  .invokestatic 262 4 .int,
   .iadd,
   .istore 4,
   .aload 0,
@@ -76,11 +76,11 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iconst 1#32,
   .isub,
-  .invokestatic 247 4 .int,
+  .invokestatic 262 4 .int,
   .istore 5,
   .iload 4,
   .iload 5,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .ireturn .int,
   .aload 0,
   .aload 1,
@@ -88,11 +88,11 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iconst 1#32,
   .isub,
-  .invokestatic 247 4 .int,
+  .invokestatic 262 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/KnapsackZeroOne.compute:([I[III)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 247
+abbrev id : Nat := 262
 end compute
 
 end Gen.com_thealgorithms_dynamicprogramming_KnapsackZeroOne

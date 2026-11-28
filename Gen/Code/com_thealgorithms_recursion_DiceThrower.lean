@@ -19,7 +19,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/DiceThrower.getDiceCombinations:(I)Ljava/util/List;", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 587
+abbrev id : Nat := 709
 end getDiceCombinations
 
 namespace printCombinations
@@ -45,13 +45,13 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .isub,
-  .invokestatic 588 2 .void,
+  .invokestatic 710 2 .void,
   .iinc 2 1#32,
   .goto 8,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/DiceThrower.printCombinations:(Ljava/lang/String;I)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 588
+abbrev id : Nat := 710
 end printCombinations
 
 namespace printDiceCombinations
@@ -66,11 +66,11 @@ def code : Array JVM.Instr := #[
   .athrow,
   .ldc_str "",
   .iload 0,
-  .invokestatic 588 2 .void,
+  .invokestatic 710 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/recursion/DiceThrower.printDiceCombinations:(I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 589
+abbrev id : Nat := 711
 end printDiceCombinations
 
 end Gen.com_thealgorithms_recursion_DiceThrower

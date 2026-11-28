@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iload 1,
   .unsupported "invokedynamic metafactory",
-  .invokestatic 803 2 .void,
+  .invokestatic 978 2 .void,
   .aload 4,
   .aload 2,
   .iconst 0#32,
@@ -157,7 +157,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/SuffixArray.buildSuffixArray:(Ljava/lang/String;)[I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 741
+abbrev id : Nat := 886
 end buildSuffixArray
 
 end Gen.com_thealgorithms_strings_SuffixArray

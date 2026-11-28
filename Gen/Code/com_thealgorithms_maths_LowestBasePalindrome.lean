@@ -17,7 +17,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.checkBase:(I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 416
+abbrev id : Nat := 475
 end checkBase
 
 namespace checkNumber
@@ -33,7 +33,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.checkNumber:(I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 417
+abbrev id : Nat := 476
 end checkNumber
 
 namespace isPalindromic
@@ -70,16 +70,16 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.isPalindromic:(Ljava/util/List;)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 418
+abbrev id : Nat := 477
 end isPalindromic
 
 namespace isPalindromicInBase
 /-- Bytecode of `com/thealgorithms/maths/LowestBasePalindrome.isPalindromicInBase:(II)Z`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 417 1 .void,
+  .invokestatic 476 1 .void,
   .iload 1,
-  .invokestatic 416 1 .void,
+  .invokestatic 475 1 .void,
   .iload 0,
   .iconst 1#32,
   .if_icmp .gt 9,
@@ -94,23 +94,23 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iload 1,
   .unsupported "invokestatic com/thealgorithms/maths/LowestBasePalindrome.computeDigitsInBase:(II)Ljava/util/List; (returns an object)",
-  .invokestatic 418 1 .int,
+  .invokestatic 477 1 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.isPalindromicInBase:(II)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 419
+abbrev id : Nat := 478
 end isPalindromicInBase
 
 namespace lowestBasePalindrome
 /-- Bytecode of `com/thealgorithms/maths/LowestBasePalindrome.lowestBasePalindrome:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 417 1 .void,
+  .invokestatic 476 1 .void,
   .iconst 2#32,
   .istore 1,
   .iload 0,
   .iload 1,
-  .invokestatic 419 2 .int,
+  .invokestatic 478 2 .int,
   .if_ .ne 10,
   .iinc 1 1#32,
   .goto 4,
@@ -118,7 +118,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LowestBasePalindrome.lowestBasePalindrome:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 420
+abbrev id : Nat := 479
 end lowestBasePalindrome
 
 end Gen.com_thealgorithms_maths_LowestBasePalindrome

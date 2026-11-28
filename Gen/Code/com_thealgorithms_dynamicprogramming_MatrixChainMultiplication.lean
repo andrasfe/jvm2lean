@@ -110,7 +110,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/MatrixChainMultiplication.matrixChainOrder:(I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 261
+abbrev id : Nat := 276
 end matrixChainOrder
 
 end Gen.com_thealgorithms_dynamicprogramming_MatrixChainMultiplication

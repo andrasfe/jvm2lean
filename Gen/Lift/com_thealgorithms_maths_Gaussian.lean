@@ -157,7 +157,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (matSize i : I32) (mat : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int matSize), (Value.int i), (Value.ref mat)] h o ↔ AReaches P step (St.b0 matSize i mat) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end gaussianElimination
 
 end Gen.com_thealgorithms_maths_Gaussian

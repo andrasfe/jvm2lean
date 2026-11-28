@@ -14,10 +14,10 @@ def code : Array JVM.Instr := #[
   .init_exn true,
   .athrow,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "invokestatic java/lang/Math.pow:(DD)D (floating point)",
-  .unsupported "invokestatic java/lang/Math.round:(D)J (floating point)",
+  .i2d,
+  .dconst 4599676419421066581#64,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .invokestatic 956 1 .long,
   .l2i,
   .istore 1,
   .iload 1,
@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool,
   .iload 1,
   .iload 0,
-  .invokestatic 485 1 .int,
+  .invokestatic 556 1 .int,
   .if_icmp .ne 29,
   .iconst 1#32,
   .goto 30,
@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DudeneyNumber.isDudeney:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 358
+abbrev id : Nat := 409
 end isDudeney
 
 end Gen.com_thealgorithms_maths_DudeneyNumber

@@ -21,78 +21,249 @@ theorem code_5 : code[5]? = some (.iload 3) := rfl
 theorem code_6 : code[6]? = some (.if_icmp .gt 60) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
 theorem code_8 : code[8]? = some (.iload 4) := rfl
-theorem code_9 : code[9]? = some (.unsupported "daload (floating point)") := rfl
+theorem code_9 : code[9]? = some (.daload) := rfl
+theorem code_10 : code[10]? = some (.dstore 5) := rfl
+theorem code_11 : code[11]? = some (.aload 1) := rfl
+theorem code_12 : code[12]? = some (.iload 4) := rfl
+theorem code_13 : code[13]? = some (.daload) := rfl
+theorem code_14 : code[14]? = some (.dstore 7) := rfl
+theorem code_15 : code[15]? = some (.iload 4) := rfl
+theorem code_16 : code[16]? = some (.iconst 1#32) := rfl
+theorem code_17 : code[17]? = some (.isub) := rfl
+theorem code_18 : code[18]? = some (.istore 9) := rfl
+theorem code_19 : code[19]? = some (.iload 9) := rfl
+theorem code_20 : code[20]? = some (.iload 2) := rfl
+theorem code_21 : code[21]? = some (.if_icmp .lt 46) := rfl
+theorem code_22 : code[22]? = some (.aload 0) := rfl
+theorem code_23 : code[23]? = some (.iload 9) := rfl
+theorem code_24 : code[24]? = some (.daload) := rfl
+theorem code_25 : code[25]? = some (.dload 5) := rfl
+theorem code_26 : code[26]? = some (.dcmpl) := rfl
+theorem code_27 : code[27]? = some (.if_ .le 46) := rfl
+theorem code_28 : code[28]? = some (.aload 0) := rfl
+theorem code_29 : code[29]? = some (.iload 9) := rfl
+theorem code_30 : code[30]? = some (.iconst 1#32) := rfl
+theorem code_31 : code[31]? = some (.iadd) := rfl
+theorem code_32 : code[32]? = some (.aload 0) := rfl
+theorem code_33 : code[33]? = some (.iload 9) := rfl
+theorem code_34 : code[34]? = some (.daload) := rfl
+theorem code_35 : code[35]? = some (.dastore) := rfl
+theorem code_36 : code[36]? = some (.aload 1) := rfl
+theorem code_37 : code[37]? = some (.iload 9) := rfl
+theorem code_38 : code[38]? = some (.iconst 1#32) := rfl
+theorem code_39 : code[39]? = some (.iadd) := rfl
+theorem code_40 : code[40]? = some (.aload 1) := rfl
+theorem code_41 : code[41]? = some (.iload 9) := rfl
+theorem code_42 : code[42]? = some (.daload) := rfl
+theorem code_43 : code[43]? = some (.dastore) := rfl
+theorem code_44 : code[44]? = some (.iinc 9 (-1#32)) := rfl
+theorem code_45 : code[45]? = some (.goto 19) := rfl
+theorem code_46 : code[46]? = some (.aload 0) := rfl
+theorem code_47 : code[47]? = some (.iload 9) := rfl
+theorem code_48 : code[48]? = some (.iconst 1#32) := rfl
+theorem code_49 : code[49]? = some (.iadd) := rfl
+theorem code_50 : code[50]? = some (.dload 5) := rfl
+theorem code_51 : code[51]? = some (.dastore) := rfl
+theorem code_52 : code[52]? = some (.aload 1) := rfl
+theorem code_53 : code[53]? = some (.iload 9) := rfl
+theorem code_54 : code[54]? = some (.iconst 1#32) := rfl
+theorem code_55 : code[55]? = some (.iadd) := rfl
+theorem code_56 : code[56]? = some (.dload 7) := rfl
+theorem code_57 : code[57]? = some (.dastore) := rfl
+theorem code_58 : code[58]? = some (.iinc 4 1#32) := rfl
+theorem code_59 : code[59]? = some (.goto 4) := rfl
 theorem code_60 : code[60]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (means weights : Ref) (low high : I32)
-  | b4 (means weights : Ref) (low high i : I32)
-  | b7 (means weights : Ref) (low high i : I32)
-  | b60 (means weights : Ref) (low high l4 : I32)
+  | b4 (means weights : Ref) (low high i : I32) (l5 l7 l9 : Value)
+  | b7 (means weights : Ref) (low high i : I32) (l5 l7 l9 : Value)
+  | b19 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32)
+  | b22 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32)
+  | b28 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32)
+  | b46 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32)
+  | b60 (means weights : Ref) (low high l4 : I32) (l5 l7 l9 : Value)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 means weights low high => { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
-  | .b4 means weights low high i => { pc := 4, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
-  | .b7 means weights low high i => { pc := 7, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
-  | .b60 means weights low high l4 => { pc := 60, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int l4), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b4 means weights low high i l5 l7 l9 => { pc := 4, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), l5, Value.top, l7, Value.top, l9], stack := [] }
+  | .b7 means weights low high i l5 l7 l9 => { pc := 7, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), l5, Value.top, l7, Value.top, l9], stack := [] }
+  | .b19 means weights low high i mean weight j => { pc := 19, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] }
+  | .b22 means weights low high i mean weight j => { pc := 22, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] }
+  | .b28 means weights low high i mean weight j => { pc := 28, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] }
+  | .b46 means weights low high i mean weight j => { pc := 46, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] }
+  | .b60 means weights low high l4 l5 l7 l9 => { pc := 60, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int l4), l5, Value.top, l7, Value.top, l9], stack := [] }
 
 def step_b0 (means weights : Ref) (low high : I32) (h : Heap) : AStep St :=
-  AStep.jump (St.b4 means weights low high (low + 1#32)) h
+  AStep.jump (St.b4 means weights low high (low + 1#32) Value.top Value.top Value.top) h
 
-def step_b4 (means weights : Ref) (low high i : I32) (h : Heap) : AStep St :=
+def step_b4 (means weights : Ref) (low high i : I32) (l5 l7 l9 : Value) (h : Heap) : AStep St :=
   bif BitVec.slt high i then
-    AStep.jump (St.b60 means weights low high i) h
+    AStep.jump (St.b60 means weights low high i l5 l7 l9) h
   else
-    AStep.jump (St.b7 means weights low high i) h
+    AStep.jump (St.b7 means weights low high i l5 l7 l9) h
 
-def step_b7 (means weights : Ref) (low high i : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "daload (floating point)")
+def step_b7 (means weights : Ref) (low high i : I32) (l5 l7 l9 : Value) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds i (Array.size d1') then
+        Heap.withLArr h weights true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds i (Array.size d2') then
+              AStep.jump (St.b19 means weights low high i (Array.getD d1' (BitVec.toNat i) 0#64) (Array.getD d2' (BitVec.toNat i) 0#64) (i - 1#32)) h
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
 
-def step_b60 (means weights : Ref) (low high l4 : I32) (h : Heap) : AStep St :=
+def step_b19 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) : AStep St :=
+  bif BitVec.slt j low then
+    AStep.jump (St.b46 means weights low high i mean weight j) h
+  else
+    AStep.jump (St.b22 means weights low high i mean weight j) h
+
+def step_b22 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds j (Array.size d1') then
+        bif BitVec.sle (F64.cmpl (Array.getD d1' (BitVec.toNat j) 0#64) mean) 0#32 then
+          AStep.jump (St.b46 means weights low high i mean weight j) h
+        else
+          AStep.jump (St.b28 means weights low high i mean weight j) h
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b28 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds j (Array.size d1') then
+        Heap.withLArr h means true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun a2' d3' =>
+            bif inBounds (j + 1#32) (Array.size d3') then
+              Heap.withLArr (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64)))) weights true
+                (AStep.halt (JExn.nullPointer.outcome (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64))))))
+                (AStep.halt Outcome.stuck)
+                (fun _ d4' =>
+                  bif inBounds j (Array.size d4') then
+                    Heap.withLArr (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64)))) weights true
+                      (AStep.halt (JExn.nullPointer.outcome (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64))))))
+                      (AStep.halt Outcome.stuck)
+                      (fun a5' d6' =>
+                        bif inBounds (j + 1#32) (Array.size d6') then
+                          AStep.jump (St.b19 means weights low high i mean weight (j + (-1#32))) (Heap.put (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat (j + 1#32)) (Array.getD d4' (BitVec.toNat j) 0#64))))
+                        else
+                          AStep.halt (JExn.arrayIndex.outcome (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64))))))
+                  else
+                    AStep.halt (JExn.arrayIndex.outcome (Heap.put h a2' (HeapObj.larr true (Array.setIfInBounds d3' (BitVec.toNat (j + 1#32)) (Array.getD d1' (BitVec.toNat j) 0#64))))))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b46 (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun a1' d2' =>
+      bif inBounds (j + 1#32) (Array.size d2') then
+        Heap.withLArr (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat (j + 1#32)) mean))) weights true
+          (AStep.halt (JExn.nullPointer.outcome (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat (j + 1#32)) mean)))))
+          (AStep.halt Outcome.stuck)
+          (fun a3' d4' =>
+            bif inBounds (j + 1#32) (Array.size d4') then
+              AStep.jump (St.b4 means weights low high (i + 1#32) (Value.double mean) (Value.double weight) (Value.int j)) (Heap.put (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat (j + 1#32)) mean))) a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat (j + 1#32)) weight)))
+            else
+              AStep.halt (JExn.arrayIndex.outcome (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat (j + 1#32)) mean)))))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b60 (means weights : Ref) (low high l4 : I32) (l5 l7 l9 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 means weights low high, h => step_b0 means weights low high h
-  | .b4 means weights low high i, h => step_b4 means weights low high i h
-  | .b7 means weights low high i, h => step_b7 means weights low high i h
-  | .b60 means weights low high l4, h => step_b60 means weights low high l4 h
+  | .b4 means weights low high i l5 l7 l9, h => step_b4 means weights low high i l5 l7 l9 h
+  | .b7 means weights low high i l5 l7 l9, h => step_b7 means weights low high i l5 l7 l9 h
+  | .b19 means weights low high i mean weight j, h => step_b19 means weights low high i mean weight j h
+  | .b22 means weights low high i mean weight j, h => step_b22 means weights low high i mean weight j h
+  | .b28 means weights low high i mean weight j, h => step_b28 means weights low high i mean weight j h
+  | .b46 means weights low high i mean weight j, h => step_b46 means weights low high i mean weight j h
+  | .b60 means weights low high l4 l5 l7 l9, h => step_b60 means weights low high l4 l5 l7 l9 h
 
 def len : St → Nat
   | .b0 _ _ _ _ => 4
-  | .b4 _ _ _ _ _ => 3
-  | .b7 _ _ _ _ _ => 3
-  | .b60 _ _ _ _ _ => 1
+  | .b4 _ _ _ _ _ _ _ _ => 3
+  | .b7 _ _ _ _ _ _ _ _ => 12
+  | .b19 _ _ _ _ _ _ _ _ => 3
+  | .b22 _ _ _ _ _ _ _ _ => 6
+  | .b28 _ _ _ _ _ _ _ _ => 18
+  | .b46 _ _ _ _ _ _ _ _ => 14
+  | .b60 _ _ _ _ _ _ _ _ => 1
 
 theorem sim_b0 (P : Program) (means weights : Ref) (low high : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 4) code { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 means weights low high h).run P n code conc := by
   jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
 
-theorem sim_b4 (P : Program) (means weights : Ref) (low high i : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 3) code { pc := 4, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
-      (step_b4 means weights low high i h).run P n code conc := by
+theorem sim_b4 (P : Program) (means weights : Ref) (low high i : I32) (l5 l7 l9 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 4, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), l5, Value.top, l7, Value.top, l9], stack := [] } h =
+      (step_b4 means weights low high i l5 l7 l9 h).run P n code conc := by
   jvm_sim [conc, step_b4, code_4, code_5, code_6]
 
-theorem sim_b7 (P : Program) (means weights : Ref) (low high i : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 3) code { pc := 7, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
-      (step_b7 means weights low high i h).run P n code conc := by
-  jvm_sim [conc, step_b7, code_7, code_8, code_9]
+theorem sim_b7 (P : Program) (means weights : Ref) (low high i : I32) (l5 l7 l9 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 12) code { pc := 7, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), l5, Value.top, l7, Value.top, l9], stack := [] } h =
+      (step_b7 means weights low high i l5 l7 l9 h).run P n code conc := by
+  jvm_sim [conc, step_b7, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18]
 
-theorem sim_b60 (P : Program) (means weights : Ref) (low high l4 : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 60, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int l4), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
-      (step_b60 means weights low high l4 h).run P n code conc := by
+theorem sim_b19 (P : Program) (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 19, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] } h =
+      (step_b19 means weights low high i mean weight j h).run P n code conc := by
+  jvm_sim [conc, step_b19, code_19, code_20, code_21]
+
+theorem sim_b22 (P : Program) (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 22, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] } h =
+      (step_b22 means weights low high i mean weight j h).run P n code conc := by
+  jvm_sim [conc, step_b22, code_22, code_23, code_24, code_25, code_26, code_27]
+
+theorem sim_b28 (P : Program) (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 18) code { pc := 28, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] } h =
+      (step_b28 means weights low high i mean weight j h).run P n code conc := by
+  jvm_sim [conc, step_b28, code_28, code_29, code_30, code_31, code_32, code_33, code_34, code_35, code_36, code_37, code_38, code_39, code_40, code_41, code_42, code_43, code_44, code_45]
+
+theorem sim_b46 (P : Program) (means weights : Ref) (low high i : I32) (mean weight : F64) (j : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 14) code { pc := 46, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int i), (Value.double mean), Value.top, (Value.double weight), Value.top, (Value.int j)], stack := [] } h =
+      (step_b46 means weights low high i mean weight j h).run P n code conc := by
+  jvm_sim [conc, step_b46, code_46, code_47, code_48, code_49, code_50, code_51, code_52, code_53, code_54, code_55, code_56, code_57, code_58, code_59]
+
+theorem sim_b60 (P : Program) (means weights : Ref) (low high l4 : I32) (l5 l7 l9 : Value) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 60, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int l4), l5, Value.top, l7, Value.top, l9], stack := [] } h =
+      (step_b60 means weights low high l4 l5 l7 l9 h).run P n code conc := by
   jvm_sim [conc, step_b60, code_60]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 means weights low high => exact sim_b0 P means weights low high h n
-  | b4 means weights low high i => exact sim_b4 P means weights low high i h n
-  | b7 means weights low high i => exact sim_b7 P means weights low high i h n
-  | b60 means weights low high l4 => exact sim_b60 P means weights low high l4 h n
+  | b4 means weights low high i l5 l7 l9 => exact sim_b4 P means weights low high i l5 l7 l9 h n
+  | b7 means weights low high i l5 l7 l9 => exact sim_b7 P means weights low high i l5 l7 l9 h n
+  | b19 means weights low high i mean weight j => exact sim_b19 P means weights low high i mean weight j h n
+  | b22 means weights low high i mean weight j => exact sim_b22 P means weights low high i mean weight j h n
+  | b28 means weights low high i mean weight j => exact sim_b28 P means weights low high i mean weight j h n
+  | b46 means weights low high i mean weight j => exact sim_b46 P means weights low high i mean weight j h n
+  | b60 means weights low high l4 l5 l7 l9 => exact sim_b60 P means weights low high l4 l5 l7 l9 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -101,8 +272,97 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (means weights : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 means weights low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end insertionSort
+
+namespace interpolate
+theorem code_0 : code[0]? = some (.dload 4) := rfl
+theorem code_1 : code[1]? = some (.dload 0) := rfl
+theorem code_2 : code[2]? = some (.dcmpg) := rfl
+theorem code_3 : code[3]? = some (.if_ .gt 6) := rfl
+theorem code_4 : code[4]? = some (.dload 6) := rfl
+theorem code_5 : code[5]? = some (.dreturn) := rfl
+theorem code_6 : code[6]? = some (.dload 2) := rfl
+theorem code_7 : code[7]? = some (.dload 8) := rfl
+theorem code_8 : code[8]? = some (.dload 0) := rfl
+theorem code_9 : code[9]? = some (.dsub) := rfl
+theorem code_10 : code[10]? = some (.dload 4) := rfl
+theorem code_11 : code[11]? = some (.dload 0) := rfl
+theorem code_12 : code[12]? = some (.dsub) := rfl
+theorem code_13 : code[13]? = some (.ddiv) := rfl
+theorem code_14 : code[14]? = some (.dload 6) := rfl
+theorem code_15 : code[15]? = some (.dload 2) := rfl
+theorem code_16 : code[16]? = some (.dsub) := rfl
+theorem code_17 : code[17]? = some (.dmul) := rfl
+theorem code_18 : code[18]? = some (.dadd) := rfl
+theorem code_19 : code[19]? = some (.dreturn) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (x0 y0 x1 y1 x : F64)
+  | b4 (x0 y0 x1 y1 x : F64)
+  | b6 (x0 y0 x1 y1 x : F64)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 x0 y0 x1 y1 x => { pc := 0, locals := [(Value.double x0), Value.top, (Value.double y0), Value.top, (Value.double x1), Value.top, (Value.double y1), Value.top, (Value.double x), Value.top], stack := [] }
+  | .b4 x0 y0 x1 y1 x => { pc := 4, locals := [(Value.double x0), Value.top, (Value.double y0), Value.top, (Value.double x1), Value.top, (Value.double y1), Value.top, (Value.double x), Value.top], stack := [] }
+  | .b6 x0 y0 x1 y1 x => { pc := 6, locals := [(Value.double x0), Value.top, (Value.double y0), Value.top, (Value.double x1), Value.top, (Value.double y1), Value.top, (Value.double x), Value.top], stack := [] }
+
+def step_b0 (x0 y0 x1 y1 x : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg x1 x0) then
+    AStep.jump (St.b6 x0 y0 x1 y1 x) h
+  else
+    AStep.jump (St.b4 x0 y0 x1 y1 x) h
+
+def step_b4 (x0 y0 x1 y1 x : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.double y1)) h)
+
+def step_b6 (x0 y0 x1 y1 x : F64) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.double (F64.add y0 (F64.mul (F64.div (F64.sub x x0) (F64.sub x1 x0)) (F64.sub y1 y0))))) h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 x0 y0 x1 y1 x, h => step_b0 x0 y0 x1 y1 x h
+  | .b4 x0 y0 x1 y1 x, h => step_b4 x0 y0 x1 y1 x h
+  | .b6 x0 y0 x1 y1 x, h => step_b6 x0 y0 x1 y1 x h
+
+def len : St → Nat
+  | .b0 _ _ _ _ _ => 4
+  | .b4 _ _ _ _ _ => 2
+  | .b6 _ _ _ _ _ => 14
+
+theorem sim_b0 (P : Program) (x0 y0 x1 y1 x : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 0, locals := [(Value.double x0), Value.top, (Value.double y0), Value.top, (Value.double x1), Value.top, (Value.double y1), Value.top, (Value.double x), Value.top], stack := [] } h =
+      (step_b0 x0 y0 x1 y1 x h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3]
+
+theorem sim_b4 (P : Program) (x0 y0 x1 y1 x : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 4, locals := [(Value.double x0), Value.top, (Value.double y0), Value.top, (Value.double x1), Value.top, (Value.double y1), Value.top, (Value.double x), Value.top], stack := [] } h =
+      (step_b4 x0 y0 x1 y1 x h).run P n code conc := by
+  jvm_sim [conc, step_b4, code_4, code_5]
+
+theorem sim_b6 (P : Program) (x0 y0 x1 y1 x : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 14) code { pc := 6, locals := [(Value.double x0), Value.top, (Value.double y0), Value.top, (Value.double x1), Value.top, (Value.double y1), Value.top, (Value.double x), Value.top], stack := [] } h =
+      (step_b6 x0 y0 x1 y1 x h).run P n code conc := by
+  jvm_sim [conc, step_b6, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 x0 y0 x1 y1 x => exact sim_b0 P x0 y0 x1 y1 x h n
+  | b4 x0 y0 x1 y1 x => exact sim_b4 P x0 y0 x1 y1 x h n
+  | b6 x0 y0 x1 y1 x => exact sim_b6 P x0 y0 x1 y1 x h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (x0 y0 x1 y1 x : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.double x0), (Value.double y0), (Value.double x1), (Value.double y1), (Value.double x)] h o ↔ AReaches P step (St.b0 x0 y0 x1 y1 x) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end interpolate
 
 namespace partition
 theorem code_0 : code[0]? = some (.iload 2) := rfl
@@ -115,38 +375,372 @@ theorem code_6 : code[6]? = some (.iadd) := rfl
 theorem code_7 : code[7]? = some (.istore 4) := rfl
 theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.iload 4) := rfl
-theorem code_10 : code[10]? = some (.unsupported "daload (floating point)") := rfl
+theorem code_10 : code[10]? = some (.daload) := rfl
+theorem code_11 : code[11]? = some (.aload 0) := rfl
+theorem code_12 : code[12]? = some (.iload 2) := rfl
+theorem code_13 : code[13]? = some (.daload) := rfl
+theorem code_14 : code[14]? = some (.dcmpg) := rfl
+theorem code_15 : code[15]? = some (.if_ .ge 21) := rfl
+theorem code_16 : code[16]? = some (.aload 0) := rfl
+theorem code_17 : code[17]? = some (.aload 1) := rfl
+theorem code_18 : code[18]? = some (.iload 2) := rfl
+theorem code_19 : code[19]? = some (.iload 4) := rfl
+theorem code_20 : code[20]? = some (.invokestatic 848 4 .void) := rfl
+theorem code_21 : code[21]? = some (.aload 0) := rfl
+theorem code_22 : code[22]? = some (.iload 3) := rfl
+theorem code_23 : code[23]? = some (.daload) := rfl
+theorem code_24 : code[24]? = some (.aload 0) := rfl
+theorem code_25 : code[25]? = some (.iload 2) := rfl
+theorem code_26 : code[26]? = some (.daload) := rfl
+theorem code_27 : code[27]? = some (.dcmpg) := rfl
+theorem code_28 : code[28]? = some (.if_ .ge 34) := rfl
+theorem code_29 : code[29]? = some (.aload 0) := rfl
+theorem code_30 : code[30]? = some (.aload 1) := rfl
+theorem code_31 : code[31]? = some (.iload 2) := rfl
+theorem code_32 : code[32]? = some (.iload 3) := rfl
+theorem code_33 : code[33]? = some (.invokestatic 848 4 .void) := rfl
+theorem code_34 : code[34]? = some (.aload 0) := rfl
+theorem code_35 : code[35]? = some (.iload 3) := rfl
+theorem code_36 : code[36]? = some (.daload) := rfl
+theorem code_37 : code[37]? = some (.aload 0) := rfl
+theorem code_38 : code[38]? = some (.iload 4) := rfl
+theorem code_39 : code[39]? = some (.daload) := rfl
+theorem code_40 : code[40]? = some (.dcmpg) := rfl
+theorem code_41 : code[41]? = some (.if_ .ge 47) := rfl
+theorem code_42 : code[42]? = some (.aload 0) := rfl
+theorem code_43 : code[43]? = some (.aload 1) := rfl
+theorem code_44 : code[44]? = some (.iload 4) := rfl
+theorem code_45 : code[45]? = some (.iload 3) := rfl
+theorem code_46 : code[46]? = some (.invokestatic 848 4 .void) := rfl
+theorem code_47 : code[47]? = some (.aload 0) := rfl
+theorem code_48 : code[48]? = some (.aload 1) := rfl
+theorem code_49 : code[49]? = some (.iload 4) := rfl
+theorem code_50 : code[50]? = some (.iload 3) := rfl
+theorem code_51 : code[51]? = some (.iconst 1#32) := rfl
+theorem code_52 : code[52]? = some (.isub) := rfl
+theorem code_53 : code[53]? = some (.invokestatic 848 4 .void) := rfl
+theorem code_54 : code[54]? = some (.aload 0) := rfl
+theorem code_55 : code[55]? = some (.iload 3) := rfl
+theorem code_56 : code[56]? = some (.iconst 1#32) := rfl
+theorem code_57 : code[57]? = some (.isub) := rfl
+theorem code_58 : code[58]? = some (.daload) := rfl
+theorem code_59 : code[59]? = some (.dstore 5) := rfl
+theorem code_60 : code[60]? = some (.iload 2) := rfl
+theorem code_61 : code[61]? = some (.istore 7) := rfl
+theorem code_62 : code[62]? = some (.iload 2) := rfl
+theorem code_63 : code[63]? = some (.istore 8) := rfl
+theorem code_64 : code[64]? = some (.iload 8) := rfl
+theorem code_65 : code[65]? = some (.iload 3) := rfl
+theorem code_66 : code[66]? = some (.iconst 1#32) := rfl
+theorem code_67 : code[67]? = some (.isub) := rfl
+theorem code_68 : code[68]? = some (.if_icmp .ge 83) := rfl
+theorem code_69 : code[69]? = some (.aload 0) := rfl
+theorem code_70 : code[70]? = some (.iload 8) := rfl
+theorem code_71 : code[71]? = some (.daload) := rfl
+theorem code_72 : code[72]? = some (.dload 5) := rfl
+theorem code_73 : code[73]? = some (.dcmpg) := rfl
+theorem code_74 : code[74]? = some (.if_ .ge 81) := rfl
+theorem code_75 : code[75]? = some (.aload 0) := rfl
+theorem code_76 : code[76]? = some (.aload 1) := rfl
+theorem code_77 : code[77]? = some (.iload 7) := rfl
+theorem code_78 : code[78]? = some (.iload 8) := rfl
+theorem code_79 : code[79]? = some (.invokestatic 848 4 .void) := rfl
+theorem code_80 : code[80]? = some (.iinc 7 1#32) := rfl
+theorem code_81 : code[81]? = some (.iinc 8 1#32) := rfl
+theorem code_82 : code[82]? = some (.goto 64) := rfl
+theorem code_83 : code[83]? = some (.aload 0) := rfl
+theorem code_84 : code[84]? = some (.aload 1) := rfl
+theorem code_85 : code[85]? = some (.iload 7) := rfl
+theorem code_86 : code[86]? = some (.iload 3) := rfl
+theorem code_87 : code[87]? = some (.iconst 1#32) := rfl
+theorem code_88 : code[88]? = some (.isub) := rfl
+theorem code_89 : code[89]? = some (.invokestatic 848 4 .void) := rfl
+theorem code_90 : code[90]? = some (.iload 7) := rfl
+theorem code_91 : code[91]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (means weights : Ref) (low high : I32)
+  | b16 (means weights : Ref) (low high middle : I32)
+  | b21 (means weights : Ref) (low high middle : I32)
+  | b29 (means weights : Ref) (low high middle : I32)
+  | b34 (means weights : Ref) (low high middle : I32)
+  | b42 (means weights : Ref) (low high middle : I32)
+  | b47 (means weights : Ref) (low high middle : I32)
+  | b54 (means weights : Ref) (low high middle : I32)
+  | b64 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32)
+  | b69 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32)
+  | b75 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32)
+  | b80 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32)
+  | b81 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32)
+  | b83 (means weights : Ref) (low high middle : I32) (pivot : F64) (store l8 : I32)
+  | b90 (means weights : Ref) (low high middle : I32) (pivot : F64) (store l8 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 means weights low high => { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b16 means weights low high middle => { pc := 16, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b21 means weights low high middle => { pc := 21, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b29 means weights low high middle => { pc := 29, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b34 means weights low high middle => { pc := 34, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b42 means weights low high middle => { pc := 42, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b47 means weights low high middle => { pc := 47, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b54 means weights low high middle => { pc := 54, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b64 means weights low high middle pivot store i => { pc := 64, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] }
+  | .b69 means weights low high middle pivot store i => { pc := 69, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] }
+  | .b75 means weights low high middle pivot store i => { pc := 75, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] }
+  | .b80 means weights low high middle pivot store i => { pc := 80, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] }
+  | .b81 means weights low high middle pivot store i => { pc := 81, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] }
+  | .b83 means weights low high middle pivot store l8 => { pc := 83, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int l8)], stack := [] }
+  | .b90 means weights low high middle pivot store l8 => { pc := 90, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int l8)], stack := [] }
 
 def step_b0 (means weights : Ref) (low high : I32) (h : Heap) : AStep St :=
   bif decide (2#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.halt (Outcome.unsupported "daload (floating point)")
+    Heap.withLArr h means true
+      (AStep.halt (JExn.nullPointer.outcome h))
+      (AStep.halt Outcome.stuck)
+      (fun _ d1' =>
+        bif inBounds (low + (BitVec.sdiv (high - low) 2#32)) (Array.size d1') then
+          Heap.withLArr h means true
+            (AStep.halt (JExn.nullPointer.outcome h))
+            (AStep.halt Outcome.stuck)
+            (fun _ d2' =>
+              bif inBounds low (Array.size d2') then
+                bif BitVec.sle 0#32 (F64.cmpg (Array.getD d1' (BitVec.toNat (low + (BitVec.sdiv (high - low) 2#32))) 0#64) (Array.getD d2' (BitVec.toNat low) 0#64)) then
+                  AStep.jump (St.b21 means weights low high (low + (BitVec.sdiv (high - low) 2#32))) h
+                else
+                  AStep.jump (St.b16 means weights low high (low + (BitVec.sdiv (high - low) 2#32))) h
+              else
+                AStep.halt (JExn.arrayIndex.outcome h))
+        else
+          AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b16 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  AStep.call 848 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int middle)] h RetTy.void (fun _ => (St.b21 means weights low high middle))
+
+def step_b21 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds high (Array.size d1') then
+        Heap.withLArr h means true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds low (Array.size d2') then
+              bif BitVec.sle 0#32 (F64.cmpg (Array.getD d1' (BitVec.toNat high) 0#64) (Array.getD d2' (BitVec.toNat low) 0#64)) then
+                AStep.jump (St.b34 means weights low high middle) h
+              else
+                AStep.jump (St.b29 means weights low high middle) h
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b29 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  AStep.call 848 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b34 means weights low high middle))
+
+def step_b34 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds high (Array.size d1') then
+        Heap.withLArr h means true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds middle (Array.size d2') then
+              bif BitVec.sle 0#32 (F64.cmpg (Array.getD d1' (BitVec.toNat high) 0#64) (Array.getD d2' (BitVec.toNat middle) 0#64)) then
+                AStep.jump (St.b47 means weights low high middle) h
+              else
+                AStep.jump (St.b42 means weights low high middle) h
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b42 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  AStep.call 848 [(Value.ref means), (Value.ref weights), (Value.int middle), (Value.int high)] h RetTy.void (fun _ => (St.b47 means weights low high middle))
+
+def step_b47 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  AStep.call 848 [(Value.ref means), (Value.ref weights), (Value.int middle), (Value.int (high - 1#32))] h RetTy.void (fun _ => (St.b54 means weights low high middle))
+
+def step_b54 (means weights : Ref) (low high middle : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds (high - 1#32) (Array.size d1') then
+        AStep.jump (St.b64 means weights low high middle (Array.getD d1' (BitVec.toNat (high - 1#32)) 0#64) low low) h
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b64 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) : AStep St :=
+  bif BitVec.sle (high - 1#32) i then
+    AStep.jump (St.b83 means weights low high middle pivot store i) h
+  else
+    AStep.jump (St.b69 means weights low high middle pivot store i) h
+
+def step_b69 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds i (Array.size d1') then
+        bif BitVec.sle 0#32 (F64.cmpg (Array.getD d1' (BitVec.toNat i) 0#64) pivot) then
+          AStep.jump (St.b81 means weights low high middle pivot store i) h
+        else
+          AStep.jump (St.b75 means weights low high middle pivot store i) h
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b75 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) : AStep St :=
+  AStep.call 848 [(Value.ref means), (Value.ref weights), (Value.int store), (Value.int i)] h RetTy.void (fun _ => (St.b80 means weights low high middle pivot store i))
+
+def step_b80 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b81 means weights low high middle pivot (store + 1#32) i) h
+
+def step_b81 (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b64 means weights low high middle pivot store (i + 1#32)) h
+
+def step_b83 (means weights : Ref) (low high middle : I32) (pivot : F64) (store l8 : I32) (h : Heap) : AStep St :=
+  AStep.call 848 [(Value.ref means), (Value.ref weights), (Value.int store), (Value.int (high - 1#32))] h RetTy.void (fun _ => (St.b90 means weights low high middle pivot store l8))
+
+def step_b90 (means weights : Ref) (low high middle : I32) (pivot : F64) (store l8 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int store)) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 means weights low high, h => step_b0 means weights low high h
+  | .b16 means weights low high middle, h => step_b16 means weights low high middle h
+  | .b21 means weights low high middle, h => step_b21 means weights low high middle h
+  | .b29 means weights low high middle, h => step_b29 means weights low high middle h
+  | .b34 means weights low high middle, h => step_b34 means weights low high middle h
+  | .b42 means weights low high middle, h => step_b42 means weights low high middle h
+  | .b47 means weights low high middle, h => step_b47 means weights low high middle h
+  | .b54 means weights low high middle, h => step_b54 means weights low high middle h
+  | .b64 means weights low high middle pivot store i, h => step_b64 means weights low high middle pivot store i h
+  | .b69 means weights low high middle pivot store i, h => step_b69 means weights low high middle pivot store i h
+  | .b75 means weights low high middle pivot store i, h => step_b75 means weights low high middle pivot store i h
+  | .b80 means weights low high middle pivot store i, h => step_b80 means weights low high middle pivot store i h
+  | .b81 means weights low high middle pivot store i, h => step_b81 means weights low high middle pivot store i h
+  | .b83 means weights low high middle pivot store l8, h => step_b83 means weights low high middle pivot store l8 h
+  | .b90 means weights low high middle pivot store l8, h => step_b90 means weights low high middle pivot store l8 h
 
 def len : St → Nat
-  | .b0 _ _ _ _ => 11
+  | .b0 _ _ _ _ => 16
+  | .b16 _ _ _ _ _ => 5
+  | .b21 _ _ _ _ _ => 8
+  | .b29 _ _ _ _ _ => 5
+  | .b34 _ _ _ _ _ => 8
+  | .b42 _ _ _ _ _ => 5
+  | .b47 _ _ _ _ _ => 7
+  | .b54 _ _ _ _ _ => 10
+  | .b64 _ _ _ _ _ _ _ _ => 5
+  | .b69 _ _ _ _ _ _ _ _ => 6
+  | .b75 _ _ _ _ _ _ _ _ => 5
+  | .b80 _ _ _ _ _ _ _ _ => 1
+  | .b81 _ _ _ _ _ _ _ _ => 2
+  | .b83 _ _ _ _ _ _ _ _ => 7
+  | .b90 _ _ _ _ _ _ _ _ => 2
 
 theorem sim_b0 (P : Program) (means weights : Ref) (low high : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 11) code { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 16) code { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 means weights low high h).run P n code conc := by
-  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10]
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15]
+
+theorem sim_b16 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 16, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b16 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b16, code_16, code_17, code_18, code_19, code_20]
+
+theorem sim_b21 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 21, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b21 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b21, code_21, code_22, code_23, code_24, code_25, code_26, code_27, code_28]
+
+theorem sim_b29 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 29, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b29 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b29, code_29, code_30, code_31, code_32, code_33]
+
+theorem sim_b34 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 8) code { pc := 34, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b34 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b34, code_34, code_35, code_36, code_37, code_38, code_39, code_40, code_41]
+
+theorem sim_b42 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 42, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b42 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b42, code_42, code_43, code_44, code_45, code_46]
+
+theorem sim_b47 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 7) code { pc := 47, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b47 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b47, code_47, code_48, code_49, code_50, code_51, code_52, code_53]
+
+theorem sim_b54 (P : Program) (means weights : Ref) (low high middle : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 10) code { pc := 54, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b54 means weights low high middle h).run P n code conc := by
+  jvm_sim [conc, step_b54, code_54, code_55, code_56, code_57, code_58, code_59, code_60, code_61, code_62, code_63]
+
+theorem sim_b64 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 64, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] } h =
+      (step_b64 means weights low high middle pivot store i h).run P n code conc := by
+  jvm_sim [conc, step_b64, code_64, code_65, code_66, code_67, code_68]
+
+theorem sim_b69 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 69, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] } h =
+      (step_b69 means weights low high middle pivot store i h).run P n code conc := by
+  jvm_sim [conc, step_b69, code_69, code_70, code_71, code_72, code_73, code_74]
+
+theorem sim_b75 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 75, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] } h =
+      (step_b75 means weights low high middle pivot store i h).run P n code conc := by
+  jvm_sim [conc, step_b75, code_75, code_76, code_77, code_78, code_79]
+
+theorem sim_b80 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 80, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] } h =
+      (step_b80 means weights low high middle pivot store i h).run P n code conc := by
+  jvm_sim [conc, step_b80, code_80]
+
+theorem sim_b81 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 81, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int i)], stack := [] } h =
+      (step_b81 means weights low high middle pivot store i h).run P n code conc := by
+  jvm_sim [conc, step_b81, code_81, code_82]
+
+theorem sim_b83 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store l8 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 7) code { pc := 83, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int l8)], stack := [] } h =
+      (step_b83 means weights low high middle pivot store l8 h).run P n code conc := by
+  jvm_sim [conc, step_b83, code_83, code_84, code_85, code_86, code_87, code_88, code_89]
+
+theorem sim_b90 (P : Program) (means weights : Ref) (low high middle : I32) (pivot : F64) (store l8 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 90, locals := [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high), (Value.int middle), (Value.double pivot), Value.top, (Value.int store), (Value.int l8)], stack := [] } h =
+      (step_b90 means weights low high middle pivot store l8 h).run P n code conc := by
+  jvm_sim [conc, step_b90, code_90, code_91]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 means weights low high => exact sim_b0 P means weights low high h n
+  | b16 means weights low high middle => exact sim_b16 P means weights low high middle h n
+  | b21 means weights low high middle => exact sim_b21 P means weights low high middle h n
+  | b29 means weights low high middle => exact sim_b29 P means weights low high middle h n
+  | b34 means weights low high middle => exact sim_b34 P means weights low high middle h n
+  | b42 means weights low high middle => exact sim_b42 P means weights low high middle h n
+  | b47 means weights low high middle => exact sim_b47 P means weights low high middle h n
+  | b54 means weights low high middle => exact sim_b54 P means weights low high middle h n
+  | b64 means weights low high middle pivot store i => exact sim_b64 P means weights low high middle pivot store i h n
+  | b69 means weights low high middle pivot store i => exact sim_b69 P means weights low high middle pivot store i h n
+  | b75 means weights low high middle pivot store i => exact sim_b75 P means weights low high middle pivot store i h n
+  | b80 means weights low high middle pivot store i => exact sim_b80 P means weights low high middle pivot store i h n
+  | b81 means weights low high middle pivot store i => exact sim_b81 P means weights low high middle pivot store i h n
+  | b83 means weights low high middle pivot store l8 => exact sim_b83 P means weights low high middle pivot store l8 h n
+  | b90 means weights low high middle pivot store l8 => exact sim_b90 P means weights low high middle pivot store l8 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -155,7 +749,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (means weights : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 means weights low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end partition
 
 namespace sortByMean
@@ -175,13 +769,13 @@ theorem code_12 : code[12]? = some (.aload 0) := rfl
 theorem code_13 : code[13]? = some (.aload 1) := rfl
 theorem code_14 : code[14]? = some (.iload 4) := rfl
 theorem code_15 : code[15]? = some (.iload 5) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 701 4 .void) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 844 4 .void) := rfl
 theorem code_17 : code[17]? = some (.return_) := rfl
 theorem code_18 : code[18]? = some (.aload 0) := rfl
 theorem code_19 : code[19]? = some (.aload 1) := rfl
 theorem code_20 : code[20]? = some (.iload 4) := rfl
 theorem code_21 : code[21]? = some (.iload 5) := rfl
-theorem code_22 : code[22]? = some (.invokestatic 702 4 .int) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 846 4 .int) := rfl
 theorem code_23 : code[23]? = some (.istore 6) := rfl
 theorem code_24 : code[24]? = some (.iload 6) := rfl
 theorem code_25 : code[25]? = some (.iload 4) := rfl
@@ -196,7 +790,7 @@ theorem code_33 : code[33]? = some (.iload 4) := rfl
 theorem code_34 : code[34]? = some (.iload 6) := rfl
 theorem code_35 : code[35]? = some (.iconst 1#32) := rfl
 theorem code_36 : code[36]? = some (.isub) := rfl
-theorem code_37 : code[37]? = some (.invokestatic 703 4 .void) := rfl
+theorem code_37 : code[37]? = some (.invokestatic 847 4 .void) := rfl
 theorem code_38 : code[38]? = some (.iload 6) := rfl
 theorem code_39 : code[39]? = some (.iconst 1#32) := rfl
 theorem code_40 : code[40]? = some (.iadd) := rfl
@@ -208,7 +802,7 @@ theorem code_45 : code[45]? = some (.iload 6) := rfl
 theorem code_46 : code[46]? = some (.iconst 1#32) := rfl
 theorem code_47 : code[47]? = some (.iadd) := rfl
 theorem code_48 : code[48]? = some (.iload 5) := rfl
-theorem code_49 : code[49]? = some (.invokestatic 703 4 .void) := rfl
+theorem code_49 : code[49]? = some (.invokestatic 847 4 .void) := rfl
 theorem code_50 : code[50]? = some (.iload 6) := rfl
 theorem code_51 : code[51]? = some (.iconst 1#32) := rfl
 theorem code_52 : code[52]? = some (.isub) := rfl
@@ -264,13 +858,13 @@ def step_b7 (means weights : Ref) (from_ to low high : I32) (l6 : Value) (h : He
     AStep.jump (St.b12 means weights from_ to low high l6) h
 
 def step_b12 (means weights : Ref) (from_ to low high : I32) (l6 : Value) (h : Heap) : AStep St :=
-  AStep.call 701 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b17 means weights from_ to low high l6))
+  AStep.call 844 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b17 means weights from_ to low high l6))
 
 def step_b17 (means weights : Ref) (from_ to low high : I32) (l6 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
 
 def step_b18 (means weights : Ref) (from_ to low high : I32) (l6 : Value) (h : Heap) : AStep St :=
-  AStep.call 702 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h RetTy.int (fun r1' => (St.b23 means weights from_ to low high l6 r1'))
+  AStep.call 846 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int high)] h RetTy.int (fun r1' => (St.b23 means weights from_ to low high l6 r1'))
 
 def step_b23 (means weights : Ref) (from_ to low high : I32) (l6 : Value) (s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.sle (high - s0) (s0 - low) then
@@ -279,13 +873,13 @@ def step_b23 (means weights : Ref) (from_ to low high : I32) (l6 : Value) (s0 : 
     AStep.jump (St.b31 means weights from_ to low high s0) h
 
 def step_b31 (means weights : Ref) (from_ to low high pivotIndex : I32) (h : Heap) : AStep St :=
-  AStep.call 703 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int (pivotIndex - 1#32))] h RetTy.void (fun _ => (St.b38 means weights from_ to low high pivotIndex))
+  AStep.call 847 [(Value.ref means), (Value.ref weights), (Value.int low), (Value.int (pivotIndex - 1#32))] h RetTy.void (fun _ => (St.b38 means weights from_ to low high pivotIndex))
 
 def step_b38 (means weights : Ref) (from_ to low high pivotIndex : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b54 means weights from_ to (pivotIndex + 1#32) high pivotIndex) h
 
 def step_b43 (means weights : Ref) (from_ to low high pivotIndex : I32) (h : Heap) : AStep St :=
-  AStep.call 703 [(Value.ref means), (Value.ref weights), (Value.int (pivotIndex + 1#32)), (Value.int high)] h RetTy.void (fun _ => (St.b50 means weights from_ to low high pivotIndex))
+  AStep.call 847 [(Value.ref means), (Value.ref weights), (Value.int (pivotIndex + 1#32)), (Value.int high)] h RetTy.void (fun _ => (St.b50 means weights from_ to low high pivotIndex))
 
 def step_b50 (means weights : Ref) (from_ to low high pivotIndex : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b54 means weights from_ to low (pivotIndex - 1#32) pivotIndex) h
@@ -416,13 +1010,39 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (means weights : Ref) (from_ to : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref means), (Value.ref weights), (Value.int from_), (Value.int to)] h o ↔ AReaches P step (St.b0 means weights from_ to) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sortByMean
 
 namespace swap
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 2) := rfl
-theorem code_2 : code[2]? = some (.unsupported "daload (floating point)") := rfl
+theorem code_2 : code[2]? = some (.daload) := rfl
+theorem code_3 : code[3]? = some (.dstore 4) := rfl
+theorem code_4 : code[4]? = some (.aload 0) := rfl
+theorem code_5 : code[5]? = some (.iload 2) := rfl
+theorem code_6 : code[6]? = some (.aload 0) := rfl
+theorem code_7 : code[7]? = some (.iload 3) := rfl
+theorem code_8 : code[8]? = some (.daload) := rfl
+theorem code_9 : code[9]? = some (.dastore) := rfl
+theorem code_10 : code[10]? = some (.aload 0) := rfl
+theorem code_11 : code[11]? = some (.iload 3) := rfl
+theorem code_12 : code[12]? = some (.dload 4) := rfl
+theorem code_13 : code[13]? = some (.dastore) := rfl
+theorem code_14 : code[14]? = some (.aload 1) := rfl
+theorem code_15 : code[15]? = some (.iload 2) := rfl
+theorem code_16 : code[16]? = some (.daload) := rfl
+theorem code_17 : code[17]? = some (.dstore 6) := rfl
+theorem code_18 : code[18]? = some (.aload 1) := rfl
+theorem code_19 : code[19]? = some (.iload 2) := rfl
+theorem code_20 : code[20]? = some (.aload 1) := rfl
+theorem code_21 : code[21]? = some (.iload 3) := rfl
+theorem code_22 : code[22]? = some (.daload) := rfl
+theorem code_23 : code[23]? = some (.dastore) := rfl
+theorem code_24 : code[24]? = some (.aload 1) := rfl
+theorem code_25 : code[25]? = some (.iload 3) := rfl
+theorem code_26 : code[26]? = some (.dload 6) := rfl
+theorem code_27 : code[27]? = some (.dastore) := rfl
+theorem code_28 : code[28]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -433,19 +1053,75 @@ def conc : St → Frame
   | .b0 means weights i j => { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int i), (Value.int j), Value.top, Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (means weights : Ref) (i j : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "daload (floating point)")
+  Heap.withLArr h means true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun _ d1' =>
+      bif inBounds i (Array.size d1') then
+        Heap.withLArr h means true
+          (AStep.halt (JExn.nullPointer.outcome h))
+          (AStep.halt Outcome.stuck)
+          (fun _ d2' =>
+            bif inBounds j (Array.size d2') then
+              Heap.withLArr h means true
+                (AStep.halt (JExn.nullPointer.outcome h))
+                (AStep.halt Outcome.stuck)
+                (fun a3' d4' =>
+                  bif inBounds i (Array.size d4') then
+                    Heap.withLArr (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) means true
+                      (AStep.halt (JExn.nullPointer.outcome (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64))))))
+                      (AStep.halt Outcome.stuck)
+                      (fun a5' d6' =>
+                        bif inBounds j (Array.size d6') then
+                          Heap.withLArr (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) weights true
+                            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64))))))
+                            (AStep.halt Outcome.stuck)
+                            (fun _ d7' =>
+                              bif inBounds i (Array.size d7') then
+                                Heap.withLArr (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) weights true
+                                  (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64))))))
+                                  (AStep.halt Outcome.stuck)
+                                  (fun _ d8' =>
+                                    bif inBounds j (Array.size d8') then
+                                      Heap.withLArr (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) weights true
+                                        (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64))))))
+                                        (AStep.halt Outcome.stuck)
+                                        (fun a9' d10' =>
+                                          bif inBounds i (Array.size d10') then
+                                            Heap.withLArr (Heap.put (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) a9' (HeapObj.larr true (Array.setIfInBounds d10' (BitVec.toNat i) (Array.getD d8' (BitVec.toNat j) 0#64)))) weights true
+                                              (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) a9' (HeapObj.larr true (Array.setIfInBounds d10' (BitVec.toNat i) (Array.getD d8' (BitVec.toNat j) 0#64))))))
+                                              (AStep.halt Outcome.stuck)
+                                              (fun a11' d12' =>
+                                                bif inBounds j (Array.size d12') then
+                                                  AStep.halt (Outcome.returned none (Heap.put (Heap.put (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) a9' (HeapObj.larr true (Array.setIfInBounds d10' (BitVec.toNat i) (Array.getD d8' (BitVec.toNat j) 0#64)))) a11' (HeapObj.larr true (Array.setIfInBounds d12' (BitVec.toNat j) (Array.getD d7' (BitVec.toNat i) 0#64)))))
+                                                else
+                                                  AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64)))) a9' (HeapObj.larr true (Array.setIfInBounds d10' (BitVec.toNat i) (Array.getD d8' (BitVec.toNat j) 0#64))))))
+                                          else
+                                            AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64))))))
+                                    else
+                                      AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64))))))
+                              else
+                                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64)))) a5' (HeapObj.larr true (Array.setIfInBounds d6' (BitVec.toNat j) (Array.getD d1' (BitVec.toNat i) 0#64))))))
+                        else
+                          AStep.halt (JExn.arrayIndex.outcome (Heap.put h a3' (HeapObj.larr true (Array.setIfInBounds d4' (BitVec.toNat i) (Array.getD d2' (BitVec.toNat j) 0#64))))))
+                  else
+                    AStep.halt (JExn.arrayIndex.outcome h))
+            else
+              AStep.halt (JExn.arrayIndex.outcome h))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 means weights i j, h => step_b0 means weights i j h
 
 def len : St → Nat
-  | .b0 _ _ _ _ => 3
+  | .b0 _ _ _ _ => 29
 
 theorem sim_b0 (P : Program) (means weights : Ref) (i j : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 3) code { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int i), (Value.int j), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 29) code { pc := 0, locals := [(Value.ref means), (Value.ref weights), (Value.int i), (Value.int j), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 means weights i j h).run P n code conc := by
-  jvm_sim [conc, step_b0, code_0, code_1, code_2]
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15, code_16, code_17, code_18, code_19, code_20, code_21, code_22, code_23, code_24, code_25, code_26, code_27, code_28]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -459,7 +1135,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (means weights : Ref) (i j : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref means), (Value.ref weights), (Value.int i), (Value.int j)] h o ↔ AReaches P step (St.b0 means weights i j) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap
 
 end Gen.com_thealgorithms_streaming_TDigest

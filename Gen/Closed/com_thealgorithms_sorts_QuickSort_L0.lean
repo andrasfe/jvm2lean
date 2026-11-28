@@ -35,29 +35,4 @@ theorem fn_ok (P : Program) (hd : Deps P) (array : Ref) (left right : I32) (h : 
   (correct P hd.1 array left right h _).mpr (fn_b0_ok P hd array left right h)
 end partition
 
-namespace randomPartition
-/-- The methods this one calls are where its bytecode expects them. -/
-def Deps (P : Program) : Prop :=
-  P id = some method ∧ True
-
-@[jvm_fn] def fn_b0 (array : Ref) (left right : I32) (h : Heap) : Outcome :=
-  (Outcome.unsupported "invokestatic java/lang/Math.random:()D (floating point)")
-
-theorem fn_b0_ok (P : Program) (hd : Deps P) (array : Ref) (left right : I32) (h : Heap) :
-    AReaches P step (St.b0 array left right) h (fn_b0 array left right h) := by
-  apply AReaches.of_step
-  show AStep.Reaches P step (step_b0 array left right h) (fn_b0 array left right h)
-  unfold step_b0 fn_b0
-  exact .halt
-
-/-- The method as a total function of its arguments and the heap. -/
-@[jvm_fn] def fn (array : Ref) (left right : I32) (h : Heap) : Outcome :=
-  fn_b0 array left right h
-
-/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
-theorem fn_ok (P : Program) (hd : Deps P) (array : Ref) (left right : I32) (h : Heap) :
-    Calls P id [(Value.ref array), (Value.int left), (Value.int right)] h (fn array left right h) :=
-  (correct P hd.1 array left right h _).mpr (fn_b0_ok P hd array left right h)
-end randomPartition
-
 end Gen.com_thealgorithms_sorts_QuickSort

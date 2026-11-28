@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Mutation testing of the Lean JVM model.
 
-Each mutant is one small textual change to the trusted semantics (JVM/Basic.lean,
-JVM/Semantics.lean).  A mutant is KILLED if the differential test suite (random
+Each mutant is one small textual change to the trusted semantics (JVM/Float.lean,
+JVM/Basic.lean, JVM/Native.lean, JVM/Semantics.lean).  A mutant is KILLED if the differential test suite (random
 conformance programs, then the subject methods) observes a disagreement with the
 real JVM; it SURVIVES if the suite cannot tell it from the real model.  A survivor
 is accepted only if scripts/mutation_equivalent.json documents why no bytecode that
@@ -23,7 +23,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "out", "mutation", "work")
-FILES = ["JVM/Basic.lean", "JVM/Semantics.lean"]
+FILES = ["JVM/Float.lean", "JVM/Basic.lean", "JVM/Native.lean", "JVM/Semantics.lean"]
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
 # (operator name, regex, replacement).  Applied at every match separately.
@@ -107,6 +107,47 @@ OPERATORS = [
     ("cond:swap operands (sle)", r"a\.sle b\b", "b.sle a"),
     ("cond:swap operands (gt)", r"b\.slt a\b", "a.slt b"),
     ("cond:swap operands (ge)", r"b\.sle a\b", "a.sle b"),
+    # floating point (JVM/Float.lean) and the float instructions
+    ("fp:/→*", r"(?<=[\w)]) / (?=[\w(])", " * "),
+    ("fp:%→/", r"(?<=[\w)]) % (?=[\w(])", " / "),
+    ("fp:==→!=", r"(?<=[\w)]) == (?=[\w(])", " != "),
+    ("fp:!=→==", r"(?<=[\w)]) != (?=[\w(])", " == "),
+    ("fp:≥→>", r" ≥ ", " > "),
+    ("fp:>→≥", r"(?<=[\w)]) > (?=[\w(])", " ≥ "),
+    ("fp:<→≤", r"(?<=[\w)]) < (?=[\w(])", " ≤ "),
+    ("fp:≤→<", r" ≤ ", " < "),
+    ("fp:min→max", r"\bmin (?=[a-z])", "max "),
+    ("fp:max→min", r"\bmax \(", "min ("),
+    ("fp:swap if branches (sign)", r"if neg then (\S+) else (\S+)", r"if neg then \2 else \1"),
+    ("fp:drop sign", r"signed f \(([^()]*)\)", r"signed f false"),
+    ("fp:sticky always 0", r"then 0 else 1\b", "then 0 else 0"),
+    ("fp:tie rounds up", r"t % 2 == 1\)", "true)"),
+    ("fp:truncate instead of round", r"then t \+ 1 else t\b", "then t else t"),
+    ("fp:unordered sign", r"Fp\.cmp (Fp\.b\d\d) \(-1\)", r"Fp.cmp \1 1"),
+    ("fp:unordered sign (g)", r"Fp\.cmp (Fp\.b\d\d) 1\b", r"Fp.cmp \1 (-1)"),
+    ("fp:format 32→64", r"Fp\.b32\b", "Fp.b64"),
+    ("fp:format 64→32", r"Fp\.b64\b", "Fp.b32"),
+    ("fp:op add→sub", r"F(32|64)\.add\b", r"F\1.sub"),
+    ("fp:op sub→add", r"F(32|64)\.sub\b", r"F\1.add"),
+    ("fp:op mul→div", r"F(32|64)\.mul\b", r"F\1.div"),
+    ("fp:op div→mul", r"F(32|64)\.div\b", r"F\1.mul"),
+    ("fp:op rem→div", r"F(32|64)\.rem\b", r"F\1.div"),
+    ("fp:op cmpl→cmpg", r"F(32|64)\.cmpl\b", r"F\1.cmpg"),
+    ("fp:op cmpg→cmpl", r"F(32|64)\.cmpg\b", r"F\1.cmpl"),
+    ("fp:drop neg", r"\.(float|double) \(F(32|64)\.neg a\)", r".\1 a"),
+    ("fp:operands swap (float pattern)", r"\.float b :: \.float a :: st", ".float a :: .float b :: st"),
+    ("fp:operands swap (double pattern)", r"\.double b :: \.double a :: st", ".double a :: .double b :: st"),
+    ("fp:const 2→1", r"(?<![\w.])2 \^ ", "1 ^ "),
+    ("fp:const -1→-2", r"(?<=[\w)]) - 1\b", " - 2"),
+    ("fp:const +1→+2", r"(?<=[\w)]) \+ 1\b", " + 2"),
+    ("fp:const 5→4", r"mbits \+ 5\b", "mbits + 0"),
+    ("fp:NaN is ordinary", r"\| \.nan => true", "| .nan => false"),
+    ("fp:raw bits of NaN allowed", r"bif F(32|64)\.isNaN v then \.unsupported \"[^\"]*\"\s+else", ""),
+    ("fp:no canonicalisation", r"\(F(32|64)\.canon v\)", "v"),
+    ("array:double flag", r"\(\.larr (true|false) ", lambda m: "(.larr " + ("false " if m.group(1) == "true" else "true ")),
+    ("array:double flag (deref)", r"withLArr r (true|false) ", lambda m: "withLArr r " + ("false " if m.group(1) == "true" else "true ")),
+    ("array:ignore double flag", r"bif decide \(d = dbl\) then", "bif true then"),
+    ("call:double takes one slot", r"\.double v :: \.top :: mkLocals n vs", ".double v :: mkLocals (n + 1) vs"),
 ]
 
 
@@ -144,7 +185,7 @@ def mutants():
             for m in re.finditer(pat, text):
                 if not any(a <= m.start() and m.end() <= b for a, b in spans):
                     continue
-                new = m.expand(rep)
+                new = rep(m) if callable(rep) else m.expand(rep)
                 if new == m.group(0):
                     continue
                 line = text.count("\n", 0, m.start()) + 1

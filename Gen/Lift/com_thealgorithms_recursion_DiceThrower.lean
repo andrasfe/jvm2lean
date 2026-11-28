@@ -87,7 +87,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (target : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int target)] h o ↔ AReaches P step (St.b0 target) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getDiceCombinations
 
 namespace printCombinations
@@ -229,7 +229,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (current : Ref) (remaining : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref current), (Value.int remaining)] h o ↔ AReaches P step (St.b0 current remaining) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end printCombinations
 
 namespace printDiceCombinations
@@ -242,7 +242,7 @@ theorem code_5 : code[5]? = some (.init_exn true) := rfl
 theorem code_6 : code[6]? = some (.athrow) := rfl
 theorem code_7 : code[7]? = some (.ldc_str "") := rfl
 theorem code_8 : code[8]? = some (.iload 0) := rfl
-theorem code_9 : code[9]? = some (.invokestatic 588 2 .void) := rfl
+theorem code_9 : code[9]? = some (.invokestatic 710 2 .void) := rfl
 theorem code_10 : code[10]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -269,7 +269,7 @@ def step_b2 (target : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "Target must be non-negative") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "Target must be non-negative"))))
 
 def step_b7 (target : I32) (h : Heap) : AStep St :=
-  AStep.call 588 [(Value.str ""), (Value.int target)] h RetTy.void (fun _ => (St.b10 target))
+  AStep.call 710 [(Value.str ""), (Value.int target)] h RetTy.void (fun _ => (St.b10 target))
 
 def step_b10 (target : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -322,7 +322,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (target : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int target)] h o ↔ AReaches P step (St.b0 target) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end printDiceCombinations
 
 end Gen.com_thealgorithms_recursion_DiceThrower

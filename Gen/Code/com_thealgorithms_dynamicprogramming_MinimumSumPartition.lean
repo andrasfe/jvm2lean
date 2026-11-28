@@ -14,7 +14,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/MinimumSumPartition.lambda$throwIfInvalidInput$0:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 265
+abbrev id : Nat := 280
 end lambda_S_throwIfInvalidInput_S_0
 
 end Gen.com_thealgorithms_dynamicprogramming_MinimumSumPartition

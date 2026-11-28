@@ -71,15 +71,15 @@ theorem withIArr {h : Heap} {r : Ref} {ok : ElemKind → Bool} {x y : AStep σ}
     | some o =>
       cases o with
       | iarr kind data => dsimp only; cases ok kind; exact hy; exact hk a kind data
-      | larr data => exact hy
+      | larr d data => exact hy
       | uninit c => exact hy
       | exn c m => exact hy
 
-theorem withLArr {h : Heap} {r : Ref} {x y : AStep σ} {k : Nat → Array I64 → AStep σ}
+theorem withLArr {h : Heap} {r : Ref} {dbl : Bool} {x y : AStep σ} {k : Nat → Array I64 → AStep σ}
     {ox oy : Outcome} {ko : Nat → Array I64 → Outcome}
     (hx : AStep.Reaches P step x ox) (hy : AStep.Reaches P step y oy)
     (hk : ∀ a d, AStep.Reaches P step (k a d) (ko a d)) :
-    AStep.Reaches P step (h.withLArr r x y k) (h.withLArr r ox oy ko) := by
+    AStep.Reaches P step (h.withLArr r dbl x y k) (h.withLArr r dbl ox oy ko) := by
   unfold Heap.withLArr
   cases r with
   | null => exact hx
@@ -91,7 +91,7 @@ theorem withLArr {h : Heap} {r : Ref} {x y : AStep σ} {k : Nat → Array I64 �
     | some o =>
       cases o with
       | iarr kind data => exact hy
-      | larr data => exact hk a data
+      | larr d data => dsimp only; cases decide (d = dbl); exact hy; exact hk a data
       | uninit c => exact hy
       | exn c m => exact hy
 
@@ -111,7 +111,7 @@ theorem withArrLen {h : Heap} {r : Ref} {x y : AStep σ} {k : Nat → AStep σ}
     | some o =>
       cases o with
       | iarr kind data => exact hk data.size
-      | larr data => exact hk data.size
+      | larr d data => exact hk data.size
       | uninit c => exact hy
       | exn c m => exact hy
 
@@ -130,7 +130,7 @@ theorem withUninit {h : Heap} {r : Ref} {y : AStep σ} {k : Nat → String → A
     | some o =>
       cases o with
       | iarr kind data => exact hy
-      | larr data => exact hy
+      | larr d data => exact hy
       | uninit c => exact hk a c
       | exn c m => exact hy
 
@@ -150,7 +150,7 @@ theorem withExn {h : Heap} {r : Ref} {x y : AStep σ} {k : Exn → AStep σ}
     | some o =>
       cases o with
       | iarr kind data => exact hy
-      | larr data => exact hy
+      | larr d data => exact hy
       | uninit c => exact hy
       | exn c m => exact hk ⟨c, m⟩
 

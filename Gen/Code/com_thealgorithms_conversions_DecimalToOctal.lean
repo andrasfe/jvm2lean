@@ -42,7 +42,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToOctal.convertToOctal:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 146
+abbrev id : Nat := 148
 end convertToOctal
 
 end Gen.com_thealgorithms_conversions_DecimalToOctal

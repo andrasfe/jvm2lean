@@ -146,39 +146,99 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (turnAroundTime burstTimes : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref turnAroundTime), (Value.ref burstTimes)] h o ↔ AReaches P step (St.b0 turnAroundTime burstTimes) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end calculateWaitingTime
 
 namespace findHighestResponseRatio
-theorem code_0 : code[0]? = some (.unsupported "ldc2_w (floating point)") := rfl
+theorem code_0 : code[0]? = some (.dconst 13830554455654793216#64) := rfl
+theorem code_1 : code[1]? = some (.dstore 2) := rfl
+theorem code_2 : code[2]? = some (.iconst (-1#32)) := rfl
+theorem code_3 : code[3]? = some (.istore 4) := rfl
+theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
+theorem code_5 : code[5]? = some (.istore 5) := rfl
+theorem code_6 : code[6]? = some (.iload 5) := rfl
+theorem code_7 : code[7]? = some (.aload 0) := rfl
+theorem code_8 : code[8]? = some (.arraylength) := rfl
+theorem code_9 : code[9]? = some (.if_icmp .ge 35) := rfl
+theorem code_10 : code[10]? = some (.aload 0) := rfl
+theorem code_11 : code[11]? = some (.iload 5) := rfl
+theorem code_12 : code[12]? = some (.unsupported "aaload") := rfl
+theorem code_35 : code[35]? = some (.iload 4) := rfl
+theorem code_36 : code[36]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (processes : Ref) (currentTime : I32)
+  | b6 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32)
+  | b10 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32)
+  | b35 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex l5 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 processes currentTime => { pc := 0, locals := [(Value.ref processes), (Value.int currentTime), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b6 processes currentTime maxResponseRatio maxIndex i => { pc := 6, locals := [(Value.ref processes), (Value.int currentTime), (Value.double maxResponseRatio), Value.top, (Value.int maxIndex), (Value.int i), Value.top, Value.top, Value.top], stack := [] }
+  | .b10 processes currentTime maxResponseRatio maxIndex i => { pc := 10, locals := [(Value.ref processes), (Value.int currentTime), (Value.double maxResponseRatio), Value.top, (Value.int maxIndex), (Value.int i), Value.top, Value.top, Value.top], stack := [] }
+  | .b35 processes currentTime maxResponseRatio maxIndex l5 => { pc := 35, locals := [(Value.ref processes), (Value.int currentTime), (Value.double maxResponseRatio), Value.top, (Value.int maxIndex), (Value.int l5), Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (processes : Ref) (currentTime : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "ldc2_w (floating point)")
+  AStep.jump (St.b6 processes currentTime 13830554455654793216#64 (-1#32) 0#32) h
+
+def step_b6 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) : AStep St :=
+  Heap.withArrLen h processes
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.sle (BitVec.ofNat 32 n1') i then
+        AStep.jump (St.b35 processes currentTime maxResponseRatio maxIndex i) h
+      else
+        AStep.jump (St.b10 processes currentTime maxResponseRatio maxIndex i) h)
+
+def step_b10 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "aaload")
+
+def step_b35 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex l5 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int maxIndex)) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 processes currentTime, h => step_b0 processes currentTime h
+  | .b6 processes currentTime maxResponseRatio maxIndex i, h => step_b6 processes currentTime maxResponseRatio maxIndex i h
+  | .b10 processes currentTime maxResponseRatio maxIndex i, h => step_b10 processes currentTime maxResponseRatio maxIndex i h
+  | .b35 processes currentTime maxResponseRatio maxIndex l5, h => step_b35 processes currentTime maxResponseRatio maxIndex l5 h
 
 def len : St → Nat
-  | .b0 _ _ => 1
+  | .b0 _ _ => 6
+  | .b6 _ _ _ _ _ => 4
+  | .b10 _ _ _ _ _ => 3
+  | .b35 _ _ _ _ _ => 2
 
 theorem sim_b0 (P : Program) (processes : Ref) (currentTime : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 1) code { pc := 0, locals := [(Value.ref processes), (Value.int currentTime), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 6) code { pc := 0, locals := [(Value.ref processes), (Value.int currentTime), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 processes currentTime h).run P n code conc := by
-  jvm_sim [conc, step_b0, code_0]
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4, code_5]
+
+theorem sim_b6 (P : Program) (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 6, locals := [(Value.ref processes), (Value.int currentTime), (Value.double maxResponseRatio), Value.top, (Value.int maxIndex), (Value.int i), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b6 processes currentTime maxResponseRatio maxIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b6, code_6, code_7, code_8, code_9]
+
+theorem sim_b10 (P : Program) (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 10, locals := [(Value.ref processes), (Value.int currentTime), (Value.double maxResponseRatio), Value.top, (Value.int maxIndex), (Value.int i), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b10 processes currentTime maxResponseRatio maxIndex i h).run P n code conc := by
+  jvm_sim [conc, step_b10, code_10, code_11, code_12]
+
+theorem sim_b35 (P : Program) (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex l5 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 35, locals := [(Value.ref processes), (Value.int currentTime), (Value.double maxResponseRatio), Value.top, (Value.int maxIndex), (Value.int l5), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b35 processes currentTime maxResponseRatio maxIndex l5 h).run P n code conc := by
+  jvm_sim [conc, step_b35, code_35, code_36]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 processes currentTime => exact sim_b0 P processes currentTime h n
+  | b6 processes currentTime maxResponseRatio maxIndex i => exact sim_b6 P processes currentTime maxResponseRatio maxIndex i h n
+  | b10 processes currentTime maxResponseRatio maxIndex i => exact sim_b10 P processes currentTime maxResponseRatio maxIndex i h n
+  | b35 processes currentTime maxResponseRatio maxIndex l5 => exact sim_b35 P processes currentTime maxResponseRatio maxIndex l5 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -187,13 +247,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (processes : Ref) (currentTime : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref processes), (Value.int currentTime)] h o ↔ AReaches P step (St.b0 processes currentTime) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findHighestResponseRatio
 
 namespace findNextProcess
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iload 1) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 594 2 .int) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 716 2 .int) := rfl
 theorem code_3 : code[3]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -207,7 +267,7 @@ def conc : St → Frame
   | .b3 processes currentTime s0 => { pc := 3, locals := [(Value.ref processes), (Value.int currentTime)], stack := [(Value.int s0)] }
 
 def step_b0 (processes : Ref) (currentTime : I32) (h : Heap) : AStep St :=
-  AStep.call 594 [(Value.ref processes), (Value.int currentTime)] h RetTy.int (fun r1' => (St.b3 processes currentTime r1'))
+  AStep.call 716 [(Value.ref processes), (Value.int currentTime)] h RetTy.int (fun r1' => (St.b3 processes currentTime r1'))
 
 def step_b3 (processes : Ref) (currentTime s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -244,7 +304,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (processes : Ref) (currentTime : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref processes), (Value.int currentTime)] h o ↔ AReaches P step (St.b0 processes currentTime) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findNextProcess
 
 end Gen.com_thealgorithms_scheduling_HighestResponseRatioNextScheduling

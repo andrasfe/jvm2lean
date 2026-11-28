@@ -38,7 +38,7 @@ theorem code_22 : code[22]? = some (.iadd) := rfl
 theorem code_23 : code[23]? = some (.istore 3) := rfl
 theorem code_24 : code[24]? = some (.iload 2) := rfl
 theorem code_25 : code[25]? = some (.iload 3) := rfl
-theorem code_26 : code[26]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_26 : code[26]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_27 : code[27]? = some (.istore 2) := rfl
 theorem code_28 : code[28]? = some (.iload 3) := rfl
 theorem code_29 : code[29]? = some (.if_ .ge 32) := rfl
@@ -106,7 +106,7 @@ def step_b16 (a : Ref) (predictedAnswer sum runningSum : I32) (l4 : Ref) (l5 l6 
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds l6 (Array.size d1') then
-        AStep.call 784 [(Value.int sum), (Value.int (runningSum + (Array.getD d1' (BitVec.toNat l6) 0#32)))] h RetTy.int (fun r2' => (St.b27 a predictedAnswer sum (runningSum + (Array.getD d1' (BitVec.toNat l6) 0#32)) l4 l5 l6 (Array.getD d1' (BitVec.toNat l6) 0#32) r2'))
+        AStep.call 949 [(Value.int sum), (Value.int (runningSum + (Array.getD d1' (BitVec.toNat l6) 0#32)))] h RetTy.int (fun r2' => (St.b27 a predictedAnswer sum (runningSum + (Array.getD d1' (BitVec.toNat l6) 0#32)) l4 l5 l6 (Array.getD d1' (BitVec.toNat l6) 0#32) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -233,7 +233,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (predictedAnswer : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int predictedAnswer)] h o ↔ AReaches P step (St.b0 a predictedAnswer) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end maxSum
 
 end Gen.com_thealgorithms_dynamicprogramming_KadaneAlgorithm

@@ -103,7 +103,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (v : I32) (adj color : Ref) (node : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int v), (Value.ref adj), (Value.ref color), (Value.int node)] h o ↔ AReaches P step (St.b0 v adj color node) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bipartite
 
 namespace isBipartite
@@ -114,7 +114,7 @@ theorem code_3 : code[3]? = some (.newarray .int) := rfl
 theorem code_4 : code[4]? = some (.astore 2) := rfl
 theorem code_5 : code[5]? = some (.aload 2) := rfl
 theorem code_6 : code[6]? = some (.iconst (-1#32)) := rfl
-theorem code_7 : code[7]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_8 : code[8]? = some (.iconst 0#32) := rfl
 theorem code_9 : code[9]? = some (.istore 3) := rfl
 theorem code_10 : code[10]? = some (.iload 3) := rfl
@@ -129,7 +129,7 @@ theorem code_18 : code[18]? = some (.iload 0) := rfl
 theorem code_19 : code[19]? = some (.aload 1) := rfl
 theorem code_20 : code[20]? = some (.aload 2) := rfl
 theorem code_21 : code[21]? = some (.iload 3) := rfl
-theorem code_22 : code[22]? = some (.invokestatic 166 4 .int) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 179 4 .int) := rfl
 theorem code_23 : code[23]? = some (.if_ .ne 26) := rfl
 theorem code_24 : code[24]? = some (.iconst 0#32) := rfl
 theorem code_25 : code[25]? = some (.ireturn .bool) := rfl
@@ -166,7 +166,7 @@ def step_b0 (v : I32) (adj : Ref) (h : Heap) : AStep St :=
   bif BitVec.slt (v + 1#32) 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    AStep.call 793 [(Value.ref (Ref.addr (Array.size h))), (Value.int (-1#32))] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat (v + 1#32)) 0#32))) RetTy.void (fun _ => (St.b8 v adj (Ref.addr (Array.size h))))
+    AStep.call 968 [(Value.ref (Ref.addr (Array.size h))), (Value.int (-1#32))] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat (v + 1#32)) 0#32))) RetTy.void (fun _ => (St.b8 v adj (Ref.addr (Array.size h))))
 
 def step_b8 (v : I32) (adj color : Ref) (h : Heap) : AStep St :=
   AStep.jump (St.b10 v adj color 0#32) h
@@ -191,7 +191,7 @@ def step_b13 (v : I32) (adj color : Ref) (i : I32) (h : Heap) : AStep St :=
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b18 (v : I32) (adj color : Ref) (i : I32) (h : Heap) : AStep St :=
-  AStep.call 166 [(Value.int v), (Value.ref adj), (Value.ref color), (Value.int i)] h RetTy.int (fun r1' => (St.b23 v adj color i r1'))
+  AStep.call 179 [(Value.int v), (Value.ref adj), (Value.ref color), (Value.int i)] h RetTy.int (fun r1' => (St.b23 v adj color i r1'))
 
 def step_b23 (v : I32) (adj color : Ref) (i s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = 0#32) then
@@ -296,7 +296,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (v : I32) (adj : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int v), (Value.ref adj)] h o ↔ AReaches P step (St.b0 v adj) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isBipartite
 
 end Gen.com_thealgorithms_datastructures_graphs_BipartiteGraphDFS

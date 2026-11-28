@@ -10,6 +10,71 @@ set_option maxHeartbeats 2000000
 
 namespace Gen.com_thealgorithms_matrix_QRDecomposition
 
+namespace getColumn
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b21 (matrix : Ref) (col m : I32) (column : Ref) (l4 : I32) (h : Heap) : Outcome :=
+  (Outcome.returned (some (Value.ref column)) h)
+
+theorem fn_b21_ok (P : Program) (hd : Deps P) (matrix : Ref) (col m : I32) (column : Ref) (l4 : I32) (h : Heap) :
+    AReaches P step (St.b21 matrix col m column l4) h (fn_b21 matrix col m column l4 h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b21 matrix col m column l4 h) (fn_b21 matrix col m column l4 h)
+  unfold step_b21 fn_b21
+  exact .halt
+
+@[jvm_fn] def fn_b11 (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) : Outcome :=
+  (Outcome.unsupported "aaload")
+
+theorem fn_b11_ok (P : Program) (hd : Deps P) (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) :
+    AReaches P step (St.b11 matrix col m column i) h (fn_b11 matrix col m column i h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b11 matrix col m column i h) (fn_b11 matrix col m column i h)
+  unfold step_b11 fn_b11
+  exact .halt
+
+@[jvm_fn] def fn_b8 (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) : Outcome :=
+  bif BitVec.sle m i then
+    fn_b21 matrix col m column i h
+  else
+    fn_b11 matrix col m column i h
+
+theorem fn_b8_ok (P : Program) (hd : Deps P) (matrix : Ref) (col m : I32) (column : Ref) (i : I32) (h : Heap) :
+    AReaches P step (St.b8 matrix col m column i) h (fn_b8 matrix col m column i h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b8 matrix col m column i h) (fn_b8 matrix col m column i h)
+  unfold step_b8 fn_b8
+  exact .cond (.jump (fn_b21_ok P hd matrix col m column i h)) (.jump (fn_b11_ok P hd matrix col m column i h))
+
+@[jvm_fn] def fn_b0 (matrix : Ref) (col : I32) (h : Heap) : Outcome :=
+  Heap.withArrLen h matrix
+    ((JExn.nullPointer.outcome h))
+    (Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.slt (BitVec.ofNat 32 n1') 0#32 then
+        (JExn.negativeArraySize.outcome h)
+      else
+        fn_b8 matrix col (BitVec.ofNat 32 n1') (Ref.addr (Array.size h)) 0#32 (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#64))))
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (matrix : Ref) (col : I32) (h : Heap) :
+    AReaches P step (St.b0 matrix col) h (fn_b0 matrix col h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 matrix col h) (fn_b0 matrix col h)
+  unfold step_b0 fn_b0
+  exact .withArrLen (.halt) (.halt) (fun n1' => .cond (.halt) (.jump (fn_b8_ok P hd matrix col (BitVec.ofNat 32 n1') (Ref.addr (Array.size h)) 0#32 (Heap.alloc h (HeapObj.larr true (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#64))))))
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (matrix : Ref) (col : I32) (h : Heap) : Outcome :=
+  fn_b0 matrix col h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (matrix : Ref) (col : I32) (h : Heap) :
+    Calls P id [(Value.ref matrix), (Value.int col)] h (fn matrix col h) :=
+  (correct P hd.1 matrix col h _).mpr (fn_b0_ok P hd matrix col h)
+end getColumn
+
 namespace hasValidRows
 /-- The methods this one calls are where its bytecode expects them. -/
 def Deps (P : Program) : Prop :=

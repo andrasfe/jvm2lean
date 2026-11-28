@@ -12,11 +12,11 @@ def code : Array JVM.Instr := #[
   .arraylength,
   .iconst 1#32,
   .isub,
-  .invokestatic 220 3 .int,
+  .invokestatic 235 3 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/divideandconquer/CountingInversions.countInversions:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 218
+abbrev id : Nat := 233
 end countInversions
 
 namespace mergeAndCount
@@ -135,7 +135,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/divideandconquer/CountingInversions.mergeAndCount:([IIII)I", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 219
+abbrev id : Nat := 234
 end mergeAndCount
 
 namespace mergeSortAndCount
@@ -160,7 +160,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 3,
-  .invokestatic 220 3 .int,
+  .invokestatic 235 3 .int,
   .iadd,
   .istore 4,
   .iload 4,
@@ -169,7 +169,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 220 3 .int,
+  .invokestatic 235 3 .int,
   .iadd,
   .istore 4,
   .iload 4,
@@ -177,14 +177,14 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 3,
   .iload 2,
-  .invokestatic 219 4 .int,
+  .invokestatic 234 4 .int,
   .iadd,
   .istore 4,
   .iload 4,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/divideandconquer/CountingInversions.mergeSortAndCount:([III)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 220
+abbrev id : Nat := 235
 end mergeSortAndCount
 
 end Gen.com_thealgorithms_divideandconquer_CountingInversions

@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/DecimalToHexadecimal.removeLeadingZeros:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 145
+abbrev id : Nat := 147
 end removeLeadingZeros
 
 end Gen.com_thealgorithms_conversions_DecimalToHexadecimal

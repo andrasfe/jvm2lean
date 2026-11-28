@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .iload 4,
   .iload 3,
   .iload 1,
-  .invokestatic 635 4 .void,
+  .invokestatic 759 4 .void,
   .iinc 4 (-1#32),
   .goto 12,
   .iload 2,
@@ -35,20 +35,20 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 4,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .aload 0,
   .iconst 0#32,
   .iload 4,
   .iload 1,
   .isub,
   .iload 1,
-  .invokestatic 635 4 .void,
+  .invokestatic 759 4 .void,
   .iinc 4 (-1#32),
   .goto 23,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/IntrospectiveSort.heapSort:([Ljava/lang/Comparable;II)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 634
+abbrev id : Nat := 758
 end heapSort
 
 namespace heapify
@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iadd,
   .unsupported "aaload",
-  .invokestatic 670 2 .int,
+  .invokestatic 794 2 .int,
   .if_ .eq 31,
   .iload 4,
   .istore 6,
@@ -98,7 +98,7 @@ def code : Array JVM.Instr := #[
   .iload 6,
   .iadd,
   .unsupported "aaload",
-  .invokestatic 670 2 .int,
+  .invokestatic 794 2 .int,
   .if_ .eq 48,
   .iload 5,
   .istore 6,
@@ -112,16 +112,16 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iload 6,
   .iadd,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .aload 0,
   .iload 6,
   .iload 2,
   .iload 3,
-  .invokestatic 635 4 .void,
+  .invokestatic 759 4 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/IntrospectiveSort.heapify:([Ljava/lang/Comparable;III)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 635
+abbrev id : Nat := 759
 end heapify
 
 namespace insertionSort
@@ -149,7 +149,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .unsupported "aaload",
   .aload 4,
-  .invokestatic 670 2 .int,
+  .invokestatic 794 2 .int,
   .if_ .eq 34,
   .aload 0,
   .iload 5,
@@ -172,7 +172,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/IntrospectiveSort.insertionSort:([Ljava/lang/Comparable;II)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 636
+abbrev id : Nat := 760
 end insertionSort
 
 namespace introspectiveSort
@@ -188,12 +188,12 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 634 3 .void,
+  .invokestatic 758 3 .void,
   .return_,
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 638 3 .int,
+  .invokestatic 762 3 .int,
   .istore 4,
   .aload 0,
   .iload 4,
@@ -203,7 +203,7 @@ def code : Array JVM.Instr := #[
   .iload 3,
   .iconst 1#32,
   .isub,
-  .invokestatic 637 4 .void,
+  .invokestatic 761 4 .void,
   .iload 4,
   .iconst 1#32,
   .isub,
@@ -212,32 +212,32 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 636 3 .void,
+  .invokestatic 760 3 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/IntrospectiveSort.introspectiveSort:([Ljava/lang/Comparable;III)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 637
+abbrev id : Nat := 761
 end introspectiveSort
 
 namespace partition
 /-- Bytecode of `com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I`. -/
 def code : Array JVM.Instr := #[
   .iload 1,
-  .unsupported "invokestatic java/lang/Math.random:()D (floating point)",
+  .invokestatic 955 0 .double,
   .iload 2,
   .iload 1,
   .isub,
   .iconst 1#32,
   .iadd,
-  .unsupported "i2d (floating point)",
-  .unsupported "dmul (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .dmul,
+  .d2i,
   .iadd,
   .istore 3,
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .aload 0,
   .iload 2,
   .unsupported "aaload",
@@ -255,13 +255,13 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 6,
   .unsupported "aaload",
-  .invokestatic 671 2 .int,
+  .invokestatic 795 2 .int,
   .if_ .eq 40,
   .iinc 5 1#32,
   .aload 0,
   .iload 5,
   .iload 6,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .iinc 6 1#32,
   .goto 26,
   .aload 0,
@@ -269,14 +269,14 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .iload 5,
   .iconst 1#32,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/IntrospectiveSort.partition:([Ljava/lang/Comparable;II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 638
+abbrev id : Nat := 762
 end partition
 
 end Gen.com_thealgorithms_sorts_IntrospectiveSort

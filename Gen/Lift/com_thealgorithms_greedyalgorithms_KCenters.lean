@@ -23,7 +23,7 @@ theorem code_7 : code[7]? = some (.newarray .int) := rfl
 theorem code_8 : code[8]? = some (.astore 4) := rfl
 theorem code_9 : code[9]? = some (.aload 4) := rfl
 theorem code_10 : code[10]? = some (.iconst 2147483647#32) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 793 2 .void) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 968 2 .void) := rfl
 theorem code_12 : code[12]? = some (.aload 3) := rfl
 theorem code_13 : code[13]? = some (.iconst 0#32) := rfl
 theorem code_14 : code[14]? = some (.iconst 1#32) := rfl
@@ -108,7 +108,7 @@ theorem code_104 : code[104]? = some (.iaload) := rfl
 theorem code_105 : code[105]? = some (.istore 9) := rfl
 theorem code_106 : code[106]? = some (.iload 5) := rfl
 theorem code_107 : code[107]? = some (.iload 9) := rfl
-theorem code_108 : code[108]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_108 : code[108]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_109 : code[109]? = some (.istore 5) := rfl
 theorem code_110 : code[110]? = some (.iinc 8 1#32) := rfl
 theorem code_111 : code[111]? = some (.goto 99) := rfl
@@ -176,7 +176,7 @@ def step_b0 (distances : Ref) (k : I32) (h : Heap) : AStep St :=
         bif BitVec.slt (BitVec.ofNat 32 n1') 0#32 then
           AStep.halt (JExn.negativeArraySize.outcome (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))))
         else
-          AStep.call 793 [(Value.ref (Ref.addr (Array.size (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32)))))), (Value.int 2147483647#32)] (Heap.alloc (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))) (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))) RetTy.void (fun _ => (St.b12 distances k (BitVec.ofNat 32 n1') (Ref.addr (Array.size h)) (Ref.addr (Array.size (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))))))))
+          AStep.call 968 [(Value.ref (Ref.addr (Array.size (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32)))))), (Value.int 2147483647#32)] (Heap.alloc (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))) (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))) RetTy.void (fun _ => (St.b12 distances k (BitVec.ofNat 32 n1') (Ref.addr (Array.size h)) (Ref.addr (Array.size (Heap.alloc h (HeapObj.iarr ElemKind.bool (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n1')) 0#32))))))))
 
 def step_b12 (distances : Ref) (k n_ : I32) (selected maxDist : Ref) (h : Heap) : AStep St :=
   Heap.withIArr h selected isByteKind
@@ -315,7 +315,7 @@ def step_b102 (distances : Ref) (k n_ : I32) (selected maxDist : Ref) (result : 
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds l8 (Array.size d1') then
-        AStep.call 784 [(Value.int result), (Value.int (Array.getD d1' (BitVec.toNat l8) 0#32))] h RetTy.int (fun r2' => (St.b109 distances k n_ selected maxDist result l6 l7 l8 (Array.getD d1' (BitVec.toNat l8) 0#32) r2'))
+        AStep.call 949 [(Value.int result), (Value.int (Array.getD d1' (BitVec.toNat l8) 0#32))] h RetTy.int (fun r2' => (St.b109 distances k n_ selected maxDist result l6 l7 l8 (Array.getD d1' (BitVec.toNat l8) 0#32) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -517,7 +517,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (distances : Ref) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref distances), (Value.int k)] h o ↔ AReaches P step (St.b0 distances k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findKCenters
 
 end Gen.com_thealgorithms_greedyalgorithms_KCenters

@@ -82,7 +82,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/LetterCombinationsOfPhoneNumber.generateCombinations:([IILjava/lang/StringBuilder;)Ljava/util/List;", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 723
+abbrev id : Nat := 868
 end generateCombinations
 
 end Gen.com_thealgorithms_strings_LetterCombinationsOfPhoneNumber

@@ -16,7 +16,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PollardRho.g:(II)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 450
+abbrev id : Nat := 513
 end g
 
 namespace pollardRho
@@ -33,20 +33,20 @@ def code : Array JVM.Instr := #[
   .if_icmp .ne 27,
   .iload 1,
   .iload 0,
-  .invokestatic 450 2 .int,
+  .invokestatic 513 2 .int,
   .istore 1,
   .iload 2,
   .iload 0,
-  .invokestatic 450 2 .int,
+  .invokestatic 513 2 .int,
   .iload 0,
-  .invokestatic 450 2 .int,
+  .invokestatic 513 2 .int,
   .istore 2,
   .iload 1,
   .iload 2,
   .isub,
-  .invokestatic 781 1 .int,
+  .invokestatic 943 1 .int,
   .iload 0,
-  .invokestatic 391 2 .int,
+  .invokestatic 447 2 .int,
   .istore 3,
   .goto 6,
   .iload 3,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PollardRho.pollardRho:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 451
+abbrev id : Nat := 514
 end pollardRho
 
 end Gen.com_thealgorithms_maths_PollardRho

@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "java/security/MessageDigest.isEqual:([B[B)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 789
+abbrev id : Nat := 963
 end isEqual
 
 end Gen.java_security_MessageDigest

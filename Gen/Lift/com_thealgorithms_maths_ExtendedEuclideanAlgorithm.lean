@@ -35,7 +35,7 @@ theorem code_19 : code[19]? = some (.lload 2) := rfl
 theorem code_20 : code[20]? = some (.lload 0) := rfl
 theorem code_21 : code[21]? = some (.lload 2) := rfl
 theorem code_22 : code[22]? = some (.lrem) := rfl
-theorem code_23 : code[23]? = some (.invokestatic 365 2 .ref) := rfl
+theorem code_23 : code[23]? = some (.invokestatic 418 2 .ref) := rfl
 theorem code_24 : code[24]? = some (.astore 4) := rfl
 theorem code_25 : code[25]? = some (.aload 4) := rfl
 theorem code_26 : code[26]? = some (.iconst 0#32) := rfl
@@ -99,47 +99,47 @@ def step_b4 (a b : I64) (h : Heap) : AStep St :=
   bif BitVec.slt 3#32 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    Heap.withLArr (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) (Ref.addr (Array.size h))
-      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64)))))
+    Heap.withLArr (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) (Ref.addr (Array.size h)) false
+      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64)))))
       (AStep.halt Outcome.stuck)
       (fun a1' d2' =>
         bif inBounds 0#32 (Array.size d2') then
-          Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) (Ref.addr (Array.size h))
-            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a)))))
+          Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) (Ref.addr (Array.size h)) false
+            (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a)))))
             (AStep.halt Outcome.stuck)
             (fun a3' d4' =>
               bif inBounds 1#32 (Array.size d4') then
-                Heap.withLArr (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64))) (Ref.addr (Array.size h))
-                  (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64)))))
+                Heap.withLArr (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr false (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64))) (Ref.addr (Array.size h)) false
+                  (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr false (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64)))))
                   (AStep.halt Outcome.stuck)
                   (fun a5' d6' =>
                     bif inBounds 2#32 (Array.size d6') then
-                      AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64))) a5' (HeapObj.larr (Array.setIfInBounds d6' (BitVec.toNat 2#32) 0#64))))
+                      AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr false (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64))) a5' (HeapObj.larr false (Array.setIfInBounds d6' (BitVec.toNat 2#32) 0#64))))
                     else
-                      AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64)))))
+                      AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a))) a3' (HeapObj.larr false (Array.setIfInBounds d4' (BitVec.toNat 1#32) 1#64)))))
               else
-                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat 0#32) a)))))
+                AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat 0#32) a)))))
         else
-          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64)))))
+          AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64)))))
 
 def step_b19 (a b : I64) (h : Heap) : AStep St :=
   bif decide (b = 0#64) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 365 [(Value.long b), (Value.long (BitVec.srem a b))] h RetTy.ref (fun r1' => (St.b24 a b r1'))
+    AStep.call 418 [(Value.long b), (Value.long (BitVec.srem a b))] h RetTy.ref (fun r1' => (St.b24 a b r1'))
 
 def step_b24 (a b : I64) (s0 : Ref) (h : Heap) : AStep St :=
-  Heap.withLArr h s0
+  Heap.withLArr h s0 false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun _ d1' =>
       bif inBounds 0#32 (Array.size d1') then
-        Heap.withLArr h s0
+        Heap.withLArr h s0 false
           (AStep.halt (JExn.nullPointer.outcome h))
           (AStep.halt Outcome.stuck)
           (fun _ d2' =>
             bif inBounds 1#32 (Array.size d2') then
-              Heap.withLArr h s0
+              Heap.withLArr h s0 false
                 (AStep.halt (JExn.nullPointer.outcome h))
                 (AStep.halt Outcome.stuck)
                 (fun _ d3' =>
@@ -150,28 +150,28 @@ def step_b24 (a b : I64) (s0 : Ref) (h : Heap) : AStep St :=
                       bif BitVec.slt 3#32 0#32 then
                         AStep.halt (JExn.negativeArraySize.outcome h)
                       else
-                        Heap.withLArr (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) (Ref.addr (Array.size h))
-                          (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64)))))
+                        Heap.withLArr (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) (Ref.addr (Array.size h)) false
+                          (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64)))))
                           (AStep.halt Outcome.stuck)
                           (fun a4' d5' =>
                             bif inBounds 0#32 (Array.size d5') then
-                              Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) (Ref.addr (Array.size h))
-                                (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64))))))
+                              Heap.withLArr (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) (Ref.addr (Array.size h)) false
+                                (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64))))))
                                 (AStep.halt Outcome.stuck)
                                 (fun a6' d7' =>
                                   bif inBounds 1#32 (Array.size d7') then
-                                    Heap.withLArr (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64)))) (Ref.addr (Array.size h))
-                                      (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64))))))
+                                    Heap.withLArr (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr false (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64)))) (Ref.addr (Array.size h)) false
+                                      (AStep.halt (JExn.nullPointer.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr false (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64))))))
                                       (AStep.halt Outcome.stuck)
                                       (fun a8' d9' =>
                                         bif inBounds 2#32 (Array.size d9') then
-                                          AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64)))) a8' (HeapObj.larr (Array.setIfInBounds d9' (BitVec.toNat 2#32) ((Array.getD d2' (BitVec.toNat 1#32) 0#64) - ((BitVec.sdiv a b) * (Array.getD d3' (BitVec.toNat 2#32) 0#64)))))))
+                                          AStep.halt (Outcome.returned (some (Value.ref (Ref.addr (Array.size h)))) (Heap.put (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr false (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64)))) a8' (HeapObj.larr false (Array.setIfInBounds d9' (BitVec.toNat 2#32) ((Array.getD d2' (BitVec.toNat 1#32) 0#64) - ((BitVec.sdiv a b) * (Array.getD d3' (BitVec.toNat 2#32) 0#64)))))))
                                         else
-                                          AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64))))))
+                                          AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64)))) a6' (HeapObj.larr false (Array.setIfInBounds d7' (BitVec.toNat 1#32) (Array.getD d3' (BitVec.toNat 2#32) 0#64))))))
                                   else
-                                    AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64))))))
+                                    AStep.halt (JExn.arrayIndex.outcome (Heap.put (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64))) a4' (HeapObj.larr false (Array.setIfInBounds d5' (BitVec.toNat 0#32) (Array.getD d1' (BitVec.toNat 0#32) 0#64))))))
                             else
-                              AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat 3#32) 0#64)))))
+                              AStep.halt (JExn.arrayIndex.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat 3#32) 0#64)))))
                   else
                     AStep.halt (JExn.arrayIndex.outcome h))
             else
@@ -227,7 +227,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long a), (Value.long b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end extendedGCD
 
 end Gen.com_thealgorithms_maths_ExtendedEuclideanAlgorithm

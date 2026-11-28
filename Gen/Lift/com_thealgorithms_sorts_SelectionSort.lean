@@ -109,7 +109,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (startIndex : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int startIndex)] h o ↔ AReaches P step (St.b0 array startIndex) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findIndexOfMin
 
 end Gen.com_thealgorithms_sorts_SelectionSort

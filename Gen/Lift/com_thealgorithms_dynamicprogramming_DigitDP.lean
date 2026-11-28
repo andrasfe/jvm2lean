@@ -25,13 +25,13 @@ theorem code_9 : code[9]? = some (.lconst 0#64) := rfl
 theorem code_10 : code[10]? = some (.lreturn) := rfl
 theorem code_11 : code[11]? = some (.lload 2) := rfl
 theorem code_12 : code[12]? = some (.iload 4) := rfl
-theorem code_13 : code[13]? = some (.invokestatic 237 2 .long) := rfl
+theorem code_13 : code[13]? = some (.invokestatic 252 2 .long) := rfl
 theorem code_14 : code[14]? = some (.lstore 5) := rfl
 theorem code_15 : code[15]? = some (.lload 0) := rfl
 theorem code_16 : code[16]? = some (.lconst 1#64) := rfl
 theorem code_17 : code[17]? = some (.lsub) := rfl
 theorem code_18 : code[18]? = some (.iload 4) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 237 2 .long) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 252 2 .long) := rfl
 theorem code_20 : code[20]? = some (.lstore 7) := rfl
 theorem code_21 : code[21]? = some (.lload 5) := rfl
 theorem code_22 : code[22]? = some (.lload 7) := rfl
@@ -80,10 +80,10 @@ def step_b9 (l r : I64) (target : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long 0#64)) h)
 
 def step_b11 (l r : I64) (target : I32) (h : Heap) : AStep St :=
-  AStep.call 237 [(Value.long r), (Value.int target)] h RetTy.long (fun r1' => (St.b14 l r target r1'))
+  AStep.call 252 [(Value.long r), (Value.int target)] h RetTy.long (fun r1' => (St.b14 l r target r1'))
 
 def step_b14 (l r : I64) (target : I32) (s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 237 [(Value.long (l - 1#64)), (Value.int target)] h RetTy.long (fun r1' => (St.b20 l r target s0 r1'))
+  AStep.call 252 [(Value.long (l - 1#64)), (Value.int target)] h RetTy.long (fun r1' => (St.b20 l r target s0 r1'))
 
 def step_b20 (l r : I64) (target : I32) (countR s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long (countR - s0))) h)
@@ -160,7 +160,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (l r : I64) (target : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long l), (Value.long r), (Value.int target)] h o ↔ AReaches P step (St.b0 l r target) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countRangeWithDigitSum
 
 namespace countWithDigitSum
@@ -237,7 +237,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I64) (target : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long number), (Value.int target)] h o ↔ AReaches P step (St.b0 number target) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countWithDigitSum
 
 namespace solve
@@ -280,7 +280,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (index currentSum tight : I32) (numStr : Ref) (target : I32) (dp : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int index), (Value.int currentSum), (Value.int tight), (Value.ref numStr), (Value.int target), (Value.ref dp)] h o ↔ AReaches P step (St.b0 index currentSum tight numStr target dp) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solve
 
 end Gen.com_thealgorithms_dynamicprogramming_DigitDP

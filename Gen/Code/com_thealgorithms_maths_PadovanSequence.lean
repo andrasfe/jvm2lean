@@ -48,7 +48,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PadovanSequence.padovan:(I)J", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 438
+abbrev id : Nat := 497
 end padovan
 
 end Gen.com_thealgorithms_maths_PadovanSequence

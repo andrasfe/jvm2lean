@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/CatalanNumber.findNthCatalan:(I)J", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 230
+abbrev id : Nat := 245
 end findNthCatalan
 
 end Gen.com_thealgorithms_dynamicprogramming_CatalanNumber

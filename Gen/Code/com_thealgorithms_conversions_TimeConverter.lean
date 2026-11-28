@@ -3,6 +3,45 @@ import JVM
 
 namespace Gen.com_thealgorithms_conversions_TimeConverter
 
+namespace convertTime
+/-- Bytecode of `com/thealgorithms/conversions/TimeConverter.convertTime:(DLjava/lang/String;Ljava/lang/String;)D`. -/
+def code : Array JVM.Instr := #[
+  .dload 0,
+  .dconst 0#64,
+  .dcmpg,
+  .if_ .ge 9,
+  .new_exn "java/lang/IllegalArgumentException",
+  .dup,
+  .ldc_str "timeValue must be a non-negative number.",
+  .init_exn true,
+  .athrow,
+  .aload 2,
+  .unsupported "invokestatic com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit; (returns an object)",
+  .astore 4,
+  .aload 3,
+  .unsupported "invokestatic com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit; (returns an object)",
+  .astore 5,
+  .aload 4,
+  .dload 0,
+  .unsupported "invokevirtual com/thealgorithms/conversions/TimeConverter$TimeUnit.toSeconds:(D)D",
+  .dstore 6,
+  .aload 5,
+  .dload 6,
+  .unsupported "invokevirtual com/thealgorithms/conversions/TimeConverter$TimeUnit.fromSeconds:(D)D",
+  .dstore 8,
+  .dload 8,
+  .dconst 4652007308841189376#64,
+  .dmul,
+  .invokestatic 956 1 .long,
+  .l2d,
+  .dconst 4652007308841189376#64,
+  .ddiv,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/conversions/TimeConverter.convertTime:(DLjava/lang/String;Ljava/lang/String;)D", maxLocals := 10, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 176
+end convertTime
+
 namespace resolveUnit
 /-- Bytecode of `com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit;`. -/
 def code : Array JVM.Instr := #[
@@ -35,7 +74,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/TimeConverter.resolveUnit:(Ljava/lang/String;)Lcom/thealgorithms/conversions/TimeConverter$TimeUnit;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 164
+abbrev id : Nat := 177
 end resolveUnit
 
 end Gen.com_thealgorithms_conversions_TimeConverter

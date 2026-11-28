@@ -19,18 +19,20 @@ public final class Ir {
     private Ir() {}
 
     public enum Op {
-        nop, aconst_null, iconst, lconst, ldc_str,
-        iload, lload, aload, istore, lstore, astore, iinc,
+        nop, aconst_null, iconst, lconst, fconst, dconst, ldc_str,
+        iload, lload, fload, dload, aload, istore, lstore, fstore, dstore, astore, iinc,
         pop, pop2, dup, dup_x1, dup_x2, dup2, dup2_x1, dup2_x2, swap,
         iadd, isub, imul, idiv, irem, ineg, ishl, ishr, iushr, iand, ior, ixor,
         ladd, lsub, lmul, ldiv, lrem, lneg, lshl, lshr, lushr, land, lor, lxor,
-        i2l, l2i, i2b, i2c, i2s, lcmp,
+        fadd, fsub, fmul, fdiv, frem, fneg, dadd, dsub, dmul, ddiv, drem, dneg,
+        i2l, l2i, i2b, i2c, i2s, i2f, i2d, l2f, l2d, f2i, f2l, f2d, d2i, d2l, d2f,
+        lcmp, fcmpl, fcmpg, dcmpl, dcmpg,
         if_, if_icmp, if_acmp, ifnull, ifnonnull, goto_,
         tableswitch, lookupswitch,
-        ireturn, lreturn, areturn, return_,
-        invokestatic, newarray, newarray_long, arraylength,
-        iaload, laload, baload, caload, saload,
-        iastore, lastore, bastore, castore, sastore,
+        ireturn, lreturn, freturn, dreturn, areturn, return_,
+        invokestatic, newarray, newarray_long, newarray_double, arraylength,
+        iaload, laload, faload, daload, baload, caload, saload,
+        iastore, lastore, fastore, dastore, bastore, castore, sastore,
         new_exn, init_exn, athrow, unsupported;
 
         /** Name of the Lean constructor / text mnemonic. */
@@ -41,7 +43,7 @@ public final class Ir {
 
     public static final class Ins {
         public final Op op;
-        /** Constant operand of iconst / lconst / iinc. */
+        /** Constant operand of iconst / lconst / iinc; bit pattern of fconst / dconst. */
         public long imm;
         /** Local slot (loads, stores, iinc) or argument count (invokestatic). */
         public int n;
@@ -53,7 +55,7 @@ public final class Ir {
         public int[] targets;
         /** Key of the callee (invokestatic), resolved to a method id when emitting. */
         public String callee;
-        /** Return kind at a call site: V, I, J or A. */
+        /** Return kind at a call site: V, I, J, F, D or A. */
         public char ret;
         /** if_acmp: true for if_acmpeq; init_exn: true if the constructor takes a message. */
         public boolean flag;
@@ -83,8 +85,11 @@ public final class Ir {
             switch (op) {
                 case iconst: return c + " " + lit32((int) imm);
                 case lconst: return c + " " + lit64(imm);
+                case fconst: return c + " " + bits32((int) imm);
+                case dconst: return c + " " + bits64(imm);
                 case ldc_str: return c + " " + leanString(s);
-                case iload: case lload: case aload: case istore: case lstore: case astore:
+                case iload: case lload: case fload: case dload: case aload:
+                case istore: case lstore: case fstore: case dstore: case astore:
                     return c + " " + n;
                 case iinc: return c + " " + n + " " + lit32((int) imm);
                 case if_: case if_icmp: return c + " ." + s + " " + target;
@@ -113,9 +118,11 @@ public final class Ir {
             String c = op.lname();
             switch (op) {
                 case iconst: return c + " " + (int) imm;
-                case lconst: return c + " " + imm;
+                case lconst: case dconst: return c + " " + imm;
+                case fconst: return c + " " + (int) imm;
                 case ldc_str: return c + " " + hex(s);
-                case iload: case lload: case aload: case istore: case lstore: case astore:
+                case iload: case lload: case fload: case dload: case aload:
+                case istore: case lstore: case fstore: case dstore: case astore:
                     return c + " " + n;
                 case iinc: return c + " " + n + " " + (int) imm;
                 case if_: case if_icmp: return c + " " + s + " " + target;
@@ -142,7 +149,7 @@ public final class Ir {
         public boolean endsFlow() {
             switch (op) {
                 case goto_: case tableswitch: case lookupswitch:
-                case ireturn: case lreturn: case areturn: case return_:
+                case ireturn: case lreturn: case freturn: case dreturn: case areturn: case return_:
                 case athrow: case unsupported:
                     return true;
                 default:
@@ -171,6 +178,8 @@ public final class Ir {
         public final String desc;
         public final boolean fromJdk;
         public boolean isStatic;
+        /** A native method that the Lean model implements directly ({@code JVM.nativeCall}). */
+        public boolean isNative;
         public int maxLocals;
         public final List<Ins> code = new ArrayList<>();
         /** Local variable names from the debug info: slot -> list of (startIdx, endIdx, name). */
@@ -190,6 +199,14 @@ public final class Ir {
 
         public String key() {
             return owner + "." + name + ":" + desc;
+        }
+
+        /** The method in the text format read by {@code Run/Text.lean}. */
+        public String text(java.util.function.ToIntFunction<String> methodId) {
+            if (isNative) return "native " + id + " " + hex(key()) + "\n";
+            StringBuilder sb = new StringBuilder("method " + id + " " + maxLocals + " " + hex(key()) + "\n");
+            for (Ins x : code) sb.append(x.text(methodId)).append('\n');
+            return sb.append("end\n").toString();
         }
 
         public boolean hasUnsupported() {
@@ -219,11 +236,23 @@ public final class Ir {
         return "(-" + java.math.BigInteger.valueOf(v).negate() + "#64)";
     }
 
+    /** A float bit pattern as a Lean {@code BitVec 32} literal (unsigned). */
+    public static String bits32(int v) {
+        return Integer.toUnsignedString(v) + "#32";
+    }
+
+    /** A double bit pattern as a Lean {@code BitVec 64} literal (unsigned). */
+    public static String bits64(long v) {
+        return Long.toUnsignedString(v) + "#64";
+    }
+
     public static String leanRet(char r) {
         switch (r) {
             case 'V': return ".void";
             case 'I': return ".int";
             case 'J': return ".long";
+            case 'F': return ".float";
+            case 'D': return ".double";
             default: return ".ref";
         }
     }

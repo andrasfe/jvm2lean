@@ -24,18 +24,18 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .isub,
-  .invokestatic 413 1 .int,
+  .invokestatic 472 1 .int,
   .iload 0,
   .iconst 2#32,
   .isub,
-  .invokestatic 413 1 .int,
+  .invokestatic 472 1 .int,
   .iadd,
   .iconst 1#32,
   .iadd,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LeonardoNumber.leonardoNumber:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 413
+abbrev id : Nat := 472
 end leonardoNumber
 
 namespace leonardoNumberIterative
@@ -81,7 +81,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/LeonardoNumber.leonardoNumberIterative:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 414
+abbrev id : Nat := 473
 end leonardoNumberIterative
 
 end Gen.com_thealgorithms_maths_LeonardoNumber

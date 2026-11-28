@@ -24,7 +24,7 @@ theorem code_8 : code[8]? = some (.aload 0) := rfl
 theorem code_9 : code[9]? = some (.iload 1) := rfl
 theorem code_10 : code[10]? = some (.iconst 1#32) := rfl
 theorem code_11 : code[11]? = some (.iadd) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 667 2 .int) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 791 2 .int) := rfl
 theorem code_13 : code[13]? = some (.istore 2) := rfl
 theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.iload 1) := rfl
@@ -58,7 +58,7 @@ def step_b6 (array : Ref) (start : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int start)) h)
 
 def step_b8 (array : Ref) (start : I32) (h : Heap) : AStep St :=
-  AStep.call 667 [(Value.ref array), (Value.int (start + 1#32))] h RetTy.int (fun r1' => (St.b13 array start r1'))
+  AStep.call 791 [(Value.ref array), (Value.int (start + 1#32))] h RetTy.int (fun r1' => (St.b13 array start r1'))
 
 def step_b13 (array : Ref) (start s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "aaload")
@@ -111,7 +111,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (start : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int start)] h o ↔ AReaches P step (St.b0 array start) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMinIndex
 
 namespace recursiveSelectionSort
@@ -126,13 +126,13 @@ theorem code_7 : code[7]? = some (.aload 0) := rfl
 theorem code_8 : code[8]? = some (.iload 1) := rfl
 theorem code_9 : code[9]? = some (.aload 0) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 667 2 .int) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 674 3 .void) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 791 2 .int) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 798 3 .void) := rfl
 theorem code_13 : code[13]? = some (.aload 0) := rfl
 theorem code_14 : code[14]? = some (.iload 1) := rfl
 theorem code_15 : code[15]? = some (.iconst 1#32) := rfl
 theorem code_16 : code[16]? = some (.iadd) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 668 2 .void) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 792 2 .void) := rfl
 theorem code_18 : code[18]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -167,13 +167,13 @@ def step_b6 (array : Ref) (index : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
 
 def step_b7 (array : Ref) (index : I32) (h : Heap) : AStep St :=
-  AStep.call 667 [(Value.ref array), (Value.int index)] h RetTy.int (fun r1' => (St.b12 array index array index r1'))
+  AStep.call 791 [(Value.ref array), (Value.int index)] h RetTy.int (fun r1' => (St.b12 array index array index r1'))
 
 def step_b12 (array : Ref) (index : I32) (s0 : Ref) (s1 s2 : I32) (h : Heap) : AStep St :=
-  AStep.call 674 [(Value.ref s0), (Value.int s1), (Value.int s2)] h RetTy.void (fun _ => (St.b13 array index))
+  AStep.call 798 [(Value.ref s0), (Value.int s1), (Value.int s2)] h RetTy.void (fun _ => (St.b13 array index))
 
 def step_b13 (array : Ref) (index : I32) (h : Heap) : AStep St :=
-  AStep.call 668 [(Value.ref array), (Value.int (index + 1#32))] h RetTy.void (fun _ => (St.b18 array index))
+  AStep.call 792 [(Value.ref array), (Value.int (index + 1#32))] h RetTy.void (fun _ => (St.b18 array index))
 
 def step_b18 (array : Ref) (index : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -242,7 +242,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (index : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int index)] h o ↔ AReaches P step (St.b0 array index) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end recursiveSelectionSort
 
 end Gen.com_thealgorithms_sorts_SelectionSortRecursive

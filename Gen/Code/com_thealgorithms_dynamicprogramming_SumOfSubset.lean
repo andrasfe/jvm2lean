@@ -25,14 +25,14 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iaload,
   .isub,
-  .invokestatic 277 3 .int,
+  .invokestatic 292 3 .int,
   .istore 3,
   .aload 0,
   .iload 1,
   .iconst 1#32,
   .isub,
   .iload 2,
-  .invokestatic 277 3 .int,
+  .invokestatic 292 3 .int,
   .istore 4,
   .iload 3,
   .if_ .ne 32,
@@ -44,7 +44,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/SumOfSubset.subsetSum:([III)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 277
+abbrev id : Nat := 292
 end subsetSum
 
 end Gen.com_thealgorithms_dynamicprogramming_SumOfSubset

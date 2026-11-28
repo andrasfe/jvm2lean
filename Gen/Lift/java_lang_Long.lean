@@ -97,7 +97,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (i : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long i)] h o ↔ AReaches P step (St.b0 i) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end bitCount
 
 namespace compare
@@ -222,7 +222,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x y : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long x), (Value.long y)] h o ↔ AReaches P step (St.b0 x y) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end compare
 
 namespace numberOfTrailingZeros
@@ -236,11 +236,11 @@ theorem code_6 : code[6]? = some (.lload 0) := rfl
 theorem code_7 : code[7]? = some (.iconst 32#32) := rfl
 theorem code_8 : code[8]? = some (.lushr) := rfl
 theorem code_9 : code[9]? = some (.l2i) := rfl
-theorem code_10 : code[10]? = some (.invokestatic 771 1 .int) := rfl
+theorem code_10 : code[10]? = some (.invokestatic 932 1 .int) := rfl
 theorem code_11 : code[11]? = some (.iadd) := rfl
 theorem code_12 : code[12]? = some (.goto 15) := rfl
 theorem code_13 : code[13]? = some (.iload 2) := rfl
-theorem code_14 : code[14]? = some (.invokestatic 771 1 .int) := rfl
+theorem code_14 : code[14]? = some (.invokestatic 932 1 .int) := rfl
 theorem code_15 : code[15]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -266,13 +266,13 @@ def step_b0 (i : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b5 i (BitVec.setWidth 32 i)) h
 
 def step_b5 (i : I64) (x : I32) (h : Heap) : AStep St :=
-  AStep.call 771 [(Value.int (BitVec.setWidth 32 (i >>> (32#32 &&& 63#32))))] h RetTy.int (fun r1' => (St.b11 i x 32#32 r1'))
+  AStep.call 932 [(Value.int (BitVec.setWidth 32 (i >>> (32#32 &&& 63#32))))] h RetTy.int (fun r1' => (St.b11 i x 32#32 r1'))
 
 def step_b11 (i : I64) (x s0 s1 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b15 i x (s0 + s1)) h
 
 def step_b13 (i : I64) (x : I32) (h : Heap) : AStep St :=
-  AStep.call 771 [(Value.int x)] h RetTy.int (fun r1' => (St.b15 i x r1'))
+  AStep.call 932 [(Value.int x)] h RetTy.int (fun r1' => (St.b15 i x r1'))
 
 def step_b15 (i : I64) (x s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -333,13 +333,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (i : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long i)] h o ↔ AReaches P step (St.b0 i) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end numberOfTrailingZeros
 
 namespace parseLong_Ljava_lang_String_J
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 10#32) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 780 2 .long) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 941 2 .long) := rfl
 theorem code_3 : code[3]? = some (.lreturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -353,7 +353,7 @@ def conc : St → Frame
   | .b3 s_ s0 => { pc := 3, locals := [(Value.ref s_)], stack := [(Value.long s0)] }
 
 def step_b0 (s_ : Ref) (h : Heap) : AStep St :=
-  AStep.call 780 [(Value.ref s_), (Value.int 10#32)] h RetTy.long (fun r1' => (St.b3 s_ r1'))
+  AStep.call 941 [(Value.ref s_), (Value.int 10#32)] h RetTy.long (fun r1' => (St.b3 s_ r1'))
 
 def step_b3 (s_ : Ref) (s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long s0)) h)
@@ -390,7 +390,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (s_ : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref s_)] h o ↔ AReaches P step (St.b0 s_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end parseLong_Ljava_lang_String_J
 
 namespace parseLong_Ljava_lang_StringI_J
@@ -542,7 +542,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (s_ : Ref) (radix : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref s_), (Value.int radix)] h o ↔ AReaches P step (St.b0 s_ radix) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end parseLong_Ljava_lang_StringI_J
 
 end Gen.java_lang_Long

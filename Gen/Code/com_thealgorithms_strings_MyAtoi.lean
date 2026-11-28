@@ -97,7 +97,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/MyAtoi.myAtoi:(Ljava/lang/String;)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 730
+abbrev id : Nat := 875
 end myAtoi
 
 end Gen.com_thealgorithms_strings_MyAtoi

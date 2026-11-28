@@ -122,7 +122,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (from_ to : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int from_), (Value.int to)] h o ↔ AReaches P step (St.b0 from_ to) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findAllInRange
 
 namespace isAmicableNumber
@@ -137,12 +137,12 @@ theorem code_7 : code[7]? = some (.init_exn true) := rfl
 theorem code_8 : code[8]? = some (.athrow) := rfl
 theorem code_9 : code[9]? = some (.iload 0) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
-theorem code_11 : code[11]? = some (.invokestatic 340 2 .int) := rfl
+theorem code_11 : code[11]? = some (.invokestatic 365 2 .int) := rfl
 theorem code_12 : code[12]? = some (.iload 1) := rfl
 theorem code_13 : code[13]? = some (.if_icmp .ne 21) := rfl
 theorem code_14 : code[14]? = some (.iload 1) := rfl
 theorem code_15 : code[15]? = some (.iload 1) := rfl
-theorem code_16 : code[16]? = some (.invokestatic 340 2 .int) := rfl
+theorem code_16 : code[16]? = some (.invokestatic 365 2 .int) := rfl
 theorem code_17 : code[17]? = some (.iload 0) := rfl
 theorem code_18 : code[18]? = some (.if_icmp .ne 21) := rfl
 theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
@@ -192,7 +192,7 @@ def step_b4 (a b : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := (Msg.some "Input numbers must be natural!") } (Heap.alloc h (HeapObj.exn "java/lang/IllegalArgumentException" (Msg.some "Input numbers must be natural!"))))
 
 def step_b9 (a b : I32) (h : Heap) : AStep St :=
-  AStep.call 340 [(Value.int a), (Value.int a)] h RetTy.int (fun r1' => (St.b12 a b r1'))
+  AStep.call 365 [(Value.int a), (Value.int a)] h RetTy.int (fun r1' => (St.b12 a b r1'))
 
 def step_b12 (a b s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = b) then
@@ -201,7 +201,7 @@ def step_b12 (a b s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b14 a b) h
 
 def step_b14 (a b : I32) (h : Heap) : AStep St :=
-  AStep.call 340 [(Value.int b), (Value.int b)] h RetTy.int (fun r1' => (St.b17 a b r1'))
+  AStep.call 365 [(Value.int b), (Value.int b)] h RetTy.int (fun r1' => (St.b17 a b r1'))
 
 def step_b17 (a b s0 : I32) (h : Heap) : AStep St :=
   bif !decide (s0 = a) then
@@ -314,7 +314,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int a), (Value.int b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isAmicableNumber
 
 namespace sumOfDividers
@@ -330,13 +330,13 @@ theorem code_8 : code[8]? = some (.irem) := rfl
 theorem code_9 : code[9]? = some (.if_ .ne 16) := rfl
 theorem code_10 : code[10]? = some (.iload 0) := rfl
 theorem code_11 : code[11]? = some (.iload 1) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 340 2 .int) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 365 2 .int) := rfl
 theorem code_13 : code[13]? = some (.iload 1) := rfl
 theorem code_14 : code[14]? = some (.iadd) := rfl
 theorem code_15 : code[15]? = some (.ireturn .int) := rfl
 theorem code_16 : code[16]? = some (.iload 0) := rfl
 theorem code_17 : code[17]? = some (.iload 1) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 340 2 .int) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 365 2 .int) := rfl
 theorem code_19 : code[19]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -378,13 +378,13 @@ def step_b5 (number divisor : I32) (h : Heap) : AStep St :=
       AStep.jump (St.b10 number (divisor + (-1#32))) h
 
 def step_b10 (number divisor : I32) (h : Heap) : AStep St :=
-  AStep.call 340 [(Value.int number), (Value.int divisor)] h RetTy.int (fun r1' => (St.b13 number divisor r1'))
+  AStep.call 365 [(Value.int number), (Value.int divisor)] h RetTy.int (fun r1' => (St.b13 number divisor r1'))
 
 def step_b13 (number divisor s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 + divisor))) h)
 
 def step_b16 (number divisor : I32) (h : Heap) : AStep St :=
-  AStep.call 340 [(Value.int number), (Value.int divisor)] h RetTy.int (fun r1' => (St.b19 number divisor r1'))
+  AStep.call 365 [(Value.int number), (Value.int divisor)] h RetTy.int (fun r1' => (St.b19 number divisor r1'))
 
 def step_b19 (number divisor s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int s0)) h)
@@ -461,7 +461,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number divisor : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number), (Value.int divisor)] h o ↔ AReaches P step (St.b0 number divisor) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sumOfDividers
 
 end Gen.com_thealgorithms_maths_AmicableNumber

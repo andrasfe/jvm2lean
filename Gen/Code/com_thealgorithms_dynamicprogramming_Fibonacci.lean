@@ -13,33 +13,33 @@ def code : Array JVM.Instr := #[
   .ldc_str "Input n must be non-negative",
   .init_exn true,
   .athrow,
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "dstore_1 (floating point)",
-  .unsupported "dconst_1 (floating point)",
-  .unsupported "dload_1 (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dstore_3 (floating point)",
-  .unsupported "dload_3 (floating point)",
+  .dconst 4617315517961601024#64,
+  .invokestatic 957 1 .double,
+  .dstore 1,
+  .dconst 4607182418800017408#64,
+  .dload 1,
+  .dadd,
+  .dconst 4611686018427387904#64,
+  .ddiv,
+  .dstore 3,
+  .dload 3,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.pow:(DD)D (floating point)",
-  .unsupported "dload_3 (floating point)",
-  .unsupported "dneg (floating point)",
+  .i2d,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dload 3,
+  .dneg,
   .iload 0,
   .ineg,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.pow:(DD)D (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dload_1 (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .dsub,
+  .dload 1,
+  .ddiv,
+  .d2i,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibBinet:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 239
+abbrev id : Nat := 254
 end fibBinet
 
 namespace fibBotUp
@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibBotUp:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 240
+abbrev id : Nat := 255
 end fibBotUp
 
 namespace fibMemo
@@ -137,11 +137,11 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .iconst 1#32,
   .isub,
-  .invokestatic 241 1 .int,
+  .invokestatic 256 1 .int,
   .iload 0,
   .iconst 2#32,
   .isub,
-  .invokestatic 241 1 .int,
+  .invokestatic 256 1 .int,
   .iadd,
   .istore 1,
   .unsupported "getstatic com/thealgorithms/dynamicprogramming/Fibonacci.CACHE",
@@ -155,7 +155,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibMemo:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 241
+abbrev id : Nat := 256
 end fibMemo
 
 namespace fibOptimized
@@ -195,7 +195,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/Fibonacci.fibOptimized:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 242
+abbrev id : Nat := 257
 end fibOptimized
 
 end Gen.com_thealgorithms_dynamicprogramming_Fibonacci

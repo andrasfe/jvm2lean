@@ -28,7 +28,7 @@ theorem code_14 : code[14]? = some (.iconst 0#32) := rfl
 theorem code_15 : code[15]? = some (.aload 0) := rfl
 theorem code_16 : code[16]? = some (.arraylength) := rfl
 theorem code_17 : code[17]? = some (.iload 1) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_19 : code[19]? = some (.unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -66,7 +66,7 @@ def step_b8 (original : Ref) (newLength : I32) (h : Heap) : AStep St :=
       (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat newLength) 0#32)))))
       (AStep.halt Outcome.stuck)
       (fun n1' =>
-        AStep.call 786 [(Value.int (BitVec.ofNat 32 n1')), (Value.int newLength)] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat newLength) 0#32))) RetTy.int (fun r2' => (St.b19 original newLength (Ref.addr (Array.size h)) original 0#32 (Ref.addr (Array.size h)) 0#32 r2')))
+        AStep.call 952 [(Value.int (BitVec.ofNat 32 n1')), (Value.int newLength)] (Heap.alloc h (HeapObj.iarr ElemKind.int (Array.replicate (BitVec.toNat newLength) 0#32))) RetTy.int (fun r2' => (St.b19 original newLength (Ref.addr (Array.size h)) original 0#32 (Ref.addr (Array.size h)) 0#32 r2')))
 
 def step_b19 (original : Ref) (newLength : I32) (copy s0 : Ref) (s1 : I32) (s2 : Ref) (s3 s4 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)")
@@ -119,7 +119,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (original : Ref) (newLength : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref original), (Value.int newLength)] h o ↔ AReaches P step (St.b0 original newLength) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end copyOf
 
 namespace copyOfRange_ABII_AB
@@ -152,7 +152,7 @@ theorem code_38 : code[38]? = some (.arraylength) := rfl
 theorem code_39 : code[39]? = some (.iload 1) := rfl
 theorem code_40 : code[40]? = some (.isub) := rfl
 theorem code_41 : code[41]? = some (.iload 3) := rfl
-theorem code_42 : code[42]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_42 : code[42]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_43 : code[43]? = some (.unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -211,7 +211,7 @@ def step_b30 (original : Ref) (from_ to newLength : I32) (h : Heap) : AStep St :
       (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.iarr ElemKind.byte (Array.replicate (BitVec.toNat newLength) 0#32)))))
       (AStep.halt Outcome.stuck)
       (fun n1' =>
-        AStep.call 786 [(Value.int ((BitVec.ofNat 32 n1') - from_)), (Value.int newLength)] (Heap.alloc h (HeapObj.iarr ElemKind.byte (Array.replicate (BitVec.toNat newLength) 0#32))) RetTy.int (fun r2' => (St.b43 original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2')))
+        AStep.call 952 [(Value.int ((BitVec.ofNat 32 n1') - from_)), (Value.int newLength)] (Heap.alloc h (HeapObj.iarr ElemKind.byte (Array.replicate (BitVec.toNat newLength) 0#32))) RetTy.int (fun r2' => (St.b43 original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2')))
 
 def step_b43 (original : Ref) (from_ to newLength : I32) (copy s0 : Ref) (s1 : I32) (s2 : Ref) (s3 s4 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)")
@@ -288,7 +288,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (original : Ref) (from_ to : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref original), (Value.int from_), (Value.int to)] h o ↔ AReaches P step (St.b0 original from_ to) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end copyOfRange_ABII_AB
 
 namespace copyOfRange_AJII_AJ
@@ -321,7 +321,7 @@ theorem code_38 : code[38]? = some (.arraylength) := rfl
 theorem code_39 : code[39]? = some (.iload 1) := rfl
 theorem code_40 : code[40]? = some (.isub) := rfl
 theorem code_41 : code[41]? = some (.iload 3) := rfl
-theorem code_42 : code[42]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_42 : code[42]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_43 : code[43]? = some (.unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -376,11 +376,11 @@ def step_b30 (original : Ref) (from_ to newLength : I32) (h : Heap) : AStep St :
   bif BitVec.slt newLength 0#32 then
     AStep.halt (JExn.negativeArraySize.outcome h)
   else
-    Heap.withArrLen (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64))) original
-      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64)))))
+    Heap.withArrLen (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64))) original
+      (AStep.halt (JExn.nullPointer.outcome (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64)))))
       (AStep.halt Outcome.stuck)
       (fun n1' =>
-        AStep.call 786 [(Value.int ((BitVec.ofNat 32 n1') - from_)), (Value.int newLength)] (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat newLength) 0#64))) RetTy.int (fun r2' => (St.b43 original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2')))
+        AStep.call 952 [(Value.int ((BitVec.ofNat 32 n1') - from_)), (Value.int newLength)] (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat newLength) 0#64))) RetTy.int (fun r2' => (St.b43 original from_ to newLength (Ref.addr (Array.size h)) original from_ (Ref.addr (Array.size h)) 0#32 r2')))
 
 def step_b43 (original : Ref) (from_ to newLength : I32) (copy s0 : Ref) (s1 : I32) (s2 : Ref) (s3 s4 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "invokestatic java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V (native)")
@@ -457,8 +457,116 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (original : Ref) (from_ to : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref original), (Value.int from_), (Value.int to)] h o ↔ AReaches P step (St.b0 original from_ to) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end copyOfRange_AJII_AJ
+
+namespace fill_ADD_V
+theorem code_0 : code[0]? = some (.iconst 0#32) := rfl
+theorem code_1 : code[1]? = some (.istore 3) := rfl
+theorem code_2 : code[2]? = some (.aload 0) := rfl
+theorem code_3 : code[3]? = some (.arraylength) := rfl
+theorem code_4 : code[4]? = some (.istore 4) := rfl
+theorem code_5 : code[5]? = some (.iload 3) := rfl
+theorem code_6 : code[6]? = some (.iload 4) := rfl
+theorem code_7 : code[7]? = some (.if_icmp .ge 14) := rfl
+theorem code_8 : code[8]? = some (.aload 0) := rfl
+theorem code_9 : code[9]? = some (.iload 3) := rfl
+theorem code_10 : code[10]? = some (.dload 1) := rfl
+theorem code_11 : code[11]? = some (.dastore) := rfl
+theorem code_12 : code[12]? = some (.iinc 3 1#32) := rfl
+theorem code_13 : code[13]? = some (.goto 5) := rfl
+theorem code_14 : code[14]? = some (.return_) := rfl
+
+/-- Block states: one constructor per basic block, carrying the live slots. -/
+inductive St where
+  | b0 (a : Ref) (val : F64)
+  | b5 (a : Ref) (val : F64) (i len_ : I32)
+  | b8 (a : Ref) (val : F64) (i len_ : I32)
+  | b14 (a : Ref) (val : F64) (l3 l4 : I32)
+
+/-- The concrete JVM frame a block state stands for. -/
+def conc : St → Frame
+  | .b0 a val => { pc := 0, locals := [(Value.ref a), (Value.double val), Value.top, Value.top, Value.top], stack := [] }
+  | .b5 a val i len_ => { pc := 5, locals := [(Value.ref a), (Value.double val), Value.top, (Value.int i), (Value.int len_)], stack := [] }
+  | .b8 a val i len_ => { pc := 8, locals := [(Value.ref a), (Value.double val), Value.top, (Value.int i), (Value.int len_)], stack := [] }
+  | .b14 a val l3 l4 => { pc := 14, locals := [(Value.ref a), (Value.double val), Value.top, (Value.int l3), (Value.int l4)], stack := [] }
+
+def step_b0 (a : Ref) (val : F64) (h : Heap) : AStep St :=
+  Heap.withArrLen h a
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun n1' =>
+      AStep.jump (St.b5 a val 0#32 (BitVec.ofNat 32 n1')) h)
+
+def step_b5 (a : Ref) (val : F64) (i len_ : I32) (h : Heap) : AStep St :=
+  bif BitVec.sle len_ i then
+    AStep.jump (St.b14 a val i len_) h
+  else
+    AStep.jump (St.b8 a val i len_) h
+
+def step_b8 (a : Ref) (val : F64) (i len_ : I32) (h : Heap) : AStep St :=
+  Heap.withLArr h a true
+    (AStep.halt (JExn.nullPointer.outcome h))
+    (AStep.halt Outcome.stuck)
+    (fun a1' d2' =>
+      bif inBounds i (Array.size d2') then
+        AStep.jump (St.b5 a val (i + 1#32) len_) (Heap.put h a1' (HeapObj.larr true (Array.setIfInBounds d2' (BitVec.toNat i) val)))
+      else
+        AStep.halt (JExn.arrayIndex.outcome h))
+
+def step_b14 (a : Ref) (val : F64) (l3 l4 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned none h)
+
+/-- The lifted method: what each block does. -/
+def step : St → Heap → AStep St
+  | .b0 a val, h => step_b0 a val h
+  | .b5 a val i len_, h => step_b5 a val i len_ h
+  | .b8 a val i len_, h => step_b8 a val i len_ h
+  | .b14 a val l3 l4, h => step_b14 a val l3 l4 h
+
+def len : St → Nat
+  | .b0 _ _ => 5
+  | .b5 _ _ _ _ => 3
+  | .b8 _ _ _ _ => 6
+  | .b14 _ _ _ _ => 1
+
+theorem sim_b0 (P : Program) (a : Ref) (val : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 5) code { pc := 0, locals := [(Value.ref a), (Value.double val), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b0 a val h).run P n code conc := by
+  jvm_sim [conc, step_b0, code_0, code_1, code_2, code_3, code_4]
+
+theorem sim_b5 (P : Program) (a : Ref) (val : F64) (i len_ : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 5, locals := [(Value.ref a), (Value.double val), Value.top, (Value.int i), (Value.int len_)], stack := [] } h =
+      (step_b5 a val i len_ h).run P n code conc := by
+  jvm_sim [conc, step_b5, code_5, code_6, code_7]
+
+theorem sim_b8 (P : Program) (a : Ref) (val : F64) (i len_ : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 6) code { pc := 8, locals := [(Value.ref a), (Value.double val), Value.top, (Value.int i), (Value.int len_)], stack := [] } h =
+      (step_b8 a val i len_ h).run P n code conc := by
+  jvm_sim [conc, step_b8, code_8, code_9, code_10, code_11, code_12, code_13]
+
+theorem sim_b14 (P : Program) (a : Ref) (val : F64) (l3 l4 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 1) code { pc := 14, locals := [(Value.ref a), (Value.double val), Value.top, (Value.int l3), (Value.int l4)], stack := [] } h =
+      (step_b14 a val l3 l4 h).run P n code conc := by
+  jvm_sim [conc, step_b14, code_14]
+
+theorem sim (P : Program) : BlockSim P code conc step len := by
+  intro s h n
+  cases s with
+  | b0 a val => exact sim_b0 P a val h n
+  | b5 a val i len_ => exact sim_b5 P a val i len_ h n
+  | b8 a val i len_ => exact sim_b8 P a val i len_ h n
+  | b14 a val l3 l4 => exact sim_b14 P a val l3 l4 h n
+
+theorem len_pos : ∀ s, 0 < len s := by
+  intro s; cases s <;> exact Nat.succ_pos _
+
+/-- **Equivalence.** Calling the method terminates with outcome `o` exactly when the lifted
+    transition system, started in its entry block, does. -/
+theorem correct (P : Program) (hP : P id = some method) (a : Ref) (val : F64) (h : Heap) (o : Outcome) :
+    Calls P id [(Value.ref a), (Value.double val)] h o ↔ AReaches P step (St.b0 a val) h o :=
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
+end fill_ADD_V
 
 namespace fill_AII_V
 theorem code_0 : code[0]? = some (.iconst 0#32) := rfl
@@ -565,7 +673,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (val : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int val)] h o ↔ AReaches P step (St.b0 a val) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fill_AII_V
 
 namespace fill_AJJ_V
@@ -613,12 +721,12 @@ def step_b5 (a : Ref) (val : I64) (i len_ : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b8 a val i len_) h
 
 def step_b8 (a : Ref) (val : I64) (i len_ : I32) (h : Heap) : AStep St :=
-  Heap.withLArr h a
+  Heap.withLArr h a false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun a1' d2' =>
       bif inBounds i (Array.size d2') then
-        AStep.jump (St.b5 a val (i + 1#32) len_) (Heap.put h a1' (HeapObj.larr (Array.setIfInBounds d2' (BitVec.toNat i) val)))
+        AStep.jump (St.b5 a val (i + 1#32) len_) (Heap.put h a1' (HeapObj.larr false (Array.setIfInBounds d2' (BitVec.toNat i) val)))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -673,7 +781,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (val : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.long val)] h o ↔ AReaches P step (St.b0 a val) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fill_AJJ_V
 
 namespace fill_AZZ_V
@@ -781,7 +889,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (val : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int val)] h o ↔ AReaches P step (St.b0 a val) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end fill_AZZ_V
 
 namespace legacyMergeSort_ALjava_lang_Object_V
@@ -823,7 +931,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a)] h o ↔ AReaches P step (St.b0 a) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end legacyMergeSort_ALjava_lang_Object_V
 
 namespace legacyMergeSort_ALjava_lang_ObjectLjava_util_Comparator_V
@@ -865,7 +973,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.ref c)] h o ↔ AReaches P step (St.b0 a c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end legacyMergeSort_ALjava_lang_ObjectLjava_util_Comparator_V
 
 namespace mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIII_V
@@ -918,14 +1026,14 @@ theorem code_59 : code[59]? = some (.iload 2) := rfl
 theorem code_60 : code[60]? = some (.iload 8) := rfl
 theorem code_61 : code[61]? = some (.iload 4) := rfl
 theorem code_62 : code[62]? = some (.ineg) := rfl
-theorem code_63 : code[63]? = some (.invokestatic 798 5 .void) := rfl
+theorem code_63 : code[63]? = some (.invokestatic 973 5 .void) := rfl
 theorem code_64 : code[64]? = some (.aload 1) := rfl
 theorem code_65 : code[65]? = some (.aload 0) := rfl
 theorem code_66 : code[66]? = some (.iload 8) := rfl
 theorem code_67 : code[67]? = some (.iload 3) := rfl
 theorem code_68 : code[68]? = some (.iload 4) := rfl
 theorem code_69 : code[69]? = some (.ineg) := rfl
-theorem code_70 : code[70]? = some (.invokestatic 798 5 .void) := rfl
+theorem code_70 : code[70]? = some (.invokestatic 973 5 .void) := rfl
 theorem code_71 : code[71]? = some (.aload 0) := rfl
 theorem code_72 : code[72]? = some (.iload 8) := rfl
 theorem code_73 : code[73]? = some (.iconst 1#32) := rfl
@@ -994,10 +1102,10 @@ def step_b38 (src dest : Ref) (low high off length l6 : I32) (l7 : Value) (h : H
   AStep.halt (Outcome.returned none h)
 
 def step_b39 (src dest : Ref) (low high off length : I32) (h : Heap) : AStep St :=
-  AStep.call 798 [(Value.ref dest), (Value.ref src), (Value.int (low + off)), (Value.int (((low + off) + (high + off)) >>> (1#32 &&& 31#32))), (Value.int (-off))] h RetTy.void (fun _ => (St.b64 src dest (low + off) (high + off) off length low high (((low + off) + (high + off)) >>> (1#32 &&& 31#32))))
+  AStep.call 973 [(Value.ref dest), (Value.ref src), (Value.int (low + off)), (Value.int (((low + off) + (high + off)) >>> (1#32 &&& 31#32))), (Value.int (-off))] h RetTy.void (fun _ => (St.b64 src dest (low + off) (high + off) off length low high (((low + off) + (high + off)) >>> (1#32 &&& 31#32))))
 
 def step_b64 (src dest : Ref) (low high off length destLow destHigh mid : I32) (h : Heap) : AStep St :=
-  AStep.call 798 [(Value.ref dest), (Value.ref src), (Value.int mid), (Value.int high), (Value.int (-off))] h RetTy.void (fun _ => (St.b71 src dest low high off length destLow destHigh mid))
+  AStep.call 973 [(Value.ref dest), (Value.ref src), (Value.int mid), (Value.int high), (Value.int (-off))] h RetTy.void (fun _ => (St.b71 src dest low high off length destLow destHigh mid))
 
 def step_b71 (src dest : Ref) (low high off length destLow destHigh mid : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "aaload")
@@ -1106,7 +1214,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (src dest : Ref) (low high off : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref src), (Value.ref dest), (Value.int low), (Value.int high), (Value.int off)] h o ↔ AReaches P step (St.b0 src dest low high off) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIII_V
 
 namespace mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIIILjava_util_Comparator_V
@@ -1161,7 +1269,7 @@ theorem code_60 : code[60]? = some (.iload 9) := rfl
 theorem code_61 : code[61]? = some (.iload 4) := rfl
 theorem code_62 : code[62]? = some (.ineg) := rfl
 theorem code_63 : code[63]? = some (.aload 5) := rfl
-theorem code_64 : code[64]? = some (.invokestatic 799 6 .void) := rfl
+theorem code_64 : code[64]? = some (.invokestatic 974 6 .void) := rfl
 theorem code_65 : code[65]? = some (.aload 1) := rfl
 theorem code_66 : code[66]? = some (.aload 0) := rfl
 theorem code_67 : code[67]? = some (.iload 9) := rfl
@@ -1169,7 +1277,7 @@ theorem code_68 : code[68]? = some (.iload 3) := rfl
 theorem code_69 : code[69]? = some (.iload 4) := rfl
 theorem code_70 : code[70]? = some (.ineg) := rfl
 theorem code_71 : code[71]? = some (.aload 5) := rfl
-theorem code_72 : code[72]? = some (.invokestatic 799 6 .void) := rfl
+theorem code_72 : code[72]? = some (.invokestatic 974 6 .void) := rfl
 theorem code_73 : code[73]? = some (.aload 5) := rfl
 theorem code_74 : code[74]? = some (.aload 0) := rfl
 theorem code_75 : code[75]? = some (.iload 9) := rfl
@@ -1239,10 +1347,10 @@ def step_b38 (src dest : Ref) (low high off : I32) (c : Ref) (length l7 : I32) (
   AStep.halt (Outcome.returned none h)
 
 def step_b39 (src dest : Ref) (low high off : I32) (c : Ref) (length : I32) (h : Heap) : AStep St :=
-  AStep.call 799 [(Value.ref dest), (Value.ref src), (Value.int (low + off)), (Value.int (((low + off) + (high + off)) >>> (1#32 &&& 31#32))), (Value.int (-off)), (Value.ref c)] h RetTy.void (fun _ => (St.b65 src dest (low + off) (high + off) off c length low high (((low + off) + (high + off)) >>> (1#32 &&& 31#32))))
+  AStep.call 974 [(Value.ref dest), (Value.ref src), (Value.int (low + off)), (Value.int (((low + off) + (high + off)) >>> (1#32 &&& 31#32))), (Value.int (-off)), (Value.ref c)] h RetTy.void (fun _ => (St.b65 src dest (low + off) (high + off) off c length low high (((low + off) + (high + off)) >>> (1#32 &&& 31#32))))
 
 def step_b65 (src dest : Ref) (low high off : I32) (c : Ref) (length destLow destHigh mid : I32) (h : Heap) : AStep St :=
-  AStep.call 799 [(Value.ref dest), (Value.ref src), (Value.int mid), (Value.int high), (Value.int (-off)), (Value.ref c)] h RetTy.void (fun _ => (St.b73 src dest low high off c length destLow destHigh mid))
+  AStep.call 974 [(Value.ref dest), (Value.ref src), (Value.int mid), (Value.int high), (Value.int (-off)), (Value.ref c)] h RetTy.void (fun _ => (St.b73 src dest low high off c length destLow destHigh mid))
 
 def step_b73 (src dest : Ref) (low high off : I32) (c : Ref) (length destLow destHigh mid : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.unsupported "aaload")
@@ -1351,7 +1459,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (src dest : Ref) (low high off : I32) (c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref src), (Value.ref dest), (Value.int low), (Value.int high), (Value.int off), (Value.ref c)] h o ↔ AReaches P step (St.b0 src dest low high off c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end mergeSort_ALjava_lang_ObjectALjava_lang_ObjectIIILjava_util_Comparator_V
 
 namespace sort_AC_V
@@ -1359,7 +1467,7 @@ theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.iconst 0#32) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
 theorem code_3 : code[3]? = some (.arraylength) := rfl
-theorem code_4 : code[4]? = some (.invokestatic 826 3 .void) := rfl
+theorem code_4 : code[4]? = some (.invokestatic 1001 3 .void) := rfl
 theorem code_5 : code[5]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -1377,7 +1485,7 @@ def step_b0 (a : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 826 [(Value.ref a), (Value.int 0#32), (Value.int (BitVec.ofNat 32 n1'))] h RetTy.void (fun _ => (St.b5 a)))
+      AStep.call 1001 [(Value.ref a), (Value.int 0#32), (Value.int (BitVec.ofNat 32 n1'))] h RetTy.void (fun _ => (St.b5 a)))
 
 def step_b5 (a : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -1414,7 +1522,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a)] h o ↔ AReaches P step (St.b0 a) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort_AC_V
 
 namespace sort_AI_V
@@ -1423,7 +1531,7 @@ theorem code_1 : code[1]? = some (.iconst 0#32) := rfl
 theorem code_2 : code[2]? = some (.iconst 0#32) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.arraylength) := rfl
-theorem code_5 : code[5]? = some (.invokestatic 828 4 .void) := rfl
+theorem code_5 : code[5]? = some (.invokestatic 1003 4 .void) := rfl
 theorem code_6 : code[6]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -1441,7 +1549,7 @@ def step_b0 (a : Ref) (h : Heap) : AStep St :=
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun n1' =>
-      AStep.call 828 [(Value.ref a), (Value.int 0#32), (Value.int 0#32), (Value.int (BitVec.ofNat 32 n1'))] h RetTy.void (fun _ => (St.b6 a)))
+      AStep.call 1003 [(Value.ref a), (Value.int 0#32), (Value.int 0#32), (Value.int (BitVec.ofNat 32 n1'))] h RetTy.void (fun _ => (St.b6 a)))
 
 def step_b6 (a : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -1478,7 +1586,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a)] h o ↔ AReaches P step (St.b0 a) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort_AI_V
 
 namespace sort_ALjava_lang_Object_V
@@ -1519,14 +1627,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a)] h o ↔ AReaches P step (St.b0 a) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort_ALjava_lang_Object_V
 
 namespace sort_ALjava_lang_ObjectLjava_util_Comparator_V
 theorem code_0 : code[0]? = some (.aload 1) := rfl
 theorem code_1 : code[1]? = some (.ifnonnull 5) := rfl
 theorem code_2 : code[2]? = some (.aload 0) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 802 1 .void) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 977 1 .void) := rfl
 theorem code_4 : code[4]? = some (.goto 20) := rfl
 theorem code_5 : code[5]? = some (.unsupported "getstatic java/util/Arrays$LegacyMergeSort.userRequested") := rfl
 theorem code_20 : code[20]? = some (.return_) := rfl
@@ -1554,7 +1662,7 @@ def step_b0 (a c : Ref) (h : Heap) : AStep St :=
     AStep.jump (St.b2 a c) h
 
 def step_b2 (a c : Ref) (h : Heap) : AStep St :=
-  AStep.call 802 [(Value.ref a)] h RetTy.void (fun _ => (St.b4 a c))
+  AStep.call 977 [(Value.ref a)] h RetTy.void (fun _ => (St.b4 a c))
 
 def step_b4 (a c : Ref) (h : Heap) : AStep St :=
   AStep.jump (St.b20 a c) h
@@ -1621,7 +1729,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.ref c)] h o ↔ AReaches P step (St.b0 a c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort_ALjava_lang_ObjectLjava_util_Comparator_V
 
 namespace swap
@@ -1664,7 +1772,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x : Ref) (a b : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref x), (Value.int a), (Value.int b)] h o ↔ AReaches P step (St.b0 x a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end swap
 
 end Gen.java_util_Arrays

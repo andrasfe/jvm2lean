@@ -81,7 +81,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ciphertext key : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref ciphertext), (Value.ref key)] h o ↔ AReaches P step (St.b0 ciphertext key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end decrypt
 
 namespace encrypt
@@ -154,7 +154,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (plaintext key : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref plaintext), (Value.ref key)] h o ↔ AReaches P step (St.b0 plaintext key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end encrypt
 
 namespace generateKey
@@ -237,7 +237,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (length : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int length)] h o ↔ AReaches P step (St.b0 length) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end generateKey
 
 namespace validateInputs
@@ -280,7 +280,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (input key : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref input), (Value.ref key)] h o ↔ AReaches P step (St.b0 input key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateInputs
 
 namespace xor
@@ -419,7 +419,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data key : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data), (Value.ref key)] h o ↔ AReaches P step (St.b0 data key) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end xor
 
 end Gen.com_thealgorithms_ciphers_OneTimePadCipher

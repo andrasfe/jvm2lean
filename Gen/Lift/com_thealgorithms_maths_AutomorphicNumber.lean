@@ -89,7 +89,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isAutomorphic2
 
 namespace isAutomorphic
@@ -121,7 +121,10 @@ theorem code_24 : code[24]? = some (.ldiv) := rfl
 theorem code_25 : code[25]? = some (.lstore 4) := rfl
 theorem code_26 : code[26]? = some (.goto 14) := rfl
 theorem code_27 : code[27]? = some (.lload 2) := rfl
-theorem code_28 : code[28]? = some (.unsupported "ldc2_w (floating point)") := rfl
+theorem code_28 : code[28]? = some (.dconst 4621819117588971520#64) := rfl
+theorem code_29 : code[29]? = some (.lload 6) := rfl
+theorem code_30 : code[30]? = some (.l2d) := rfl
+theorem code_31 : code[31]? = some (.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -166,7 +169,7 @@ def step_b18 (n_ square t numberOfdigits : I64) (h : Heap) : AStep St :=
     AStep.jump (St.b14 n_ square (BitVec.sdiv t 10#64) (numberOfdigits + 1#64)) h
 
 def step_b27 (n_ square t numberOfdigits : I64) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "ldc2_w (floating point)")
+  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -183,7 +186,7 @@ def len : St → Nat
   | .b6 _ => 8
   | .b14 _ _ _ _ => 4
   | .b18 _ _ _ _ => 9
-  | .b27 _ _ _ _ => 2
+  | .b27 _ _ _ _ => 5
 
 theorem sim_b0 (P : Program) (n_ : I64) (h : Heap) (n : Nat) :
     execFrom P (n + 4) code { pc := 0, locals := [(Value.long n_), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] } h =
@@ -211,9 +214,9 @@ theorem sim_b18 (P : Program) (n_ square t numberOfdigits : I64) (h : Heap) (n :
   jvm_sim [conc, step_b18, code_18, code_19, code_20, code_21, code_22, code_23, code_24, code_25, code_26]
 
 theorem sim_b27 (P : Program) (n_ square t numberOfdigits : I64) (h : Heap) (n : Nat) :
-    execFrom P (n + 2) code { pc := 27, locals := [(Value.long n_), Value.top, (Value.long square), Value.top, (Value.long t), Value.top, (Value.long numberOfdigits), Value.top, Value.top, Value.top], stack := [] } h =
+    execFrom P (n + 5) code { pc := 27, locals := [(Value.long n_), Value.top, (Value.long square), Value.top, (Value.long t), Value.top, (Value.long numberOfdigits), Value.top, Value.top, Value.top], stack := [] } h =
       (step_b27 n_ square t numberOfdigits h).run P n code conc := by
-  jvm_sim [conc, step_b27, code_27, code_28]
+  jvm_sim [conc, step_b27, code_27, code_28, code_29, code_30, code_31]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -232,7 +235,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isAutomorphic
 
 end Gen.com_thealgorithms_maths_AutomorphicNumber

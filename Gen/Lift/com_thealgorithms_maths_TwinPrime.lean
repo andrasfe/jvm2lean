@@ -13,12 +13,12 @@ namespace Gen.com_thealgorithms_maths_TwinPrime
 
 namespace getTwinPrime
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_2 : code[2]? = some (.if_ .eq 12) := rfl
 theorem code_3 : code[3]? = some (.iload 0) := rfl
 theorem code_4 : code[4]? = some (.iconst 2#32) := rfl
 theorem code_5 : code[5]? = some (.iadd) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 463 1 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 527 1 .int) := rfl
 theorem code_7 : code[7]? = some (.if_ .eq 12) := rfl
 theorem code_8 : code[8]? = some (.iload 0) := rfl
 theorem code_9 : code[9]? = some (.iconst 2#32) := rfl
@@ -46,7 +46,7 @@ def conc : St → Frame
   | .b12 inputNumber => { pc := 12, locals := [(Value.int inputNumber)], stack := [] }
 
 def step_b0 (inputNumber : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int inputNumber)] h RetTy.int (fun r1' => (St.b2 inputNumber r1'))
+  AStep.call 527 [(Value.int inputNumber)] h RetTy.int (fun r1' => (St.b2 inputNumber r1'))
 
 def step_b2 (inputNumber s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -55,7 +55,7 @@ def step_b2 (inputNumber s0 : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b3 inputNumber) h
 
 def step_b3 (inputNumber : I32) (h : Heap) : AStep St :=
-  AStep.call 463 [(Value.int (inputNumber + 2#32))] h RetTy.int (fun r1' => (St.b7 inputNumber r1'))
+  AStep.call 527 [(Value.int (inputNumber + 2#32))] h RetTy.int (fun r1' => (St.b7 inputNumber r1'))
 
 def step_b7 (inputNumber s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 0#32) then
@@ -133,7 +133,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (inputNumber : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int inputNumber)] h o ↔ AReaches P step (St.b0 inputNumber) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getTwinPrime
 
 end Gen.com_thealgorithms_maths_TwinPrime

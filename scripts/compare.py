@@ -6,7 +6,9 @@ Exit status 1 on any disagreement.  Counts are printed as JSON on stdout.
 
 Rules:
   * model `stuck`        -> FAIL  (ill-typed state: transcriber or model bug)
-  * model `unsupported`  -> FAIL if --no-unsupported (methods that are fully modelled), else "unverified"
+  * model `unsupported`  -> FAIL if --no-unsupported (methods that are fully modelled), else "unverified";
+                            a reason listed in DATA_DEPENDENT is always "unverified": the method is
+                            modelled, but this particular input makes it ask for something unspecified
   * model `outoffuel`    -> inconclusive
   * `threw C m`: classes must agree; messages must agree unless the model says `?`
     (exceptions raised by the JVM itself: the JVMS does not specify their message)
@@ -14,6 +16,18 @@ Rules:
 """
 import json
 import sys
+
+
+# Reasons for `unsupported` that depend on the input, not on the instruction set (substring match).
+DATA_DEPENDENT = ["of a NaN (its bit pattern is not specified)"]
+
+
+def data_dependent(act):
+    try:
+        reason = bytes.fromhex(act.split(" ", 1)[1]).decode("utf-8")
+    except (IndexError, ValueError):
+        return False
+    return any(d in reason for d in DATA_DEPENDENT)
 
 
 def load(path):
@@ -56,7 +70,7 @@ def main():
             bad.append((cid, e, "<no output>"))
         elif a == "outoffuel":
             counts["inconclusive"] += 1
-        elif a.startswith("unsupported") and not strict:
+        elif a.startswith("unsupported") and (not strict or data_dependent(a)):
             counts["unverified"] += 1
         elif agree(e, a):
             counts["agree"] += 1

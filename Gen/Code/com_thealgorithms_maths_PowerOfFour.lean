@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PowerOfFour.isPowerOfFour:(I)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 453
+abbrev id : Nat := 516
 end isPowerOfFour
 
 end Gen.com_thealgorithms_maths_PowerOfFour

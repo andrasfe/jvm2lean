@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/graph/PushRelabel$State.residual",
   .aload 1,
   .unsupported "getfield com/thealgorithms/graph/PushRelabel$State.height",
-  .invokestatic 314 3 .void,
+  .invokestatic 335 3 .void,
   .aload 1,
   .unsupported "getfield com/thealgorithms/graph/PushRelabel$State.nextNeighbor",
   .iload 0,
@@ -66,7 +66,7 @@ def code : Array JVM.Instr := #[
   .unsupported "aaload",
   .iload 3,
   .iaload,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 4,
   .aload 1,
   .unsupported "getfield com/thealgorithms/graph/PushRelabel$State.residual",
@@ -138,7 +138,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PushRelabel.discharge:(ILcom/thealgorithms/graph/PushRelabel$State;)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 312
+abbrev id : Nat := 333
 end discharge
 
 namespace maxFlow
@@ -147,7 +147,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 315 3 .void,
+  .invokestatic 336 3 .void,
   .aload 0,
   .arraylength,
   .istore 3,
@@ -171,7 +171,7 @@ def code : Array JVM.Instr := #[
   .iload 5,
   .unsupported "aaload",
   .iload 3,
-  .invokestatic 790 2 .ref,
+  .invokestatic 964 2 .ref,
   .unsupported "aastore",
   .iinc 5 1#32,
   .goto 18,
@@ -282,7 +282,7 @@ def code : Array JVM.Instr := #[
   .istore 10,
   .iload 10,
   .aload 9,
-  .invokestatic 312 2 .void,
+  .invokestatic 333 2 .void,
   .aload 6,
   .iload 10,
   .iaload,
@@ -299,7 +299,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PushRelabel.maxFlow:([[III)I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 313
+abbrev id : Nat := 334
 end maxFlow
 
 namespace relabel
@@ -325,7 +325,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iload 5,
   .iaload,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 4,
   .iinc 5 1#32,
   .goto 7,
@@ -341,7 +341,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PushRelabel.relabel:(I[[I[I)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 314
+abbrev id : Nat := 335
 end relabel
 
 namespace validate
@@ -418,7 +418,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/graph/PushRelabel.validate:([[III)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 315
+abbrev id : Nat := 336
 end validate
 
 end Gen.com_thealgorithms_graph_PushRelabel

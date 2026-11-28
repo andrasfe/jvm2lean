@@ -102,7 +102,7 @@ def code : Array JVM.Instr := #[
   .iload 8,
   .iload 9,
   .iload 10,
-  .invokestatic 784 2 .int,
+  .invokestatic 949 2 .int,
   .iastore,
   .goto 111,
   .aload 4,
@@ -129,7 +129,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/KnapsackZeroOneTabulation.compute:([I[III)I", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 248
+abbrev id : Nat := 263
 end compute
 
 end Gen.com_thealgorithms_dynamicprogramming_KnapsackZeroOneTabulation

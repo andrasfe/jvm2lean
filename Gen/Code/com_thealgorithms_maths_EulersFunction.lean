@@ -16,14 +16,14 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EulersFunction.checkInput:(I)V", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 361
+abbrev id : Nat := 414
 end checkInput
 
 namespace getEuler
 /-- Bytecode of `com/thealgorithms/maths/EulersFunction.getEuler:(I)I`. -/
 def code : Array JVM.Instr := #[
   .iload 0,
-  .invokestatic 361 1 .void,
+  .invokestatic 414 1 .void,
   .iload 0,
   .istore 1,
   .iconst 2#32,
@@ -67,7 +67,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/EulersFunction.getEuler:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 362
+abbrev id : Nat := 415
 end getEuler
 
 end Gen.com_thealgorithms_maths_EulersFunction

@@ -117,7 +117,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/TimSort.binarySort:([Ljava/lang/Object;IIILjava/util/Comparator;)V", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 830
+abbrev id : Nat := 1005
 end binarySort
 
 namespace countRunAndMakeAscending
@@ -170,7 +170,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 4,
-  .invokestatic 833 3 .void,
+  .invokestatic 1008 3 .void,
   .goto 65,
   .iload 4,
   .iload 2,
@@ -194,7 +194,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/util/TimSort.countRunAndMakeAscending:([Ljava/lang/Object;IILjava/util/Comparator;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 831
+abbrev id : Nat := 1006
 end countRunAndMakeAscending
 
 namespace minRunLength
@@ -230,7 +230,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "java/util/TimSort.minRunLength:(I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 832
+abbrev id : Nat := 1007
 end minRunLength
 
 namespace reverseRange
@@ -260,7 +260,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/TimSort.reverseRange:([Ljava/lang/Object;II)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 833
+abbrev id : Nat := 1008
 end reverseRange
 
 namespace sort
@@ -300,7 +300,7 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 2,
   .aload 3,
-  .invokestatic 831 4 .int,
+  .invokestatic 1006 4 .int,
   .istore 8,
   .aload 0,
   .iload 1,
@@ -309,7 +309,7 @@ def code : Array JVM.Instr := #[
   .iload 8,
   .iadd,
   .aload 3,
-  .invokestatic 830 5 .void,
+  .invokestatic 1005 5 .void,
   .return_,
   .unsupported "new java/util/TimSort",
   .dup,
@@ -321,13 +321,13 @@ def code : Array JVM.Instr := #[
   .unsupported "invokespecial java/util/TimSort.<init>:([Ljava/lang/Object;Ljava/util/Comparator;[Ljava/lang/Object;II)V",
   .astore 8,
   .iload 7,
-  .invokestatic 832 1 .int,
+  .invokestatic 1007 1 .int,
   .istore 9,
   .aload 0,
   .iload 1,
   .iload 2,
   .aload 3,
-  .invokestatic 831 4 .int,
+  .invokestatic 1006 4 .int,
   .istore 10,
   .iload 10,
   .iload 9,
@@ -348,7 +348,7 @@ def code : Array JVM.Instr := #[
   .iload 10,
   .iadd,
   .aload 3,
-  .invokestatic 830 5 .void,
+  .invokestatic 1005 5 .void,
   .iload 11,
   .istore 10,
   .aload 8,
@@ -391,7 +391,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "java/util/TimSort.sort:([Ljava/lang/Object;IILjava/util/Comparator;[Ljava/lang/Object;II)V", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 834
+abbrev id : Nat := 1009
 end sort
 
 end Gen.java_util_TimSort

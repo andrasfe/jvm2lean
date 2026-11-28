@@ -29,11 +29,11 @@ def code : Array JVM.Instr := #[
   .istore 4,
   .iload 3,
   .iload 4,
-  .unsupported "i2d (floating point)",
+  .i2d,
   .iload 1,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.pow:(DD)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)",
+  .d2i,
   .iadd,
   .istore 3,
   .iinc 1 (-1#32),
@@ -51,7 +51,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/DisariumNumber.isDisarium:(I)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 356
+abbrev id : Nat := 404
 end isDisarium
 
 end Gen.com_thealgorithms_maths_DisariumNumber

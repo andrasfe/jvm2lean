@@ -34,7 +34,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/lang/String.charAt:(I)C",
   .istore 3,
   .iload 3,
-  .invokestatic 689 1 .int,
+  .invokestatic 813 1 .int,
   .if_ .eq 48,
   .aload 1,
   .unsupported "invokevirtual java/util/Stack.pop:()Ljava/lang/Object;",
@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/PrefixToInfix.getPrefixToInfix:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 688
+abbrev id : Nat := 812
 end getPrefixToInfix
 
 namespace isOperator
@@ -103,7 +103,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/PrefixToInfix.isOperator:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 689
+abbrev id : Nat := 813
 end isOperator
 
 end Gen.com_thealgorithms_stacks_PrefixToInfix

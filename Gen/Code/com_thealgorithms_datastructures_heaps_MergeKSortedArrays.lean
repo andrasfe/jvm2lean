@@ -12,7 +12,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/heaps/MergeKSortedArrays.lambda$mergeKArrays$0:([I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 174
+abbrev id : Nat := 189
 end lambda_S_mergeKArrays_S_0
 
 end Gen.com_thealgorithms_datastructures_heaps_MergeKSortedArrays

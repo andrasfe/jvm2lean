@@ -18,7 +18,7 @@ theorem code_2 : code[2]? = some (.iaload) := rfl
 theorem code_3 : code[3]? = some (.aload 1) := rfl
 theorem code_4 : code[4]? = some (.iconst 0#32) := rfl
 theorem code_5 : code[5]? = some (.iaload) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 768 2 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 928 2 .int) := rfl
 theorem code_7 : code[7]? = some (.ireturn .int) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -42,7 +42,7 @@ def step_b0 (a b : Ref) (h : Heap) : AStep St :=
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds 0#32 (Array.size d2') then
-              AStep.call 768 [(Value.int (Array.getD d1' (BitVec.toNat 0#32) 0#32)), (Value.int (Array.getD d2' (BitVec.toNat 0#32) 0#32))] h RetTy.int (fun r3' => (St.b7 a b r3'))
+              AStep.call 928 [(Value.int (Array.getD d1' (BitVec.toNat 0#32) 0#32)), (Value.int (Array.getD d2' (BitVec.toNat 0#32) 0#32))] h RetTy.int (fun r3' => (St.b7 a b r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
@@ -83,7 +83,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.ref b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_merge_S_0
 
 end Gen.com_thealgorithms_greedyalgorithms_MergeIntervals

@@ -68,4 +68,29 @@ theorem fn_ok (P : Program) (hd : Deps P) (args : Ref) (h : Heap) :
   (correct P hd.1 args h _).mpr (fn_b0_ok P hd args h)
 end main
 
+namespace pi
+/-- The methods this one calls are where its bytecode expects them. -/
+def Deps (P : Program) : Prop :=
+  P id = some method ∧ True
+
+@[jvm_fn] def fn_b0 (l : I32) (h : Heap) : Outcome :=
+  (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
+
+theorem fn_b0_ok (P : Program) (hd : Deps P) (l : I32) (h : Heap) :
+    AReaches P step (St.b0 l) h (fn_b0 l h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b0 l h) (fn_b0 l h)
+  unfold step_b0 fn_b0
+  exact .halt
+
+/-- The method as a total function of its arguments and the heap. -/
+@[jvm_fn] def fn (l : I32) (h : Heap) : Outcome :=
+  fn_b0 l h
+
+/-- **Closed form.** Calling the method terminates, with outcome `fn args h`. -/
+theorem fn_ok (P : Program) (hd : Deps P) (l : I32) (h : Heap) :
+    Calls P id [(Value.int l)] h (fn l h) :=
+  (correct P hd.1 l h _).mpr (fn_b0_ok P hd l h)
+end pi
+
 end Gen.com_thealgorithms_others_GaussLegendre

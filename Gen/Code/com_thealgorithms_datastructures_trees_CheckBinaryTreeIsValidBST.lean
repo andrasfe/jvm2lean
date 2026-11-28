@@ -9,11 +9,11 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iconst (-2147483648#32),
   .iconst 2147483647#32,
-  .invokestatic 194 3 .int,
+  .invokestatic 209 3 .int,
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckBinaryTreeIsValidBST.isBST:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 193
+abbrev id : Nat := 208
 end isBST
 
 namespace isBSTUtil
@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.data",
   .iconst 1#32,
   .isub,
-  .invokestatic 194 3 .int,
+  .invokestatic 209 3 .int,
   .if_ .eq 34,
   .aload 0,
   .unsupported "getfield com/thealgorithms/datastructures/trees/BinaryTree$Node.right",
@@ -49,7 +49,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .iload 2,
-  .invokestatic 194 3 .int,
+  .invokestatic 209 3 .int,
   .if_ .eq 34,
   .iconst 1#32,
   .goto 35,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CheckBinaryTreeIsValidBST.isBSTUtil:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;II)Z", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 194
+abbrev id : Nat := 209
 end isBSTUtil
 
 end Gen.com_thealgorithms_datastructures_trees_CheckBinaryTreeIsValidBST

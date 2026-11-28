@@ -40,7 +40,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/others/WorstFitCPU.findWorstFit:([II)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 578
+abbrev id : Nat := 673
 end findWorstFit
 
 end Gen.com_thealgorithms_others_WorstFitCPU

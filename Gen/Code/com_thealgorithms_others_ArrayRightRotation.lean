@@ -29,7 +29,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/ArrayRightRotation.reverseArray:([III)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 529
+abbrev id : Nat := 620
 end reverseArray
 
 namespace rotateRight
@@ -59,24 +59,24 @@ def code : Array JVM.Instr := #[
   .iload 2,
   .iconst 1#32,
   .isub,
-  .invokestatic 529 3 .void,
+  .invokestatic 620 3 .void,
   .aload 0,
   .iconst 0#32,
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 529 3 .void,
+  .invokestatic 620 3 .void,
   .aload 0,
   .iload 1,
   .iload 2,
   .iconst 1#32,
   .isub,
-  .invokestatic 529 3 .void,
+  .invokestatic 620 3 .void,
   .aload 0,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/ArrayRightRotation.rotateRight:([II)[I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 530
+abbrev id : Nat := 621
 end rotateRight
 
 end Gen.com_thealgorithms_others_ArrayRightRotation

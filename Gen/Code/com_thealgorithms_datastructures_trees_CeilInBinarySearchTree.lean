@@ -38,7 +38,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/CeilInBinarySearchTree.getCeil:(Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;I)Lcom/thealgorithms/datastructures/trees/BinaryTree$Node;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 191
+abbrev id : Nat := 206
 end getCeil
 
 end Gen.com_thealgorithms_datastructures_trees_CeilInBinarySearchTree

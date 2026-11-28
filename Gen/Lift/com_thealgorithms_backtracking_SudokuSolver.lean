@@ -100,7 +100,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (col number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board), (Value.int col), (Value.int number)] h o ↔ AReaches P step (St.b0 board col number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isNumberInColumn
 
 namespace isNumberInRow
@@ -192,7 +192,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (row number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board), (Value.int row), (Value.int number)] h o ↔ AReaches P step (St.b0 board row number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isNumberInRow
 
 namespace isNumberInSubgrid
@@ -355,7 +355,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (row col number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board), (Value.int row), (Value.int col), (Value.int number)] h o ↔ AReaches P step (St.b0 board row col number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isNumberInSubgrid
 
 namespace isValidPlacement
@@ -528,7 +528,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (row col number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board), (Value.int row), (Value.int col), (Value.int number)] h o ↔ AReaches P step (St.b0 board row col number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isValidPlacement
 
 namespace printBoard
@@ -775,7 +775,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board)] h o ↔ AReaches P step (St.b0 board) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end printBoard
 
 namespace solve
@@ -916,7 +916,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board)] h o ↔ AReaches P step (St.b0 board) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solve
 
 namespace solveSudoku
@@ -1079,7 +1079,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (board : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref board)] h o ↔ AReaches P step (St.b0 board) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end solveSudoku
 
 end Gen.com_thealgorithms_backtracking_SudokuSolver

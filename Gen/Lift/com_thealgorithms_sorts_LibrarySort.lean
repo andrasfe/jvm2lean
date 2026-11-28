@@ -31,7 +31,7 @@ theorem code_15 : code[15]? = some (.istore 5) := rfl
 theorem code_16 : code[16]? = some (.aload 0) := rfl
 theorem code_17 : code[17]? = some (.aload 1) := rfl
 theorem code_18 : code[18]? = some (.iload 5) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 642 3 .int) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 766 3 .int) := rfl
 theorem code_20 : code[20]? = some (.istore 6) := rfl
 theorem code_21 : code[21]? = some (.iload 6) := rfl
 theorem code_22 : code[22]? = some (.iconst 2147483647#32) := rfl
@@ -91,7 +91,7 @@ def step_b8 (data occupied : Ref) (value lo hi : I32) (l5 l6 : Value) (h : Heap)
   bif decide (2#32 = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 642 [(Value.ref data), (Value.ref occupied), (Value.int (lo + (BitVec.sdiv (hi - lo) 2#32)))] h RetTy.int (fun r1' => (St.b20 data occupied value lo hi (lo + (BitVec.sdiv (hi - lo) 2#32)) l6 r1'))
+    AStep.call 766 [(Value.ref data), (Value.ref occupied), (Value.int (lo + (BitVec.sdiv (hi - lo) 2#32)))] h RetTy.int (fun r1' => (St.b20 data occupied value lo hi (lo + (BitVec.sdiv (hi - lo) 2#32)) l6 r1'))
 
 def step_b20 (data occupied : Ref) (value lo hi mid : I32) (l6 : Value) (s0 : I32) (h : Heap) : AStep St :=
   bif decide (s0 = 2147483647#32) then
@@ -205,14 +205,14 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data occupied : Ref) (value : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data), (Value.ref occupied), (Value.int value)] h o ↔ AReaches P step (St.b0 data occupied value) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findInsertionIndex
 
 namespace insert
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
 theorem code_2 : code[2]? = some (.iload 2) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 639 3 .int) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 763 3 .int) := rfl
 theorem code_4 : code[4]? = some (.istore 3) := rfl
 theorem code_5 : code[5]? = some (.iload 3) := rfl
 theorem code_6 : code[6]? = some (.aload 0) := rfl
@@ -221,7 +221,7 @@ theorem code_8 : code[8]? = some (.if_icmp .lt 14) := rfl
 theorem code_9 : code[9]? = some (.aload 0) := rfl
 theorem code_10 : code[10]? = some (.aload 1) := rfl
 theorem code_11 : code[11]? = some (.iload 2) := rfl
-theorem code_12 : code[12]? = some (.invokestatic 641 3 .void) := rfl
+theorem code_12 : code[12]? = some (.invokestatic 765 3 .void) := rfl
 theorem code_13 : code[13]? = some (.return_) := rfl
 theorem code_14 : code[14]? = some (.aload 1) := rfl
 theorem code_15 : code[15]? = some (.iload 3) := rfl
@@ -376,7 +376,7 @@ def conc : St → Frame
   | .b120 data occupied value pos right left canGoRight canGoLeft => { pc := 120, locals := [(Value.ref data), (Value.ref occupied), (Value.int value), (Value.int pos), (Value.int right), (Value.int left), (Value.int canGoRight), (Value.int canGoLeft)], stack := [] }
 
 def step_b0 (data occupied : Ref) (value : I32) (h : Heap) : AStep St :=
-  AStep.call 639 [(Value.ref data), (Value.ref occupied), (Value.int value)] h RetTy.int (fun r1' => (St.b4 data occupied value r1'))
+  AStep.call 763 [(Value.ref data), (Value.ref occupied), (Value.int value)] h RetTy.int (fun r1' => (St.b4 data occupied value r1'))
 
 def step_b4 (data occupied : Ref) (value s0 : I32) (h : Heap) : AStep St :=
   Heap.withArrLen h data
@@ -389,7 +389,7 @@ def step_b4 (data occupied : Ref) (value s0 : I32) (h : Heap) : AStep St :=
         AStep.jump (St.b9 data occupied value s0) h)
 
 def step_b9 (data occupied : Ref) (value pos : I32) (h : Heap) : AStep St :=
-  AStep.call 641 [(Value.ref data), (Value.ref occupied), (Value.int value)] h RetTy.void (fun _ => (St.b13 data occupied value pos))
+  AStep.call 765 [(Value.ref data), (Value.ref occupied), (Value.int value)] h RetTy.void (fun _ => (St.b13 data occupied value pos))
 
 def step_b13 (data occupied : Ref) (value pos : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -771,7 +771,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data occupied : Ref) (value : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data), (Value.ref occupied), (Value.int value)] h o ↔ AReaches P step (St.b0 data occupied value) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end insert
 
 namespace insertAtEnd
@@ -1006,7 +1006,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data occupied : Ref) (value : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data), (Value.ref occupied), (Value.int value)] h o ↔ AReaches P step (St.b0 data occupied value) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end insertAtEnd
 
 namespace nearestOccupiedValueAtOrAfter
@@ -1153,7 +1153,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data occupied : Ref) (index : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data), (Value.ref occupied), (Value.int index)] h o ↔ AReaches P step (St.b0 data occupied index) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end nearestOccupiedValueAtOrAfter
 
 namespace rebalance
@@ -1185,7 +1185,7 @@ theorem code_24 : code[24]? = some (.iinc 6 1#32) := rfl
 theorem code_25 : code[25]? = some (.goto 10) := rfl
 theorem code_26 : code[26]? = some (.aload 1) := rfl
 theorem code_27 : code[27]? = some (.iconst 0#32) := rfl
-theorem code_28 : code[28]? = some (.invokestatic 795 2 .void) := rfl
+theorem code_28 : code[28]? = some (.invokestatic 970 2 .void) := rfl
 theorem code_29 : code[29]? = some (.iconst 0#32) := rfl
 theorem code_30 : code[30]? = some (.istore 6) := rfl
 theorem code_31 : code[31]? = some (.iload 6) := rfl
@@ -1291,7 +1291,7 @@ def step_b24 (data occupied : Ref) (filled capacity : I32) (temp : Ref) (idx i :
   AStep.jump (St.b10 data occupied filled capacity temp idx (i + 1#32)) h
 
 def step_b26 (data occupied : Ref) (filled capacity : I32) (temp : Ref) (idx l6 : I32) (h : Heap) : AStep St :=
-  AStep.call 795 [(Value.ref occupied), (Value.int 0#32)] h RetTy.void (fun _ => (St.b29 data occupied filled capacity temp idx l6))
+  AStep.call 970 [(Value.ref occupied), (Value.int 0#32)] h RetTy.void (fun _ => (St.b29 data occupied filled capacity temp idx l6))
 
 def step_b29 (data occupied : Ref) (filled capacity : I32) (temp : Ref) (idx l6 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b31 data occupied filled capacity temp idx 0#32 Value.top) h
@@ -1428,7 +1428,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (data occupied : Ref) (filled : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref data), (Value.ref occupied), (Value.int filled)] h o ↔ AReaches P step (St.b0 data occupied filled) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end rebalance
 
 namespace sort
@@ -1487,7 +1487,7 @@ theorem code_51 : code[51]? = some (.ishl) := rfl
 theorem code_52 : code[52]? = some (.iload 1) := rfl
 theorem code_53 : code[53]? = some (.iload 7) := rfl
 theorem code_54 : code[54]? = some (.isub) := rfl
-theorem code_55 : code[55]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_55 : code[55]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_56 : code[56]? = some (.istore 9) := rfl
 theorem code_57 : code[57]? = some (.iconst 0#32) := rfl
 theorem code_58 : code[58]? = some (.istore 10) := rfl
@@ -1501,7 +1501,7 @@ theorem code_65 : code[65]? = some (.iload 7) := rfl
 theorem code_66 : code[66]? = some (.iload 10) := rfl
 theorem code_67 : code[67]? = some (.iadd) := rfl
 theorem code_68 : code[68]? = some (.iaload) := rfl
-theorem code_69 : code[69]? = some (.invokestatic 640 3 .void) := rfl
+theorem code_69 : code[69]? = some (.invokestatic 764 3 .void) := rfl
 theorem code_70 : code[70]? = some (.iinc 6 1#32) := rfl
 theorem code_71 : code[71]? = some (.iinc 10 1#32) := rfl
 theorem code_72 : code[72]? = some (.goto 59) := rfl
@@ -1516,7 +1516,7 @@ theorem code_80 : code[80]? = some (.if_icmp .ge 85) := rfl
 theorem code_81 : code[81]? = some (.aload 3) := rfl
 theorem code_82 : code[82]? = some (.aload 4) := rfl
 theorem code_83 : code[83]? = some (.iload 6) := rfl
-theorem code_84 : code[84]? = some (.invokestatic 643 3 .void) := rfl
+theorem code_84 : code[84]? = some (.invokestatic 767 3 .void) := rfl
 theorem code_85 : code[85]? = some (.goto 46) := rfl
 theorem code_86 : code[86]? = some (.iconst 0#32) := rfl
 theorem code_87 : code[87]? = some (.istore 9) := rfl
@@ -1653,7 +1653,7 @@ def step_b46 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled
     AStep.jump (St.b49 array n_ capacity data occupied mid filled nextToInsert round l9 l10) h
 
 def step_b49 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled nextToInsert round : I32) (l9 l10 : Value) (h : Heap) : AStep St :=
-  AStep.call 786 [(Value.int (1#32 <<< (round &&& 31#32))), (Value.int (n_ - nextToInsert))] h RetTy.int (fun r1' => (St.b56 array n_ capacity data occupied mid filled nextToInsert round l9 l10 r1'))
+  AStep.call 952 [(Value.int (1#32 <<< (round &&& 31#32))), (Value.int (n_ - nextToInsert))] h RetTy.int (fun r1' => (St.b56 array n_ capacity data occupied mid filled nextToInsert round l9 l10 r1'))
 
 def step_b56 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled nextToInsert round : I32) (l9 l10 : Value) (s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b59 array n_ capacity data occupied mid filled nextToInsert round s0 0#32) h
@@ -1670,7 +1670,7 @@ def step_b62 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds (nextToInsert + i) (Array.size d1') then
-        AStep.call 640 [(Value.ref data), (Value.ref occupied), (Value.int (Array.getD d1' (BitVec.toNat (nextToInsert + i)) 0#32))] h RetTy.void (fun _ => (St.b70 array n_ capacity data occupied mid filled nextToInsert round roundSize i))
+        AStep.call 764 [(Value.ref data), (Value.ref occupied), (Value.int (Array.getD d1' (BitVec.toNat (nextToInsert + i)) 0#32))] h RetTy.void (fun _ => (St.b70 array n_ capacity data occupied mid filled nextToInsert round roundSize i))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -1684,7 +1684,7 @@ def step_b73 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled
     AStep.jump (St.b81 array n_ capacity data occupied mid filled (nextToInsert + roundSize) (round + 1#32) roundSize l10) h
 
 def step_b81 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled nextToInsert round roundSize l10 : I32) (h : Heap) : AStep St :=
-  AStep.call 643 [(Value.ref data), (Value.ref occupied), (Value.int filled)] h RetTy.void (fun _ => (St.b85 array n_ capacity data occupied mid filled nextToInsert round roundSize l10))
+  AStep.call 767 [(Value.ref data), (Value.ref occupied), (Value.int filled)] h RetTy.void (fun _ => (St.b85 array n_ capacity data occupied mid filled nextToInsert round roundSize l10))
 
 def step_b85 (array : Ref) (n_ capacity : I32) (data occupied : Ref) (mid filled nextToInsert round l9 l10 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b46 array n_ capacity data occupied mid filled nextToInsert round (Value.int l9) (Value.int l10)) h
@@ -1910,7 +1910,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 end Gen.com_thealgorithms_sorts_LibrarySort

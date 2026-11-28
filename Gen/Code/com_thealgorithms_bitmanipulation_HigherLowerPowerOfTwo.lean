@@ -60,7 +60,7 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .int,
   .iload 0,
-  .invokestatic 769 1 .int,
+  .invokestatic 930 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/bitmanipulation/HigherLowerPowerOfTwo.nextLowerPowerOfTwo:(I)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/

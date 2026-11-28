@@ -13,7 +13,7 @@ namespace Gen.com_thealgorithms_maths_LuckyNumber
 
 namespace isLucky
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 426 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 485 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iconst 2#32) := rfl
 theorem code_3 : code[3]? = some (.istore 1) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
@@ -59,7 +59,7 @@ def conc : St → Frame
   | .b23 number counter position => { pc := 23, locals := [(Value.int number), (Value.int counter), (Value.int position)], stack := [] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 426 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
+  AStep.call 485 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
 
 def step_b2 (number : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b6 number 2#32 number) h
@@ -163,17 +163,17 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLucky
 
 namespace isLuckyNumber
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 426 1 .void) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 485 1 .void) := rfl
 theorem code_2 : code[2]? = some (.iconst 2#32) := rfl
 theorem code_3 : code[3]? = some (.istore 1) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.iload 1) := rfl
-theorem code_6 : code[6]? = some (.invokestatic 425 2 .int) := rfl
+theorem code_6 : code[6]? = some (.invokestatic 484 2 .int) := rfl
 theorem code_7 : code[7]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -189,10 +189,10 @@ def conc : St → Frame
   | .b7 number counterStarting s0 => { pc := 7, locals := [(Value.int number), (Value.int counterStarting)], stack := [(Value.int s0)] }
 
 def step_b0 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 426 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
+  AStep.call 485 [(Value.int number)] h RetTy.void (fun _ => (St.b2 number))
 
 def step_b2 (number : I32) (h : Heap) : AStep St :=
-  AStep.call 425 [(Value.int number), (Value.int 2#32)] h RetTy.int (fun r1' => (St.b7 number 2#32 r1'))
+  AStep.call 484 [(Value.int number), (Value.int 2#32)] h RetTy.int (fun r1' => (St.b7 number 2#32 r1'))
 
 def step_b7 (number counterStarting s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -237,7 +237,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLuckyNumber
 
 namespace isLuckyRecursiveApproach
@@ -262,7 +262,7 @@ theorem code_17 : code[17]? = some (.iload 2) := rfl
 theorem code_18 : code[18]? = some (.iload 1) := rfl
 theorem code_19 : code[19]? = some (.iconst 1#32) := rfl
 theorem code_20 : code[20]? = some (.iadd) := rfl
-theorem code_21 : code[21]? = some (.invokestatic 425 2 .int) := rfl
+theorem code_21 : code[21]? = some (.invokestatic 484 2 .int) := rfl
 theorem code_22 : code[22]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -308,7 +308,7 @@ def step_b11 (n_ counter : I32) (h : Heap) : AStep St :=
   bif decide (counter = 0#32) then
     AStep.halt (JExn.arithmetic.outcome h)
   else
-    AStep.call 425 [(Value.int (n_ - (BitVec.sdiv n_ counter))), (Value.int (counter + 1#32))] h RetTy.int (fun r1' => (St.b22 n_ counter (n_ - (BitVec.sdiv n_ counter)) r1'))
+    AStep.call 484 [(Value.int (n_ - (BitVec.sdiv n_ counter))), (Value.int (counter + 1#32))] h RetTy.int (fun r1' => (St.b22 n_ counter (n_ - (BitVec.sdiv n_ counter)) r1'))
 
 def step_b22 (n_ counter newNumber s0 : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (s0 &&& 1#32))) h)
@@ -377,7 +377,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ counter : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int counter)] h o ↔ AReaches P step (St.b0 n_ counter) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isLuckyRecursiveApproach
 
 namespace validatePositiveNumber
@@ -454,7 +454,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validatePositiveNumber
 
 end Gen.com_thealgorithms_maths_LuckyNumber

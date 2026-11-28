@@ -41,13 +41,13 @@ theorem code_25 : code[25]? = some (.iaload) := rfl
 theorem code_26 : code[26]? = some (.istore 6) := rfl
 theorem code_27 : code[27]? = some (.iload 6) := rfl
 theorem code_28 : code[28]? = some (.iload 1) := rfl
-theorem code_29 : code[29]? = some (.invokestatic 786 2 .int) := rfl
+theorem code_29 : code[29]? = some (.invokestatic 952 2 .int) := rfl
 theorem code_30 : code[30]? = some (.istore 1) := rfl
 theorem code_31 : code[31]? = some (.iload 6) := rfl
 theorem code_32 : code[32]? = some (.iload 1) := rfl
 theorem code_33 : code[33]? = some (.isub) := rfl
 theorem code_34 : code[34]? = some (.iload 2) := rfl
-theorem code_35 : code[35]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_35 : code[35]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_36 : code[36]? = some (.istore 2) := rfl
 theorem code_37 : code[37]? = some (.iinc 5 1#32) := rfl
 theorem code_38 : code[38]? = some (.goto 20) := rfl
@@ -123,12 +123,12 @@ def step_b23 (prices : Ref) (minPrice maxProfit : I32) (l3 : Ref) (l4 l5 : I32) 
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds l5 (Array.size d1') then
-        AStep.call 786 [(Value.int (Array.getD d1' (BitVec.toNat l5) 0#32)), (Value.int minPrice)] h RetTy.int (fun r2' => (St.b30 prices minPrice maxProfit l3 l4 l5 (Array.getD d1' (BitVec.toNat l5) 0#32) r2'))
+        AStep.call 952 [(Value.int (Array.getD d1' (BitVec.toNat l5) 0#32)), (Value.int minPrice)] h RetTy.int (fun r2' => (St.b30 prices minPrice maxProfit l3 l4 l5 (Array.getD d1' (BitVec.toNat l5) 0#32) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
 def step_b30 (prices : Ref) (minPrice maxProfit : I32) (l3 : Ref) (l4 l5 price s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 784 [(Value.int (price - s0)), (Value.int maxProfit)] h RetTy.int (fun r1' => (St.b36 prices s0 maxProfit l3 l4 l5 price r1'))
+  AStep.call 949 [(Value.int (price - s0)), (Value.int maxProfit)] h RetTy.int (fun r1' => (St.b36 prices s0 maxProfit l3 l4 l5 price r1'))
 
 def step_b36 (prices : Ref) (minPrice maxProfit : I32) (l3 : Ref) (l4 l5 price s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b20 prices minPrice s0 l3 l4 (l5 + 1#32) (Value.int price)) h
@@ -224,7 +224,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (prices : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref prices)] h o ↔ AReaches P step (St.b0 prices) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end maxProfit
 
 end Gen.com_thealgorithms_greedyalgorithms_StockProfitCalculator

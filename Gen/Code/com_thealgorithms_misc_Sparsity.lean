@@ -51,11 +51,11 @@ def code : Array JVM.Instr := #[
   .if_icmp .ge 55,
   .aload 7,
   .iload 9,
-  .unsupported "daload (floating point)",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dconst_0 (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .daload,
+  .dstore 10,
+  .dload 10,
+  .dconst 0#64,
+  .dcmpl,
   .if_ .ne 52,
   .iinc 1 1#32,
   .iinc 2 1#32,
@@ -64,14 +64,14 @@ def code : Array JVM.Instr := #[
   .iinc 5 1#32,
   .goto 26,
   .iload 1,
-  .unsupported "i2d (floating point)",
+  .i2d,
   .iload 2,
-  .unsupported "i2d (floating point)",
-  .unsupported "ddiv (floating point)",
-  .unsupported "dreturn (floating point)"]
+  .i2d,
+  .ddiv,
+  .dreturn]
 def method : JVM.Method := { name := "com/thealgorithms/misc/Sparsity.sparsity:([[D)D", maxLocals := 12, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 527
+abbrev id : Nat := 618
 end sparsity
 
 end Gen.com_thealgorithms_misc_Sparsity

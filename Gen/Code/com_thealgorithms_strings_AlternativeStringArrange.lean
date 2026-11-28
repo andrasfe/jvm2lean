@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .istore 4,
   .iload 3,
   .iload 4,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .istore 5,
   .iconst 0#32,
   .istore 6,
@@ -72,7 +72,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/AlternativeStringArrange.arrange:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 709
+abbrev id : Nat := 854
 end arrange
 
 end Gen.com_thealgorithms_strings_AlternativeStringArrange

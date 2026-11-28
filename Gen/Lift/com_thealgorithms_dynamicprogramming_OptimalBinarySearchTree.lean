@@ -59,7 +59,7 @@ def step_b0 (sortedNodes : Ref) (h : Heap) : AStep St :=
       bif BitVec.slt ((BitVec.ofNat 32 n1') + 1#32) 0#32 then
         AStep.halt (JExn.negativeArraySize.outcome h)
       else
-        AStep.jump (St.b8 sortedNodes (Ref.addr (Array.size h)) 0#32) (Heap.alloc h (HeapObj.larr (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))
+        AStep.jump (St.b8 sortedNodes (Ref.addr (Array.size h)) 0#32) (Heap.alloc h (HeapObj.larr false (Array.replicate (BitVec.toNat ((BitVec.ofNat 32 n1') + 1#32)) 0#64))))
 
 def step_b8 (sortedNodes prefixSums : Ref) (index : I32) (h : Heap) : AStep St :=
   Heap.withArrLen h sortedNodes
@@ -72,7 +72,7 @@ def step_b8 (sortedNodes prefixSums : Ref) (index : I32) (h : Heap) : AStep St :
         AStep.jump (St.b12 sortedNodes prefixSums index) h)
 
 def step_b12 (sortedNodes prefixSums : Ref) (index : I32) (h : Heap) : AStep St :=
-  Heap.withLArr h prefixSums
+  Heap.withLArr h prefixSums false
     (AStep.halt (JExn.nullPointer.outcome h))
     (AStep.halt Outcome.stuck)
     (fun _ d1' =>
@@ -132,13 +132,13 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (sortedNodes : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref sortedNodes)] h o ↔ AReaches P step (St.b0 sortedNodes) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end buildPrefixSums
 
 namespace findOptimalCost
 theorem code_0 : code[0]? = some (.aload 0) := rfl
 theorem code_1 : code[1]? = some (.aload 1) := rfl
-theorem code_2 : code[2]? = some (.invokestatic 271 2 .void) := rfl
+theorem code_2 : code[2]? = some (.invokestatic 286 2 .void) := rfl
 theorem code_3 : code[3]? = some (.aload 0) := rfl
 theorem code_4 : code[4]? = some (.arraylength) := rfl
 theorem code_5 : code[5]? = some (.if_ .ne 8) := rfl
@@ -163,7 +163,7 @@ def conc : St → Frame
   | .b8 keys frequencies => { pc := 8, locals := [(Value.ref keys), (Value.ref frequencies), Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (keys frequencies : Ref) (h : Heap) : AStep St :=
-  AStep.call 271 [(Value.ref keys), (Value.ref frequencies)] h RetTy.void (fun _ => (St.b3 keys frequencies))
+  AStep.call 286 [(Value.ref keys), (Value.ref frequencies)] h RetTy.void (fun _ => (St.b3 keys frequencies))
 
 def step_b3 (keys frequencies : Ref) (h : Heap) : AStep St :=
   Heap.withArrLen h keys
@@ -229,7 +229,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (keys frequencies : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref keys), (Value.ref frequencies)] h o ↔ AReaches P step (St.b0 keys frequencies) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findOptimalCost
 
 namespace lambda_S_sortNodes_S_0
@@ -280,7 +280,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node)] h o ↔ AReaches P step (St.b0 node) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_sortNodes_S_0
 
 namespace validateInput
@@ -527,7 +527,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (keys frequencies : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref keys), (Value.ref frequencies)] h o ↔ AReaches P step (St.b0 keys frequencies) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validateInput
 
 end Gen.com_thealgorithms_dynamicprogramming_OptimalBinarySearchTree

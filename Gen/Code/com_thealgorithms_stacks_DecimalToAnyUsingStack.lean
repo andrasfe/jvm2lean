@@ -76,7 +76,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/DecimalToAnyUsingStack.convert:(II)Ljava/lang/String;", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 680
+abbrev id : Nat := 804
 end convert
 
 end Gen.com_thealgorithms_stacks_DecimalToAnyUsingStack

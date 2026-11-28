@@ -2548,6 +2548,12 @@ theorem SumOfOddNumbersTest_L26 :
       (Outcome.threw { cls := "java/lang/IllegalArgumentException", msg := m } h') :=
   throws_of_run 200000 (by decide +kernel)
 
+/-- `src/test/java/com/thealgorithms/maths/SumOfSquaresTest.java:65`: `assertEquals(1, SumOfSquares.minSquares(0)); // 0^2` -/
+theorem SumOfSquaresTest_L65 :
+    ∃ h', Calls Prog Gen.com_thealgorithms_maths_SumOfSquares.minSquares.id [Value.int 0#32] #[]
+      (Outcome.returned (some (Value.int 1#32)) h') :=
+  returns_of_run 200000 (by decide +kernel)
+
 /-- `src/test/java/com/thealgorithms/maths/SumOfSquaresTest.java:71`: `assertThrows(IllegalArgumentException.class, () -> SumOfSquares.minSquares(-1));` -/
 theorem SumOfSquaresTest_L71 :
     ∃ m h', Calls Prog Gen.com_thealgorithms_maths_SumOfSquares.minSquares.id [Value.int (-1#32)] #[]

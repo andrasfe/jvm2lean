@@ -55,7 +55,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/OctalToDecimal.convertOctalToDecimal:(Ljava/lang/String;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 158
+abbrev id : Nat := 160
 end convertOctalToDecimal
 
 end Gen.com_thealgorithms_conversions_OctalToDecimal

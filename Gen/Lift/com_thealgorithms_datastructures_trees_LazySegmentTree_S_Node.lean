@@ -115,7 +115,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (left right : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref left), (Value.ref right)] h o ↔ AReaches P step (St.b0 left right) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end merge
 
 end Gen.com_thealgorithms_datastructures_trees_LazySegmentTree_S_Node

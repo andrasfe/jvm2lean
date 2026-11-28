@@ -31,7 +31,22 @@ theorem code_15 : code[15]? = some (.ireturn .bool) := rfl
 theorem code_16 : code[16]? = some (.iconst 3#32) := rfl
 theorem code_17 : code[17]? = some (.istore 1) := rfl
 theorem code_18 : code[18]? = some (.iload 1) := rfl
-theorem code_19 : code[19]? = some (.unsupported "i2d (floating point)") := rfl
+theorem code_19 : code[19]? = some (.i2d) := rfl
+theorem code_20 : code[20]? = some (.iload 0) := rfl
+theorem code_21 : code[21]? = some (.i2d) := rfl
+theorem code_22 : code[22]? = some (.invokestatic 957 1 .double) := rfl
+theorem code_23 : code[23]? = some (.dcmpg) := rfl
+theorem code_24 : code[24]? = some (.if_ .gt 33) := rfl
+theorem code_25 : code[25]? = some (.iload 0) := rfl
+theorem code_26 : code[26]? = some (.iload 1) := rfl
+theorem code_27 : code[27]? = some (.irem) := rfl
+theorem code_28 : code[28]? = some (.if_ .ne 31) := rfl
+theorem code_29 : code[29]? = some (.iconst 0#32) := rfl
+theorem code_30 : code[30]? = some (.ireturn .bool) := rfl
+theorem code_31 : code[31]? = some (.iinc 1 2#32) := rfl
+theorem code_32 : code[32]? = some (.goto 18) := rfl
+theorem code_33 : code[33]? = some (.iconst 1#32) := rfl
+theorem code_34 : code[34]? = some (.ireturn .bool) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
@@ -43,6 +58,11 @@ inductive St where
   | b14 (num : I32)
   | b16 (num : I32)
   | b18 (num divisor : I32)
+  | b23 (num divisor : I32) (s0 s1 : F64)
+  | b25 (num divisor : I32)
+  | b29 (num divisor : I32)
+  | b31 (num divisor : I32)
+  | b33 (num l1 : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
@@ -54,6 +74,11 @@ def conc : St → Frame
   | .b14 num => { pc := 14, locals := [(Value.int num), Value.top], stack := [] }
   | .b16 num => { pc := 16, locals := [(Value.int num), Value.top], stack := [] }
   | .b18 num divisor => { pc := 18, locals := [(Value.int num), (Value.int divisor)], stack := [] }
+  | .b23 num divisor s0 s1 => { pc := 23, locals := [(Value.int num), (Value.int divisor)], stack := [(Value.double s1), (Value.double s0)] }
+  | .b25 num divisor => { pc := 25, locals := [(Value.int num), (Value.int divisor)], stack := [] }
+  | .b29 num divisor => { pc := 29, locals := [(Value.int num), (Value.int divisor)], stack := [] }
+  | .b31 num divisor => { pc := 31, locals := [(Value.int num), (Value.int divisor)], stack := [] }
+  | .b33 num l1 => { pc := 33, locals := [(Value.int num), (Value.int l1)], stack := [] }
 
 def step_b0 (num : I32) (h : Heap) : AStep St :=
   bif BitVec.sle 2#32 num then
@@ -89,7 +114,31 @@ def step_b16 (num : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b18 num 3#32) h
 
 def step_b18 (num divisor : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "i2d (floating point)")
+  AStep.call 957 [(Value.double (F64.ofI32 num))] h RetTy.double (fun r1' => (St.b23 num divisor (F64.ofI32 divisor) r1'))
+
+def step_b23 (num divisor : I32) (s0 s1 : F64) (h : Heap) : AStep St :=
+  bif BitVec.slt 0#32 (F64.cmpg s0 s1) then
+    AStep.jump (St.b33 num divisor) h
+  else
+    AStep.jump (St.b25 num divisor) h
+
+def step_b25 (num divisor : I32) (h : Heap) : AStep St :=
+  bif decide (divisor = 0#32) then
+    AStep.halt (JExn.arithmetic.outcome h)
+  else
+    bif !decide ((BitVec.srem num divisor) = 0#32) then
+      AStep.jump (St.b31 num divisor) h
+    else
+      AStep.jump (St.b29 num divisor) h
+
+def step_b29 (num divisor : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
+
+def step_b31 (num divisor : I32) (h : Heap) : AStep St :=
+  AStep.jump (St.b18 num (divisor + 2#32)) h
+
+def step_b33 (num l1 : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.returned (some (Value.int (1#32 &&& 1#32))) h)
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
@@ -101,6 +150,11 @@ def step : St → Heap → AStep St
   | .b14 num, h => step_b14 num h
   | .b16 num, h => step_b16 num h
   | .b18 num divisor, h => step_b18 num divisor h
+  | .b23 num divisor s0 s1, h => step_b23 num divisor s0 s1 h
+  | .b25 num divisor, h => step_b25 num divisor h
+  | .b29 num divisor, h => step_b29 num divisor h
+  | .b31 num divisor, h => step_b31 num divisor h
+  | .b33 num l1, h => step_b33 num l1 h
 
 def len : St → Nat
   | .b0 _ => 3
@@ -110,7 +164,12 @@ def len : St → Nat
   | .b10 _ => 4
   | .b14 _ => 2
   | .b16 _ => 2
-  | .b18 _ _ => 2
+  | .b18 _ _ => 5
+  | .b23 _ _ _ _ => 2
+  | .b25 _ _ => 4
+  | .b29 _ _ => 2
+  | .b31 _ _ => 2
+  | .b33 _ _ => 2
 
 theorem sim_b0 (P : Program) (num : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 3) code { pc := 0, locals := [(Value.int num), Value.top], stack := [] } h =
@@ -148,9 +207,34 @@ theorem sim_b16 (P : Program) (num : I32) (h : Heap) (n : Nat) :
   jvm_sim [conc, step_b16, code_16, code_17]
 
 theorem sim_b18 (P : Program) (num divisor : I32) (h : Heap) (n : Nat) :
-    execFrom P (n + 2) code { pc := 18, locals := [(Value.int num), (Value.int divisor)], stack := [] } h =
+    execFrom P (n + 5) code { pc := 18, locals := [(Value.int num), (Value.int divisor)], stack := [] } h =
       (step_b18 num divisor h).run P n code conc := by
-  jvm_sim [conc, step_b18, code_18, code_19]
+  jvm_sim [conc, step_b18, code_18, code_19, code_20, code_21, code_22]
+
+theorem sim_b23 (P : Program) (num divisor : I32) (s0 s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 23, locals := [(Value.int num), (Value.int divisor)], stack := [(Value.double s1), (Value.double s0)] } h =
+      (step_b23 num divisor s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b23, code_23, code_24]
+
+theorem sim_b25 (P : Program) (num divisor : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 4) code { pc := 25, locals := [(Value.int num), (Value.int divisor)], stack := [] } h =
+      (step_b25 num divisor h).run P n code conc := by
+  jvm_sim [conc, step_b25, code_25, code_26, code_27, code_28]
+
+theorem sim_b29 (P : Program) (num divisor : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 29, locals := [(Value.int num), (Value.int divisor)], stack := [] } h =
+      (step_b29 num divisor h).run P n code conc := by
+  jvm_sim [conc, step_b29, code_29, code_30]
+
+theorem sim_b31 (P : Program) (num divisor : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 31, locals := [(Value.int num), (Value.int divisor)], stack := [] } h =
+      (step_b31 num divisor h).run P n code conc := by
+  jvm_sim [conc, step_b31, code_31, code_32]
+
+theorem sim_b33 (P : Program) (num l1 : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 2) code { pc := 33, locals := [(Value.int num), (Value.int l1)], stack := [] } h =
+      (step_b33 num l1 h).run P n code conc := by
+  jvm_sim [conc, step_b33, code_33, code_34]
 
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
@@ -163,6 +247,11 @@ theorem sim (P : Program) : BlockSim P code conc step len := by
   | b14 num => exact sim_b14 P num h n
   | b16 num => exact sim_b16 P num h n
   | b18 num divisor => exact sim_b18 P num divisor h n
+  | b23 num divisor s0 s1 => exact sim_b23 P num divisor s0 s1 h n
+  | b25 num divisor => exact sim_b25 P num divisor h n
+  | b29 num divisor => exact sim_b29 P num divisor h n
+  | b31 num divisor => exact sim_b31 P num divisor h n
+  | b33 num l1 => exact sim_b33 P num l1 h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -171,7 +260,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (num : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int num)] h o ↔ AReaches P step (St.b0 num) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end prime
 
 namespace reverse
@@ -278,7 +367,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end reverse
 
 end Gen.com_thealgorithms_maths_PalindromePrime

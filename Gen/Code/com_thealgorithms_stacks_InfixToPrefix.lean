@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .areturn,
   .aload 0,
   .unsupported "invokestatic com/thealgorithms/stacks/InfixToPrefix.filterBrackets:(Ljava/lang/String;)Ljava/lang/String; (returns an object)",
-  .invokestatic 678 1 .int,
+  .invokestatic 802 1 .int,
   .if_ .ne 24,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .caload,
   .istore 7,
   .iload 7,
-  .invokestatic 755 1 .int,
+  .invokestatic 900 1 .int,
   .if_ .eq 62,
   .aload 1,
   .iload 7,
@@ -103,12 +103,12 @@ def code : Array JVM.Instr := #[
   .unsupported "invokevirtual java/util/Stack.isEmpty:()Z",
   .if_ .ne 110,
   .iload 7,
-  .invokestatic 684 1 .int,
+  .invokestatic 808 1 .int,
   .aload 2,
   .unsupported "invokevirtual java/util/Stack.peek:()Ljava/lang/Object;",
   .unsupported "checkcast",
   .unsupported "invokevirtual java/lang/Character.charValue:()C",
-  .invokestatic 684 1 .int,
+  .invokestatic 808 1 .int,
   .if_icmp .ge 110,
   .aload 1,
   .aload 2,
@@ -138,7 +138,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/InfixToPrefix.infix2Prefix:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 683
+abbrev id : Nat := 807
 end infix2Prefix
 
 namespace precedence
@@ -156,7 +156,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/InfixToPrefix.precedence:(C)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 684
+abbrev id : Nat := 808
 end precedence
 
 end Gen.com_thealgorithms_stacks_InfixToPrefix

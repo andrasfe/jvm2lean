@@ -59,7 +59,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/graph/TarjanBridges.findBridges:(ILjava/util/List;)Ljava/util/List;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 316
+abbrev id : Nat := 337
 end findBridges
 
 end Gen.com_thealgorithms_graph_TarjanBridges

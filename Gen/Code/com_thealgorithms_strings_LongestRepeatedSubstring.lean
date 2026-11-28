@@ -93,7 +93,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/LongestRepeatedSubstring.buildLcpArray:(Ljava/lang/String;[I)[I", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 726
+abbrev id : Nat := 871
 end buildLcpArray
 
 namespace longestRepeatedSubstring
@@ -108,11 +108,11 @@ def code : Array JVM.Instr := #[
   .ldc_str "",
   .areturn,
   .aload 0,
-  .invokestatic 741 1 .ref,
+  .invokestatic 886 1 .ref,
   .astore 1,
   .aload 0,
   .aload 1,
-  .invokestatic 726 2 .ref,
+  .invokestatic 871 2 .ref,
   .astore 2,
   .iconst 0#32,
   .istore 3,
@@ -150,7 +150,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/strings/LongestRepeatedSubstring.longestRepeatedSubstring:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 727
+abbrev id : Nat := 872
 end longestRepeatedSubstring
 
 end Gen.com_thealgorithms_strings_LongestRepeatedSubstring

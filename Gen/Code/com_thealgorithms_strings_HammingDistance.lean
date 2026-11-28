@@ -47,7 +47,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/HammingDistance.calculateHammingDistance:(Ljava/lang/String;Ljava/lang/String;)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 715
+abbrev id : Nat := 860
 end calculateHammingDistance
 
 end Gen.com_thealgorithms_strings_HammingDistance

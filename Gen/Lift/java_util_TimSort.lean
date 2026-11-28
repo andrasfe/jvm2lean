@@ -49,7 +49,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (lo hi start : I32) (c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int lo), (Value.int hi), (Value.int start), (Value.ref c)] h o ↔ AReaches P step (St.b0 a lo hi start c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end binarySort
 
 namespace countRunAndMakeAscending
@@ -90,7 +90,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (lo hi : I32) (c : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int lo), (Value.int hi), (Value.ref c)] h o ↔ AReaches P step (St.b0 a lo hi c) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end countRunAndMakeAscending
 
 namespace minRunLength
@@ -131,7 +131,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end minRunLength
 
 namespace reverseRange
@@ -221,7 +221,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (lo hi : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int lo), (Value.int hi)] h o ↔ AReaches P step (St.b0 a lo hi) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end reverseRange
 
 namespace sort
@@ -262,7 +262,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a : Ref) (lo hi : I32) (c work : Ref) (workBase workLen : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref a), (Value.int lo), (Value.int hi), (Value.ref c), (Value.ref work), (Value.int workBase), (Value.int workLen)] h o ↔ AReaches P step (St.b0 a lo hi c work workBase workLen) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end sort
 
 end Gen.java_util_TimSort

@@ -23,10 +23,10 @@ def code : Array JVM.Instr := #[
   .lsub,
   .lstore 4,
   .lload 2,
-  .invokestatic 376 1 .int,
+  .invokestatic 431 1 .int,
   .if_ .ne 22,
   .lload 4,
-  .invokestatic 376 1 .int,
+  .invokestatic 431 1 .int,
   .if_ .eq 24,
   .iconst 1#32,
   .goto 25,
@@ -34,16 +34,16 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciNumberCheck.isFibonacciNumber:(J)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 375
+abbrev id : Nat := 430
 end isFibonacciNumber
 
 namespace isPerfectSquare
 /-- Bytecode of `com/thealgorithms/maths/FibonacciNumberCheck.isPerfectSquare:(J)Z`. -/
 def code : Array JVM.Instr := #[
   .lload 0,
-  .unsupported "l2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2l (floating point)",
+  .l2d,
+  .invokestatic 957 1 .double,
+  .d2l,
   .lstore 2,
   .lload 2,
   .lload 2,
@@ -57,7 +57,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FibonacciNumberCheck.isPerfectSquare:(J)Z", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 376
+abbrev id : Nat := 431
 end isPerfectSquare
 
 end Gen.com_thealgorithms_maths_FibonacciNumberCheck

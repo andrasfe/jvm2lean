@@ -13,13 +13,13 @@ namespace Gen.com_thealgorithms_maths_Combinations
 
 namespace combinations
 theorem code_0 : code[0]? = some (.iload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 353 1 .long) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 398 1 .long) := rfl
 theorem code_2 : code[2]? = some (.iload 1) := rfl
-theorem code_3 : code[3]? = some (.invokestatic 353 1 .long) := rfl
+theorem code_3 : code[3]? = some (.invokestatic 398 1 .long) := rfl
 theorem code_4 : code[4]? = some (.iload 0) := rfl
 theorem code_5 : code[5]? = some (.iload 1) := rfl
 theorem code_6 : code[6]? = some (.isub) := rfl
-theorem code_7 : code[7]? = some (.invokestatic 353 1 .long) := rfl
+theorem code_7 : code[7]? = some (.invokestatic 398 1 .long) := rfl
 theorem code_8 : code[8]? = some (.lmul) := rfl
 theorem code_9 : code[9]? = some (.ldiv) := rfl
 theorem code_10 : code[10]? = some (.lreturn) := rfl
@@ -39,13 +39,13 @@ def conc : St → Frame
   | .b8 n_ k s0 s1 s2 => { pc := 8, locals := [(Value.int n_), (Value.int k)], stack := [(Value.long s2), (Value.long s1), (Value.long s0)] }
 
 def step_b0 (n_ k : I32) (h : Heap) : AStep St :=
-  AStep.call 353 [(Value.int n_)] h RetTy.long (fun r1' => (St.b2 n_ k r1'))
+  AStep.call 398 [(Value.int n_)] h RetTy.long (fun r1' => (St.b2 n_ k r1'))
 
 def step_b2 (n_ k : I32) (s0 : I64) (h : Heap) : AStep St :=
-  AStep.call 353 [(Value.int k)] h RetTy.long (fun r1' => (St.b4 n_ k s0 r1'))
+  AStep.call 398 [(Value.int k)] h RetTy.long (fun r1' => (St.b4 n_ k s0 r1'))
 
 def step_b4 (n_ k : I32) (s0 s1 : I64) (h : Heap) : AStep St :=
-  AStep.call 353 [(Value.int (n_ - k))] h RetTy.long (fun r1' => (St.b8 n_ k s0 s1 r1'))
+  AStep.call 398 [(Value.int (n_ - k))] h RetTy.long (fun r1' => (St.b8 n_ k s0 s1 r1'))
 
 def step_b8 (n_ k : I32) (s0 s1 s2 : I64) (h : Heap) : AStep St :=
   bif decide ((s1 * s2) = 0#64) then
@@ -101,7 +101,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end combinations
 
 namespace combinationsOptimized
@@ -300,7 +300,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_), (Value.int k)] h o ↔ AReaches P step (St.b0 n_ k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end combinationsOptimized
 
 namespace factorial
@@ -323,7 +323,7 @@ theorem code_15 : code[15]? = some (.i2l) := rfl
 theorem code_16 : code[16]? = some (.iload 0) := rfl
 theorem code_17 : code[17]? = some (.iconst 1#32) := rfl
 theorem code_18 : code[18]? = some (.isub) := rfl
-theorem code_19 : code[19]? = some (.invokestatic 353 1 .long) := rfl
+theorem code_19 : code[19]? = some (.invokestatic 398 1 .long) := rfl
 theorem code_20 : code[20]? = some (.lmul) := rfl
 theorem code_21 : code[21]? = some (.lreturn) := rfl
 
@@ -374,7 +374,7 @@ def step_b12 (n_ : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b21 n_ 1#64) h
 
 def step_b14 (n_ : I32) (h : Heap) : AStep St :=
-  AStep.call 353 [(Value.int (n_ - 1#32))] h RetTy.long (fun r1' => (St.b20 n_ (BitVec.signExtend 64 n_) r1'))
+  AStep.call 398 [(Value.int (n_ - 1#32))] h RetTy.long (fun r1' => (St.b20 n_ (BitVec.signExtend 64 n_) r1'))
 
 def step_b20 (n_ : I32) (s0 s1 : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b21 n_ (s0 * s1)) h
@@ -462,7 +462,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (n_ : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int n_)] h o ↔ AReaches P step (St.b0 n_) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end factorial
 
 end Gen.com_thealgorithms_maths_Combinations

@@ -22,7 +22,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/QuickSelect.partition5:(Ljava/util/List;II)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 599
+abbrev id : Nat := 723
 end partition5
 
 namespace partition
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iload 2,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iload 1,
   .istore 6,
   .iload 1,
@@ -54,7 +54,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 6,
   .iload 7,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iinc 6 1#32,
   .iinc 7 1#32,
   .goto 13,
@@ -75,14 +75,14 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 7,
   .iload 8,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iinc 7 1#32,
   .iinc 8 1#32,
   .goto 34,
   .aload 0,
   .iload 2,
   .iload 7,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iload 4,
   .iload 6,
   .if_icmp .ge 60,
@@ -90,11 +90,11 @@ def code : Array JVM.Instr := #[
   .goto 63,
   .iload 4,
   .iload 7,
-  .invokestatic 786 2 .int,
+  .invokestatic 952 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/QuickSelect.partition:(Ljava/util/List;IIII)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 600
+abbrev id : Nat := 724
 end partition
 
 namespace pivot
@@ -108,7 +108,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 599 3 .int,
+  .invokestatic 723 3 .int,
   .ireturn .int,
   .iload 1,
   .istore 3,
@@ -127,7 +127,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 3,
   .iload 4,
-  .invokestatic 599 3 .int,
+  .invokestatic 723 3 .int,
   .istore 5,
   .iload 1,
   .iload 3,
@@ -140,7 +140,7 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 5,
   .iload 6,
-  .invokestatic 809 3 .void,
+  .invokestatic 984 3 .void,
   .iinc 3 5#32,
   .goto 12,
   .iload 2,
@@ -165,11 +165,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iload 4,
   .iload 3,
-  .invokestatic 602 4 .int,
+  .invokestatic 726 4 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/searches/QuickSelect.pivot:(Ljava/util/List;II)I", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 601
+abbrev id : Nat := 725
 end pivot
 
 namespace selectIndex
@@ -183,14 +183,14 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
   .iload 2,
-  .invokestatic 601 3 .int,
+  .invokestatic 725 3 .int,
   .istore 4,
   .aload 0,
   .iload 1,
   .iload 2,
   .iload 4,
   .iload 3,
-  .invokestatic 600 5 .int,
+  .invokestatic 724 5 .int,
   .istore 4,
   .iload 3,
   .iload 4,
@@ -212,7 +212,7 @@ def code : Array JVM.Instr := #[
   .goto 0]
 def method : JVM.Method := { name := "com/thealgorithms/searches/QuickSelect.selectIndex:(Ljava/util/List;III)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 602
+abbrev id : Nat := 726
 end selectIndex
 
 end Gen.com_thealgorithms_searches_QuickSelect

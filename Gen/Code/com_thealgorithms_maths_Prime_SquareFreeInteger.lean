@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/Prime/SquareFreeInteger.isSquareFreeInteger:(I)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 465
+abbrev id : Nat := 529
 end isSquareFreeInteger
 
 end Gen.com_thealgorithms_maths_Prime_SquareFreeInteger

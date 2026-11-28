@@ -181,7 +181,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (candidates : Ref) (remaining start : I32) (combination results : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref candidates), (Value.int remaining), (Value.int start), (Value.ref combination), (Value.ref results)] h o ↔ AReaches P step (St.b0 candidates remaining start combination results) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end backtrack
 
 end Gen.com_thealgorithms_backtracking_CombinationSum

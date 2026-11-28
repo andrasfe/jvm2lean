@@ -18,7 +18,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/strings/CountChar.countCharacters:(Ljava/lang/String;)I", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 712
+abbrev id : Nat := 857
 end countCharacters
 
 end Gen.com_thealgorithms_strings_CountChar

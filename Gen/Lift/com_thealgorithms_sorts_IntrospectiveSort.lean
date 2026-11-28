@@ -30,7 +30,7 @@ theorem code_14 : code[14]? = some (.aload 0) := rfl
 theorem code_15 : code[15]? = some (.iload 4) := rfl
 theorem code_16 : code[16]? = some (.iload 3) := rfl
 theorem code_17 : code[17]? = some (.iload 1) := rfl
-theorem code_18 : code[18]? = some (.invokestatic 635 4 .void) := rfl
+theorem code_18 : code[18]? = some (.invokestatic 759 4 .void) := rfl
 theorem code_19 : code[19]? = some (.iinc 4 (-1#32)) := rfl
 theorem code_20 : code[20]? = some (.goto 12) := rfl
 theorem code_21 : code[21]? = some (.iload 2) := rfl
@@ -41,14 +41,14 @@ theorem code_25 : code[25]? = some (.if_icmp .le 39) := rfl
 theorem code_26 : code[26]? = some (.aload 0) := rfl
 theorem code_27 : code[27]? = some (.iload 1) := rfl
 theorem code_28 : code[28]? = some (.iload 4) := rfl
-theorem code_29 : code[29]? = some (.invokestatic 674 3 .void) := rfl
+theorem code_29 : code[29]? = some (.invokestatic 798 3 .void) := rfl
 theorem code_30 : code[30]? = some (.aload 0) := rfl
 theorem code_31 : code[31]? = some (.iconst 0#32) := rfl
 theorem code_32 : code[32]? = some (.iload 4) := rfl
 theorem code_33 : code[33]? = some (.iload 1) := rfl
 theorem code_34 : code[34]? = some (.isub) := rfl
 theorem code_35 : code[35]? = some (.iload 1) := rfl
-theorem code_36 : code[36]? = some (.invokestatic 635 4 .void) := rfl
+theorem code_36 : code[36]? = some (.invokestatic 759 4 .void) := rfl
 theorem code_37 : code[37]? = some (.iinc 4 (-1#32)) := rfl
 theorem code_38 : code[38]? = some (.goto 23) := rfl
 theorem code_39 : code[39]? = some (.return_) := rfl
@@ -92,7 +92,7 @@ def step_b12 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b14 array low high n_ i) h
 
 def step_b14 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
-  AStep.call 635 [(Value.ref array), (Value.int i), (Value.int n_), (Value.int low)] h RetTy.void (fun _ => (St.b19 array low high n_ i))
+  AStep.call 759 [(Value.ref array), (Value.int i), (Value.int n_), (Value.int low)] h RetTy.void (fun _ => (St.b19 array low high n_ i))
 
 def step_b19 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b12 array low high n_ (i + (-1#32))) h
@@ -107,10 +107,10 @@ def step_b23 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b26 array low high n_ i) h
 
 def step_b26 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
-  AStep.call 674 [(Value.ref array), (Value.int low), (Value.int i)] h RetTy.void (fun _ => (St.b30 array low high n_ i))
+  AStep.call 798 [(Value.ref array), (Value.int low), (Value.int i)] h RetTy.void (fun _ => (St.b30 array low high n_ i))
 
 def step_b30 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
-  AStep.call 635 [(Value.ref array), (Value.int 0#32), (Value.int (i - low)), (Value.int low)] h RetTy.void (fun _ => (St.b37 array low high n_ i))
+  AStep.call 759 [(Value.ref array), (Value.int 0#32), (Value.int (i - low)), (Value.int low)] h RetTy.void (fun _ => (St.b37 array low high n_ i))
 
 def step_b37 (array : Ref) (low high n_ i : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b23 array low high n_ (i + (-1#32))) h
@@ -214,7 +214,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 array low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end heapSort
 
 namespace heapify
@@ -258,12 +258,12 @@ theorem code_54 : code[54]? = some (.iadd) := rfl
 theorem code_55 : code[55]? = some (.iload 3) := rfl
 theorem code_56 : code[56]? = some (.iload 6) := rfl
 theorem code_57 : code[57]? = some (.iadd) := rfl
-theorem code_58 : code[58]? = some (.invokestatic 674 3 .void) := rfl
+theorem code_58 : code[58]? = some (.invokestatic 798 3 .void) := rfl
 theorem code_59 : code[59]? = some (.aload 0) := rfl
 theorem code_60 : code[60]? = some (.iload 6) := rfl
 theorem code_61 : code[61]? = some (.iload 2) := rfl
 theorem code_62 : code[62]? = some (.iload 3) := rfl
-theorem code_63 : code[63]? = some (.invokestatic 635 4 .void) := rfl
+theorem code_63 : code[63]? = some (.invokestatic 759 4 .void) := rfl
 theorem code_64 : code[64]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -313,10 +313,10 @@ def step_b48 (array : Ref) (i n_ low left right largest : I32) (h : Heap) : ASte
     AStep.jump (St.b51 array i n_ low left right largest) h
 
 def step_b51 (array : Ref) (i n_ low left right largest : I32) (h : Heap) : AStep St :=
-  AStep.call 674 [(Value.ref array), (Value.int (low + i)), (Value.int (low + largest))] h RetTy.void (fun _ => (St.b59 array i n_ low left right largest))
+  AStep.call 798 [(Value.ref array), (Value.int (low + i)), (Value.int (low + largest))] h RetTy.void (fun _ => (St.b59 array i n_ low left right largest))
 
 def step_b59 (array : Ref) (i n_ low left right largest : I32) (h : Heap) : AStep St :=
-  AStep.call 635 [(Value.ref array), (Value.int largest), (Value.int n_), (Value.int low)] h RetTy.void (fun _ => (St.b64 array i n_ low left right largest))
+  AStep.call 759 [(Value.ref array), (Value.int largest), (Value.int n_), (Value.int low)] h RetTy.void (fun _ => (St.b64 array i n_ low left right largest))
 
 def step_b64 (array : Ref) (i n_ low left right largest : I32) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -401,7 +401,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (i n_ low : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int i), (Value.int n_), (Value.int low)] h o ↔ AReaches P step (St.b0 array i n_ low) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end heapify
 
 namespace insertionSort
@@ -494,7 +494,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 array low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end insertionSort
 
 namespace introspectiveSort
@@ -508,12 +508,12 @@ theorem code_6 : code[6]? = some (.if_ .ne 12) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
 theorem code_8 : code[8]? = some (.iload 1) := rfl
 theorem code_9 : code[9]? = some (.iload 2) := rfl
-theorem code_10 : code[10]? = some (.invokestatic 634 3 .void) := rfl
+theorem code_10 : code[10]? = some (.invokestatic 758 3 .void) := rfl
 theorem code_11 : code[11]? = some (.return_) := rfl
 theorem code_12 : code[12]? = some (.aload 0) := rfl
 theorem code_13 : code[13]? = some (.iload 1) := rfl
 theorem code_14 : code[14]? = some (.iload 2) := rfl
-theorem code_15 : code[15]? = some (.invokestatic 638 3 .int) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 762 3 .int) := rfl
 theorem code_16 : code[16]? = some (.istore 4) := rfl
 theorem code_17 : code[17]? = some (.aload 0) := rfl
 theorem code_18 : code[18]? = some (.iload 4) := rfl
@@ -523,7 +523,7 @@ theorem code_21 : code[21]? = some (.iload 2) := rfl
 theorem code_22 : code[22]? = some (.iload 3) := rfl
 theorem code_23 : code[23]? = some (.iconst 1#32) := rfl
 theorem code_24 : code[24]? = some (.isub) := rfl
-theorem code_25 : code[25]? = some (.invokestatic 637 4 .void) := rfl
+theorem code_25 : code[25]? = some (.invokestatic 761 4 .void) := rfl
 theorem code_26 : code[26]? = some (.iload 4) := rfl
 theorem code_27 : code[27]? = some (.iconst 1#32) := rfl
 theorem code_28 : code[28]? = some (.isub) := rfl
@@ -532,7 +532,7 @@ theorem code_30 : code[30]? = some (.goto 0) := rfl
 theorem code_31 : code[31]? = some (.aload 0) := rfl
 theorem code_32 : code[32]? = some (.iload 1) := rfl
 theorem code_33 : code[33]? = some (.iload 2) := rfl
-theorem code_34 : code[34]? = some (.invokestatic 636 3 .void) := rfl
+theorem code_34 : code[34]? = some (.invokestatic 760 3 .void) := rfl
 theorem code_35 : code[35]? = some (.return_) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -572,22 +572,22 @@ def step_b5 (array : Ref) (low high depth : I32) (l4 : Value) (h : Heap) : AStep
     AStep.jump (St.b7 array low high depth l4) h
 
 def step_b7 (array : Ref) (low high depth : I32) (l4 : Value) (h : Heap) : AStep St :=
-  AStep.call 634 [(Value.ref array), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b11 array low high depth l4))
+  AStep.call 758 [(Value.ref array), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b11 array low high depth l4))
 
 def step_b11 (array : Ref) (low high depth : I32) (l4 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
 
 def step_b12 (array : Ref) (low high depth : I32) (l4 : Value) (h : Heap) : AStep St :=
-  AStep.call 638 [(Value.ref array), (Value.int low), (Value.int high)] h RetTy.int (fun r1' => (St.b16 array low high depth l4 r1'))
+  AStep.call 762 [(Value.ref array), (Value.int low), (Value.int high)] h RetTy.int (fun r1' => (St.b16 array low high depth l4 r1'))
 
 def step_b16 (array : Ref) (low high depth : I32) (l4 : Value) (s0 : I32) (h : Heap) : AStep St :=
-  AStep.call 637 [(Value.ref array), (Value.int (s0 + 1#32)), (Value.int high), (Value.int (depth - 1#32))] h RetTy.void (fun _ => (St.b26 array low high depth s0))
+  AStep.call 761 [(Value.ref array), (Value.int (s0 + 1#32)), (Value.int high), (Value.int (depth - 1#32))] h RetTy.void (fun _ => (St.b26 array low high depth s0))
 
 def step_b26 (array : Ref) (low high depth pivotIndex : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b0 array low (pivotIndex - 1#32) depth (Value.int pivotIndex)) h
 
 def step_b31 (array : Ref) (low high depth : I32) (l4 : Value) (h : Heap) : AStep St :=
-  AStep.call 636 [(Value.ref array), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b35 array low high depth l4))
+  AStep.call 760 [(Value.ref array), (Value.int low), (Value.int high)] h RetTy.void (fun _ => (St.b35 array low high depth l4))
 
 def step_b35 (array : Ref) (low high depth : I32) (l4 : Value) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned none h)
@@ -680,40 +680,83 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (low high depth : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int low), (Value.int high), (Value.int depth)] h o ↔ AReaches P step (St.b0 array low high depth Value.top) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end introspectiveSort
 
 namespace partition
 theorem code_0 : code[0]? = some (.iload 1) := rfl
-theorem code_1 : code[1]? = some (.unsupported "invokestatic java/lang/Math.random:()D (floating point)") := rfl
+theorem code_1 : code[1]? = some (.invokestatic 955 0 .double) := rfl
+theorem code_2 : code[2]? = some (.iload 2) := rfl
+theorem code_3 : code[3]? = some (.iload 1) := rfl
+theorem code_4 : code[4]? = some (.isub) := rfl
+theorem code_5 : code[5]? = some (.iconst 1#32) := rfl
+theorem code_6 : code[6]? = some (.iadd) := rfl
+theorem code_7 : code[7]? = some (.i2d) := rfl
+theorem code_8 : code[8]? = some (.dmul) := rfl
+theorem code_9 : code[9]? = some (.d2i) := rfl
+theorem code_10 : code[10]? = some (.iadd) := rfl
+theorem code_11 : code[11]? = some (.istore 3) := rfl
+theorem code_12 : code[12]? = some (.aload 0) := rfl
+theorem code_13 : code[13]? = some (.iload 3) := rfl
+theorem code_14 : code[14]? = some (.iload 2) := rfl
+theorem code_15 : code[15]? = some (.invokestatic 798 3 .void) := rfl
+theorem code_16 : code[16]? = some (.aload 0) := rfl
+theorem code_17 : code[17]? = some (.iload 2) := rfl
+theorem code_18 : code[18]? = some (.unsupported "aaload") := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
 inductive St where
   | b0 (array : Ref) (low high : I32)
+  | b2 (array : Ref) (low high s0 : I32) (s1 : F64)
+  | b16 (array : Ref) (low high pivotIndex : I32)
 
 /-- The concrete JVM frame a block state stands for. -/
 def conc : St → Frame
   | .b0 array low high => { pc := 0, locals := [(Value.ref array), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [] }
+  | .b2 array low high s0 s1 => { pc := 2, locals := [(Value.ref array), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.int s0)] }
+  | .b16 array low high pivotIndex => { pc := 16, locals := [(Value.ref array), (Value.int low), (Value.int high), (Value.int pivotIndex), Value.top, Value.top, Value.top], stack := [] }
 
 def step_b0 (array : Ref) (low high : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "invokestatic java/lang/Math.random:()D (floating point)")
+  AStep.call 955 [] h RetTy.double (fun r1' => (St.b2 array low high low r1'))
+
+def step_b2 (array : Ref) (low high s0 : I32) (s1 : F64) (h : Heap) : AStep St :=
+  AStep.call 798 [(Value.ref array), (Value.int (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((high - low) + 1#32)))))), (Value.int high)] h RetTy.void (fun _ => (St.b16 array low high (s0 + (F64.toI32 (F64.mul s1 (F64.ofI32 ((high - low) + 1#32)))))))
+
+def step_b16 (array : Ref) (low high pivotIndex : I32) (h : Heap) : AStep St :=
+  AStep.halt (Outcome.unsupported "aaload")
 
 /-- The lifted method: what each block does. -/
 def step : St → Heap → AStep St
   | .b0 array low high, h => step_b0 array low high h
+  | .b2 array low high s0 s1, h => step_b2 array low high s0 s1 h
+  | .b16 array low high pivotIndex, h => step_b16 array low high pivotIndex h
 
 def len : St → Nat
   | .b0 _ _ _ => 2
+  | .b2 _ _ _ _ _ => 14
+  | .b16 _ _ _ _ => 3
 
 theorem sim_b0 (P : Program) (array : Ref) (low high : I32) (h : Heap) (n : Nat) :
     execFrom P (n + 2) code { pc := 0, locals := [(Value.ref array), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [] } h =
       (step_b0 array low high h).run P n code conc := by
   jvm_sim [conc, step_b0, code_0, code_1]
 
+theorem sim_b2 (P : Program) (array : Ref) (low high s0 : I32) (s1 : F64) (h : Heap) (n : Nat) :
+    execFrom P (n + 14) code { pc := 2, locals := [(Value.ref array), (Value.int low), (Value.int high), Value.top, Value.top, Value.top, Value.top], stack := [(Value.double s1), (Value.int s0)] } h =
+      (step_b2 array low high s0 s1 h).run P n code conc := by
+  jvm_sim [conc, step_b2, code_2, code_3, code_4, code_5, code_6, code_7, code_8, code_9, code_10, code_11, code_12, code_13, code_14, code_15]
+
+theorem sim_b16 (P : Program) (array : Ref) (low high pivotIndex : I32) (h : Heap) (n : Nat) :
+    execFrom P (n + 3) code { pc := 16, locals := [(Value.ref array), (Value.int low), (Value.int high), (Value.int pivotIndex), Value.top, Value.top, Value.top], stack := [] } h =
+      (step_b16 array low high pivotIndex h).run P n code conc := by
+  jvm_sim [conc, step_b16, code_16, code_17, code_18]
+
 theorem sim (P : Program) : BlockSim P code conc step len := by
   intro s h n
   cases s with
   | b0 array low high => exact sim_b0 P array low high h n
+  | b2 array low high s0 s1 => exact sim_b2 P array low high s0 s1 h n
+  | b16 array low high pivotIndex => exact sim_b16 P array low high pivotIndex h n
 
 theorem len_pos : ∀ s, 0 < len s := by
   intro s; cases s <;> exact Nat.succ_pos _
@@ -722,7 +765,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (low high : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int low), (Value.int high)] h o ↔ AReaches P step (St.b0 array low high) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end partition
 
 end Gen.com_thealgorithms_sorts_IntrospectiveSort

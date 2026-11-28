@@ -65,7 +65,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/IntegerToEnglish.integerToEnglishWords:(I)Ljava/lang/String;", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 153
+abbrev id : Nat := 155
 end integerToEnglishWords
 
 end Gen.com_thealgorithms_conversions_IntegerToEnglish

@@ -16,7 +16,7 @@ def Deps (P : Program) : Prop :=
   P id = some method ∧ True
 
 @[jvm_fn] def fn_b7 (n_ : I32) (h : Heap) : Outcome :=
-  (Outcome.unsupported "i2d (floating point)")
+  (Outcome.unsupported "invokestatic java/lang/Math.pow:(DD)D (the JDK specifies the result only to within 1-2 ulp)")
 
 theorem fn_b7_ok (P : Program) (hd : Deps P) (n_ : I32) (h : Heap) :
     AReaches P step (St.b7 n_) h (fn_b7 n_ h) := by

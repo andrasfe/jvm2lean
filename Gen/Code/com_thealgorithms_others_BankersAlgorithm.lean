@@ -39,7 +39,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/BankersAlgorithm.calculateNeed:([[I[[I[[III)V", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 540
+abbrev id : Nat := 631
 end calculateNeed
 
 end Gen.com_thealgorithms_others_BankersAlgorithm

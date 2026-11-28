@@ -26,7 +26,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/dynamicprogramming/LongestPalindromicSubsequence.lps:(Ljava/lang/String;)Ljava/lang/String;", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 258
+abbrev id : Nat := 273
 end lps
 
 end Gen.com_thealgorithms_dynamicprogramming_LongestPalindromicSubsequence

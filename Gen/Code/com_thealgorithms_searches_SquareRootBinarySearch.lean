@@ -64,7 +64,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/searches/SquareRootBinarySearch.squareRoot:(J)J", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 606
+abbrev id : Nat := 730
 end squareRoot
 
 end Gen.com_thealgorithms_searches_SquareRootBinarySearch

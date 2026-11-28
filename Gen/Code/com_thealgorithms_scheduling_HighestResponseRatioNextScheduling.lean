@@ -32,14 +32,14 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.calculateWaitingTime:([I[I)[I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 593
+abbrev id : Nat := 715
 end calculateWaitingTime
 
 namespace findHighestResponseRatio
 /-- Bytecode of `com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.findHighestResponseRatio:([Lcom/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process;I)I`. -/
 def code : Array JVM.Instr := #[
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dstore_2 (floating point)",
+  .dconst 13830554455654793216#64,
+  .dstore 2,
   .iconst (-1#32),
   .istore 4,
   .iconst 0#32,
@@ -62,13 +62,13 @@ def code : Array JVM.Instr := #[
   .aload 6,
   .iload 1,
   .unsupported "invokevirtual com/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process.calculateResponseRatio:(I)D",
-  .unsupported "dstore (floating point)",
-  .unsupported "dload (floating point)",
-  .unsupported "dload_2 (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .dstore 7,
+  .dload 7,
+  .dload 2,
+  .dcmpl,
   .if_ .le 33,
-  .unsupported "dload (floating point)",
-  .unsupported "dstore_2 (floating point)",
+  .dload 7,
+  .dstore 2,
   .iload 5,
   .istore 4,
   .iinc 5 1#32,
@@ -77,7 +77,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.findHighestResponseRatio:([Lcom/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process;I)I", maxLocals := 9, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 594
+abbrev id : Nat := 716
 end findHighestResponseRatio
 
 namespace findNextProcess
@@ -85,11 +85,11 @@ namespace findNextProcess
 def code : Array JVM.Instr := #[
   .aload 0,
   .iload 1,
-  .invokestatic 594 2 .int,
+  .invokestatic 716 2 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/scheduling/HighestResponseRatioNextScheduling.findNextProcess:([Lcom/thealgorithms/scheduling/HighestResponseRatioNextScheduling$Process;I)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 595
+abbrev id : Nat := 717
 end findNextProcess
 
 end Gen.com_thealgorithms_scheduling_HighestResponseRatioNextScheduling

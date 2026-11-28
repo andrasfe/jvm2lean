@@ -50,7 +50,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ranges : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref ranges)] h o ↔ AReaches P step (St.b0 ranges) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMaximumEndPoint
 
 namespace isOverlap
@@ -62,7 +62,7 @@ theorem code_4 : code[4]? = some (.if_ .ne 7) := rfl
 theorem code_5 : code[5]? = some (.iconst 0#32) := rfl
 theorem code_6 : code[6]? = some (.ireturn .bool) := rfl
 theorem code_7 : code[7]? = some (.aload 0) := rfl
-theorem code_8 : code[8]? = some (.invokestatic 562 1 .int) := rfl
+theorem code_8 : code[8]? = some (.invokestatic 655 1 .int) := rfl
 theorem code_9 : code[9]? = some (.istore 1) := rfl
 theorem code_10 : code[10]? = some (.iload 1) := rfl
 theorem code_11 : code[11]? = some (.iconst 2#32) := rfl
@@ -106,7 +106,7 @@ theorem code_75 : code[75]? = some (.iadd) := rfl
 theorem code_76 : code[76]? = some (.istore 3) := rfl
 theorem code_77 : code[77]? = some (.iload 4) := rfl
 theorem code_78 : code[78]? = some (.iload 3) := rfl
-theorem code_79 : code[79]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_79 : code[79]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_80 : code[80]? = some (.istore 4) := rfl
 theorem code_81 : code[81]? = some (.iinc 7 1#32) := rfl
 theorem code_82 : code[82]? = some (.goto 66) := rfl
@@ -174,7 +174,7 @@ def step_b5 (ranges : Ref) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.int (0#32 &&& 1#32))) h)
 
 def step_b7 (ranges : Ref) (h : Heap) : AStep St :=
-  AStep.call 562 [(Value.ref ranges)] h RetTy.int (fun r1' => (St.b9 ranges r1'))
+  AStep.call 655 [(Value.ref ranges)] h RetTy.int (fun r1' => (St.b9 ranges r1'))
 
 def step_b9 (ranges : Ref) (s0 : I32) (h : Heap) : AStep St :=
   bif BitVec.slt (s0 + 2#32) 0#32 then
@@ -214,7 +214,7 @@ def step_b69 (ranges : Ref) (maximumEndPoint : I32) (numberLine : Ref) (currentC
     (AStep.halt Outcome.stuck)
     (fun _ _ d1' =>
       bif inBounds l7 (Array.size d1') then
-        AStep.call 784 [(Value.int maxOverlaps), (Value.int (currentCount + (Array.getD d1' (BitVec.toNat l7) 0#32)))] h RetTy.int (fun r2' => (St.b80 ranges maximumEndPoint numberLine (currentCount + (Array.getD d1' (BitVec.toNat l7) 0#32)) maxOverlaps l5 l6 l7 (Array.getD d1' (BitVec.toNat l7) 0#32) r2'))
+        AStep.call 949 [(Value.int maxOverlaps), (Value.int (currentCount + (Array.getD d1' (BitVec.toNat l7) 0#32)))] h RetTy.int (fun r2' => (St.b80 ranges maximumEndPoint numberLine (currentCount + (Array.getD d1' (BitVec.toNat l7) 0#32)) maxOverlaps l5 l6 l7 (Array.getD d1' (BitVec.toNat l7) 0#32) r2'))
       else
         AStep.halt (JExn.arrayIndex.outcome h))
 
@@ -372,7 +372,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (ranges : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref ranges)] h o ↔ AReaches P step (St.b0 ranges) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end isOverlap
 
 namespace lambda_S_findMaximumEndPoint_S_0
@@ -423,7 +423,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (range : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref range)] h o ↔ AReaches P step (St.b0 range) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end lambda_S_findMaximumEndPoint_S_0
 
 end Gen.com_thealgorithms_others_LineSweep

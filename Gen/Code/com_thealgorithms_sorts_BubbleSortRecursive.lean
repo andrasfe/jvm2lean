@@ -23,14 +23,14 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .iadd,
   .unsupported "aaload",
-  .invokestatic 670 2 .int,
+  .invokestatic 794 2 .int,
   .if_ .eq 27,
   .aload 0,
   .iload 3,
   .iload 3,
   .iconst 1#32,
   .iadd,
-  .invokestatic 674 3 .void,
+  .invokestatic 798 3 .void,
   .iconst 1#32,
   .istore 2,
   .iinc 3 1#32,
@@ -41,11 +41,11 @@ def code : Array JVM.Instr := #[
   .iload 1,
   .iconst 1#32,
   .isub,
-  .invokestatic 622 2 .void,
+  .invokestatic 746 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/BubbleSortRecursive.bubbleSort:([Ljava/lang/Comparable;I)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 622
+abbrev id : Nat := 746
 end bubbleSort
 
 end Gen.com_thealgorithms_sorts_BubbleSortRecursive

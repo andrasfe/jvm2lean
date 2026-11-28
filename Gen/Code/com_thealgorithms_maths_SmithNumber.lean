@@ -10,14 +10,14 @@ def code : Array JVM.Instr := #[
   .iconst 3#32,
   .if_icmp .le 6,
   .iload 0,
-  .invokestatic 463 1 .int,
+  .invokestatic 527 1 .int,
   .if_ .eq 8,
   .iconst 0#32,
   .ireturn .bool,
   .iload 0,
-  .invokestatic 485 1 .int,
+  .invokestatic 556 1 .int,
   .iload 0,
-  .invokestatic 479 1 .int,
+  .invokestatic 546 1 .int,
   .if_icmp .ne 15,
   .iconst 1#32,
   .goto 16,
@@ -25,7 +25,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SmithNumber.isSmithNumber:(I)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 478
+abbrev id : Nat := 545
 end isSmithNumber
 
 namespace primeFactorDigitSum
@@ -50,7 +50,7 @@ def code : Array JVM.Instr := #[
   .if_ .ne 27,
   .iload 1,
   .iload 2,
-  .invokestatic 485 1 .int,
+  .invokestatic 556 1 .int,
   .iadd,
   .istore 1,
   .iload 0,
@@ -65,14 +65,14 @@ def code : Array JVM.Instr := #[
   .if_icmp .le 37,
   .iload 1,
   .iload 0,
-  .invokestatic 485 1 .int,
+  .invokestatic 556 1 .int,
   .iadd,
   .istore 1,
   .iload 1,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SmithNumber.primeFactorDigitSum:(I)I", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 479
+abbrev id : Nat := 546
 end primeFactorDigitSum
 
 end Gen.com_thealgorithms_maths_SmithNumber

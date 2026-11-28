@@ -15,15 +15,52 @@ namespace findHighestResponseRatio
 def Deps (P : Program) : Prop :=
   P id = some method ∧ True
 
+@[jvm_fn] def fn_b35 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex l5 : I32) (h : Heap) : Outcome :=
+  (Outcome.returned (some (Value.int maxIndex)) h)
+
+theorem fn_b35_ok (P : Program) (hd : Deps P) (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex l5 : I32) (h : Heap) :
+    AReaches P step (St.b35 processes currentTime maxResponseRatio maxIndex l5) h (fn_b35 processes currentTime maxResponseRatio maxIndex l5 h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b35 processes currentTime maxResponseRatio maxIndex l5 h) (fn_b35 processes currentTime maxResponseRatio maxIndex l5 h)
+  unfold step_b35 fn_b35
+  exact .halt
+
+@[jvm_fn] def fn_b10 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) : Outcome :=
+  (Outcome.unsupported "aaload")
+
+theorem fn_b10_ok (P : Program) (hd : Deps P) (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) :
+    AReaches P step (St.b10 processes currentTime maxResponseRatio maxIndex i) h (fn_b10 processes currentTime maxResponseRatio maxIndex i h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b10 processes currentTime maxResponseRatio maxIndex i h) (fn_b10 processes currentTime maxResponseRatio maxIndex i h)
+  unfold step_b10 fn_b10
+  exact .halt
+
+@[jvm_fn] def fn_b6 (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) : Outcome :=
+  Heap.withArrLen h processes
+    ((JExn.nullPointer.outcome h))
+    (Outcome.stuck)
+    (fun n1' =>
+      bif BitVec.sle (BitVec.ofNat 32 n1') i then
+        fn_b35 processes currentTime maxResponseRatio maxIndex i h
+      else
+        fn_b10 processes currentTime maxResponseRatio maxIndex i h)
+
+theorem fn_b6_ok (P : Program) (hd : Deps P) (processes : Ref) (currentTime : I32) (maxResponseRatio : F64) (maxIndex i : I32) (h : Heap) :
+    AReaches P step (St.b6 processes currentTime maxResponseRatio maxIndex i) h (fn_b6 processes currentTime maxResponseRatio maxIndex i h) := by
+  apply AReaches.of_step
+  show AStep.Reaches P step (step_b6 processes currentTime maxResponseRatio maxIndex i h) (fn_b6 processes currentTime maxResponseRatio maxIndex i h)
+  unfold step_b6 fn_b6
+  exact .withArrLen (.halt) (.halt) (fun n1' => .cond (.jump (fn_b35_ok P hd processes currentTime maxResponseRatio maxIndex i h)) (.jump (fn_b10_ok P hd processes currentTime maxResponseRatio maxIndex i h)))
+
 @[jvm_fn] def fn_b0 (processes : Ref) (currentTime : I32) (h : Heap) : Outcome :=
-  (Outcome.unsupported "ldc2_w (floating point)")
+  fn_b6 processes currentTime 13830554455654793216#64 (-1#32) 0#32 h
 
 theorem fn_b0_ok (P : Program) (hd : Deps P) (processes : Ref) (currentTime : I32) (h : Heap) :
     AReaches P step (St.b0 processes currentTime) h (fn_b0 processes currentTime h) := by
   apply AReaches.of_step
   show AStep.Reaches P step (step_b0 processes currentTime h) (fn_b0 processes currentTime h)
   unfold step_b0 fn_b0
-  exact .halt
+  exact .jump (fn_b6_ok P hd processes currentTime 13830554455654793216#64 (-1#32) 0#32 h)
 
 /-- The method as a total function of its arguments and the heap. -/
 @[jvm_fn] def fn (processes : Ref) (currentTime : I32) (h : Heap) : Outcome :=

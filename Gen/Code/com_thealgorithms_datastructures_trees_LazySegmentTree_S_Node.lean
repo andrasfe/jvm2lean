@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/trees/LazySegmentTree$Node.merge:(Lcom/thealgorithms/datastructures/trees/LazySegmentTree$Node;Lcom/thealgorithms/datastructures/trees/LazySegmentTree$Node;)Lcom/thealgorithms/datastructures/trees/LazySegmentTree$Node;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 208
+abbrev id : Nat := 223
 end merge
 
 end Gen.com_thealgorithms_datastructures_trees_LazySegmentTree_S_Node

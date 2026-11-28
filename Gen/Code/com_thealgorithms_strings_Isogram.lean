@@ -73,7 +73,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Isogram.isAlphabeticIsogram:(Ljava/lang/String;)Z", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 720
+abbrev id : Nat := 865
 end isAlphabeticIsogram
 
 namespace isFullIsogram
@@ -126,7 +126,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/strings/Isogram.isFullIsogram:(Ljava/lang/String;)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 721
+abbrev id : Nat := 866
 end isFullIsogram
 
 end Gen.com_thealgorithms_strings_Isogram

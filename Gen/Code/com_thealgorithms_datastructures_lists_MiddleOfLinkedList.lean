@@ -31,7 +31,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/datastructures/lists/MiddleOfLinkedList.middleNode:(Lcom/thealgorithms/datastructures/lists/SinglyLinkedListNode;)Lcom/thealgorithms/datastructures/lists/SinglyLinkedListNode;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 181
+abbrev id : Nat := 196
 end middleNode
 
 end Gen.com_thealgorithms_datastructures_lists_MiddleOfLinkedList

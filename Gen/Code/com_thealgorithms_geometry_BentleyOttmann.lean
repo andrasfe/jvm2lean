@@ -3,6 +3,38 @@ import JVM
 
 namespace Gen.com_thealgorithms_geometry_BentleyOttmann
 
+namespace crossProduct
+/-- Bytecode of `com/thealgorithms/geometry/BentleyOttmann.crossProduct:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)D`. -/
+def code : Array JVM.Instr := #[
+  .aload 1,
+  .unsupported "getfield java/awt/geom/Point2D$Double.x",
+  .aload 0,
+  .unsupported "getfield java/awt/geom/Point2D$Double.x",
+  .dsub,
+  .aload 2,
+  .unsupported "getfield java/awt/geom/Point2D$Double.y",
+  .aload 0,
+  .unsupported "getfield java/awt/geom/Point2D$Double.y",
+  .dsub,
+  .dmul,
+  .aload 1,
+  .unsupported "getfield java/awt/geom/Point2D$Double.y",
+  .aload 0,
+  .unsupported "getfield java/awt/geom/Point2D$Double.y",
+  .dsub,
+  .aload 2,
+  .unsupported "getfield java/awt/geom/Point2D$Double.x",
+  .aload 0,
+  .unsupported "getfield java/awt/geom/Point2D$Double.x",
+  .dsub,
+  .dmul,
+  .dsub,
+  .dreturn]
+def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.crossProduct:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)D", maxLocals := 3, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 298
+end crossProduct
+
 namespace findIntersections
 /-- Bytecode of `com/thealgorithms/geometry/BentleyOttmann.findIntersections:(Ljava/util/List;)Ljava/util/Set;`. -/
 def code : Array JVM.Instr := #[
@@ -103,13 +135,13 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .aload 4,
   .aload 1,
-  .invokestatic 285 5 .void,
+  .invokestatic 301 5 .void,
   .goto 81,
   .aload 1,
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.findIntersections:(Ljava/util/List;)Ljava/util/Set;", maxLocals := 11, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 283
+abbrev id : Nat := 299
 end findIntersections
 
 namespace findNewEvent
@@ -125,13 +157,13 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
   .aload 2,
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .dconst 4472406533629990549#64,
+  .dsub,
+  .dcmpl,
   .if_ .le 74,
   .aload 5,
   .aload 2,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .ne 74,
   .iconst 0#32,
   .istore 6,
@@ -150,7 +182,7 @@ def code : Array JVM.Instr := #[
   .unsupported "invokeinterface java/util/Map$Entry.getKey:()Ljava/lang/Object;",
   .unsupported "checkcast",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .eq 50,
   .iconst 1#32,
   .istore 6,
@@ -192,7 +224,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.findNewEvent:(Lcom/thealgorithms/geometry/BentleyOttmann$Segment;Lcom/thealgorithms/geometry/BentleyOttmann$Segment;Ljava/awt/geom/Point2D$Double;Ljava/util/PriorityQueue;Ljava/util/Map;)V", maxLocals := 10, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 284
+abbrev id : Nat := 300
 end findNewEvent
 
 namespace handleEvent
@@ -220,26 +252,26 @@ def code : Array JVM.Instr := #[
   .aload 8,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p1",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .ne 43,
   .aload 8,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .ne 43,
   .aload 8,
   .aload 5,
-  .invokestatic 286 2 .int,
+  .invokestatic 302 2 .int,
   .if_ .eq 47,
   .aload 8,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p1",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .ne 47,
   .aload 8,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .ne 47,
   .aload 6,
   .aload 8,
@@ -279,7 +311,7 @@ def code : Array JVM.Instr := #[
   .aload 11,
   .unsupported "invokevirtual com/thealgorithms/geometry/BentleyOttmann$Segment.leftPoint:()Ljava/awt/geom/Point2D$Double;",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .eq 88,
   .aload 7,
   .aload 11,
@@ -289,7 +321,7 @@ def code : Array JVM.Instr := #[
   .aload 11,
   .unsupported "invokevirtual com/thealgorithms/geometry/BentleyOttmann$Segment.rightPoint:()Ljava/awt/geom/Point2D$Double;",
   .aload 5,
-  .invokestatic 287 2 .int,
+  .invokestatic 303 2 .int,
   .if_ .eq 98,
   .aload 8,
   .aload 11,
@@ -311,8 +343,8 @@ def code : Array JVM.Instr := #[
   .pop,
   .aload 5,
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dadd (floating point)",
+  .dconst 4472406533629990549#64,
+  .dadd,
   .unsupported "putstatic com/thealgorithms/geometry/BentleyOttmann.currentSweepX",
   .aload 1,
   .aload 7,
@@ -347,7 +379,7 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .aload 2,
   .aload 3,
-  .invokestatic 284 5 .void,
+  .invokestatic 300 5 .void,
   .goto 198,
   .unsupported "new java/util/HashSet",
   .dup,
@@ -380,7 +412,7 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .aload 2,
   .aload 3,
-  .invokestatic 284 5 .void,
+  .invokestatic 300 5 .void,
   .aload 12,
   .ifnull 198,
   .aload 1,
@@ -395,11 +427,11 @@ def code : Array JVM.Instr := #[
   .aload 5,
   .aload 2,
   .aload 3,
-  .invokestatic 284 5 .void,
+  .invokestatic 300 5 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.handleEvent:(Lcom/thealgorithms/geometry/BentleyOttmann$Event;Ljava/util/TreeSet;Ljava/util/PriorityQueue;Ljava/util/Map;Ljava/util/Set;)V", maxLocals := 14, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 285
+abbrev id : Nat := 301
 end handleEvent
 
 namespace onSegment
@@ -413,10 +445,10 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
-  .unsupported "invokestatic java/lang/Math.min:(DD)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .invokestatic 951 2 .double,
+  .dconst 4472406533629990549#64,
+  .dsub,
+  .dcmpl,
   .if_ .lt 64,
   .aload 1,
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
@@ -426,10 +458,10 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
-  .unsupported "invokestatic java/lang/Math.max:(DD)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .invokestatic 948 2 .double,
+  .dconst 4472406533629990549#64,
+  .dadd,
+  .dcmpg,
   .if_ .gt 64,
   .aload 1,
   .unsupported "getfield java/awt/geom/Point2D$Double.y",
@@ -439,10 +471,10 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .unsupported "getfield java/awt/geom/Point2D$Double.y",
-  .unsupported "invokestatic java/lang/Math.min:(DD)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dsub (floating point)",
-  .unsupported "dcmpl (floating point)",
+  .invokestatic 951 2 .double,
+  .dconst 4472406533629990549#64,
+  .dsub,
+  .dcmpl,
   .if_ .lt 64,
   .aload 1,
   .unsupported "getfield java/awt/geom/Point2D$Double.y",
@@ -452,20 +484,20 @@ def code : Array JVM.Instr := #[
   .aload 0,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .unsupported "getfield java/awt/geom/Point2D$Double.y",
-  .unsupported "invokestatic java/lang/Math.max:(DD)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dadd (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .invokestatic 948 2 .double,
+  .dconst 4472406533629990549#64,
+  .dadd,
+  .dcmpg,
   .if_ .gt 64,
   .aload 0,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p1",
   .aload 0,
   .unsupported "getfield com/thealgorithms/geometry/BentleyOttmann$Segment.p2",
   .aload 1,
-  .unsupported "invokestatic com/thealgorithms/geometry/BentleyOttmann.crossProduct:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)D (floating point)",
-  .unsupported "invokestatic java/lang/Math.abs:(D)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .invokestatic 298 3 .double,
+  .invokestatic 942 1 .double,
+  .dconst 4472406533629990549#64,
+  .dcmpg,
   .if_ .ge 64,
   .iconst 1#32,
   .goto 65,
@@ -473,7 +505,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.onSegment:(Lcom/thealgorithms/geometry/BentleyOttmann$Segment;Ljava/awt/geom/Point2D$Double;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 286
+abbrev id : Nat := 302
 end onSegment
 
 namespace pointsEqual
@@ -483,19 +515,19 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
   .aload 1,
   .unsupported "getfield java/awt/geom/Point2D$Double.x",
-  .unsupported "dsub (floating point)",
-  .unsupported "invokestatic java/lang/Math.abs:(D)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .dsub,
+  .invokestatic 942 1 .double,
+  .dconst 4472406533629990549#64,
+  .dcmpg,
   .if_ .ge 20,
   .aload 0,
   .unsupported "getfield java/awt/geom/Point2D$Double.y",
   .aload 1,
   .unsupported "getfield java/awt/geom/Point2D$Double.y",
-  .unsupported "dsub (floating point)",
-  .unsupported "invokestatic java/lang/Math.abs:(D)D (floating point)",
-  .unsupported "ldc2_w (floating point)",
-  .unsupported "dcmpg (floating point)",
+  .dsub,
+  .invokestatic 942 1 .double,
+  .dconst 4472406533629990549#64,
+  .dcmpg,
   .if_ .ge 20,
   .iconst 1#32,
   .goto 21,
@@ -503,7 +535,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/geometry/BentleyOttmann.pointsEqual:(Ljava/awt/geom/Point2D$Double;Ljava/awt/geom/Point2D$Double;)Z", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 287
+abbrev id : Nat := 303
 end pointsEqual
 
 end Gen.com_thealgorithms_geometry_BentleyOttmann

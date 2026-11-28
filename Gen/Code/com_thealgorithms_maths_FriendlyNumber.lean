@@ -13,11 +13,11 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .ireturn .bool,
   .iload 0,
-  .invokestatic 390 1 .int,
+  .invokestatic 446 1 .int,
   .i2l,
   .lstore 2,
   .iload 1,
-  .invokestatic 390 1 .int,
+  .invokestatic 446 1 .int,
   .i2l,
   .lstore 4,
   .lload 2,
@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FriendlyNumber.areFriendly:(II)Z", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 389
+abbrev id : Nat := 445
 end areFriendly
 
 namespace sumOfDivisors
@@ -45,9 +45,9 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .istore 1,
   .iload 0,
-  .unsupported "i2d (floating point)",
-  .unsupported "invokestatic java/lang/Math.sqrt:(D)D (floating point)",
-  .unsupported "d2i (floating point)",
+  .i2d,
+  .invokestatic 957 1 .double,
+  .d2i,
   .istore 2,
   .iconst 1#32,
   .istore 3,
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/maths/FriendlyNumber.sumOfDivisors:(I)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 390
+abbrev id : Nat := 446
 end sumOfDivisors
 
 end Gen.com_thealgorithms_maths_FriendlyNumber

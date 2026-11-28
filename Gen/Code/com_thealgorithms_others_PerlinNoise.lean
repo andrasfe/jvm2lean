@@ -23,13 +23,13 @@ def code : Array JVM.Instr := #[
   .ldc_str "octaveCount must be >= 1",
   .init_exn true,
   .athrow,
-  .unsupported "fload_3 (floating point)",
-  .unsupported "fconst_0 (floating point)",
-  .unsupported "fcmpl (floating point)",
+  .fload 3,
+  .fconst 0#32,
+  .fcmpl,
   .if_ .le 25,
-  .unsupported "fload_3 (floating point)",
-  .unsupported "fconst_1 (floating point)",
-  .unsupported "fcmpg (floating point)",
+  .fload 3,
+  .fconst 1065353216#32,
+  .fcmpg,
   .if_ .le 30,
   .new_exn "java/lang/IllegalArgumentException",
   .dup,
@@ -50,12 +50,30 @@ def code : Array JVM.Instr := #[
   .aload 7,
   .iload 0,
   .iload 1,
-  .unsupported "fload_3 (floating point)",
-  .unsupported "invokestatic com/thealgorithms/others/PerlinNoise.blendAndNormalize:([[[FIIF)[[F (floating point)",
+  .fload 3,
+  .unsupported "invokestatic com/thealgorithms/others/PerlinNoise.blendAndNormalize:([[[FIIF)[[F (returns an object)",
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/PerlinNoise.generatePerlinNoise:(IIIFJ)[[F", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 572
+abbrev id : Nat := 666
 end generatePerlinNoise
+
+namespace interpolate
+/-- Bytecode of `com/thealgorithms/others/PerlinNoise.interpolate:(FFF)F`. -/
+def code : Array JVM.Instr := #[
+  .fload 0,
+  .fconst 1065353216#32,
+  .fload 2,
+  .fsub,
+  .fmul,
+  .fload 2,
+  .fload 1,
+  .fmul,
+  .fadd,
+  .freturn]
+def method : JVM.Method := { name := "com/thealgorithms/others/PerlinNoise.interpolate:(FFF)F", maxLocals := 3, code := code }
+/-- Method id in `Gen.Prog`. -/
+abbrev id : Nat := 667
+end interpolate
 
 end Gen.com_thealgorithms_others_PerlinNoise

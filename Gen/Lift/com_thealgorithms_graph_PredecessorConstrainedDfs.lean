@@ -51,7 +51,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (node visited predecessors : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref node), (Value.ref visited), (Value.ref predecessors)] h o ↔ AReaches P step (St.b0 node visited predecessors) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end allParentsVisited
 
 namespace appearsAnywhere
@@ -94,7 +94,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (successors node : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref successors), (Value.ref node)] h o ↔ AReaches P step (St.b0 successors node) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end appearsAnywhere
 
 namespace dfs
@@ -137,7 +137,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (currentNode successors predecessors visited order result : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref currentNode), (Value.ref successors), (Value.ref predecessors), (Value.ref visited), (Value.ref order), (Value.ref result)] h o ↔ AReaches P step (St.b0 currentNode successors predecessors visited order result) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end dfs
 
 namespace dfsRecursiveOrder_Ljava_util_MapLjava_lang_Object_Ljava_util_List
@@ -215,7 +215,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (successors start : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref successors), (Value.ref start)] h o ↔ AReaches P step (St.b0 successors start) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end dfsRecursiveOrder_Ljava_util_MapLjava_lang_Object_Ljava_util_List
 
 namespace dfsRecursiveOrder_Ljava_util_MapLjava_util_MapLjava_lang_Object_Ljava_util_List
@@ -344,7 +344,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (successors predecessors start : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref successors), (Value.ref predecessors), (Value.ref start)] h o ↔ AReaches P step (St.b0 successors predecessors start) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end dfsRecursiveOrder_Ljava_util_MapLjava_util_MapLjava_lang_Object_Ljava_util_List
 
 end Gen.com_thealgorithms_graph_PredecessorConstrainedDfs

@@ -55,7 +55,7 @@ theorem code_39 : code[39]? = some (.iadd) := rfl
 theorem code_40 : code[40]? = some (.istore 3) := rfl
 theorem code_41 : code[41]? = some (.iload 2) := rfl
 theorem code_42 : code[42]? = some (.iload 3) := rfl
-theorem code_43 : code[43]? = some (.invokestatic 784 2 .int) := rfl
+theorem code_43 : code[43]? = some (.invokestatic 949 2 .int) := rfl
 theorem code_44 : code[44]? = some (.istore 2) := rfl
 theorem code_45 : code[45]? = some (.iinc 4 1#32) := rfl
 theorem code_46 : code[46]? = some (.goto 25) := rfl
@@ -144,7 +144,7 @@ def step_b29 (arr : Ref) (k maxSum windowSum i : I32) (h : Heap) : AStep St :=
           (AStep.halt Outcome.stuck)
           (fun _ _ d2' =>
             bif inBounds (i - k) (Array.size d2') then
-              AStep.call 784 [(Value.int maxSum), (Value.int (windowSum + ((Array.getD d1' (BitVec.toNat i) 0#32) - (Array.getD d2' (BitVec.toNat (i - k)) 0#32))))] h RetTy.int (fun r3' => (St.b44 arr k maxSum (windowSum + ((Array.getD d1' (BitVec.toNat i) 0#32) - (Array.getD d2' (BitVec.toNat (i - k)) 0#32))) i r3'))
+              AStep.call 949 [(Value.int maxSum), (Value.int (windowSum + ((Array.getD d1' (BitVec.toNat i) 0#32) - (Array.getD d2' (BitVec.toNat (i - k)) 0#32))))] h RetTy.int (fun r3' => (St.b44 arr k maxSum (windowSum + ((Array.getD d1' (BitVec.toNat i) 0#32) - (Array.getD d2' (BitVec.toNat (i - k)) 0#32))) i r3'))
             else
               AStep.halt (JExn.arrayIndex.outcome h))
       else
@@ -252,7 +252,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (arr : Ref) (k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref arr), (Value.int k)] h o ↔ AReaches P step (St.b0 arr k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end maxSumKSizeSubarray
 
 end Gen.com_thealgorithms_slidingwindow_MaxSumKSizeSubarray

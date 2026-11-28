@@ -24,7 +24,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SieveOfAtkin.applyQuadraticForm:(II[ZI)V", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 472
+abbrev id : Nat := 537
 end applyQuadraticForm_IIAZI_V
 
 namespace applyQuadraticForm_IIAZII_V
@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SieveOfAtkin.applyQuadraticForm:(II[ZII)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 473
+abbrev id : Nat := 538
 end applyQuadraticForm_IIAZII_V
 
 namespace applyQuadraticForm_IIAZIZ_V
@@ -79,7 +79,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SieveOfAtkin.applyQuadraticForm:(II[ZIZ)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 474
+abbrev id : Nat := 539
 end applyQuadraticForm_IIAZIZ_V
 
 namespace eliminateMultiplesOfSquares
@@ -118,7 +118,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SieveOfAtkin.eliminateMultiplesOfSquares:(II[Z)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 475
+abbrev id : Nat := 540
 end eliminateMultiplesOfSquares
 
 namespace markQuadraticResidues
@@ -147,7 +147,7 @@ def code : Array JVM.Instr := #[
   .aload 2,
   .iconst 1#32,
   .iconst 5#32,
-  .invokestatic 473 5 .void,
+  .invokestatic 538 5 .void,
   .iconst 3#32,
   .iload 3,
   .imul,
@@ -160,7 +160,7 @@ def code : Array JVM.Instr := #[
   .iload 0,
   .aload 2,
   .iconst 7#32,
-  .invokestatic 472 4 .void,
+  .invokestatic 537 4 .void,
   .iconst 3#32,
   .iload 3,
   .imul,
@@ -179,7 +179,7 @@ def code : Array JVM.Instr := #[
   .iconst 1#32,
   .goto 55,
   .iconst 0#32,
-  .invokestatic 474 5 .void,
+  .invokestatic 539 5 .void,
   .iinc 4 1#32,
   .goto 7,
   .iinc 3 1#32,
@@ -187,7 +187,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/maths/SieveOfAtkin.markQuadraticResidues:(II[Z)V", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 476
+abbrev id : Nat := 541
 end markQuadraticResidues
 
 end Gen.com_thealgorithms_maths_SieveOfAtkin

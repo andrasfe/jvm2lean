@@ -294,7 +294,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (weights : Ref) (src dst k : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref weights), (Value.int src), (Value.int dst), (Value.int k)] h o ↔ AReaches P step (St.b0 weights src dst k) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end validate
 
 end Gen.com_thealgorithms_graph_YensKShortestPaths

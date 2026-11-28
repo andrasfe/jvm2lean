@@ -23,7 +23,7 @@ def code : Array JVM.Instr := #[
   .lload 2,
   .lconst 1#64,
   .lsub,
-  .invokestatic 217 2 .long,
+  .invokestatic 232 2 .long,
   .lmul,
   .lreturn,
   .lload 0,
@@ -32,11 +32,11 @@ def code : Array JVM.Instr := #[
   .lload 2,
   .lconst 2#64,
   .ldiv,
-  .invokestatic 217 2 .long,
+  .invokestatic 232 2 .long,
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/divideandconquer/BinaryExponentiation.calculatePower:(JJ)J", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 217
+abbrev id : Nat := 232
 end calculatePower
 
 end Gen.com_thealgorithms_divideandconquer_BinaryExponentiation

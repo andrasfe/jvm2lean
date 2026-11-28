@@ -138,7 +138,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (x y : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int x), (Value.int y)] h o ↔ AReaches P step (St.b0 x y) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end differByOneBit
 
 end Gen.com_thealgorithms_bitmanipulation_OneBitDifference

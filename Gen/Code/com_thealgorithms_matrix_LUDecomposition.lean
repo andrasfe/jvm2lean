@@ -37,8 +37,8 @@ def code : Array JVM.Instr := #[
   .iconst 0#32,
   .aload 4,
   .iload 5,
-  .unsupported "daload (floating point)",
-  .unsupported "invokestatic java/lang/Double.valueOf:(D)Ljava/lang/Double; (floating point)",
+  .daload,
+  .unsupported "invokestatic java/lang/Double.valueOf:(D)Ljava/lang/Double; (returns an object)",
   .unsupported "aastore",
   .unsupported "invokevirtual java/io/PrintStream.printf:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/io/PrintStream;",
   .pop,
@@ -61,7 +61,7 @@ def code : Array JVM.Instr := #[
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/matrix/LUDecomposition.printMatrix:([[D)V", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 501
+abbrev id : Nat := 585
 end printMatrix
 
 end Gen.com_thealgorithms_matrix_LUDecomposition

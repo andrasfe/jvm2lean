@@ -120,7 +120,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/others/Huffman.buildHuffmanTree:([C[I)Lcom/thealgorithms/others/HuffmanNode;", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 553
+abbrev id : Nat := 646
 end buildHuffmanTree
 
 namespace generateCodesHelper
@@ -137,7 +137,7 @@ def code : Array JVM.Instr := #[
   .ifnonnull 26,
   .aload 0,
   .unsupported "getfield com/thealgorithms/others/HuffmanNode.c",
-  .invokestatic 753 1 .int,
+  .invokestatic 898 1 .int,
   .if_ .eq 26,
   .aload 2,
   .aload 0,
@@ -160,7 +160,7 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .aload 2,
-  .invokestatic 554 3 .void,
+  .invokestatic 647 3 .void,
   .aload 0,
   .unsupported "getfield com/thealgorithms/others/HuffmanNode.right",
   .ifnull 44,
@@ -169,11 +169,11 @@ def code : Array JVM.Instr := #[
   .aload 1,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
   .aload 2,
-  .invokestatic 554 3 .void,
+  .invokestatic 647 3 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/Huffman.generateCodesHelper:(Lcom/thealgorithms/others/HuffmanNode;Ljava/lang/String;Ljava/util/Map;)V", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 554
+abbrev id : Nat := 647
 end generateCodesHelper
 
 namespace printCode
@@ -190,7 +190,7 @@ def code : Array JVM.Instr := #[
   .ifnonnull 20,
   .aload 0,
   .unsupported "getfield com/thealgorithms/others/HuffmanNode.c",
-  .invokestatic 753 1 .int,
+  .invokestatic 898 1 .int,
   .if_ .eq 20,
   .unsupported "getstatic java/lang/System.out",
   .aload 0,
@@ -206,7 +206,7 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/others/HuffmanNode.left",
   .aload 1,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
-  .invokestatic 555 2 .void,
+  .invokestatic 648 2 .void,
   .aload 0,
   .unsupported "getfield com/thealgorithms/others/HuffmanNode.right",
   .ifnull 36,
@@ -214,11 +214,11 @@ def code : Array JVM.Instr := #[
   .unsupported "getfield com/thealgorithms/others/HuffmanNode.right",
   .aload 1,
   .unsupported "invokedynamic makeConcatWithConstants (string concatenation)",
-  .invokestatic 555 2 .void,
+  .invokestatic 648 2 .void,
   .return_]
 def method : JVM.Method := { name := "com/thealgorithms/others/Huffman.printCode:(Lcom/thealgorithms/others/HuffmanNode;Ljava/lang/String;)V", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 555
+abbrev id : Nat := 648
 end printCode
 
 end Gen.com_thealgorithms_others_Huffman

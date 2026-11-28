@@ -56,7 +56,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/sorts/PriorityQueueSort.sort:([I)[I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 653
+abbrev id : Nat := 777
 end sort
 
 end Gen.com_thealgorithms_sorts_PriorityQueueSort

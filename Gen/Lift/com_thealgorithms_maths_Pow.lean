@@ -29,7 +29,7 @@ theorem code_13 : code[13]? = some (.if_icmp .gt 21) := rfl
 theorem code_14 : code[14]? = some (.lload 2) := rfl
 theorem code_15 : code[15]? = some (.iload 0) := rfl
 theorem code_16 : code[16]? = some (.i2l) := rfl
-theorem code_17 : code[17]? = some (.invokestatic 788 2 .long) := rfl
+theorem code_17 : code[17]? = some (.invokestatic 954 2 .long) := rfl
 theorem code_18 : code[18]? = some (.lstore 2) := rfl
 theorem code_19 : code[19]? = some (.iinc 4 1#32) := rfl
 theorem code_20 : code[20]? = some (.goto 11) := rfl
@@ -75,7 +75,7 @@ def step_b11 (a b : I32) (result : I64) (i : I32) (h : Heap) : AStep St :=
     AStep.jump (St.b14 a b result i) h
 
 def step_b14 (a b : I32) (result : I64) (i : I32) (h : Heap) : AStep St :=
-  AStep.call 788 [(Value.long result), (Value.long (BitVec.signExtend 64 a))] h RetTy.long (fun r1' => (St.b18 a b result i r1'))
+  AStep.call 954 [(Value.long result), (Value.long (BitVec.signExtend 64 a))] h RetTy.long (fun r1' => (St.b18 a b result i r1'))
 
 def step_b18 (a b : I32) (result : I64) (i : I32) (s0 : I64) (h : Heap) : AStep St :=
   AStep.jump (St.b11 a b s0 (i + 1#32)) h
@@ -155,7 +155,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (a b : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.int a), (Value.int b)] h o ↔ AReaches P step (St.b0 a b) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end pow
 
 end Gen.com_thealgorithms_maths_Pow

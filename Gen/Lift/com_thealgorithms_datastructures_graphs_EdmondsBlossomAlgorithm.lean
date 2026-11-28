@@ -243,7 +243,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (base parent : Ref) (u v : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref base), (Value.ref parent), (Value.int u), (Value.int v)] h o ↔ AReaches P step (St.b0 base parent u v) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findBase
 
 namespace updateMatching
@@ -363,7 +363,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (match_ parent : Ref) (u : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref match_), (Value.ref parent), (Value.int u)] h o ↔ AReaches P step (St.b0 match_ parent u Value.top Value.top) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end updateMatching
 
 end Gen.com_thealgorithms_datastructures_graphs_EdmondsBlossomAlgorithm

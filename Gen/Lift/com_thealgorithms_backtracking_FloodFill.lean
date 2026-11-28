@@ -145,7 +145,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (image : Ref) (x y newColor oldColor : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref image), (Value.int x), (Value.int y), (Value.int newColor), (Value.int oldColor)] h o ↔ AReaches P step (St.b0 image x y newColor oldColor) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end floodFill
 
 namespace getPixel
@@ -188,7 +188,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (image : Ref) (x y : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref image), (Value.int x), (Value.int y)] h o ↔ AReaches P step (St.b0 image x y) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getPixel
 
 namespace putPixel
@@ -231,7 +231,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (image : Ref) (x y newColor : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref image), (Value.int x), (Value.int y), (Value.int newColor)] h o ↔ AReaches P step (St.b0 image x y newColor) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end putPixel
 
 end Gen.com_thealgorithms_backtracking_FloodFill

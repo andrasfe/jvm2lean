@@ -35,7 +35,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/HexToOct.decimalToOctal:(I)I", maxLocals := 4, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 149
+abbrev id : Nat := 151
 end decimalToOctal
 
 namespace hexToDecimal
@@ -83,21 +83,21 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/HexToOct.hexToDecimal:(Ljava/lang/String;)I", maxLocals := 6, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 150
+abbrev id : Nat := 152
 end hexToDecimal
 
 namespace hexToOctal
 /-- Bytecode of `com/thealgorithms/conversions/HexToOct.hexToOctal:(Ljava/lang/String;)I`. -/
 def code : Array JVM.Instr := #[
   .aload 0,
-  .invokestatic 150 1 .int,
+  .invokestatic 152 1 .int,
   .istore 1,
   .iload 1,
-  .invokestatic 149 1 .int,
+  .invokestatic 151 1 .int,
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/HexToOct.hexToOctal:(Ljava/lang/String;)I", maxLocals := 2, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 151
+abbrev id : Nat := 153
 end hexToOctal
 
 end Gen.com_thealgorithms_conversions_HexToOct

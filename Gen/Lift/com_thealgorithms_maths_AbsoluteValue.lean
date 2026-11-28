@@ -13,7 +13,7 @@ namespace Gen.com_thealgorithms_maths_AbsoluteValue
 
 namespace getAbsValue
 theorem code_0 : code[0]? = some (.lload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 782 1 .long) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 944 1 .long) := rfl
 theorem code_2 : code[2]? = some (.lreturn) := rfl
 
 /-- Block states: one constructor per basic block, carrying the live slots. -/
@@ -27,7 +27,7 @@ def conc : St → Frame
   | .b2 number s0 => { pc := 2, locals := [(Value.long number), Value.top], stack := [(Value.long s0)] }
 
 def step_b0 (number : I64) (h : Heap) : AStep St :=
-  AStep.call 782 [(Value.long number)] h RetTy.long (fun r1' => (St.b2 number r1'))
+  AStep.call 944 [(Value.long number)] h RetTy.long (fun r1' => (St.b2 number r1'))
 
 def step_b2 (number s0 : I64) (h : Heap) : AStep St :=
   AStep.halt (Outcome.returned (some (Value.long s0)) h)
@@ -64,7 +64,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (number : I64) (h : Heap) (o : Outcome) :
     Calls P id [(Value.long number)] h o ↔ AReaches P step (St.b0 number) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end getAbsValue
 
 end Gen.com_thealgorithms_maths_AbsoluteValue

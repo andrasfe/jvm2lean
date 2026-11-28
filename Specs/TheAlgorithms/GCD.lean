@@ -66,10 +66,10 @@ theorem gcd_correct (a b : I32) (h : Heap) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.to
     intro r hr
     have habs := java_lang_Math.abs_I_I.calls (a - b) h
     simp only [jvm_fn] at habs
-    have habs' : Calls Prog 781 [.int (a - b)] h (.returned (some (.int r)) h) := by
+    have habs' : Calls Prog java_lang_Math.abs_I_I.id [.int (a - b)] h (.returned (some (.int r)) h) := by
       rw [← hr]; cases hc : BitVec.sle 0#32 (a - b) <;> simpa [hc] using habs
     refine .callRet (x := r)
-      (rfl : gcd_II_I.step (.b12 a b) h = AStep.call 781 [Value.int (a - b)] h RetTy.int (fun r1' => .b16 a b r1'))
+      (rfl : gcd_II_I.step (.b12 a b) h = AStep.call java_lang_Math.abs_I_I.id [Value.int (a - b)] h RetTy.int (fun r1' => .b16 a b r1'))
       habs' rfl ?_
     exact .halt (by simp [gcd_II_I.step, gcd_II_I.step_b16])
   by_cases ha0 : a = 0#32

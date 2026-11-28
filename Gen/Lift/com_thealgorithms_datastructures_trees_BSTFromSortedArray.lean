@@ -115,7 +115,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createBST_AI_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 namespace createBST_AIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
@@ -201,7 +201,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (startIdx endIdx : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array), (Value.int startIdx), (Value.int endIdx)] h o ↔ AReaches P step (St.b0 array startIdx endIdx) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end createBST_AIII_Lcom_thealgorithms_datastructures_trees_BinaryTree_S_Node
 
 end Gen.com_thealgorithms_datastructures_trees_BSTFromSortedArray

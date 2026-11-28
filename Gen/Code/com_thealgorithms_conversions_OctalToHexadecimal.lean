@@ -37,7 +37,7 @@ def code : Array JVM.Instr := #[
   .areturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/OctalToHexadecimal.decimalToHexadecimal:(I)Ljava/lang/String;", maxLocals := 3, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 159
+abbrev id : Nat := 161
 end decimalToHexadecimal
 
 namespace octalToDecimal
@@ -93,7 +93,7 @@ def code : Array JVM.Instr := #[
   .ireturn .int]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/OctalToHexadecimal.octalToDecimal:(Ljava/lang/String;)I", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 160
+abbrev id : Nat := 162
 end octalToDecimal
 
 end Gen.com_thealgorithms_conversions_OctalToHexadecimal

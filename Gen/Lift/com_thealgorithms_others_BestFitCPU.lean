@@ -13,7 +13,7 @@ namespace Gen.com_thealgorithms_others_BestFitCPU
 
 namespace findBestFit
 theorem code_0 : code[0]? = some (.aload 0) := rfl
-theorem code_1 : code[1]? = some (.invokestatic 542 1 .int) := rfl
+theorem code_1 : code[1]? = some (.invokestatic 633 1 .int) := rfl
 theorem code_2 : code[2]? = some (.istore 2) := rfl
 theorem code_3 : code[3]? = some (.iconst (-255#32)) := rfl
 theorem code_4 : code[4]? = some (.istore 3) := rfl
@@ -72,7 +72,7 @@ def conc : St → Frame
   | .b34 blockSizes processSize minDiff index l4 => { pc := 34, locals := [(Value.ref blockSizes), (Value.int processSize), (Value.int minDiff), (Value.int index), (Value.int l4)], stack := [] }
 
 def step_b0 (blockSizes : Ref) (processSize : I32) (h : Heap) : AStep St :=
-  AStep.call 542 [(Value.ref blockSizes)] h RetTy.int (fun r1' => (St.b2 blockSizes processSize r1'))
+  AStep.call 633 [(Value.ref blockSizes)] h RetTy.int (fun r1' => (St.b2 blockSizes processSize r1'))
 
 def step_b2 (blockSizes : Ref) (processSize s0 : I32) (h : Heap) : AStep St :=
   AStep.jump (St.b7 blockSizes processSize s0 (-255#32) 0#32) h
@@ -209,7 +209,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (blockSizes : Ref) (processSize : I32) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref blockSizes), (Value.int processSize)] h o ↔ AReaches P step (St.b0 blockSizes processSize) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findBestFit
 
 namespace findMaxElement
@@ -356,7 +356,7 @@ theorem len_pos : ∀ s, 0 < len s := by
     transition system, started in its entry block, does. -/
 theorem correct (P : Program) (hP : P id = some method) (array : Ref) (h : Heap) (o : Outcome) :
     Calls P id [(Value.ref array)] h o ↔ AReaches P step (St.b0 array) h o :=
-  lift_calls len_pos (sim P) hP rfl rfl h o
+  lift_calls len_pos (sim P) hP rfl rfl rfl h o
 end findMaxElement
 
 end Gen.com_thealgorithms_others_BestFitCPU

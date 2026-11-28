@@ -27,7 +27,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/stacks/PostfixToInfix.isOperator:(C)Z", maxLocals := 1, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 687
+abbrev id : Nat := 811
 end isOperator
 
 end Gen.com_thealgorithms_stacks_PostfixToInfix

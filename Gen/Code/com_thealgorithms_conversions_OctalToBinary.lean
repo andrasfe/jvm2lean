@@ -36,7 +36,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/OctalToBinary.convertOctalDigitToBinary:(I)J", maxLocals := 5, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 156
+abbrev id : Nat := 158
 end convertOctalDigitToBinary
 
 namespace convertOctalToBinary
@@ -53,7 +53,7 @@ def code : Array JVM.Instr := #[
   .irem,
   .istore 5,
   .iload 5,
-  .invokestatic 156 1 .long,
+  .invokestatic 158 1 .long,
   .lstore 6,
   .lload 1,
   .lload 6,
@@ -74,7 +74,7 @@ def code : Array JVM.Instr := #[
   .lreturn]
 def method : JVM.Method := { name := "com/thealgorithms/conversions/OctalToBinary.convertOctalToBinary:(I)J", maxLocals := 8, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 157
+abbrev id : Nat := 159
 end convertOctalToBinary
 
 end Gen.com_thealgorithms_conversions_OctalToBinary

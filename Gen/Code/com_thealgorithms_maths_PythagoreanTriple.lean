@@ -30,7 +30,7 @@ def code : Array JVM.Instr := #[
   .iastore,
   .astore 3,
   .aload 3,
-  .invokestatic 801 1 .void,
+  .invokestatic 976 1 .void,
   .aload 3,
   .iconst 0#32,
   .iaload,
@@ -60,7 +60,7 @@ def code : Array JVM.Instr := #[
   .ireturn .bool]
 def method : JVM.Method := { name := "com/thealgorithms/maths/PythagoreanTriple.isPythagTriple:(III)Z", maxLocals := 7, code := code }
 /-- Method id in `Gen.Prog`. -/
-abbrev id : Nat := 467
+abbrev id : Nat := 532
 end isPythagTriple
 
 end Gen.com_thealgorithms_maths_PythagoreanTriple
