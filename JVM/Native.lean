@@ -1329,6 +1329,19 @@ With one thread (`JVM.run`) the operations that need another thread to act are o
 model; the machine of `JVM/Threads.lean` carries them out itself, before a native method is
 looked up here. -/
 
+/-- Set field `name` of the object at `a`. -/
+def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
+  match h.get? a with
+  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
+  | _ => h
+
+/-- Record in the `Thread` object at `t` the JVM's code for its state
+    (`Thread.FieldHolder.threadStatus`; HotSpot's `JavaThreadStatus`: 5 is RUNNABLE). -/
+def Heap.setThreadStatusCode (h : Heap) (P : ClassTable) (t : Nat) (code : Nat) : Heap :=
+  match h.field? P t "holder" with
+  | some (.ref (.addr hd)) => h.setFieldOf P hd "threadStatus" (.int (BitVec.ofNat 32 code))
+  | _ => h
+
 /-- The native methods the machine with threads carries out itself (by key). -/
 def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
@@ -1695,13 +1708,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Thread.yield0:()V", [] => .ret none h
   | "java/lang/Thread.interrupt0:()V", [.ref _] => .ret none h
   -- Thread.sleepNanos0: InterruptedException("sleep interrupted") if the interrupt status is
-  -- set (it is cleared); otherwise the time passes
+  -- set (it is cleared); otherwise the time passes (the JVM marks the thread as sleeping
+  -- and, when it goes on, as runnable)
   | "java/lang/Thread.sleepNanos0:(J)V", [.long _] =>
     (match h.named.lookup "thread" with
      | some t =>
        (match h.field? P t "interrupted", h.get? t with
         | some (.int v), some (.obj c fs) =>
-          bif decide (v = 0#32) then .ret none h
+          bif decide (v = 0#32) then .ret none ((h.setThreadStatusCode P t 225).setThreadStatusCode P t 5)
           else throwNamed refl "interruptedException" (utf16 "sleep interrupted")
                  (h.put t (.obj c (P.setField c fs "interrupted" (.int 0#32))))
         | _, _ => .fail .stuck)

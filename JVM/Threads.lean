@@ -117,17 +117,9 @@ def ThreadStatus.code : ThreadStatus → Nat
   | .sleeping => 225
   | .terminated => 2
 
-/-- Set field `name` of the object at `a`. -/
-def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
-  match h.get? a with
-  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
-  | _ => h
-
 /-- Record in the `Thread` object at `t` what the JVM records about its state. -/
 def Heap.setThreadStatus (h : Heap) (P : ClassTable) (t : Nat) (s : ThreadStatus) : Heap :=
-  match h.field? P t "holder" with
-  | some (.ref (.addr hd)) => h.setFieldOf P hd "threadStatus" (.int (BitVec.ofNat 32 s.code))
-  | _ => h
+  h.setThreadStatusCode P t s.code
 
 /-- Is the `Thread` object's interrupt status set? -/
 def Heap.interrupted (h : Heap) (P : ClassTable) (t : Nat) : Bool :=
@@ -339,7 +331,8 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   -- interrupted (the interrupt status is cleared); otherwise it goes on when it is scheduled
   | "java/lang/Thread.sleepNanos0:(J)V", [.long _] =>
     bif h.interrupted P.classes self.obj then
-      { cfg with heap := h.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl (some "sleep interrupted")
+      let cfg1 := cfg.setStatus P me .runnable
+      { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl (some "sleep interrupted")
     else
       (match self.status with
        | .sleeping => (cfg.setStatus P me .runnable).returnVoid
@@ -453,7 +446,7 @@ def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg
          | .fn k :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o)
          | .endInit c :: rest =>
            .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
-                  initing := cfg.initing.filter fun p => !decide (p.1 = c) })
+                  initing := cfg.initing.erase (c, cfg.cur) })
          | .endRun :: _ =>
            (match refl.classNamed "java/lang/Thread" with
             | some tc =>
@@ -514,10 +507,14 @@ def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg
           | _, _ => run1 cfg r)
        | .invoke t args _ =>
          (match resolve P t args h with
-          | .ok _ g =>
+          | .ok ci g =>
             (match P.methods g with
              | some gm =>
-               bif gm.native && isThreadNative gm.name then threadNative env refl P cfg gm.name args
+               -- (a static method's class is initialised by the call: the machine takes over
+               -- when that has happened)
+               bif gm.native && isThreadNative gm.name &&
+                   (match ci with | some c => h.started c | none => true) then
+                 threadNative env refl P cfg gm.name args
                else run1 cfg r
              | none => run1 cfg r)
           | _ => run1 cfg r)
