@@ -217,9 +217,7 @@ public final class Emit {
             }
             sb.append("]");
         }
-        if (c.clinit() != null && an.methods.containsKey(c.clinit().key())) {
-            sb.append(", clinit := some ").append(an.method(c.clinit().key()));
-        }
+        if (t.clinitKey(c) != null) sb.append(", clinit := some ").append(an.method(t.clinitKey(c)));
         if (!c.ownStatic.isEmpty()) {
             sb.append(", statics := #[");
             first = true;
@@ -276,7 +274,7 @@ public final class Emit {
             }
         }
         sb.append("\nclinit ");
-        sb.append(c.clinit() != null && an.methods.containsKey(c.clinit().key()) ? String.valueOf(an.method(c.clinit().key())) : "-");
+        sb.append(t.clinitKey(c) != null ? String.valueOf(an.method(t.clinitKey(c))) : "-");
         sb.append("\nstatics");
         for (FieldInfo f : c.ownStatic) sb.append(' ').append(staticInit(f, true));
         sb.append("\nsstr");

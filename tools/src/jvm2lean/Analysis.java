@@ -163,8 +163,8 @@ public final class Analysis implements Ir.Ids {
         if (!seen.add(cn)) return;
         ClassInfo c = t.classes.get(cn);
         if (c == null) return;
-        MethodInfo cl = c.clinit();
-        if (cl != null) out.add(cl.key());
+        String cl = t.clinitKey(c);
+        if (cl != null) out.add(cl);
         for (String s : c.initFirst()) initMethods(s, out, seen);
     }
 

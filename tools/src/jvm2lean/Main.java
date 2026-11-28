@@ -21,6 +21,14 @@ public final class Main {
             case "convert": convert(args); break;
             case "harness": harness(args); break;
             case "invoke": invoke(args); break;
+            case "randjava":
+                new RandJava(Long.parseLong(args[3])).run(Path.of(args[1]), Path.of(args[2]), Integer.parseInt(args[4]));
+                break;
+            case "ir": {
+                Analysis a = analyse(Path.of(args[1]), jars(args, 3));
+                java.nio.file.Files.writeString(Path.of(args[2]), Emit.irText(a, args[1]));
+                break;
+            }
             case "randgen":
                 new RandGen(Long.parseLong(args[2])).run(Path.of(args[1]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
                 break;
@@ -31,6 +39,8 @@ public final class Main {
     private static void usage() {
         System.err.println("usage: jvm2lean census <classes-dir> [dep.jar ...]");
         System.err.println("       jvm2lean randgen <out-dir> <seed> <classes> <inputs-per-method>");
+        System.err.println("       jvm2lean randjava <src-dir> <classes-dir> <seed> <packages>");
+        System.err.println("       jvm2lean ir <classes-dir> <out.ir> [dep.jar ...]");
         System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
         System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>]");

@@ -95,7 +95,48 @@ public final class Transcriber {
 
     /** Mirror of {@code JVM.isLinkageOnly}: native methods without any effect a program can observe. */
     public static boolean linkageOnly(String key) {
-        return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V");
+        return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V")
+            || key.equals("jdk/internal/misc/VM.initialize:()V");
+    }
+
+    private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
+        "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
+        + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
+        + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*)");
+
+    /** True if {@code JVM.nativeCall} implements the native method with this key. */
+    public static boolean modelledNative(String key) {
+        return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches();
+    }
+
+    /**
+     * State that JVM start-up sets up and the model reproduces: when the class is initialised,
+     * the model also calls the listed static method (as start-up does), so the field named in
+     * {@link #REPRODUCED} holds what it holds in a running JVM.
+     */
+    public static final Map<String, String[]> START_UP = Map.of(
+        // System.initPhase1 calls setJavaLangAccess(), which stores a stateless object
+        "jdk/internal/access/SharedSecrets", new String[] {"java/lang/System", "setJavaLangAccess", "()V"});
+    /**
+     * Constants the JVM injects into static fields at start-up, with the values the model
+     * assumes: a 64-bit little-endian platform that allows unaligned access (x86-64, AArch64).
+     */
+    public static final Map<String, Object[][]> INJECTED = Map.of(
+        "jdk/internal/misc/UnsafeConstants", new Object[][] {
+            {"ADDRESS_SIZE0", "I", 8}, {"BIG_ENDIAN", "Z", 0}, {"UNALIGNED_ACCESS", "Z", 1}});
+    public static final Set<String> REPRODUCED = Set.of("jdk/internal/access/SharedSecrets.javaLangAccess",
+        "jdk/internal/misc/UnsafeConstants.ADDRESS_SIZE0", "jdk/internal/misc/UnsafeConstants.BIG_ENDIAN",
+        "jdk/internal/misc/UnsafeConstants.UNALIGNED_ACCESS");
+
+    /** class -> key of the synthetic initialiser that stands for its {@code <clinit>} plus start-up actions. */
+    public final Map<String, String> clinitOverride = new HashMap<>();
+
+    /** Key of the method the class table names as the static initialiser of {@code c}, or null. */
+    public String clinitKey(ClassInfo c) {
+        String o = clinitOverride.get(c.name);
+        if (o != null) return o;
+        MethodInfo cl = c.clinit();
+        return cl != null && methods.containsKey(cl.key()) ? cl.key() : null;
     }
 
     /**
@@ -208,6 +249,27 @@ public final class Transcriber {
         useClass(c.name);
         MethodInfo cl = c.clinit();
         if (cl != null) need(cl);
+        String[] hook = START_UP.get(c.name);
+        Object[][] injected = INJECTED.get(c.name);
+        if (hook != null || injected != null) {
+            // a synthetic initialiser: the class's own, then the start-up action
+            MethodIr syn = new MethodIr(c.name, "<clinit>$startup", "()V", c.fromJdk);
+            syn.isStatic = true;
+            syn.inProgram = true;
+            methods.put(syn.key(), syn);
+            clinitOverride.put(c.name, syn.key());
+            if (cl != null) syn.code.add(invokeRef(Opcode.INVOKESTATIC, c.name, "<clinit>", "()V", false, c));
+            if (hook != null) syn.code.add(invokeRef(Opcode.INVOKESTATIC, hook[0], hook[1], hook[2], false, c));
+            if (injected != null) {
+                for (Object[] f : injected) {
+                    Ins k = Ins.of(Op.iconst);
+                    k.imm = (Integer) f[2];
+                    syn.code.add(k);
+                    syn.code.add(fieldRef(Opcode.PUTSTATIC, c.name, (String) f[0], (String) f[1]));
+                }
+            }
+            syn.code.add(Ins.of(Op.return_));
+        }
         for (String s : c.initFirst()) {
             ClassInfo sc = useClass(s);
             if (sc != null) needInit(sc);
@@ -290,7 +352,7 @@ public final class Transcriber {
         if (code.isEmpty()) {
             if (mi.is(AccessFlag.NATIVE)) {
                 m.isNative = true;
-                m.isModelled = MODELED_NATIVES.contains(m.key()) || linkageOnly(m.key());
+                m.isModelled = modelledNative(m.key());
                 m.inProgram = true;
             }
             return;                                  // abstract: no definition
@@ -588,9 +650,12 @@ public final class Transcriber {
     }
 
     private Ins field(FieldInstruction x, Opcode opc, String mn) {
-        String owner = x.owner().asInternalName();
-        String name = x.name().stringValue();
-        String desc = x.type().stringValue();
+        return fieldRef(opc, x.owner().asInternalName(), x.name().stringValue(), x.type().stringValue());
+    }
+
+    /** A field instruction naming {@code owner.name} of type {@code desc}. */
+    private Ins fieldRef(Opcode opc, String owner, String name, String desc) {
+        String mn = opc.name().toLowerCase();
         String ref = owner + "." + name;
         boolean st = opc == Opcode.GETSTATIC || opc == Opcode.PUTSTATIC;
         ClassInfo c = useClass(owner);
@@ -598,7 +663,7 @@ public final class Transcriber {
         FieldInfo f = classes.resolveField(c, name, desc);
         if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
         useClass(f.owner.name);
-        if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f)) {
+        if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f) && !REPRODUCED.contains(f.owner.name + "." + name)) {
             return Ins.unsupported("getstatic " + f.owner.name + "." + name
                 + " (its value depends on what the JVM and the library did before the program started)", "jvm-state");
         }

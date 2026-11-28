@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Conformance of the Lean model against the real JVM on random Java programs (compiled with javac):
+# class hierarchies, interfaces, static state, exceptions, strings, boxes, lambdas, collections.
+#   scripts/conformance_java.sh <seed> <packages> <cases-per-method> [jvmrun-binary]
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SEED="${1:-11}"; N="${2:-40}"; K="${3:-24}"; RUN="${4:-$ROOT/.lake/build/bin/jvmrun}"
+OUT="$ROOT/out/rj"
+rm -rf "$OUT"; mkdir -p "$OUT/cwd"
+JAVA=(nice -n 19 java -Xmx4g -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages
+      --add-opens java.base/java.lang=ALL-UNNAMED -cp "$ROOT/out/tools")
+"${JAVA[@]}" jvm2lean.Main randjava "$OUT/src" "$OUT/classes" "$SEED" "$N"
+# Enum.valueOf goes through reflection (unsupported); javac puts a valueOf into every enum
+( cd "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.subjectOnly=1 -Djvm2lean.skip='\.valueOf:\(Ljava/lang/String;\)' jvm2lean.Main harness "$OUT/classes" "$OUT" "$SEED" "$K" )
+"${JAVA[@]}" jvm2lean.Main ir "$OUT/classes" "$OUT/subject.ir"
+( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" > "$OUT/subject.actual" )
+python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual" --no-unsupported

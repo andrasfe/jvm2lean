@@ -99,14 +99,259 @@ def propertyOf (h : Heap) (key : Ref) : NativeResult :=
      | none => .fail (badObj (h.get? a)))
   | .null => .fail (.unsupported "a system property lookup with a null key")
 
-/-- Methods named `registerNatives` and `initIDs` only prepare the JVM's own linkage of other
-    native methods: nothing a Java program can observe. -/
+/-- Methods named `registerNatives` and `initIDs` (and `VM.initialize`, which does the same for
+    `jdk.internal.misc.VM`) only prepare the JVM's own linkage of other native methods: nothing
+    a Java program can observe. -/
 def isLinkageOnly (key : String) : Bool :=
-  key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V"
+  key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V" ||
+  key == "jdk/internal/misc/VM.initialize:()V"
+
+/-! ### `jdk.internal.misc.Unsafe`: memory access by offset
+
+The JDK's own classes read and write array elements and fields through `Unsafe`, addressing
+them by an offset they obtain from `Unsafe` itself (`arrayBaseOffset`, `arrayIndexScale`,
+`objectFieldOffset`) and treat as opaque, apart from adding element positions to an array's
+base offset.  The model fixes a layout in the style of 64-bit HotSpot: array elements start
+at offset 16 and are stored little-endian with their natural size (references: 4 bytes);
+the field at layout position `i` of an object has offset `8 * (i + 2)`.  Access outside an
+object, or to a field with another type than the accessor's, is unsupported. -/
+
+/-- The value kinds of `Unsafe` accessors. -/
+inductive UKind where
+  | bool | byte | short | char | int | long | float | double | ref
+deriving DecidableEq
+
+def UKind.bytes : UKind → Nat
+  | .bool => 1 | .byte => 1 | .short => 2 | .char => 2 | .int => 4 | .long => 8 | .float => 4 | .double => 8
+  | .ref => 4
+
+def unsafeBase : Nat := 16
+
+def ElemKind.bytes : ElemKind → Nat
+  | .bool => 1 | .byte => 1 | .char => 2 | .short => 2 | .int => 4 | .float => 4
+
+/-- Byte `p` of the contents of a primitive array (elements little-endian). -/
+def HeapObj.byteAt? : HeapObj → Nat → Option Nat
+  | .iarr k d, p => (d[p / k.bytes]?).map fun v => (v.toNat / 256 ^ (p % k.bytes)) % 256
+  | .larr _ d, p => (d[p / 8]?).map fun v => (v.toNat / 256 ^ (p % 8)) % 256
+  | _, _ => none
+
+/-- The `n` bytes from position `p`, as a little-endian number. -/
+def HeapObj.readLE (o : HeapObj) (p n : Nat) : Option Nat :=
+  (List.range n).foldr (fun i acc =>
+    match o.byteAt? (p + i), acc with
+    | some b, some r => some (b + 256 * r)
+    | _, _ => none) (some 0)
+
+/-- The array with byte `p` of its contents replaced by `b`. A `boolean[]` only takes 0 and 1. -/
+def HeapObj.setByte? : HeapObj → Nat → Nat → Option HeapObj
+  | .iarr k d, p, b =>
+    (match d[p / k.bytes]? with
+     | some v =>
+       let sh := 256 ^ (p % k.bytes)
+       let old := v.toNat % 256 ^ k.bytes
+       let new := old - ((old / sh) % 256) * sh + b * sh
+       bif decide (k = .bool) && decide (1 < b) then none
+       else some (.iarr k (d.setIfInBounds (p / k.bytes) (storeNorm k (BitVec.ofNat 32 new))))
+     | none => none)
+  | .larr dbl d, p, b =>
+    (match d[p / 8]? with
+     | some v =>
+       let sh := 256 ^ (p % 8)
+       some (.larr dbl (d.setIfInBounds (p / 8) (BitVec.ofNat 64 (v.toNat - ((v.toNat / sh) % 256) * sh + b * sh))))
+     | none => none)
+  | _, _, _ => none
+
+/-- The array with the `n` bytes from position `p` replaced by the little-endian digits of `v`. -/
+def HeapObj.writeLE (o : HeapObj) (p n v : Nat) : Option HeapObj :=
+  (List.range n).foldl (fun acc i => acc.bind fun o' => o'.setByte? (p + i) ((v / 256 ^ i) % 256)) (some o)
+
+/-- A number of `8 * k.bytes` bits as a value of kind `k` (`ref` excluded). -/
+def UKind.ofBits : UKind → Nat → Value
+  | .bool, n => .int (bif decide (n % 256 = 0) then 0#32 else 1#32)
+  | .byte, n => .int ((BitVec.ofNat 8 n).signExtend 32)
+  | .short, n => .int ((BitVec.ofNat 16 n).signExtend 32)
+  | .char, n => .int (BitVec.ofNat 32 (n % 65536))
+  | .int, n => .int (BitVec.ofNat 32 n)
+  | .long, n => .long (BitVec.ofNat 64 n)
+  | .float, n => .float (F32.canon (BitVec.ofNat 32 n))
+  | .double, n => .double (F64.canon (BitVec.ofNat 64 n))
+  | .ref, _ => .top
+
+/-- The bits of a value of kind `k`, if the value has that kind. -/
+def UKind.toBits : UKind → Value → Option Nat
+  | .bool, .int v => some (v.toNat % 2)
+  | .byte, .int v => some (v.toNat % 256)
+  | .short, .int v => some (v.toNat % 65536)
+  | .char, .int v => some (v.toNat % 65536)
+  | .int, .int v => some v.toNat
+  | .long, .long v => some v.toNat
+  | .float, .float v => some v.toNat
+  | .double, .double v => some v.toNat
+  | _, _ => none
+
+/-- Does a field holding `v` have the kind `k` an accessor expects? -/
+def UKind.fits : UKind → Value → Bool
+  | .ref, .ref _ => true
+  | .long, .long _ => true
+  | .float, .float _ => true
+  | .double, .double _ => true
+  | .bool, .int _ => true | .byte, .int _ => true | .short, .int _ => true | .char, .int _ => true
+  | .int, .int _ => true
+  | _, _ => false
+
+def unsafeOut : NativeResult := .fail (.unsupported "Unsafe access outside an object, or with another type than the field's")
+
+/-- `Unsafe.get<K>(o, offset)`. -/
+def unsafeGet (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult Value :=
+  match o with
+  | .null => .error (.fail (.unsupported "Unsafe access to memory outside the Java heap"))
+  | .addr a =>
+    match h.get? a with
+    | some (.obj _ fs) =>
+      (match fs[off.toNat / 8 - 2]? with
+       | some v => bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) && k.fits v then .ok v else .error unsafeOut
+       | none => .error unsafeOut)
+    | some (.rarr _ d) =>
+      (match d[(off.toNat - unsafeBase) / 4]? with
+       | some r =>
+         bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)
+         else .error unsafeOut
+       | none => .error unsafeOut)
+    | some arr =>
+      bif decide (k = .ref) || decide (off.toNat < unsafeBase) then .error unsafeOut
+      else (match arr.readLE (off.toNat - unsafeBase) k.bytes with
+            | some n => .ok (k.ofBits n)
+            | none => .error (match arr with
+                              | .iarr _ _ => unsafeOut
+                              | .larr _ _ => unsafeOut
+                              | o' => .fail (badObj (some o'))))
+    | none => .error (.fail .stuck)
+
+/-- `Unsafe.put<K>(o, offset, v)`. -/
+def unsafePut (h : Heap) (k : UKind) (o : Ref) (off : I64) (v : Value) : Except NativeResult Heap :=
+  match o with
+  | .null => .error (.fail (.unsupported "Unsafe access to memory outside the Java heap"))
+  | .addr a =>
+    match h.get? a with
+    | some (.obj c fs) =>
+      (match fs[off.toNat / 8 - 2]? with
+       | some old =>
+         bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) && k.fits old && k.fits v then
+           .ok (h.put a (.obj c (fs.setIfInBounds (off.toNat / 8 - 2) v)))
+         else .error unsafeOut
+       | none => .error unsafeOut)
+    | some (.rarr e d) =>
+      (match v with
+       | .ref r =>
+         bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&
+             decide ((off.toNat - unsafeBase) / 4 < d.size) then
+           .ok (h.put a (.rarr e (d.setIfInBounds ((off.toNat - unsafeBase) / 4) r)))
+         else .error unsafeOut
+       | _ => .error unsafeOut)
+    | some arr =>
+      bif decide (off.toNat < unsafeBase) then .error unsafeOut
+      else (match k.toBits v with
+            | some n =>
+              (match arr.writeLE (off.toNat - unsafeBase) k.bytes n with
+               | some arr' => .ok (h.put a arr')
+               | none => .error unsafeOut)
+            | none => .error unsafeOut)
+    | none => .error (.fail .stuck)
+
+def unsafeKinds : List (String × UKind) :=
+  [("Int", .int), ("Long", .long), ("Reference", .ref), ("Boolean", .bool), ("Byte", .byte),
+   ("Short", .short), ("Char", .char), ("Float", .float), ("Double", .double)]
+
+/-- The kind of `get<K>`, `get<K>Volatile`, `put<K>`, `put<K>Volatile` (the flag: is it a put). -/
+def unsafeAccessor (name : String) : Option (Bool × UKind) :=
+  unsafeKinds.findSome? fun p =>
+    if name == "get" ++ p.1 || name == "get" ++ p.1 ++ "Volatile" then some (false, p.2)
+    else if name == "put" ++ p.1 || name == "put" ++ p.1 ++ "Volatile" then some (true, p.2)
+    else none
+
+/-- The kind of `compareAndSet<K>` / `compareAndExchange<K>` (the flag: exchange). -/
+def unsafeCas (name : String) : Option (Bool × UKind) :=
+  [("Int", UKind.int), ("Long", UKind.long), ("Reference", UKind.ref)].findSome? fun p =>
+    if name == "compareAndSet" ++ p.1 then some (false, p.2)
+    else if name == "compareAndExchange" ++ p.1 then some (true, p.2)
+    else none
+
+/-- Offset of the field `name` that class `c` itself declares. -/
+def fieldOffset? (P : ClassTable) (c : Nat) (name : String) : Option Nat :=
+  match P c with
+  | some C =>
+    let inherited := match C.super.bind P with | some S => S.fields.size | none => 0
+    ((C.fieldNames.drop inherited).idxOf? name).map fun i => 8 * (inherited + i + 2)
+  | none => none
+
+/-- The methods of `jdk.internal.misc.Unsafe` the model implements; `name` is the method name. -/
+def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) : Option NativeResult :=
+  match name, args with
+  | "arrayBaseOffset0", [_, .ref r] =>
+    (match h.mirrorTy? r with
+     | some (.arr _) => some (.ret (some (.int 16#32)) h)
+     | _ => some (.fail .stuck))
+  | "arrayIndexScale0", [_, .ref r] =>
+    (match h.mirrorTy? r with
+     | some (.arr (.prim k)) => some (.ret (some (.int (BitVec.ofNat 32 k.bytes))) h)
+     | some (.arr .long) => some (.ret (some (.int 8#32)) h)
+     | some (.arr .double) => some (.ret (some (.int 8#32)) h)
+     | some (.arr _) => some (.ret (some (.int 4#32)) h)
+     | _ => some (.fail .stuck))
+  | "objectFieldOffset1", [_, .ref r, .ref (.addr n)] =>
+    (match h.mirrorTy? r, h.strUnits? n with
+     | some (.cls c), some us =>
+       (match fieldOffset? P c (String.ofList (us.map Char.ofNat)) with
+        | some off => some (.ret (some (.long (BitVec.ofNat 64 off))) h)
+        | none => some (.fail (.unsupported "Unsafe.objectFieldOffset of a field the class does not declare (InternalError)")))
+     | _, _ => some (.fail .stuck))
+  | "addressSize0", [_] => some (.ret (some (.int 8#32)) h)
+  | "isBigEndian0", [_] => some (.ret (some (.int 0#32)) h)
+  | "unalignedAccess0", [_] => some (.ret (some (.int 1#32)) h)
+  | "fullFence", [_] => some (.ret none h)
+  | "loadFence", [_] => some (.ret none h)
+  | "storeFence", [_] => some (.ret none h)
+  | "allocateUninitializedArray0", [_, .ref r, .int n] =>
+    (match (h.mirrorTy? r).bind fun e => newArrayOf e n.toNat with
+     | some o => bif n.slt 0#32 then some (.fail .stuck) else some (.ret (some (.ref (.addr h.size))) (h.alloc o))
+     | none => some (.fail .stuck))
+  | _, [_, .ref o, .long off] =>
+    (match unsafeAccessor name with
+     | some (false, k) =>
+       (match unsafeGet h k o off with
+        | .ok v => some (.ret (some v) h)
+        | .error e => some e)
+     | _ => none)
+  | _, [_, .ref o, .long off, v] =>
+    (match unsafeAccessor name with
+     | some (true, k) =>
+       (match unsafePut h k o off v with
+        | .ok h' => some (.ret none h')
+        | .error e => some e)
+     | _ => none)
+  | _, [_, .ref o, .long off, expected, v] =>
+    (match unsafeCas name with
+     | some (exchange, k) =>
+       (match unsafeGet h k o off with
+        | .ok cur =>
+          bif decide (cur = expected) then
+            (match unsafePut h k o off v with
+             | .ok h' => some (.ret (bif exchange then some cur else boolVal true) h')
+             | .error e => some e)
+          else some (.ret (bif exchange then some cur else boolVal false) h)
+        | .error e => some e)
+     | none => none)
+  | _, _ => none
 
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
+  bif key.startsWith "jdk/internal/misc/Unsafe." then
+    (match unsafeCall P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
+     | some r => r
+     | none => .fail (.unsupported ("native method " ++ key)))
+  else
   match key, args with
   -- java.lang.Float / java.lang.Double: conversions between a value and its bit pattern.
   -- The bits of a NaN are the hardware's choice (JLS §4.2.3), so asking for them is unsupported;

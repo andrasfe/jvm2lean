@@ -473,6 +473,13 @@ public final class Harness {
         }
     }
 
+    /** Methods whose key matches the system property {@code jvm2lean.skip} are left out. */
+    private static final java.util.regex.Pattern SKIP = System.getProperty("jvm2lean.skip") == null ? null
+        : java.util.regex.Pattern.compile(System.getProperty("jvm2lean.skip"));
+
+    /** With the system property {@code jvm2lean.subjectOnly}, library methods are not tested directly. */
+    private static final boolean SUBJECT_ONLY = System.getProperty("jvm2lean.subjectOnly") != null;
+
     /** Native methods that touch the world outside the JVM: methods that can reach one are not run. */
     private static final String[] DANGEROUS = {
         "java/io/", "java/nio/", "sun/", "java/net/", "java/lang/ProcessImpl", "java/lang/ProcessHandleImpl",
@@ -524,7 +531,8 @@ public final class Harness {
                     continue;
                 }
                 if (m.name.equals("<clinit>")) continue;
-                if (m.fromJdk && !an.locallyClean(m)) continue;
+                if (SKIP != null && SKIP.matcher(key).find()) continue;
+                if (m.fromJdk && (SUBJECT_ONLY || !an.locallyClean(m))) continue;
                 String why0 = unsafe(m);
                 if (why0 != null) {
                     notTested.put(key, why0);
