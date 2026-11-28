@@ -6,3 +6,6 @@ out/
 .DS_Store
 __pycache__/
 Scratch/
+# generated Lean code: regenerate with scripts/convert.sh (Gen.digest records what it must be)
+Gen/*
+!Gen/ids.tsv
