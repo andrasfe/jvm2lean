@@ -51,12 +51,16 @@ public final class Boot {
     private static final MethodTypeDesc MTD_V = MethodTypeDesc.ofDescriptor("()V");
 
     /** Methods of {@code jvm2lean/Boot} with bytecode that the model's native methods call: name -> descriptor. */
-    public static final Map<String, String> HELPERS = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(Map.of(
-        "ioException", "(Ljava/lang/String;)V",
-        "illegalArgument", "(Ljava/lang/String;)V", "illegalArgumentBare", "(Ljava/lang/String;)V",
-        "classNotFound", "(Ljava/lang/String;)V", "fileNotFound", "(Ljava/lang/String;)V",
-        "indexOutOfBounds", "(Ljava/lang/String;)V", "interruptedException", "(Ljava/lang/String;)V",
-        "interrupted", "(Ljava/lang/String;)V", "unixException", "(Ljava/lang/String;)V")));   // sorted: what is generated must not depend on the run
+    public static final Map<String, String> HELPERS;
+    static {
+        // sorted: what is generated must not depend on the run
+        java.util.TreeMap<String, String> hs = new java.util.TreeMap<>();
+        for (String n : new String[] {"ioException", "illegalArgument", "illegalArgumentBare", "classNotFound", "fileNotFound",
+                                      "indexOutOfBounds", "interruptedException", "interrupted", "unixException", "dataFormat"}) {
+            hs.put(n, "(Ljava/lang/String;)V");
+        }
+        HELPERS = java.util.Collections.unmodifiableMap(hs);
+    }
 
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
@@ -138,6 +142,11 @@ public final class Boot {
                     .invokespecial(iae, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
             clb.withMethodBody("illegalArgumentBare", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(iae).dup().invokespecial(iae, "<init>", MTD_V).athrow());
+            // java.util.zip.DataFormatException, with zlib's message
+            ClassDesc dfe = ClassDesc.of("java.util.zip.DataFormatException");
+            clb.withMethodBody("dataFormat", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(dfe).dup().aload(0)
+                    .invokespecial(dfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
             // InterruptedException, with a message and (the argument is not used) without one
             ClassDesc ie = ClassDesc.of("java.lang.InterruptedException");
             clb.withMethodBody("interruptedException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,

@@ -57,6 +57,11 @@ final class Proxies {
         }
     }
 
+    private void note(String what) {
+        notes.add(what);
+        System.err.println("jvm2lean: " + what);
+    }
+
     /** The classes generated since the last call. */
     List<ClassInfo> takeFresh() {
         List<ClassInfo> out = new ArrayList<>(fresh);
@@ -78,12 +83,12 @@ final class Proxies {
             Throwable cause = e instanceof java.lang.reflect.InvocationTargetException ite ? ite.getCause() : e;
             if (cause instanceof java.lang.reflect.InaccessibleObjectException) {
                 if (!unavailable) {
-                    notes.add("proxy classes cannot be generated: start the converter with "
-                        + "--add-opens java.base/java.lang.reflect=ALL-UNNAMED");
+                    note("proxy classes cannot be generated: start the converter with --add-opens "
+                        + "java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED");
                 }
                 unavailable = true;
             } else {
-                notes.add("no proxy class for [" + key + "]: " + cause);
+                note("no proxy class for [" + key + "]: " + cause);
             }
         }
         made.put(key, c);

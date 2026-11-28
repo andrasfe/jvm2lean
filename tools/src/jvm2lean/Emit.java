@@ -456,6 +456,10 @@ public final class Emit {
                     out.add(new String[] {cn + "." + f.fieldName().stringValue(), String.valueOf(a.constant().constantValue())}));
             }
         }
+        // how this JDK's platform names a native library (System.mapLibraryName, a constant of
+        // the JDK's libjava): 0 lib<name>.so, 1 lib<name>.dylib, 2 <name>.dll
+        String lib = System.mapLibraryName("x");
+        out.add(new String[] {"java/lang/System.mapLibraryName", lib.equals("libx.dylib") ? "1" : lib.equals("x.dll") ? "2" : "0"});
         return out;
     }
 

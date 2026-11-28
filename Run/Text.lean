@@ -292,6 +292,55 @@ def Loaded.program (l : Loaded) (env : Env) : Program where
   sys := fun e => (l.sys.find? fun p => decide (p.1 = e)).map (·.2)
   native := nativeCall env l.refl
 
+/-- Bits (least significant first) as bytes, the last one filled up with zeros. -/
+def packBits (bs : List Nat) : List Nat :=
+  let rec go : Nat → List Nat → Array Nat → List Nat
+    | 0, _, acc => acc.toList
+    | fuel + 1, bs, acc =>
+      if bs.isEmpty then acc.toList
+      else go fuel (bs.drop 8) (acc.push (((bs.take 8).zipIdx).foldl (fun v p => v + p.1 * 2 ^ p.2) 0))
+  go (bs.length + 1) bs #[]
+
+/-- A number as `n` bits, most significant first (how Huffman codes are packed). -/
+def msbBits (v n : Nat) : List Nat := (List.range n).map fun i => (v / 2 ^ (n - 1 - i)) % 2
+
+/-- Bytes as stored blocks (RFC 1951 §3.2.4), the last one marked final if asked. -/
+def storedBlocks (raw : List Nat) (final : Bool) : List Nat :=
+  let rec go : Nat → List Nat → Array Nat → List Nat
+    | 0, _, acc => acc.toList
+    | fuel + 1, raw, acc =>
+      let chunk := raw.take 65535
+      let rest := raw.drop 65535
+      let n := chunk.length
+      let acc := (acc ++ #[if final && rest.isEmpty then 1 else 0, n % 256, n / 256, (65535 - n) % 256, (65535 - n) / 256]) ++ chunk.toArray
+      if rest.isEmpty then acc.toList else go fuel rest acc
+  if raw.isEmpty then (if final then [1, 0, 0, 255, 255] else []) else go (raw.length + 1) raw #[]
+
+/-- Bytes as one block of literals in the fixed Huffman code (RFC 1951 §3.2.6); if it is not
+    the final block, an empty stored block follows (which ends on a byte boundary). -/
+def fixedBlock (raw : List Nat) (final : Bool) : List Nat :=
+  let lits := raw.flatMap fun b => if b < 144 then msbBits (0x30 + b) 8 else msbBits (0x190 + (b - 144)) 9
+  let bitsOf := [if final then 1 else 0, 1, 0] ++ lits ++ List.replicate 7 0
+  if final then packBits bitsOf else packBits (bitsOf ++ [0, 0, 0]) ++ [0, 0, 255, 255]
+
+/-- What a test environment gives as the output of a deflater.  `arg`: `nowrap`, level,
+    strategy, the flush mode (0 none, 2 sync, 3 full, 4 finish), the length of the output so
+    far, whether that ends with the mark of a flush, the Adler-32 checksum of all the input,
+    whether there is a preset dictionary and its checksum; then the input not yet covered. -/
+def deflateAnswer (storedOnly eager : Bool) (arg : List Nat) : List Nat :=
+  match arg with
+  | nowrap :: _ :: _ :: flush :: outSize :: synced :: adler :: hasDict :: dictAdler :: raw =>
+    let be32 := fun (v : Nat) => [v / 16777216 % 256, v / 65536 % 256, v / 256 % 256, v % 256]
+    let header := if nowrap == 0 && outSize == 0 then (if hasDict == 1 then [0x78, 0xBB] ++ be32 dictAdler else [0x78, 0x9C]) else []
+    let block := fun (final : Bool) => if storedOnly then storedBlocks raw final else if raw.isEmpty && !final then [] else fixedBlock raw final
+    if flush == 4 then header ++ (if storedOnly || !raw.isEmpty then block true else fixedBlock [] true) ++ (if nowrap == 0 then be32 adler else [])
+    else if flush == 2 || flush == 3 then
+      (if raw.isEmpty && synced == 1 then header
+       else header ++ block false ++ (if storedOnly || raw.isEmpty then [0, 0, 0, 255, 255] else []))
+    else if eager && !raw.isEmpty then header ++ block false
+    else []
+  | _ => []
+
 /-- The settings a JVM started with, as recorded by the harness: lines `vmprop <hex>` (the
     array `SystemProps.Raw.vmProperties()` in order) and `platprop <hex>` / `platprop null`. -/
 structure Settings where
@@ -313,6 +362,10 @@ structure Settings where
   /-- Files of the harness JVM's own installation (lines `file <path> <bytes>`): its
       configuration, its time zone data.  Every test environment has them. -/
   files : Std.HashMap String (List Nat) := {}
+  /-- Directories of which the harness recorded every file (lines `closed <dir>`: the
+      directories of its class path), and their files without recorded contents (`have <path>`). -/
+  closed : Array String := #[]
+  have_ : Std.HashSet String := {}
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
@@ -354,9 +407,14 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
     directory one of them is in, 0 nothing. -/
 def Settings.known (s : Settings) (path : List Nat) : Nat :=
   let p := String.ofList (path.map Char.ofNat)
-  if s.files.contains p then 2
-  else if s.files.any (fun f _ => f.startsWith (p ++ "/")) then 3
+  if s.files.contains p || s.have_.contains p then 2
+  else if s.files.any (fun f _ => f.startsWith (p ++ "/")) || s.have_.any (fun f => f.startsWith (p ++ "/")) || s.closed.contains p then 3
   else 0
+
+/-- Is the path inside a directory of which every file is recorded? -/
+def Settings.inClosed (s : Settings) (path : List Nat) : Bool :=
+  let p := String.ofList (path.map Char.ofNat)
+  s.closed.any fun d => p.startsWith (d ++ "/")
 
 /-- Where a path is with respect to the directory the harness keeps empty: 0 elsewhere (or
     there is no such directory), 1 the directory itself or one it is in, 2 inside it. -/
@@ -398,6 +456,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     if what == "file attributes" && (args.map (·.toNat) == utf16 "/dev/urandom" || args.map (·.toNat) == utf16 "/dev/random") then 1
     else if what == "file attributes" && s.known (args.map (·.toNat)) != 0 then
       BitVec.ofNat 64 (s.known (args.map (·.toNat)))
+    -- (in a directory of which every file is recorded, there is nothing else)
+    else if what == "file attributes" && s.inClosed (args.map (·.toNat)) then 0
     else if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
       BitVec.ofNat 64 (if s.place (args.map (·.toNat)) == 1 then 3 else 0)
     -- which file a file is: a number that depends on the file, not on when it is asked for
@@ -438,6 +498,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
       else if what == "thread id gap" && seed ≤ 2 then 0
+      -- zlib: a deflater takes all the input it is given; an inflater whose output buffer is
+      -- full has read as little as it had to, as much as there is, or something in between
+      else if what == "deflater input taken" then args.getD 0 0
+      else if what == "inflater input taken" && seed % 3 == 1 then 0
+      else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
@@ -472,6 +537,10 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
     -- in and above the directory the harness keeps empty: no links (a path is its own
     -- canonical form), no files, no entries
+    -- what a deflater produces: a valid compression of the bytes it has not yet covered (zlib's
+    -- own choice among the valid ones depends on its version; these are two simple ones)
+    if what == "deflate" then .ok (deflateAnswer (seed % 2 == 1) (seed % 3 != 0) arg)
+    else
     -- what a device gives: bytes that depend on the environment and on when they are asked for
     if what == "device bytes" || (what == "file contents" && (arg == utf16 "/dev/urandom" || arg == utf16 "/dev/random")) then
       .ok ((List.range 64).map fun i => (mix (UInt64.ofNat (random + 31 * i + seed))).toNat % 256)
@@ -483,7 +552,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else if what == "file contents" && s.files.contains (String.ofList (arg.map Char.ofNat)) then
       .ok ((s.files.get? (String.ofList (arg.map Char.ofNat))).getD [])
     else if (s.place arg != 0 || s.known arg != 0) && what == "canonical path" then .ok arg
-    else if s.place arg == 2 && what == "file contents" then .error (utf16 "No such file or directory")
+    else if (s.place arg == 2 || (s.inClosed arg && s.known arg == 0)) && what == "file contents" then
+      .error (utf16 "No such file or directory")
     else if what == "directory entries" then
       (if s.place arg == 2 || s.sandbox == some (String.ofList (arg.map Char.ofNat)) then .ok []
        else if seed == 1 then .ok []
@@ -800,6 +870,14 @@ def parseSettings (text : String) : Except String Settings := do
     | ["sandbox", v] =>
       match unhex v with
       | some d => out := { out with sandbox := some d }
+      | none => throw s!"bad line: {line}"
+    | ["closed", v] =>
+      match unhex v with
+      | some d => out := { out with closed := out.closed.push d }
+      | none => throw s!"bad line: {line}"
+    | ["have", v] =>
+      match unhex v with
+      | some f => out := { out with have_ := out.have_.insert f }
       | none => throw s!"bad line: {line}"
     | ["stdin"] => out := { out with stdin := [] }
     | ["stdin", v] =>

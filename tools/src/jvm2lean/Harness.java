@@ -1629,6 +1629,26 @@ public final class Harness {
                 // not readable: not recorded
             }
         }
+        // the directories of the class path: every test environment has exactly their files
+        // (the JDK looks there for resources: the files of services, of resource bundles)
+        for (String entry : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+            if (entry.isEmpty()) continue;
+            Path dir = Path.of(entry).toAbsolutePath().normalize();
+            if (!Files.isDirectory(dir)) continue;
+            sb.append("closed ").append(Ir.hex(dir.toString())).append('\n');
+            try (java.util.stream.Stream<Path> in = Files.walk(dir)) {
+                for (Path f : in.filter(Files::isRegularFile).sorted().toList()) {
+                    if (!f.toString().endsWith(".class") && Files.size(f) < (1 << 16)) {
+                        String hx = java.util.HexFormat.of().formatHex(Files.readAllBytes(f));
+                        sb.append("file ").append(Ir.hex(f.toString())).append(' ').append(hx.isEmpty() ? "-" : hx).append('\n');
+                    } else {
+                        sb.append("have ").append(Ir.hex(f.toString())).append('\n');
+                    }
+                }
+            } catch (IOException | java.io.UncheckedIOException e) {
+                // not readable: not recorded
+            }
+        }
         // the time zone of this machine
         sb.append("tz ").append(Ir.hex(java.util.TimeZone.getDefault().getID())).append('\n');
         // the size of a page of memory on this machine

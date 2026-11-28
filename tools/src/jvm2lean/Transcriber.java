@@ -90,6 +90,7 @@ public final class Transcriber {
         "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
         "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;",
         "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
+        "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I",
         "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;",
@@ -232,9 +233,15 @@ public final class Transcriber {
         + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*"
         + "|allocateMemory0:.*|freeMemory0:.*|reallocateMemory0:.*|setMemory0:.*|copyMemory0:.*)");
 
+    /** The natives of java.util.zip.Inflater and Deflater (JVM/Native.lean: zipCall). */
+    private static final java.util.regex.Pattern ZIP_MODELLED = java.util.regex.Pattern.compile(
+        "java/util/zip/(Inflater|Deflater)\\.(init|inflate(Bytes|Buffer)(Bytes|Buffer)|deflate(Bytes|Buffer)(Bytes|Buffer)"
+        + "|setDictionary|setDictionaryBuffer|getAdler|reset|end):.*");
+
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
+            || ZIP_MODELLED.matcher(key).matches()
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -998,6 +1005,16 @@ public final class Transcriber {
         if (code.isPresent()) proxySites(code.get(), owner);
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name);
+        // URL's default factory makes the name of a protocol's handler from the protocol
+        // ("sun.net.www.protocol." + protocol + ".Handler"): the JDK's handlers
+        if (mi.key().startsWith("java/net/URL$DefaultFactory.createURLStreamHandler:")) {
+            boolean was = namesClasses;
+            namesClasses = true;
+            for (String protocol : new String[] {"file", "jar", "jrt", "http", "https", "ftp", "mailto", "jmod"}) {
+                classNamedBy("sun.net.www.protocol." + protocol + ".Handler");
+            }
+            namesClasses = was;
+        }
         serviceTable = NAMING.contains(owner.name);
         loadsServices = code.isPresent() && createsServiceLoader(code.get());
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {

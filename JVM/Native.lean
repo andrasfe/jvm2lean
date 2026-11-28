@@ -10,6 +10,7 @@
   Any native method not listed is reported as `Outcome.unsupported`.
 -/
 import JVM.Semantics
+import JVM.Zip
 
 namespace JVM
 
@@ -2236,6 +2237,265 @@ def adler32Update (adler : Nat) (bytes : List Nat) : Nat :=
     (adler % 65536, (adler / 65536) % 65536)
   r.2 * 65536 + r.1
 
+/-! ### java.util.zip: Inflater and Deflater
+
+A stream (the `long` the JDK keeps as the address of zlib's `z_stream`) is the number `n` of a
+record in the heap: at `n` a `byte[]` with the input taken so far; at `n + 1` a `long[]` with
+0: 1 for an inflater, 2 for a deflater; 1: `nowrap`; 2: the number of bytes of output handed
+out; 3: the address + 1 of the preset dictionary (0: none); 4, 5: level and strategy;
+6: the address of the output produced so far (deflater); 7: 1 once the stream has ended.
+
+What an inflater's output is, the format decides (`JVM.Zip.inflate`).  How far zlib reads
+ahead when its output buffer is full, it does not: the environment says.  A deflater's
+output is the environment's altogether (any valid compression of the input is a correct
+answer of zlib, and which one it gives depends on its version); the model checks, wherever
+the stream must be whole (a flush, the end), that it decompresses to the input. -/
+
+def bytesOfArr (d : Array I32) : Array Nat := d.map fun b => b.toNat % 256
+def arrOfBytes (bs : Array Nat) : Array I32 := bs.map fun b => (BitVec.ofNat 8 b).signExtend 32
+
+def Heap.zstream? (h : Heap) (n : Nat) : Option (Array Nat × Array I64) :=
+  match h.get? n, h.get? (n + 1) with
+  | some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none
+  | _, _ => none
+
+def Heap.zbytes? (h : Heap) (a : Nat) : Option (Array Nat) :=
+  match h.get? a with
+  | some (.iarr .byte d) => some (bytesOfArr d)
+  | _ => none
+
+/-- A new stream; a deflater has its output array right behind. -/
+def Heap.zinit (h : Heap) (kind nowrap level strategy : Nat) : Nat × Heap :=
+  let h1 := h.alloc (.iarr .byte #[])
+  let h2 := h1.alloc (.larr false #[BitVec.ofNat 64 kind, BitVec.ofNat 64 nowrap, 0, 0, BitVec.ofNat 64 level,
+                                      BitVec.ofNat 64 strategy, BitVec.ofNat 64 (h.size + 2), 0])
+  (h.size, bif kind == 2 then h2.alloc (.iarr .byte #[]) else h2)
+
+/-- The preset dictionary of a stream. -/
+def Heap.zdict (h : Heap) (c : Array I64) : Option (Array Nat) :=
+  bif (c.getD 3 0) == 0 then none else h.zbytes? ((c.getD 3 0).toNat - 1)
+
+/-- The bytes a native of `java.util.zip` is given: a range of a `byte[]`, or memory at an address. -/
+def zinput (h : Heap) (src : Ref ⊕ Nat) (off len : Nat) : Option (List Nat) :=
+  match src with
+  | .inl (.addr a) => h.readBytes a off len
+  | .inl .null => none
+  | .inr addr => (byteLoc h .null addr).bind fun l => h.readBytes l.1 l.2 len
+
+/-- ... and where it puts its output. -/
+def zoutput (h : Heap) (dst : Ref ⊕ Nat) (off : Nat) (bytes : List Nat) : Option Heap :=
+  match dst with
+  | .inl (.addr a) => h.writeBytes a off bytes
+  | .inl .null => none
+  | .inr addr => (byteLoc h .null addr).bind fun l => h.writeBytes l.1 l.2 bytes
+
+/-- The `long` an inflate or deflate native returns: bytes read, bytes written, two flags. -/
+def zresult (read written : Nat) (f62 f63 : Bool) : Value :=
+  .long (BitVec.ofNat 64 (read + written * 2 ^ 31 + (bif f62 then 2 ^ 62 else 0) + (bif f63 then 2 ^ 63 else 0)))
+
+/-- `Inflater.inflate*` (the JDK's `Inflater.c`, zlib's `inflate`): as much output as the input
+    at hand gives and the output buffer takes.  If the buffer is not filled, zlib has taken all
+    the input (up to the end of the stream, if that is reached).  If it is filled, how much of
+    the input zlib has taken beyond what the output needed is the environment's.  Invalid data:
+    the fields `inputConsumed` and `outputConsumed` say how far zlib got, and a
+    `DataFormatException` carries zlib's message. -/
+def inflateCall (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (this : Ref) (n : Nat)
+    (src : Ref ⊕ Nat) (off len : Nat) (dst : Ref ⊕ Nat) (doff m : Nat) : NativeResult :=
+  match h.zstream? n, zinput h src off len with
+  | some (taken, c), some inp =>
+    let nowrap := (c.getD 1 0) != 0
+    let d := (c.getD 2 0).toNat
+    let dict := h.zdict c
+    let all := taken ++ inp.toArray
+    let r := Zip.inflate nowrap dict (2 ^ 62) all
+    let w := min m (r.out.size - d)
+    let finish := fun (k : Nat) (fin nd : Bool) (h0 : Heap) =>
+      match zoutput h0 dst doff (r.out.extract d (d + w)).toList with
+      | some h1 =>
+        .ret (some (zresult k w fin nd))
+          ((h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1) (.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w)))))
+      | none => .fail .stuck
+    bif decide (w < m) then
+      (match r.status with
+       | .more => finish inp.length false false h
+       | .full => finish inp.length false false h
+       | .done => finish (r.used - taken.size) true false h
+       | .needDict _ => finish (r.used - taken.size) false true h
+       | .bad msg =>
+         let k := (env.answer h.asked "inflater input taken" [0, BitVec.ofNat 64 inp.length]).toNat % (inp.length + 1)
+         (match this, zoutput h.ask dst doff (r.out.extract d (d + w)).toList with
+          | .addr ta, some h1 =>
+            let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)
+                        (.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w))))
+            throwNamed refl "dataFormat" (utf16 msg)
+              ((h2.setFieldOf P ta "inputConsumed" (.int (BitVec.ofNat 32 k))).setFieldOf P ta "outputConsumed" (.int (BitVec.ofNat 32 w)))
+          | _, _ => .fail .stuck))
+    else
+      let kmin := (Zip.inflate nowrap dict (d + m) all).used - taken.size
+      let kmax := match r.status with
+        | .done => r.used - taken.size
+        | .needDict _ => r.used - taken.size
+        | _ => inp.length
+      let k := bif decide (kmax ≤ kmin) then kmax
+               else kmin + (env.answer h.asked "inflater input taken" [BitVec.ofNat 64 kmin, BitVec.ofNat 64 kmax]).toNat % (kmax - kmin + 1)
+      finish k (decide (r.status = .done) && decide (k = kmax) && decide (r.out.size = d + m)) false
+        (bif decide (kmax ≤ kmin) then h else h.ask)
+  | _, _ => .fail .stuck
+
+/-- `Deflater.deflate*` (the JDK's `Deflater.c`, zlib's `deflate`).  Output still waiting goes
+    out first; if it fills the buffer, nothing else happens.  Otherwise the environment says
+    how much of the input zlib takes and which bytes it produces for it.  Then, as zlib
+    promises: if the buffer is not filled, all the input was taken; and where the stream must
+    be whole — at a flush (it ends with an empty stored block), at the end — it decompresses
+    to the input taken.  An answer of the environment that is not like that is no answer of
+    zlib: the run is unsupported. -/
+def deflateCall (env : Env) (h : Heap) (n : Nat) (src : Ref ⊕ Nat) (off len : Nat) (dst : Ref ⊕ Nat) (doff m : Nat)
+    (flush params : Nat) : NativeResult :=
+  match h.zstream? n, zinput h src off len with
+  | some (taken, c0), some inp =>
+    -- (new level and strategy, if the call brings them)
+    let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0
+    (match h.zbytes? (c.getD 6 0).toNat with
+     | some out =>
+       let nowrap := (c.getD 1 0) != 0
+       let d := (c.getD 2 0).toNat
+       let dict := h.zdict c
+       let ended := (c.getD 7 0) != 0
+       let w0 := min m (out.size - d)
+       bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then
+         -- only output that was waiting
+         (match zoutput h dst doff (out.extract d (d + w0)).toList with
+          | some h1 =>
+            .ret (some (zresult 0 w0 (ended && decide (d + w0 = out.size)) false))
+              (h1.put (n + 1) (.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w0)))))
+          | none => .fail .stuck)
+       else
+         let r := (env.answer h.asked "deflater input taken" [BitVec.ofNat 64 inp.length, BitVec.ofNat 64 (m - w0)]).toNat % (inp.length + 1)
+         let f := bif decide (r = inp.length) then flush else 0
+         let taken' := taken ++ (inp.take r).toArray
+         let covered := (Zip.inflate nowrap dict (2 ^ 62) out).out.size
+         let synced := decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])
+         let e := match env.text h.asked "deflate"
+                     ([bif nowrap then 1 else 0, (c.getD 4 0).toNat, (c.getD 5 0).toNat, f, out.size, bif synced then 1 else 0,
+                       Zip.adler32 1 taken', bif dict.isSome then 1 else 0, Zip.adler32 1 (dict.getD #[])]
+                      ++ (taken'.extract covered taken'.size).toList) with
+           | .ok bs => bs.map (· % 256)
+           | .error _ => []
+         let out' := out ++ e.toArray
+         let whole := Zip.inflate nowrap dict (2 ^ 62) out'
+         let valid :=
+           bif f == 4 then decide (whole.status = .done) && decide (whole.used = out'.size) && whole.out == taken'
+           else bif f == 2 || f == 3 then
+             decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&
+               (out'.extract (out'.size - 4) out'.size == #[0, 0, 255, 255])
+           else true
+         let w1 := min (m - w0) (out'.size - (d + w0))
+         bif !valid then .fail (.unsupported "what the environment gives as compressed data is not a compression of the input")
+         else bif decide (w0 + w1 < m) && decide (r < inp.length) then
+           .fail (.unsupported "the environment has the deflater stop taking input while its output buffer has room")
+         else
+           (match zoutput h.ask dst doff (out'.extract d (d + w0 + w1)).toList with
+            | some h1 =>
+              let fin := f == 4 && decide (d + w0 + w1 = out'.size)
+              let c' := (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w0 + w1))).setIfInBounds 7 (bif f == 4 then 1 else 0)
+              .ret (some (zresult r (w0 + w1) fin false))
+                (((h1.put n (.iarr .byte (arrOfBytes taken'))).put (c.getD 6 0).toNat (.iarr .byte (arrOfBytes out'))).put (n + 1) (.larr false c'))
+            | none => .fail .stuck)
+     | none => .fail .stuck)
+  | _, _ => .fail .stuck
+
+/-- `Inflater.setDictionary` / `Deflater.setDictionary` (zlib's `inflateSetDictionary`,
+    `deflateSetDictionary`). -/
+def zsetDictionary (refl : Meta) (h : Heap) (n : Nat) (src : Ref ⊕ Nat) (off len : Nat) : NativeResult :=
+  match h.zstream? n, zinput h src off len with
+  | some (taken, c), some bs =>
+    let store := fun (h0 : Heap) =>
+      .ret none ((h0.alloc (.iarr .byte (arrOfBytes bs.toArray))).put (n + 1) (.larr false (c.setIfInBounds 3 (BitVec.ofNat 64 (h0.size + 1)))))
+    bif (c.getD 0 0) == 1 then
+      bif (c.getD 1 0) != 0 then
+        -- a bare deflate stream: the dictionary is its history from the start
+        bif taken.isEmpty then store h else .fail (.unsupported "Inflater.setDictionary of a bare deflate stream after data")
+      else
+        -- a zlib stream takes the dictionary when it has asked for it, and only the one it asked for
+        (match (Zip.inflate false none (2 ^ 62) taken).status with
+         | .needDict id => bif decide (Zip.adler32 1 bs.toArray = id) then store h else throwNamed refl "illegalArgumentBare" [] h
+         | _ => throwNamed refl "illegalArgumentBare" [] h)
+    else
+      bif taken.isEmpty && (h.zbytes? (c.getD 6 0).toNat == some #[]) then store h
+      else .fail (.unsupported "Deflater.setDictionary after input")
+  | _, _ => .fail .stuck
+
+/-- `getAdler` (zlib's `strm->adler`): for an inflater the checksum of the output so far (the
+    one that names the dictionary, while the stream waits for it; 0 for a bare deflate
+    stream); for a deflater that of the input taken (1 for a bare deflate stream). -/
+def zadler (h : Heap) (n : Nat) : Option Nat :=
+  (h.zstream? n).map fun p =>
+    let nowrap := (p.2.getD 1 0) != 0#64
+    bif (p.2.getD 0 0) == 1#64 then
+      bif nowrap then 0
+      else
+        let r := Zip.inflate false (h.zdict p.2) (2 ^ 62) p.1
+        (match r.status with
+         | .needDict id => id
+         | _ => Zip.adler32 1 (r.out.extract 0 (p.2.getD 2 0).toNat))
+    else bif nowrap then 1
+    else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])
+    else Zip.adler32 1 p.1
+
+/-- `reset`: the stream as new, with its settings. -/
+def zreset (h : Heap) (n : Nat) : Option Heap :=
+  (h.zstream? n).map fun p =>
+    let c := (((p.2.setIfInBounds 2 0).setIfInBounds 3 0).setIfInBounds 7 0)
+    let h1 := (h.put n (.iarr .byte #[])).put (n + 1) (.larr false c)
+    bif (p.2.getD 0 0) == 2 then h1.put (p.2.getD 6 0).toNat (.iarr .byte #[]) else h1
+
+/-- The natives of `java.util.zip.Inflater` and `Deflater`. -/
+def zipCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
+  match key, args with
+  | "java/util/zip/Inflater.init:(Z)J", [.int nowrap] =>
+    some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.zinit 1 nowrap.toNat 0 0).2)
+  | "java/util/zip/Deflater.init:(IIZ)J", [.int level, .int strategy, .int nowrap] =>
+    some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.zinit 2 nowrap.toNat level.toNat strategy.toNat).2)
+  | "java/util/zip/Inflater.inflateBytesBytes:(J[BII[BII)J", [.ref this, .long a, .ref i, .int io, .int il, .ref o, .int oo, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inl i) io.toNat il.toNat (.inl o) oo.toNat ol.toNat)
+  | "java/util/zip/Inflater.inflateBytesBuffer:(J[BIIJI)J", [.ref this, .long a, .ref i, .int io, .int il, .long o, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inl i) io.toNat il.toNat (.inr o.toNat) 0 ol.toNat)
+  | "java/util/zip/Inflater.inflateBufferBytes:(JJI[BII)J", [.ref this, .long a, .long i, .int il, .ref o, .int oo, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inr i.toNat) 0 il.toNat (.inl o) oo.toNat ol.toNat)
+  | "java/util/zip/Inflater.inflateBufferBuffer:(JJIJI)J", [.ref this, .long a, .long i, .int il, .long o, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inr i.toNat) 0 il.toNat (.inr o.toNat) 0 ol.toNat)
+  | "java/util/zip/Deflater.deflateBytesBytes:(J[BII[BIIII)J",
+      [.ref _, .long a, .ref i, .int io, .int il, .ref o, .int oo, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inl i) io.toNat il.toNat (.inl o) oo.toNat ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Deflater.deflateBytesBuffer:(J[BIIJIII)J",
+      [.ref _, .long a, .ref i, .int io, .int il, .long o, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inl i) io.toNat il.toNat (.inr o.toNat) 0 ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Deflater.deflateBufferBytes:(JJI[BIIII)J",
+      [.ref _, .long a, .long i, .int il, .ref o, .int oo, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inr i.toNat) 0 il.toNat (.inl o) oo.toNat ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Deflater.deflateBufferBuffer:(JJIJIII)J",
+      [.ref _, .long a, .long i, .int il, .long o, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inr i.toNat) 0 il.toNat (.inr o.toNat) 0 ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Inflater.setDictionary:(J[BII)V", [.long a, .ref b, .int off, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inl b) off.toNat len.toNat)
+  | "java/util/zip/Deflater.setDictionary:(J[BII)V", [.long a, .ref b, .int off, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inl b) off.toNat len.toNat)
+  | "java/util/zip/Inflater.setDictionaryBuffer:(JJI)V", [.long a, .long b, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inr b.toNat) 0 len.toNat)
+  | "java/util/zip/Deflater.setDictionaryBuffer:(JJI)V", [.long a, .long b, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inr b.toNat) 0 len.toNat)
+  | "java/util/zip/Inflater.getAdler:(J)I", [.long a] =>
+    some (match zadler h a.toNat with | some v => .ret (some (.int (BitVec.ofNat 32 v))) h | none => .fail .stuck)
+  | "java/util/zip/Deflater.getAdler:(J)I", [.long a] =>
+    some (match zadler h a.toNat with | some v => .ret (some (.int (BitVec.ofNat 32 v))) h | none => .fail .stuck)
+  | "java/util/zip/Inflater.reset:(J)V", [.long a] =>
+    some (match zreset h a.toNat with | some h1 => .ret none h1 | none => .fail .stuck)
+  | "java/util/zip/Deflater.reset:(J)V", [.long a] =>
+    some (match zreset h a.toNat with | some h1 => .ret none h1 | none => .fail .stuck)
+  | "java/util/zip/Inflater.end:(J)V", [.long _] => some (.ret none h)
+  | "java/util/zip/Deflater.end:(J)V", [.long _] => some (.ret none h)
+  | _, _ => none
+
 /-- The native methods of `sun.nio.fs` and `sun.nio.ch` for files. -/
 def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
   let cwd := utf16 env.cwd
@@ -2677,6 +2937,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match nioCall env refl P key args h with
      | some r => r
      | none => .fail (.unsupported ("native method " ++ key)))
+  else bif key.startsWith "java/util/zip/Inflater." || key.startsWith "java/util/zip/Deflater." then
+    (match zipCall env refl P key args h with
+     | some r => r
+     | none => .fail (.unsupported ("native method " ++ key)))
   else
   match key, args with
   -- java.lang.Float / java.lang.Double: conversions between a value and its bit pattern.
@@ -2994,6 +3258,20 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- message computed from the bytecode.  The model's JVM is HotSpot started with
   -- -XX:-ShowCodeDetailsInExceptionMessages (TRUST.md), which answers `null`.
   | "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;", [.ref _] => .ret (some (.ref .null)) h
+  -- System.mapLibraryName (libjava's System.c): the platform's name for a native library
+  -- (`Meta.platformConst`: 0 `lib<name>.so`, 1 `lib<name>.dylib`, 2 `<name>.dll`)
+  | "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;", [.ref r] =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | .addr a =>
+       (match h.strUnits? a, refl.platformConst "java/lang/System.mapLibraryName" with
+        | some us, some k =>
+          bif decide (240 < us.length) then throwNamed refl "illegalArgument" (utf16 "name too long") h
+          else
+            let name := (bif k == 2 then [] else utf16 "lib") ++ us ++ utf16 (bif k == 0 then ".so" else bif k == 1 then ".dylib" else ".dll")
+            .ret (some (.ref (.addr (h.newStringUnits name).1))) (h.newStringUnits name).2
+        | some _, none => .fail (.unsupported "System.mapLibraryName (the platform is not recorded)")
+        | none, _ => .fail .stuck))
   | "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I", [.ref r] =>
     reflArray refl h r false fun _ _ n => .ret (some (.int (BitVec.ofNat 32 n))) h
   -- Array.get (`JVM_GetArrayElement`): a primitive value comes in a new wrapper object
