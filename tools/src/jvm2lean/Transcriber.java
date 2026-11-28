@@ -876,6 +876,8 @@ public final class Transcriber {
         "sun/security/rsa/SunRsaSignEntries", "sun/security/ec/SunEC", "sun/security/ssl/SunJSSE");
 
     private Map<String, List<String>> servicesByName;
+    private final Map<String, String> providerOfImpl = new HashMap<>();
+    private final Set<String> providersSeen = new java.util.HashSet<>();
     private final Set<String> algorithmsSeen = new java.util.HashSet<>();
 
     /**
@@ -895,6 +897,7 @@ public final class Transcriber {
             servicesByName = new HashMap<>();
             for (java.security.Provider p : java.security.Security.getProviders()) {
                 for (java.security.Provider.Service sv : p.getServices()) {
+                    providerOfImpl.put(sv.getClassName(), p.getClass().getName().replace('.', '/'));
                     servicesByName.computeIfAbsent(sv.getAlgorithm().toUpperCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(sv.getClassName());
                     // (the aliases are entries "Alg.Alias.<type>.<alias>" of the provider)
                     for (Map.Entry<Object, Object> e : p.entrySet()) {
@@ -916,6 +919,9 @@ public final class Transcriber {
             for (String cn : impls) {
                 ClassInfo c = classes.get(cn.replace('.', '/'));
                 if (c == null || c.hidden || c.isInterface || c.isAbstract) continue;
+                // (its provider, if the JDK loads that one as a service)
+                String prov = providerOfImpl.get(cn);
+                if (prov != null && providersSeen.add(prov)) serviceClasses(List.of(prov));
                 useClass(c.name);
                 needInit(c);
                 for (MethodInfo m : c.methods.values()) {
@@ -1023,8 +1029,15 @@ public final class Transcriber {
      * constructor, or their static method {@code provider()}): they are part of the program.
      */
     private void serviceNamedBy(String internalName) {
+        // (the security providers the JDK loads as services — XML signatures, LDAP, smart cards,
+        // ... — become part of the program with the algorithms that are named: algorithmNamedBy)
+        if (internalName.equals("java/security/Provider")) return;
         List<String> impls = Image.providers().get(internalName.replace('/', '.'));
         if (impls == null) return;
+        serviceClasses(impls);
+    }
+
+    private void serviceClasses(List<String> impls) {
         for (String impl : impls) {
             ClassInfo c = classes.get(impl);
             if (c == null || c.hidden) continue;
