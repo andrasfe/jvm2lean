@@ -84,6 +84,8 @@ public final class Transcriber {
         "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
         "java/lang/Shutdown.halt0:(I)V", "java/lang/Shutdown.beforeHalt:()V",
         "java/lang/ProcessHandleImpl.parent0:(JJ)J", "java/io/Console.istty:()Z",
+        "java/lang/ProcessImpl.forkAndExec:(I[B[B[BI[BI[B[IZ)I", "java/lang/ProcessHandleImpl.waitForProcessExit0:(JZ)I",
+        "java/lang/ProcessHandleImpl.destroy0:(JJZ)Z",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",

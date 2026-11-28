@@ -200,6 +200,17 @@ specification or, where that is silent, from what HotSpot does.
   files the JDK looks for (`lib/currency.properties`, ...) are absent in the model as they
   are in the installation the tests ran on.
 
+- **A process the program starts is the environment's.** Whether it starts (a program
+  named by an absolute path that is not there does not: `Exec failed, error: 2 (No such
+  file or directory)`; nor does a directory), its process id, what it writes to its standard output
+  and standard error, and the status it ends with are `JVM.Env`'s answers; what the program
+  writes to it goes nowhere the program can see. The JDK's own code does the rest: the
+  pipes' streams, the thread that waits for the process to end, `waitFor`, `exitValue`,
+  `isAlive`. So a statement about a run that starts a process holds for whatever the
+  process does, and the differential tests can only compare such a run where the outcome
+  does not depend on it. Listing processes and their details (`ProcessHandle.children`,
+  `info()`) is unsupported.
+
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
   `Terminator.setup` (signal handlers), `Reference$1.startThreads` (the reference-handler

@@ -2063,6 +2063,26 @@ def Heap.refill (env : Env) (h : Heap) (n : Nat) : Heap :=
      | none => h)
   else h
 
+/-! ### Processes
+
+A process the program starts is the environment's: whether it starts, its process id, what it
+writes to its standard output and standard error, and how it ends.  The model keeps the ends
+of the pipes as descriptors: what the program writes to the process goes nowhere the program
+can see; what the process writes is known to the model as a whole when the process is started
+(the environment says what) and reaches the program in pieces of the environment's choosing. -/
+
+/-- Is descriptor `n` the reading end of a pipe? -/
+def Heap.isPipe (h : Heap) (n : Nat) : Bool := (h.named.lookup ("descriptor " ++ toString n ++ " pipe")).isSome
+
+/-- A new descriptor for the reading end of a pipe through which these bytes will come. -/
+def Heap.pipeIn (h : Heap) (bytes : List Nat) : Nat × Heap :=
+  let h1 := h.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
+  let o := h1.fdOpen h.size false true
+  (o.1, { o.2 with named := ("descriptor " ++ toString o.1 ++ " pipe", 0) :: o.2.named })
+
+/-- A new descriptor for the writing end of a pipe. -/
+def Heap.pipeOut (h : Heap) : Nat × Heap := (h.alloc (.iarr .byte #[])).fdOpen h.size false false
+
 /-- `readBytes(b, off, len)` of a stream (libjava `readBytes`): NullPointerException for a null
     array, IndexOutOfBoundsException for a bad range, 0 for `len = 0`, IOException "Stream
     Closed" for a closed stream; otherwise the number of bytes read, or -1 at the end.  From a
@@ -2085,8 +2105,10 @@ def readInto (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (b 
             bif rest.isEmpty then .ret (some (.int (-1#32))) h1
             else
               let most := min len.toNat rest.length
-              let n := bif decide (fd = 0#32) then 1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most else most
-              let h2 := bif decide (fd = 0#32) then h1.ask else h1
+              -- (standard input and a pipe deliver what they have: how much is the environment's)
+              let n := bif decide (fd = 0#32) || h1.isPipe fd.toNat then
+                  1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most else most
+              let h2 := bif decide (fd = 0#32) || h1.isPipe fd.toNat then h1.ask else h1
               let chunk := rest.take n
               let data' := (chunk.zipIdx).foldl (fun (acc : Array I32) p =>
                 acc.setIfInBounds (off.toNat + p.2) ((BitVec.ofNat 8 p.1).signExtend 32)) data
@@ -2351,6 +2373,46 @@ def unixErrorText (refl : Meta) (n : Nat) : String :=
   else bif is "ENOSPC" then "No space left on device" else bif is "EROFS" then "Read-only file system"
   else bif is "EMFILE" then "Too many open files" else bif is "ELOOP" then "Too many levels of symbolic links"
   else bif is "ENOTSUP" then "Operation not supported" else "Unknown error: " ++ toString n
+
+/-- `ProcessImpl.forkAndExec(..., fds, redirectErrorStream)`: the process id, with the
+    descriptors of the pipes in `fds` (an entry that was -1 becomes the program's end of a new
+    pipe; one that named a descriptor to give to the process becomes -1; with
+    `redirectErrorStream` there is no pipe for standard error), or the IOException of libjava's
+    `throwIOException` for a program that cannot be executed: "Exec failed, error: <number>
+    (<text>) ".  A program named by an absolute path that
+    is not there cannot be started (ENOENT), nor can a directory (EACCES); otherwise whether
+    the process starts is the environment's. -/
+def forkAndExec (env : Env) (refl : Meta) (h : Heap) (prog : Ref) (fa : Nat) (redirect : I32) : NativeResult :=
+  let name : List Nat := match prog with
+    | .addr pa => (match h.get? pa with
+                   | some (.iarr .byte d) => utf16OfUtf8 ((d.toList.map fun b => b.toNat % 256).takeWhile (· != 0))
+                   | _ => [])
+    | .null => []
+  let there : FsKind × Heap := bif name.head? == some 47 then h.fsKind env name else (.file, h)
+  let h := there.2
+  match h.get? fa with
+  | some (.iarr .int fds) =>
+    let outcome := match there.1 with
+      | .absent => 1
+      | .dir => 2
+      | _ => (env.answer h.asked "process start" []).toNat % 3
+    bif decide (outcome = 0) then
+      let pid := 2 + (env.answer (h.asked + 1) "child process id" []).toNat % 4194303
+      let text := fun (k : Nat) (fd : Nat) =>
+        match env.text (h.asked + k) "process output" [pid, fd] with | .ok bs => bs.map (· % 256) | .error _ => []
+      let h0 := { h with asked := h.asked + 4 }
+      let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)
+      let s1 := bif decide (fds.getD 1 0#32 = -1#32) then
+          (BitVec.ofNat 32 (s0.2.pipeIn (text 2 1)).1, (s0.2.pipeIn (text 2 1)).2) else (-1#32, s0.2)
+      let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then
+          (BitVec.ofNat 32 (s1.2.pipeIn (text 3 2)).1, (s1.2.pipeIn (text 3 2)).2) else (-1#32, s1.2)
+      .ret (some (.int (BitVec.ofNat 32 pid))) (s2.2.put fa (.iarr .int #[s0.1, s1.1, s2.1]))
+    else
+      (match unixConst refl (bif decide (outcome = 1) then "ENOENT" else "EACCES") with
+       | some n =>
+         throwNamed refl "ioException" (utf16 ("Exec failed, error: " ++ toString n ++ " (" ++ unixErrorText refl n ++ ") ")) h.ask
+       | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
+  | o => .fail (badObj o)
 
 /-- Fill in the `sun.nio.fs.UnixFileAttributes` at `attrs` for what is at `p` (`stat`): the
     type and the size are the model's; permissions (unless the program has set them: `chmod`),
@@ -4372,6 +4434,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- or -1 if there is no such process
   | "java/lang/ProcessHandleImpl.isAlive0:(J)J", [.long pid] =>
     .ret (some (.long (env.answer h.asked "process start time" [pid] &&& 0x7FFFFFFFFFFF#64))) h.ask
+  -- processes (see `forkAndExec`)
+  | "java/lang/ProcessImpl.forkAndExec:(I[B[B[BI[BI[B[IZ)I",
+      [.ref _, .int _, .ref _, .ref prog, .ref _, .int _, .ref _, .int _, .ref _, .ref (.addr fa), .int redirect] =>
+    forkAndExec env refl h prog fa redirect
+  -- waitForProcessExit0(pid, reap): the exit status of the process (0 to 255: its exit value, or
+  -- 128 plus the number of the signal that ended it), when it has ended
+  | "java/lang/ProcessHandleImpl.waitForProcessExit0:(JZ)I", [.long pid, .int _] =>
+    .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "process exit status" [pid]).toNat % 256)))) h.ask
+  -- destroy0(pid, startTime, forcibly): was the request to end the process delivered?
+  | "java/lang/ProcessHandleImpl.destroy0:(JJZ)Z", [.long pid, .long _, .int _] =>
+    .ret (boolVal (!decide (env.answer h.asked "process signalled" [pid] &&& 1#64 = 0#64))) h.ask
   -- Console.istty(): are standard input and standard output a terminal?
   | "java/io/Console.istty:()Z", [] =>
     .ret (boolVal (!decide (env.answer h.asked "terminal" [] &&& 1#64 = 0#64))) h.ask
@@ -4448,7 +4521,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        else
          (match unread env h fd.toNat with
           | some (rest, _, _, h1) =>
-            bif decide (fd = 0#32) then
+            bif decide (fd = 0#32) || h1.isPipe fd.toNat then
               .ret (some (.int (BitVec.ofNat 32 ((env.answer h1.asked "bytes available" [BitVec.ofNat 64 rest.length]).toNat % (rest.length + 1))))) h1.ask
             else .ret (some (.int (BitVec.ofNat 32 (min rest.length 2147483647)))) h1
           | none => .fail (.unsupported "a descriptor the model has no record of"))

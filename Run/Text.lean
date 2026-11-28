@@ -543,6 +543,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "IPv6 supported" => 0
       -- (the JVM's answer is this number plus one: eight processors, or one)
       | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
+      -- a process starts, ends with status 0 and can be told to end
+      | "process start" => 0
+      | "child process id" => BitVec.ofNat 64 (5000 * seed + 7)
+      | "process exit status" => 0
+      | "process signalled" => 1
       -- (the tests do not run on a terminal)
       | "terminal" => 0
       | "parent process id" => BitVec.ofNat 64 (4000 * seed + 20)
@@ -580,6 +585,10 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- what a device gives: bytes that depend on the environment and on when they are asked for
     if what == "device bytes" || (what == "file contents" && (arg == utf16 "/dev/urandom" || arg == utf16 "/dev/random")) then
       .ok ((List.range 64).map fun i => (mix (UInt64.ofNat (random + 31 * i + seed))).toNat % 256)
+    else
+    -- a process writes nothing (typically), or anything
+    if what == "process output" then
+      (if seed ≤ 2 then .ok [] else .ok ((List.range (random % 40)).map fun i => (mix (UInt64.ofNat (random + 17 * i))).toNat % 256))
     else
     -- the machine's time zone, if the harness recorded it
     if what == "time zone" && s.timeZone.isSome then .ok (utf16 (s.timeZone.getD "UTC"))
