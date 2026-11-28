@@ -8,7 +8,7 @@ real JVM; it SURVIVES if the suite cannot tell it from the real model.  A surviv
 is accepted only if scripts/mutation_equivalent.json documents why no bytecode that
 the JVM accepts can tell it apart; any other survivor fails the run (exit 1).
 
-Usage: scripts/mutate.py [--limit N] [--only REGEX] [--jobs-note]
+Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean]
 Prerequisite: scripts/conformance.sh and the subject harness have produced
 out/diff/conf.{ir,cases,expected} and out/diff/subject.{cases,expected}.
 """
@@ -254,6 +254,7 @@ def run_suite(prefix, timeout, cap=True):
 def main():
     limit = None
     only = None
+    only_file = None
     args = sys.argv[1:]
     while args:
         a = args.pop(0)
@@ -261,7 +262,11 @@ def main():
             limit = int(args.pop(0))
         elif a == "--only":
             only = re.compile(args.pop(0))
+        elif a == "--file":
+            only_file = args.pop(0)
     ms = mutants()
+    if only_file:
+        ms = [m for m in ms if m["file"] == only_file]
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
     if only:
         ms = [m for m in ms if only.search(m["op"])]
@@ -315,8 +320,8 @@ def main():
                "seconds": round(time.time() - t0)}
     os.makedirs(os.path.join(ROOT, "out", "mutation"), exist_ok=True)
     # only a complete campaign may be reported as the mutation score
-    name = "report.json" if not (limit or only) else "report.partial.json"
-    summary["complete"] = not (limit or only)
+    name = "report.json" if not (limit or only or only_file) else "report.partial.json"
+    summary["complete"] = not (limit or only or only_file)
     json.dump({"summary": summary, "mutants": results},
               open(os.path.join(ROOT, "out", "mutation", name), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))
