@@ -95,13 +95,15 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
-mainly: sockets; classes whose bytes are made at run time (hidden classes,
+mainly: datagram sockets and the system's own selectors (stream sockets, with connections
+over the loopback made inside the model, and the JDK's portable selector are there);
+classes whose bytes are made at run time (hidden classes,
 `LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
 the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's
 desktop, management and preferences libraries; the stack of the program's caller and of
 other threads; `Thread.getAllStackTraces`; preview features. Files, standard streams and
-processes the program starts are the environment's (`JVM.Env`): a statement holds for
-whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
+processes the program starts and connections to other machines are the environment's
+(`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that
 is tested against the JVM like the first and proved to agree with it on one thread; the
 theorems about the subject are about one thread.
