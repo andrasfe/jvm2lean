@@ -61,7 +61,12 @@ specification or, where that is silent, from what HotSpot does.
   holds on every machine. Each question gets its own answer, so nothing follows from asking
   twice. The differential tester runs every case in three environments (two with the
   answers a JVM typically gives, one with arbitrary answers) and reports a case as
-  *environment-dependent* instead of comparing it when the outcomes differ.
+  *environment-dependent* instead of comparing it when the outcomes differ. The
+  model itself assumes nothing about the answers; the *test* environments are samples of
+  it, and in each of them the wall clock is one clock (`System.currentTimeMillis` and the
+  JVM's high-resolution time read the same, advancing): with two unrelated clocks the
+  JDK's `Clock.currentInstant` ends in `InternalError`, which every run that creates a
+  timestamp would then have as one of its outcomes.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -348,9 +353,20 @@ specification or, where that is silent, from what HotSpot does.
     unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
-  their constructors. The detail message is exact where the differential tests pin it
-  (`/ by zero`, array index, negative array size) and otherwise an object of which the
-  model only knows the identity: using it is unsupported. **Stack traces** are not
+  their constructors. Their detail messages are not specified; the model has HotSpot's
+  texts, and the differential tests compare them: `/ by zero`, array index, negative array
+  size; for a failed cast, `class A cannot be cast to class B (A and B are in module M of
+  loader L)` with the modules and built-in loaders of the two classes
+  (`ClassTable.castMsg`); for a failed array store and for `clone()` of an object that is
+  not cloneable, the name of the object's class; for `System.arraycopy`, the texts of
+  `arraycopyKindMsg`, `arraycopyRangeMsg` and `arraycopyElemMsg` (`JVM/Native.lean`).
+  Where a class of the message has a name or module only known at run time (a hidden
+  class, a class the program defines), the message is an object of which the model only
+  knows the identity: using it is unsupported. The harness loads its subject through
+  class loaders of its own, whose identity HotSpot puts in these messages; so the texts
+  for classes of the application class loader (`unnamed module of loader 'app'`) are
+  compared in plain runs with the classes on the class path (`scripts/direct.sh`,
+  `tests/direct/calls.txt`). **Stack traces** are not
   modelled: `getStackTrace()` and `printStackTrace()` are unsupported. An exception in a
   static initialiser (`ExceptionInInitializerError`) is unsupported.
 

@@ -518,6 +518,14 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "deflater input taken" then args.getD 0 0
       else if what == "inflater input taken" && seed % 3 == 1 then 0
       else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
+      -- the wall clock is one clock in every test environment: `currentTimeMillis` and the
+      -- JVM's high-resolution time read the same clock (elsewhere: any start, any pace)
+      else if seed > 2 && what == "currentTimeMillis" then
+        BitVec.ofNat 64 (((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k) / 1000000)
+      else if seed > 2 && what == "nanoseconds since the epoch" then
+        BitVec.ofNat 64 ((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)

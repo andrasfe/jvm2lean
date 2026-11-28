@@ -74,6 +74,26 @@ public class Messages_ {
         }
     }
 
+    /** Classes of different modules and loaders of the JDK. */
+    public static String modules(int a, int b) {
+        Object[] os = {new java.sql.Timestamp(0L), java.util.logging.Level.INFO, "text", new java.sql.Date(0L), java.math.BigInteger.ONE,
+                       new java.util.logging.LogRecord(java.util.logging.Level.FINE, "m"), new java.sql.Time[1], new java.util.logging.Level[0][0]};
+        Object o = os[Math.floorMod(a, os.length)];
+        try {
+            switch (Math.floorMod(b, 7)) {
+                case 0: return "s" + ((String) o).length();
+                case 1: return "t" + ((java.sql.Timestamp) o).getTime();
+                case 2: return "l" + ((java.util.logging.Level) o).intValue();
+                case 3: return "d" + ((java.sql.Date) o).getTime();
+                case 4: return "r" + ((java.util.logging.LogRecord) o).getMessage();
+                case 5: return "a" + ((java.sql.Time[]) o).length;
+                default: return "n" + ((Number) o).intValue();
+            }
+        } catch (ClassCastException e) {
+            return e.getMessage();
+        }
+    }
+
     public static String clones(int a) {
         try {
             return "cloned " + new Plain().copy();
