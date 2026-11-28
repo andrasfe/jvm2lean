@@ -88,6 +88,25 @@ public final class Transcriber {
         "java/lang/Class.isHidden:()Z", "java/lang/Class.getSuperclass:()Ljava/lang/Class;",
         "java/lang/Class.isInstance:(Ljava/lang/Object;)Z", "java/lang/Class.isAssignableFrom:(Ljava/lang/Class;)Z",
         "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
+        "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;",
+        "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
+        "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I",
+        "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;",
+        "java/lang/reflect/Array.getBoolean:(Ljava/lang/Object;I)Z", "java/lang/reflect/Array.getByte:(Ljava/lang/Object;I)B",
+        "java/lang/reflect/Array.getChar:(Ljava/lang/Object;I)C", "java/lang/reflect/Array.getShort:(Ljava/lang/Object;I)S",
+        "java/lang/reflect/Array.getInt:(Ljava/lang/Object;I)I", "java/lang/reflect/Array.getLong:(Ljava/lang/Object;I)J",
+        "java/lang/reflect/Array.getFloat:(Ljava/lang/Object;I)F", "java/lang/reflect/Array.getDouble:(Ljava/lang/Object;I)D",
+        "java/lang/reflect/Array.set:(Ljava/lang/Object;ILjava/lang/Object;)V",
+        "java/lang/reflect/Array.setBoolean:(Ljava/lang/Object;IZ)V", "java/lang/reflect/Array.setByte:(Ljava/lang/Object;IB)V",
+        "java/lang/reflect/Array.setChar:(Ljava/lang/Object;IC)V", "java/lang/reflect/Array.setShort:(Ljava/lang/Object;IS)V",
+        "java/lang/reflect/Array.setInt:(Ljava/lang/Object;II)V", "java/lang/reflect/Array.setLong:(Ljava/lang/Object;IJ)V",
+        "java/lang/reflect/Array.setFloat:(Ljava/lang/Object;IF)V", "java/lang/reflect/Array.setDouble:(Ljava/lang/Object;ID)V",
+        "java/lang/Class.getInterfaces0:()[Ljava/lang/Class;", "java/lang/Class.isRecord0:()Z",
+        "java/lang/Class.getRecordComponents0:()[Ljava/lang/reflect/RecordComponent;",
+        "java/lang/Class.getPermittedSubclasses0:()[Ljava/lang/Class;",
+        "java/lang/Class.getNestHost0:()Ljava/lang/Class;", "java/lang/Class.getNestMembers0:()[Ljava/lang/Class;",
+        "java/lang/Class.getDeclaredClasses0:()[Ljava/lang/Class;", "java/lang/Class.getGenericSignature0:()Ljava/lang/String;",
+        "java/lang/Class.getClassFileVersion0:()I", "java/lang/Class.getClassAccessFlagsRaw0:()I",
         "java/lang/String.intern:()Ljava/lang/String;",
         "java/lang/StringUTF16.isBigEndian:()Z",
         "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
@@ -426,6 +445,21 @@ public final class Transcriber {
                 }
                 String[] em = c.enclosingMethod();
                 if (em != null) useClass(em[0]);
+                // ... and, for a class of the subject: getPermittedSubclasses, getNestMembers,
+                // getDeclaredClasses, the types of the components of a record (the JDK's own
+                // classes name many classes there that the subject never uses; if one is asked
+                // for and is not part of the program, the model says so)
+                if (!c.fromJdk) {
+                    if (c.permittedSubclasses() != null) for (String s : c.permittedSubclasses()) useClass(s);
+                    for (String s : c.memberClasses()) useClass(s);
+                    for (String s : c.nestMembers()) useClass(s);
+                    if (c.recordComponents() != null) {
+                        for (String[] rc : c.recordComponents()) {
+                            String base = Ir.baseClass(rc[1]);
+                            if (base != null) useClass(base);
+                        }
+                    }
+                }
             }
         }
         return c;
@@ -832,7 +866,14 @@ public final class Transcriber {
                 for (String[] made : new String[][] {
                         {"java/lang/Class.getDeclaredFields0:", "java/lang/reflect/Field"},
                         {"java/lang/Class.getDeclaredConstructors0:", "java/lang/reflect/Constructor"},
-                        {"java/lang/Class.getDeclaredMethods0:", "java/lang/reflect/Method"}}) {
+                        {"java/lang/Class.getDeclaredMethods0:", "java/lang/reflect/Method"},
+                        {"java/lang/Class.getRecordComponents0:", "java/lang/reflect/RecordComponent"},
+                        {"java/lang/Class.getRecordComponents0:", "java/lang/reflect/Method"},
+                        // Array.get boxes a primitive element
+                        {"java/lang/reflect/Array.get:", "java/lang/Boolean"}, {"java/lang/reflect/Array.get:", "java/lang/Byte"},
+                        {"java/lang/reflect/Array.get:", "java/lang/Character"}, {"java/lang/reflect/Array.get:", "java/lang/Short"},
+                        {"java/lang/reflect/Array.get:", "java/lang/Integer"}, {"java/lang/reflect/Array.get:", "java/lang/Long"},
+                        {"java/lang/reflect/Array.get:", "java/lang/Float"}, {"java/lang/reflect/Array.get:", "java/lang/Double"}}) {
                     if (m.key().startsWith(made[0])) {
                         ClassInfo f = useClass(made[1]);
                         if (f != null) instantiate(f);
@@ -848,7 +889,8 @@ public final class Transcriber {
                         if (x != null) need(x);
                     }
                 }
-                if (m.key().startsWith("java/lang/Class.getDeclaredMethods0:") || m.key().startsWith("java/lang/Class.getDeclaredConstructors0:")) {
+                if (m.key().startsWith("java/lang/Class.getDeclaredMethods0:") || m.key().startsWith("java/lang/Class.getDeclaredConstructors0:")
+                        || m.key().startsWith("java/lang/Class.getRecordComponents0:")) {
                     reflection = true;
                     reflectiveRoots();
                 }

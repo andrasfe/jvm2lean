@@ -104,6 +104,16 @@ def ExecMeta.isStatic (e : ExecMeta) : Bool := decide ((e.modifiers / 8) % 2 = 1
 def ExecMeta.isPrivate (e : ExecMeta) : Bool := decide ((e.modifiers / 2) % 2 = 1)
 def ExecMeta.isPublic (e : ExecMeta) : Bool := decide (e.modifiers % 2 = 1)
 
+/-- A component of a record class, as its `Record` attribute describes it. -/
+structure RecordMeta where
+  name : String
+  /-- The type the descriptor names (`none`: its class is not part of the program). -/
+  ty : Option Ty
+  /-- The `Signature` attribute of the component. -/
+  signature : Option String := none
+  annotated : Bool := false
+  typeAnnotated : Bool := false
+
 /-- Reflective data about the classes of the program (beyond what executing bytecode needs). -/
 structure Meta where
   /-- The method `name:descriptor` that class `c` declares. -/
@@ -145,6 +155,24 @@ structure Meta where
   /-- Is the method `name:descriptor` of class `c` native in its class file, with a body in
       the model?  Its frames are those of a native method. -/
   nativeFrame : Nat → String → Bool := fun _ _ => false
+  /-- The direct superinterfaces of class `c`, in the order of its class file. -/
+  interfaces : Nat → List Nat := fun _ => []
+  /-- The `PermittedSubclasses` of a sealed class (an entry is `none` for a class that is not
+      part of the program); `none` for a class without the attribute. -/
+  permitted : Nat → Option (List (Option Nat)) := fun _ => none
+  /-- The components of a record class (a final class with superclass `java.lang.Record` and a
+      `Record` attribute: what HotSpot's `InstanceKlass::is_record` asks for); `none` for any
+      other class. -/
+  recordComponents : Nat → Option (List RecordMeta) := fun _ => none
+  /-- The `Signature` attribute of class `c`. -/
+  classSignature : Nat → Option String := fun _ => none
+  /-- The classes the `InnerClasses` attribute of class `c` lists as its members, in the
+      attribute's order (`none`: not part of the program). -/
+  memberClasses : Nat → List (Option Nat) := fun _ => []
+  /-- The `NestMembers` of a nest host that name it as their host (`none`: not part of the program). -/
+  nestMembers : Nat → List (Option Nat) := fun _ => []
+  /-- The version of the class file of class `c`: minor * 65536 + major. -/
+  classVersion : Nat → Nat := fun _ => 0
   /-- A constant of the platform the JDK was built for, by `class.field` (the values of
       `sun/nio/fs/UnixConstants`: `O_CREAT`, `ENOENT`, ...). -/
   platformConst : String → Option Int := fun _ => none
@@ -1738,6 +1766,151 @@ def withFile (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (k : Nat → Na
        | none => .fail (.unsupported "a descriptor the model has no record of"))
   | none => .fail .stuck
 
+/-! ### Reflection on arrays (`java.lang.reflect.Array`), and more of `java.lang.Class` -/
+
+def PKind.ofElem : ElemKind → PKind
+  | .bool => .bool | .byte => .byte | .char => .char | .short => .short | .int => .int | .float => .float
+
+/-- The class that boxes the values of a primitive kind. -/
+def PKind.wrapper : PKind → String
+  | .bool => "java/lang/Boolean" | .byte => "java/lang/Byte" | .char => "java/lang/Character"
+  | .short => "java/lang/Short" | .int => "java/lang/Integer" | .long => "java/lang/Long"
+  | .float => "java/lang/Float" | .double => "java/lang/Double"
+
+/-- The length of an array object. -/
+def arrayLen? : HeapObj → Option Nat
+  | .iarr _ d => some d.size | .larr _ d => some d.size | .rarr _ d => some d.size | _ => none
+
+/-- The kind of the elements of an array of a primitive type. -/
+def primArrayKind? : HeapObj → Option PKind
+  | .iarr k _ => some (PKind.ofElem k) | .larr false _ => some .long | .larr true _ => some .double | _ => none
+
+/-- Element `i` of an array of a primitive type, as a value. -/
+def primElem? (o : HeapObj) (i : Nat) : Option Value :=
+  match o with
+  | .iarr .float d => (d[i]?).map .float
+  | .iarr _ d => (d[i]?).map .int
+  | .larr false d => (d[i]?).map .long
+  | .larr true d => (d[i]?).map .double
+  | _ => none
+
+/-- An array of a primitive type with `v`, a value of the kind of its elements, as element `i`. -/
+def primStore? (o : HeapObj) (i : Nat) (v : Value) : Option HeapObj :=
+  match o, v with
+  | .iarr .float d, .float x => some (.iarr .float (d.setIfInBounds i x))
+  | .iarr .float _, _ => none
+  | .iarr k d, .int x => some (.iarr k (d.setIfInBounds i x))
+  | .larr false d, .long x => some (.larr false (d.setIfInBounds i x))
+  | .larr true d, .double x => some (.larr true (d.setIfInBounds i x))
+  | _, _ => none
+
+/-- A new wrapper object for a primitive value (HotSpot's `Reflection::box`: always a new
+    object, not one of those `valueOf` keeps). -/
+def Heap.box (h : Heap) (refl : Meta) (P : ClassTable) (k : PKind) (v : Value) : Option (Nat × Heap) :=
+  (refl.classNamed k.wrapper).map fun wc => (h.size, h.alloc (.obj wc (P.setField wc (P.fieldsOf wc) "value" v)))
+
+/-- The kind and the value a wrapper object boxes (`none`: the object is not a wrapper). -/
+def unbox? (refl : Meta) (P : ClassTable) (h : Heap) (a : Nat) : Option (PKind × Value) :=
+  match h.get? a with
+  | some (.obj wc fs) =>
+    (match wrapperKind refl wc, (P.fieldIdx? wc "value").bind fun i => fs[i]? with
+     | some s, some v => some (s, v)
+     | _, _ => none)
+  | _ => none
+
+/-- What `java.lang.reflect.Array` checks of its argument (`check_array` in HotSpot's jvm.cpp):
+    it is not `null`, it is an array, and (for the accessors of primitive values) an array of a
+    primitive type.  Then `k` gets the address, the array and its length. -/
+def reflArray (refl : Meta) (h : Heap) (r : Ref) (primOnly : Bool) (k : Nat → HeapObj → Nat → NativeResult) :
+    NativeResult :=
+  match r with
+  | .null => .sys .nullPointer .none h
+  | .addr a =>
+    (match h.get? a with
+     | none => .fail .stuck
+     | some o =>
+       (match arrayLen? o with
+        | none => throwNamed refl "illegalArgument" (utf16 "Argument is not an array") h
+        | some n =>
+          bif primOnly && (primArrayKind? o).isNone then
+            throwNamed refl "illegalArgument" (utf16 "Argument is not an array of primitive type") h
+          else k a o n))
+
+/-- `Array.getInt` and its like (`JVM_GetPrimitiveArrayElement`): element `i`, widened to the
+    kind asked for (`Reflection::array_get`, then `Reflection::widen`). -/
+def reflArrayGet (refl : Meta) (h : Heap) (r : Ref) (i : I32) (want : PKind) : NativeResult :=
+  reflArray refl h r true fun _ o n =>
+    bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+    else
+      (match primArrayKind? o, primElem? o i.toNat with
+       | some k, some v =>
+         (match widenTo k want v with
+          | some w => .ret (some w) h
+          | none => throwNamed refl "illegalArgument" (utf16 "argument type mismatch") h)
+       | _, _ => .fail .stuck)
+
+/-- Storing a primitive value into an array of a primitive type (`Reflection::array_set`): the
+    index is checked, then the value (`none`: what was given is not a wrapper object) is widened
+    to the kind of the elements. -/
+def reflArrayPut (refl : Meta) (h : Heap) (a : Nat) (o : HeapObj) (n : Nat) (i : I32) (src : Option (PKind × Value)) :
+    NativeResult :=
+  bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+  else
+    (match primArrayKind? o, src with
+     | some k, some (s, v) =>
+       (match (widenTo s k v).bind fun w => primStore? o i.toNat w with
+        | some o' => .ret none (h.put a o')
+        | none => throwNamed refl "illegalArgument" (utf16 "argument type mismatch") h)
+     | some _, none => throwNamed refl "illegalArgument" (utf16 "argument type mismatch") h
+     | none, _ => .fail .stuck)
+
+/-- The number of dimensions of a type. -/
+def tyDims : Ty → Nat
+  | .arr e => tyDims e + 1
+  | _ => 0
+
+/-- The type of arrays with `n` dimensions more than `t`. -/
+def arrTimes : Nat → Ty → Ty
+  | 0, t => t
+  | n + 1, t => .arr (arrTimes n t)
+
+/-- A new `java.lang.reflect.RecordComponent` (class id `rc`) for a component of record class
+    `c`, with the fields HotSpot's `java_lang_reflect_RecordComponent::create` sets: the record
+    class, the interned name, the type, the accessor (a new `Method` for the instance method
+    the class declares with that name, no parameters and that return type; `null` if there is
+    none), the interned signature.  `none`: a type is not part of the program. -/
+def newRecordComponent (P : ClassTable) (refl : Meta) (rc c : Nat) (m : RecordMeta) (h : Heap) : Option (Nat × Heap) :=
+  match m.ty with
+  | none => none
+  | some t =>
+    let cl := h.mirror P (.cls c)
+    let nm := cl.2.intern m.name
+    let tm := nm.2.mirror P t
+    let acc : Option (Ref × Heap) :=
+      match (refl.execs c).zipIdx.find? (fun p => p.1.name == m.name && p.1.params.isEmpty && !p.1.isStatic &&
+                                                  decide (p.1.ret = some t)) with
+      | some p =>
+        (match refl.classNamed "java/lang/reflect/Method" with
+         | some mc => (newExec P mc c p.2 p.1 true tm.2).map fun q => (.addr q.1, q.2)
+         | none => none)
+      | none => some (.null, tm.2)
+    acc.map fun ac =>
+      let sg : Ref × Heap :=
+        match m.signature with
+        | some s => (.addr (ac.2.intern s).1, (ac.2.intern s).2)
+        | none => (.null, ac.2)
+      let an := optOpaque sg.2 m.annotated "the annotations of a record component (they refer to the class file's constant pool)"
+      let ta := optOpaque an.2 m.typeAnnotated "the type annotations of a record component"
+      let fs := P.fieldsOf rc
+      let fs := P.setField rc fs "clazz" (.ref (.addr cl.1))
+      let fs := P.setField rc fs "name" (.ref (.addr nm.1))
+      let fs := P.setField rc fs "type" (.ref (.addr tm.1))
+      let fs := P.setField rc fs "accessor" (.ref ac.1)
+      let fs := P.setField rc fs "signature" (.ref sg.1)
+      let fs := P.setField rc fs "annotations" (.ref an.1)
+      let fs := P.setField rc fs "typeAnnotations" (.ref ta.1)
+      (ta.2.size, ta.2.alloc (.obj rc fs))
+
 /-! ### java.nio.file
 
 The JDK's file system provider for Unix (`sun.nio.fs`) and its file channels (`sun.nio.ch`)
@@ -2610,11 +2783,206 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           | _ => .fail .stuck)
      | none => .fail .stuck)
   -- java.lang.reflect.Array.newArray(componentType, length)
+  -- Array.newArray (HotSpot's `Reflection::reflect_new_array`): the checks in its order
   | "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;", [.ref r, .int n] =>
-    (match (h.mirrorTy? r).bind fun e => newArrayOf e n.toNat with
-     | some o =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | r =>
        bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h
-       else .ret (some (.ref (.addr h.size))) (h.alloc o)
+       else
+         (match h.mirrorTy? r with
+          | some .void => throwNamed refl "illegalArgumentBare" [] h
+          | some e =>
+            bif decide (255 ≤ tyDims e) then throwNamed refl "illegalArgumentBare" [] h
+            else
+              (match newArrayOf e n.toNat with
+               | some o => .ret (some (.ref (.addr h.size))) (h.alloc o)
+               | none => .fail .stuck)
+          | none => .fail .stuck))
+  -- Array.multiNewArray (`Reflection::reflect_new_multi_array`)
+  | "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;", [.ref r, .ref dims] =>
+    (match dims with
+     | .null => .sys .nullPointer .none h
+     | .addr da =>
+       (match h.get? da with
+        | some (.iarr .int ds) =>
+          (match r with
+           | .null => .sys .nullPointer .none h
+           | r =>
+             bif ds.isEmpty || decide (255 < ds.size) then throwNamed refl "illegalArgumentBare" [] h
+             else
+               (match ds.toList.find? (fun d => d.slt 0#32) with
+                | some d => .sys .negativeArraySize (nasMsg d) h
+                | none =>
+                  (match h.mirrorTy? r with
+                   | some .void => throwNamed refl "illegalArgumentBare" [] h
+                   | some e =>
+                     bif decide (255 < tyDims e + ds.size) then throwNamed refl "illegalArgumentBare" [] h
+                     else
+                       .ret (some (.ref (h.allocMulti (arrTimes ds.size e) (ds.toList.map (·.toNat))).1))
+                         (h.allocMulti (arrTimes ds.size e) (ds.toList.map (·.toNat))).2
+                   | none => .fail .stuck)))
+        | _ => .fail .stuck))
+  -- NullPointerException.getExtendedNPEMessage (`JVM_GetExtendedNPEMessage`): the "helpful"
+  -- message computed from the bytecode.  The model's JVM is HotSpot started with
+  -- -XX:-ShowCodeDetailsInExceptionMessages (TRUST.md), which answers `null`.
+  | "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;", [.ref _] => .ret (some (.ref .null)) h
+  | "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I", [.ref r] =>
+    reflArray refl h r false fun _ _ n => .ret (some (.int (BitVec.ofNat 32 n))) h
+  -- Array.get (`JVM_GetArrayElement`): a primitive value comes in a new wrapper object
+  | "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;", [.ref r, .int i] =>
+    reflArray refl h r false fun _ o n =>
+      bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+      else
+        (match o with
+         | .rarr _ d => .ret (some (.ref (d.getD i.toNat .null))) h
+         | o =>
+           (match primArrayKind? o, primElem? o i.toNat with
+            | some k, some v =>
+              (match h.box refl P k v with
+               | some q => .ret (some (.ref (.addr q.1))) q.2
+               | none => .fail (.unsupported "a wrapper class that is not part of the translated program"))
+            | _, _ => .fail .stuck))
+  | "java/lang/reflect/Array.getBoolean:(Ljava/lang/Object;I)Z", [.ref r, .int i] => reflArrayGet refl h r i .bool
+  | "java/lang/reflect/Array.getByte:(Ljava/lang/Object;I)B", [.ref r, .int i] => reflArrayGet refl h r i .byte
+  | "java/lang/reflect/Array.getChar:(Ljava/lang/Object;I)C", [.ref r, .int i] => reflArrayGet refl h r i .char
+  | "java/lang/reflect/Array.getShort:(Ljava/lang/Object;I)S", [.ref r, .int i] => reflArrayGet refl h r i .short
+  | "java/lang/reflect/Array.getInt:(Ljava/lang/Object;I)I", [.ref r, .int i] => reflArrayGet refl h r i .int
+  | "java/lang/reflect/Array.getLong:(Ljava/lang/Object;I)J", [.ref r, .int i] => reflArrayGet refl h r i .long
+  | "java/lang/reflect/Array.getFloat:(Ljava/lang/Object;I)F", [.ref r, .int i] => reflArrayGet refl h r i .float
+  | "java/lang/reflect/Array.getDouble:(Ljava/lang/Object;I)D", [.ref r, .int i] => reflArrayGet refl h r i .double
+  -- Array.set (`JVM_SetArrayElement`): into an array of references, a reference of the
+  -- elements' type; into an array of a primitive type, what a wrapper object boxes (`null`
+  -- is refused before the index is looked at)
+  | "java/lang/reflect/Array.set:(Ljava/lang/Object;ILjava/lang/Object;)V", [.ref r, .int i, .ref v] =>
+    reflArray refl h r false fun a o n =>
+      (match o with
+       | .rarr e d =>
+         bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+         else
+           (match v with
+            | .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))
+            | .addr b =>
+              (match h.tyOf? b with
+               | some s =>
+                 bif P.subTy s e then .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat (.addr b))))
+                 else throwNamed refl "illegalArgument" (utf16 "array element type mismatch") h
+               | none => .fail .stuck))
+       | o =>
+         (match v with
+          | .null => throwNamed refl "illegalArgumentBare" [] h
+          | .addr b => reflArrayPut refl h a o n i (unbox? refl P h b)))
+  | "java/lang/reflect/Array.setBoolean:(Ljava/lang/Object;IZ)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.bool, .int v))
+  | "java/lang/reflect/Array.setByte:(Ljava/lang/Object;IB)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.byte, .int v))
+  | "java/lang/reflect/Array.setChar:(Ljava/lang/Object;IC)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.char, .int v))
+  | "java/lang/reflect/Array.setShort:(Ljava/lang/Object;IS)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.short, .int v))
+  | "java/lang/reflect/Array.setInt:(Ljava/lang/Object;II)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.int, .int v))
+  | "java/lang/reflect/Array.setLong:(Ljava/lang/Object;IJ)V", [.ref r, .int i, .long v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.long, .long v))
+  | "java/lang/reflect/Array.setFloat:(Ljava/lang/Object;IF)V", [.ref r, .int i, .float v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.float, .float v))
+  | "java/lang/reflect/Array.setDouble:(Ljava/lang/Object;ID)V", [.ref r, .int i, .double v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.double, .double v))
+  -- Class.getInterfaces0 (`JVM_GetClassInterfaces`): the direct superinterfaces in the class
+  -- file's order; `Cloneable` and `Serializable` for an array type; none for a primitive type
+  | "java/lang/Class.getInterfaces0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       .ret (some (.ref (.addr (classArray P h ((refl.interfaces c).map .cls)).1))) (classArray P h ((refl.interfaces c).map .cls)).2
+     | some (.arr _) =>
+       .ret (some (.ref (.addr (classArray P h [.cls Cls.cloneable, .cls Cls.serializable]).1)))
+         (classArray P h [.cls Cls.cloneable, .cls Cls.serializable]).2
+     | some _ => .ret (some (.ref (.addr (classArray P h []).1))) (classArray P h []).2
+     | none => .fail .stuck)
+  | "java/lang/Class.isRecord0:()Z", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h
+     | some _ => .ret (some (.int 0#32)) h
+     | none => .fail .stuck)
+  -- Class.getRecordComponents0 (`JVM_GetRecordComponents`): `null` for a class that is not a record
+  | "java/lang/Class.getRecordComponents0:()[Ljava/lang/reflect/RecordComponent;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.recordComponents c, refl.classNamed "java/lang/reflect/RecordComponent" with
+        | none, _ => .ret (some (.ref .null)) h
+        | some ms, some rc =>
+          (match ms.foldl (fun (acc : Option (Array Ref × Heap)) m =>
+                   acc.bind fun p => (newRecordComponent P refl rc c m p.2).map fun q => (p.1.push (.addr q.1), q.2))
+                 (some (#[], h)) with
+           | some q => .ret (some (.ref (.addr q.2.size))) (q.2.alloc (.rarr (.cls rc) q.1))
+           | none => .fail (.unsupported "reflection on a record component with a type that is not part of the program"))
+        | some _, none => .fail (.unsupported "reflection (java.lang.reflect.RecordComponent is not part of the program)"))
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  -- Class.getPermittedSubclasses0 (`JVM_GetPermittedSubclasses`): `null` for a class that is not sealed
+  | "java/lang/Class.getPermittedSubclasses0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.permitted c with
+        | none => .ret (some (.ref .null)) h
+        | some ps =>
+          (match allSome ps with
+           | some cs => .ret (some (.ref (.addr (classArray P h (cs.map .cls)).1))) (classArray P h (cs.map .cls)).2
+           | none => .fail (.unsupported "a permitted subclass that is not part of the translated program")))
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  | "java/lang/Class.getNestHost0:()Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.nestHost c with
+        | some hc => .ret (some (.ref (.addr (h.mirror P (.cls hc)).1))) (h.mirror P (.cls hc)).2
+        | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
+     | some _ => .ret (some (.ref r)) h
+     | none => .fail .stuck)
+  -- Class.getNestMembers0 (`JVM_GetNestMembers`): the host, then its members
+  | "java/lang/Class.getNestMembers0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.nestHost c with
+        | some hc =>
+          (match allSome (refl.nestMembers hc) with
+           | some ms =>
+             .ret (some (.ref (.addr (classArray P h ((hc :: ms).map .cls)).1))) (classArray P h ((hc :: ms).map .cls)).2
+           | none => .fail (.unsupported "a nest member that is not part of the translated program"))
+        | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
+     | _ => .fail .stuck)
+  -- Class.getDeclaredClasses0 (`JVM_GetDeclaredClasses`)
+  | "java/lang/Class.getDeclaredClasses0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match allSome (refl.memberClasses c) with
+        | some ms => .ret (some (.ref (.addr (classArray P h (ms.map .cls)).1))) (classArray P h (ms.map .cls)).2
+        | none => .fail (.unsupported "a member class that is not part of the translated program"))
+     | some _ => .ret (some (.ref (.addr (classArray P h []).1))) (classArray P h []).2
+     | none => .fail .stuck)
+  -- Class.getGenericSignature0 (`JVM_GetClassSignature`): a new string, or `null`
+  | "java/lang/Class.getGenericSignature0:()Ljava/lang/String;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.classSignature c with
+        | some s => .ret (some (.ref (.addr (h.newString s).1))) (h.newString s).2
+        | none => .ret (some (.ref .null)) h)
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  -- Class.getClassFileVersion0 (`JVM_GetClassFileVersion`): for a primitive type the latest
+  -- version, which is that of the class file of `java.lang.Object` in this JVM's library
+  | "java/lang/Class.getClassFileVersion0:()I", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classVersion c)))) h
+     | some (.arr _) => .fail .stuck
+     | some _ => .ret (some (.int (BitVec.ofNat 32 (refl.classVersion Cls.object % 65536)))) h
+     | none => .fail .stuck)
+  -- Class.getClassAccessFlagsRaw0 (`JVM_GetClassAccessFlags`)
+  | "java/lang/Class.getClassAccessFlagsRaw0:()I", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classFlags c)))) h
+     | some (.arr _) => .fail .stuck
+     | some _ => .ret (some (.int 0x411#32)) h
      | none => .fail .stuck)
   -- java.lang.String.intern: the canonical object with these contents (this one, if there is none yet)
   | "java/lang/String.intern:()Ljava/lang/String;", [.ref (.addr a)] =>

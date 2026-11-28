@@ -229,6 +229,13 @@ structure Loaded where
   execs : Std.HashMap Nat (Array ExecMeta) := {}
   classFlags : Std.HashMap Nat Nat := {}
   nestHost : Std.HashMap Nat (Option Nat) := {}
+  interfaces : Std.HashMap Nat (List Nat) := {}
+  permitted : Std.HashMap Nat (List (Option Nat)) := {}
+  records : Std.HashMap Nat (Array RecordMeta) := {}
+  classSig : Std.HashMap Nat String := {}
+  memberClasses : Std.HashMap Nat (List (Option Nat)) := {}
+  nestMembers : Std.HashMap Nat (List (Option Nat)) := {}
+  classVersion : Std.HashMap Nat Nat := {}
   imageResources : Std.HashSet (String × String) := {}
   otherClasses : Std.HashMap String Nat := {}
   imageData : Std.HashMap (String × String) String := {}
@@ -260,6 +267,13 @@ def Loaded.refl (l : Loaded) : Meta where
   hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
   platformConst := fun n => l.platformConsts.get? n
+  interfaces := fun c => (l.interfaces.get? c).getD []
+  permitted := fun c => l.permitted.get? c
+  recordComponents := fun c => (l.records.get? c).map (·.toList)
+  classSignature := fun c => l.classSig.get? c
+  memberClasses := fun c => (l.memberClasses.get? c).getD []
+  nestMembers := fun c => (l.nestMembers.get? c).getD []
+  classVersion := fun c => (l.classVersion.get? c).getD 0
   lines := fun c s => (l.lines.get? (c, s)).getD []
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -568,6 +582,34 @@ def parseProgram (text : String) : Except String Loaded := do
                 out := { out with execs := out.execs.insert id (((out.execs.get? id).getD #[]).push em) }
               | _, _ => throw s!"line {lineNo}: bad class line: {line}"
             | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "interfaces" =>
+            match rest.mapM (·.toNat?) with
+            | some is => out := { out with interfaces := out.interfaces.insert id is }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "classversion" =>
+            match (rest.head?).bind (·.toNat?) with
+            | some v => out := { out with classVersion := out.classVersion.insert id v }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "permitted" => out := { out with permitted := out.permitted.insert id (rest.map (·.toNat?)) }
+          | "members" => out := { out with memberClasses := out.memberClasses.insert id (rest.map (·.toNat?)) }
+          | "nestmembers" => out := { out with nestMembers := out.nestMembers.insert id (rest.map (·.toNat?)) }
+          | "record" => out := { out with records := out.records.insert id #[] }
+          | "component" =>
+            -- component <name> <type|-> <signature|null> <annotated> <type-annotated>
+            match rest with
+            | [n, ty, sg, an, ta] =>
+              match unhex n with
+              | some n =>
+                let rm : RecordMeta := { name := n, ty := if ty == "-" then none else parseTy ty,
+                                         signature := if sg == "null" then none else unhex sg,
+                                         annotated := an == "1", typeAnnotated := ta == "1" }
+                out := { out with records := out.records.insert id (((out.records.get? id).getD #[]).push rm) }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "classsig" =>
+            match (rest.head?).bind unhex with
+            | some sg => out := { out with classSig := out.classSig.insert id sg }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
           | "nesthost" =>
             match rest with
             | [x] => out := { out with nestHost := out.nestHost.insert id x.toNat? }

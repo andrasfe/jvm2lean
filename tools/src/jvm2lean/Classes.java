@@ -243,6 +243,76 @@ public final class Classes {
             return name;
         }
 
+        /** The PermittedSubclasses attribute (internal names), or null if there is none or it is empty. */
+        public List<String> permittedSubclasses() {
+            var a = cm.findAttribute(Attributes.permittedSubclasses());
+            if (a.isEmpty() || a.get().permittedSubclasses().isEmpty()) return null;
+            List<String> out = new ArrayList<>();
+            for (ClassEntry e : a.get().permittedSubclasses()) out.add(e.asInternalName());
+            return out;
+        }
+
+        /**
+         * The components of a record class, each {name, descriptor, signature or null, "1" if it
+         * has run-time visible annotations else "0", the same for type annotations}; null for a
+         * class that is not a record as HotSpot's InstanceKlass::is_record has it: a final class
+         * with superclass java.lang.Record and a Record attribute.
+         */
+        public List<String[]> recordComponents() {
+            var a = cm.findAttribute(Attributes.record());
+            if (a.isEmpty() || (cm.flags().flagsMask() & 0x10) == 0) return null;
+            if (cm.superclass().isEmpty() || !cm.superclass().get().asInternalName().equals("java/lang/Record")) return null;
+            List<String[]> out = new ArrayList<>();
+            for (var rc : a.get().components()) {
+                out.add(new String[] {rc.name().stringValue(), rc.descriptor().stringValue(),
+                    rc.findAttribute(Attributes.signature()).map(x -> x.signature().stringValue()).orElse(null),
+                    rc.findAttribute(Attributes.runtimeVisibleAnnotations()).isPresent() ? "1" : "0",
+                    rc.findAttribute(Attributes.runtimeVisibleTypeAnnotations()).isPresent() ? "1" : "0"});
+            }
+            return out;
+        }
+
+        /** The Signature attribute of the class, or null. */
+        public String classSignature() {
+            return cm.findAttribute(Attributes.signature()).map(a -> a.signature().stringValue()).orElse(null);
+        }
+
+        /**
+         * The classes the InnerClasses attribute lists as members of this class, in the
+         * attribute's order (what Class.getDeclaredClasses returns: JVM_GetDeclaredClasses).
+         */
+        public List<String> memberClasses() {
+            List<String> out = new ArrayList<>();
+            var inner = cm.findAttribute(Attributes.innerClasses());
+            if (inner.isEmpty()) return out;
+            for (var ic : inner.get().classes()) {
+                if (ic.outerClass().isPresent() && ic.outerClass().get().asInternalName().equals(name)) {
+                    out.add(ic.innerClass().asInternalName());
+                }
+            }
+            return out;
+        }
+
+        /**
+         * The classes of the NestMembers attribute that are available and have this class as
+         * their nest host, in the attribute's order (JVM_GetNestMembers leaves out the others).
+         */
+        public List<String> nestMembers() {
+            List<String> out = new ArrayList<>();
+            var nm = cm.findAttribute(Attributes.nestMembers());
+            if (nm.isEmpty()) return out;
+            for (var m : nm.get().nestMembers()) {
+                ClassInfo mc = get(m.asInternalName());
+                if (mc != null && name.equals(mc.nestHost())) out.add(mc.name);
+            }
+            return out;
+        }
+
+        /** The version of the class file as Class.getClassFileVersion0 gives it: minor << 16 | major. */
+        public int version() {
+            return (cm.minorVersion() << 16) | cm.majorVersion();
+        }
+
         /**
          * The class's own entry in its InnerClasses attribute: {outer class or null, simple name
          * or null}; null if there is none (HotSpot: InstanceKlass::find_inner_classes_attr).

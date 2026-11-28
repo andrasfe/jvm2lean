@@ -53,6 +53,7 @@ public final class Boot {
     /** Methods of {@code jvm2lean/Boot} with bytecode that the model's native methods call: name -> descriptor. */
     public static final Map<String, String> HELPERS = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(Map.of(
         "ioException", "(Ljava/lang/String;)V",
+        "illegalArgument", "(Ljava/lang/String;)V", "illegalArgumentBare", "(Ljava/lang/String;)V",
         "classNotFound", "(Ljava/lang/String;)V", "fileNotFound", "(Ljava/lang/String;)V",
         "indexOutOfBounds", "(Ljava/lang/String;)V", "interruptedException", "(Ljava/lang/String;)V",
         "interrupted", "(Ljava/lang/String;)V", "unixException", "(Ljava/lang/String;)V")));   // sorted: what is generated must not depend on the run
@@ -128,6 +129,13 @@ public final class Boot {
             ClassDesc ioobe = ClassDesc.of("java.lang.IndexOutOfBoundsException");
             clb.withMethodBody("indexOutOfBounds", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(ioobe).dup().invokespecial(ioobe, "<init>", MTD_V).athrow());
+            // IllegalArgumentException, with a message and (the argument is not used) without one
+            ClassDesc iae = ClassDesc.of("java.lang.IllegalArgumentException");
+            clb.withMethodBody("illegalArgument", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(iae).dup().aload(0)
+                    .invokespecial(iae, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
+            clb.withMethodBody("illegalArgumentBare", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(iae).dup().invokespecial(iae, "<init>", MTD_V).athrow());
             // InterruptedException, with a message and (the argument is not used) without one
             ClassDesc ie = ClassDesc.of("java.lang.InterruptedException");
             clb.withMethodBody("interruptedException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,

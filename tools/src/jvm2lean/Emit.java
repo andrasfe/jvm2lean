@@ -277,6 +277,20 @@ public final class Emit {
         return text ? Ir.textTy(desc, an) : "some (" + Ir.leanTy(desc, an) + ")";
     }
 
+    /**
+     * Class ids of the named classes: as text ({@code " 3 - 7"}, {@code -} for a class that is not
+     * part of the program) or as a Lean list of {@code Option Nat}.
+     */
+    private String idList(List<String> names, boolean text) {
+        StringBuilder sb = new StringBuilder(text ? "" : "[");
+        for (String n : names) {
+            boolean in = t.programClasses.contains(n);
+            if (text) sb.append(' ').append(in ? String.valueOf(an.cls(n)) : "-");
+            else sb.append(sb.length() == 1 ? "" : ", ").append(in ? "some " + an.cls(n) : "none");
+        }
+        return text ? sb.toString() : sb.append("]").toString();
+    }
+
     private String tyList(List<String> descs, boolean text) {
         if (text) {
             if (descs.isEmpty()) return ".";
@@ -491,6 +505,21 @@ public final class Emit {
                 sb.append(tyList(m.exceptions(), true)).append(' ');
                 sb.append(m.signature() == null ? "null" : Ir.hex(m.signature())).append(' ').append(m.annotationFlags());
             }
+        }
+        if (!c.interfaceNames.isEmpty()) sb.append("\ninterfaces").append(idList(c.interfaceNames, true));
+        sb.append("\nclassversion ").append(c.version());
+        if (!c.hidden) {
+            if (c.permittedSubclasses() != null) sb.append("\npermitted").append(idList(c.permittedSubclasses(), true));
+            if (c.recordComponents() != null) {
+                sb.append("\nrecord");
+                for (String[] rc : c.recordComponents()) {
+                    sb.append("\ncomponent ").append(Ir.hex(rc[0])).append(' ').append(descTy(rc[1], true)).append(' ')
+                        .append(rc[2] == null ? "null" : Ir.hex(rc[2])).append(' ').append(rc[3]).append(' ').append(rc[4]);
+                }
+            }
+            if (c.classSignature() != null) sb.append("\nclasssig ").append(Ir.hex(c.classSignature()));
+            if (!c.memberClasses().isEmpty()) sb.append("\nmembers").append(idList(c.memberClasses(), true));
+            if (!c.nestMembers().isEmpty()) sb.append("\nnestmembers").append(idList(c.nestMembers(), true));
         }
         String nh = nestHostOf(c);
         if (nh != null) sb.append("\nnesthost ").append(nh);
@@ -720,6 +749,52 @@ public final class Emit {
             String nh = nestHostOf(t.classes.get(cn));
             if (nh != null) nhs.add("(" + an.cls(cn) + ", " + (nh.equals("-") ? "none" : "some " + nh) + ")");
         }
+        List<String> ifs = new ArrayList<>(), perm = new ArrayList<>(), recs = new ArrayList<>(), csig = new ArrayList<>(),
+            mems = new ArrayList<>(), nms = new ArrayList<>(), vers = new ArrayList<>();
+        Map<Integer, Integer> versionCount = new TreeMap<>();
+        for (String cn : an.classOrder) if (cn != null) versionCount.merge(t.classes.get(cn).version(), 1, Integer::sum);
+        int commonVersion = 0;
+        for (Map.Entry<Integer, Integer> e : versionCount.entrySet()) {
+            if (commonVersion == 0 || e.getValue() > versionCount.get(commonVersion)) commonVersion = e.getKey();
+        }
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            ClassInfo c = t.classes.get(cn);
+            int id = an.cls(cn);
+            if (!c.interfaceNames.isEmpty()) {
+                StringBuilder row = new StringBuilder("(" + id + ", [");
+                for (String i : c.interfaceNames) row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append(an.cls(i));
+                ifs.add(row.append("])").toString());
+            }
+            if (c.version() != commonVersion) vers.add("(" + id + ", " + c.version() + ")");
+            if (c.hidden) continue;
+            if (c.permittedSubclasses() != null) perm.add("(" + id + ", " + idList(c.permittedSubclasses(), false) + ")");
+            if (c.recordComponents() != null) {
+                StringBuilder row = new StringBuilder("(" + id + ", [");
+                for (String[] rc : c.recordComponents()) {
+                    row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append("{ name := ").append(Ir.leanString(rc[0]))
+                        .append(", ty := ").append(descTy(rc[1], false))
+                        .append(", signature := ").append(rc[2] == null ? "none" : "some " + Ir.leanString(rc[2]))
+                        .append(", annotated := ").append(rc[3].equals("1")).append(", typeAnnotated := ").append(rc[4].equals("1")).append(" }");
+                }
+                recs.add(row.append("])").toString());
+            }
+            if (c.classSignature() != null) csig.add("(" + id + ", " + Ir.leanString(c.classSignature()) + ")");
+            if (!c.memberClasses().isEmpty()) mems.add("(" + id + ", " + idList(c.memberClasses(), false) + ")");
+            if (!c.nestMembers().isEmpty()) nms.add("(" + id + ", " + idList(c.nestMembers(), false) + ")");
+        }
+        StringBuilder shape = new StringBuilder(banner).append("import JVM.Native\n\nset_option maxRecDepth 100000\n\nnamespace Gen\n\n");
+        table(shape, "interfacesTable", "Nat × List Nat", ifs);
+        table(shape, "permittedTable", "Nat × List (Option Nat)", perm);
+        table(shape, "recordsTable", "Nat × List JVM.RecordMeta", recs);
+        table(shape, "classSigTable", "Nat × String", csig);
+        table(shape, "memberClassesTable", "Nat × List (Option Nat)", mems);
+        table(shape, "nestMembersTable", "Nat × List (Option Nat)", nms);
+        table(shape, "classVersionTable", "Nat × Nat", vers);
+        shape.append("/-- The class-file version of all classes that are not in `classVersionTable`. -/\n");
+        shape.append("def commonClassVersion : Nat := ").append(commonVersion).append("\n\n");
+        write(gen.resolve("Meta").resolve("Shape.lean"), shape.append("end Gen\n").toString());
+        metaImports.append("import Gen.Meta.Shape\n");
         StringBuilder nest = new StringBuilder(banner).append("namespace Gen\n\n");
         table(nest, "nestHostTable", "Nat × Option Nat", nhs);
         table(nest, "enumValuesTable", "Nat × String × Nat", ev);
@@ -870,6 +945,13 @@ public final class Emit {
         p.append("  hiddenFrame := fun c s => hiddenFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  platformConst := fun n => platformConstTable.lookup n\n");
+        p.append("  interfaces := fun c => (interfacesTable.lookup c).getD []\n");
+        p.append("  permitted := fun c => permittedTable.lookup c\n");
+        p.append("  recordComponents := fun c => recordsTable.lookup c\n");
+        p.append("  classSignature := fun c => classSigTable.lookup c\n");
+        p.append("  memberClasses := fun c => (memberClassesTable.lookup c).getD []\n");
+        p.append("  nestMembers := fun c => (nestMembersTable.lookup c).getD []\n");
+        p.append("  classVersion := fun c => (classVersionTable.lookup c).getD commonClassVersion\n");
         p.append("  lines := fun c s => ((linesTable.lookup c).bind fun ms => ms.lookup s).getD []\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
