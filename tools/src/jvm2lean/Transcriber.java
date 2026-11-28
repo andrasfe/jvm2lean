@@ -1622,8 +1622,8 @@ public final class Transcriber {
                     return o;
                 }
                 if (v instanceof String s) {
-                    if (!Ir.wellFormed(s)) return Ins.unsupported("ldc of a string with an unpaired surrogate", "string");
-                    Ins o = Ins.of(Op.ldc_str);
+                    // (a string with an unpaired surrogate is no Lean string: by its code units)
+                    Ins o = Ins.of(Ir.wellFormed(s) ? Op.ldc_str : Op.ldc_units);
                     o.s = s;
                     classNamedBy(s);
                     // (where it is given to a getInstance: algorithms have names like "Default",

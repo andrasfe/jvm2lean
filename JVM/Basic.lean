@@ -113,6 +113,11 @@ def put (h : Heap) (a : Nat) (o : HeapObj) : Heap := { h with objs := h.objs.set
 def staticsOf? (h : Heap) (c : Nat) : Option (Array Value) := h.statics.lookup c
 /-- Has the initialisation of class `c` started (JVMS §5.5)? -/
 def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome
+/-- The name under which the heap keeps the JVM's record of the failed initialisation of class
+    `c` (JVMS §5.5: the class is then in an erroneous state). -/
+def failedKey (c : Nat) : String := "failed initialisation " ++ toString c
+/-- Has the initialisation of class `c` failed? -/
+def initFailed (h : Heap) (c : Nat) : Bool := (h.named.lookup (failedKey c)).isSome
 /-- Replace the static fields of class `c`. -/
 def setStatics (h : Heap) (c : Nat) (vs : Array Value) : Heap :=
   { h with statics := (c, vs) :: h.statics.filter (fun p => !decide (p.1 = c)) }

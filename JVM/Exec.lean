@@ -149,10 +149,13 @@ def Class.hasState (C : Class) : Bool := C.clinit.isSome || !C.statics.isEmpty
 
 /-- The static fields of class `c` as its initialisation finds them (JVMS §5.5 step 6). -/
 def Heap.prepare (h : Heap) (c : Nat) (C : Class) : Heap :=
-  C.staticStrings.foldl
-    (fun h' p => (h'.intern p.2).2.setStatics c
-      ((((h'.intern p.2).2.staticsOf? c).getD #[]).setIfInBounds p.1 (.ref (.addr (h'.intern p.2).1))))
-    (h.setStatics c C.statics)
+  C.staticUnits.foldl
+    (fun h' p => (h'.internUnits p.2).2.setStatics c
+      ((((h'.internUnits p.2).2.staticsOf? c).getD #[]).setIfInBounds p.1 (.ref (.addr (h'.internUnits p.2).1))))
+    (C.staticStrings.foldl
+      (fun h' p => (h'.intern p.2).2.setStatics c
+        ((((h'.intern p.2).2.staticsOf? c).getD #[]).setIfInBounds p.1 (.ref (.addr (h'.intern p.2).1))))
+      (h.setStatics c C.statics))
 
 /-- Initialise the classes `cs` in order with `init`. -/
 def initAll (init : Nat → Heap → Option Outcome) : List Nat → Heap → Option Outcome
@@ -197,12 +200,6 @@ record that the class is erroneous, wrap the exception in an `ExceptionInInitial
 unless it is an `Error`, throw `NoClassDefFoundError` at later attempts — is Java code of the
 model (`java.lang.ModelInit`, `P.initFail`), which the step calls.  The record is an object
 the JVM keeps (`Heap.named`), and the class no longer counts as started. -/
-
-/-- The name under which the heap keeps the record of the failed initialisation of class `c`. -/
-def Heap.failedKey (c : Nat) : String := "failed initialisation " ++ toString c
-
-/-- Has the initialisation of class `c` failed? -/
-def Heap.initFailed (h : Heap) (c : Nat) : Bool := (h.named.lookup (Heap.failedKey c)).isSome
 
 /-- How deep `ClassTable.canFail` looks. -/
 def failDepth : Nat := 64

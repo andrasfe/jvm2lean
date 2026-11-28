@@ -90,8 +90,10 @@ public final class Lifter {
     record CallN(String target, List<String> args, String heap, char ret, int slack, String x, String hv, Node k,
         String ev, String hx, Node kx) implements Node {}
 
-    /** Class initialisation, then {@code body} under the heap binder {@code hv}. */
-    /** {@code kx}: what happens to the exception {@code ev} (in heap {@code hx}) of a failed initialisation. */
+    /**
+     * Class initialisation, then {@code body} under the heap binder {@code hv}; {@code kx}: what
+     * happens to the exception {@code ev} (in heap {@code hx}) of a failed initialisation.
+     */
     record Init(String cls, String heap, int slack, String hv, Node body, String ev, String hx, Node kx) implements Node {}
 
     /** An exception raised by the JVM; {@code kx} continues under {@code ev} (its address) and {@code hx}. */
@@ -318,6 +320,12 @@ public final class Lifter {
                     String s = Ir.leanString(x.s);
                     st.push(T.R, "(Ref.addr (Heap.intern " + st.heap + " " + s + ").1)");
                     st.setHeap("(Heap.intern " + st.heap + " " + s + ").2");
+                    break;
+                }
+                case ldc_units: {
+                    String s = Ir.leanUnits(x.s);
+                    st.push(T.R, "(Ref.addr (Heap.internUnits " + st.heap + " " + s + ").1)");
+                    st.setHeap("(Heap.internUnits " + st.heap + " " + s + ").2");
                     break;
                 }
                 case ldc_class: {

@@ -17,7 +17,7 @@ public final class Ir {
     private Ir() {}
 
     public enum Op {
-        nop, aconst_null, iconst, lconst, fconst, dconst, ldc_str, ldc_class,
+        nop, aconst_null, iconst, lconst, fconst, dconst, ldc_str, ldc_units, ldc_class,
         iload, lload, fload, dload, aload, istore, lstore, fstore, dstore, astore, iinc,
         pop, pop2, dup, dup_x1, dup_x2, dup2, dup2_x1, dup2_x2, swap,
         iadd, isub, imul, idiv, irem, ineg, ishl, ishr, iushr, iand, ior, ixor,
@@ -110,6 +110,7 @@ public final class Ir {
                 case fconst: return c + " " + bits32((int) imm);
                 case dconst: return c + " " + bits64(imm);
                 case ldc_str: return c + " " + leanString(s);
+                case ldc_units: return c + " " + leanUnits(s);
                 case ldc_class: case anewarray: case checkcast: case instanceof_: return c + " " + leanTy(ty, ids);
                 case multianewarray: return c + " " + leanTy(ty, ids) + " " + n;
                 case iload: case lload: case fload: case dload: case aload:
@@ -152,6 +153,11 @@ public final class Ir {
                 case lconst: case dconst: return c + " " + imm;
                 case fconst: return c + " " + (int) imm;
                 case ldc_str: return c + " " + hex(s);
+                case ldc_units: {
+                    StringBuilder sb = new StringBuilder(c);
+                    for (int k = 0; k < s.length(); k++) sb.append(' ').append((int) s.charAt(k));
+                    return sb.toString();
+                }
                 case ldc_class: case anewarray: case checkcast: case instanceof_: return c + " " + textTy(ty, ids);
                 case multianewarray: return c + " " + textTy(ty, ids) + " " + n;
                 case iload: case lload: case fload: case dload: case aload:
@@ -238,6 +244,8 @@ public final class Ir {
                 case multianewarray:
                 case getfield: case putfield: case checkcast: case athrow: case monitorenter: case monitorexit:
                 case invokestatic: case invokespecial: case invokevirtual: case invokeinterface:
+                // (the initialisation of the class can fail: ExceptionInInitializerError, NoClassDefFoundError)
+                case new_: case getstatic: case putstatic:
                     return true;
                 default:
                     return false;
@@ -429,6 +437,13 @@ public final class Ir {
             }
         }
         return true;
+    }
+
+    /** The UTF-16 code units of {@code s} as a Lean list of numbers. */
+    public static String leanUnits(String s) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int k = 0; k < s.length(); k++) sb.append(k == 0 ? "" : ", ").append((int) s.charAt(k));
+        return sb.append("]").toString();
     }
 
     /** A Lean string literal denoting exactly {@code s}. */

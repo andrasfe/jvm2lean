@@ -107,6 +107,7 @@ def parseInstr (toks : List String) : Option Instr :=
   | ["fconst", v] => (i32? v).map .fconst
   | ["dconst", v] => (i64? v).map .dconst
   | ["ldc_str", s] => (unhex s).map .ldc_str
+  | "ldc_units" :: us => (us.mapM fun (u : String) => u.toNat?).map .ldc_units
   | ["ldc_class", t] => (parseTy t).map .ldc_class
   | ["iload", n] => n.toNat?.map .iload
   | ["lload", n] => n.toNat?.map .lload
@@ -711,7 +712,12 @@ def parseProgram (text : String) : Except String Loaded := do
               match p.splitOn ":" with
               | [a, b] => do pure ((← a.toNat?), (← unhex b))
               | _ => none
-            curC := some (id, { C with staticStrings := ss })
+            -- (a string that is not well-formed UTF-16: `index=unit.unit...`)
+            let su := rest.filterMap fun p =>
+              match p.splitOn "=" with
+              | [a, b] => do pure ((← a.toNat?), (← (if b == "" then some [] else (b.splitOn ".").mapM fun (u : String) => u.toNat?)))
+              | _ => none
+            curC := some (id, { C with staticStrings := ss, staticUnits := su })
           | "initfirst" => curC := some (id, { C with initFirst := rest.filterMap (·.toNat?) })
           | "staticnames" => curC := some (id, { C with staticNames := rest.filterMap unhex })
           | "modifiers" => curC := some (id, { C with modifiers := ((rest.head?).bind (·.toNat?)).getD 0 })

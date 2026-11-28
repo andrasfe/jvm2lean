@@ -238,6 +238,13 @@ public final class Emit {
                 }
             }
             if (ss.length() > 0) sb.append(", staticStrings := [").append(ss).append("]");
+            StringBuilder su = new StringBuilder();
+            for (int i = 0; i < c.ownStatic.size(); i++) {
+                if (c.ownStatic.get(i).constant instanceof String s && !Ir.wellFormed(s)) {
+                    su.append(su.length() == 0 ? "" : ", ").append("(").append(i).append(", ").append(Ir.leanUnits(s)).append(")");
+                }
+            }
+            if (su.length() > 0) sb.append(", staticUnits := [").append(su).append("]");
         }
         List<String> init = initFirst(c);
         if (!init.isEmpty()) {
@@ -593,6 +600,10 @@ public final class Emit {
         sb.append("\nsstr");
         for (int i = 0; i < c.ownStatic.size(); i++) {
             if (c.ownStatic.get(i).constant instanceof String s && Ir.wellFormed(s)) sb.append(' ').append(i).append(':').append(Ir.hex(s));
+            if (c.ownStatic.get(i).constant instanceof String s && !Ir.wellFormed(s)) {
+                sb.append(' ').append(i).append('=');
+                for (int k = 0; k < s.length(); k++) sb.append(k == 0 ? "" : ".").append((int) s.charAt(k));
+            }
         }
         sb.append("\ninitfirst");
         for (String s : initFirst(c)) sb.append(' ').append(an.cls(s));
@@ -643,7 +654,7 @@ public final class Emit {
                 if (m.methodParameters() != null) {
                     sb.append("\nmparams ").append(slot);
                     for (Object[] mp : m.methodParameters()) {
-                        sb.append(' ').append(mp[0] == null || !Ir.wellFormed((String) mp[0]) ? "-" : Ir.hex((String) mp[0])).append(':').append(mp[1]);
+                        sb.append(' ').append(paramName(mp[0]) == null ? "-" : Ir.hex(paramName(mp[0]))).append(':').append(mp[1]);
                     }
                 }
                 slot++;
@@ -975,7 +986,7 @@ public final class Emit {
                     StringBuilder row = new StringBuilder("((" + id + ", " + slot + "), [");
                     for (Object[] mp : m.methodParameters()) {
                         row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append("(")
-                            .append(mp[0] == null || !Ir.wellFormed((String) mp[0]) ? "none" : "some " + Ir.leanString((String) mp[0]))
+                            .append(paramName(mp[0]) == null ? "none" : "some " + Ir.leanString(paramName(mp[0])))
                             .append(", ").append(mp[1]).append(")");
                     }
                     mps.add(row.append("])").toString());
@@ -1313,6 +1324,18 @@ public final class Emit {
         memo.put(cn, ok);
         order.add(cn);
         return ok;
+    }
+
+    /**
+     * The name of a parameter as the MethodParameters attribute has it (null: none).  A name
+     * that is not well-formed UTF-16 is none javac writes and none the model can hold: the
+     * conversion stops rather than leave it out.
+     */
+    private static String paramName(Object name) {
+        if (name != null && !Ir.wellFormed((String) name)) {
+            throw new IllegalStateException("a parameter name with an unpaired surrogate (MethodParameters): not supported");
+        }
+        return (String) name;
     }
 
     /** How many classes deep what is initialised before this class goes. */

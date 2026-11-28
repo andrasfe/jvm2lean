@@ -113,7 +113,15 @@ theorem strict_initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : 
     (hk : ∀ h, (k h).Strict) (hkx : ∀ a h, (kx a h).Strict) : (initAllNext cs h k kx).Strict := by
   induction cs generalizing h with
   | nil => exact hk h
-  | cons c cs ih => exact Next.strict_call _ _ _ _ (fun _ h' => ih h') hkx
+  | cons c cs ih =>
+    refine .sub _ _ ?_ ?_
+    · intro o ho; cases o <;> simp_all [Outcome.aborts]
+    · intro o
+      cases o with
+      | returned rv h' => exact ih h'
+      | threw a h' => exact hkx a h'
+      | unsupported w => exact .done _
+      | stuck => exact .done _
 
 theorem strict_thrownNext (r : Req) : (thrownNext r).Strict := by
   refine .sub _ _ ?_ ?_

@@ -488,6 +488,7 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .fconst v => .next (fr.advance (.float v :: fr.stack)) h
   | .dconst v => .next (fr.advance (.double v :: fr.stack)) h
   | .ldc_str s => .next (fr.advance (.ref (.addr (h.intern s).1) :: fr.stack)) (h.intern s).2
+  | .ldc_units us => .next (fr.advance (.ref (.addr (h.internUnits us).1) :: fr.stack)) (h.internUnits us).2
   | .ldc_class t => .next (fr.advance (.ref (.addr (h.mirror P.classes t).1) :: fr.stack)) (h.mirror P.classes t).2
   -- locals
   | .iload n =>

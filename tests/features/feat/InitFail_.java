@@ -64,7 +64,8 @@ public class InitFail_ {
 
         static {
             try {
-                throw new java.io.IOException("io");
+                if (Fine.n > 0) throw new java.io.IOException("io");
+                C = 1;
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException("wrapped", e);
             }

@@ -159,7 +159,12 @@ def invokeNext (P : Program) (t : Target) (args : List Value) (h : Heap) : Next 
 def initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : Nat → Heap → Next) : Next :=
   match cs with
   | [] => k h
-  | c :: cs => .call (.init c h) .void (fun _ h' => initAllNext cs h' k kx) kx
+  | c :: cs =>
+    .sub (.init c h) fun o =>
+      match o with
+      | .returned _ h' => initAllNext cs h' k kx
+      | .threw a h' => kx a h'
+      | o => .done o
 
 /-- `thrown` on the outcome of a request. -/
 def thrownNext (r : Req) : Next :=
@@ -314,12 +319,12 @@ theorem interp_initAllNext (k : Req → Option Outcome) (cs : List Nat) (h : Hea
   induction cs generalizing h with
   | nil => rfl
   | cons c cs ih =>
-    simp only [initAllNext, initAll, Next.interp_call, ih]
+    simp only [initAllNext, initAll, Next.interp]
     cases k (.init c h) with
     | none => rfl
     | some o =>
       cases o with
-      | returned rv h' => cases rv <;> rfl
+      | returned rv h' => exact ih h'
       | threw a h' => rfl
       | unsupported w => rfl
       | stuck => rfl

@@ -33,6 +33,9 @@ inductive Instr where
   | fconst (v : F32)
   | dconst (v : F64)
   | ldc_str (s : String)
+  /-- A string constant by its UTF-16 code units: one that is not well-formed UTF-16 (it has an
+      unpaired surrogate) and so is no Lean `String`. -/
+  | ldc_units (units : List Nat)
   | ldc_class (t : Ty)
   | iload (n : Nat) | lload (n : Nat) | fload (n : Nat) | dload (n : Nat) | aload (n : Nat)
   | istore (n : Nat) | lstore (n : Nat) | fstore (n : Nat) | dstore (n : Nat) | astore (n : Nat)
@@ -136,6 +139,9 @@ structure Class where
   /-- Static fields whose `ConstantValue` is a string: (index, contents). They start out as
       the interned `String` object. -/
   staticStrings : List (Nat × String) := []
+  /-- Such fields whose string is not well-formed UTF-16 (it has an unpaired surrogate):
+      (index, UTF-16 code units). -/
+  staticUnits : List (Nat × List Nat) := []
   /-- What JVMS §5.5 step 7 initialises before this class, in order: the superclass, then the
       superinterfaces that declare a non-abstract, non-static method. -/
   initFirst : List Nat := []

@@ -98,6 +98,10 @@ specification or, where that is silent, from what HotSpot does.
   (`Classes.initialisedAtStartup`). A class that is not initialised when the program starts
   has no state yet (JVMS §5.5: assigning a static field initialises the class).
 
+- **String constants** are `String` objects with the constant's UTF-16 code units, interned
+  (JLS §3.10.5). A constant that is not well-formed UTF-16 (an unpaired surrogate) is no
+  Lean `String`; it is carried by its code units (`Instr.ldc_units`, `Class.staticUnits`).
+
 - **Every class keeps its static initialiser.** The translator includes a static
   initialiser when it sees what can trigger it; where it sees nothing (a class initialised
   only through reflection or `Unsafe` with a computed class), the class table still names
@@ -366,9 +370,31 @@ specification or, where that is silent, from what HotSpot does.
   class loaders of its own, whose identity HotSpot puts in these messages; so the texts
   for classes of the application class loader (`unnamed module of loader 'app'`) are
   compared in plain runs with the classes on the class path (`scripts/direct.sh`,
-  `tests/direct/calls.txt`). **Stack traces** are not
-  modelled: `getStackTrace()` and `printStackTrace()` are unsupported. An exception in a
-  static initialiser (`ExceptionInInitializerError`) is unsupported.
+  `tests/direct/calls.txt`). **Stack traces** exist on the
+  machine with threads (above); in `JVM.run` the JVM's record of a stack is an object of
+  which only the identity is known, and turning it into `StackTraceElement`s is
+  unsupported.
+
+- **A class initialisation that fails** (JVMS §5.5 steps 5, 7, 10 and 11) throws at the
+  instruction that triggered it, where the handlers of the method see the exception; the
+  class is erroneous from then on. `JVM.initStep` decides *when*: the static initialiser
+  threw, the initialisation of a superclass or superinterface threw, or the class is
+  already erroneous. *What* the JVM then does is Java code of the model, which the step
+  calls (`java.lang.ModelInit`, `tools/rt`; part of every program, its frames are not in
+  stack traces): record the failure, wrap an exception that is not an `Error` in an
+  `ExceptionInInitializerError`, and at later attempts throw `NoClassDefFoundError: Could
+  not initialize class C` — with, as HotSpot does (it is not specified), the cause
+  `ExceptionInInitializerError: Exception E: message [in thread "name"]` that HotSpot keeps
+  for the class, carrying the stack trace of the original exception. The code follows
+  HotSpot's `InstanceKlass::initialize_impl` and
+  `java_lang_Throwable::create_initialization_error` step by step, and the differential
+  tests compare all of it (`tests/features/feat/InitFail_.java`). Two things to know: the
+  record needs the original exception's stack trace, so in `JVM.run` (which has no stack)
+  a failing initialisation ends as unsupported and only the machine with threads carries
+  it through; and a class whose initialisation cannot fail — neither it nor anything
+  initialised before it has a static initialiser or static fields (`ClassTable.canFail`)
+  — is never looked up as erroneous, which is what lets "initialising this class does
+  nothing" be a theorem about every heap.
 
 - **`invokedynamic`** call sites are replaced by calls to methods of generated classes
   (`Desugar.java`) that do what the bootstrap method's specification says; for records and
