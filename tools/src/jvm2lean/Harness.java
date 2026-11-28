@@ -331,7 +331,8 @@ public final class Harness {
             for (Object e : a) sb.append(" [").append(e == null ? "null" : show(e, depth - 1)).append("]");
             return sb.toString();
         }
-        return "obj " + c.getName().replace('.', '/');
+        // the name of a class generated at run time (a lambda) is not specified
+        return c.isHidden() ? "obj <hidden>" : "obj " + c.getName().replace('.', '/');
     }
 
     static String showArg(Object a, Class<?> t) {

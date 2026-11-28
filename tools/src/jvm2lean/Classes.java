@@ -114,6 +114,8 @@ public final class Classes {
         public final boolean fromJdk;
         /** The module of the JDK run-time image the class comes from, or null. */
         public String module;
+        /** Generated for an invokedynamic call site (see {@link Desugar}); like a JVM hidden class. */
+        public boolean hidden;
         public final String superName;                       // null for Object
         public final List<String> interfaceNames = new ArrayList<>();
         public final boolean isInterface;
@@ -249,6 +251,14 @@ public final class Classes {
     public void addSubjectBytes(byte[] bytes) {
         ClassModel cm = ClassFile.of().parse(bytes);
         if (!cm.isModuleInfo()) subject.put(cm.thisClass().asInternalName(), bytes);
+    }
+
+    /** A class generated for an invokedynamic call site of a class that is / is not part of the subject. */
+    public ClassInfo addSynthetic(byte[] bytes, boolean fromJdk) {
+        ClassInfo c = new ClassInfo(ClassFile.of().parse(bytes), fromJdk);
+        c.hidden = true;
+        cache.put(c.name, Optional.of(c));
+        return c;
     }
 
     /** A library the subject depends on: its classes are transcribed on demand, like the JDK's. */

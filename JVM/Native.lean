@@ -50,6 +50,12 @@ def typeName (P : Program) : Ty → String
   | .cls c => (match P.classes c with | some C => C.name.replace "/" "." | none => "?")
   | .arr e => "[" ++ P.elemDesc e
 
+/-- Is `t` (or its innermost element type) a class generated at run time? -/
+def isHiddenTy (P : Program) : Ty → Bool
+  | .cls c => (match P.classes c with | some C => C.hidden | none => false)
+  | .arr e => P.isHiddenTy e
+  | _ => false
+
 /-- `Class.isAssignableFrom`: identical types, or reference types related by subtyping. -/
 def assignable (P : Program) (s t : Ty) : Bool := decide (s = t) || P.subTy s t
 
@@ -169,6 +175,7 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
      | none => .fail .stuck)
   | "java/lang/Class.isHidden:()Z", [.ref r] =>
     (match h.mirrorTy? r with
+     | some (.cls c) => .ret (boolVal (match P.classes c with | some C => C.hidden | none => false)) h
      | some _ => .ret (boolVal false) h
      | none => .fail .stuck)
   | "java/lang/Class.getComponentType:()Ljava/lang/Class;", [.ref r] =>
@@ -199,9 +206,11 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
         | none => .fail .stuck)
      | none, _ => .fail .stuck)
   | "java/lang/Class.getName:()Ljava/lang/String;", [.ref r] =>
-    -- HotSpot interns the name
+    -- HotSpot interns the name; the name of a class generated at run time is not specified
     (match h.mirrorTy? r with
-     | some t => .ret (some (.ref (.addr (h.intern (P.typeName t)).1))) (h.intern (P.typeName t)).2
+     | some t =>
+       bif P.isHiddenTy t then .fail (.unsupported "the name of a class the JVM generates at run time (a lambda)")
+       else .ret (some (.ref (.addr (h.intern (P.typeName t)).1))) (h.intern (P.typeName t)).2
      | none => .fail .stuck)
   -- java.lang.reflect.Array.newArray(componentType, length)
   | "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;", [.ref r, .int n] =>

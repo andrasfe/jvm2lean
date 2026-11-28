@@ -245,6 +245,7 @@ def parseProgram (text : String) : Except String Loaded := do
           | "supers" => curC := some (id, { C with supers := rest.filterMap (·.toNat?) })
           | "super" => curC := some (id, { C with super := (rest.head?).bind (·.toNat?) })
           | "interface" => curC := some (id, { C with isInterface := rest.head? == some "1" })
+          | "hidden" => curC := some (id, { C with hidden := rest.head? == some "1" })
           | "fields" => curC := some (id, { C with fields := (rest.filterMap zeroOf).toArray })
           | "fieldnames" => curC := some (id, { C with fieldNames := rest.filterMap unhex })
           | "vtable" =>
@@ -371,7 +372,7 @@ def stringAt (h : Heap) (a : Nat) : Option String :=
 
 def className (P : Program) (c : Nat) : String :=
   match P.classes c with
-  | some C => C.name
+  | some C => if C.hidden then "<hidden>" else C.name
   | none => s!"class#{c}"
 
 /-- One-line rendering of the object at `a`; reference arrays are followed to depth `d`. -/

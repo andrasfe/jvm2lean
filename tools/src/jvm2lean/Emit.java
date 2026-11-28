@@ -182,6 +182,7 @@ public final class Emit {
             sb.append(", super := some ").append(an.cls(c.superName));
         }
         if (c.isInterface) sb.append(", isInterface := true");
+        if (c.hidden) sb.append(", hidden := true");
         sb.append(", supers := [");
         boolean first = true;
         for (String s : c.supers()) {
@@ -260,6 +261,7 @@ public final class Emit {
         sb.append("super ").append(!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)
             ? String.valueOf(an.cls(c.superName)) : "-");
         sb.append("\ninterface ").append(c.isInterface ? 1 : 0);
+        sb.append("\nhidden ").append(c.hidden ? 1 : 0);
         sb.append("\nsupers");
         for (String s : c.supers()) if (t.programClasses.contains(s)) sb.append(' ').append(an.cls(s));
         sb.append("\nfields");

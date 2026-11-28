@@ -112,6 +112,8 @@ structure Class where
   /-- The direct superclass (none for `Object` and for interfaces... which name `Object`: none there too). -/
   super : Option Nat := none
   isInterface : Bool := false
+  /-- A class the JVM would generate at run time (for a lambda): its name is not specified. -/
+  hidden : Bool := false
   /-- All proper supertypes: superclasses and (transitively) implemented interfaces. -/
   supers : List Nat
   /-- Values of the instance fields of a new object (zero of each field's type), inherited

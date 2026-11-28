@@ -531,12 +531,22 @@ public final class Transcriber {
             case ThrowInstruction x: return Ins.of(Op.athrow);
             case FieldInstruction x: return field(x, opc, mn);
             case InvokeDynamicInstruction x: {
-                String owner = x.bootstrapMethod().owner().descriptorString();
-                boolean concat = owner.equals("Ljava/lang/invoke/StringConcatFactory;");
-                return Ins.unsupported("invokedynamic " + x.bootstrapMethod().methodName()
-                    + (concat ? " (string concatenation)" : ""), concat ? "indy:string-concat" : "indy:lambda");
+                String what = "invokedynamic " + x.bootstrapMethod().owner().displayName() + "."
+                    + x.bootstrapMethod().methodName();
+                if (!Desugar.handles(x)) return Ins.unsupported(what, "indy:other");
+                try {
+                    // the call site becomes a call of a static method of a generated class
+                    int n = indyCount.merge(current.name, 1, Integer::sum);
+                    Desugar.Site site = Desugar.site(current.name + "$$Indy$" + n, x);
+                    classes.addSynthetic(site.classBytes(), current.fromJdk);
+                    return invokeRef(Opcode.INVOKESTATIC, site.cls(), site.name(), site.desc(), false, current);
+                } catch (Desugar.Unsupported e) {
+                    return Ins.unsupported(what + " (" + e.getMessage() + ")", "indy:other");
+                }
             }
-            case InvokeInstruction x: return invoke(x, opc, current);
+            case InvokeInstruction x:
+                return invokeRef(opc, x.owner().asInternalName(), x.name().stringValue(), x.type().stringValue(),
+                    x.isInterface(), current);
             default: return Ins.unsupported(mn, "other");
         }
     }
@@ -603,10 +613,11 @@ public final class Transcriber {
         return o;
     }
 
-    private Ins invoke(InvokeInstruction x, Opcode opc, ClassInfo current) {
-        String owner = x.owner().asInternalName();
-        String name = x.name().stringValue();
-        String desc = x.type().stringValue();
+    /** invokedynamic call sites seen per class (numbers the generated classes). */
+    private final Map<String, Integer> indyCount = new HashMap<>();
+
+    /** An invoke instruction naming method {@code owner.name:desc}. */
+    private Ins invokeRef(Opcode opc, String owner, String name, String desc, boolean isInterface, ClassInfo current) {
         String ref = owner + "." + name + ":" + desc;
         String mn = opc.name().toLowerCase();
         if (INEXACT_MATH.contains(ref)) {
@@ -625,10 +636,10 @@ public final class Transcriber {
                 }
             }
         }
-        MethodInfo mR = x.isInterface() ? classes.resolveInterfaceMethod(c, name, desc)
+        MethodInfo mR = isInterface ? classes.resolveInterfaceMethod(c, name, desc)
             : classes.resolveMethod(c, name, desc);
         if (mR == null) return Ins.unsupported(mn + " " + ref + " (method resolution fails)", "linkage");
-        MethodTypeDesc mt = x.typeSymbol();
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(desc);
         Ins o;
         switch (opc) {
             case INVOKESTATIC:
