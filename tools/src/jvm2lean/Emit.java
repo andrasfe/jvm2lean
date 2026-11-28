@@ -327,10 +327,13 @@ public final class Emit {
         return out;
     }
 
+    /** A list of bytes as a Lean term: from a string of hexadecimal digits (a string literal is
+     *  one token; a list literal of a hundred thousand numbers is a term Lean cannot elaborate). */
     private static String leanBytes(byte[] bs) {
-        StringBuilder sb = new StringBuilder("[");
-        for (int k = 0; k < bs.length; k++) sb.append(k == 0 ? "" : ", ").append(bs[k] & 0xFF);
-        return sb.append("]").toString();
+        if (bs.length == 0) return "[]";
+        StringBuilder sb = new StringBuilder("(JVM.bytesOfHex \"");
+        for (byte b : bs) sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+        return sb.append("\".toList)").toString();
     }
 
     private String tyList(List<String> descs, boolean text) {
@@ -922,10 +925,8 @@ public final class Emit {
             StringBuilder row = new StringBuilder("(" + an.cls(cn) + ", [");
             boolean firstPiece = true;
             for (byte[] piece : t.classes.get(cn).definePieces) {
-                row.append(firstPiece ? "[" : ", [");
+                row.append(firstPiece ? "" : ", ").append(leanBytes(piece));
                 firstPiece = false;
-                for (int k = 0; k < piece.length; k++) row.append(k == 0 ? "" : ", ").append(piece[k] & 0xFF);
-                row.append("]");
             }
             defs.add(row.append("])").toString());
         }
@@ -1267,7 +1268,7 @@ public final class Emit {
 
     /** A list constant, written in pieces of 200 entries. */
     private static void table(StringBuilder p, String name, String type, List<String> rows) {
-        int per = name.startsWith("linesTable") ? 8 : name.startsWith("fieldsTable") ? 40 : 200;
+        int per = name.startsWith("linesTable") ? 8 : name.startsWith("definableTable") ? 16 : name.startsWith("fieldsTable") ? 40 : 200;
         int parts = Math.max(1, (rows.size() + per - 1) / per);
         for (int k = 0; k < parts; k++) {
             p.append("def ").append(name).append(k).append(" : List (").append(type).append(") := [");

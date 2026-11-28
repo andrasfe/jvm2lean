@@ -292,6 +292,14 @@ def Heap.mirrorTy? (h : Heap) (r : Ref) : Option Ty :=
   | .addr a => h.mirrorOf? a
   | .null => none
 
+/-- Is this resource name that of a class file the run-time image may contain?  The model knows
+every class of the image by name (those of the program and the others): a name `X.class` where
+`X` is none of them names no resource of the image.  (Each module has its `module-info.class`.) -/
+def imageClassFile (refl : Meta) (name : String) : Bool :=
+  name.endsWith ".class" &&
+    (let n := String.ofList (name.toList.take (name.length - 6))
+     n.endsWith "module-info" || (refl.classNamed n).isSome || (refl.otherClass n).isSome)
+
 /-- What a native method that expects a `Class` object answers for another reference: for an
     object of which only the identity is known (the class of a frame of the program's caller),
     that it is outside the model; for anything else, that the state is ill-typed. -/
@@ -4072,7 +4080,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.strUnits? ma, h.strUnits? na with
      | some ms, some ns =>
        let name := String.ofList (ns.map Char.ofNat)
-       bif name.endsWith ".class" then
+       bif imageClassFile refl name then
          .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
        else .ret (boolVal (refl.imageHas (String.ofList (ms.map Char.ofNat)) name)) h
      | _, _ => .fail .stuck)
@@ -4081,7 +4089,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some ms, some ns =>
        let m := String.ofList (ms.map Char.ofNat)
        let name := String.ofList (ns.map Char.ofNat)
-       bif name.endsWith ".class" then
+       bif imageClassFile refl name then
          .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
        else
          (match refl.imageData m name with

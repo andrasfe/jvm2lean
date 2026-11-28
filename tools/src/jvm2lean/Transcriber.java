@@ -937,6 +937,28 @@ public final class Transcriber {
 
     /** While a string constant is transcribed: the class whose getInstance it is given to (its simple name), or null. */
     private String constantForGetInstance;
+    /** ... and whether it is given to Locale.of, Locale.forLanguageTag or a constructor of Locale. */
+    private boolean constantForLocale;
+    private final Set<String> localesNamed = new java.util.HashSet<>();
+
+    /** The constants of java.util.Locale and their languages. */
+    private static final Map<String, String> LOCALE_CONSTANTS = Map.ofEntries(Map.entry("GERMANY", "de"), Map.entry("GERMAN", "de"),
+        Map.entry("FRANCE", "fr"), Map.entry("FRENCH", "fr"), Map.entry("CANADA_FRENCH", "fr"), Map.entry("ITALY", "it"),
+        Map.entry("ITALIAN", "it"), Map.entry("JAPAN", "ja"), Map.entry("JAPANESE", "ja"), Map.entry("KOREA", "ko"),
+        Map.entry("KOREAN", "ko"), Map.entry("CHINA", "zh"), Map.entry("PRC", "zh"), Map.entry("CHINESE", "zh"),
+        Map.entry("SIMPLIFIED_CHINESE", "zh"), Map.entry("TRADITIONAL_CHINESE", "zh"), Map.entry("TAIWAN", "zh"));
+
+    /**
+     * A language the subject names — by a constant of {@code java.util.Locale}, or by a string
+     * given to {@code Locale.of}, {@code Locale.forLanguageTag} or a constructor of {@code Locale}:
+     * its locale data (resource bundles of the module jdk.localedata, which the JDK finds by
+     * name) becomes part of the program.  English and the root locale are in java.base.
+     */
+    private void localeNamed(String lang) {
+        lang = lang.toLowerCase(java.util.Locale.ROOT);
+        if (!lang.matches("[a-z]{2,3}") || lang.equals("en") || !localesNamed.add(lang)) return;
+        pendingFamilies.add("locale " + lang);
+    }
     private final Set<String> implicitDone = new java.util.HashSet<>();
 
     /**
@@ -1082,6 +1104,35 @@ public final class Transcriber {
     private void families() {
         while (!pendingFamilies.isEmpty()) {
             String f = pendingFamilies.poll();
+            if (f.startsWith("locale ")) {
+                // the locale data of a language the subject names (the module jdk.localedata):
+                // the bundles of the language and of its countries
+                String lang = f.substring(7);
+                // (the services through which the JDK finds the bundles of other modules; the
+                // classes that name them are not the ones that load them)
+                for (String service : new String[] {"sun/util/resources/LocaleData$CommonResourceBundleProvider",
+                                                    "sun/util/resources/LocaleData$SupplementaryResourceBundleProvider",
+                                                    "sun/util/locale/provider/LocaleDataMetaInfo"}) {
+                    serviceNamedBy(service);
+                }
+                for (String cn : new ArrayList<>(classes.available().keySet())) {
+                    int slash = cn.lastIndexOf('/');
+                    if (slash < 0) continue;
+                    String pkg = cn.substring(0, slash);
+                    if (!pkg.equals("sun/text/resources/cldr/ext") && !pkg.equals("sun/util/resources/cldr/ext")
+                        && !pkg.equals("sun/text/resources/ext") && !pkg.equals("sun/util/resources/ext")) continue;
+                    String simple = cn.substring(slash + 1);
+                    if (!simple.endsWith("_" + lang) && !simple.contains("_" + lang + "_")) continue;
+                    ClassInfo c = classes.get(cn);
+                    if (c == null || c.isInterface || c.isAbstract || !c.isSubOf("java/util/ResourceBundle")) continue;
+                    MethodInfo init = c.declared("<init>", "()V");
+                    if (init == null) continue;
+                    useClass(c.name);
+                    needInit(c);
+                    instantiate(c);
+                    need(init);
+                }
+            }
             if (f.equals("locale data")) {
                 for (String pkg : new String[] {"sun/text/resources", "sun/text/resources/cldr", "sun/util/resources",
                                                 "sun/util/resources/cldr"}) {
@@ -1393,11 +1444,21 @@ public final class Transcriber {
             Ins out;
             // (is a string constant here the name given to a getInstance of the security API?)
             constantForGetInstance = null;
+            constantForLocale = false;
             for (int j = idx + 1; j < Math.min(instrs.size(), idx + 4); j++) {
                 if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) {
                     String on = x.owner().asInternalName();
                     constantForGetInstance = on.substring(on.lastIndexOf('/') + 1);
                 }
+                if (instrs.get(j) instanceof InvokeInstruction x && (x.owner().asInternalName().equals("java/util/Locale")
+                        || x.owner().asInternalName().equals("java/util/Locale$Builder"))) {
+                    constantForLocale = true;
+                }
+            }
+            // (a constant of Locale in the subject)
+            if (!owner.fromJdk && instrs.get(idx) instanceof FieldInstruction fx && fx.opcode() == Opcode.GETSTATIC
+                    && fx.owner().asInternalName().equals("java/util/Locale") && LOCALE_CONSTANTS.containsKey(fx.name().stringValue())) {
+                localeNamed(LOCALE_CONSTANTS.get(fx.name().stringValue()));
             }
             try {
                 out = convert(instrs.get(idx), labelIdx, m, owner);
@@ -1570,12 +1631,23 @@ public final class Transcriber {
                     if (!current.fromJdk) {
                         charsetNamedBy(s);
                         protocolNamedBy(s);
+                        if (constantForLocale) localeNamed(s.split("[-_]")[0]);
                     }
                     return o;
                 }
                 if (v instanceof ClassDesc cd) {
                     if (loadsServices && cd.descriptorString().startsWith("L")) {
                         serviceNamedBy(cd.descriptorString().substring(1, cd.descriptorString().length() - 1));
+                    }
+                    // (the XML libraries keep tables of classes that they instantiate by reflection:
+                    // the functions of XPath, ...)
+                    if (namingPackage(current.name) && cd.descriptorString().startsWith("L")) {
+                        ClassInfo lc = classes.get(cd.descriptorString().substring(1, cd.descriptorString().length() - 1));
+                        MethodInfo init = lc == null || lc.isInterface || lc.isAbstract ? null : lc.declared("<init>", "()V");
+                        if (init != null && namingPackage(lc.name)) {
+                            instantiate(lc);
+                            need(init);
+                        }
                     }
                     return typed(Op.ldc_class, cd.descriptorString(), mn);
                 }

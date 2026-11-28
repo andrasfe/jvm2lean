@@ -335,6 +335,33 @@ public final class Boot {
                 .invokespecial(bais, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, bytes))
                 .invokestatic(optional, "of", MethodTypeDesc.of(optional, ConstantDescs.CD_Object)).areturn();
         });
+        // read(name) gives the bytes as a buffer: a read-only view of the memory the image is
+        // mapped into (BasicImageReader.readBuffer).  (A class the loaders of the JDK read this
+        // way is one that is not part of the program: the model says so.)
+        PATCHES.put("jdk/internal/module/SystemModuleFinders$SystemModuleReader.read:(Ljava/lang/String;)Ljava/util/Optional;", cb -> {
+            ClassDesc reader = ClassDesc.ofInternalName("jdk/internal/module/SystemModuleFinders$SystemModuleReader");
+            ClassDesc ioe = ClassDesc.of("java.io.IOException");
+            ClassDesc optional = ClassDesc.of("java.util.Optional");
+            ClassDesc bb = ClassDesc.of("java.nio.ByteBuffer");
+            ClassDesc bytes = ConstantDescs.CD_byte.arrayType();
+            Label open = cb.newLabel();
+            Label found = cb.newLabel();
+            cb.aload(1).invokestatic(ClassDesc.of("java.util.Objects"), "requireNonNull",
+                MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object)).pop();
+            cb.aload(0).getfield(reader, "closed", ConstantDescs.CD_boolean).ifeq(open);
+            cb.new_(ioe).dup().ldc("ModuleReader is closed")
+                .invokespecial(ioe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow();
+            cb.labelBinding(open).aload(0).getfield(reader, "module", CD_String).aload(1)
+                .invokestatic(SELF, "imageBytes", MethodTypeDesc.of(bytes, CD_String, CD_String)).astore(2);
+            cb.aload(2).ifnonnull(found);
+            cb.invokestatic(optional, "empty", MethodTypeDesc.of(optional)).areturn();
+            cb.labelBinding(found).aload(2).arraylength()
+                .invokestatic(bb, "allocateDirect", MethodTypeDesc.of(bb, ConstantDescs.CD_int))
+                .aload(2).invokevirtual(bb, "put", MethodTypeDesc.of(bb, bytes))
+                .invokevirtual(bb, "flip", MethodTypeDesc.of(bb))
+                .invokevirtual(bb, "asReadOnlyBuffer", MethodTypeDesc.of(bb))
+                .invokestatic(optional, "of", MethodTypeDesc.of(optional, ConstantDescs.CD_Object)).areturn();
+        });
         // Reflection has two implementations of calling a method or constructor: through method
         // handles, and the JVM's own (used during start-up, and always with
         // -Djdk.reflect.useNativeAccessorOnly=true).  They behave the same; the model takes the
