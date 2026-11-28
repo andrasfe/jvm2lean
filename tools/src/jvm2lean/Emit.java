@@ -187,6 +187,7 @@ public final class Emit {
         }
         if (c.isInterface) sb.append(", isInterface := true");
         if (c.hidden) sb.append(", hidden := true");
+        if (c.runtime) sb.append(", runtime := true");
         sb.append(", supers := [");
         boolean first = true;
         for (String s : c.supers()) {
@@ -289,6 +290,47 @@ public final class Emit {
             else sb.append(sb.length() == 1 ? "" : ", ").append(in ? "some " + an.cls(n) : "none");
         }
         return text ? sb.toString() : sb.append("]").toString();
+    }
+
+    /**
+     * Can reflection call the method: it is part of the program, or it is abstract and every
+     * class that may be instantiated has its selection for it (a call selects by the receiver).
+     */
+    private boolean callable(MethodIr ir) {
+        return ir != null && (ir.inProgram || (ir.isAbstract && t.isVirtualRoot(ir.key())));
+    }
+
+    /**
+     * The constant-pool entries the annotation attributes of a class refer to: {index, kind,
+     * value as text (a string in hex, a number in decimal, a float or double by its bits)}.
+     * An entry of another kind, or a string that is not well-formed UTF-16, has no row.
+     */
+    private List<String[]> cpEntries(ClassInfo c) {
+        List<String[]> out = new ArrayList<>();
+        var cp = c.cm.constantPool();
+        for (int i : c.rawAttrs().refs) {
+            if (i <= 0 || i >= cp.size()) continue;
+            var e = cp.entryByIndex(i);
+            if (e instanceof java.lang.classfile.constantpool.Utf8Entry u) {
+                if (Ir.wellFormed(u.stringValue())) out.add(new String[] {String.valueOf(i), "u", u.stringValue()});
+            } else if (e instanceof java.lang.classfile.constantpool.IntegerEntry x) {
+                out.add(new String[] {String.valueOf(i), "i", String.valueOf(x.intValue())});
+            } else if (e instanceof java.lang.classfile.constantpool.LongEntry x) {
+                out.add(new String[] {String.valueOf(i), "j", String.valueOf(x.longValue())});
+            } else if (e instanceof java.lang.classfile.constantpool.FloatEntry x) {
+                out.add(new String[] {String.valueOf(i), "f", Integer.toUnsignedString(Float.floatToRawIntBits(x.floatValue()))});
+            } else if (e instanceof java.lang.classfile.constantpool.DoubleEntry x) {
+                out.add(new String[] {String.valueOf(i), "d", Long.toUnsignedString(Double.doubleToRawLongBits(x.doubleValue()))});
+            }
+        }
+        for (String[] e : out) if (e[1].equals("u")) e[2] = Ir.hex(e[2]);
+        return out;
+    }
+
+    private static String leanBytes(byte[] bs) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int k = 0; k < bs.length; k++) sb.append(k == 0 ? "" : ", ").append(bs[k] & 0xFF);
+        return sb.append("]").toString();
     }
 
     private String tyList(List<String> descs, boolean text) {
@@ -461,6 +503,11 @@ public final class Emit {
             ? String.valueOf(an.cls(c.superName)) : "-");
         sb.append("\ninterface ").append(c.isInterface ? 1 : 0);
         sb.append("\nhidden ").append(c.hidden ? 1 : 0);
+        if (c.runtime) {
+            sb.append("\nruntime 1\ndefine");
+            for (byte[] piece : c.definePieces) sb.append(' ').append(piece.length == 0 ? "-" : java.util.HexFormat.of().formatHex(piece));
+            if (c.proxyInterfaces != null) sb.append("\nproxy ").append(c.proxyFlags).append(idList(c.proxyInterfaces, true));
+        }
         sb.append("\nsupers");
         for (String s : c.supers()) if (t.programClasses.contains(s)) sb.append(' ').append(an.cls(s));
         sb.append("\nfields");
@@ -499,7 +546,7 @@ public final class Emit {
             for (Classes.MethodInfo m : c.methods.values()) {
                 MethodIr ir = an.methods.get(m.key());
                 java.lang.constant.MethodTypeDesc mt = java.lang.constant.MethodTypeDesc.ofDescriptor(m.desc);
-                sb.append("\nexec ").append(Ir.hex(m.name)).append(' ').append(ir != null && ir.inProgram ? String.valueOf(ir.id) : "-")
+                sb.append("\nexec ").append(Ir.hex(m.name)).append(' ').append(callable(ir) ? String.valueOf(ir.id) : "-")
                     .append(' ').append(m.reflectedModifiers()).append(' ').append(descTy(mt.returnType().descriptorString(), true)).append(' ');
                 sb.append(tyList(mt.parameterList().stream().map(d -> d.descriptorString()).toList(), true)).append(' ');
                 sb.append(tyList(m.exceptions(), true)).append(' ');
@@ -520,6 +567,22 @@ public final class Emit {
             if (c.classSignature() != null) sb.append("\nclasssig ").append(Ir.hex(c.classSignature()));
             if (!c.memberClasses().isEmpty()) sb.append("\nmembers").append(idList(c.memberClasses(), true));
             if (!c.nestMembers().isEmpty()) sb.append("\nnestmembers").append(idList(c.nestMembers(), true));
+        }
+        if (!c.hidden) {
+            for (Map.Entry<String, byte[]> e : c.rawAttrs().raw.entrySet()) {
+                sb.append("\nraw ").append(Ir.hex(e.getKey())).append(' ').append(java.util.HexFormat.of().formatHex(e.getValue()));
+            }
+            for (String[] e : cpEntries(c)) sb.append("\ncp ").append(e[0]).append(' ').append(e[1]).append(' ').append(e[2]);
+            int slot = 0;
+            for (Classes.MethodInfo m : c.methods.values()) {
+                if (m.methodParameters() != null) {
+                    sb.append("\nmparams ").append(slot);
+                    for (Object[] mp : m.methodParameters()) {
+                        sb.append(' ').append(mp[0] == null || !Ir.wellFormed((String) mp[0]) ? "-" : Ir.hex((String) mp[0])).append(':').append(mp[1]);
+                    }
+                }
+                slot++;
+            }
         }
         String nh = nestHostOf(c);
         if (nh != null) sb.append("\nnesthost ").append(nh);
@@ -791,6 +854,75 @@ public final class Emit {
         table(shape, "memberClassesTable", "Nat × List (Option Nat)", mems);
         table(shape, "nestMembersTable", "Nat × List (Option Nat)", nms);
         table(shape, "classVersionTable", "Nat × Nat", vers);
+        List<String> defs = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || !t.classes.get(cn).runtime) continue;
+            StringBuilder row = new StringBuilder("(" + an.cls(cn) + ", [");
+            boolean firstPiece = true;
+            for (byte[] piece : t.classes.get(cn).definePieces) {
+                row.append(firstPiece ? "[" : ", [");
+                firstPiece = false;
+                for (int k = 0; k < piece.length; k++) row.append(k == 0 ? "" : ", ").append(piece[k] & 0xFF);
+                row.append("]");
+            }
+            defs.add(row.append("])").toString());
+        }
+        table(shape, "definableTable", "Nat × List (List Nat)", defs);
+        List<String> prox = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).proxyInterfaces == null) continue;
+            ClassInfo c = t.classes.get(cn);
+            StringBuilder row = new StringBuilder("([");
+            for (String i : c.proxyInterfaces) row.append(row.length() == 2 ? "" : ", ").append(an.cls(i));
+            prox.add(row.append("], ").append(c.proxyFlags).append(", ").append(an.cls(cn)).append(")").toString());
+        }
+        table(shape, "proxiesTable", "List Nat × Nat × Nat", prox);
+        List<String> raws = new ArrayList<>(), cps = new ArrayList<>(), mps = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).hidden) continue;
+            ClassInfo c = t.classes.get(cn);
+            int id = an.cls(cn);
+            if (!c.rawAttrs().raw.isEmpty()) {
+                StringBuilder row = new StringBuilder("(" + id + ", [");
+                for (Map.Entry<String, byte[]> e : c.rawAttrs().raw.entrySet()) {
+                    row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append("(").append(Ir.leanString(e.getKey())).append(", ")
+                        .append(leanBytes(e.getValue())).append(")");
+                }
+                raws.add(row.append("])").toString());
+            }
+            List<String[]> ces = cpEntries(c);
+            if (!ces.isEmpty()) {
+                StringBuilder row = new StringBuilder("(" + id + ", [");
+                var cp = c.cm.constantPool();
+                for (String[] e : ces) {
+                    String v = switch (e[1]) {
+                        case "u" -> ".utf8 " + Ir.leanString(((java.lang.classfile.constantpool.Utf8Entry) cp.entryByIndex(Integer.parseInt(e[0]))).stringValue());
+                        case "i" -> ".int (" + e[2] + ")";
+                        case "j" -> ".long (" + e[2] + ")";
+                        case "f" -> ".float " + e[2];
+                        default -> ".double " + e[2];
+                    };
+                    row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append("(").append(e[0]).append(", ").append(v).append(")");
+                }
+                cps.add(row.append("])").toString());
+            }
+            int slot = 0;
+            for (Classes.MethodInfo m : c.methods.values()) {
+                if (m.methodParameters() != null) {
+                    StringBuilder row = new StringBuilder("((" + id + ", " + slot + "), [");
+                    for (Object[] mp : m.methodParameters()) {
+                        row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append("(")
+                            .append(mp[0] == null || !Ir.wellFormed((String) mp[0]) ? "none" : "some " + Ir.leanString((String) mp[0]))
+                            .append(", ").append(mp[1]).append(")");
+                    }
+                    mps.add(row.append("])").toString());
+                }
+                slot++;
+            }
+        }
+        table(shape, "rawAttrTable", "Nat × List (String × List Nat)", raws);
+        table(shape, "cpTable", "Nat × List (Nat × JVM.CpEntry)", cps);
+        table(shape, "methodParamsTable", "(Nat × Nat) × List (Option String × Nat)", mps);
         shape.append("/-- The class-file version of all classes that are not in `classVersionTable`. -/\n");
         shape.append("def commonClassVersion : Nat := ").append(commonVersion).append("\n\n");
         write(gen.resolve("Meta").resolve("Shape.lean"), shape.append("end Gen\n").toString());
@@ -833,7 +965,7 @@ public final class Emit {
                 java.lang.constant.MethodTypeDesc mt = java.lang.constant.MethodTypeDesc.ofDescriptor(m.desc);
                 String fl3 = m.annotationFlags();
                 row.append(firstM ? "" : ", ").append("{ name := ").append(Ir.leanString(m.name))
-                    .append(", id := ").append(ir != null && ir.inProgram ? "some " + ir.id : "none")
+                    .append(", id := ").append(callable(ir) ? "some " + ir.id : "none")
                     .append(", params := ").append(tyList(mt.parameterList().stream().map(d -> d.descriptorString()).toList(), false))
                     .append(", ret := ").append(descTy(mt.returnType().descriptorString(), false))
                     .append(", exceptions := ").append(tyList(m.exceptions(), false))
@@ -952,6 +1084,11 @@ public final class Emit {
         p.append("  memberClasses := fun c => (memberClassesTable.lookup c).getD []\n");
         p.append("  nestMembers := fun c => (nestMembersTable.lookup c).getD []\n");
         p.append("  classVersion := fun c => (classVersionTable.lookup c).getD commonClassVersion\n");
+        p.append("  definable := definableTable\n");
+        p.append("  proxies := proxiesTable\n");
+        p.append("  rawAttr := fun c k => (rawAttrTable.lookup c).bind fun rs => rs.lookup k\n");
+        p.append("  cpEntry := fun c i => (cpTable.lookup c).bind fun es => es.lookup i\n");
+        p.append("  methodParameters := fun c s => methodParamsTable.lookup (c, s)\n");
         p.append("  lines := fun c s => ((linesTable.lookup c).bind fun ms => ms.lookup s).getD []\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");

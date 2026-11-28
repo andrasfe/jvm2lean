@@ -90,6 +90,7 @@ public final class Transcriber {
         "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
         "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;",
         "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
+        "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I",
         "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;",
         "java/lang/reflect/Array.getBoolean:(Ljava/lang/Object;I)Z", "java/lang/reflect/Array.getByte:(Ljava/lang/Object;I)B",
@@ -102,6 +103,15 @@ public final class Transcriber {
         "java/lang/reflect/Array.setInt:(Ljava/lang/Object;II)V", "java/lang/reflect/Array.setLong:(Ljava/lang/Object;IJ)V",
         "java/lang/reflect/Array.setFloat:(Ljava/lang/Object;IF)V", "java/lang/reflect/Array.setDouble:(Ljava/lang/Object;ID)V",
         "java/lang/Class.getInterfaces0:()[Ljava/lang/Class;", "java/lang/Class.isRecord0:()Z",
+        "java/lang/Class.getRawAnnotations:()[B", "java/lang/Class.getRawTypeAnnotations:()[B",
+        "java/lang/reflect/Field.getTypeAnnotationBytes0:()[B", "java/lang/reflect/Executable.getTypeAnnotationBytes0:()[B",
+        "java/lang/reflect/Executable.getParameters0:()[Ljava/lang/reflect/Parameter;",
+        "java/lang/Class.getConstantPool:()Ljdk/internal/reflect/ConstantPool;",
+        "jdk/internal/reflect/ConstantPool.getUTF8At0:(Ljava/lang/Object;I)Ljava/lang/String;",
+        "jdk/internal/reflect/ConstantPool.getIntAt0:(Ljava/lang/Object;I)I",
+        "jdk/internal/reflect/ConstantPool.getLongAt0:(Ljava/lang/Object;I)J",
+        "jdk/internal/reflect/ConstantPool.getFloatAt0:(Ljava/lang/Object;I)F",
+        "jdk/internal/reflect/ConstantPool.getDoubleAt0:(Ljava/lang/Object;I)D",
         "java/lang/Class.getRecordComponents0:()[Ljava/lang/reflect/RecordComponent;",
         "java/lang/Class.getPermittedSubclasses0:()[Ljava/lang/Class;",
         "java/lang/Class.getNestHost0:()Ljava/lang/Class;", "java/lang/Class.getNestMembers0:()[Ljava/lang/Class;",
@@ -538,6 +548,11 @@ public final class Transcriber {
         }
     }
 
+    /** Is the method one for which every class that may be instantiated has its selection (JVM.Class.vtable)? */
+    public boolean isVirtualRoot(String key) {
+        return virtualRoots.containsKey(key);
+    }
+
     private void virtualSite(MethodInfo mR) {
         ir(mR);
         if (virtualRoots.putIfAbsent(mR.key(), mR) != null) return;
@@ -593,17 +608,22 @@ public final class Transcriber {
             if (!c.isInterface && !c.isAbstract) instantiate(c);
             for (MethodInfo m : c.methods.values()) need(m);
         }
-        while (!pending.isEmpty() || !pendingSpecs.isEmpty() || !pendingFamilies.isEmpty()) {
-            if (!pending.isEmpty()) {
-                transcribe(pending.poll());
-            } else if (!pendingFamilies.isEmpty()) {
-                families();
-            } else {
-                MethodIr sm = pendingSpecs.poll();
-                Object[] spec = specs.get(sm.key());
-                transcribeBody(sm, (MethodInfo) spec[0], (String) spec[1]);
+        boolean more;
+        do {
+            while (!pending.isEmpty() || !pendingSpecs.isEmpty() || !pendingFamilies.isEmpty()) {
+                if (!pending.isEmpty()) {
+                    transcribe(pending.poll());
+                } else if (!pendingFamilies.isEmpty()) {
+                    families();
+                } else {
+                    MethodIr sm = pendingSpecs.poll();
+                    Object[] spec = specs.get(sm.key());
+                    transcribeBody(sm, (MethodInfo) spec[0], (String) spec[1]);
+                }
             }
-        }
+            // the classes annotations name, until no class is new
+            more = readsAnnotations && annotationClasses();
+        } while (more || !pending.isEmpty() || !pendingSpecs.isEmpty() || !pendingFamilies.isEmpty());
     }
 
     // ---- reflection -----------------------------------------------------------------
@@ -624,6 +644,133 @@ public final class Transcriber {
             for (MethodInfo m : c.methods.values()) {
                 if (!m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
             }
+        }
+    }
+
+    // ---- proxy classes (see Proxies) ---------------------------------------------------
+
+    public final Proxies proxies = new Proxies(classes);
+    /** Is ClassLoader.defineClass1 part of the program (can the program define a class at run time)? */
+    private boolean definesClasses;
+    /** Is there a call of Proxy.newProxyInstance / getProxyClass in the subject whose interfaces are not known here? */
+    private boolean openProxySite;
+    private boolean openProxyDone;
+
+    /**
+     * The proxy classes the program may ask for become part of it: for each call of
+     * {@code Proxy.newProxyInstance} / {@code getProxyClass} whose array of interfaces is
+     * written at the call ({@code new Class<?>[] {A.class, B.class}}), the class for that list.
+     * If the subject has a call with interfaces that are computed, the candidates are every
+     * interface of the subject on its own and the interfaces of each class of the subject
+     * ({@code obj.getClass().getInterfaces()}).  Asking for any other proxy class is reported
+     * by the model as unsupported.
+     */
+    private void proxySites(CodeModel code, ClassInfo owner) {
+        List<java.lang.classfile.Instruction> ins = new ArrayList<>();
+        for (CodeElement e : code.elementList()) if (e instanceof java.lang.classfile.Instruction i) ins.add(i);
+        for (int k = 0; k < ins.size(); k++) {
+            if (!(ins.get(k) instanceof InvokeInstruction x) || !x.owner().asInternalName().equals("java/lang/reflect/Proxy")) continue;
+            String n = x.name().stringValue();
+            if (!n.equals("newProxyInstance") && !n.equals("getProxyClass")) continue;
+            List<String> ifs = classArrayBefore(ins, k);
+            if (ifs != null) proxies.proxyFor(ifs);
+            else if (!owner.fromJdk) openProxySite = true;
+        }
+        if (definesClasses) proxyClasses();
+    }
+
+    /**
+     * The classes of the last {@code new Class[] {X.class, ...}} before instruction {@code at}
+     * (javac: the length, anewarray, then for each element dup, the index, ldc, aastore);
+     * null if there is no such array or it is not written out like this.
+     */
+    private static List<String> classArrayBefore(List<java.lang.classfile.Instruction> ins, int at) {
+        for (int k = at - 1; k >= 1; k--) {
+            if (!(ins.get(k) instanceof java.lang.classfile.instruction.NewReferenceArrayInstruction a)
+                || !a.componentType().asInternalName().equals("java/lang/Class")) continue;
+            Integer len = intConstant(ins.get(k - 1));
+            if (len == null) return null;
+            List<String> out = new ArrayList<>();
+            int p = k + 1;
+            for (int e = 0; e < len; e++, p += 4) {
+                if (p + 3 >= at || ins.get(p).opcode() != Opcode.DUP) return null;
+                Integer idx = intConstant(ins.get(p + 1));
+                if (idx == null || idx != e || ins.get(p + 3).opcode() != Opcode.AASTORE) return null;
+                if (!(ins.get(p + 2) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc)
+                    || !(lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce)
+                    || ce.asSymbol().isArray()) return null;
+                out.add(ce.asInternalName());
+            }
+            return out;
+        }
+        return null;
+    }
+
+    private static Integer intConstant(java.lang.classfile.Instruction i) {
+        if (i instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer v) return v;
+        return null;
+    }
+
+    /** Can the program read annotations (is sun.reflect.annotation.AnnotationParser.annotationForMap part of it)? */
+    private boolean readsAnnotations;
+    private final Set<String> annotationsSeen = new java.util.HashSet<>();
+
+    /**
+     * The classes the run-time visible annotations of the program's classes name become part of
+     * the program (the parser of annotations looks them up by name): the annotation interfaces,
+     * each with its proxy class (an annotation is an instance of the proxy class of its
+     * interface: AnnotationParser.annotationForMap), the enum classes of enum-valued elements,
+     * the classes of class-valued ones.  Returns whether anything was added.
+     */
+    private boolean annotationClasses() {
+        boolean added = false;
+        for (String cn : new ArrayList<>(programClasses)) {
+            if (!annotationsSeen.add(cn)) continue;
+            ClassInfo c = classes.get(cn);
+            if (c == null || c.hidden || c.runtime) continue;
+            RawAttrs ra = c.rawAttrs();
+            var cp = c.cm.constantPool();
+            for (int i : ra.refs) {
+                if (i <= 0 || i >= cp.size() || !(cp.entryByIndex(i) instanceof java.lang.classfile.constantpool.Utf8Entry u)) continue;
+                // (a descriptor of a class or of an array of one; other strings name no class)
+                String d = u.stringValue();
+                int k = 0;
+                while (k < d.length() && d.charAt(k) == '[') k++;
+                if (k >= d.length() || d.charAt(k) != 'L' || !d.endsWith(";")) continue;
+                String base = d.substring(k + 1, d.length() - 1);
+                if (base.isEmpty() || base.indexOf(';') >= 0 || base.indexOf('<') >= 0 || base.indexOf('.') >= 0) continue;
+                ClassInfo ac = classes.get(base);
+                if (ac == null) continue;
+                added |= !programClasses.contains(base);
+                useClass(base);
+                if (ac.cm.flags().has(AccessFlag.ANNOTATION)) {
+                    if (proxies.proxyFor(List.of(base)) != null) added = true;
+                } else {
+                    needInit(ac);
+                }
+            }
+        }
+        proxyClasses();
+        return added;
+    }
+
+    /** Make the proxy classes generated so far part of the program. */
+    private void proxyClasses() {
+        if (openProxySite && !openProxyDone) {
+            openProxyDone = true;
+            Set<String> seen = new java.util.LinkedHashSet<>();
+            for (String cn : classes.subjectClassNames()) {
+                ClassInfo c = classes.get(cn);
+                if (c.isInterface && !c.cm.flags().has(AccessFlag.ANNOTATION)) seen.add(cn);
+                else if (!c.isInterface && !c.interfaceNames.isEmpty()) seen.add(String.join(",", c.interfaceNames));
+            }
+            for (String key : seen) proxies.proxyFor(List.of(key.split(",")));
+        }
+        for (ClassInfo pc : proxies.takeFresh()) {
+            useClass(pc.name);
+            instantiate(pc);
+            needInit(pc);
+            for (MethodInfo m : pc.methods.values()) need(m);
         }
     }
 
@@ -848,6 +995,8 @@ public final class Transcriber {
         currentCaller = caller;
         ClassInfo owner = mi.owner;
         Optional<CodeModel> code = Boot.patch(mi.key()).or(() -> mi.mm.code());
+        if (code.isPresent()) proxySites(code.get(), owner);
+        if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name);
         serviceTable = NAMING.contains(owner.name);
         loadsServices = code.isPresent() && createsServiceLoader(code.get());
@@ -868,6 +1017,8 @@ public final class Transcriber {
                         {"java/lang/Class.getDeclaredConstructors0:", "java/lang/reflect/Constructor"},
                         {"java/lang/Class.getDeclaredMethods0:", "java/lang/reflect/Method"},
                         {"java/lang/Class.getRecordComponents0:", "java/lang/reflect/RecordComponent"},
+                        {"java/lang/Class.getConstantPool:", "jdk/internal/reflect/ConstantPool"},
+                        {"java/lang/reflect/Executable.getParameters0:", "java/lang/reflect/Parameter"},
                         {"java/lang/Class.getRecordComponents0:", "java/lang/reflect/Method"},
                         // Array.get boxes a primitive element
                         {"java/lang/reflect/Array.get:", "java/lang/Boolean"}, {"java/lang/reflect/Array.get:", "java/lang/Byte"},
@@ -878,6 +1029,10 @@ public final class Transcriber {
                         ClassInfo f = useClass(made[1]);
                         if (f != null) instantiate(f);
                     }
+                }
+                if (m.key().startsWith("java/lang/ClassLoader.defineClass1:")) {
+                    definesClasses = true;
+                    proxyClasses();
                 }
                 if (m.key().equals("java/lang/Thread.start0:()V")) {
                     // what the JVM calls on a started thread: run(), then exit(); for an

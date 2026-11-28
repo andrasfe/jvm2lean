@@ -123,6 +123,20 @@ public final class Classes {
         }
 
         /**
+         * The MethodParameters attribute: for each parameter its name (null if it has none) and
+         * its access flags; null if the method has no such attribute.
+         */
+        public List<Object[]> methodParameters() {
+            var a = mm.findAttribute(Attributes.methodParameters());
+            if (a.isEmpty()) return null;
+            List<Object[]> out = new ArrayList<>();
+            for (var mp : a.get().parameters()) {
+                out.add(new Object[] {mp.name().map(u -> u.stringValue()).orElse(null), mp.flagsMask()});
+            }
+            return out;
+        }
+
+        /**
          * Four characters 0/1: has RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations,
          * AnnotationDefault; is {@code @CallerSensitive} to the JVM.
          */
@@ -167,6 +181,13 @@ public final class Classes {
         public String module;
         /** Generated for an invokedynamic call site (see {@link Desugar}); like a JVM hidden class. */
         public boolean hidden;
+        /** A class the program defines at run time (see {@link Proxies}); {@code JVM.Class.runtime}. */
+        public boolean runtime;
+        /** For such a class: its class file cut at the entries with its name ({@link Proxies#pieces}). */
+        public List<byte[]> definePieces;
+        /** For a proxy class: the interfaces it was generated for, in order, and its access flags. */
+        public List<String> proxyInterfaces;
+        public int proxyFlags;
         public final String superName;                       // null for Object
         public final List<String> interfaceNames = new ArrayList<>();
         public final boolean isInterface;
@@ -183,6 +204,16 @@ public final class Classes {
         }
         private List<FieldInfo> layout;
         private Set<String> supers;
+
+        private RawAttrs rawAttrs;
+        /** The class file. */
+        byte[] bytes;
+
+        /** The annotation attributes as the class file has them (see {@link RawAttrs}). */
+        public RawAttrs rawAttrs() {
+            if (rawAttrs == null) rawAttrs = new RawAttrs(bytes);
+            return rawAttrs;
+        }
 
         ClassInfo(ClassModel cm, boolean fromJdk) {
             this.cm = cm;
@@ -500,10 +531,43 @@ public final class Classes {
 
     /** A class generated for an invokedynamic call site of a class that is / is not part of the subject. */
     public ClassInfo addSynthetic(byte[] bytes, boolean fromJdk) {
-        ClassInfo c = new ClassInfo(ClassFile.of().parse(bytes), fromJdk);
+        ClassInfo c = make(bytes, fromJdk);
         c.hidden = true;
         cache.put(c.name, Optional.of(c));
         return c;
+    }
+
+    private ClassInfo make(byte[] bytes, boolean fromJdk) {
+        ClassInfo c = new ClassInfo(ClassFile.of().parse(bytes), fromJdk);
+        c.bytes = bytes;
+        return c;
+    }
+
+    /** A class the program defines at run time, generated beforehand (see {@link Proxies}). */
+    public ClassInfo addRuntime(byte[] bytes) {
+        ClassInfo c = make(bytes, false);
+        c.runtime = true;
+        cache.put(c.name, Optional.of(c));
+        return c;
+    }
+
+    /** The class file of a class of the subject or of one of its libraries; null for any other class. */
+    public byte[] libraryBytes(String internalName) {
+        byte[] b = subject.get(internalName);
+        if (b != null) return b;
+        try {
+            for (JarFile jf : jars) {
+                var e = jf.getEntry(internalName + ".class");
+                if (e != null) {
+                    try (InputStream in = jf.getInputStream(e)) {
+                        return in.readAllBytes();
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return null;
     }
 
     /** A library the subject depends on: its classes are transcribed on demand, like the JDK's. */
@@ -584,12 +648,12 @@ public final class Classes {
     private Optional<ClassInfo> load(String n) {
         try {
             byte[] b = subject.get(n);
-            if (b != null) return Optional.of(new ClassInfo(ClassFile.of().parse(b), false));
+            if (b != null) return Optional.of(make(b, false));
             for (JarFile jf : jars) {
                 var e = jf.getEntry(n + ".class");
                 if (e != null) {
                     try (InputStream in = jf.getInputStream(e)) {
-                        return Optional.of(new ClassInfo(ClassFile.of().parse(in.readAllBytes()), true));
+                        return Optional.of(make(in.readAllBytes(), true));
                     }
                 }
             }
@@ -609,7 +673,7 @@ public final class Classes {
             for (String module : modules) {
                 Path p = jrt.getPath("modules", module, n + ".class");
                 if (Files.exists(p)) {
-                    ClassInfo c = new ClassInfo(ClassFile.of().parse(Files.readAllBytes(p)), true);
+                    ClassInfo c = make(Files.readAllBytes(p), true);
                     c.module = module;
                     return Optional.of(c);
                 }

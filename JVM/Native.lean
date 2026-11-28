@@ -104,6 +104,16 @@ def ExecMeta.isStatic (e : ExecMeta) : Bool := decide ((e.modifiers / 8) % 2 = 1
 def ExecMeta.isPrivate (e : ExecMeta) : Bool := decide ((e.modifiers / 2) % 2 = 1)
 def ExecMeta.isPublic (e : ExecMeta) : Bool := decide (e.modifiers % 2 = 1)
 
+/-- A constant-pool entry of a class file, of the kinds annotations refer to. -/
+inductive CpEntry where
+  | utf8 (s : String)
+  | int (v : Int)
+  | long (v : Int)
+  /-- A `float`, by its bits. -/
+  | float (bits : Nat)
+  /-- A `double`, by its bits. -/
+  | double (bits : Nat)
+
 /-- A component of a record class, as its `Record` attribute describes it. -/
 structure RecordMeta where
   name : String
@@ -173,6 +183,22 @@ structure Meta where
   nestMembers : Nat → List (Option Nat) := fun _ => []
   /-- The version of the class file of class `c`: minor * 65536 + major. -/
   classVersion : Nat → Nat := fun _ => 0
+  /-- The classes the program may define at run time (`JVM.Class.runtime`), each with its class
+      file cut at the constant-pool entry that holds its name: the bytes before the entry, the
+      bytes between one occurrence and the next, the bytes after the last. -/
+  definable : List (Nat × List (List Nat)) := []
+  /-- The proxy classes among them: the interfaces a class was generated for (in order), its
+      access flags, the class. -/
+  proxies : List (List Nat × Nat × Nat) := []
+  /-- The bytes of the attributes of class `c` that the JVM hands to the library as they are:
+      the run-time visible annotations of `class`, `field <n>`, `exec <n>`, `component <n>`
+      (members numbered in class-file order), with ` type` appended for the type annotations,
+      ` param` for the parameter annotations, ` default` for an `AnnotationDefault`. -/
+  rawAttr : Nat → String → Option (List Nat) := fun _ _ => none
+  /-- Entry `i` of the constant pool of class `c` (the entries the annotations refer to). -/
+  cpEntry : Nat → Nat → Option CpEntry := fun _ _ => none
+  /-- The `MethodParameters` attribute of method number `n` of class `c`: names and access flags. -/
+  methodParameters : Nat → Nat → Option (List (Option String × Nat)) := fun _ _ => none
   /-- A constant of the platform the JDK was built for, by `class.field` (the values of
       `sun/nio/fs/UnixConstants`: `O_CREAT`, `ENOENT`, ...). -/
   platformConst : String → Option Int := fun _ => none
@@ -225,6 +251,12 @@ def typeName (P : ClassTable) : Ty → String
 def isHiddenTy (P : ClassTable) : Ty → Bool
   | .cls c => (match P c with | some C => C.hidden | none => false)
   | .arr e => P.isHiddenTy e
+  | _ => false
+
+/-- Is `t` (or its innermost element type) a class the program defines at run time? -/
+def isRuntimeTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.runtime | none => false)
+  | .arr e => P.isRuntimeTy e
   | _ => false
 
 /-- `Class.isAssignableFrom`: identical types, or reference types related by subtyping. -/
@@ -907,10 +939,17 @@ def copyChecked (P : ClassTable) (h : Heap) (e2 : Ty) (src : Array Ref) (srcPos 
        | none => none)
     | r => r) (some (dst, true))
 
+/-- A new `byte[]` with these bytes, or `null` (HotSpot's `Annotations::make_java_array`). -/
+def optBytes (h : Heap) (bs : Option (List Nat)) : Ref × Heap :=
+  match bs with
+  | some bs => (.addr h.size, h.alloc (.iarr .byte (bs.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+  | none => (.null, h)
+
 /-- A new `java.lang.reflect.Field` for field number `slot` of class `c`, with the fields
     HotSpot's `Reflection::new_field` sets: the declaring class, the slot, the interned name,
     the type, the modifiers, the signature and the annotation bytes. -/
-def newField (P : ClassTable) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap) : Option (Nat × Heap) :=
+def newField (P : ClassTable) (raw : String → Option (List Nat)) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap) :
+    Option (Nat × Heap) :=
   match f.ty with
   | none => none
   | some t =>
@@ -921,9 +960,7 @@ def newField (P : ClassTable) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap)
       match f.signature with
       | some s => (.addr (cl.2.newString s).1, (cl.2.newString s).2)
       | none => (.null, cl.2)
-    let an : Ref × Heap :=
-      bif f.annotated then (.addr sg.2.size, sg.2.alloc (.opaque "the annotations of a field (they refer to the class file's constant pool)"))
-      else (.null, sg.2)
+    let an := optBytes sg.2 (raw ("field " ++ toString slot))
     let fs := P.fieldsOf fieldCls
     let fs := P.setField fieldCls fs "clazz" (.ref (.addr cl.1))
     let fs := P.setField fieldCls fs "slot" (.int (BitVec.ofNat 32 slot))
@@ -953,7 +990,8 @@ def optOpaque (h : Heap) (present : Bool) (what : String) : Ref × Heap :=
 /-- A new `java.lang.reflect.Constructor` (class id `cc`) or `Method` (class id `mc`) for entry
     `slot` of class `c`, with the fields HotSpot's `Reflection::new_constructor` /
     `new_method` set. -/
-def newExec (P : ClassTable) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) (h : Heap) : Option (Nat × Heap) :=
+def newExec (P : ClassTable) (raw : String → Option (List Nat)) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) (h : Heap) :
+    Option (Nat × Heap) :=
   match allSome e.params, allSome e.exceptions, e.ret with
   | some ps, some xs, some rt =>
     let cl := h.mirror P (.cls c)
@@ -963,8 +1001,8 @@ def newExec (P : ClassTable) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) 
       match e.signature with
       | some s => (.addr (xa.2.newString s).1, (xa.2.newString s).2)
       | none => (.null, xa.2)
-    let an := optOpaque sg.2 e.annotated "the annotations of a method (they refer to the class file's constant pool)"
-    let pn := optOpaque an.2 e.paramAnnotated "the parameter annotations of a method"
+    let an := optBytes sg.2 (raw ("exec " ++ toString slot))
+    let pn := optBytes an.2 (raw ("exec " ++ toString slot ++ " param"))
     let fs := P.fieldsOf ec
     let fs := P.setField ec fs "clazz" (.ref (.addr cl.1))
     let fs := P.setField ec fs "slot" (.int (BitVec.ofNat 32 slot))
@@ -977,7 +1015,7 @@ def newExec (P : ClassTable) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) 
     bif isMethod then
       let nm := pn.2.intern e.name
       let rm := nm.2.mirror P rt
-      let ad := optOpaque rm.2 e.hasDefault "the default value of an annotation method"
+      let ad := optBytes rm.2 (raw ("exec " ++ toString slot ++ " default"))
       let fs := P.setField ec fs "name" (.ref (.addr nm.1))
       let fs := P.setField ec fs "returnType" (.ref (.addr rm.1))
       let fs := P.setField ec fs "annotationDefault" (.ref ad.1)
@@ -995,14 +1033,14 @@ def envOrder {α : Type} (env : Env) (k : Nat) (xs : Array α) : Array α :=
 
 /-- `Class.getDeclaredConstructors0` / `getDeclaredMethods0`: a new array with a new object
     per declared constructor (method), in an order the environment chooses. -/
-def declaredExecs (env : Env) (P : ClassTable) (ec c : Nat) (execs : List ExecMeta) (isMethod publicOnly : Bool)
-    (h : Heap) : Option (Nat × Heap) :=
+def declaredExecs (env : Env) (P : ClassTable) (raw : String → Option (List Nat)) (ec c : Nat) (execs : List ExecMeta)
+    (isMethod publicOnly : Bool) (h : Heap) : Option (Nat × Heap) :=
   let sel := (execs.zipIdx.filter fun p =>
     (bif isMethod then p.1.name != "<init>" && p.1.name != "<clinit>" else p.1.name == "<init>") &&
     (!publicOnly || p.1.isPublic)).toArray
   let r := (envOrder env h.asked sel).foldl (fun (acc : Option (Array Ref × Heap)) (p : ExecMeta × Nat) =>
     match acc with
-    | some (refs, h') => (newExec P ec c p.2 p.1 isMethod h').map fun q => (refs.push (.addr q.1), q.2)
+    | some (refs, h') => (newExec P raw ec c p.2 p.1 isMethod h').map fun q => (refs.push (.addr q.1), q.2)
     | none => none) (some (#[], h.ask))
   r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls ec) q.1))
 
@@ -1016,6 +1054,21 @@ def execOf (refl : Meta) (P : ClassTable) (h : Heap) (e : Ref) : Option (Nat × 
         | some (.ref cr), some (.int slot) =>
           (match h.mirrorTy? cr with
            | some (.cls c) => ((refl.execs c)[slot.toNat]?).map fun m => (c, m)
+           | _ => none)
+        | _, _ => none)
+     | _ => none)
+  | .null => none
+
+/-- The class and the number of the member a `Field`, `Method` or `Constructor` object stands for. -/
+def memberSlot? (P : ClassTable) (h : Heap) (e : Ref) : Option (Nat × Nat) :=
+  match e with
+  | .addr a =>
+    (match h.get? a with
+     | some (.obj ec fs) =>
+       (match (P.fieldIdx? ec "clazz").bind (fun i => fs[i]?), (P.fieldIdx? ec "slot").bind (fun i => fs[i]?) with
+        | some (.ref cr), some (.int slot) =>
+          (match h.mirrorTy? cr with
+           | some (.cls c) => some (c, slot.toNat)
            | _ => none)
         | _, _ => none)
      | _ => none)
@@ -1101,13 +1154,13 @@ def reflTarget (P : ClassTable) (c : Nat) (e : ExecMeta) (g : Nat) : Target :=
 
 /-- `Class.getDeclaredFields0(publicOnly)`: a new `Field[]` with a new `Field` per declared
     field, in class-file order (HotSpot's `JVM_GetClassDeclaredFields`). -/
-def declaredFields (P : ClassTable) (fieldCls c : Nat) (fields : List FieldMeta) (publicOnly : Bool) (h : Heap) :
-    Option (Nat × Heap) :=
+def declaredFields (P : ClassTable) (raw : String → Option (List Nat)) (fieldCls c : Nat) (fields : List FieldMeta)
+    (publicOnly : Bool) (h : Heap) : Option (Nat × Heap) :=
   let r := (fields.zipIdx).foldl (fun (acc : Option (Array Ref × Heap)) (p : FieldMeta × Nat) =>
     match acc with
     | some (refs, h') =>
       bif publicOnly && decide (p.1.modifiers % 2 = 0) then some (refs, h')
-      else (newField P fieldCls c p.2 p.1 h').map fun q => (refs.push (.addr q.1), q.2)
+      else (newField P raw fieldCls c p.2 p.1 h').map fun q => (refs.push (.addr q.1), q.2)
     | none => none) (some (#[], h))
   r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls fieldCls) q.1))
 
@@ -1404,17 +1457,129 @@ def Heap.patchMirrors (h : Heap) (P : ClassTable) (p : Ty → Bool) (field : Str
        | _ => h')
     else h') h
 
+/-- The packages of a module defined after start-up (the JVM's table of the packages of a
+    class loader): `package <loader number> <name>` is the module's object.  (The modules of
+    start-up are those of the JDK's image; the class table says which class is in which.) -/
+def Heap.recordPackages (h : Heap) (k : Nat) (m : Nat) (pkgs : Ref) : Heap :=
+  match pkgs with
+  | .addr pa =>
+    (match h.get? pa with
+     | some (.rarr _ d) =>
+       d.foldl (fun acc r =>
+         match r with
+         | .addr sa =>
+           (match acc.strUnits? sa with
+            | some us =>
+              acc.rename ("package " ++ toString k ++ " " ++ String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) m
+            | none => acc)
+         | .null => acc) h
+     | _ => h)
+  | .null => h
+
 /-- `Module.defineModule0(module, ...)` (HotSpot: `Modules::define_module`): the module named
-    `module.name` is this object. -/
-def defineModule (P : ClassTable) (m : Nat) (h : Heap) : NativeResult :=
+    `module.name` is this object.  For a module defined when the JVM has started (the
+    application class loader exists), the packages it is defined with are recorded. -/
+def defineModule (P : ClassTable) (m : Nat) (pkgs : Ref) (h : Heap) : NativeResult :=
   match h.field? P m "name" with
   | some (.ref (.addr na)) =>
     (match h.strUnits? na with
      | some us =>
        let name := String.ofList (us.map Char.ofNat)
-       .ret none ((h.rename ("module " ++ name) m).patchMirrors P (fun t => P.moduleOf t == name) "module" (.ref (.addr m)))
+       let h1 := (h.rename ("module " ++ name) m).patchMirrors P (fun t => P.moduleOf t == name) "module" (.ref (.addr m))
+       bif (h.named.lookup "class loader 2").isSome then
+         (match h.field? P m "loader" with
+          | some (.ref l) =>
+            (match loaderKind h l with
+             | some k => .ret none (h1.recordPackages k m pkgs)
+             | none => .fail (.unsupported "a module defined at run time for a class loader the model does not know"))
+          | _ => .fail .stuck)
+       else .ret none h1
      | none => .fail .stuck)
   | _ => .fail (.unsupported "Module.defineModule0 of a module without a name")
+
+/-! ### Classes defined at run time -/
+
+/-- The name a class was defined with at run time (as `ClassLoader.defineClass` got it, with dots). -/
+def Heap.runtimeName? (h : Heap) (c : Nat) : Option String :=
+  (h.named.lookup ("defined " ++ toString c)).bind fun a => (h.strUnits? a).map fun us => String.ofList (us.map Char.ofNat)
+
+/-- `Class.getName` of a type: for a class defined at run time, with the name it was defined
+    with (`none`: it has not been defined). -/
+def Heap.typeName? (h : Heap) (P : ClassTable) : Ty → Option String
+  | .cls c =>
+    bif P.isRuntimeTy (.cls c) then h.runtimeName? c else some (P.typeName (.cls c))
+  | .arr e =>
+    bif P.isRuntimeTy e then
+      (match e with
+       | .cls c => (h.runtimeName? c).map fun n => "[L" ++ n ++ ";"
+       | e => (h.typeName? P e).map fun n => "[" ++ n)
+    else some (P.typeName (.arr e))
+  | t => some (P.typeName t)
+
+/-- Does a class file match a class file cut at the entries with its name, for the name `entry`
+    (the constant-pool entry: tag, length, bytes)? -/
+def matchPieces (entry : List Nat) : List (List Nat) → List Nat → Bool
+  | [], _ => false
+  | [p], bs => bs == p
+  | p :: rest, bs =>
+    p.isPrefixOf bs && entry.isPrefixOf (bs.drop p.length) && matchPieces entry rest (bs.drop (p.length + entry.length))
+
+/-- The module of the classes a loader defines in a package: the module that was defined with
+    the package, else the loader's unnamed module (known for the application class loader). -/
+def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
+  match h.named.lookup ("package " ++ toString k ++ " " ++ pkg) with
+  | some m => some m
+  | none => bif k == 2 then h.named.lookup "module " else none
+
+/-- `ClassLoader.defineClass1(loader, name, bytes, off, len, protectionDomain, source)`: the
+    class file `bytes[off .. off+len)` must be, byte for byte, that of a class of the program
+    marked as defined at run time (`Meta.definable`), with `name` in place of the name it was
+    generated with; the class then exists, with a `Class` object that has the loader, the
+    module of the name's package and the protection domain. -/
+def defineClass (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref) : NativeResult :=
+  match name, bytes with
+  | .addr na, .addr ba =>
+    (match h.strUnits? na, h.get? ba, loaderKind h loader with
+     | some us, some (.iarr .byte d), some k =>
+       bif off.slt 0#32 || len.slt 0#32 || decide (d.size < off.toNat + len.toNat) then
+         .fail (.unsupported "ClassLoader.defineClass with a range outside the array")
+       else
+         let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
+         -- (a name in ASCII: its bytes in the class file are its characters)
+         let internal := us.map fun u => if u == 46 then 47 else u
+         let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal
+         bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
+           .fail (.unsupported "ClassLoader.defineClass of a class with a name that is not in ASCII")
+         else
+         -- (a class file in one piece has its name in other places too: it is the class only
+         -- under the name it was generated with)
+         (match refl.definable.find? (fun p => matchPieces entry p.2 file &&
+                  (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))) with
+          | some (c, _) =>
+            bif (h.named.lookup ("defined " ++ toString c)).isSome then
+              .fail (.unsupported "a class defined at run time twice (by two class loaders)")
+            else
+              let dotted := String.ofList (us.map Char.ofNat)
+              let pkg := String.ofList ((dotted.toList.reverse.dropWhile (· != '.')).drop 1).reverse
+              (match h.moduleOfPackage k pkg with
+               | some m =>
+                 let nm := h.newStringUnits us
+                 let h1 := { nm.2 with named := ("defined " ++ toString c, nm.1) :: nm.2.named }
+                 let mir := h1.mirror P (.cls c)
+                 (match mir.2.get? mir.1 with
+                  | some (.obj cc fs) =>
+                    let fs := P.setField Cls.class_ fs "classLoader" (.ref loader)
+                    let fs := P.setField Cls.class_ fs "module" (.ref (.addr m))
+                    let fs := P.setField Cls.class_ fs "protectionDomain" (.ref pd)
+                    .ret (some (.ref (.addr mir.1))) (mir.2.put mir.1 (.obj cc fs))
+                  | _ => .fail .stuck)
+               | none => .fail (.unsupported "a class defined at run time in a package whose module the model does not know"))
+          | none =>
+            .fail (.unsupported ("a class defined at run time that was not generated when the program was translated ("
+                                  ++ String.ofList (us.map Char.ofNat) ++ ")")))
+     | some _, some _, none => .fail (.unsupported "ClassLoader.defineClass with a class loader the model does not know")
+     | _, _, _ => .fail .stuck)
+  | _, _ => .fail (.unsupported "ClassLoader.defineClass without a name or without bytes")
 
 /-- The JVM's record of the platform and the application class loader, and with the latter
     of its unnamed module (the module of the classes it defines from the class path). -/
@@ -1879,7 +2044,7 @@ def arrTimes : Nat → Ty → Ty
     class, the interned name, the type, the accessor (a new `Method` for the instance method
     the class declares with that name, no parameters and that return type; `null` if there is
     none), the interned signature.  `none`: a type is not part of the program. -/
-def newRecordComponent (P : ClassTable) (refl : Meta) (rc c : Nat) (m : RecordMeta) (h : Heap) : Option (Nat × Heap) :=
+def newRecordComponent (P : ClassTable) (refl : Meta) (rc c idx : Nat) (m : RecordMeta) (h : Heap) : Option (Nat × Heap) :=
   match m.ty with
   | none => none
   | some t =>
@@ -1891,7 +2056,7 @@ def newRecordComponent (P : ClassTable) (refl : Meta) (rc c : Nat) (m : RecordMe
                                                   decide (p.1.ret = some t)) with
       | some p =>
         (match refl.classNamed "java/lang/reflect/Method" with
-         | some mc => (newExec P mc c p.2 p.1 true tm.2).map fun q => (.addr q.1, q.2)
+         | some mc => (newExec P (refl.rawAttr c) mc c p.2 p.1 true tm.2).map fun q => (.addr q.1, q.2)
          | none => none)
       | none => some (.null, tm.2)
     acc.map fun ac =>
@@ -1899,8 +2064,8 @@ def newRecordComponent (P : ClassTable) (refl : Meta) (rc c : Nat) (m : RecordMe
         match m.signature with
         | some s => (.addr (ac.2.intern s).1, (ac.2.intern s).2)
         | none => (.null, ac.2)
-      let an := optOpaque sg.2 m.annotated "the annotations of a record component (they refer to the class file's constant pool)"
-      let ta := optOpaque an.2 m.typeAnnotated "the type annotations of a record component"
+      let an := optBytes sg.2 (refl.rawAttr c ("component " ++ toString idx))
+      let ta := optBytes an.2 (refl.rawAttr c ("component " ++ toString idx ++ " type"))
       let fs := P.fieldsOf rc
       let fs := P.setField rc fs "clazz" (.ref (.addr cl.1))
       let fs := P.setField rc fs "name" (.ref (.addr nm.1))
@@ -2434,7 +2599,7 @@ def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : St
       (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app")
       (bif moduleName == "" then none else some moduleName)
       (bif moduleName == "" then none else mir.2.moduleVersion? P moduleName)
-      (P.typeName (.cls c)) (keyName key) (refl.sourceFile c)
+      ((h.typeName? P (.cls c)).getD "?") (keyName key) (refl.sourceFile c)
       (bif decide (pc = nativeSite) || refl.nativeFrame c (keyMember key) then -2
        else lineAt (refl.lines c (keyMember key)) pc))
   | none => none
@@ -2707,7 +2872,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Constructor", h.mirrorTy? r with
      | some ec, some (.cls c) =>
-       (match declaredExecs env P ec c (refl.execs c) false (!decide (publicOnly = 0#32)) h with
+       (match declaredExecs env P (refl.rawAttr c) ec c (refl.execs c) false (!decide (publicOnly = 0#32)) h with
         | some q => .ret (some (.ref (.addr q.1))) q.2
         | none => .fail (.unsupported "reflection on a constructor with a type that is not part of the program"))
      | some ec, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls ec) #[]))
@@ -2716,7 +2881,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Class.getDeclaredMethods0:(Z)[Ljava/lang/reflect/Method;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Method", h.mirrorTy? r with
      | some ec, some (.cls c) =>
-       (match declaredExecs env P ec c (refl.execs c) true (!decide (publicOnly = 0#32)) h with
+       (match declaredExecs env P (refl.rawAttr c) ec c (refl.execs c) true (!decide (publicOnly = 0#32)) h with
         | some q => .ret (some (.ref (.addr q.1))) q.2
         | none => .fail (.unsupported "reflection on a method with a type that is not part of the program"))
      | some ec, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls ec) #[]))
@@ -2762,7 +2927,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Field", h.mirrorTy? r with
      | some fc, some (.cls c) =>
-       (match declaredFields P fc c (refl.fields c) (!decide (publicOnly = 0#32)) h with
+       (match declaredFields P (refl.rawAttr c) fc c (refl.fields c) (!decide (publicOnly = 0#32)) h with
         | some q => .ret (some (.ref (.addr q.1))) q.2
         | none => .fail (.unsupported "reflection on a field whose type is not part of the program"))
      | some fc, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls fc) #[]))
@@ -2775,12 +2940,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some t =>
        bif P.isHiddenTy t then .fail (.unsupported "the name of a class the JVM generates at run time (a lambda)")
        else
-         (match (h.intern (P.typeName t)).2.get? a with
-          | some (.obj c fs) =>
-            .ret (some (.ref (.addr (h.intern (P.typeName t)).1)))
-              ((h.intern (P.typeName t)).2.put a
-                (.obj c (P.setField Cls.class_ fs "name" (.ref (.addr (h.intern (P.typeName t)).1)))))
-          | _ => .fail .stuck)
+         (match h.typeName? P t with
+          | some name =>
+            (match (h.intern name).2.get? a with
+             | some (.obj c fs) =>
+               .ret (some (.ref (.addr (h.intern name).1)))
+                 ((h.intern name).2.put a (.obj c (P.setField Cls.class_ fs "name" (.ref (.addr (h.intern name).1)))))
+             | _ => .fail .stuck)
+          | none => .fail .stuck)
      | none => .fail .stuck)
   -- java.lang.reflect.Array.newArray(componentType, length)
   -- Array.newArray (HotSpot's `Reflection::reflect_new_array`): the checks in its order
@@ -2888,6 +3055,87 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.float, .float v))
   | "java/lang/reflect/Array.setDouble:(Ljava/lang/Object;ID)V", [.ref r, .int i, .double v] =>
     reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.double, .double v))
+  -- Class.getRawAnnotations / getRawTypeAnnotations (`JVM_GetClassAnnotations`,
+  -- `JVM_GetClassTypeAnnotations`): the bytes of the attribute in a new array, or `null`
+  | "java/lang/Class.getRawAnnotations:()[B", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.ref (optBytes h (refl.rawAttr c "class")).1)) (optBytes h (refl.rawAttr c "class")).2
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  | "java/lang/Class.getRawTypeAnnotations:()[B", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.ref (optBytes h (refl.rawAttr c "class type")).1)) (optBytes h (refl.rawAttr c "class type")).2
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  | "java/lang/reflect/Field.getTypeAnnotationBytes0:()[B", [.ref f] =>
+    (match memberSlot? P h f with
+     | some (c, n) =>
+       .ret (some (.ref (optBytes h (refl.rawAttr c ("field " ++ toString n ++ " type"))).1))
+         (optBytes h (refl.rawAttr c ("field " ++ toString n ++ " type"))).2
+     | none => .fail .stuck)
+  | "java/lang/reflect/Executable.getTypeAnnotationBytes0:()[B", [.ref e] =>
+    (match memberSlot? P h e with
+     | some (c, n) =>
+       .ret (some (.ref (optBytes h (refl.rawAttr c ("exec " ++ toString n ++ " type"))).1))
+         (optBytes h (refl.rawAttr c ("exec " ++ toString n ++ " type"))).2
+     | none => .fail .stuck)
+  -- Executable.getParameters0 (`JVM_GetMethodParameters`): `null` without a MethodParameters
+  -- attribute; else a `Parameter` per entry (a new string for its name, or `null`)
+  | "java/lang/reflect/Executable.getParameters0:()[Ljava/lang/reflect/Parameter;", [.ref e] =>
+    (match memberSlot? P h e with
+     | some (c, n) =>
+       (match refl.methodParameters c n, refl.classNamed "java/lang/reflect/Parameter" with
+        | none, _ => .ret (some (.ref .null)) h
+        | some ps, some pc =>
+          let r := ps.zipIdx.foldl (fun (acc : Array Ref × Heap) (p : (Option String × Nat) × Nat) =>
+            let nm : Ref × Heap :=
+              match p.1.1 with
+              | some s => (.addr (acc.2.newString s).1, (acc.2.newString s).2)
+              | none => (.null, acc.2)
+            let fs := P.fieldsOf pc
+            let fs := P.setField pc fs "name" (.ref nm.1)
+            let fs := P.setField pc fs "modifiers" (.int (BitVec.ofNat 32 p.1.2))
+            let fs := P.setField pc fs "executable" (.ref e)
+            let fs := P.setField pc fs "index" (.int (BitVec.ofNat 32 p.2))
+            (acc.1.push (.addr nm.2.size), nm.2.alloc (.obj pc fs))) (#[], h)
+          .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.cls pc) r.1))
+        | some _, none => .fail (.unsupported "reflection (java.lang.reflect.Parameter is not part of the program)"))
+     | none => .fail .stuck)
+  -- Class.getConstantPool (`JVM_GetClassConstantPool`): an object that names the class
+  | "java/lang/Class.getConstantPool:()Ljdk/internal/reflect/ConstantPool;", [.ref r] =>
+    (match h.mirrorTy? r, refl.classNamed "jdk/internal/reflect/ConstantPool" with
+     | some (.cls _), some pc =>
+       .ret (some (.ref (.addr h.size))) (h.alloc (.obj pc (P.setField pc (P.fieldsOf pc) "constantPoolOop" (.ref r))))
+     | some (.cls _), none => .fail (.unsupported "reflection (jdk.internal.reflect.ConstantPool is not part of the program)")
+     | some _, _ => .ret (some (.ref .null)) h
+     | none, _ => .fail .stuck)
+  -- the entries of a constant pool (`JVM_ConstantPoolGetUTF8At` and its like): the model has
+  -- the entries annotations refer to; an entry of another kind is an IllegalArgumentException
+  | "jdk/internal/reflect/ConstantPool.getUTF8At0:(Ljava/lang/Object;I)Ljava/lang/String;", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.utf8 s) => .ret (some (.ref (.addr (h.newString s).1))) (h.newString s).2
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getIntAt0:(Ljava/lang/Object;I)I", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.int v) => .ret (some (.int (BitVec.ofInt 32 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getLongAt0:(Ljava/lang/Object;I)J", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.long v) => .ret (some (.long (BitVec.ofInt 64 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getFloatAt0:(Ljava/lang/Object;I)F", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.float v) => .ret (some (.float (BitVec.ofNat 32 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getDoubleAt0:(Ljava/lang/Object;I)D", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.double v) => .ret (some (.double (BitVec.ofNat 64 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
   -- Class.getInterfaces0 (`JVM_GetClassInterfaces`): the direct superinterfaces in the class
   -- file's order; `Cloneable` and `Serializable` for an array type; none for a primitive type
   | "java/lang/Class.getInterfaces0:()[Ljava/lang/Class;", [.ref r] =>
@@ -2911,8 +3159,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        (match refl.recordComponents c, refl.classNamed "java/lang/reflect/RecordComponent" with
         | none, _ => .ret (some (.ref .null)) h
         | some ms, some rc =>
-          (match ms.foldl (fun (acc : Option (Array Ref × Heap)) m =>
-                   acc.bind fun p => (newRecordComponent P refl rc c m p.2).map fun q => (p.1.push (.addr q.1), q.2))
+          (match ms.zipIdx.foldl (fun (acc : Option (Array Ref × Heap)) m =>
+                   acc.bind fun p => (newRecordComponent P refl rc c m.2 m.1 p.2).map fun q => (p.1.push (.addr q.1), q.2))
                  (some (#[], h)) with
            | some q => .ret (some (.ref (.addr q.2.size))) (q.2.alloc (.rarr (.cls rc) q.1))
            | none => .fail (.unsupported "reflection on a record component with a type that is not part of the program"))
@@ -3130,7 +3378,37 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             else .ret (some (.ref .null)) h)
      | _, _ => .fail .stuck)
   | "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
-      [.ref (.addr m), .int _, .ref _, .ref _, .ref _] => defineModule P m h
+      [.ref (.addr m), .int _, .ref _, .ref _, .ref pkgs] => defineModule P m pkgs h
+  -- the model's body of ProxyGenerator.generateProxyClass (Boot.java): the class file of the
+  -- proxy class generated for these interfaces and access flags when the program was
+  -- translated, with `name` in place of the name it was generated with
+  | "jvm2lean/Boot.proxyClassFile:(Ljava/lang/String;[Ljava/lang/Object;I)[B", [.ref name, .ref ifs, .int flags] =>
+    (match name, ifs with
+     | .addr na, .addr ia =>
+       (match h.strUnits? na, h.get? ia with
+        | some us, some (.rarr _ d) =>
+          (match allSome (d.toList.map fun r => match h.mirrorTy? r with | some (.cls c) => some c | _ => none) with
+           | some cs =>
+             (match refl.proxies.find? (fun p => p.1 == cs && p.2.1 == flags.toNat) with
+              | some (_, _, c) =>
+                (match refl.definable.lookup c with
+                 | some pieces =>
+                   let internal := us.map fun u => if u == 46 then 47 else u
+                   let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal
+                   bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
+                     .fail (.unsupported "a proxy class with a name that is not in ASCII")
+                   else
+                     .ret (some (.ref (.addr h.size)))
+                       (h.alloc (.iarr .byte ((List.intercalate entry pieces).map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+                 | none => .fail .stuck)
+              | none =>
+                .fail (.unsupported ("a proxy class for interfaces for which none was generated when the program was translated: "
+                  ++ String.intercalate ", " (cs.map fun c => P.typeName (.cls c)))))
+           | none => .fail (.unsupported "a proxy class for a type that is not a class of the program"))
+        | _, _ => .fail .stuck)
+     | _, _ => .sys .nullPointer .none h)
+  | "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
+      [.ref loader, .ref name, .ref bytes, .int off, .int len, .ref pd, .ref _] => defineClass refl P h loader name bytes off len pd
   -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in
   -- loaders delegate upwards: a loader sees the classes of the loaders before it.
   | "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;", [.ref n, .ref l] =>
@@ -3141,7 +3419,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some us, some k =>
           (match forNameTy refl (us.map Char.ofNat) with
            | some t =>
-             bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
+             bif P.isRuntimeTy t then
+               .fail (.unsupported "Class.forName of a class the program defines at run time")
+             else bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
              else .fail (.unsupported "Class.forName of a class the loader does not see (ClassNotFoundException)")
            | none =>
              -- not a class of the program: one that exists and the loader sees is outside the

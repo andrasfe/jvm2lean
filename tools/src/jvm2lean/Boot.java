@@ -61,6 +61,8 @@ public final class Boot {
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
     static {
+        // the class file of the proxy class for these interfaces and access flags, under this name
+        NATIVES.put("proxyClassFile", "(Ljava/lang/String;[Ljava/lang/Object;I)[B");
         // makes the object the one Thread.currentThread() returns
         NATIVES.put("setCurrentThread", "(Ljava/lang/Thread;)V");
         // the application and the platform class loader (objects of which the model has only the identity)
@@ -222,6 +224,15 @@ public final class Boot {
         // Reference$1.startThreads starts the reference-handler and finalizer threads, which act
         // only after a garbage collection has cleared a reference; the model has none.
         PATCHES.put("java/lang/ref/Reference$1.startThreads:()V", cb -> cb.return_());
+        // ProxyGenerator.generateProxyClass writes the class file of a proxy class.  The file
+        // depends on the order in which the JVM lists the interfaces' methods, which is not
+        // specified; the model takes the file the same generator wrote when the program was
+        // translated (for the order by name and descriptor), with the name asked for
+        // (Proxies.java; JVM/Native.lean: Boot.proxyClassFile).
+        PATCHES.put("java/lang/reflect/ProxyGenerator.generateProxyClass:(Ljava/lang/ClassLoader;Ljava/lang/String;Ljava/util/List;I)[B",
+            cb -> cb.aload(1).aload(2).invokeinterface(ClassDesc.of("java.util.List"), "toArray", MethodTypeDesc.of(CD_ObjectArray))
+                .iload(3).invokestatic(SELF, "proxyClassFile",
+                    MethodTypeDesc.of(ConstantDescs.CD_byte.arrayType(), CD_String, CD_ObjectArray, ConstantDescs.CD_int)).areturn());
         // Class.forName0 is the JVM's class lookup: find the class the loader sees under the name
         // (the model knows the classes of the translated program; any other name is unsupported),
         // initialise it if asked to, and return it.

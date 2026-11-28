@@ -236,6 +236,11 @@ structure Loaded where
   memberClasses : Std.HashMap Nat (List (Option Nat)) := {}
   nestMembers : Std.HashMap Nat (List (Option Nat)) := {}
   classVersion : Std.HashMap Nat Nat := {}
+  definable : Array (Nat × List (List Nat)) := #[]
+  proxies : Array (List Nat × Nat × Nat) := #[]
+  rawAttr : Std.HashMap (Nat × String) (List Nat) := {}
+  cpEntries : Std.HashMap (Nat × Nat) CpEntry := {}
+  methodParams : Std.HashMap (Nat × Nat) (List (Option String × Nat)) := {}
   imageResources : Std.HashSet (String × String) := {}
   otherClasses : Std.HashMap String Nat := {}
   imageData : Std.HashMap (String × String) String := {}
@@ -274,6 +279,11 @@ def Loaded.refl (l : Loaded) : Meta where
   memberClasses := fun c => (l.memberClasses.get? c).getD []
   nestMembers := fun c => (l.nestMembers.get? c).getD []
   classVersion := fun c => (l.classVersion.get? c).getD 0
+  definable := l.definable.toList
+  proxies := l.proxies.toList
+  rawAttr := fun c k => l.rawAttr.get? (c, k)
+  cpEntry := fun c i => l.cpEntries.get? (c, i)
+  methodParameters := fun c n => l.methodParams.get? (c, n)
   lines := fun c s => (l.lines.get? (c, s)).getD []
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -527,6 +537,64 @@ def parseProgram (text : String) : Except String Loaded := do
           | "super" => curC := some (id, { C with super := (rest.head?).bind (·.toNat?) })
           | "interface" => curC := some (id, { C with isInterface := rest.head? == some "1" })
           | "hidden" => curC := some (id, { C with hidden := rest.head? == some "1" })
+          | "runtime" => curC := some (id, { C with runtime := rest.head? == some "1" })
+          | "raw" =>
+            -- raw <key> <bytes>: an annotation attribute as the class file has it
+            match rest with
+            | [k, bs] =>
+              match unhex k, unhexBytes bs with
+              | some k, some bs => out := { out with rawAttr := out.rawAttr.insert (id, k) bs }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [k] =>
+              match unhex k with
+              | some k => out := { out with rawAttr := out.rawAttr.insert (id, k) [] }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "cp" =>
+            -- cp <index> <kind> <value>: a constant-pool entry annotations refer to
+            match rest with
+            | [i, k, v] =>
+              let e : Option CpEntry :=
+                match k with
+                | "u" => (unhex v).map .utf8
+                | "i" => v.toInt?.map .int
+                | "j" => v.toInt?.map .long
+                | "f" => v.toNat?.map .float
+                | "d" => v.toNat?.map .double
+                | _ => none
+              match i.toNat?, e with
+              | some i, some e => out := { out with cpEntries := out.cpEntries.insert (id, i) e }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [i, "u"] =>
+              match i.toNat? with
+              | some i => out := { out with cpEntries := out.cpEntries.insert (id, i) (.utf8 "") }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "mparams" =>
+            -- mparams <method number> <name|->:<flags> ...
+            match rest with
+            | n :: ps =>
+              let parsed := ps.mapM fun t =>
+                match t.splitOn ":" with
+                | [nm, fl] => fl.toNat?.bind fun fl => if nm == "-" then some (none, fl) else (unhex nm).map fun x => (some x, fl)
+                | _ => none
+              match n.toNat?, parsed with
+              | some n, some ps => out := { out with methodParams := out.methodParams.insert (id, n) ps }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [] => throw s!"line {lineNo}: bad class line: {line}"
+          | "proxy" =>
+            -- proxy <access flags> <interface> ...: the class is the proxy class for these interfaces
+            match rest with
+            | fl :: is =>
+              match fl.toNat?, is.mapM (·.toNat?) with
+              | some fl, some is => out := { out with proxies := out.proxies.push (is, fl, id) }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [] => throw s!"line {lineNo}: bad class line: {line}"
+          | "define" =>
+            -- the class file of a class defined at run time, cut at the entries with its name
+            match rest.mapM (fun t => if t == "-" then some [] else unhexBytes t) with
+            | some ps => out := { out with definable := out.definable.push (id, ps) }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
           | "fields" => curC := some (id, { C with fields := (rest.filterMap zeroOf).toArray })
           | "fieldnames" => curC := some (id, { C with fieldNames := rest.filterMap unhex })
           | "vtable" =>
