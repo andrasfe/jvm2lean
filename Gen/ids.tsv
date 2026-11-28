@@ -2766,6 +2766,8 @@ C	java/lang/Long$LongCache	2249
 C	java/lang/MatchException	2250
 C	java/lang/Math	2251
 C	java/lang/Math$RandomNumberGeneratorHolder	2252
+C	java/lang/ModelInit	10252
+C	java/lang/ModelInit$$Indy$1	10253
 C	java/lang/Module	2253
 C	java/lang/Module$$Indy$1	2254
 C	java/lang/Module$$Indy$2	2255
@@ -21621,6 +21623,15 @@ M	java/lang/Math.toIntExact:(J)I	9229
 M	java/lang/Math.toRadians:(D)D	9230
 M	java/lang/Math.ulp:(D)D	9231
 M	java/lang/Math.unsignedMultiplyHigh:(JJ)J	9232
+M	java/lang/ModelInit$$Indy$1.concat:(Ljava/lang/String;)Ljava/lang/String;	56059
+M	java/lang/ModelInit.erroneous:(Ljava/lang/Class;)V	56060
+M	java/lang/ModelInit.failed:(Ljava/lang/Class;Ljava/lang/Throwable;)V	56061
+M	java/lang/ModelInit.message:(Ljava/lang/Throwable;)Ljava/lang/String;	56062
+M	java/lang/ModelInit.record:(Ljava/lang/Class;Ljava/lang/Throwable;)V	56063
+M	java/lang/ModelInit.recorded:(Ljava/lang/Class;)Ljava/lang/Throwable;	56064
+M	java/lang/ModelInit.saved:(Ljava/lang/Throwable;)Ljava/lang/Throwable;	56065
+M	java/lang/ModelInit.setTrace:(Ljava/lang/Throwable;[Ljava/lang/StackTraceElement;)V	56066
+M	java/lang/ModelInit.superFailed:(Ljava/lang/Class;Ljava/lang/Throwable;)V	56067
 M	java/lang/Module$$Indy$1.<init>:(Ljava/lang/module/Configuration;)V	9233
 M	java/lang/Module$$Indy$1.make:(Ljava/lang/module/Configuration;)Ljava/util/function/Predicate;	9234
 M	java/lang/Module$$Indy$1.test:(Ljava/lang/Object;)Z	9235
