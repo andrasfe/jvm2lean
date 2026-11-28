@@ -110,7 +110,10 @@ public final class Classes {
     public final class ClassInfo {
         public final String name;
         public final ClassModel cm;
+        /** Not a class of the subject: from the JDK run-time image or from a library jar. */
         public final boolean fromJdk;
+        /** The module of the JDK run-time image the class comes from, or null. */
+        public String module;
         public final String superName;                       // null for Object
         public final List<String> interfaceNames = new ArrayList<>();
         public final boolean isInterface;
@@ -293,12 +296,70 @@ public final class Classes {
             });
             for (String module : modules) {
                 Path p = jrt.getPath("modules", module, n + ".class");
-                if (Files.exists(p)) return Optional.of(new ClassInfo(ClassFile.of().parse(Files.readAllBytes(p)), true));
+                if (Files.exists(p)) {
+                    ClassInfo c = new ClassInfo(ClassFile.of().parse(Files.readAllBytes(p)), true);
+                    c.module = module;
+                    return Optional.of(c);
+                }
             }
             return Optional.empty();
         } catch (IOException | IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    // ---- static state the JVM sets up before the program runs ----------------------------
+
+    /** module -> static fields ("owner.name:desc") written by code other than the owner's static initialiser. */
+    private final Map<String, Set<String>> writtenOutsideClinit = new HashMap<>();
+
+    private Set<String> scanModule(String module) {
+        Set<String> out = new java.util.HashSet<>();
+        try {
+            if (jrt == null) jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
+            List<Path> files;
+            try (Stream<Path> s = Files.walk(jrt.getPath("modules", module))) {
+                files = s.filter(x -> x.toString().endsWith(".class")).sorted().toList();
+            }
+            for (Path p : files) {
+                ClassModel cm = ClassFile.of().parse(Files.readAllBytes(p));
+                if (cm.isModuleInfo()) continue;
+                String writer = cm.thisClass().asInternalName();
+                for (MethodModel mm : cm.methods()) {
+                    if (mm.code().isEmpty()) continue;
+                    boolean clinit = mm.methodName().stringValue().equals("<clinit>");
+                    for (var e : mm.code().get().elementList()) {
+                        if (!(e instanceof java.lang.classfile.instruction.FieldInstruction fi)) continue;
+                        if (fi.opcode() != java.lang.classfile.Opcode.PUTSTATIC) continue;
+                        ClassInfo ref = get(fi.owner().asInternalName());
+                        if (ref == null) continue;
+                        FieldInfo f = resolveField(ref, fi.name().stringValue(), fi.type().stringValue());
+                        if (f == null) continue;
+                        if (clinit && f.owner.name.equals(writer)) continue;
+                        out.add(f.owner.name + "." + f.name + ":" + f.desc);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return out;
+    }
+
+    /**
+     * True if the value of this static field of a JDK class may have been set by the time a
+     * program starts: some code other than the declaring class's static initialiser assigns it
+     * (JVM start-up runs a good part of java.base), or the JVM itself injects it.  The model
+     * starts with nothing initialised, so it cannot know such a value.
+     */
+    public boolean setBeforeProgram(FieldInfo f) {
+        if (f.owner.module == null || !f.isStatic) return false;
+        String key = f.owner.name + "." + f.name + ":" + f.desc;
+        if (f.owner.name.equals("java/lang/System") && (f.name.equals("in") || f.name.equals("out") || f.name.equals("err"))) {
+            return true;                              // assigned by native code during start-up
+        }
+        if (f.owner.name.equals("jdk/internal/misc/UnsafeConstants")) return true;   // injected by the JVM
+        return writtenOutsideClinit.computeIfAbsent(f.owner.module, this::scanModule).contains(key);
     }
 
     // ---- JVMS §5.4.3.2: field resolution --------------------------------------------

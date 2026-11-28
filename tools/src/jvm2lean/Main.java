@@ -33,7 +33,7 @@ public final class Main {
         System.err.println("       jvm2lean randgen <out-dir> <seed> <classes> <inputs-per-method>");
         System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
-        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]...");
+        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>]");
         System.exit(2);
     }
 
@@ -103,14 +103,18 @@ public final class Main {
         Path root = Path.of(args[2]);
         String label = args[3];
         Path exclude = null;
+        java.util.regex.Pattern liftOnly = null;
         List<Path> libs = new ArrayList<>();
         for (int i = 4; i + 1 < args.length; i += 2) {
             if (args[i].equals("--exclude")) exclude = Path.of(args[i + 1]);
             else if (args[i].equals("--lib")) libs.add(Path.of(args[i + 1]));
+            else if (args[i].equals("--lift-only")) liftOnly = java.util.regex.Pattern.compile(args[i + 1]);
             else usage();
         }
         Analysis a = analyse(classes, libs);
-        new Emit(a, root, readExclusions(exclude)).writeAll(label);
+        Emit e = new Emit(a, root, readExclusions(exclude));
+        e.liftOnly = liftOnly;
+        e.writeAll(label);
         long defs = a.program.stream().filter(m -> m.inProgram).count();
         System.out.println("program: " + defs + " methods and " + a.classOrder.size() + " classes written under "
             + root.resolve("Gen"));

@@ -674,18 +674,40 @@ public final class Harness {
         return x;
     }
 
-    /** Run on a thread with a small stack, so that deep recursion is cut off early and uniformly. */
+    /** A run that allocates more than this is not compared (the model has no notion of memory). */
+    private static final long MAX_ALLOCATION = 32L << 20;
+    /** A run that takes longer than this is not compared. */
+    private static final long MAX_MILLIS = 10_000;
+
+    /**
+     * Run on a thread with a small stack, so that deep recursion is cut off early and uniformly;
+     * measure what the run allocates.
+     */
     private static String runInThread(Method m, Object[] args, String[] why) throws InterruptedException {
         String[] out = new String[1];
+        long[] allocated = new long[1];
+        com.sun.management.ThreadMXBean mx =
+            (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
         Thread t = new Thread(null, () -> {
+            long before = mx.getCurrentThreadAllocatedBytes();
             try {
                 out[0] = run(m, args, why);
             } catch (Throwable e) {
                 why[0] = "resource:" + e.getClass().getSimpleName();
             }
+            allocated[0] = mx.getCurrentThreadAllocatedBytes() - before;
         }, "subject", 512 * 1024);
+        t.setDaemon(true);
         t.start();
-        t.join();
+        t.join(MAX_MILLIS);
+        if (t.isAlive()) {
+            why[0] = "time";
+            return null;
+        }
+        if (allocated[0] > MAX_ALLOCATION) {
+            why[0] = "large-allocation";
+            return null;
+        }
         if (out[0] == null && why[0] == null) why[0] = "harness:no result";
         return out[0];
     }

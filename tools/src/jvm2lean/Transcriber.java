@@ -107,7 +107,10 @@ public final class Transcriber {
     public static final Set<String> INTRINSICS = Set.of(
         "java/lang/Math.abs:(F)F", "java/lang/Math.abs:(D)D", "java/lang/Class.desiredAssertionStatus:()Z",
         "java/lang/Class.isArray:()Z", "java/lang/Class.isPrimitive:()Z", "java/lang/Class.isInterface:()Z",
-        "java/lang/Class.getComponentType:()Ljava/lang/Class;", "java/lang/Class.getName:()Ljava/lang/String;");
+        "java/lang/Class.getComponentType:()Ljava/lang/Class;", "java/lang/Class.getName:()Ljava/lang/String;",
+        "java/lang/System.getProperty:(Ljava/lang/String;)Ljava/lang/String;",
+        "java/lang/System.getProperty:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        "jdk/internal/misc/VM.getSavedProperty:(Ljava/lang/String;)Ljava/lang/String;");
 
     /**
      * {@code java.lang.Math} methods whose result the JDK specifies only up to an error bound
@@ -582,6 +585,10 @@ public final class Transcriber {
         FieldInfo f = classes.resolveField(c, name, desc);
         if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
         useClass(f.owner.name);
+        if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f)) {
+            return Ins.unsupported("getstatic " + f.owner.name + "." + name
+                + " (its value depends on what the JVM and the library did before the program started)", "jvm-state");
+        }
         Ins o;
         if (st) {
             o = Ins.of(opc == Opcode.GETSTATIC ? Op.getstatic : Op.putstatic);

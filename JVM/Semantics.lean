@@ -435,9 +435,10 @@ def intsOf : List Value → Option (List I32)
      | none => none)
   | _ => none
 
-/-- `onNeg c` for the first negative count `c`, else `ok`. -/
-def negOr {β : Type} (onNeg : I32 → β) (ok : β) : List I32 → β
-  | [] => ok
+/-- `onNeg c` for the first negative count `c`, else `ok ()` (a function, so that it is only
+    computed when all counts are valid). -/
+def negOr {β : Type} (onNeg : I32 → β) (ok : Unit → β) : List I32 → β
+  | [] => ok ()
   | c :: cs => bif c.slt 0#32 then onNeg c else negOr onNeg ok cs
 
 /-! ### One instruction -/
@@ -815,7 +816,7 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
       (match intsOf cs with
        | some counts =>
          negOr (fun c => .sys .negativeArraySize (nasMsg c) h)
-           (.next (fr.advance (.ref (h.allocMulti t (counts.map fun c => c.toNat)).1 :: st))
+           (fun _ => .next (fr.advance (.ref (h.allocMulti t (counts.map fun c => c.toNat)).1 :: st))
              (h.allocMulti t (counts.map fun c => c.toNat)).2) counts
        | none => .done .stuck)
     | none => .done .stuck

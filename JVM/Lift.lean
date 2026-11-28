@@ -641,8 +641,8 @@ theorem Heap.withAssignable_map {β γ : Type} (F : β → γ) (h : Heap) (P : P
   | null => rfl
   | addr a => dsimp only; cases h.tyOf? a <;> rfl
 
-theorem negOr_map {β γ : Type} (F : β → γ) (onNeg : I32 → β) (ok : β) :
-    ∀ cs : List I32, F (negOr onNeg ok cs) = negOr (fun c => F (onNeg c)) (F ok) cs := by
+theorem negOr_map {β γ : Type} (F : β → γ) (onNeg : I32 → β) (ok : Unit → β) :
+    ∀ cs : List I32, F (negOr onNeg ok cs) = negOr (fun c => F (onNeg c)) (fun u => F (ok u)) cs := by
   intro cs
   induction cs with
   | nil => rfl
@@ -689,8 +689,9 @@ theorem resume_withAssignable (t : Ty) (nullOk : Bool) (y : Outcome → StepResu
     (h.withAssignable P r t nullOk y k).resume P m fr kk =
       h.withAssignable P r t nullOk (fun o => (y o).resume P m fr kk) (fun b => (k b).resume P m fr kk) :=
   Heap.withAssignable_map (fun s => s.resume P m fr kk) h P r t nullOk y k
-theorem resume_negOr (onNeg : I32 → StepResult) (ok : StepResult) (cs : List I32) :
-    (negOr onNeg ok cs).resume P m fr kk = negOr (fun c => (onNeg c).resume P m fr kk) (ok.resume P m fr kk) cs :=
+theorem resume_negOr (onNeg : I32 → StepResult) (ok : Unit → StepResult) (cs : List I32) :
+    (negOr onNeg ok cs).resume P m fr kk =
+      negOr (fun c => (onNeg c).resume P m fr kk) (fun u => (ok u).resume P m fr kk) cs :=
   negOr_map (fun s => s.resume P m fr kk) onNeg ok cs
 
 variable {σ : Type} (n : Nat) (conc : σ → Frame)
@@ -733,8 +734,9 @@ theorem run_withAssignable (t : Ty) (nullOk : Bool) (y : Outcome → AStep σ) (
     (h.withAssignable P r t nullOk y k).run P n m conc =
       h.withAssignable P r t nullOk (fun o => (y o).run P n m conc) (fun b => (k b).run P n m conc) :=
   Heap.withAssignable_map (fun s => s.run P n m conc) h P r t nullOk y k
-theorem run_negOr (onNeg : I32 → AStep σ) (ok : AStep σ) (cs : List I32) :
-    (negOr onNeg ok cs).run P n m conc = negOr (fun c => (onNeg c).run P n m conc) (ok.run P n m conc) cs :=
+theorem run_negOr (onNeg : I32 → AStep σ) (ok : Unit → AStep σ) (cs : List I32) :
+    (negOr onNeg ok cs).run P n m conc =
+      negOr (fun c => (onNeg c).run P n m conc) (fun u => (ok u).run P n m conc) cs :=
   negOr_map (fun s => s.run P n m conc) onNeg ok cs
 
 end Elim

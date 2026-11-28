@@ -72,6 +72,9 @@ def main():
             counts["inconclusive"] += 1
         elif a.startswith("unsupported") and (not strict or data_dependent(a)):
             counts["unverified"] += 1
+        elif a.startswith("ret opaque") and not strict:
+            # the model returned an object of which it knows only the identity: nothing to compare
+            counts["unverified"] += 1
         elif agree(e, a):
             counts["agree"] += 1
         else:

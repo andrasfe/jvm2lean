@@ -32,6 +32,8 @@ public final class Emit {
     private final Map<String, String> excluded;
     /** Lift library methods too (by default only the subject's methods are lifted). */
     public boolean liftLibrary;
+    /** If set, only methods whose key matches are lifted (for quick partial builds). */
+    public java.util.regex.Pattern liftOnly;
     private final Map<String, String> classNs = new HashMap<>();
     private final Map<String, String> methodNs = new HashMap<>();
     private final Map<String, String> codeModule = new HashMap<>();
@@ -42,6 +44,8 @@ public final class Emit {
 
     /** Rows of the method and class tables (must equal the row size of {@code JVM.tableGet}). */
     private static final int ROW = 64;
+    /** Longest bytecode array written as one literal; also the size limit for lifting a method. */
+    private static final int CODE_PART = 1500;
     /** Library classes are packed into code modules of about this many instructions. */
     private static final int LIB_MODULE_INSTRS = 12_000;
 
@@ -94,6 +98,7 @@ public final class Emit {
         }
         for (String owner : an.classOrder) {
             String ns = sanitize(owner);
+            if (!ns.contains("_")) ns = "C_" + ns;          // a class in the default package
             // module files live on possibly case-insensitive file systems
             String base = ns;
             int k = 1;
@@ -106,7 +111,9 @@ public final class Emit {
             String mn = baseName(m);
             if (nameCount.get(m.owner).get(mn.toLowerCase()) > 1) mn = mn + "_" + mangleDesc(m.desc);
             if (KEYWORDS.contains(mn) || Character.isDigit(mn.charAt(0))) mn = "m_" + mn;
-            methodNs.put(m.key(), mn);
+            // Any Java method name may be a Lean keyword or tactic name (`repeat`, `initialize`,
+            // `exact`, ...): always write the name in French quotes, which makes it an identifier.
+            methodNs.put(m.key(), "«" + mn + "»");
         }
     }
 
@@ -131,6 +138,7 @@ public final class Emit {
     }
 
     private boolean lifted(MethodIr m) {
+        if (liftOnly != null && !liftOnly.matcher(m.key()).find()) return false;
         return m.inProgram && !m.isNative && (!m.fromJdk || liftLibrary);
     }
 
@@ -282,11 +290,26 @@ public final class Emit {
         StringBuilder c = new StringBuilder();
         c.append("\nnamespace ").append(methodNs.get(m.key())).append("\n");
         c.append("/-- Bytecode of `").append(m.key()).append("`. -/\n");
-        c.append("def code : Array JVM.Instr := #[");
-        for (int i = 0; i < m.code.size(); i++) {
-            c.append(i == 0 ? "\n  " : ",\n  ").append(m.code.get(i).lean(an));
+        if (m.code.size() <= CODE_PART) {
+            c.append("def code : Array JVM.Instr := #[");
+            for (int i = 0; i < m.code.size(); i++) {
+                c.append(i == 0 ? "\n  " : ",\n  ").append(m.code.get(i).lean(an));
+            }
+            c.append("]\n");
+        } else {
+            // a very long array literal exceeds Lean's recursion limits: write it in parts
+            int parts = (m.code.size() + CODE_PART - 1) / CODE_PART;
+            for (int k = 0; k < parts; k++) {
+                c.append("def code_p").append(k).append(" : Array JVM.Instr := #[");
+                for (int i = k * CODE_PART; i < Math.min(m.code.size(), (k + 1) * CODE_PART); i++) {
+                    c.append(i == k * CODE_PART ? "\n  " : ",\n  ").append(m.code.get(i).lean(an));
+                }
+                c.append("]\n");
+            }
+            c.append("def code : Array JVM.Instr := ");
+            for (int k = 0; k < parts; k++) c.append(k == 0 ? "" : " ++ ").append("code_p").append(k);
+            c.append("\n");
         }
-        c.append("]\n");
         c.append("def method : JVM.Method := { name := ").append(Ir.leanString(m.key()))
             .append(", maxLocals := ").append(m.maxLocals).append(", code := code");
         if (!m.handlers.isEmpty()) {
@@ -379,7 +402,7 @@ public final class Emit {
                 }
                 String body;
                 try {
-                    if (m.code.size() > 1500) throw new Lifter.LiftFailure("method too large (" + m.code.size() + " instructions)");
+                    if (m.code.size() > CODE_PART) throw new Lifter.LiftFailure("method too large (" + m.code.size() + " instructions)");
                     Lifter lf = new Lifter(m, an);
                     lf.analyse();
                     body = lf.emit();

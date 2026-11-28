@@ -83,6 +83,24 @@ def newArrayOf (e : Ty) (n : Nat) : Option HeapObj :=
   | .void => none
   | e => some (.rarr e (Array.replicate n .null))
 
+/-- System properties that only tune the JDK and exist only if the user sets them. The model's
+    JVM runs with default settings, so they are absent; every other property (the platform's
+    `os.name`, `user.dir`, ...) is outside the model. -/
+def unsetProperties : List String :=
+  ["java.lang.Integer.IntegerCache.high", "java.util.Arrays.useLegacyMergeSort"]
+
+/-- The value of system property `key` (a `String` object), if the model knows it: `null`. -/
+def propertyOf (h : Heap) (key : Ref) : NativeResult :=
+  match key with
+  | .addr a =>
+    (match h.strUnits? a with
+     | some us =>
+       bif unsetProperties.any (fun k => decide (utf16 k = us)) then .ret (some (.ref .null)) h
+       else .fail (.unsupported ("the system property " ++ String.ofList (us.map Char.ofNat) ++
+         " (it depends on the platform or the user's settings)"))
+     | none => .fail (badObj (h.get? a)))
+  | .null => .fail (.unsupported "a system property lookup with a null key")
+
 /-- Methods named `registerNatives` and `initIDs` only prepare the JVM's own linkage of other
     native methods: nothing a Java program can observe. -/
 def isLinkageOnly (key : String) : Bool :=
@@ -213,6 +231,13 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
   -- has one; without it (the model's case) the initialiser computes the same values itself
   | "jdk/internal/misc/CDS.initializeFromArchive:(Ljava/lang/Class;)V", [.ref _] => .ret none h
   | "jdk/internal/misc/CDS.getCDSConfigStatus:()I", [] => .ret (some (.int 0#32)) h
+  -- System properties (intrinsics): see `unsetProperties`
+  | "java/lang/System.getProperty:(Ljava/lang/String;)Ljava/lang/String;", [.ref k] => propertyOf h k
+  | "jdk/internal/misc/VM.getSavedProperty:(Ljava/lang/String;)Ljava/lang/String;", [.ref k] => propertyOf h k
+  | "java/lang/System.getProperty:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", [.ref k, .ref d] =>
+    (match propertyOf h k with
+     | .ret _ h' => .ret (some (.ref d)) h'
+     | r => r)
   -- System.arraycopy
   | "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
       [.ref src, .int srcPos, .ref dst, .int dstPos, .int len] =>
