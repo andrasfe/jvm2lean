@@ -1067,7 +1067,7 @@ public final class Emit {
         }
         // contents of resources of the run-time image, in a module of their own
         StringBuilder rm = new StringBuilder(banner).append("namespace Gen\n\n");
-        List<String[]> rc = Image.contents();
+        List<String[]> rc = resourceContents();
         for (int k = 0; k < rc.size(); k++) {
             rm.append("def imageData").append(k).append(" : String × String × String :=\n  (").append(Ir.leanString(rc.get(k)[0]))
                 .append(", ").append(Ir.leanString(rc.get(k)[1])).append(", \"").append(rc.get(k)[2]).append("\")\n");
@@ -1337,6 +1337,21 @@ public final class Emit {
         return (String) name;
     }
 
+    /**
+     * The resources the model has with their contents: those of java.base, and those of the
+     * other modules of {@link Image#WITH_CONTENTS} that have a class in the program.
+     */
+    private List<String[]> resourceContents() {
+        Set<String> modules = new java.util.HashSet<>(List.of("java.base"));
+        for (String cn : t.programClasses) {
+            ClassInfo c = t.classes.get(cn);
+            if (c != null && c.module != null) modules.add(c.module);
+        }
+        List<String[]> out = new ArrayList<>();
+        for (String[] r : Image.contents()) if (modules.contains(r[0])) out.add(r);
+        return out;
+    }
+
     /** How many classes deep what is initialised before this class goes. */
     private int initDepth(ClassInfo c) {
         int d = 0;
@@ -1382,7 +1397,7 @@ public final class Emit {
         MethodIr boot = an.methods.get(Boot.KEY);
         if (boot != null) ir.append("boot ").append(an.cls(Boot.CLASS)).append(' ').append(boot.id).append('\n');
         for (String[] r : Image.resources()) ir.append("imageres ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append('\n');
-        for (String[] r : Image.contents()) {
+        for (String[] r : e.resourceContents()) {
             ir.append("imagedata ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append(' ')
                 .append(r[2].isEmpty() ? "-" : r[2]).append('\n');
         }

@@ -54,8 +54,12 @@ public final class Image {
         return resources;
     }
 
-    /** Modules whose resources the model has with their contents (those of the others: by name only). */
-    public static final List<String> WITH_CONTENTS = List.of("java.base");
+    /**
+     * Modules whose resources the model has with their contents (those of the others: by name
+     * only): java.base, and java.xml (the serializers' tables of entities and output
+     * properties) for a program that has a class of it.
+     */
+    public static final List<String> WITH_CONTENTS = List.of("java.base", "java.xml");
 
     private static List<String[]> contents;
 

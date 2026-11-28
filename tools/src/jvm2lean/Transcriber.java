@@ -83,6 +83,7 @@ public final class Transcriber {
         "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D",
         "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
         "java/lang/Shutdown.halt0:(I)V", "java/lang/Shutdown.beforeHalt:()V",
+        "java/lang/ProcessHandleImpl.parent0:(JJ)J",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",
@@ -178,6 +179,9 @@ public final class Transcriber {
         "sun/nio/ch/NativeThread.current0:()J", "sun/nio/ch/NativeThread.signal0:(J)V",
         "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z",
         "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J", "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I",
+        "java/nio/MappedMemoryUtils.force0:(Ljava/io/FileDescriptor;JJ)V", "java/nio/MappedMemoryUtils.load0:(JJ)V",
+        "java/nio/MappedMemoryUtils.unload0:(JJ)V", "java/nio/MappedMemoryUtils.isLoaded0:(JJJ)Z",
         "sun/nio/ch/UnixFileDispatcherImpl.size0:(Ljava/io/FileDescriptor;)J", "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I",
         "sun/nio/ch/UnixFileDispatcherImpl.seek0:(Ljava/io/FileDescriptor;J)J", "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I",
         "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I",
@@ -366,6 +370,8 @@ public final class Transcriber {
         "java/net/ServerSocket.factory", "java/net/URL.factory", "java/net/Socket.factory",
         // Runtime.version(): parsed from the JDK's version properties when first asked for
         "java/lang/Runtime.version",
+        // the console: looked up when System.console() is first called
+        "java/lang/System.cons",
         // the filter and the filter factory of deserialization: set by the class's initialiser
         // from the properties jdk.serialFilter and jdk.serialFilterFactory, changed only by
         // ObjectInputFilter.Config.setSerialFilter / setSerialFilterFactory
@@ -937,6 +943,28 @@ public final class Transcriber {
         }
     }
 
+    /** The kinds of services of the security API (the classes with a getInstance). */
+    private static final List<String> ENGINES = List.of("Cipher", "AlgorithmParameters", "SecretKeyFactory", "Mac", "MessageDigest",
+        "KeyFactory", "KeyPairGenerator", "Signature", "KeyAgreement", "KeyGenerator", "SecureRandom", "CertificateFactory", "KeyStore",
+        "AlgorithmParameterGenerator", "KDF", "KEM", "TrustManagerFactory", "KeyManagerFactory", "SSLContext");
+
+    /** ... whether it is the base name given to ResourceBundle.getBundle. */
+    private boolean constantForBundle;
+
+    /**
+     * The classes of a resource bundle named by a constant: the base name and its variants for
+     * the root locale and English (the languages the model has locale data for by default)
+     * and for the languages the subject names.
+     */
+    private void bundleNamedBy(String base) {
+        boolean was = namesClasses;
+        namesClasses = true;
+        List<String> langs = new ArrayList<>(List.of("", "_en", "_en_US"));
+        for (String l : localesNamed) langs.add("_" + l);
+        for (String suffix : langs) classNamedBy(base + suffix);
+        namesClasses = was;
+    }
+
     /** While a string constant is transcribed: the class whose getInstance it is given to (its simple name), or null. */
     private String constantForGetInstance;
     /** ... and whether it is given to Locale.of, Locale.forLanguageTag or a constructor of Locale. */
@@ -1315,7 +1343,9 @@ public final class Transcriber {
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         // Charset.availableCharsets(): every charset this JDK has (their classes are found by
         // name, through the providers' tables)
-        if (mi.key().startsWith("java/nio/charset/Charset.availableCharsets:")) {
+        // (the XML serializer checks every encoding of its table of encodings, a resource)
+        if (mi.key().startsWith("java/nio/charset/Charset.availableCharsets:")
+                || mi.key().startsWith("com/sun/org/apache/xml/internal/serializer/Encodings$EncodingInfos.findCharsetNameFor:")) {
             for (String name : new java.util.TreeSet<>(java.nio.charset.Charset.availableCharsets().keySet())) charsetNamedBy(name);
         }
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name) || namingPackage(owner.name);
@@ -1452,14 +1482,25 @@ public final class Transcriber {
             // (is a string constant here the name given to a getInstance of the security API?)
             constantForGetInstance = null;
             constantForLocale = false;
+            constantForBundle = false;
             for (int j = idx + 1; j < Math.min(instrs.size(), idx + 4); j++) {
                 if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) {
                     String on = x.owner().asInternalName();
                     constantForGetInstance = on.substring(on.lastIndexOf('/') + 1);
                 }
+                if (instrs.get(j) instanceof InvokeInstruction x && x.owner().asInternalName().equals("java/util/ResourceBundle")
+                        && x.name().stringValue().equals("getBundle")) {
+                    constantForBundle = true;
+                }
                 if (instrs.get(j) instanceof InvokeInstruction x && (x.owner().asInternalName().equals("java/util/Locale")
                         || x.owner().asInternalName().equals("java/util/Locale$Builder"))) {
                     constantForLocale = true;
+                }
+                // (the JDK's own code makes a URL of a constant: JceSecurity's "http://null.oracle.com/")
+                if (owner.fromJdk && instrs.get(j) instanceof InvokeInstruction x && instrs.get(idx) instanceof ConstantInstruction ci
+                        && ci.constantValue() instanceof String us
+                        && (x.owner().asInternalName().equals("java/net/URL") || x.owner().asInternalName().equals("java/net/URI"))) {
+                    protocolNamedBy(us);
                 }
             }
             // new VarForm(X.class, ...): the VarHandle's implementation of each access mode is a
@@ -1652,6 +1693,15 @@ public final class Transcriber {
                     // (where it is given to a getInstance: algorithms have names like "Default",
                     // "Collection", "DOM", which are also just words)
                     if (constantForGetInstance != null) algorithmNamedBy(s, constantForGetInstance, current);
+                    // (classes of the JDK that keep the names of the algorithms they ask for in
+                    // constants and tables: key stores, the TLS implementation)
+                    else if (current.fromJdk && (current.name.startsWith("sun/security/pkcs12/") || current.name.startsWith("sun/security/ssl/")
+                                 || current.name.startsWith("com/sun/crypto/provider/"))
+                             && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
+                        for (String type : ENGINES) algorithmNamedBy(s, type, current);
+                    }
+                    // ResourceBundle.getBundle("base.name"): the bundle's classes are found by name
+                    if (constantForBundle) bundleNamedBy(s);
                     if (!current.fromJdk) {
                         charsetNamedBy(s);
                         protocolNamedBy(s);

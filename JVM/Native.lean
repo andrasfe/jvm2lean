@@ -2011,7 +2011,11 @@ def openFile (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (d : Nat) (na
   | (.other, h1) =>
     -- a device (`/dev/urandom`): it can be read; the bytes are the environment's, as many as
     -- are asked for (the record of the descriptor is marked `descriptor n device`)
-    bif write then .fail (.unsupported "writing to something that is neither a file nor a directory")
+    -- (what is written to the system's sources of random bytes goes into the system's pool:
+    -- nothing the program can read back; what it reads there is the environment's anyway)
+    bif write && (p == utf16 "/dev/urandom" || p == utf16 "/dev/random") then
+      opened h1.size (h1.alloc (.iarr .byte #[]))
+    else bif write then .fail (.unsupported "writing to something that is neither a file nor a directory")
     else
       (match env.text h1.asked "file contents" p with
        | .ok bytes =>
@@ -3098,6 +3102,27 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z", [.ref _] => some (.ret (boolVal false) h)
   | "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
   | "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
+  -- map0(fd, prot, position, length, isSync): the file's bytes from `position` on as memory.
+  -- A shared mapping (read-only 0, read-write 1) is the contents of the file themselves: the
+  -- model keeps them as one block of bytes, and the mapping is that block from `position`
+  -- on, so what is written through the mapping is in the file and the other way round.  A
+  -- private mapping (2) is a copy.  (`FileChannelImpl.map` extends the file first if it is
+  -- shorter than the mapping.)
+  | "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J", [.ref d, .int prot, .long pos, .long len, .int sync] =>
+    ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
+      bif !decide (sync = 0#32) then .fail (.unsupported "a mapping of a file in synchronous mode")
+      else bif decide (data.size < pos.toNat + len.toNat) then .fail (.unsupported "a mapping beyond the end of the file")
+      else bif decide (prot = 2#32) then
+        .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size))))
+          (h.alloc (.iarr .byte ((data.toList.drop pos.toNat).take len.toNat).toArray))
+      else .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * dc + pos.toNat)))) h
+  | "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I", [.long _, .long _] => some (.ret (some (.int 0#32)) h)
+  -- a mapping is the file: nothing to write back; whether its pages are in memory is the system's business
+  | "java/nio/MappedMemoryUtils.force0:(Ljava/io/FileDescriptor;JJ)V", [.ref _, .long _, .long _] => some (.ret none h)
+  | "java/nio/MappedMemoryUtils.load0:(JJ)V", [.long _, .long _] => some (.ret none h)
+  | "java/nio/MappedMemoryUtils.unload0:(JJ)V", [.long _, .long _] => some (.ret none h)
+  | "java/nio/MappedMemoryUtils.isLoaded0:(JJJ)Z", [.long _, .long _, .long _] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "mapping in memory" [] &&& 1#64 = 0#64))) h.ask)
   | "sun/nio/ch/UnixFileDispatcherImpl.size0:(Ljava/io/FileDescriptor;)J", [.ref d] =>
     ((fdNum P h d).bind h.fdState).map fun (_, _, _, data) => .ret (some (.long (BitVec.ofNat 64 data.size))) h
   | "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I", [.ref d] =>
@@ -4320,6 +4345,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- or -1 if there is no such process
   | "java/lang/ProcessHandleImpl.isAlive0:(J)J", [.long pid] =>
     .ret (some (.long (env.answer h.asked "process start time" [pid] &&& 0x7FFFFFFFFFFF#64))) h.ask
+  -- ProcessHandleImpl.parent0(pid, startTime): the parent's process id, or -1 if the process
+  -- is not there (any more)
+  | "java/lang/ProcessHandleImpl.parent0:(JJ)J", [.long pid, .long _] =>
+    .ret (some (.long (BitVec.ofInt 64 (((env.answer h.asked "parent process id" [pid]).toNat % 4194305 : Nat) - 1)))) h.ask
   | "java/lang/ProcessHandleImpl.getCurrentPid0:()J", [] =>
     .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "process id" []).toNat % 4194304)))) h.ask
   -- Runtime.gc(): "a suggestion"; the model has no garbage collector
