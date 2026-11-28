@@ -420,15 +420,77 @@ public final class Transcriber {
             if (!c.isInterface && !c.isAbstract) instantiate(c);
             for (MethodInfo m : c.methods.values()) need(m);
         }
-        while (!pending.isEmpty()) transcribe(pending.poll());
+        while (!pending.isEmpty() || !pendingSpecs.isEmpty()) {
+            if (!pending.isEmpty()) {
+                transcribe(pending.poll());
+            } else {
+                MethodIr sm = pendingSpecs.poll();
+                Object[] spec = specs.get(sm.key());
+                transcribeBody(sm, (MethodInfo) spec[0], (String) spec[1]);
+            }
+        }
+    }
+
+    // ---- caller-sensitive methods ---------------------------------------------------
+
+    private static final String GET_CALLER = "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;";
+    private final Map<String, Boolean> callerSensitive = new HashMap<>();
+    /** key of a specialised method -> {the method it is a copy of, internal name of the caller's class}. */
+    private final Map<String, Object[]> specs = new HashMap<>();
+    private final Deque<MethodIr> pendingSpecs = new ArrayDeque<>();
+    /** While a specialised copy is transcribed: the class its callers are in. */
+    private String currentCaller;
+
+    /** Does the method ask {@code Reflection.getCallerClass()} who called it? */
+    private boolean isCallerSensitive(MethodInfo m) {
+        return callerSensitive.computeIfAbsent(m.key(), k -> {
+            Optional<CodeModel> code = m.mm.code();
+            if (code.isEmpty() || Boot.PATCHES.containsKey(k)) return false;
+            for (CodeElement e : code.get().elementList()) {
+                if (e instanceof InvokeInstruction x && x.opcode() == Opcode.INVOKESTATIC
+                    && (x.owner().asInternalName() + "." + x.name().stringValue() + ":" + x.type().stringValue()).equals(GET_CALLER)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    /**
+     * {@code Reflection.getCallerClass()} answers with the class of the method that called the
+     * method asking.  The model's native methods do not see the call stack; but for a call
+     * that names its target directly the answer is known when the program is translated: it is
+     * the class the call instruction is in.  Such a call is directed to a copy of the target
+     * in which the question is replaced by that class (one copy per calling class).  A class
+     * generated for a lambda or method reference counts as the class it was generated for,
+     * as the JDK arranges for caller-sensitive methods.
+     */
+    private MethodIr specialised(MethodInfo target, ClassInfo callerClass) {
+        String caller = callerClass.host().name;
+        String key = target.owner.name + "." + target.name + "$from$" + caller.replace('/', '_') + ":" + target.desc;
+        MethodIr m = methods.get(key);
+        if (m == null) {
+            m = new MethodIr(target.owner.name, target.name + "$from$" + caller.replace('/', '_'), target.desc, target.owner.fromJdk);
+            m.isStatic = target.isStatic();
+            methods.put(key, m);
+            specs.put(key, new Object[] {target, caller});
+            pendingSpecs.add(m);
+            useClass(target.owner.name);
+        }
+        return m;
     }
 
     // ---- one method -----------------------------------------------------------------
 
     private void transcribe(MethodInfo mi) {
-        MethodIr m = ir(mi);
+        transcribeBody(ir(mi), mi, null);
+    }
+
+    /** Transcribe the code of {@code mi} into {@code m}; with {@code caller}, as the copy for callers in that class. */
+    private void transcribeBody(MethodIr m, MethodInfo mi, String caller) {
+        currentCaller = caller;
         ClassInfo owner = mi.owner;
-        Optional<CodeModel> code = Boot.patch(m.key()).or(() -> mi.mm.code());
+        Optional<CodeModel> code = Boot.patch(mi.key()).or(() -> mi.mm.code());
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
             m.isNative = true;
             m.isModelled = true;
@@ -773,9 +835,12 @@ public final class Transcriber {
                     return Ins.unsupported(what + " (" + e.getMessage() + ")", "indy:other");
                 }
             }
-            case InvokeInstruction x:
+            case InvokeInstruction x: {
+                String key = x.owner().asInternalName() + "." + x.name().stringValue() + ":" + x.type().stringValue();
+                if (currentCaller != null && key.equals(GET_CALLER)) return typed(Op.ldc_class, "L" + currentCaller + ";", "ldc");
                 return invokeRef(opc, x.owner().asInternalName(), x.name().stringValue(), x.type().stringValue(),
                     x.isInterface(), current);
+            }
             default: return Ins.unsupported(mn, "other");
         }
     }
@@ -880,16 +945,24 @@ public final class Transcriber {
                 if (!mR.isStatic()) return Ins.unsupported(mn + " " + ref + " (not static)", "linkage");
                 o = Ins.of(Op.invokestatic);
                 o.cls = mR.owner.name;
-                o.callee = mR.key();
                 needInit(mR.owner);
-                need(mR);
+                if (isCallerSensitive(mR)) {
+                    o.callee = specialised(mR, current).key();
+                } else {
+                    o.callee = mR.key();
+                    need(mR);
+                }
                 break;
             case INVOKESPECIAL: {
                 MethodInfo sel = classes.selectSpecial(current, c, mR);
                 if (sel == null || sel.isStatic()) return Ins.unsupported(mn + " " + ref + " (no method to run)", "linkage");
                 o = Ins.of(Op.invokespecial);
-                o.callee = sel.key();
-                need(sel);
+                if (isCallerSensitive(sel)) {
+                    o.callee = specialised(sel, current).key();
+                } else {
+                    o.callee = sel.key();
+                    need(sel);
+                }
                 break;
             }
             default:
@@ -899,6 +972,10 @@ public final class Transcriber {
                     o = Ins.of(Op.invokespecial);
                     o.callee = mR.key();
                     need(mR);
+                } else if (isCallerSensitive(mR) && (mR.is(AccessFlag.FINAL) || mR.owner.cm.flags().has(AccessFlag.FINAL))) {
+                    // no class overrides it: the selected method is the resolved one
+                    o = Ins.of(Op.invokespecial);
+                    o.callee = specialised(mR, current).key();
                 } else {
                     o = Ins.of(opc == Opcode.INVOKEINTERFACE ? Op.invokeinterface : Op.invokevirtual);
                     o.callee = mR.key();

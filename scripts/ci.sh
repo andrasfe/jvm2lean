@@ -86,7 +86,7 @@ step "12. mutation testing of the model"
 case "${MUTATION:-sample}" in
   skip) echo "skipped" ;;
   full) python3 scripts/mutate.py ;;
-  *)    python3 scripts/mutate.py --limit 30 ;;
+  *)    python3 scripts/mutate.py --limit "${MUTATION_SAMPLE:-30}" ;;
 esac
 
 step "13. report"

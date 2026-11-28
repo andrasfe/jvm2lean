@@ -599,7 +599,9 @@ public final class Emit {
             fl.add(row.append("])").toString());
         }
         table(p, "fieldsTable", "Nat × List JVM.FieldMeta", fl);
-        ClassInfo fieldClass = t.programClasses.contains("java/lang/reflect/Field") ? t.classes.get("java/lang/reflect/Field") : null;
+        List<String> cnames = new ArrayList<>();
+        for (String cn : an.classOrder) if (cn != null) cnames.add("(" + Ir.leanString(cn) + ", " + an.cls(cn) + ")");
+        table(p, "classNamesTable", "String × Nat", cnames);
         p.append("/-- Reflective data about the classes (`JVM.Meta`): the `values()` method of each enum class,\n");
         p.append("    and what the class files say about nesting. -/\n");
         p.append("def refl : JVM.Meta where\n");
@@ -608,8 +610,7 @@ public final class Emit {
         p.append("  simpleName := fun c => simpleNameTable.lookup c\n");
         p.append("  enclosing := fun c => enclosingTable.lookup c\n");
         p.append("  fields := fun c => (fieldsTable.lookup c).getD []\n");
-        p.append("  classNamed := fun n => ").append(fieldClass == null ? "none"
-            : "bif n == \"java/lang/reflect/Field\" then some " + an.cls("java/lang/reflect/Field") + " else none").append("\n\n");
+        p.append("  classNamed := fun n => classNamesTable.lookup n\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
         p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");

@@ -604,6 +604,34 @@ def declaredFields (P : ClassTable) (fieldCls c : Nat) (fields : List FieldMeta)
     | none => none) (some (#[], h))
   r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls fieldCls) q.1))
 
+/-- The type a name denotes for `Class.forName`: a binary class name (`java.lang.String`), or
+    the descriptor of an array type with dots in its class names (`[Ljava.lang.String;`, `[[I`). -/
+def forNameTy (refl : Meta) : List Char → Option Ty
+  | '[' :: rest =>
+    (match rest with
+     | ['Z'] => some (.arr (.prim .bool)) | ['B'] => some (.arr (.prim .byte)) | ['C'] => some (.arr (.prim .char))
+     | ['S'] => some (.arr (.prim .short)) | ['I'] => some (.arr (.prim .int)) | ['F'] => some (.arr (.prim .float))
+     | ['J'] => some (.arr .long) | ['D'] => some (.arr .double)
+     | '[' :: _ => (forNameTy refl rest).map .arr
+     | 'L' :: cs =>
+       bif cs.getLast? == some ';' && !cs.contains '/' then
+         (refl.classNamed (String.ofList (cs.dropLast.map fun c => if c == '.' then '/' else c))).map fun c => .arr (.cls c)
+       else none
+     | _ => none)
+  | cs =>
+    bif cs.contains '/' || cs.contains ';' || cs.isEmpty then none
+    else (refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c))).map .cls
+
+/-- Number of the loader a `ClassLoader` reference stands for (`JVM.Class.loader`), if the
+    model knows the object. -/
+def loaderKind (h : Heap) (r : Ref) : Option Nat :=
+  match r with
+  | .null => some 0
+  | .addr a =>
+    bif h.named.lookup "class loader 1" == some a then some 1
+    else bif h.named.lookup "class loader 2" == some a then some 2
+    else none
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
@@ -795,10 +823,28 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
     .ret none { h with named := ("thread", a) :: h.named }
   | "jvm2lean/Boot.appLoader:()Ljava/lang/ClassLoader;", [] => .ret (some (.ref (h.loaderObj 2).1)) (h.loaderObj 2).2
+  -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in
+  -- loaders delegate upwards: a loader sees the classes of the loaders before it.
+  | "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;", [.ref n, .ref l] =>
+    (match n with
+     | .null => .sys .nullPointer .none h
+     | .addr na =>
+       (match h.strUnits? na, loaderKind h l with
+        | some us, some k =>
+          (match forNameTy refl (us.map Char.ofNat) with
+           | some t =>
+             bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
+             else .fail (.unsupported "Class.forName of a class the loader does not see (ClassNotFoundException)")
+           | none =>
+             .fail (.unsupported ("Class.forName(\"" ++ String.ofList (us.map Char.ofNat) ++
+               "\"): no class of the translated program has this name")))
+        | some _, none => .fail (.unsupported "Class.forName with a class loader the model does not know")
+        | none, _ => .fail (badObj (h.get? na))))
   | "jvm2lean/Boot.init:(Ljava/lang/Class;)V", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => .init c h
-     | _ => .fail .stuck)
+     | some _ => .ret none h          -- array and primitive types have nothing to initialise
+     | none => .fail .stuck)
   | "java/lang/Thread.holdsLock:(Ljava/lang/Object;)Z", [.ref r] =>
     (match r with
      | .null => .sys .nullPointer .none h

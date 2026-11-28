@@ -61,6 +61,8 @@ public final class Boot {
         NATIVES.put("init", "(Ljava/lang/Class;)V");
         // calls the static method values() of an enum class
         NATIVES.put("enumValues", "(Ljava/lang/Class;)[Ljava/lang/Object;");
+        // the class with this name that the loader can see, among the classes of the program
+        NATIVES.put("findClass", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;");
     }
 
     private Boot() {}
@@ -142,6 +144,17 @@ public final class Boot {
         // Reference$1.startThreads starts the reference-handler and finalizer threads, which act
         // only after a garbage collection has cleared a reference; the model has none.
         PATCHES.put("java/lang/ref/Reference$1.startThreads:()V", cb -> cb.return_());
+        // Class.forName0 is the JVM's class lookup: find the class the loader sees under the name
+        // (the model knows the classes of the translated program; any other name is unsupported),
+        // initialise it if asked to, and return it.
+        PATCHES.put("java/lang/Class.forName0:(Ljava/lang/String;ZLjava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Class;", cb -> {
+            Label done = cb.newLabel();
+            cb.aload(0).aload(2).invokestatic(SELF, "findClass",
+                MethodTypeDesc.of(CD_Class, CD_String, CD_ClassLoader)).astore(4);
+            cb.iload(1).ifeq(done);
+            cb.aload(4).invokestatic(SELF, "init", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
+            cb.labelBinding(done).aload(4).areturn();
+        });
         // Class.getEnumConstantsShared finds the method values() by reflection, calls it and keeps
         // the result in the field enumConstants; if anything goes wrong the result is null.
         // Here values() is called directly (through Boot.enumValues).
@@ -171,7 +184,8 @@ public final class Boot {
         // with stack maps: the class-file reader finds branch targets through them
         byte[] bytes = ClassFile.of().build(ClassDesc.ofInternalName(owner),
             (ClassBuilder clb) -> clb.withMethodBody(name, MethodTypeDesc.ofDescriptor(desc),
-                key.startsWith("java/lang/System.") || key.startsWith("java/lang/Terminator.") ? ClassFile.ACC_STATIC : 0,
+                key.startsWith("java/lang/System.") || key.startsWith("java/lang/Terminator.")
+                    || key.startsWith("java/lang/Class.forName0:") ? ClassFile.ACC_STATIC : 0,
                 body::accept));
         for (MethodModel mm : ClassFile.of().parse(bytes).methods()) {
             if (mm.methodName().stringValue().equals(name)) return mm.code();

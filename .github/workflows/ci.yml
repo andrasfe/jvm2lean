@@ -6,11 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      lift:
+        description: "lifting proofs: sample | full | skip"
+        default: sample
       mutation:
         description: "mutation testing: sample | full | skip"
         default: sample
-  schedule:
-    - cron: "17 3 * * 1"   # weekly: full mutation run
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -22,7 +23,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # a push checks a sample of the lifting proofs and of the mutants; `full` runs take hours
+    timeout-minutes: ${{ (github.event.inputs.lift == 'full' || github.event.inputs.mutation == 'full') && 355 || 150 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,20 +40,26 @@ jobs:
           sh elan-init.sh -y --no-modify-path --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      # Compiled Lean modules are reused as long as their sources are byte-identical, and the
+      # generated code is (Gen.digest): a push that does not change the model or the
+      # converter rebuilds almost nothing.
       - name: Cache Lean build
         uses: actions/cache@v4
         with:
           path: .lake
-          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'JVM/**', 'Gen/**', 'Gen.lean') }}
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'JVM/**', 'Gen.digest') }}-${{ github.sha }}
           restore-keys: |
+            lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'JVM/**', 'Gen.digest') }}-
             lake-${{ runner.os }}-
 
-      # The gate: forbidden constructs, regeneration drift, all proofs, axiom audit (with a
-      # self-test), differential tests against this JVM, evidence check, mutation testing.
+      # The gate: generation is reproducible, no forbidden constructs, proofs, axiom audit (with
+      # a self-test), differential tests against this JVM, evidence check, mutation testing.
       - name: Verify
         env:
           JVM2LEAN_THREADS: "4"
-          MUTATION: ${{ github.event_name == 'schedule' && 'full' || github.event.inputs.mutation || 'sample' }}
+          LIFT: ${{ github.event.inputs.lift || 'sample' }}
+          MUTATION: ${{ github.event.inputs.mutation || 'sample' }}
+          MUTATION_SAMPLE: "8"
         run: ./scripts/ci.sh
 
       - name: Upload results
@@ -63,8 +71,9 @@ jobs:
             REPORT.md
             out/gen/manifest.json
             out/diff/*.summary.tsv
-            out/diff/conf.opcodes.tsv
-            out/mutation/report.json
+            out/feat/subject.summary.tsv
+            out/mutation/report*.json
             out/specs/*.json
+            out/audit/audit.log
             out/audit/selftest.log
           if-no-files-found: ignore

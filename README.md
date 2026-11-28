@@ -1,9 +1,9 @@
 # jvm2lean
 
 Turns the bytecode of a Java codebase into Lean 4, proves each converted method equivalent to
-a small model of the JVM, and then checks what the code's own documentation and tests claim
-about it: a claim is either **proved**, or **refuted with a counterexample** that is checked by
-the Lean kernel and reproduced on a real JVM.
+a model of the JVM, and then checks what the code's own documentation and tests claim about
+it: a claim is either **proved**, or **refuted with a counterexample** that is checked by the
+Lean kernel and reproduced on a real JVM.
 
 The current run is on [TheAlgorithms/Java](https://github.com/TheAlgorithms/Java) at a pinned
 commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be trusted is in
@@ -12,31 +12,46 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
 ## How it works
 
 ```
- .class files ──Transcriber──▶ JVM.Instr arrays (Gen/Code)          trusted, differential-tested
-                    │
-                    ├─Lifter──▶ typed transition system + proof      untrusted, kernel-checked:
-                    │           (Gen/Lift)   theorem `correct`         bytecode ⇔ lifted form
-                    │
-                    └─Lifter──▶ closed form `fn` for loop-free        untrusted, kernel-checked:
-                                methods (Gen/Closed)                   Calls Prog id args h (fn args h)
+ .class files ──Transcriber──▶ a JVM.Program (Gen/Code, Gen/Classes)   trusted, differential-tested
+ + the JDK's       │            the subject, and every JDK method it can reach, as bytecode
+   own classes     │
+                   └─Lifter──▶ typed transition system + proof          untrusted, kernel-checked:
+                               (Gen/Lift)   theorem `correct`             bytecode ⇔ lifted form
 
- Javadoc / tests ──agent──▶ Claim + proof or counterexample          gated by quotes + kernel + JVM
+ Javadoc / tests ──agent──▶ Claim + proof or counterexample             gated by quotes + kernel + JVM
                             (Specs/, registry.json)
 ```
 
-1. **Model** (`JVM/`): values, heap, 80 instruction kinds, and an executable semantics
-   `execFrom`. Integers are `BitVec 32/64`. Anything else is `Instr.unsupported`.
-2. **Transcribe** (`tools/`): each JVM opcode maps to one constructor, or to `unsupported`
-   with a reason. JDK methods the subject calls are transcribed from the JDK's own bytecode.
-3. **Lift**: per method, one constructor per basic block carrying the live locals as typed
+1. **Model** (`JVM/`): an executable semantics `JVM.run` of the JVM's instruction set —
+   objects, fields, arrays, all invocation kinds with the JVMS rules for resolution and
+   selection, static state and class initialisation, exceptions as objects with handlers,
+   monitors, IEEE 754 arithmetic — over a heap. Integers are `BitVec 32/64`; floats are bit
+   patterns with arithmetic written from scratch. What is outside the model is an explicit
+   `unsupported`, never an approximation.
+2. **The JDK is not modelled, it is executed.** `HashMap.put`, `StringBuilder.append`,
+   `System.out.println`, `BigInteger.multiply`: the model runs the bytecode of `java.base`
+   from the pinned JDK. Only native methods are written by hand, each from its specification.
+   Before a program runs, the model replays the JVM's own start-up (`tools/.../Boot.java`):
+   thread groups, the main thread, `System.initPhase1`.
+3. **The environment is a parameter.** The clock, identity hash codes, the last bits of
+   `Math.sin`, the system properties: a program's run depends on them, the specifications do
+   not fix them. The model takes them from `JVM.Env`, about which nothing is assumed, and
+   theorems are stated for every `env`.
+4. **Transcribe** (`tools/`): each JVM opcode maps to one constructor, or to `unsupported`
+   with a reason. Linking (JVMS §5.4) is done here. `invokedynamic` call sites of javac's
+   four bootstrap methods (string concatenation, lambdas, records, pattern `switch`) become
+   calls to generated classes that do what the bootstrap method's specification says.
+5. **Lift**: per method, one constructor per basic block carrying the live locals as typed
    Lean variables (with the source's variable names), and a `step` function. Lean proves
    every block by symbolic execution of the real semantics (`jvm_sim`), and the generic
-   theorem `JVM.lift_correct` turns that into: *the bytecode terminates with outcome `o`
-   iff the lifted system does*.
-4. **Validate the model**: random verifiable bytecode and the subject's methods run on
-   HotSpot and in the compiled Lean model; outcomes must be identical. Mutants of the model
-   must be caught.
-5. **Specify**: every formal claim cites a quote (file, line) from Javadoc, tests or the JDK
+   theorem `JVM.lift_entry` turns that into: *the bytecode terminates with outcome `o` iff
+   the lifted system does*.
+6. **Validate the model**: random verifiable bytecode, random Java programs compiled by
+   javac, a suite of hand-written programs (one per language or library feature), and the
+   subject's own methods run on HotSpot and in the compiled Lean model. Return values,
+   exceptions and their messages, the contents of array arguments and the bytes written to
+   standard output must be identical. Mutants of the model must be caught.
+7. **Specify**: every formal claim cites a quote (file, line) from Javadoc, tests or the JDK
    documentation. The subject's unit-test assertions become theorems mechanically.
 
 ## Example
@@ -45,34 +60,42 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
 numbers" and implemented as `n * n`. From `Specs/TheAlgorithms/SumOfOddNumbers.lean`:
 
 ```lean
-theorem holds_without_overflow (n : I32) (h : Heap) (hn : 0 ≤ n.toInt) (hb : n.toInt ≤ 46340) :
-    ∃ r : I32, Calls Prog sumOfFirstNOddNumbers.id [.int n] h (.returned (some (.int r)) h) ∧
+theorem holds_without_overflow (env : Env) (n : I32) (h : Heap) (hn : 0 ≤ n.toInt) (hb : n.toInt ≤ 46340) :
+    ∃ r : I32, Calls (Prog env) cls sumOfFirstNOddNumbers.id [.int n] h (.returned (some (.int r)) h) ∧
       r.toInt = sumFirstOdd n.toInt.toNat
 
-theorem counterexample :
-    Calls Prog sumOfFirstNOddNumbers.id [.int 46341#32] #[]
-      (.returned (some (.int (-2147479015#32))) #[])
+theorem counterexample (env : Env) :
+    Calls (Prog env) cls sumOfFirstNOddNumbers.id [.int 46341#32] {}
+      (.returned (some (.int (-2147479015#32))) {})
 
 theorem claim_refuted : ¬ Claim
 ```
 
-### Unsupported features stay visible
-
-`BitRotate.rotateLeft` throws `new IllegalArgumentException("Shift amount cannot be negative: " + shift)`
-for a negative shift. String concatenation is outside the model, so the lifted method says so
-on exactly that path, and is fully lifted on the other (`Gen/Lift/..._BitRotate.lean`):
+The lifted form the proofs are about reads like the source (`Gen/Lift/..._GCD.lean`; the
+call is `Math.abs`, the `sys` leaf is the JVM raising `ArithmeticException`):
 
 ```lean
-def step_b0 (value shift : I32) (h : Heap) : AStep St :=
-  bif BitVec.sle 0#32 shift then AStep.jump (St.b8 value shift) h
-  else AStep.jump (St.b2 value shift) h
+def step_b12 (P : Program) (num1 num2 : I32) (h : Heap) : AStep St :=
+  AStep.call (Target.static 157 1414) [(Value.int (num1 - num2))] h RetTy.int 1
+    (fun r1' h2' => AStep.halt (Outcome.returned (some (Value.int r1')) h2'))
+    (fun e3' h4' => AStep.halt (Outcome.threw e3' h4'))
 
-def step_b2 (value shift : I32) (h : Heap) : AStep St :=
-  AStep.halt (Outcome.unsupported "invokedynamic makeConcatWithConstants (string concatenation)")
+def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St :=
+  bif decide (num2 = 0#32) then
+    AStep.sys SysExn.arithmetic divZeroMsg h 1 (fun e1' h2' => AStep.halt (Outcome.threw e1' h2'))
+  else
+    bif decide ((BitVec.srem num1 num2) = 0#32) then AStep.jump (St.b30 num1 num2 l2) h
+    else AStep.jump (St.b21 num1 num2 l2) h
 ```
 
-Any theorem about `rotateLeft` with a negative shift can only conclude `Outcome.unsupported`:
-that case is reported as unverified, not guessed.
+### What is not supported stays visible
+
+A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
+claims nothing; a result that depends on the environment is reported as such. Today that is
+mainly: reflection on methods and constructors, `Class.forName` and class loaders, method
+handles, threads, reading files and standard input, stack traces, and whatever needs the
+JDK's module system at run time (`String.format` and other locale-sensitive formatting).
+`REPORT.md` lists what the test suites ran into.
 
 ## Running it
 
@@ -80,19 +103,22 @@ Requirements: JDK 25.0.2 (the class-file API and the pinned `java.base`), Python
 [elan](https://github.com/leanprover/elan) (Lean is installed from `lean-toolchain`), git.
 
 ```sh
-scripts/ci.sh                  # everything CI does; mutation testing on a sample
-MUTATION=full scripts/ci.sh    # ... with all mutants (about 20 minutes more)
+scripts/ci.sh                  # everything CI does: a sample of the lifting proofs and of the mutants
+LIFT=full scripts/ci.sh        # ... checking every lifting proof (hours)
+MUTATION=full scripts/ci.sh    # ... with all mutants (many hours)
 ```
 
-Individual steps:
+`Gen/` (about 100 MB of Lean) is not in the repository: `scripts/convert.sh` regenerates it,
+byte for byte, and `Gen.digest` records what it must be.
 
 | step | command |
 |---|---|
 | fetch and compile the pinned subject (plain `javac`, no build plugins) | `scripts/fetch_subject.sh` |
-| convert to Lean (`Gen/`) | `java -cp out/tools jvm2lean.Main convert out/subject-classes . <label>` |
-| check all proofs | `scripts/lake.sh build Gen Specs` |
-| axiom audit | `scripts/audit.sh` |
+| convert to Lean (`Gen/`) | `scripts/convert.sh` |
+| check proofs | `scripts/lake.sh build Gen Specs` |
 | model vs. JVM on random bytecode | `scripts/conformance.sh <seed> <classes> <inputs>` |
+| model vs. JVM on random Java programs | `scripts/conformance_java.sh <seed> <packages> <cases>` |
+| model vs. JVM on the feature suite | `scripts/features.sh` |
 | model vs. JVM on the subject | `scripts/subjecttest.sh` |
 | unit-test assertions → theorems | `scripts/tests2lean.py ...` (see `scripts/ci.sh`) |
 | citation and counterexample gate | `scripts/check_evidence.py ...` |
@@ -101,18 +127,20 @@ Individual steps:
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
 
 To point the tool at another codebase: compile it to a directory of class files, run
-`convert` on that directory, and look at `out/gen/manifest.json` for what was modelled,
-lifted, or reported as unsupported.
+`java -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...` and look
+at `out/gen/manifest.json`; `Main harness` and `jvmrun` then compare its static methods with
+the real JVM.
 
 ## Layout
 
 | path | contents |
 |---|---|
-| `JVM/Basic.lean`, `Instr.lean`, `Semantics.lean` | the trusted model |
-| `JVM/Lift.lean`, `Closed.lean`, `Tactics.lean` | lifting theory and proof automation (kernel-checked) |
-| `Gen/` | generated from the subject: bytecode, lifted forms, proofs, closed forms (do not edit) |
+| `JVM/Float.lean`, `Basic.lean`, `Instr.lean`, `Semantics.lean`, `Exec.lean`, `Native.lean` | the trusted model |
+| `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean` | lifting theory and proof automation (kernel-checked) |
+| `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |
 | `Specs/` | claims with citations, proofs, counterexamples; `Tests.lean` is generated |
 | `Run/`, `Audit/` | interpreter executable for the differential tests; axiom audit |
 | `tools/` | the converter and the test harnesses (Java) |
+| `tests/features/` | the feature suite |
 | `scripts/` | pipeline, gates, pinned inputs (`subject.lock`) |
 | `agent/` | the spec-deriving agent and its protocol |

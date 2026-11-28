@@ -234,7 +234,7 @@ public final class Classes {
         }
 
         /** The class this one was generated for (see {@link Desugar}), or itself. */
-        private ClassInfo host() {
+        public ClassInfo host() {
             int i = name.indexOf("$$Indy$");
             ClassInfo h = i < 0 ? null : get(name.substring(0, i));
             return h == null ? this : h;
