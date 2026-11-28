@@ -1462,6 +1462,23 @@ public final class Transcriber {
                     constantForLocale = true;
                 }
             }
+            // new VarForm(X.class, ...): the VarHandle's implementation of each access mode is a
+            // static method of X that the form finds by its name (VarForm.resolveMemberName)
+            if (owner.fromJdk && instrs.get(idx) instanceof ConstantInstruction ci && ci.constantValue() instanceof ClassDesc cd
+                    && cd.descriptorString().startsWith("Ljava/lang/invoke/VarHandle")) {
+                for (int j = idx + 1; j < Math.min(instrs.size(), idx + 12); j++) {
+                    if (instrs.get(j) instanceof InvokeInstruction x && x.owner().asInternalName().equals("java/lang/invoke/VarForm")
+                            && x.name().stringValue().equals("<init>")) {
+                        ClassInfo impl = useClass(cd.descriptorString().substring(1, cd.descriptorString().length() - 1));
+                        for (ClassInfo k = impl; k != null && k.name.startsWith("java/lang/invoke/VarHandle"); k = k.superName == null ? null : classes.get(k.superName)) {
+                            for (MethodInfo vm : k.methods.values()) {
+                                if (vm.isStatic() && !vm.name.startsWith("<") && !vm.isPrivate() && vm.desc.startsWith("(Ljava/lang/invoke/VarHandle;")) need(vm);
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
             // (a constant of Locale in the subject)
             if (!owner.fromJdk && instrs.get(idx) instanceof FieldInstruction fx && fx.opcode() == Opcode.GETSTATIC
                     && fx.owner().asInternalName().equals("java/util/Locale") && LOCALE_CONSTANTS.containsKey(fx.name().stringValue())) {

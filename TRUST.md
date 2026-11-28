@@ -243,8 +243,12 @@ specification or, where that is silent, from what HotSpot does.
   when the program is translated by the JDK's own generator, for the usual kinds of values
   (`tools/.../Species.java` lists them); another species is unsupported. Not modelled:
   hidden classes (`Lookup.defineHiddenClass`, `LambdaMetafactory` called directly,
-  `MethodHandleProxies`), handles on caller-sensitive methods, the foreign function
-  interface.
+  `MethodHandleProxies`), handles on caller-sensitive methods, calls of native code
+  (`java.lang.foreign.Linker`).
+  The **foreign memory API** (`java.lang.foreign`: arenas, segments on the heap and off it,
+  layouts and their `VarHandle`s, bounds, alignment, read-only and lifetime checks) is the
+  JDK's own code over the memory the model has for `Unsafe`; the differential tests compare
+  it (`tests/features/feat/Foreign_.java`).
   A method reached only through a handle or reflection is part of the program if the class
   and the name are written at the lookup (`lookup.findVirtual(X.class, "name", ...)`,
   `X.class.getMethod("name")`), if it belongs to the subject, or if the JDK's lambda forms
