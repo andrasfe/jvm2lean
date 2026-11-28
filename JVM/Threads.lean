@@ -368,6 +368,124 @@ def callersOf (env : Env) (tr : List Site × Bool) : List CallerFrame :=
 def fillInStackTraceKey : String := "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;"
 def elementsOfKey : String := "java/lang/StackTraceElement.of:(Ljava/lang/Object;I)[Ljava/lang/StackTraceElement;"
 
+/-! ### Stack walks (`java.lang.StackWalker`)
+
+The JVM's part of a stack walk (HotSpot: stackwalk.cpp): `callStackWalk` fills the buffer the
+JDK made with the first frames and calls `doStackWalk`, which consumes them and asks for more
+with `fetchStackFrames`.  The frames are those of the thread, innermost first, below the frames
+of the stack walker itself.  A walk in progress is recorded in the heap by the walker object:
+how deep the stack was when it began (`stack walk <walker> depth`) and how many of its frames
+have been dealt with (`stack walk <walker> next`). -/
+
+/-- Is the frame at this site one of the stack walker's own (which a walk starts below)? -/
+def walkerFrame (refl : Meta) (P : Program) (key : String) : Bool :=
+  match refl.classNamed (keyOwner key), refl.classNamed "java/lang/StackStreamFactory$AbstractStackWalker" with
+  | some c, some w =>
+    decide (c = w) || refl.classNamed "java/lang/StackWalker" == some c ||
+      (match P.classes c with | some C => C.super == some w | none => false)
+  | _, _ => false
+
+/-- Does the JVM hide the frame of this method from a walk (a method marked `@Hidden`, a class
+    the JVM generates at run time; in the model also its own helper classes and the linkers of
+    method handles)? -/
+def hiddenSite (refl : Meta) (P : Program) (key : String) : Bool :=
+  keyOwner key == "jvm2lean/Boot" ||
+  (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+  (match refl.classNamed (keyOwner key) with
+   | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
+   | none => false)
+
+/-- The descriptor of a method as the class file has it. -/
+def execDescriptor (P : Program) (e : ExecMeta) : Option String :=
+  match allSome e.params, e.ret with
+  | some ps, some r => some ("(" ++ String.join (ps.map P.classes.descOf) ++ ")" ++ P.classes.descOf r)
+  | _, _ => none
+
+/-- Fill the frame object at `f` for the frame at `site` (`JavaFrameStream::fill_frame`): with
+    `classOnly`, its class and the method's flags; else a `ResolvedMethodName` for the method,
+    the flags, and where the frame is in the method — and (which the JVM does when asked,
+    `StackFrameInfo.expandStackFrameInfo`) the method's name and descriptor. -/
+def fillWalkFrame (refl : Meta) (P : Program) (h : Heap) (f : Nat) (site : Site) (classOnly : Bool) : Option Heap :=
+  match refl.classNamed (keyOwner site.1) with
+  | none => none
+  | some c =>
+    let name := keyName site.1
+    let desc := String.ofList (((keyMember site.1).toList.dropWhile (· != ':')).drop 1)
+    let e := (refl.execs c).find? fun x => x.name == name && execDescriptor P x == some desc
+    let mods := match e with | some x => x.modifiers % 8192 | none => 0
+    let flags := mods + (bif name == "<init>" then 131072 else 65536) +
+      (bif (match e with | some x => x.callerSensitive | none => false) then 1048576 else 0) +
+      (bif hiddenSite refl P site.1 then 4194304 else 0)
+    let cl := h.mirror P.classes (.cls c)
+    let old := match cl.2.field? P.classes f "flags" with | some (.int v) => v.toNat | _ => 0
+    let h1 := cl.2.setFieldOf P.classes f "flags" (.int (BitVec.ofNat 32 (old ||| flags)))
+    bif classOnly then some (h1.setFieldOf P.classes f "classOrMemberName" (.ref (.addr cl.1)))
+    else
+      (match refl.classNamed "java/lang/invoke/ResolvedMethodName" with
+       | some rc =>
+         let rm := h1.size
+         let h2 := h1.alloc (.obj rc (P.classes.setField rc (P.classes.fieldsOf rc) "vmholder" (.ref (.addr cl.1))))
+         let nm := h2.intern name
+         let ty := nm.2.newString desc
+         some ((((ty.2.setFieldOf P.classes f "classOrMemberName" (.ref (.addr rm))).setFieldOf P.classes f "name" (.ref (.addr nm.1))).setFieldOf
+                  P.classes f "type" (.ref (.addr ty.1))).setFieldOf P.classes f "bci" (.int (BitVec.ofNat 32 site.2)))
+       | none => none)
+
+/-- Fill the frame object at `f` for a frame of the program's caller: the method's name is
+    known; its class is the class of that name if the program has it, and otherwise an object
+    of which only the identity is known (as is the method's type). -/
+def fillCallerFrame (refl : Meta) (P : Program) (h : Heap) (f : Nat) (cf : CallerFrame) (classOnly : Bool) : Option Heap :=
+  let cl : Nat × Heap :=
+    match refl.classNamed (cf.declaringClass.replace "." "/") with
+    | some c => h.mirror P.classes (.cls c)
+    | none => (h.size, h.alloc (.opaque "the class of a frame of the program's caller"))
+  let old := match cl.2.field? P.classes f "flags" with | some (.int v) => v.toNat | _ => 0
+  let flags := 65536 + (bif decide (cf.lineNumber = -2) then 256 else 0)
+  let h1 := cl.2.setFieldOf P.classes f "flags" (.int (BitVec.ofNat 32 (old ||| flags)))
+  bif classOnly then some (h1.setFieldOf P.classes f "classOrMemberName" (.ref (.addr cl.1)))
+  else
+    (match refl.classNamed "java/lang/invoke/ResolvedMethodName" with
+     | some rc =>
+       let rm := h1.size
+       let h2 := h1.alloc (.obj rc (P.classes.setField rc (P.classes.fieldsOf rc) "vmholder" (.ref (.addr cl.1))))
+       let nm := h2.intern cf.methodName
+       let ty := nm.2.size
+       let h3 := nm.2.alloc (.opaque "the type of a method of the program's caller")
+       some (((h3.setFieldOf P.classes f "classOrMemberName" (.ref (.addr rm))).setFieldOf P.classes f "name" (.ref (.addr nm.1))).setFieldOf
+                P.classes f "type" (.ref (.addr ty)))
+     | none => none)
+
+/-- Fill up to `count` frame objects of `frames` from index `start` with the frames of the
+    thread — those of the program (`stream`), then those of its caller — from position `next`
+    on (`StackWalk::fill_in_frames`): hidden frames are passed over unless the mode shows them.
+    Gives the heap, the number filled and the new position; `none` if a frame cannot be
+    described. -/
+def fillWalk (refl : Meta) (P : Program) (mode : Nat) (stream : List Site) (callers : List CallerFrame) (frames : Array Ref)
+    (start : Nat) : Nat → Nat → Nat → Nat → Heap → Option (Heap × Nat × Nat)
+  | 0, _, filled, next, h => some (h, filled, next)
+  | fuel + 1, count, filled, next, h =>
+    bif decide (count ≤ filled) then some (h, filled, next)
+    else
+      match stream[next]? with
+      | some site =>
+        bif decide ((mode / 32) % 2 = 0) && hiddenSite refl P site.1 then
+          fillWalk refl P mode stream callers frames start fuel count filled (next + 1) h
+        else
+          (match frames[start + filled]? with
+           | some (.addr f) =>
+             (match fillWalkFrame refl P h f site (decide ((mode / 2) % 2 = 1)) with
+              | some h' => fillWalk refl P mode stream callers frames start fuel count (filled + 1) (next + 1) h'
+              | none => none)
+           | _ => none)
+      | none =>
+        (match callers[next - stream.length]?, frames[start + filled]? with
+         | some cf, some (.addr f) =>
+           (match fillCallerFrame refl P h f cf (decide ((mode / 2) % 2 = 1)) with
+            | some h' => fillWalk refl P mode stream callers frames start fuel count (filled + 1) (next + 1) h'
+            | none => none)
+         | some _, _ => none
+         | none, _ => some (h, filled, next))
+
 /-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
 def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
   let h := cfg.heap
@@ -481,6 +599,54 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
             | none => .error (.unsupported "the application class loader before the JVM has made it"))
          else .error (.unsupported "a class loader of the program's caller")
        | none => cfg.finish (.returned (some (.ref .null)) h))
+  -- AbstractStackWalker.callStackWalk(mode, skip, scope, continuation, size, start, frames)
+  -- (`JVM_CallStackWalk`): the walk begins below the stack walker's own frames and `skip` more;
+  -- the first frames are filled in; then the walker's `doStackWalk` consumes them, and what it
+  -- returns is the result.  Below the program's frames are those of its caller (on the first
+  -- thread), as the environment has them.
+  | "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;",
+      [.ref (.addr w), .int mode, .int skip, .ref _, .ref cont, .int count, .int start, .ref (.addr fa)] =>
+    let sites := cfg.sites me
+    let own := sites.dropWhile fun s => walkerFrame refl P s.1
+    let stream := own.drop skip.toNat
+    (match cont, h.get? fa, (refl.classNamed "java/lang/StackStreamFactory$AbstractStackWalker").bind fun wc =>
+             methodNamed refl wc "doStackWalk" 5 with
+     | .null, some (.rarr _ frames), some g =>
+       -- (the first thread runs what the program's caller called)
+       let callers := bif decide (me = 0) then env.callers else []
+       -- (the buffer has room for frames from `start` up to its size `count`)
+       (match fillWalk refl P mode.toNat stream callers frames start.toNat (stream.length + callers.length + 1) (count.toNat - start.toNat) 0 0 h with
+        | some (h1, filled, next) =>
+          bif decide (mode.toNat / 256 % 2 = 1) then .error (.unsupported "a stack walk with the frames' local variables (LiveStackFrame)")
+          else
+            let h2 := { h1 with named := ("stack walk " ++ toString w ++ " depth", stream.length) ::
+                                         ("stack walk " ++ toString w ++ " next", next) ::
+                                         h1.named.filter fun p => !p.1.startsWith ("stack walk " ++ toString w ++ " ") }
+            cfg.continueWith (.invoke (.special g)
+              [.ref (.addr w), .long (BitVec.ofNat 64 (w + 1)), .int skip, .int (BitVec.ofNat 32 filled), .int start,
+               .int (BitVec.ofNat 32 (start.toNat + filled))] h2)
+        | none => .error (.unsupported "a stack walk with a frame of a class that is not part of the program"))
+     | .addr _, _, _ => .error (.unsupported "a stack walk of a continuation")
+     | _, _, none => .error (.unsupported "a stack walk (StackStreamFactory.AbstractStackWalker.doStackWalk is not part of the program)")
+     | _, _, _ => .error .stuck)
+  -- fetchStackFrames(mode, anchor, lastBatchCount, count, start, frames): the next frames of
+  -- the walk the walker began (the frames of the thread below where it began are as they were)
+  | "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I",
+      [.ref (.addr w), .int mode, .long _, .int _, .int count, .int start, .ref (.addr fa)] =>
+    (match h.named.lookup ("stack walk " ++ toString w ++ " depth"), h.named.lookup ("stack walk " ++ toString w ++ " next"), h.get? fa with
+     | some depth, some next, some (.rarr _ frames) =>
+       let sites := cfg.sites me
+       let stream := sites.drop (sites.length - depth)
+       bif decide (count.toNat ≤ start.toNat) then cfg.finish (.returned (some (.int 0#32)) h)
+       else
+         let callers := bif decide (me = 0) then env.callers else []
+         (match fillWalk refl P mode.toNat stream callers frames start.toNat (stream.length + callers.length + 1) (count.toNat - start.toNat) 0 next h with
+          | some (h1, filled, next') =>
+            cfg.finish (.returned (some (.int (BitVec.ofNat 32 filled)))
+              { h1 with named := ("stack walk " ++ toString w ++ " next", next') ::
+                                 h1.named.filter fun p => p.1 != "stack walk " ++ toString w ++ " next" })
+          | none => .error (.unsupported "a stack walk with a frame of a class that is not part of the program"))
+     | _, _, _ => .error (.unsupported "a stack walk the machine has no record of"))
   -- StackTraceElement.initStackTraceElements(elements, backtrace, depth): the elements of the
   -- record that belongs to `backtrace`, then those of the program's callers
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",

@@ -309,8 +309,15 @@ specification or, where that is silent, from what HotSpot does.
   - the harness loads the classes under test with a loader of its own, so the loader's
     name in an element of such a class is `null` there and `app` in the model (as for a
     class on the class path);
-  - `StackWalker`, and the stack trace of another thread (`Thread.getStackTrace`,
-    `getAllStackTraces`), are unsupported.
+  - `StackWalker` walks the same frames (`JVM/Threads.lean`: the JVM's side of
+    `StackStreamFactory`, after HotSpot's stackwalk.cpp): the program's, then — on the first
+    thread — those of its caller, of which the model knows the method names and, for
+    classes the program has, the classes; the class of any other frame of the caller is an
+    object of which only the identity is known. A frame's line number is exact; its
+    bytecode index is unsupported (the model numbers instructions, not bytes), as are the
+    local variables of frames (`LiveStackFrame`);
+  - the stack trace of another thread (`Thread.getStackTrace`, `getAllStackTraces`) is
+    unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. The detail message is exact where the differential tests pin it

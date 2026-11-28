@@ -91,6 +91,10 @@ public final class Transcriber {
         "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;",
         "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
         "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z",
+        "java/lang/StackStreamFactory.checkStackWalkModes:()Z",
+        "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
+        "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;",
+        "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I",
         "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;",
         "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
@@ -1104,6 +1108,22 @@ public final class Transcriber {
                 if (m.key().startsWith("java/lang/ClassLoader.defineClass1:") || m.key().startsWith("java/lang/ClassLoader.defineClass0:")) {
                     definesClasses = true;
                     proxyClasses();
+                }
+                if (m.key().startsWith("java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:")) {
+                    // what the JVM calls with the first frames of a walk; the objects it puts in the frames
+                    MethodInfo walk = owner.declared("doStackWalk", "(JIIII)Ljava/lang/Object;");
+                    if (walk != null) need(walk);
+                    ClassInfo r = useClass("java/lang/invoke/ResolvedMethodName");
+                    if (r != null) instantiate(r);
+                    // (the JDK makes the frame objects by their constructor, found by reflection)
+                    for (String fc : new String[] {"java/lang/StackFrameInfo", "java/lang/ClassFrameInfo"}) {
+                        ClassInfo f = useClass(fc);
+                        MethodInfo init = f == null ? null : f.declared("<init>", "(Ljava/lang/StackWalker;)V");
+                        if (init != null) {
+                            instantiate(f);
+                            need(init);
+                        }
+                    }
                 }
                 if (m.key().equals("java/lang/Thread.start0:()V")) {
                     // what the JVM calls on a started thread: run(), then exit(); for an

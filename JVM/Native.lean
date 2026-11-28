@@ -289,6 +289,14 @@ def Heap.mirrorTy? (h : Heap) (r : Ref) : Option Ty :=
   | .addr a => h.mirrorOf? a
   | .null => none
 
+/-- What a native method that expects a `Class` object answers for another reference: for an
+    object of which only the identity is known (the class of a frame of the program's caller),
+    that it is outside the model; for anything else, that the state is ill-typed. -/
+def Heap.notMirror (h : Heap) (r : Ref) : Outcome :=
+  match r with
+  | .addr a => badObj (h.get? a)
+  | .null => .stuck
+
 /-- A new array with component type `e` and `n` elements, each the zero of the type. -/
 def newArrayOf (e : Ty) (n : Nat) : Option HeapObj :=
   match e with
@@ -3183,6 +3191,11 @@ def Heap.fillCaller (h : Heap) (P : ClassTable) (e : Nat) (f : CallerFrame) (sta
     f.fileName f.lineNumber
 
 /-- The native methods the machine with threads carries out itself (by key). -/
+def callStackWalkKey : String :=
+  "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;"
+def fetchStackFramesKey : String :=
+  "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I"
+
 def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
   key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
@@ -3193,7 +3206,8 @@ def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
   -- (the stack is the machine's)
   key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V" ||
-  key == "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;"
+  key == "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;" ||
+  key == callStackWalkKey || key == fetchStackFramesKey
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
@@ -3331,7 +3345,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h
      | some _ => .ret (boolVal false) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getSuperclass:()Ljava/lang/Class;", [.ref r] =>
     -- null for Object, interfaces, primitive types and void; Object for arrays
     (match h.mirrorTy? r with
@@ -3341,7 +3355,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | none => .ret (some (.ref .null)) h)
      | some (.arr _) => .ret (some (.ref (.addr (h.mirror P (.cls Cls.object)).1))) (h.mirror P (.cls Cls.object)).2
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.isInstance:(Ljava/lang/Object;)Z", [.ref r, .ref o] =>
     (match h.mirrorTy? r with
      | some t =>
@@ -3351,15 +3365,15 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           (match h.tyOf? b with
            | some s => .ret (boolVal (P.subTy s t)) h
            | none => .fail (badObj (h.get? b))))
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.isAssignableFrom:(Ljava/lang/Class;)Z", [.ref r, .ref o] =>
     (match h.mirrorTy? r, o with
      | some _, .null => .sys .nullPointer .none h
      | some t, o =>
        (match h.mirrorTy? o with
         | some s => .ret (boolVal (P.assignable s t)) h
-        | none => .fail .stuck)
-     | none, _ => .fail .stuck)
+        | none => .fail (h.notMirror o))
+     | none, _ => .fail (h.notMirror r))
   -- What the class file says about nesting (HotSpot: JVM_GetDeclaringClass,
   -- JVM_GetSimpleBinaryName, JVM_GetEnclosingMethodInfo); the strings are new objects
   | "java/lang/Class.getDeclaringClass0:()Ljava/lang/Class;", [.ref r] =>
@@ -3369,7 +3383,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some d => .ret (some (.ref (.addr (h.mirror P (.cls d)).1))) (h.mirror P (.cls d)).2
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getSimpleBinaryName0:()Ljava/lang/String;", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) =>
@@ -3377,7 +3391,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some n => .ret (some (.ref (.addr (h.newString n).1))) (h.newString n).2
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getEnclosingMethod0:()[Ljava/lang/Object;", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) =>
@@ -3393,7 +3407,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             (strs.2.2.alloc (.rarr (.cls Cls.object) #[.addr m.1, strs.1, strs.2.1]))
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Reflection.getClassAccessFlags: the access flags as written in the class file
   -- (HotSpot: JVM_GetClassAccessFlags; `public final abstract` for a primitive type)
   | "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I", [.ref r] =>
@@ -3401,7 +3415,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classFlags c)))) h
      | some (.arr _) => .fail (.unsupported "Reflection.getClassAccessFlags of an array class")
      | some _ => .ret (some (.int 0x411#32)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Reference.refersTo0: is this the referent? (the model has no garbage collector: a
   -- reference keeps its referent until the program clears it)
   | "java/lang/ref/Reference.refersTo0:(Ljava/lang/Object;)Z", [.ref (.addr a), .ref o] =>
@@ -3559,7 +3573,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
               (match newArrayOf e n.toNat with
                | some o => .ret (some (.ref (.addr h.size))) (h.alloc o)
                | none => .fail .stuck)
-          | none => .fail .stuck))
+          | none => .fail (h.notMirror r)))
   -- Array.multiNewArray (`Reflection::reflect_new_multi_array`)
   | "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;", [.ref r, .ref dims] =>
     (match dims with
@@ -3582,7 +3596,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
                      else
                        .ret (some (.ref (h.allocMulti (arrTimes ds.size e) (ds.toList.map (·.toNat))).1))
                          (h.allocMulti (arrTimes ds.size e) (ds.toList.map (·.toNat))).2
-                   | none => .fail .stuck)))
+                   | none => .fail (h.notMirror r))))
         | _ => .fail .stuck))
   -- NullPointerException.getExtendedNPEMessage (`JVM_GetExtendedNPEMessage`): the "helpful"
   -- message computed from the bytecode.  The model's JVM is HotSpot started with
@@ -3669,12 +3683,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (some (.ref (optBytes h (refl.rawAttr c "class")).1)) (optBytes h (refl.rawAttr c "class")).2
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getRawTypeAnnotations:()[B", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (some (.ref (optBytes h (refl.rawAttr c "class type")).1)) (optBytes h (refl.rawAttr c "class type")).2
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/reflect/Field.getTypeAnnotationBytes0:()[B", [.ref f] =>
     (match memberSlot? P h f with
      | some (c, n) =>
@@ -3754,12 +3768,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        .ret (some (.ref (.addr (classArray P h [.cls Cls.cloneable, .cls Cls.serializable]).1)))
          (classArray P h [.cls Cls.cloneable, .cls Cls.serializable]).2
      | some _ => .ret (some (.ref (.addr (classArray P h []).1))) (classArray P h []).2
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.isRecord0:()Z", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h
      | some _ => .ret (some (.int 0#32)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Class.getRecordComponents0 (`JVM_GetRecordComponents`): `null` for a class that is not a record
   | "java/lang/Class.getRecordComponents0:()[Ljava/lang/reflect/RecordComponent;", [.ref r] =>
     (match h.mirrorTy? r with
@@ -3774,7 +3788,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
            | none => .fail (.unsupported "reflection on a record component with a type that is not part of the program"))
         | some _, none => .fail (.unsupported "reflection (java.lang.reflect.RecordComponent is not part of the program)"))
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Class.getPermittedSubclasses0 (`JVM_GetPermittedSubclasses`): `null` for a class that is not sealed
   | "java/lang/Class.getPermittedSubclasses0:()[Ljava/lang/Class;", [.ref r] =>
     (match h.mirrorTy? r with
@@ -3786,7 +3800,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
            | some cs => .ret (some (.ref (.addr (classArray P h (cs.map .cls)).1))) (classArray P h (cs.map .cls)).2
            | none => .fail (.unsupported "a permitted subclass that is not part of the translated program")))
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getNestHost0:()Ljava/lang/Class;", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) =>
@@ -3794,7 +3808,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some hc => .ret (some (.ref (.addr (h.mirror P (.cls hc)).1))) (h.mirror P (.cls hc)).2
         | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
      | some _ => .ret (some (.ref r)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Class.getNestMembers0 (`JVM_GetNestMembers`): the host, then its members
   | "java/lang/Class.getNestMembers0:()[Ljava/lang/Class;", [.ref r] =>
     (match h.mirrorTy? r with
@@ -3815,7 +3829,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some ms => .ret (some (.ref (.addr (classArray P h (ms.map .cls)).1))) (classArray P h (ms.map .cls)).2
         | none => .fail (.unsupported "a member class that is not part of the translated program"))
      | some _ => .ret (some (.ref (.addr (classArray P h []).1))) (classArray P h []).2
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Class.getGenericSignature0 (`JVM_GetClassSignature`): a new string, or `null`
   | "java/lang/Class.getGenericSignature0:()Ljava/lang/String;", [.ref r] =>
     (match h.mirrorTy? r with
@@ -3824,7 +3838,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some s => .ret (some (.ref (.addr (h.newString s).1))) (h.newString s).2
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Class.getClassFileVersion0 (`JVM_GetClassFileVersion`): for a primitive type the latest
   -- version, which is that of the class file of `java.lang.Object` in this JVM's library
   | "java/lang/Class.getClassFileVersion0:()I", [.ref r] =>
@@ -3832,14 +3846,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classVersion c)))) h
      | some (.arr _) => .fail .stuck
      | some _ => .ret (some (.int (BitVec.ofNat 32 (refl.classVersion Cls.object % 65536)))) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Class.getClassAccessFlagsRaw0 (`JVM_GetClassAccessFlags`)
   | "java/lang/Class.getClassAccessFlagsRaw0:()I", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classFlags c)))) h
      | some (.arr _) => .fail .stuck
      | some _ => .ret (some (.int 0x411#32)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- java.lang.String.intern: the canonical object with these contents (this one, if there is none yet)
   | "java/lang/String.intern:()Ljava/lang/String;", [.ref (.addr a)] =>
     (match h.strUnits? a with
@@ -3889,13 +3903,45 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .fail (.unsupported "a stack trace (needs the machine with threads)")
   | "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;", _ =>
     .fail (.unsupported "the class loaders on the stack (needs the machine with threads)")
+  | "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;", _ =>
+    .fail (.unsupported "a stack walk (needs the machine with threads)")
+  | "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I", _ =>
+    .fail (.unsupported "a stack walk (needs the machine with threads)")
+  -- StackStreamFactory.checkStackWalkModes: do the JDK's constants for the modes of a stack
+  -- walk agree with the JVM's?  (They are the JDK's own.)
+  | "java/lang/StackStreamFactory.checkStackWalkModes:()Z", [] => .ret (boolVal true) h
+  -- StackTraceElement.initStackTraceElement(element, frame) (`JVM_InitStackTraceElement`): the
+  -- element for a frame a stack walk has filled in — its class (in the frame's
+  -- `ResolvedMethodName`), the method's name and descriptor, and where it is in the method
+  -- (the machine put its instruction number where the JVM has the bytecode index)
+  | "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
+      [.ref (.addr e), .ref (.addr f)] =>
+    (match h.field? P f "classOrMemberName", h.field? P f "name", h.field? P f "type", h.field? P f "bci" with
+     | some (.ref (.addr rm)), some (.ref (.addr na)), some (.ref (.addr ta)), some (.int pc) =>
+       let desc : Option String :=
+         match h.strUnits? ta with
+         | some us => some (String.ofList (us.map Char.ofNat))
+         | none => (methodTypeOf P h (.addr ta)).map fun p => "(" ++ String.join (p.1.map P.descOf) ++ ")" ++ P.descOf p.2
+       (match h.field? P rm "vmholder", h.strUnits? na, desc with
+        | some (.ref cr), some nus, some d =>
+          (match h.mirrorTy? cr with
+           | some (.cls c) =>
+             (match (P c).bind fun C => h.fillFrame refl P e (C.name ++ "." ++ String.ofList (nus.map Char.ofNat) ++ ":" ++ d) pc.toNat with
+              | some h' => .ret none h'
+              | none => .fail .stuck)
+           | some _ => .fail .stuck
+           | none => .fail (h.notMirror cr))
+        | _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
+     | _, _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
+  | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
+    .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
   -- ObjectStreamClass.hasStaticInitializer (the JDK's ObjectStreamClass.c): does the class
   -- itself declare a static initialiser?
   | "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (boolVal ((refl.execs c).any fun e => e.name == "<clinit>")) h
      | some _ => .ret (boolVal false) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
   | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
   | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"
@@ -4086,7 +4132,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.mirrorTy? r with
      | some (.cls c) => .init c h
      | some _ => .ret none h          -- array and primitive types have nothing to initialise
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Thread.holdsLock:(Ljava/lang/Object;)Z", [.ref r] =>
     (match r with
      | .null => .sys .nullPointer .none h

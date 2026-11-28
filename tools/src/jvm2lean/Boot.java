@@ -66,6 +66,8 @@ public final class Boot {
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
     static {
+        // the bytecode index of a frame of a stack walk: outside the model
+        NATIVES.put("bytecodeIndex", "()I");
         // a new object of the class, its fields zero (no constructor runs)
         NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
         // the class file of the proxy class for these interfaces and access flags, under this name
@@ -262,6 +264,15 @@ public final class Boot {
             cb -> cb.aload(0).aload(1).invokevirtual(ClassDesc.of("jdk.internal.misc.Unsafe"), "ensureClassInitialized",
                     MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class))
                 .aload(1).invokestatic(SELF, "allocate", MethodTypeDesc.of(ConstantDescs.CD_Object, CD_Class)).areturn());
+        // StackFrameInfo.getByteCodeIndex: -1 for a native method, else the index the JVM stored.
+        // The model stores its own number of the instruction there (for the line numbers); the
+        // bytecode index it does not have.
+        PATCHES.put("java/lang/StackFrameInfo.getByteCodeIndex:()I", cb -> {
+            Label notNative = cb.newLabel();
+            cb.aload(0).invokevirtual(ClassDesc.of("java.lang.StackFrameInfo"), "isNativeMethod", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                .ifeq(notNative).iconst_m1().ireturn();
+            cb.labelBinding(notNative).invokestatic(SELF, "bytecodeIndex", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn();
+        });
         // Lambda forms are interpreted (tools/rt: java.lang.invoke.ModelHandles has the whole
         // story).  HotSpot runs a method handle through bytecode the JDK generates from the
         // handle's lambda form when the form is made ("prepared", "compiled"); the model
