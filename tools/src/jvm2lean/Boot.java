@@ -55,7 +55,7 @@ public final class Boot {
         "ioException", "(Ljava/lang/String;)V",
         "classNotFound", "(Ljava/lang/String;)V", "fileNotFound", "(Ljava/lang/String;)V",
         "indexOutOfBounds", "(Ljava/lang/String;)V", "interruptedException", "(Ljava/lang/String;)V",
-        "interrupted", "(Ljava/lang/String;)V")));   // sorted: what is generated must not depend on the run
+        "interrupted", "(Ljava/lang/String;)V", "unixException", "(Ljava/lang/String;)V")));   // sorted: what is generated must not depend on the run
 
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
@@ -74,6 +74,8 @@ public final class Boot {
         NATIVES.put("imageHas", "(Ljava/lang/String;Ljava/lang/String;)Z");
         // the contents of a resource of a module of the run-time image (a new array), or null
         NATIVES.put("imageBytes", "(Ljava/lang/String;Ljava/lang/String;)[B");
+        // the size of a page of memory on this machine
+        NATIVES.put("pageSize", "()I");
         // reflective invocation (HotSpot's Reflection::invoke), in steps: initialise the declaring
         // class; allocate (for a constructor); check receiver and arguments; call
         NATIVES.put("reflInit", "(Ljava/lang/reflect/Executable;)V");
@@ -112,6 +114,12 @@ public final class Boot {
             clb.withMethodBody("classNotFound", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(cnfe).dup().aload(0)
                     .invokespecial(cnfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
+            // sun.nio.fs.UnixException(errno): the argument is the number, in decimal
+            ClassDesc ux = ClassDesc.of("sun.nio.fs.UnixException");
+            clb.withMethodBody("unixException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(ux).dup().aload(0)
+                    .invokestatic(ConstantDescs.CD_Integer, "parseInt", MethodTypeDesc.of(ConstantDescs.CD_int, CD_String))
+                    .invokespecial(ux, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int)).athrow());
             ClassDesc fnfe = ClassDesc.of("java.io.FileNotFoundException");
             clb.withMethodBody("fileNotFound", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(fnfe).dup().aload(0)
@@ -196,6 +204,13 @@ public final class Boot {
         // Terminator.setup installs handlers for the signals HUP, INT and TERM. No signal arrives
         // in the model, so no handler ever runs.
         PATCHES.put("java/lang/Terminator.setup:()V", cb -> cb.return_());
+        // Loading one of the JDK's own native libraries (libnio, libnet, ...): their functions
+        // are the native methods the model implements itself, there is nothing to load.
+        PATCHES.put("jdk/internal/loader/BootLoader.loadLibrary:(Ljava/lang/String;)V", cb -> cb.return_());
+        // Unsafe.pageSize() reads a constant the JVM stores at start-up (UnsafeConstants.PAGE_SIZE):
+        // the page size of the machine, which the model's environment says.
+        PATCHES.put("jdk/internal/misc/Unsafe.pageSize:()I",
+            cb -> cb.invokestatic(SELF, "pageSize", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn());
         // Reference$1.startThreads starts the reference-handler and finalizer threads, which act
         // only after a garbage collection has cleared a reference; the model has none.
         PATCHES.put("java/lang/ref/Reference$1.startThreads:()V", cb -> cb.return_());

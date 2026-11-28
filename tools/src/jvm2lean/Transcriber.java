@@ -111,6 +111,32 @@ public final class Transcriber {
         "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
+        // java.nio.file on Unix (JVM/Native.lean: nioCall)
+        "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I", "sun/nio/fs/LinuxFileSystem.directCopy0:(IIJ)I",
+        "sun/nio/fs/LinuxNativeDispatcher.posix_fadvise:(IJJI)I", "sun/nio/fs/LinuxNativeDispatcher.init:()V",
+        "sun/nio/fs/UnixNativeDispatcher.init:()I", "sun/nio/fs/UnixNativeDispatcher.fchmodatNoFollowSupported0:()Z",
+        "sun/nio/fs/UnixNativeDispatcher.getcwd:()[B", "sun/nio/fs/UnixNativeDispatcher.strerror:(I)[B",
+        "sun/nio/fs/UnixNativeDispatcher.stat0:(JLsun/nio/fs/UnixFileAttributes;)I", "sun/nio/fs/UnixNativeDispatcher.lstat0:(JLsun/nio/fs/UnixFileAttributes;)V",
+        "sun/nio/fs/UnixNativeDispatcher.fstat0:(ILsun/nio/fs/UnixFileAttributes;)V", "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I",
+        "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", "sun/nio/fs/UnixNativeDispatcher.close0:(I)V",
+        "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", "sun/nio/fs/UnixNativeDispatcher.dup:(I)I",
+        "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
+        "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V",
+        "sun/nio/fs/UnixNativeDispatcher.realpath0:(J)[B", "sun/nio/fs/UnixNativeDispatcher.opendir0:(J)J",
+        "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B", "sun/nio/fs/UnixNativeDispatcher.closedir:(J)V",
+        "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V", "sun/nio/fs/BsdNativeDispatcher.clonefile0:(JJI)I",
+        "sun/nio/ch/IOUtil.fdVal:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/IOUtil.setfdVal:(Ljava/io/FileDescriptor;I)V",
+        "sun/nio/ch/IOUtil.iovMax:()I", "sun/nio/ch/IOUtil.writevMax:()J",
+        "sun/nio/ch/IOUtil.fdLimit:()I", "sun/nio/ch/IOUtil.configureBlocking:(Ljava/io/FileDescriptor;Z)V",
+        "sun/nio/ch/NativeThread.init:()V", "sun/nio/ch/NativeThread.supportPendingSignals0:()Z",
+        "sun/nio/ch/NativeThread.current0:()J", "sun/nio/ch/NativeThread.signal0:(J)V",
+        "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z",
+        "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.size0:(Ljava/io/FileDescriptor;)J", "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.seek0:(Ljava/io/FileDescriptor;J)J", "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.write0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/UnixFileDispatcherImpl.pwrite0:(Ljava/io/FileDescriptor;JIJ)I",
+        "sun/nio/ch/FileDispatcherImpl.transferTo0:(Ljava/io/FileDescriptor;JJLjava/io/FileDescriptor;Z)J", "sun/nio/ch/FileKey.init:(Ljava/io/FileDescriptor;[J)V",
         // the file system (JVM/Native.lean: files the program creates, writes and removes)
         "java/io/FileOutputStream.open0:(Ljava/lang/String;Z)V", "java/io/RandomAccessFile.open0:(Ljava/lang/String;I)V",
         "java/io/RandomAccessFile.readBytes0:([BII)I", "java/io/RandomAccessFile.read0:()I",
@@ -167,7 +193,8 @@ public final class Transcriber {
         "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
         + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
-        + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*)");
+        + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*"
+        + "|allocateMemory0:.*|freeMemory0:.*|reallocateMemory0:.*|setMemory0:.*|copyMemory0:.*)");
 
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
@@ -257,7 +284,17 @@ public final class Transcriber {
         "java/math/BigDecimal.BIG_TEN_POWERS_TABLE", "java/math/BigInteger.powerCache",
         // set by the static initialiser of java.lang.ref.Cleaner; read to get at the
         // implementation of a Cleaner object, which exists only after that initialiser has run
-        "jdk/internal/ref/CleanerImpl.cleanerImplAccess");
+        "jdk/internal/ref/CleanerImpl.cleanerImplAccess",
+        // the page size, asked for when first needed (never changes)
+        "java/nio/Bits.PAGE_SIZE",
+        // the limit on memory outside the heap for direct buffers, read from the JVM's settings
+        // when a direct buffer is first allocated
+        "java/nio/Bits.MEMORY_LIMIT_SET", "java/nio/Bits.MAX_MEMORY",
+        // the list of the cleaners of direct buffers (never handed out; what is in it when the
+        // program starts only matters to the garbage collector)
+        "jdk/internal/ref/Cleaner.first",
+        // "this file system cannot copy a file directly": false until a first attempt fails
+        "sun/nio/fs/UnixFileSystem.directCopyNotSupported");
 
     /** class -> key of the synthetic initialiser that stands for its {@code <clinit>} plus start-up actions. */
     public final Map<String, String> clinitOverride = new HashMap<>();

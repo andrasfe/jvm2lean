@@ -385,6 +385,24 @@ public final class Emit {
         return out;
     }
 
+    /** Classes whose constants describe the platform the JDK was built for. */
+    private static final List<String> PLATFORM_CONSTANTS = List.of("sun/nio/fs/UnixConstants");
+
+    /** The {@code int} constants of {@link #PLATFORM_CONSTANTS}: {"class.field", value}. */
+    private List<String[]> platformConstants() {
+        List<String[]> out = new ArrayList<>();
+        for (String cn : PLATFORM_CONSTANTS) {
+            ClassInfo c = t.classes.get(cn);
+            if (c == null) continue;
+            for (java.lang.classfile.FieldModel f : c.cm.fields()) {
+                if (!f.fieldType().stringValue().equals("I")) continue;
+                f.findAttribute(java.lang.classfile.Attributes.constantValue()).ifPresent(a ->
+                    out.add(new String[] {cn + "." + f.fieldName().stringValue(), String.valueOf(a.constant().constantValue())}));
+            }
+        }
+        return out;
+    }
+
     /** The methods that are native in their class file and have a body in the model (the
      *  translator's replacement): their frames are those of native methods. */
     private List<String[]> nativeFrames() {
@@ -816,6 +834,9 @@ public final class Emit {
         List<String> nf = new ArrayList<>();
         for (String[] x : nativeFrames()) nf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
         table(names, "nativeFrameTable", "Nat × String", nf);
+        List<String> pc = new ArrayList<>();
+        for (String[] x : platformConstants()) pc.add("(" + Ir.leanString(x[0]) + ", (" + x[1] + " : Int))");
+        table(names, "platformConstTable", "String × Int", pc);
         write(gen.resolve("Meta").resolve("Names.lean"), names.append("end Gen\n").toString());
         metaImports.append("import Gen.Meta.Names\n");
         // line numbers: per class, per method
@@ -848,6 +869,7 @@ public final class Emit {
         p.append("  sourceFile := fun c => sourceFileTable.lookup c\n");
         p.append("  hiddenFrame := fun c s => hiddenFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
+        p.append("  platformConst := fun n => platformConstTable.lookup n\n");
         p.append("  lines := fun c s => ((linesTable.lookup c).bind fun ms => ms.lookup s).getD []\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
@@ -1024,6 +1046,7 @@ public final class Emit {
             if (sf != null) ir.append("srcfile ").append(an.cls(cn)).append(' ').append(Ir.hex(sf)).append('\n');
         }
         for (String[] x : e.hiddenFrames()) ir.append("hiddenframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
+        for (String[] x : e.platformConstants()) ir.append("const ").append(Ir.hex(x[0])).append(' ').append(x[1]).append('\n');
         for (String[] x : e.nativeFrames()) ir.append("nativeframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
         for (Map.Entry<Integer, Map<String, List<Integer>>> ce : e.lineTables().entrySet()) {
             for (Map.Entry<String, List<Integer>> me : ce.getValue().entrySet()) {

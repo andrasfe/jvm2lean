@@ -1606,6 +1606,15 @@ public final class Harness {
         if (withCallers) sb.append(callerLines());
         // the working directory; and the sandbox, which every run finds empty
         sb.append("cwd ").append(Ir.hex(System.getProperty("user.dir"))).append('\n');
+        // the size of a page of memory on this machine
+        try {
+            Class<?> u = Class.forName("sun.misc.Unsafe");
+            java.lang.reflect.Field f = u.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            sb.append("pagesize ").append(u.getMethod("pageSize").invoke(f.get(null))).append('\n');
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // unknown: the model's environments choose
+        }
         if (SANDBOX != null) sb.append("sandbox ").append(Ir.hex(SANDBOX.toString())).append('\n');
         Method vm = raw.getDeclaredMethod("vmProperties");
         vm.setAccessible(true);

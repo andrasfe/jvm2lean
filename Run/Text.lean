@@ -225,6 +225,7 @@ structure Loaded where
   sourceFile : Std.HashMap Nat String := {}
   hiddenFrames : Std.HashSet (Nat × String) := {}
   nativeFrames : Std.HashSet (Nat × String) := {}
+  platformConsts : Std.HashMap String Int := {}
   /-- Line tables by class and `name:descriptor`. -/
   lines : Std.HashMap (Nat × String) (List Nat) := {}
 
@@ -247,6 +248,7 @@ def Loaded.refl (l : Loaded) : Meta where
   sourceFile := fun c => l.sourceFile.get? c
   hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
+  platformConst := fun n => l.platformConsts.get? n
   lines := fun c s => (l.lines.get? (c, s)).getD []
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -269,6 +271,8 @@ structure Settings where
   /-- A directory that is empty when a run starts (line `sandbox <hex>`): the harness
       clears it before every run, so every test environment knows what is in it. -/
   sandbox : Option String := none
+  /-- The size of a page of memory on the harness's machine (line `pagesize <n>`). -/
+  pageSize : Option Nat := none
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
@@ -334,6 +338,15 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- nothing is in it (in every environment)
     if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
       BitVec.ofNat 64 (if s.place (args.map (·.toNat)) == 1 then 3 else 0)
+    -- which file a file is: a number that depends on the file, not on when it is asked for
+    else if what == "file inode" then
+      BitVec.ofNat 64 (mix (args.foldl (fun acc a => mix (acc + UInt64.ofNat a.toNat + 1)) (UInt64.ofNat (seed * 0x9E3779B97F4A7C15)))).toNat
+    -- the machine's page size, if the harness recorded it (the answer is the exponent over 4096)
+    else if what == "page size" && s.pageSize.isSome then
+      BitVec.ofNat 64 (Nat.log2 ((s.pageSize.getD 4096) / 4096))
+    -- a file the program makes can be read and written by its owner and read by all (umask 022)
+    else if what == "file permissions" && seed ≤ 2 then
+      BitVec.ofNat 64 (if (args.headD 0).toNat == 16384 then 493 else 420)
     else
     match libm what args with
     | some r =>
@@ -558,6 +571,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match c.toNat?, unhex n with
             | some c, some n => out := { out with sourceFile := out.sourceFile.insert c n }
             | _, _ => throw s!"line {lineNo}: bad srcfile line"
+          | ["const", n, v] =>
+            match unhex n, v.toInt? with
+            | some n, some v => out := { out with platformConsts := out.platformConsts.insert n v }
+            | _, _ => throw s!"line {lineNo}: bad const line"
           | ["nativeframe", c, n] =>
             match c.toNat?, unhex n with
             | some c, some n => out := { out with nativeFrames := out.nativeFrames.insert (c, n) }
@@ -611,6 +628,7 @@ def parseSettings (text : String) : Except String Settings := do
       match unhex v with
       | some d => out := { out with cwd := d }
       | none => throw s!"bad line: {line}"
+    | ["pagesize", v] => out := { out with pageSize := v.toNat? }
     | ["sandbox", v] =>
       match unhex v with
       | some d => out := { out with sandbox := some d }
