@@ -1,0 +1,494 @@
+package jvm2lean;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.Attributes;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.FieldModel;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.constantpool.ClassEntry;
+import java.lang.constant.ConstantDesc;
+import java.lang.reflect.AccessFlag;
+import java.net.URI;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
+
+/**
+ * The classes of a program and the link-time rules of the JVM specification.
+ *
+ * <p>TRUSTED like the transcriber: field layout, field and method resolution (JVMS §5.4.3),
+ * the overriding relation (§5.4.5), method selection (§5.4.6), the {@code invokespecial} rule
+ * (§6.5) and the initialisation order (§5.5 step 7) are computed here, once, and written into
+ * the instructions and the class table of the Lean program.  Each method below follows the
+ * numbered rules of the specification literally; the differential tests run programs whose
+ * outcome depends on them (random class hierarchies with overriding, interfaces with default
+ * methods, private and package-private methods, static state).
+ */
+public final class Classes {
+    public static final String OBJECT = "java/lang/Object";
+    /** Classes with a fixed id in every program ({@code JVM.Cls}). */
+    public static final List<String> WELL_KNOWN = List.of(
+        "java/lang/Object", "java/lang/String", "java/lang/Class", "java/lang/Cloneable", "java/io/Serializable");
+
+    public static final class FieldInfo {
+        public final ClassInfo owner;
+        public final String name;
+        public final String desc;
+        public final boolean isStatic;
+        /** Value of the ConstantValue attribute (Integer, Long, Float, Double, String), or null. */
+        public final ConstantDesc constant;
+
+        FieldInfo(ClassInfo owner, FieldModel fm) {
+            this.owner = owner;
+            this.name = fm.fieldName().stringValue();
+            this.desc = fm.fieldType().stringValue();
+            this.isStatic = fm.flags().has(AccessFlag.STATIC);
+            this.constant = isStatic
+                ? fm.findAttribute(Attributes.constantValue()).map(a -> a.constant().constantValue()).orElse(null)
+                : null;
+        }
+    }
+
+    /** A method declared by a class. */
+    public static final class MethodInfo {
+        public final ClassInfo owner;
+        public final MethodModel mm;
+        public final String name;
+        public final String desc;
+
+        MethodInfo(ClassInfo owner, MethodModel mm) {
+            this.owner = owner;
+            this.mm = mm;
+            this.name = mm.methodName().stringValue();
+            this.desc = mm.methodType().stringValue();
+        }
+
+        public String key() {
+            return owner.name + "." + name + ":" + desc;
+        }
+
+        public boolean is(AccessFlag f) {
+            return mm.flags().has(f);
+        }
+
+        public boolean isStatic() {
+            return is(AccessFlag.STATIC);
+        }
+
+        public boolean isPrivate() {
+            return is(AccessFlag.PRIVATE);
+        }
+
+        public boolean isAbstract() {
+            return is(AccessFlag.ABSTRACT);
+        }
+
+        boolean sameSig(MethodInfo o) {
+            return name.equals(o.name) && desc.equals(o.desc);
+        }
+
+        @Override
+        public String toString() {
+            return key();
+        }
+    }
+
+    public final class ClassInfo {
+        public final String name;
+        public final ClassModel cm;
+        public final boolean fromJdk;
+        public final String superName;                       // null for Object
+        public final List<String> interfaceNames = new ArrayList<>();
+        public final boolean isInterface;
+        public final boolean isAbstract;
+        public final List<FieldInfo> ownInstance = new ArrayList<>();
+        public final List<FieldInfo> ownStatic = new ArrayList<>();
+        public final Map<String, MethodInfo> methods = new LinkedHashMap<>();
+        private List<FieldInfo> layout;
+        private Set<String> supers;
+
+        ClassInfo(ClassModel cm, boolean fromJdk) {
+            this.cm = cm;
+            this.fromJdk = fromJdk;
+            this.name = cm.thisClass().asInternalName();
+            this.superName = cm.superclass().map(ClassEntry::asInternalName).orElse(null);
+            for (ClassEntry e : cm.interfaces()) interfaceNames.add(e.asInternalName());
+            this.isInterface = cm.flags().has(AccessFlag.INTERFACE);
+            this.isAbstract = cm.flags().has(AccessFlag.ABSTRACT);
+            for (FieldModel fm : cm.fields()) {
+                FieldInfo f = new FieldInfo(this, fm);
+                (f.isStatic ? ownStatic : ownInstance).add(f);
+            }
+            for (MethodModel mm : cm.methods()) {
+                MethodInfo m = new MethodInfo(this, mm);
+                methods.put(m.name + ":" + m.desc, m);
+            }
+        }
+
+        public MethodInfo declared(String name, String desc) {
+            return methods.get(name + ":" + desc);
+        }
+
+        public ClassInfo superClass() {
+            return superName == null ? null : get(superName);
+        }
+
+        public String pkg() {
+            int i = name.lastIndexOf('/');
+            return i < 0 ? "" : name.substring(0, i);
+        }
+
+        /** Instance fields in layout order: those of the superclass, then the declared ones in class-file order. */
+        public List<FieldInfo> layout() {
+            if (layout == null) {
+                List<FieldInfo> l = new ArrayList<>();
+                ClassInfo s = superClass();
+                if (s != null) l.addAll(s.layout());
+                l.addAll(ownInstance);
+                layout = l;
+            }
+            return layout;
+        }
+
+        /** All proper supertypes (superclasses and, transitively, superinterfaces), by name, in a fixed order. */
+        public Set<String> supers() {
+            if (supers == null) {
+                Set<String> s = new LinkedHashSet<>();
+                if (superName != null) {
+                    s.add(superName);
+                    ClassInfo sc = superClass();
+                    if (sc != null) s.addAll(sc.supers());
+                }
+                for (String i : interfaceNames) {
+                    s.add(i);
+                    ClassInfo ic = get(i);
+                    if (ic != null) s.addAll(ic.supers());
+                }
+                supers = s;
+            }
+            return supers;
+        }
+
+        public boolean isSubOf(String other) {
+            return name.equals(other) || supers().contains(other);
+        }
+
+        public MethodInfo clinit() {
+            return declared("<clinit>", "()V");
+        }
+
+        /**
+         * JVMS §5.5 step 7: what is initialised before this class, in order.  For a class: the
+         * superclass, then the superinterfaces that declare at least one non-abstract, non-static
+         * method, in the recursive enumeration of the directly implemented interfaces (each
+         * interface after its own superinterfaces).  For an interface: nothing.
+         */
+        public List<String> initFirst() {
+            List<String> out = new ArrayList<>();
+            if (isInterface) return out;
+            if (superName != null) out.add(superName);
+            Set<String> seen = new LinkedHashSet<>();
+            for (String i : interfaceNames) enumerate(i, seen);
+            for (String i : seen) {
+                ClassInfo ic = get(i);
+                if (ic != null && ic.declaresDefault()) out.add(i);
+            }
+            return out;
+        }
+
+        private void enumerate(String iface, Set<String> seen) {
+            ClassInfo ic = get(iface);
+            if (ic != null) for (String j : ic.interfaceNames) enumerate(j, seen);
+            seen.add(iface);
+        }
+
+        private boolean declaresDefault() {
+            for (MethodInfo m : methods.values()) if (!m.isAbstract() && !m.isStatic()) return true;
+            return false;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    // ---- loading --------------------------------------------------------------------
+
+    private final Map<String, byte[]> subject = new TreeMap<>();
+    private final List<JarFile> jars = new ArrayList<>();
+    private final Map<String, Optional<ClassInfo>> cache = new HashMap<>();
+    private final Map<String, List<String>> pkgModules = new HashMap<>();
+    private FileSystem jrt;
+
+    public void addSubjectDir(Path classesDir) throws IOException {
+        try (Stream<Path> s = Files.walk(classesDir)) {
+            for (Path p : (Iterable<Path>) s.filter(x -> x.toString().endsWith(".class")).sorted()::iterator) {
+                addSubjectBytes(Files.readAllBytes(p));
+            }
+        }
+    }
+
+    public void addSubjectBytes(byte[] bytes) {
+        ClassModel cm = ClassFile.of().parse(bytes);
+        if (!cm.isModuleInfo()) subject.put(cm.thisClass().asInternalName(), bytes);
+    }
+
+    /** A library the subject depends on: its classes are transcribed on demand, like the JDK's. */
+    public void addJar(Path jar) throws IOException {
+        jars.add(new JarFile(jar.toFile()));
+    }
+
+    public Set<String> subjectClassNames() {
+        return subject.keySet();
+    }
+
+    public boolean isSubject(String name) {
+        return subject.containsKey(name);
+    }
+
+    /** The class with this internal name, or null if it is in none of the sources. */
+    public ClassInfo get(String name) {
+        return cache.computeIfAbsent(name, this::load).orElse(null);
+    }
+
+    private Optional<ClassInfo> load(String n) {
+        try {
+            byte[] b = subject.get(n);
+            if (b != null) return Optional.of(new ClassInfo(ClassFile.of().parse(b), false));
+            for (JarFile jf : jars) {
+                var e = jf.getEntry(n + ".class");
+                if (e != null) {
+                    try (InputStream in = jf.getInputStream(e)) {
+                        return Optional.of(new ClassInfo(ClassFile.of().parse(in.readAllBytes()), true));
+                    }
+                }
+            }
+            if (jrt == null) jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
+            int slash = n.lastIndexOf('/');
+            String pkg = slash < 0 ? "" : n.substring(0, slash).replace('/', '.');
+            // jrt:/packages/<package> lists the modules that have classes in the package
+            List<String> modules = pkgModules.computeIfAbsent(pkg, p -> {
+                Path dir = jrt.getPath("packages", p);
+                if (!Files.isDirectory(dir)) return List.of();
+                try (Stream<Path> s = Files.list(dir)) {
+                    return s.map(x -> x.getFileName().toString()).sorted().toList();
+                } catch (IOException e) {
+                    return List.of();
+                }
+            });
+            for (String module : modules) {
+                Path p = jrt.getPath("modules", module, n + ".class");
+                if (Files.exists(p)) return Optional.of(new ClassInfo(ClassFile.of().parse(Files.readAllBytes(p)), true));
+            }
+            return Optional.empty();
+        } catch (IOException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    // ---- JVMS §5.4.3.2: field resolution --------------------------------------------
+
+    /** Field lookup in C: declared; else in the direct superinterfaces (recursively); else in the superclass. */
+    public FieldInfo resolveField(ClassInfo c, String name, String desc) {
+        for (FieldInfo f : c.ownInstance) if (f.name.equals(name) && f.desc.equals(desc)) return f;
+        for (FieldInfo f : c.ownStatic) if (f.name.equals(name) && f.desc.equals(desc)) return f;
+        for (String i : c.interfaceNames) {
+            ClassInfo ic = get(i);
+            if (ic == null) continue;
+            FieldInfo f = resolveField(ic, name, desc);
+            if (f != null) return f;
+        }
+        ClassInfo s = c.superClass();
+        return s == null ? null : resolveField(s, name, desc);
+    }
+
+    // ---- JVMS §5.4.3.3 / §5.4.3.4: method resolution --------------------------------
+
+    /** All superinterfaces of {@code c} (direct and indirect, through superclasses too). */
+    private Set<ClassInfo> superInterfaces(ClassInfo c) {
+        Set<ClassInfo> out = new LinkedHashSet<>();
+        for (String s : c.supers()) {
+            ClassInfo k = get(s);
+            if (k != null && k.isInterface) out.add(k);
+        }
+        return out;
+    }
+
+    /**
+     * JVMS §5.4.3.3: the maximally-specific superinterface methods of C for a name and descriptor:
+     * declared in a superinterface, neither private nor static, and not declared again in a
+     * subinterface of that interface which is itself a superinterface of C.
+     */
+    public List<MethodInfo> maximallySpecific(ClassInfo c, String name, String desc) {
+        List<MethodInfo> cands = new ArrayList<>();
+        for (ClassInfo i : superInterfaces(c)) {
+            MethodInfo m = i.declared(name, desc);
+            if (m != null && !m.isPrivate() && !m.isStatic()) cands.add(m);
+        }
+        List<MethodInfo> out = new ArrayList<>();
+        for (MethodInfo m : cands) {
+            boolean shadowed = false;
+            for (MethodInfo o : cands) {
+                if (o != m && o.owner.supers().contains(m.owner.name)) shadowed = true;
+            }
+            if (!shadowed) out.add(m);
+        }
+        return out;
+    }
+
+    private MethodInfo fromSuperInterfaces(ClassInfo c, String name, String desc) {
+        // "if the maximally-specific superinterface methods include exactly one method that does not
+        // have its ACC_ABSTRACT flag set, then this method is chosen"
+        List<MethodInfo> ms = maximallySpecific(c, name, desc);
+        MethodInfo only = null;
+        int concrete = 0;
+        for (MethodInfo m : ms) {
+            if (!m.isAbstract()) {
+                concrete++;
+                only = m;
+            }
+        }
+        if (concrete == 1) return only;
+        // "otherwise, if any superinterface of C declares a method with the name and descriptor that
+        // has neither its ACC_PRIVATE flag nor its ACC_STATIC flag set, one of these is arbitrarily chosen"
+        for (ClassInfo i : superInterfaces(c)) {
+            MethodInfo m = i.declared(name, desc);
+            if (m != null && !m.isPrivate() && !m.isStatic()) return m;
+        }
+        return null;
+    }
+
+    /** JVMS §5.4.3.3: method resolution in a class C (null if C is an interface or lookup fails). */
+    public MethodInfo resolveMethod(ClassInfo c, String name, String desc) {
+        if (c.isInterface) return null;
+        for (ClassInfo k = c; k != null; k = k.superClass()) {
+            MethodInfo m = k.declared(name, desc);
+            if (m != null) return m;
+        }
+        return fromSuperInterfaces(c, name, desc);
+    }
+
+    /** JVMS §5.4.3.4: interface method resolution in an interface C. */
+    public MethodInfo resolveInterfaceMethod(ClassInfo c, String name, String desc) {
+        if (!c.isInterface) return null;
+        MethodInfo m = c.declared(name, desc);
+        if (m != null) return m;
+        ClassInfo obj = get(OBJECT);
+        MethodInfo o = obj == null ? null : obj.declared(name, desc);
+        if (o != null && o.is(AccessFlag.PUBLIC) && !o.isStatic()) return o;
+        return fromSuperInterfaces(c, name, desc);
+    }
+
+    // ---- JVMS §5.4.5: overriding ----------------------------------------------------
+
+    private final Map<String, Boolean> overrideMemo = new HashMap<>();
+
+    /** JVMS §5.4.5: can instance method mC override instance method mA? */
+    public boolean canOverride(MethodInfo mC, MethodInfo mA) {
+        if (!mC.sameSig(mA) || mC.isPrivate() || mC.isStatic() || mA.isStatic()) return false;
+        if (mC == mA) return true;
+        if (!mC.owner.supers().contains(mA.owner.name)) return false;
+        String key = mC.key() + ">" + mA.key();
+        Boolean memo = overrideMemo.get(key);
+        if (memo != null) return memo;
+        boolean r;
+        if (mA.is(AccessFlag.PUBLIC) || mA.is(AccessFlag.PROTECTED)) {
+            r = true;
+        } else if (mA.isPrivate()) {
+            r = false;
+        } else if (mA.owner.pkg().equals(mC.owner.pkg())) {
+            r = true;                       // package access, same run-time package
+        } else {
+            // "there exists a method mB declared in a class B such that C is a subclass of B and B is a
+            // subclass of A and mC can override mB and mB can override mA"
+            r = false;
+            for (ClassInfo b = mC.owner.superClass(); b != null && b != mA.owner; b = b.superClass()) {
+                MethodInfo mB = b.declared(mA.name, mA.desc);
+                if (mB != null && !mB.isStatic() && canOverride(mC, mB) && canOverride(mB, mA)) {
+                    r = true;
+                    break;
+                }
+            }
+        }
+        overrideMemo.put(key, r);
+        return r;
+    }
+
+    // ---- JVMS §5.4.6: method selection ----------------------------------------------
+
+    /**
+     * The method selected for a receiver of class C when the resolved method is mR; null if the
+     * selected method is abstract or there is none (the JVM then throws AbstractMethodError or
+     * IncompatibleClassChangeError).
+     */
+    public MethodInfo select(ClassInfo c, MethodInfo mR) {
+        if (mR.isPrivate()) return mR;
+        for (ClassInfo k = c; k != null; k = k.superClass()) {
+            MethodInfo m = k.declared(mR.name, mR.desc);
+            if (m != null && !m.isStatic() && canOverride(m, mR)) return m.isAbstract() ? null : m;
+        }
+        List<MethodInfo> ms = maximallySpecific(c, mR.name, mR.desc);
+        MethodInfo only = null;
+        int concrete = 0;
+        for (MethodInfo m : ms) {
+            if (!m.isAbstract()) {
+                concrete++;
+                only = m;
+            }
+        }
+        return concrete == 1 ? only : null;
+    }
+
+    // ---- JVMS §6.5 invokespecial ----------------------------------------------------
+
+    /**
+     * The method {@code invokespecial} runs: {@code ref} is the class named by the instruction,
+     * {@code mR} the resolved method, {@code current} the class containing the instruction.
+     */
+    public MethodInfo selectSpecial(ClassInfo current, ClassInfo ref, MethodInfo mR) {
+        ClassInfo c = ref;
+        if (!mR.name.equals("<init>") && !ref.isInterface && current.supers().contains(ref.name)
+            && current.cm.flags().has(AccessFlag.SUPER)) {
+            c = current.superClass();
+        }
+        if (c == null) return null;
+        // 1. C declares an instance method with the same name and descriptor
+        // 2. otherwise, if C is a class with a superclass, search the superclasses
+        for (ClassInfo k = c; k != null; k = k.isInterface ? null : k.superClass()) {
+            MethodInfo m = k.declared(mR.name, mR.desc);
+            if (m != null && !m.isStatic()) return m.isAbstract() ? null : m;
+        }
+        // 3. otherwise, if C is an interface and Object declares a public instance method with that name
+        if (c.isInterface) {
+            ClassInfo obj = get(OBJECT);
+            MethodInfo o = obj == null ? null : obj.declared(mR.name, mR.desc);
+            if (o != null && o.is(AccessFlag.PUBLIC) && !o.isStatic()) return o;
+        }
+        // 4. otherwise, exactly one maximally-specific superinterface method that is not abstract
+        List<MethodInfo> ms = maximallySpecific(c, mR.name, mR.desc);
+        MethodInfo only = null;
+        int concrete = 0;
+        for (MethodInfo m : ms) {
+            if (!m.isAbstract()) {
+                concrete++;
+                only = m;
+            }
+        }
+        return concrete == 1 ? only : null;
+    }
+}

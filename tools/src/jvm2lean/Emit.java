@@ -2,6 +2,7 @@ package jvm2lean;
 
 import java.io.IOException;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,24 +17,33 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import jvm2lean.Analysis.Status;
+import jvm2lean.Classes.ClassInfo;
+import jvm2lean.Classes.FieldInfo;
+import jvm2lean.Ir.HandlerIr;
 import jvm2lean.Ir.Ins;
 import jvm2lean.Ir.MethodIr;
 
 /** Writes the generated Lean sources, the text IR and the manifest. Output is deterministic. */
 public final class Emit {
     private final Analysis an;
+    private final Transcriber t;
     private final Path root;
     /** Method key -> reason, for methods whose lifting proof is known to fail (reported as unverified). */
     private final Map<String, String> excluded;
+    /** Lift library methods too (by default only the subject's methods are lifted). */
+    public boolean liftLibrary;
     private final Map<String, String> classNs = new HashMap<>();
     private final Map<String, String> methodNs = new HashMap<>();
+    private final Map<String, String> codeModule = new HashMap<>();
     private final Map<String, String> liftStatus = new TreeMap<>();
     private final Map<String, int[]> liftLines = new TreeMap<>();
     private final Map<String, Integer> blockCounts = new TreeMap<>();
     private final Map<String, Lifter> lifters = new TreeMap<>();
-    /** Closed-form layer of a method (longest call chain below it), or -1 with a reason. */
-    private final Map<String, Integer> layer = new HashMap<>();
-    private final Map<String, String> closedWhy = new TreeMap<>();
+
+    /** Rows of the method and class tables (must equal the row size of {@code JVM.tableGet}). */
+    private static final int ROW = 64;
+    /** Library classes are packed into code modules of about this many instructions. */
+    private static final int LIB_MODULE_INSTRS = 12_000;
 
     private static final Set<String> KEYWORDS = Set.of(
         "end", "at", "from", "in", "do", "then", "else", "if", "open", "match", "with", "def", "theorem",
@@ -44,10 +54,11 @@ public final class Emit {
         "example", "axiom", "opaque", "export", "local", "attribute", "nomatch", "nofun", "using", "fun",
         "public", "meta", "module", "noncomputable", "scoped", "elab", "mut", "break", "continue", "rec",
         "suffices", "obtain", "exists", "forall", "code", "method", "id", "step", "conc", "len", "sim", "St",
-        "correct", "this");
+        "correct", "this", "hnd", "true", "false", "init", "run");
 
     public Emit(Analysis an, Path root, Map<String, String> excluded) {
         this.an = an;
+        this.t = an.t;
         this.root = root;
         this.excluded = excluded;
         assignNames();
@@ -68,26 +79,32 @@ public final class Emit {
         return sanitize(desc.replace("(", "").replace(")", "_").replace("[", "A").replace(";", ""));
     }
 
+    private static String baseName(MethodIr m) {
+        if (m.name.equals("<init>")) return "new";
+        if (m.name.equals("<clinit>")) return "clinit";
+        return sanitize(m.name);
+    }
+
     private void assignNames() {
         Map<String, String> seenLower = new HashMap<>();
         Map<String, Map<String, Integer>> nameCount = new HashMap<>();
         for (MethodIr m : an.program) {
-            nameCount.computeIfAbsent(m.owner, k -> new HashMap<>()).merge(m.name, 1, Integer::sum);
+            if (!m.inProgram) continue;
+            nameCount.computeIfAbsent(m.owner, k -> new HashMap<>()).merge(baseName(m).toLowerCase(), 1, Integer::sum);
+        }
+        for (String owner : an.classOrder) {
+            String ns = sanitize(owner);
+            // module files live on possibly case-insensitive file systems
+            String base = ns;
+            int k = 1;
+            while (seenLower.containsKey(ns.toLowerCase())) ns = base + "_" + (++k);
+            seenLower.put(ns.toLowerCase(), owner);
+            classNs.put(owner, ns);
         }
         for (MethodIr m : an.program) {
-            if (!classNs.containsKey(m.owner)) {
-                String ns = sanitize(m.owner);
-                // module files live on possibly case-insensitive file systems
-                String base = ns;
-                int k = 1;
-                while (seenLower.containsKey(ns.toLowerCase()) && !seenLower.get(ns.toLowerCase()).equals(m.owner)) {
-                    ns = base + "_" + (++k);
-                }
-                seenLower.put(ns.toLowerCase(), m.owner);
-                classNs.put(m.owner, ns);
-            }
-            String mn = sanitize(m.name);
-            if (nameCount.get(m.owner).get(m.name) > 1) mn = mn + "_" + mangleDesc(m.desc);
+            if (!m.inProgram) continue;
+            String mn = baseName(m);
+            if (nameCount.get(m.owner).get(mn.toLowerCase()) > 1) mn = mn + "_" + mangleDesc(m.desc);
             if (KEYWORDS.contains(mn) || Character.isDigit(mn.charAt(0))) mn = "m_" + mn;
             methodNs.put(m.key(), mn);
         }
@@ -96,47 +113,7 @@ public final class Emit {
     /** Fully qualified Lean namespace of a method, e.g. {@code Gen.Foo.bar}. */
     public String leanName(String key) {
         MethodIr m = an.methods.get(key);
-        return "Gen." + classNs(m) + "." + methodNs(m);
-    }
-
-    private int layerOf(String key, Set<String> visiting) {
-        Integer memo = layer.get(key);
-        if (memo != null) return memo;
-        Lifter lf = lifters.get(key);
-        int result;
-        if (an.methods.get(key).isNative) {
-            result = 0;                      // its closed form is `nativeCall` itself
-        } else if (lf == null) {
-            closedWhy.put(key, "not lifted");
-            result = -1;
-        } else if (lf.closedObstacle() != null) {
-            closedWhy.put(key, lf.closedObstacle());
-            result = -1;
-        } else if (!visiting.add(key)) {
-            return -1;                       // recursion; the method on the cycle gets its reason below
-        } else {
-            result = 0;
-            for (String c : lf.callees()) {
-                int k = layerOf(c, visiting);
-                if (k < 0) {
-                    closedWhy.put(key, c.equals(key) ? "is recursive" : "calls a method without a closed form");
-                    result = -1;
-                    break;
-                }
-                result = Math.max(result, k + 1);
-            }
-            visiting.remove(key);
-        }
-        layer.put(key, result);
-        return result;
-    }
-
-    public String classNs(MethodIr m) {
-        return classNs.get(m.owner);
-    }
-
-    public String methodNs(MethodIr m) {
-        return methodNs.get(m.key());
+        return "Gen." + classNs.get(m.owner) + "." + methodNs.get(m.key());
     }
 
     private static void write(Path p, String s) throws IOException {
@@ -153,56 +130,254 @@ public final class Emit {
         }
     }
 
+    private boolean lifted(MethodIr m) {
+        return m.inProgram && !m.isNative && (!m.fromJdk || liftLibrary);
+    }
+
+    // ---- values ---------------------------------------------------------------------
+
+    /** The zero of a field's type as a Lean {@code Value}. */
+    private static String zero(String desc) {
+        switch (Ir.kindOf(desc)) {
+            case 'I': return ".int 0#32";
+            case 'J': return ".long 0#64";
+            case 'F': return ".float 0#32";
+            case 'D': return ".double 0#64";
+            default: return ".ref .null";
+        }
+    }
+
+    private static String zeroText(String desc) {
+        return String.valueOf(Ir.kindOf(desc));
+    }
+
+    /** Initial value of a static field (JVMS 5.5 step 6): its ConstantValue, else zero. Strings are separate. */
+    private static String staticInit(FieldInfo f, boolean text) {
+        ConstantDesc c = f.constant;
+        if (c instanceof Integer i) return text ? "I:" + i : ".int " + Ir.lit32(i);
+        if (c instanceof Long l) return text ? "J:" + l : ".long " + Ir.lit64(l);
+        if (c instanceof Float x) {
+            int b = Float.floatToIntBits(x);
+            return text ? "F:" + b : ".float " + Ir.bits32(b);
+        }
+        if (c instanceof Double x) {
+            long b = Double.doubleToLongBits(x);
+            return text ? "D:" + b : ".double " + Ir.bits64(b);
+        }
+        return text ? zeroText(f.desc) : zero(f.desc);
+    }
+
+    private String classLean(String cn) {
+        ClassInfo c = t.classes.get(cn);
+        StringBuilder sb = new StringBuilder("{ name := ").append(Ir.leanString(cn));
+        if (!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)) {
+            sb.append(", super := some ").append(an.cls(c.superName));
+        }
+        if (c.isInterface) sb.append(", isInterface := true");
+        sb.append(", supers := [");
+        boolean first = true;
+        for (String s : c.supers()) {
+            if (!t.programClasses.contains(s)) continue;
+            sb.append(first ? "" : ", ").append(an.cls(s));
+            first = false;
+        }
+        sb.append("], fields := #[");
+        first = true;
+        for (FieldInfo f : c.layout()) {
+            sb.append(first ? "" : ", ").append(zero(f.desc));
+            first = false;
+        }
+        sb.append("]");
+        if (!c.layout().isEmpty()) {
+            sb.append(", fieldNames := [");
+            first = true;
+            for (FieldInfo f : c.layout()) {
+                sb.append(first ? "" : ", ").append(Ir.leanString(f.name));
+                first = false;
+            }
+            sb.append("]");
+        }
+        Map<String, String> vt = t.vtables.get(cn);
+        if (vt != null && !vt.isEmpty()) {
+            sb.append(", vtable := [");
+            first = true;
+            for (Map.Entry<String, String> e : vt.entrySet()) {
+                sb.append(first ? "" : ", ").append("(").append(an.method(e.getKey())).append(", ")
+                    .append(an.method(e.getValue())).append(")");
+                first = false;
+            }
+            sb.append("]");
+        }
+        if (c.clinit() != null && an.methods.containsKey(c.clinit().key())) {
+            sb.append(", clinit := some ").append(an.method(c.clinit().key()));
+        }
+        if (!c.ownStatic.isEmpty()) {
+            sb.append(", statics := #[");
+            first = true;
+            for (FieldInfo f : c.ownStatic) {
+                sb.append(first ? "" : ", ").append(staticInit(f, false));
+                first = false;
+            }
+            sb.append("]");
+            StringBuilder ss = new StringBuilder();
+            for (int i = 0; i < c.ownStatic.size(); i++) {
+                if (c.ownStatic.get(i).constant instanceof String s && Ir.wellFormed(s)) {
+                    ss.append(ss.length() == 0 ? "" : ", ").append("(").append(i).append(", ").append(Ir.leanString(s)).append(")");
+                }
+            }
+            if (ss.length() > 0) sb.append(", staticStrings := [").append(ss).append("]");
+        }
+        List<String> init = initFirst(c);
+        if (!init.isEmpty()) {
+            sb.append(", initFirst := [");
+            first = true;
+            for (String s : init) {
+                sb.append(first ? "" : ", ").append(an.cls(s));
+                first = false;
+            }
+            sb.append("]");
+        }
+        return sb.append(" }").toString();
+    }
+
+    private List<String> initFirst(ClassInfo c) {
+        List<String> out = new ArrayList<>();
+        for (String s : c.initFirst()) if (t.programClasses.contains(s)) out.add(s);
+        return out;
+    }
+
+    private String classText(String cn) {
+        ClassInfo c = t.classes.get(cn);
+        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(cn)).append('\n');
+        sb.append("super ").append(!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)
+            ? String.valueOf(an.cls(c.superName)) : "-");
+        sb.append("\ninterface ").append(c.isInterface ? 1 : 0);
+        sb.append("\nsupers");
+        for (String s : c.supers()) if (t.programClasses.contains(s)) sb.append(' ').append(an.cls(s));
+        sb.append("\nfields");
+        for (FieldInfo f : c.layout()) sb.append(' ').append(zeroText(f.desc));
+        sb.append("\nfieldnames");
+        for (FieldInfo f : c.layout()) sb.append(' ').append(Ir.hex(f.name));
+        sb.append("\nvtable");
+        Map<String, String> vt = t.vtables.get(cn);
+        if (vt != null) {
+            for (Map.Entry<String, String> e : vt.entrySet()) {
+                sb.append(' ').append(an.method(e.getKey())).append(':').append(an.method(e.getValue()));
+            }
+        }
+        sb.append("\nclinit ");
+        sb.append(c.clinit() != null && an.methods.containsKey(c.clinit().key()) ? String.valueOf(an.method(c.clinit().key())) : "-");
+        sb.append("\nstatics");
+        for (FieldInfo f : c.ownStatic) sb.append(' ').append(staticInit(f, true));
+        sb.append("\nsstr");
+        for (int i = 0; i < c.ownStatic.size(); i++) {
+            if (c.ownStatic.get(i).constant instanceof String s && Ir.wellFormed(s)) sb.append(' ').append(i).append(':').append(Ir.hex(s));
+        }
+        sb.append("\ninitfirst");
+        for (String s : initFirst(c)) sb.append(' ').append(an.cls(s));
+        return sb.append("\nendclass\n").toString();
+    }
+
+    private String methodLean(MethodIr m) {
+        StringBuilder c = new StringBuilder();
+        c.append("\nnamespace ").append(methodNs.get(m.key())).append("\n");
+        c.append("/-- Bytecode of `").append(m.key()).append("`. -/\n");
+        c.append("def code : Array JVM.Instr := #[");
+        for (int i = 0; i < m.code.size(); i++) {
+            c.append(i == 0 ? "\n  " : ",\n  ").append(m.code.get(i).lean(an));
+        }
+        c.append("]\n");
+        c.append("def method : JVM.Method := { name := ").append(Ir.leanString(m.key()))
+            .append(", maxLocals := ").append(m.maxLocals).append(", code := code");
+        if (!m.handlers.isEmpty()) {
+            c.append(", handlers := [");
+            boolean first = true;
+            for (HandlerIr h : m.handlers) {
+                c.append(first ? "" : ", ").append("{ start := ").append(h.start()).append(", stop := ").append(h.stop())
+                    .append(", target := ").append(h.target()).append(", catchType := ")
+                    .append(h.catchType() == null ? "none" : "some " + an.cls(h.catchType())).append(" }");
+                first = false;
+            }
+            c.append("]");
+        }
+        c.append(m.isNative ? ", native := true" : "").append(" }\n");
+        c.append("/-- Method id in `Gen.Prog`. -/\nabbrev id : Nat := ").append(m.id).append("\n");
+        c.append("end ").append(methodNs.get(m.key())).append("\n");
+        return c.toString();
+    }
+
     public void writeAll(String subjectLabel) throws IOException {
         Path gen = root.resolve("Gen");
         clean(gen.resolve("Code"));
         clean(gen.resolve("Lift"));
         clean(gen.resolve("Closed"));
+        clean(gen.resolve("Classes"));
         Map<String, List<MethodIr>> byClass = new LinkedHashMap<>();
-        for (MethodIr m : an.program) byClass.computeIfAbsent(m.owner, k -> new ArrayList<>()).add(m);
-
+        for (MethodIr m : an.program) if (m.inProgram) byClass.computeIfAbsent(m.owner, k -> new ArrayList<>()).add(m);
         String banner = "/- Generated by jvm2lean from " + subjectLabel + ". DO NOT EDIT. -/\n";
+
+        // ---- deep embedding: one module per subject class, library classes packed into modules
+        List<String> codeModules = new ArrayList<>();
+        StringBuilder lib = null;
+        int libInstrs = 0;
+        int libIndex = 0;
+        for (Map.Entry<String, List<MethodIr>> e : byClass.entrySet()) {
+            String ns = classNs.get(e.getKey());
+            StringBuilder c = new StringBuilder("\nnamespace Gen.").append(ns).append("\n");
+            int instrs = 0;
+            for (MethodIr m : e.getValue()) {
+                c.append(methodLean(m));
+                instrs += m.code.size();
+            }
+            c.append("\nend Gen.").append(ns).append("\n");
+            if (!e.getValue().get(0).fromJdk) {
+                write(gen.resolve("Code").resolve(ns + ".lean"), banner + "import JVM\n" + c);
+                codeModules.add("Gen.Code." + ns);
+                codeModule.put(e.getKey(), "Gen.Code." + ns);
+            } else {
+                if (lib == null) lib = new StringBuilder(banner).append("import JVM\n");
+                lib.append(c);
+                libInstrs += instrs;
+                codeModule.put(e.getKey(), "Gen.Code.Lib" + libIndex);
+                if (libInstrs >= LIB_MODULE_INSTRS) {
+                    write(gen.resolve("Code").resolve("Lib" + libIndex + ".lean"), lib.toString());
+                    codeModules.add("Gen.Code.Lib" + libIndex);
+                    libIndex++;
+                    lib = null;
+                    libInstrs = 0;
+                }
+            }
+        }
+        if (lib != null) {
+            write(gen.resolve("Code").resolve("Lib" + libIndex + ".lean"), lib.toString());
+            codeModules.add("Gen.Code.Lib" + libIndex);
+        }
+
+        // ---- lifted form + proofs
         List<String> liftModules = new ArrayList<>();
         for (Map.Entry<String, List<MethodIr>> e : byClass.entrySet()) {
             String ns = classNs.get(e.getKey());
-            // deep embedding
-            StringBuilder c = new StringBuilder(banner);
-            c.append("import JVM\n\nnamespace Gen.").append(ns).append("\n");
-            for (MethodIr m : e.getValue()) {
-                c.append("\nnamespace ").append(methodNs(m)).append("\n");
-                c.append("/-- Bytecode of `").append(m.key()).append("`. -/\n");
-                c.append("def code : Array JVM.Instr := #[");
-                for (int i = 0; i < m.code.size(); i++) {
-                    c.append(i == 0 ? "\n  " : ",\n  ").append(m.code.get(i).lean(an::idOf));
-                }
-                c.append("]\n");
-                c.append("def method : JVM.Method := { name := ").append(Ir.leanString(m.key()))
-                    .append(", maxLocals := ").append(m.maxLocals).append(", code := code")
-                    .append(m.isNative ? ", native := true" : "").append(" }\n");
-                c.append("/-- Method id in `Gen.Prog`. -/\nabbrev id : Nat := ").append(m.id).append("\n");
-                c.append("end ").append(methodNs(m)).append("\n");
-            }
-            c.append("\nend Gen.").append(ns).append("\n");
-            write(gen.resolve("Code").resolve(ns + ".lean"), c.toString());
-
-            // lifted form + proofs
             StringBuilder l = new StringBuilder(banner);
-            l.append("import JVM\nimport Gen.Code.").append(ns).append("\n\nopen JVM\n\n");
+            l.append("import JVM\nimport ").append(codeModule.get(e.getKey())).append("\n\nopen JVM\n\n");
             l.append("set_option linter.unusedVariables false\nset_option linter.unusedSimpArgs false\n");
             l.append("set_option maxRecDepth 100000\nset_option maxHeartbeats 2000000\n\n");
             l.append("namespace Gen.").append(ns).append("\n");
             int line = (int) l.chars().filter(ch -> ch == '\n').count() + 1;
             boolean any = false;
             for (MethodIr m : e.getValue()) {
-                String body;
                 if (m.isNative) {
-                    liftStatus.put(m.key(), "native (implemented by the model)");
+                    liftStatus.put(m.key(), m.isModelled ? "native (implemented by the model)" : "native (not modelled)");
+                    continue;
+                }
+                if (!lifted(m)) {
+                    liftStatus.put(m.key(), "library method (transcribed, not lifted)");
                     continue;
                 }
                 if (excluded.containsKey(m.key())) {
                     liftStatus.put(m.key(), "failed: " + excluded.get(m.key()));
                     continue;
                 }
+                String body;
                 try {
                     if (m.code.size() > 1500) throw new Lifter.LiftFailure("method too large (" + m.code.size() + " instructions)");
                     Lifter lf = new Lifter(m, an);
@@ -214,7 +389,7 @@ public final class Emit {
                     liftStatus.put(m.key(), "not lifted: " + ex.getMessage());
                     continue;
                 }
-                String text = "\nnamespace " + methodNs(m) + "\n" + body + "end " + methodNs(m) + "\n";
+                String text = "\nnamespace " + methodNs.get(m.key()) + "\n" + body + "end " + methodNs.get(m.key()) + "\n";
                 int n = (int) text.chars().filter(ch -> ch == '\n').count();
                 liftLines.put(m.key(), new int[] {line, line + n});
                 line += n;
@@ -229,142 +404,89 @@ public final class Emit {
             }
         }
 
-        // closed forms of loop-free methods, layered so that a callee's file never imports its caller's
-        for (MethodIr m : an.program) layerOf(m.key(), new java.util.HashSet<>());
-        Map<String, List<MethodIr>> closedFiles = new TreeMap<>();
-        for (MethodIr m : an.program) {
-            int k = layer.getOrDefault(m.key(), -1);
-            if (k >= 0) closedFiles.computeIfAbsent(classNs(m) + "_L" + k, x -> new ArrayList<>()).add(m);
-        }
-        List<String> closedModules = new ArrayList<>();
-        for (Map.Entry<String, List<MethodIr>> e : closedFiles.entrySet()) {
-            java.util.TreeSet<String> imports = new java.util.TreeSet<>();
-            StringBuilder body = new StringBuilder();
-            for (MethodIr m : e.getValue()) {
-                Lifter lf = lifters.get(m.key());
-                if (m.isNative) {
-                    imports.add("Gen.Code." + classNs(m));
-                    String[] nb = nativeBinders(m);
-                    body.append("\nnamespace ").append(methodNs(m)).append("\n")
-                        .append("def Deps (P : Program) : Prop :=\n  P id = some method ∧ True\n\n")
-                        .append("/-- The native method as a function of its arguments and the heap. -/\n")
-                        .append("@[jvm_fn] def fn").append(nb[0]).append(" (h : Heap) : Outcome :=\n  nativeCall ")
-                        .append(Ir.leanString(m.key())).append(" [").append(nb[2]).append("] h\n\n")
-                        .append("theorem fn_ok (P : Program) (hd : Deps P)").append(nb[0])
-                        .append(" (h : Heap) :\n    Calls P id [").append(nb[2]).append("] h (fn").append(nb[1])
-                        .append(" h) :=\n  Calls.native hd.1 rfl _ h\n")
-                        .append("end ").append(methodNs(m)).append("\n");
-                    continue;
-                }
-                imports.add("Gen.Lift." + classNs(m));
-                for (String c : lf.callees()) {
-                    MethodIr cm = an.methods.get(c);
-                    imports.add("Gen.Closed." + classNs(cm) + "_L" + layer.get(c));
-                }
-                try {
-                    String text = lf.emitClosed(this::leanName);
-                    body.append("\nnamespace ").append(methodNs(m)).append("\n").append(text).append("end ")
-                        .append(methodNs(m)).append("\n");
-                } catch (Lifter.LiftFailure ex) {
-                    throw new IllegalStateException("closed form of " + m.key() + ": " + ex.getMessage());
-                }
+        // ---- class table, in rows
+        int nClasses = an.classOrder.size();
+        int classRows = (nClasses + ROW - 1) / ROW;
+        for (int r = 0; r < classRows; r++) {
+            StringBuilder c = new StringBuilder(banner).append("import JVM\n\nnamespace Gen\n\n");
+            c.append("def classRow").append(r).append(" : Array (Option JVM.Class) := #[");
+            for (int i = r * ROW; i < Math.min(nClasses, (r + 1) * ROW); i++) {
+                c.append(i == r * ROW ? "\n  " : ",\n  ").append("some ").append(classLean(an.classOrder.get(i)));
             }
-            StringBuilder c = new StringBuilder(banner).append("import JVM\n");
-            for (String imp : imports) c.append("import ").append(imp).append("\n");
-            c.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n");
-            c.append("set_option maxHeartbeats 2000000\n\nnamespace Gen.").append(classNs(e.getValue().get(0))).append("\n");
-            c.append(body).append("\nend Gen.").append(classNs(e.getValue().get(0))).append("\n");
-            write(gen.resolve("Closed").resolve(e.getKey() + ".lean"), c.toString());
-            closedModules.add("Gen.Closed." + e.getKey());
+            c.append("]\n\nend Gen\n");
+            write(gen.resolve("Classes").resolve("C" + r + ".lean"), c.toString());
         }
 
-        // program table
+        // ---- program
         StringBuilder p = new StringBuilder(banner);
-        for (String owner : byClass.keySet()) p.append("import Gen.Code.").append(classNs.get(owner)).append("\n");
-        p.append("\nnamespace Gen\n\n/-- All transcribed methods, indexed by method id. -/\n");
-        p.append("def progArr : Array JVM.Method := #[");
-        for (int i = 0; i < an.program.size(); i++) {
-            MethodIr m = an.program.get(i);
-            p.append(i == 0 ? "\n  " : ",\n  ").append(classNs(m)).append(".").append(methodNs(m)).append(".method");
+        for (String mod : codeModules) p.append("import ").append(mod).append("\n");
+        for (int r = 0; r < classRows; r++) p.append("import Gen.Classes.C").append(r).append("\n");
+        p.append("\nnamespace Gen\n\n");
+        int nMethods = an.program.size();
+        int methodRows = (nMethods + ROW - 1) / ROW;
+        for (int r = 0; r < methodRows; r++) {
+            p.append("def methodRow").append(r).append(" : Array (Option JVM.Method) := #[");
+            for (int i = r * ROW; i < Math.min(nMethods, (r + 1) * ROW); i++) {
+                MethodIr m = an.program.get(i);
+                p.append(i == r * ROW ? "" : ", ");
+                p.append(m.inProgram ? "some " + classNs.get(m.owner) + "." + methodNs.get(m.key()) + ".method" : "none");
+            }
+            p.append("]\n");
         }
-        p.append("]\n\n/-- The program every `Calls Prog ...` statement is about. -/\n");
-        p.append("def Prog : JVM.Program := fun i => progArr[i]?\n\nend Gen\n");
+        p.append("\n/-- All methods, by method id, in rows of ").append(ROW).append(". -/\n");
+        p.append("def methodTable : Array (Array (Option JVM.Method)) := #[");
+        for (int r = 0; r < methodRows; r++) p.append(r == 0 ? "" : ", ").append("methodRow").append(r);
+        p.append("]\n\n/-- All classes, by class id, in rows of ").append(ROW).append(". -/\n");
+        p.append("def classTable : Array (Array (Option JVM.Class)) := #[");
+        for (int r = 0; r < classRows; r++) p.append(r == 0 ? "" : ", ").append("classRow").append(r);
+        p.append("]\n\n/-- The program every statement about the subject refers to. -/\n");
+        p.append("def Prog : JVM.Program where\n  methods := JVM.tableGet methodTable\n  classes := JVM.tableGet classTable\n");
+        p.append("  sys := fun e =>\n    match e with\n");
+        for (Map.Entry<String, String> e : Transcriber.SYS_EXN.entrySet()) {
+            p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
+        }
+        p.append("\nend Gen\n");
         write(gen.resolve("Program.lean"), p.toString());
 
-        // facts about the concrete program: every lifted method is where its id says, hence its
-        // equivalence theorem and (if any) its closed form hold for `Gen.Prog`
+        // ---- facts about the concrete program
         StringBuilder f = new StringBuilder(banner).append("import Gen.Program\n");
         for (String mod : liftModules) f.append("import ").append(mod).append("\n");
-        for (String mod : closedModules) f.append("import ").append(mod).append("\n");
         f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n");
-        List<MethodIr> ordered = new ArrayList<>(an.program);
-        ordered.sort(java.util.Comparator.comparing((MethodIr m) -> layer.getOrDefault(m.key(), -1)).thenComparing(m -> m.id));
-        for (MethodIr m : ordered) {
-            Lifter lf = lifters.get(m.key());
-            if (m.isNative) {
-                String ns = classNs(m) + "." + methodNs(m);
-                String[] nb = nativeBinders(m);
-                f.append("\nnamespace ").append(ns).append("\n");
-                f.append("theorem at_prog : Prog id = some method := rfl\n");
-                f.append("theorem deps : Deps Prog := ⟨at_prog, trivial⟩\n");
-                f.append("/-- Calling the native method `").append(m.key()).append("` yields `fn args h`. -/\n");
-                f.append("theorem calls").append(nb[0]).append(" (h : Heap) :\n    Calls Prog id [").append(nb[2])
-                    .append("] h (fn").append(nb[1]).append(" h) :=\n  fn_ok Prog deps").append(nb[1]).append(" h\n");
-                f.append("end ").append(ns).append("\n");
-                continue;
-            }
-            if (lf == null) continue;
-            String ns = classNs(m) + "." + methodNs(m);
+        for (MethodIr m : an.program) {
+            if (!lifters.containsKey(m.key())) continue;
+            String ns = classNs.get(m.owner) + "." + methodNs.get(m.key());
             f.append("\nnamespace ").append(ns).append("\n");
-            f.append("theorem at_prog : Prog id = some method := rfl\n");
-            try {
-                f.append("/-- Equivalence of `").append(m.key()).append("` with its lifted form, for the concrete program. -/\n");
-                f.append("theorem prog_correct").append(lf.entryBinders()).append(" (h : Heap) (o : Outcome) :\n    Calls Prog id [")
-                    .append(lf.entryValues()).append("] h o ↔ AReaches Prog step ").append(lf.entryState())
-                    .append(" h o :=\n  correct Prog at_prog").append(lf.entryNames()).append(" h o\n");
-                if (layer.getOrDefault(m.key(), -1) >= 0) {
-                    f.append("theorem deps : Deps Prog := ⟨at_prog");
-                    for (String c : lf.callees()) f.append(", ").append(leanName(c)).append(".deps");
-                    f.append(", trivial⟩\n");
-                    f.append("/-- Calling `").append(m.key()).append("` terminates with outcome `fn args h`. -/\n");
-                    f.append("theorem calls").append(lf.entryBinders()).append(" (h : Heap) :\n    Calls Prog id [")
-                        .append(lf.entryValues()).append("] h (fn").append(lf.entryNames()).append(" h) :=\n  fn_ok Prog deps")
-                        .append(lf.entryNames()).append(" h\n");
-                }
-            } catch (Lifter.LiftFailure ex) {
-                throw new IllegalStateException(ex);
-            }
+            f.append("/-- `").append(m.key()).append("` is where its id says. -/\n");
+            f.append("theorem at_prog : Prog.methods id = some method := rfl\n");
             f.append("end ").append(ns).append("\n");
         }
         f.append("\nend Gen\n");
         write(gen.resolve("Facts.lean"), f.toString());
 
-        StringBuilder all = new StringBuilder(banner);
-        all.append("import Gen.Facts\n");
-        write(root.resolve("Gen.lean"), all.toString());
+        write(root.resolve("Gen.lean"), banner + "import Gen.Facts\n");
 
-        // text IR for the differential tester
-        StringBuilder ir = new StringBuilder("# jvm2lean ir v1: " + subjectLabel + "\n");
-        for (MethodIr m : an.program) ir.append(m.text(an::idOf));
-        write(root.resolve("out/gen/program.ir"), ir.toString());
+        write(root.resolve("out/gen/program.ir"), irText(an, subjectLabel));
         write(root.resolve("out/gen/manifest.json"), manifest());
     }
 
-    /** Lean binders, names and argument values of a native method's parameters: a0, a1, ... */
-    private static String[] nativeBinders(MethodIr m) {
-        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(m.desc);
-        StringBuilder binders = new StringBuilder();
-        StringBuilder names = new StringBuilder();
-        List<String> vals = new ArrayList<>();
-        int i = 0;
-        for (ClassDesc p : mt.parameterList()) {
-            Lifter.T t = Lifter.typeOf(Transcriber.argKind(p));
-            String nm = "a" + (i++);
-            binders.append(" (").append(nm).append(" : ").append(Lifter.leanType(t)).append(")");
-            names.append(' ').append(nm);
-            vals.add(new Lifter.SV(t, nm).asValue());
+    private String sysInfo(String cn, boolean text) {
+        ClassInfo c = t.classes.get(cn);
+        int c0 = an.cls(cn);
+        int g0 = an.method(c.declared("<init>", "()V").key());
+        int g1 = an.method(c.declared("<init>", "(Ljava/lang/String;)V").key());
+        return text ? c0 + " " + g0 + " " + g1 : "{ cls := " + c0 + ", init0 := " + g0 + ", init1 := " + g1 + " }";
+    }
+
+    /** The whole program in the text format read by {@code Run/Text.lean}. */
+    public static String irText(Analysis an, String label) {
+        Emit e = new Emit(an, Path.of("."), Map.of());
+        StringBuilder ir = new StringBuilder("# jvm2lean ir v2: " + label + "\n");
+        for (String cn : an.classOrder) ir.append(e.classText(cn));
+        for (Map.Entry<String, String> s : Transcriber.SYS_EXN.entrySet()) {
+            ir.append("sys ").append(s.getKey()).append(' ').append(e.sysInfo(s.getValue(), true)).append('\n');
         }
-        return new String[] {binders.toString(), names.toString(), String.join(", ", vals)};
+        for (MethodIr m : an.program) if (m.inProgram) ir.append(m.text(an));
+        return ir.toString();
     }
 
     // ---- manifest -------------------------------------------------------------------
@@ -393,20 +515,18 @@ public final class Emit {
             sb.append(", \"desc\": ").append(js(m.desc));
             sb.append(", \"origin\": ").append(js(m.fromJdk ? "jdk" : "subject"));
             sb.append(", \"status\": ").append(js(s.name()));
+            sb.append(", \"static\": ").append(m.isStatic);
             sb.append(", \"instructions\": ").append(m.code.size());
-            if (m.skipReason != null) sb.append(", \"skip\": ").append(js(m.skipReason));
-            if (m.id >= 0) {
-                sb.append(", \"id\": ").append(m.id);
-                sb.append(", \"lean\": ").append(js("Gen." + classNs(m) + "." + methodNs(m)));
-                sb.append(", \"module\": ").append(js(classNs(m)));
+            sb.append(", \"id\": ").append(m.id);
+            sb.append(", \"class\": ").append(an.cls(m.owner));
+            if (!m.inProgram) sb.append(", \"skip\": ").append(js(m.isAbstract ? "abstract method" : "left out (size limit)"));
+            if (m.inProgram) {
+                sb.append(", \"lean\": ").append(js("Gen." + classNs.get(m.owner) + "." + methodNs.get(m.key())));
+                sb.append(", \"module\": ").append(js(classNs.get(m.owner)));
                 sb.append(", \"lift\": ").append(js(liftStatus.getOrDefault(m.key(), "not lifted")));
                 int[] ln = liftLines.get(m.key());
                 if (ln != null) sb.append(", \"liftLines\": [").append(ln[0]).append(", ").append(ln[1]).append("]");
                 if (blockCounts.containsKey(m.key())) sb.append(", \"blocks\": ").append(blockCounts.get(m.key()));
-                sb.append(", \"mayDiverge\": ").append(an.mayDiverge(m));
-                int lay = layer.getOrDefault(m.key(), -1);
-                sb.append(", \"closed\": ").append(lay >= 0);
-                if (lay < 0 && closedWhy.containsKey(m.key())) sb.append(", \"closedWhy\": ").append(js(closedWhy.get(m.key())));
                 sb.append(", \"sig\": ").append(js(sig(m)));
             }
             // reachable unsupported instructions
@@ -433,19 +553,9 @@ public final class Emit {
                 }
                 sb.append("}");
             }
-            if (!m.initAssumptions.isEmpty()) {
-                sb.append(", \"initAssumptions\": [");
-                boolean f2 = true;
-                for (String c : m.initAssumptions) {
-                    if (!f2) sb.append(", ");
-                    f2 = false;
-                    sb.append(js(c));
-                }
-                sb.append("]");
-            }
             sb.append("}");
         }
-        sb.append("\n  ]\n}\n");
+        sb.append("\n  ],\n  \"classes\": ").append(an.classOrder.size()).append("\n}\n");
         return sb.toString();
     }
 

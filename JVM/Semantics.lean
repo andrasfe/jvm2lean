@@ -1,48 +1,46 @@
 /-
-  JVM/Semantics.lean — executable semantics of the modelled instruction set.
+  JVM/Semantics.lean — what one instruction does.
 
-  TRUSTED.  This is the definition every theorem ultimately refers to; it is
-  validated against a real JVM by differential testing (random bytecode programs
-  and the subject's own methods) and by mutation testing of this very file.
+  TRUSTED.  `stepInstr` executes one instruction on a frame and a heap.  Whatever needs
+  more than one step of this machine (calling a method, initialising a class, creating an
+  exception object, finding an exception handler) is returned as a request to the driver
+  in `JVM/Exec.lean`.
 
-  Shape: `stepInstr` executes one instruction; `execFrom` iterates it with a
-  step budget ("fuel") and handles calls.  `none` means the budget ran out.
+  Validated against a real JVM by differential testing (random bytecode programs and the
+  subject's own methods) and by mutation testing of this very file.
 -/
-import JVM.Native
+import JVM.Instr
 
 namespace JVM
 
-/-! ### Exceptions raised by the JVM itself -/
-
-inductive JExn where
-  | arithmetic | nullPointer | arrayIndex | negativeArraySize
-deriving DecidableEq, Repr
-
-def JExn.cls : JExn → String
-  | .arithmetic => "java/lang/ArithmeticException"
-  | .nullPointer => "java/lang/NullPointerException"
-  | .arrayIndex => "java/lang/ArrayIndexOutOfBoundsException"
-  | .negativeArraySize => "java/lang/NegativeArraySizeException"
-
-/-- The outcome "the JVM raised `e`" (uncaught). -/
-def JExn.outcome (e : JExn) (h : Heap) : Outcome := .threw ⟨e.cls, .unspecified⟩ h
-
 /-! ### Result of one instruction -/
+
+/-- What a call instruction invokes. -/
+inductive Target where
+  /-- Method `g`; its declaring class `c` is initialised first (JVMS §6.5 `invokestatic`). -/
+  | static (c g : Nat)
+  /-- Method `g` on a non-null receiver, no dispatch (`invokespecial`). -/
+  | special (g : Nat)
+  /-- The method selected for the receiver's class from resolved method `g` (`invokevirtual`). -/
+  | virtual (g : Nat)
+  /-- The same for a method of interface `iface` (`invokeinterface`). -/
+  | interface (iface g : Nat)
+deriving DecidableEq, Repr, Inhabited
 
 inductive StepResult where
   /-- Continue in the same method. -/
   | next (fr : Frame) (h : Heap)
-  /-- The method terminated. -/
+  /-- The method terminated (normally, or outside the model). -/
   | done (o : Outcome)
-  /-- Call method `m`; `fr` is the caller frame with the arguments popped and the pc advanced. -/
-  | call (m : Nat) (args : List Value) (ret : RetTy) (fr : Frame) (h : Heap)
-
-def StepResult.resume (r : StepResult) (kNext : Frame → Heap → Option Outcome)
-    (kCall : Nat → List Value → RetTy → Frame → Heap → Option Outcome) : Option Outcome :=
-  match r with
-  | .next fr h => kNext fr h
-  | .done o => some o
-  | .call m args ret fr h => kCall m args ret fr h
+  /-- `athrow`: the exception object at address `a` is thrown. -/
+  | raise (a : Nat) (h : Heap)
+  /-- The JVM itself raises an exception of class `e`. -/
+  | sys (e : SysExn) (msg : SysMsg) (h : Heap)
+  /-- Call `t`; `fr` is the caller frame with the arguments popped and the pc advanced. -/
+  | call (t : Target) (args : List Value) (ret : RetTy) (fr : Frame) (h : Heap)
+  /-- Class `c` must be initialised (JVMS §5.5); the instruction then completes as `k` says
+      in the heap the initialisation leaves. -/
+  | init (c : Nat) (h : Heap) (k : Heap → StepResult)
 
 /-! ### Helpers -/
 
@@ -66,8 +64,8 @@ def lcmpVal (a b : I64) : I32 :=
 /-- Array index check: `0 ≤ i < n` for a signed `i`. -/
 def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)
 
-/-- Narrowing of an `int` to a component or return type (JVMS §6.5 `bastore`, `castore`,
-    `sastore`, `ireturn`): truncation to the type; `boolean` keeps bit 0. -/
+/-- Narrowing of an `int` to a component, field or return type (JVMS §6.5 `bastore`, `castore`,
+    `sastore`, `putfield`, `ireturn`): truncation to the type; `boolean` keeps bit 0. -/
 def storeNorm : ElemKind → I32 → I32
   | .bool, v => v &&& 1#32
   | .byte, v => (v.setWidth 8).signExtend 32
@@ -76,74 +74,253 @@ def storeNorm : ElemKind → I32 → I32
   | .int, v => v
   | .float, v => v
 
+/-- The value a field of declared type `t` holds after `v` is stored into it; `none` if `v`
+    has the wrong kind (excluded by the verifier). -/
+def FTy.store : FTy → Value → Option Value
+  | .bool, .int v => some (.int (storeNorm .bool v))
+  | .byte, .int v => some (.int (storeNorm .byte v))
+  | .char, .int v => some (.int (storeNorm .char v))
+  | .short, .int v => some (.int (storeNorm .short v))
+  | .int, .int v => some (.int v)
+  | .long, .long v => some (.long v)
+  | .float, .float v => some (.float v)
+  | .double, .double v => some (.double v)
+  | .ref, .ref r => some (.ref r)
+  | _, _ => none
+
 /-- Pop `n` call arguments (last argument on top). Returns them in declaration order. -/
 def splitArgs : Nat → List Value → List Value → Option (List Value × List Value)
   | 0, st, acc => some (acc, st)
   | _+1, [], _ => none
   | n+1, v :: st, acc => splitArgs n st (v :: acc)
 
-/-- Reference comparison for `if_acmp<cond>`. String constants are interned, so two
-    `ldc` strings are the same object iff they have the same contents (JLS §3.10.5). -/
-def refEq : Value → Value → Option Bool
-  | .ref a, .ref b => some (decide (a = b))
-  | .str a, .str b => some (decide (a = b))
-  | .ref _, .str _ => some false
-  | .str _, .ref _ => some false
+/-- Message of the `ArrayIndexOutOfBoundsException` HotSpot raises for index `i` of an array of length `n`. -/
+def aioobeMsg (i : I32) (n : Nat) : SysMsg :=
+  .text ("Index " ++ toString i.toInt ++ " out of bounds for length " ++ toString n)
+
+/-- Message of the `NegativeArraySizeException` for the requested length `n`. -/
+def nasMsg (n : I32) : SysMsg := .text (toString n.toInt)
+
+/-- Message of the `ArithmeticException` for an integer division by zero. -/
+def divZeroMsg : SysMsg := .text "/ by zero"
+
+/-! ### Values of declared kinds -/
+
+/-- The Lean type carrying a value of kind `t`. -/
+@[reducible] def RetTy.Carrier : RetTy → Type
+  | .void => Unit
+  | .int => I32
+  | .long => I64
+  | .float => F32
+  | .double => F64
+  | .ref => Ref
+
+/-- Check a value against a kind. -/
+def RetTy.proj : (t : RetTy) → Option Value → Option t.Carrier
+  | .void, none => some ()
+  | .int, some (.int v) => some v
+  | .long, some (.long v) => some v
+  | .float, some (.float v) => some v
+  | .double, some (.double v) => some v
+  | .ref, some (.ref r) => some r
   | _, _ => none
 
-def isNull : Value → Option Bool
-  | .ref r => some (decide (r = .null))
-  | .str _ => some false
-  | _ => none
+/-- Push a value of kind `t` onto an operand stack (`void`: nothing). -/
+def RetTy.pushTo : (t : RetTy) → t.Carrier → List Value → List Value
+  | .void, _, st => st
+  | .int, v, st => .int v :: st
+  | .long, v, st => .long v :: st
+  | .float, v, st => .float v :: st
+  | .double, v, st => .double v :: st
+  | .ref, r, st => .ref r :: st
+
+/-! ### The heap -/
+
+/-- What using the contents of heap object `o` yields when the instruction cannot handle that
+    kind of object: unsupported for the objects whose contents the model does not have, and
+    stuck (ill-typed) otherwise. -/
+def badObj : Option HeapObj → Outcome
+  | some (.opaque what) => .unsupported ("use of " ++ what)
+  | some (.mirror _) => .unsupported "access to the fields of a java.lang.Class object"
+  | _ => .stuck
+
+/-- UTF-16 code units of a string (Java's `char` sequence). -/
+def utf16 (s : String) : List Nat :=
+  s.toList.flatMap fun c =>
+    let n := c.toNat
+    if n < 65536 then [n]
+    else [55296 + (n - 65536) / 1024, 56320 + (n - 65536) % 1024]
+
+/-- The `byte[]` contents of a `java.lang.String` with these code units: one byte per unit
+    (coder `LATIN1`) if all are below 256, otherwise two bytes per unit, low byte first
+    (coder `UTF16`; the byte order of the platforms the model is tested on). -/
+def strBytes (units : List Nat) : Array I32 :=
+  bif units.all (fun u => decide (u < 256)) then
+    (units.map fun u => (BitVec.ofNat 8 u).signExtend 32).toArray
+  else
+    (units.flatMap fun u =>
+      [(BitVec.ofNat 8 (u % 256)).signExtend 32, (BitVec.ofNat 8 (u / 256)).signExtend 32]).toArray
+
+def strCoder (units : List Nat) : I32 :=
+  bif units.all (fun u => decide (u < 256)) then 0#32 else 1#32
+
+/-- Code units from the bytes of a `UTF16`-coded string (low byte first). -/
+def pairUnits : List Nat → List Nat
+  | lo :: hi :: rest => (lo + 256 * hi) :: pairUnits rest
+  | _ => []
 
 namespace Heap
 
-/-- Dereference `r` as an `int`-like array whose kind satisfies `ok`. -/
-def withIArr {β : Type} (h : Heap) (r : Ref) (ok : ElemKind → Bool) (onNull onBad : β)
+/-- Allocate a new `java.lang.String` with these UTF-16 code units (fields `value`, `coder`,
+    `hash`, `hashIsZero`, in that order: the layout of `java.lang.String` in the pinned JDK).
+    Returns its address. -/
+def newStringUnits (h : Heap) (units : List Nat) : Nat × Heap :=
+  let h1 := h.alloc (.iarr .byte (strBytes units))
+  (h1.size, h1.alloc (.obj Cls.string #[.ref (.addr h.size), .int (strCoder units), .int 0#32, .int 0#32]))
+
+def newString (h : Heap) (s : String) : Nat × Heap := h.newStringUnits (utf16 s)
+
+/-- The interned `String` with these contents: the same object every time. -/
+def internUnits (h : Heap) (units : List Nat) : Nat × Heap :=
+  match h.strings.lookup units with
+  | some a => (a, h)
+  | none =>
+    let p := h.newStringUnits units
+    (p.1, { p.2 with strings := (units, p.1) :: p.2.strings })
+
+/-- The interned `String` with contents `s` (`ldc`, JVMS §5.1). -/
+def intern (h : Heap) (s : String) : Nat × Heap := h.internUnits (utf16 s)
+
+/-- UTF-16 code units of the `java.lang.String` object at `a`. -/
+def strUnits? (h : Heap) (a : Nat) : Option (List Nat) :=
+  match h.get? a with
+  | some (.obj c fs) =>
+    bif decide (c = Cls.string) then
+      (match (fs[0]? : Option Value), (fs[1]? : Option Value) with
+       | some (.ref (.addr va)), some (.int coder) =>
+         (match h.get? va with
+          | some (.iarr .byte data) =>
+            some (bif decide (coder = 0#32) then data.toList.map (fun b => b.toNat % 256)
+                  else pairUnits (data.toList.map fun b => b.toNat % 256))
+          | _ => none)
+       | _, _ => none)
+    else none
+  | _ => none
+
+/-- The `java.lang.Class` object of type `t`: the same object every time. -/
+def mirror (h : Heap) (t : Ty) : Nat × Heap :=
+  match h.mirrors.lookup t with
+  | some a => (a, h)
+  | none => (h.size, { h.alloc (.mirror t) with mirrors := (t, h.size) :: h.mirrors })
+
+/-- Run-time type of the object at `a`, if the model knows it. -/
+def tyOf? (h : Heap) (a : Nat) : Option Ty :=
+  match h.get? a with
+  | some (.iarr k _) => some (.arr (.prim k))
+  | some (.larr false _) => some (.arr .long)
+  | some (.larr true _) => some (.arr .double)
+  | some (.rarr e _) => some (.arr e)
+  | some (.obj c _) => some (.cls c)
+  | some (.mirror _) => some (.cls Cls.class_)
+  | _ => none
+
+/-- Dereference `r` as an array with 32-bit storage whose kind satisfies `ok`. -/
+def withIArr {β : Type} (h : Heap) (r : Ref) (ok : ElemKind → Bool) (onNull : β) (onBad : Outcome → β)
     (k : Nat → ElemKind → Array I32 → β) : β :=
   match r with
   | .null => onNull
   | .addr a =>
     match h.get? a with
-    | some (.iarr kind data) => bif ok kind then k a kind data else onBad
-    | _ => onBad
+    | some (.iarr kind data) => bif ok kind then k a kind data else onBad .stuck
+    | o => onBad (badObj o)
 
 /-- Dereference `r` as a `long[]` (`dbl = false`) or a `double[]` (`dbl = true`). -/
-def withLArr {β : Type} (h : Heap) (r : Ref) (dbl : Bool) (onNull onBad : β) (k : Nat → Array I64 → β) : β :=
+def withLArr {β : Type} (h : Heap) (r : Ref) (dbl : Bool) (onNull : β) (onBad : Outcome → β)
+    (k : Nat → Array I64 → β) : β :=
   match r with
   | .null => onNull
   | .addr a =>
     match h.get? a with
-    | some (.larr d data) => bif decide (d = dbl) then k a data else onBad
-    | _ => onBad
+    | some (.larr d data) => bif decide (d = dbl) then k a data else onBad .stuck
+    | o => onBad (badObj o)
+
+/-- Dereference `r` as an array of references. -/
+def withRArr {β : Type} (h : Heap) (r : Ref) (onNull : β) (onBad : Outcome → β)
+    (k : Nat → Ty → Array Ref → β) : β :=
+  match r with
+  | .null => onNull
+  | .addr a =>
+    match h.get? a with
+    | some (.rarr e data) => k a e data
+    | o => onBad (badObj o)
 
 /-- Length of the array `r` refers to. -/
-def withArrLen {β : Type} (h : Heap) (r : Ref) (onNull onBad : β) (k : Nat → β) : β :=
+def withArrLen {β : Type} (h : Heap) (r : Ref) (onNull : β) (onBad : Outcome → β) (k : Nat → β) : β :=
   match r with
   | .null => onNull
   | .addr a =>
     match h.get? a with
     | some (.iarr _ data) => k data.size
     | some (.larr _ data) => k data.size
-    | _ => onBad
+    | some (.rarr _ data) => k data.size
+    | o => onBad (badObj o)
 
-/-- Dereference `r` as a not yet initialised exception object. -/
-def withUninit {β : Type} (h : Heap) (r : Ref) (onBad : β) (k : Nat → String → β) : β :=
-  match r with
-  | .null => onBad
-  | .addr a =>
-    match h.get? a with
-    | some (.uninit cls) => k a cls
-    | _ => onBad
-
-/-- Dereference `r` as an initialised exception object. -/
-def withExn {β : Type} (h : Heap) (r : Ref) (onNull onBad : β) (k : Exn → β) : β :=
+/-- Dereference `r` as an instance of a class. -/
+def withObj {β : Type} (h : Heap) (r : Ref) (onNull : β) (onBad : Outcome → β)
+    (k : Nat → Nat → Array Value → β) : β :=
   match r with
   | .null => onNull
   | .addr a =>
     match h.get? a with
-    | some (.exn cls msg) => k ⟨cls, msg⟩
-    | _ => onBad
+    | some (.obj c fs) => k a c fs
+    | o => onBad (badObj o)
+
+/-- Read instance field `idx` of `r` as a value of kind `t`. -/
+def withField {β : Type} (h : Heap) (r : Ref) (idx : Nat) (t : RetTy) (onNull : β) (onBad : Outcome → β)
+    (k : t.Carrier → β) : β :=
+  h.withObj r onNull onBad fun _ _ fs =>
+    match t.proj fs[idx]? with
+    | some x => k x
+    | none => onBad .stuck
+
+/-- The static fields of class `c` (whose initialisation has started). -/
+def withStatics {β : Type} (h : Heap) (c : Nat) (onBad : Outcome → β) (k : Array Value → β) : β :=
+  match h.staticsOf? c with
+  | some vs => k vs
+  | none => onBad .stuck
+
+/-- Read static field `idx` of class `c` as a value of kind `t`. -/
+def withStatic {β : Type} (h : Heap) (c idx : Nat) (t : RetTy) (onBad : Outcome → β) (k : t.Carrier → β) : β :=
+  h.withStatics c onBad fun vs =>
+    match t.proj vs[idx]? with
+    | some x => k x
+    | none => onBad .stuck
+
+/-- Is the object `r` refers to assignable to type `t` (JVMS §6.5 `instanceof`)?
+    `nullOk` is the answer for `null`. -/
+def withAssignable {β : Type} (h : Heap) (P : Program) (r : Ref) (t : Ty) (nullOk : Bool) (onBad : Outcome → β)
+    (k : Bool → β) : β :=
+  match r with
+  | .null => k nullOk
+  | .addr a =>
+    match h.tyOf? a with
+    | some s => k (P.subTy s t)
+    | none => onBad (badObj (h.get? a))
+
+/-- Allocate the arrays of `multianewarray`: an array of type `t` with `counts.head` elements,
+    each (if more counts follow and the array is not empty) a freshly allocated sub-array. -/
+def allocMulti : Ty → List Nat → Heap → Ref × Heap
+  | .arr (.prim k), [n], h => (.addr h.size, h.alloc (.iarr k (Array.replicate n 0#32)))
+  | .arr .long, [n], h => (.addr h.size, h.alloc (.larr false (Array.replicate n 0#64)))
+  | .arr .double, [n], h => (.addr h.size, h.alloc (.larr true (Array.replicate n 0#64)))
+  | .arr e, [n], h => (.addr h.size, h.alloc (.rarr e (Array.replicate n .null)))
+  | .arr e, n :: rest, h =>
+    let step := fun (acc : Array Ref × Heap) (_ : Nat) =>
+      let p := allocMulti e rest acc.2
+      (acc.1.push p.1, p.2)
+    let filled := (List.range n).foldl step (#[], h)
+    (.addr filled.2.size, filled.2.alloc (.rarr e filled.1))
+  | _, _, h => (.null, h)
 
 end Heap
 
@@ -165,23 +342,23 @@ def isFloatKind : ElemKind → Bool
   | .float => true
   | _ => false
 
-/-- `<t>aload` for `int`-like arrays. -/
+/-- `<t>aload` for arrays loaded as `int`. -/
 def arrLoad (ok : ElemKind → Bool) (fr : Frame) (h : Heap) : StepResult :=
   match fr.stack with
   | .int i :: .ref r :: st =>
-    h.withIArr r ok (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ _ data =>
+    h.withIArr r ok (.sys .nullPointer .none h) (fun o => .done o) fun _ _ data =>
       bif inBounds i data.size then .next (fr.advance (.int (data.getD i.toNat 0#32) :: st)) h
-      else .done (JExn.arrayIndex.outcome h)
+      else .sys .arrayIndex (aioobeMsg i data.size) h
   | _ => .done .stuck
 
-/-- `<t>astore` for `int`-like arrays. -/
+/-- `<t>astore` for arrays loaded as `int`. -/
 def arrStore (ok : ElemKind → Bool) (fr : Frame) (h : Heap) : StepResult :=
   match fr.stack with
   | .int v :: .int i :: .ref r :: st =>
-    h.withIArr r ok (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a k data =>
+    h.withIArr r ok (.sys .nullPointer .none h) (fun o => .done o) fun a k data =>
       bif inBounds i data.size then
         .next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat (storeNorm k v))))
-      else .done (JExn.arrayIndex.outcome h)
+      else .sys .arrayIndex (aioobeMsg i data.size) h
   | _ => .done .stuck
 
 def ibin (f : I32 → I32 → I32) (fr : Frame) (h : Heap) : StepResult :=
@@ -243,9 +420,29 @@ def switchStep (v : I32) (st : List Value) (fr : Frame) (h : Heap) : List (I32 �
   | [], d => .next (fr.jump d st) h
   | (c, t) :: rest, d => bif decide (v = c) then .next (fr.jump t st) h else switchStep v st fr h rest d
 
+/-- A call instruction: pop `n` values (receiver included) and issue the call. -/
+def callStep (t : Target) (n : Nat) (ret : RetTy) (fr : Frame) (h : Heap) : StepResult :=
+  match splitArgs n fr.stack [] with
+  | some (args, st) => .call t args ret (fr.advance st) h
+  | none => .done .stuck
+
+/-- The `int`s among call-style popped values, if all of them are. -/
+def intsOf : List Value → Option (List I32)
+  | [] => some []
+  | .int v :: vs =>
+    (match intsOf vs with
+     | some l => some (v :: l)
+     | none => none)
+  | _ => none
+
+/-- `onNeg c` for the first negative count `c`, else `ok`. -/
+def negOr {β : Type} (onNeg : I32 → β) (ok : β) : List I32 → β
+  | [] => ok
+  | c :: cs => bif c.slt 0#32 then onNeg c else negOr onNeg ok cs
+
 /-! ### One instruction -/
 
-def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
+def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   match i with
   | .nop => .next (fr.advance fr.stack) h
   -- constants
@@ -254,7 +451,8 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .lconst v => .next (fr.advance (.long v :: fr.stack)) h
   | .fconst v => .next (fr.advance (.float v :: fr.stack)) h
   | .dconst v => .next (fr.advance (.double v :: fr.stack)) h
-  | .ldc_str s => .next (fr.advance (.str s :: fr.stack)) h
+  | .ldc_str s => .next (fr.advance (.ref (.addr (h.intern s).1) :: fr.stack)) (h.intern s).2
+  | .ldc_class t => .next (fr.advance (.ref (.addr (h.mirror t).1) :: fr.stack)) (h.mirror t).2
   -- locals
   | .iload n =>
     match getLocal fr.locals n with
@@ -275,7 +473,6 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .aload n =>
     match getLocal fr.locals n with
     | .ref r => .next (fr.advance (.ref r :: fr.stack)) h
-    | .str s => .next (fr.advance (.str s :: fr.stack)) h
     | _ => .done .stuck
   | .istore n =>
     match fr.stack with
@@ -296,7 +493,6 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .astore n =>
     match fr.stack with
     | .ref r :: st => .next { pc := fr.pc + 1, locals := setLocal fr.locals n (.ref r), stack := st } h
-    | .str s :: st => .next { pc := fr.pc + 1, locals := setLocal fr.locals n (.str s), stack := st } h
     | _ => .done .stuck
   | .iinc n c =>
     match getLocal fr.locals n with
@@ -377,13 +573,13 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .idiv =>
     match fr.stack with
     | .int b :: .int a :: st =>
-      bif decide (b = 0#32) then .done (JExn.arithmetic.outcome h)
+      bif decide (b = 0#32) then .sys .arithmetic divZeroMsg h
       else .next (fr.advance (.int (a.sdiv b) :: st)) h
     | _ => .done .stuck
   | .irem =>
     match fr.stack with
     | .int b :: .int a :: st =>
-      bif decide (b = 0#32) then .done (JExn.arithmetic.outcome h)
+      bif decide (b = 0#32) then .sys .arithmetic divZeroMsg h
       else .next (fr.advance (.int (a.srem b) :: st)) h
     | _ => .done .stuck
   | .ineg => iun (fun a => .int (-a)) fr h
@@ -400,13 +596,13 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .ldiv =>
     match fr.stack with
     | .long b :: .long a :: st =>
-      bif decide (b = 0#64) then .done (JExn.arithmetic.outcome h)
+      bif decide (b = 0#64) then .sys .arithmetic divZeroMsg h
       else .next (fr.advance (.long (a.sdiv b) :: st)) h
     | _ => .done .stuck
   | .lrem =>
     match fr.stack with
     | .long b :: .long a :: st =>
-      bif decide (b = 0#64) then .done (JExn.arithmetic.outcome h)
+      bif decide (b = 0#64) then .sys .arithmetic divZeroMsg h
       else .next (fr.advance (.long (a.srem b) :: st)) h
     | _ => .done .stuck
   | .lneg => lun (fun a => .long (-a)) fr h
@@ -476,24 +672,15 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
     | _ => .done .stuck
   | .if_acmp eq t =>
     match fr.stack with
-    | b :: a :: st =>
-      match refEq a b with
-      | some e => branch (bif eq then e else !e) t st fr h
-      | none => .done .stuck
+    | .ref b :: .ref a :: st => branch (bif eq then decide (a = b) else !decide (a = b)) t st fr h
     | _ => .done .stuck
   | .ifnull t =>
     match fr.stack with
-    | a :: st =>
-      match isNull a with
-      | some e => branch e t st fr h
-      | none => .done .stuck
+    | .ref a :: st => branch (decide (a = .null)) t st fr h
     | _ => .done .stuck
   | .ifnonnull t =>
     match fr.stack with
-    | a :: st =>
-      match isNull a with
-      | some e => branch (!e) t st fr h
-      | none => .done .stuck
+    | .ref a :: st => branch (!decide (a = .null)) t st fr h
     | _ => .done .stuck
   | .goto t => .next (fr.jump t fr.stack) h
   | .tableswitch cases d =>
@@ -526,37 +713,116 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .areturn =>
     match fr.stack with
     | .ref r :: _ => .done (.returned (some (.ref r)) h)
-    | .str s :: _ => .done (.returned (some (.str s)) h)
     | _ => .done .stuck
   | .return_ => .done (.returned none h)
+  -- fields
+  | .getstatic c idx t =>
+    .init c h fun h' =>
+      h'.withStatic c idx t (fun o => .done o) fun x => .next (fr.advance (t.pushTo x fr.stack)) h'
+  | .putstatic c idx t =>
+    match fr.stack with
+    | v :: st =>
+      match t.store v with
+      | some v' =>
+        .init c h fun h' =>
+          h'.withStatics c (fun o => .done o) fun vs =>
+            .next (fr.advance st) (h'.setStatics c (vs.setIfInBounds idx v'))
+      | none => .done .stuck
+    | _ => .done .stuck
+  | .getfield idx t =>
+    match fr.stack with
+    | .ref r :: st =>
+      h.withField r idx t (.sys .nullPointer .none h) (fun o => .done o) fun x =>
+        .next (fr.advance (t.pushTo x st)) h
+    | _ => .done .stuck
+  | .putfield idx t =>
+    match fr.stack with
+    | v :: .ref r :: st =>
+      match t.store v with
+      | some v' =>
+        h.withObj r (.sys .nullPointer .none h) (fun o => .done o) fun a c fs =>
+          .next (fr.advance st) (h.put a (.obj c (fs.setIfInBounds idx v')))
+      | none => .done .stuck
+    | _ => .done .stuck
   -- calls
-  | .invokestatic m nargs ret =>
-    match splitArgs nargs fr.stack [] with
-    | some (args, st) => .call m args ret (fr.advance st) h
-    | none => .done .stuck
+  | .invokestatic c g nargs ret => callStep (.static c g) nargs ret fr h
+  | .invokespecial g nargs ret => callStep (.special g) (nargs + 1) ret fr h
+  | .invokevirtual g nargs ret => callStep (.virtual g) (nargs + 1) ret fr h
+  | .invokeinterface iface g nargs ret => callStep (.interface iface g) (nargs + 1) ret fr h
+  -- objects
+  | .new c =>
+    .init c h fun h' =>
+      .next (fr.advance (.ref (.addr h'.size) :: fr.stack)) (h'.alloc (.obj c (P.fieldsOf c)))
+  | .checkcast t =>
+    -- `null` passes every cast
+    match fr.stack with
+    | .ref r :: st =>
+      h.withAssignable P r t true (fun o => .done o) fun ok =>
+        bif ok then .next (fr.advance (.ref r :: st)) h else .sys .classCast .opaque h
+    | _ => .done .stuck
+  | .instanceof t =>
+    -- `null` is an instance of nothing
+    match fr.stack with
+    | .ref r :: st =>
+      h.withAssignable P r t false (fun o => .done o) fun ok =>
+        .next (fr.advance (.int (bif ok then 1#32 else 0#32) :: st)) h
+    | _ => .done .stuck
+  | .athrow =>
+    match fr.stack with
+    | .ref r :: _ =>
+      h.withObj r (.sys .nullPointer .none h) (fun o => .done o) fun a _ _ => .raise a h
+    | _ => .done .stuck
+  -- Monitors. With a single thread, entering and leaving a monitor changes nothing that a
+  -- program can observe, PROVIDED the method obeys structured locking (JVMS §2.11.10), as all
+  -- code compiled from Java does; only the null check remains.
+  | .monitorenter =>
+    match fr.stack with
+    | .ref r :: st => bif decide (r = .null) then .sys .nullPointer .none h else .next (fr.advance st) h
+    | _ => .done .stuck
+  | .monitorexit =>
+    match fr.stack with
+    | .ref r :: st => bif decide (r = .null) then .sys .nullPointer .none h else .next (fr.advance st) h
+    | _ => .done .stuck
   -- arrays
   | .newarray k =>
     match fr.stack with
     | .int n :: st =>
-      bif n.slt 0#32 then .done (JExn.negativeArraySize.outcome h)
+      bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h
       else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.iarr k (Array.replicate n.toNat 0#32)))
     | _ => .done .stuck
   | .newarray_long =>
     match fr.stack with
     | .int n :: st =>
-      bif n.slt 0#32 then .done (JExn.negativeArraySize.outcome h)
+      bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h
       else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.larr false (Array.replicate n.toNat 0#64)))
     | _ => .done .stuck
   | .newarray_double =>
     match fr.stack with
     | .int n :: st =>
-      bif n.slt 0#32 then .done (JExn.negativeArraySize.outcome h)
+      bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h
       else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.larr true (Array.replicate n.toNat 0#64)))
     | _ => .done .stuck
+  | .anewarray e =>
+    match fr.stack with
+    | .int n :: st =>
+      bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h
+      else .next (fr.advance (.ref (.addr h.size) :: st)) (h.alloc (.rarr e (Array.replicate n.toNat .null)))
+    | _ => .done .stuck
+  | .multianewarray t dims =>
+    -- the counts are checked in order, first dimension first (JVMS §6.5)
+    match splitArgs dims fr.stack [] with
+    | some (cs, st) =>
+      (match intsOf cs with
+       | some counts =>
+         negOr (fun c => .sys .negativeArraySize (nasMsg c) h)
+           (.next (fr.advance (.ref (h.allocMulti t (counts.map fun c => c.toNat)).1 :: st))
+             (h.allocMulti t (counts.map fun c => c.toNat)).2) counts
+       | none => .done .stuck)
+    | none => .done .stuck
   | .arraylength =>
     match fr.stack with
     | .ref r :: st =>
-      h.withArrLen r (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun n =>
+      h.withArrLen r (.sys .nullPointer .none h) (fun o => .done o) fun n =>
         .next (fr.advance (.int (BitVec.ofNat 32 n) :: st)) h
     | _ => .done .stuck
   | .iaload => arrLoad isIntKind fr h
@@ -566,23 +832,30 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .laload =>
     match fr.stack with
     | .int i :: .ref r :: st =>
-      h.withLArr r false (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ data =>
+      h.withLArr r false (.sys .nullPointer .none h) (fun o => .done o) fun _ data =>
         bif inBounds i data.size then .next (fr.advance (.long (data.getD i.toNat 0#64) :: st)) h
-        else .done (JExn.arrayIndex.outcome h)
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .daload =>
     match fr.stack with
     | .int i :: .ref r :: st =>
-      h.withLArr r true (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ data =>
+      h.withLArr r true (.sys .nullPointer .none h) (fun o => .done o) fun _ data =>
         bif inBounds i data.size then .next (fr.advance (.double (data.getD i.toNat 0#64) :: st)) h
-        else .done (JExn.arrayIndex.outcome h)
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .faload =>
     match fr.stack with
     | .int i :: .ref r :: st =>
-      h.withIArr r isFloatKind (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun _ _ data =>
+      h.withIArr r isFloatKind (.sys .nullPointer .none h) (fun o => .done o) fun _ _ data =>
         bif inBounds i data.size then .next (fr.advance (.float (data.getD i.toNat 0#32) :: st)) h
-        else .done (JExn.arrayIndex.outcome h)
+        else .sys .arrayIndex (aioobeMsg i data.size) h
+    | _ => .done .stuck
+  | .aaload =>
+    match fr.stack with
+    | .int i :: .ref r :: st =>
+      h.withRArr r (.sys .nullPointer .none h) (fun o => .done o) fun _ _ data =>
+        bif inBounds i data.size then .next (fr.advance (.ref (data.getD i.toNat .null) :: st)) h
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .iastore => arrStore isIntKind fr h
   | .bastore => arrStore isByteKind fr h
@@ -591,77 +864,42 @@ def stepInstr (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .lastore =>
     match fr.stack with
     | .long v :: .int i :: .ref r :: st =>
-      h.withLArr r false (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a data =>
+      h.withLArr r false (.sys .nullPointer .none h) (fun o => .done o) fun a data =>
         bif inBounds i data.size then
           .next (fr.advance st) (h.put a (.larr false (data.setIfInBounds i.toNat v)))
-        else .done (JExn.arrayIndex.outcome h)
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .dastore =>
     match fr.stack with
     | .double v :: .int i :: .ref r :: st =>
-      h.withLArr r true (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a data =>
+      h.withLArr r true (.sys .nullPointer .none h) (fun o => .done o) fun a data =>
         bif inBounds i data.size then
           .next (fr.advance st) (h.put a (.larr true (data.setIfInBounds i.toNat v)))
-        else .done (JExn.arrayIndex.outcome h)
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .fastore =>
     match fr.stack with
     | .float v :: .int i :: .ref r :: st =>
-      h.withIArr r isFloatKind (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun a k data =>
+      h.withIArr r isFloatKind (.sys .nullPointer .none h) (fun o => .done o) fun a k data =>
         bif inBounds i data.size then
           .next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat v)))
-        else .done (JExn.arrayIndex.outcome h)
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
-  -- exception objects of the modelled JDK classes
-  | .new_exn cls => .next (fr.advance (.ref (.addr h.size) :: fr.stack)) (h.alloc (.uninit cls))
-  | .init_exn false =>
+  | .aastore =>
+    -- JVMS §6.5 aastore: null check, bounds check, then the stored value must be assignable
+    -- to the array's component type
     match fr.stack with
-    | .ref r :: st =>
-      h.withUninit r (.done .stuck) fun a cls => .next (fr.advance st) (h.put a (.exn cls .none))
-    | _ => .done .stuck
-  | .init_exn true =>
-    match fr.stack with
-    | .str s :: .ref r :: st =>
-      h.withUninit r (.done .stuck) fun a cls => .next (fr.advance st) (h.put a (.exn cls (.some s)))
-    | .ref .null :: .ref r :: st =>
-      h.withUninit r (.done .stuck) fun a cls => .next (fr.advance st) (h.put a (.exn cls .none))
-    | _ => .done .stuck
-  | .athrow =>
-    match fr.stack with
-    | .ref r :: _ =>
-      h.withExn r (.done (JExn.nullPointer.outcome h)) (.done .stuck) fun e => .done (.threw e h)
+    | .ref v :: .int i :: .ref r :: st =>
+      h.withRArr r (.sys .nullPointer .none h) (fun o => .done o) fun a e data =>
+        bif inBounds i data.size then
+          h.withAssignable P v e true (fun o => .done o) fun ok =>
+            bif ok then .next (fr.advance st) (h.put a (.rarr e (data.setIfInBounds i.toNat v)))
+            else .sys .arrayStore .opaque h
+        else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .unsupported what => .done (.unsupported what)
 
-/-! ### Calls -/
-
-/-- The Lean type carrying a return value of kind `t`. -/
-@[reducible] def RetTy.Carrier : RetTy → Type
-  | .void => Unit
-  | .int => I32
-  | .long => I64
-  | .float => F32
-  | .double => F64
-  | .ref => Ref
-
-/-- Check a returned value against the call site's return kind. -/
-def RetTy.proj : (t : RetTy) → Option Value → Option t.Carrier
-  | .void, none => some ()
-  | .int, some (.int v) => some v
-  | .long, some (.long v) => some v
-  | .float, some (.float v) => some v
-  | .double, some (.double v) => some v
-  | .ref, some (.ref r) => some r
-  | _, _ => none
-
-/-- Push a return value onto the caller's operand stack. -/
-def RetTy.pushTo : (t : RetTy) → t.Carrier → List Value → List Value
-  | .void, _, st => st
-  | .int, v, st => .int v :: st
-  | .long, v, st => .long v :: st
-  | .float, v, st => .float v :: st
-  | .double, v, st => .double v :: st
-  | .ref, r, st => .ref r :: st
+/-! ### Frames at a call -/
 
 /-- Lay out arguments in the local variable array: a `long` or `double` takes two slots;
     the rest up to `maxLocals` is unassigned. -/
@@ -678,55 +916,5 @@ def Frame.pushRet (fr : Frame) (ret : RetTy) (x : ret.Carrier) : Frame :=
 
 def entryFrame (m : Method) (args : List Value) : Frame :=
   { pc := 0, locals := mkLocals m.maxLocals args, stack := [] }
-
-/-- Continue after a call: only a normal return resumes the caller. An exception
-    propagates (methods with exception handlers are never transcribed as callers
-    of throwing code: see the transcriber), and so do `unsupported`/`stuck`. -/
-def callThen (r : Option Outcome) (k : Option Value → Heap → Option Outcome) : Option Outcome :=
-  match r with
-  | none => none
-  | some (.returned rv h) => k rv h
-  | some o => some o
-
-def retK (ret : RetTy) (k : ret.Carrier → Heap → Option Outcome) (rv : Option Value) (h : Heap) :
-    Option Outcome :=
-  match ret.proj rv with
-  | some x => k x h
-  | none => some .stuck
-
-/-! ### Execution -/
-
-/-- Run `code` from frame `fr` with at most `n` nested steps.
-    `none`: budget exhausted (says nothing about termination). -/
-def execFrom (P : Program) : Nat → Array Instr → Frame → Heap → Option Outcome
-  | 0, _, _, _ => none
-  | n+1, code, fr, h =>
-    match code[fr.pc]? with
-    | none => some .stuck
-    | some i =>
-      (stepInstr i fr h).resume (execFrom P n code) fun g args ret fr' h' =>
-        callThen
-          (match P g with
-            | none => some .stuck
-            | some gm =>
-              bif gm.native then some (nativeCall gm.name args h')
-              else execFrom P n gm.code (entryFrame gm args) h')
-          (retK ret fun x h'' => execFrom P n code (fr'.pushRet ret x) h'')
-
-/-- Invoke method `g` on `args` in heap `h` with budget `n`. -/
-def invoke (P : Program) (n : Nat) (g : Nat) (args : List Value) (h : Heap) : Option Outcome :=
-  match P g with
-  | none => some .stuck
-  | some gm =>
-    bif gm.native then some (nativeCall gm.name args h)
-    else execFrom P n gm.code (entryFrame gm args) h
-
-/-- `Calls P g args h o`: invoking method `g` on `args` in heap `h` terminates with outcome `o`. -/
-def Calls (P : Program) (g : Nat) (args : List Value) (h : Heap) (o : Outcome) : Prop :=
-  ∃ n, invoke P n g args h = some o
-
-/-- Running `code` from `fr` in heap `h` terminates with outcome `o`. -/
-def Terminates (P : Program) (code : Array Instr) (fr : Frame) (h : Heap) (o : Outcome) : Prop :=
-  ∃ n, execFrom P n code fr h = some o
 
 end JVM

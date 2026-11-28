@@ -17,7 +17,7 @@ public final class Main {
     public static void main(String[] args) throws Exception {
         if (args.length == 0) usage();
         switch (args[0]) {
-            case "census": census(Path.of(args[1])); break;
+            case "census": census(args); break;
             case "convert": convert(args); break;
             case "harness": harness(args); break;
             case "invoke": invoke(args); break;
@@ -29,23 +29,26 @@ public final class Main {
     }
 
     private static void usage() {
-        System.err.println("usage: jvm2lean census <classes-dir>");
+        System.err.println("usage: jvm2lean census <classes-dir> [dep.jar ...]");
         System.err.println("       jvm2lean randgen <out-dir> <seed> <classes> <inputs-per-method>");
         System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
-        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--only <regex>] [--exclude <file>]");
+        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]...");
         System.exit(2);
     }
 
-    static Analysis analyse(Path classes) throws Exception {
-        return analyse(classes, null);
+    static Analysis analyse(Path classes, List<Path> jars) throws Exception {
+        Transcriber t = new Transcriber();
+        t.classes.addSubjectDir(classes);
+        for (Path j : jars) t.classes.addJar(j);
+        t.transcribeAll();
+        return new Analysis(t);
     }
 
-    static Analysis analyse(Path classes, java.util.regex.Pattern only) throws Exception {
-        Transcriber t = new Transcriber();
-        t.loadSubjectDir(classes);
-        t.transcribeAll();
-        return new Analysis(t.methods, only);
+    private static List<Path> jars(String[] args, int from) {
+        List<Path> out = new ArrayList<>();
+        for (int i = from; i < args.length; i++) out.add(Path.of(args[i]));
+        return out;
     }
 
     /** Lines of the exclusion file: {@code <method key><TAB><reason>}. */
@@ -63,9 +66,8 @@ public final class Main {
     /** Reproduce outcomes on the real JVM: one request per line, one rendered outcome per line. */
     private static void invoke(String[] args) throws Exception {
         Path classes = Path.of(args[1]);
-        java.net.URL[] deps = new java.net.URL[args.length - 3];
-        for (int i = 3; i < args.length; i++) deps[i - 3] = Path.of(args[i]).toUri().toURL();
-        Analysis a = analyse(classes);
+        List<Path> deps = jars(args, 3);
+        Analysis a = analyse(classes, deps);
         for (String line : java.nio.file.Files.readAllLines(Path.of(args[2]))) {
             if (line.isBlank()) continue;
             int t = line.indexOf('\t');
@@ -89,56 +91,48 @@ public final class Main {
         Path out = Path.of(args[2]);
         long seed = Long.parseLong(args[3]);
         int per = Integer.parseInt(args[4]);
-        java.net.URL[] deps = new java.net.URL[args.length - 5];
-        for (int i = 5; i < args.length; i++) deps[i - 5] = Path.of(args[i]).toUri().toURL();
+        List<Path> deps = jars(args, 5);
         java.nio.file.Files.createDirectories(out);
-        Analysis a = analyse(classes);
-        new Harness(classes, a, seed, per).run(out.resolve("subject.cases"), out.resolve("subject.expected"),
-            out.resolve("subject.summary.tsv"), deps);
+        Analysis a = analyse(classes, deps);
+        new Harness(classes, a, seed, per, deps).run(out.resolve("subject.cases"), out.resolve("subject.expected"),
+            out.resolve("subject.summary.tsv"));
     }
 
     private static void convert(String[] args) throws Exception {
         Path classes = Path.of(args[1]);
         Path root = Path.of(args[2]);
         String label = args[3];
-        java.util.regex.Pattern only = null;
         Path exclude = null;
+        List<Path> libs = new ArrayList<>();
         for (int i = 4; i + 1 < args.length; i += 2) {
-            if (args[i].equals("--only")) only = java.util.regex.Pattern.compile(args[i + 1]);
-            else if (args[i].equals("--exclude")) exclude = Path.of(args[i + 1]);
+            if (args[i].equals("--exclude")) exclude = Path.of(args[i + 1]);
+            else if (args[i].equals("--lib")) libs.add(Path.of(args[i + 1]));
             else usage();
         }
-        Analysis a = analyse(classes, only);
+        Analysis a = analyse(classes, libs);
         new Emit(a, root, readExclusions(exclude)).writeAll(label);
-        System.out.println("program: " + a.program.size() + " methods written under " + root.resolve("Gen"));
+        long defs = a.program.stream().filter(m -> m.inProgram).count();
+        System.out.println("program: " + defs + " methods and " + a.classOrder.size() + " classes written under "
+            + root.resolve("Gen"));
     }
 
-    private static void census(Path classes) throws Exception {
-        Analysis a = analyse(classes);
+    private static void census(String[] args) throws Exception {
+        Analysis a = analyse(Path.of(args[1]), jars(args, 2));
         Map<Status, Integer> subj = new TreeMap<>();
-        Map<Status, Integer> jdk = new TreeMap<>();
-        Map<String, Integer> skip = new TreeMap<>();
+        Map<Status, Integer> lib = new TreeMap<>();
+        long instrs = 0;
         for (MethodIr m : a.methods.values()) {
-            Status s = a.status.get(m.key());
-            (m.fromJdk ? jdk : subj).merge(s, 1, Integer::sum);
-            if (!m.fromJdk && s == Status.SKIPPED) skip.merge(m.skipReason == null ? "no code" : m.skipReason, 1, Integer::sum);
+            (m.fromJdk ? lib : subj).merge(a.status.get(m.key()), 1, Integer::sum);
+            instrs += m.code.size();
         }
         System.out.println("subject methods: " + subj);
-        System.out.println("jdk methods pulled in: " + jdk);
-        System.out.println("skipped (subject): " + skip);
-        System.out.println("program size: " + a.program.size());
-        System.out.println("reachable unsupported instructions in subject methods, by category [instructions, methods]:");
-        List<Map.Entry<String, int[]>> cs = new ArrayList<>(a.census(true).entrySet());
+        System.out.println("library methods reached: " + lib);
+        System.out.println("classes: " + a.classOrder.size() + ", instructions: " + instrs);
+        System.out.println("reachable unsupported instructions, by category [instructions, methods]:");
+        List<Map.Entry<String, int[]>> cs = new ArrayList<>(a.census(false).entrySet());
         cs.sort(Comparator.comparing((Map.Entry<String, int[]> e) -> -e.getValue()[1]));
         for (Map.Entry<String, int[]> e : cs) {
             System.out.printf("  %-24s %6d %6d%n", e.getKey(), e.getValue()[0], e.getValue()[1]);
-        }
-        System.out.println("MODELED subject methods:");
-        for (MethodIr m : a.methods.values()) {
-            if (!m.fromJdk && a.status.get(m.key()) == Status.MODELED) {
-                System.out.println("  " + m.key() + "  [" + m.code.size() + " instrs"
-                    + (a.mayDiverge(m) ? ", loops" : "") + "]");
-            }
         }
     }
 }

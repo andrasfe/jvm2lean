@@ -1,20 +1,25 @@
 /-
-  JVM/Instr.lean — the modelled instruction set.
+  JVM/Instr.lean — the instruction set and the static structure of a program.
 
-  TRUSTED.  One constructor per JVM mnemonic (JVMS §6.5), with these
-  normalisations performed by the transcriber:
+  TRUSTED.  One constructor per JVM mnemonic (JVMS §6.5), with these normalisations
+  performed by the transcriber when it reads a class file (all of them are link-time
+  facts, fixed by the class files alone):
     * operands are resolved (`iconst_3`, `bipush 3`, `sipush 3`, `ldc 3` all become `iconst 3`);
-    * branch targets are instruction indices instead of byte offsets;
+      `fconst`/`dconst` carry the constant's bit pattern (a NaN constant: the canonical NaN);
+    * branch targets and exception-table ranges are instruction indices instead of byte offsets;
     * `tableswitch` is given as explicit (key, target) pairs;
-    * `invokestatic` carries the callee's method id, its argument count and return kind;
     * `ireturn` carries the declared return type of its method (`boolean`, `byte`, `char`,
       `short` or `int`), because JVMS §6.5 makes the returned value depend on it;
-    * `fconst`/`dconst` carry the constant's bit pattern (a NaN constant: the canonical NaN);
     * `newarray` is split by storage: `newarray k` (32-bit kinds), `newarray_long`, `newarray_double`;
-    * `new C` / `invokespecial C.<init>` appear only for the modelled exception classes
-      (`new_exn`, `init_exn`).
-  Every other instruction is transcribed as `unsupported` and executing it yields
-  `Outcome.unsupported`.
+    * field references are resolved (JVMS §5.4.3.2) to a position: an instance field to its
+      index in the object layout, a static field to (declaring class, index);
+    * method references are resolved (JVMS §5.4.3.3, §5.4.3.4): `invokestatic` and
+      `invokespecial` name the method that will run; `invokevirtual` and `invokeinterface`
+      name the resolved method, and the class table says which method is selected for each
+      receiver class (JVMS §5.4.6);
+    * `jsr`/`ret` do not exist in class files of version 51 or later and stay unsupported.
+  Every instruction the model does not cover is transcribed as `unsupported` and executing
+  it yields `Outcome.unsupported`.
 -/
 import JVM.Basic
 
@@ -28,6 +33,7 @@ inductive Instr where
   | fconst (v : F32)
   | dconst (v : F64)
   | ldc_str (s : String)
+  | ldc_class (t : Ty)
   | iload (n : Nat) | lload (n : Nat) | fload (n : Nat) | dload (n : Nat) | aload (n : Nat)
   | istore (n : Nat) | lstore (n : Nat) | fstore (n : Nat) | dstore (n : Nat) | astore (n : Nat)
   | iinc (n : Nat) (c : I32)
@@ -49,15 +55,42 @@ inductive Instr where
   | tableswitch (cases : List (I32 × Nat)) (default : Nat)
   | lookupswitch (cases : List (I32 × Nat)) (default : Nat)
   | ireturn (k : ElemKind) | lreturn | freturn | dreturn | areturn | return_
-  | invokestatic (m : Nat) (nargs : Nat) (ret : RetTy)
+  /-- Static field `idx` of class `c` (the class that declares it). -/
+  | getstatic (c idx : Nat) (t : RetTy)
+  | putstatic (c idx : Nat) (t : FTy)
+  /-- Instance field at position `idx` of the object layout. -/
+  | getfield (idx : Nat) (t : RetTy)
+  | putfield (idx : Nat) (t : FTy)
+  /-- Method `g`, declared by class `c`; `nargs` arguments. -/
+  | invokestatic (c g : Nat) (nargs : Nat) (ret : RetTy)
+  /-- Method `g` on a receiver plus `nargs` arguments, without dynamic dispatch. -/
+  | invokespecial (g : Nat) (nargs : Nat) (ret : RetTy)
+  /-- Resolved method `g`; the method that runs is selected by the receiver's class. -/
+  | invokevirtual (g : Nat) (nargs : Nat) (ret : RetTy)
+  /-- Like `invokevirtual`, for a method of interface `iface`. -/
+  | invokeinterface (iface g : Nat) (nargs : Nat) (ret : RetTy)
+  | new (c : Nat)
   | newarray (k : ElemKind) | newarray_long | newarray_double
+  | anewarray (elem : Ty)
+  /-- `t` is the type of the array created; `dims ≥ 1` counts are popped. -/
+  | multianewarray (t : Ty) (dims : Nat)
   | arraylength
-  | iaload | laload | faload | daload | baload | caload | saload
-  | iastore | lastore | fastore | dastore | bastore | castore | sastore
-  | new_exn (cls : String)
-  | init_exn (withMsg : Bool)
+  | iaload | laload | faload | daload | aaload | baload | caload | saload
+  | iastore | lastore | fastore | dastore | aastore | bastore | castore | sastore
   | athrow
+  | checkcast (t : Ty)
+  | instanceof (t : Ty)
+  | monitorenter | monitorexit
   | unsupported (what : String)
+deriving DecidableEq, Repr, Inhabited
+
+/-- One row of a method's exception table (JVMS §4.7.3): instructions `start ≤ pc < stop` are
+    protected; an exception of class `catchType` (any exception if `none`) continues at `target`. -/
+structure Handler where
+  start : Nat
+  stop : Nat
+  target : Nat
+  catchType : Option Nat
 deriving DecidableEq, Repr, Inhabited
 
 /-- A method. -/
@@ -66,11 +99,105 @@ structure Method where
   name : String
   maxLocals : Nat
   code : Array Instr
-  /-- A native method has no code: its behaviour is `JVM.nativeCall name` (see `JVM/Native.lean`). -/
+  /-- The exception table, in class-file order (the first matching row wins). -/
+  handlers : List Handler := []
+  /-- The method's behaviour is `JVM.nativeCall name` instead of `code` (see `JVM/Native.lean`). -/
   native : Bool := false
 deriving Repr, Inhabited
 
-/-- A program: method id ↦ method. -/
-abbrev Program := Nat → Option Method
+/-- A class or interface, as far as execution needs it. -/
+structure Class where
+  /-- Internal name, e.g. `java/lang/Object` (diagnostics and native methods). -/
+  name : String
+  /-- The direct superclass (none for `Object` and for interfaces... which name `Object`: none there too). -/
+  super : Option Nat := none
+  isInterface : Bool := false
+  /-- All proper supertypes: superclasses and (transitively) implemented interfaces. -/
+  supers : List Nat
+  /-- Values of the instance fields of a new object (zero of each field's type), inherited
+      fields first: the object layout that `getfield`/`putfield` positions refer to. -/
+  fields : Array Value
+  /-- Names of those fields (not used by the semantics; for rendering states). -/
+  fieldNames : List String := []
+  /-- Method selection (JVMS §5.4.6) for receivers of exactly this class:
+      resolved method ↦ selected method. -/
+  vtable : List (Nat × Nat) := []
+  /-- The static initialiser `<clinit>`, if any. -/
+  clinit : Option Nat := none
+  /-- Initial values of the static fields this class declares: the `ConstantValue` attribute
+      of the field (JVMS §5.5 step 6), else the zero of its type. -/
+  statics : Array Value := #[]
+  /-- Static fields whose `ConstantValue` is a string: (index, contents). They start out as
+      the interned `String` object. -/
+  staticStrings : List (Nat × String) := []
+  /-- What JVMS §5.5 step 7 initialises before this class, in order: the superclass, then the
+      superinterfaces that declare a non-abstract, non-static method. -/
+  initFirst : List Nat := []
+deriving Repr, Inhabited
+
+/-- Class, `<init>()V` and `<init>(Ljava/lang/String;)V` of an exception the JVM raises by itself. -/
+structure SysInfo where
+  cls : Nat
+  init0 : Nat
+  init1 : Nat
+deriving Repr, Inhabited
+
+/-- A program: the methods and classes by id, and where the JVM finds the exception classes it
+    instantiates itself. -/
+structure Program where
+  methods : Nat → Option Method
+  classes : Nat → Option Class
+  sys : SysExn → Option SysInfo
+
+/-! Classes the JVM itself must know have fixed ids in every program. -/
+namespace Cls
+def object : Nat := 0
+def string : Nat := 1
+def class_ : Nat := 2
+def cloneable : Nat := 3
+def serializable : Nat := 4
+end Cls
+
+/-- Entry `i` of a table stored in rows of 64 (how generated programs store their methods
+    and classes). -/
+def tableGet {α : Type} (t : Array (Array (Option α))) (i : Nat) : Option α :=
+  match t[i / 64]? with
+  | some row =>
+    (match row[i % 64]? with
+     | some x => x
+     | none => none)
+  | none => none
+
+namespace Program
+
+/-- Field values of a new instance of class `c`. -/
+def fieldsOf (P : Program) (c : Nat) : Array Value :=
+  match P.classes c with
+  | some C => C.fields
+  | none => #[]
+
+/-- `c` is `d` or a subclass / subinterface / implementation of `d`. -/
+def isSub (P : Program) (c d : Nat) : Bool :=
+  decide (c = d) ||
+  match P.classes c with
+  | some C => C.supers.any fun s => decide (s = d)
+  | none => false
+
+/-- Assignability of a value of run-time type `s` to type `t` (JVMS §6.5 `instanceof`). -/
+def subTy (P : Program) : Ty → Ty → Bool
+  | .cls c, .cls d => P.isSub c d
+  | .arr _, .cls d => decide (d = Cls.object) || decide (d = Cls.cloneable) || decide (d = Cls.serializable)
+  | .arr (.cls c), .arr (.cls d) => P.isSub c d
+  | .arr (.arr s), .arr t => P.subTy (.arr s) t
+  | .arr s, .arr t => decide (s = t)
+  | _, _ => false
+
+/-- The method selected for a receiver of class `c` when the resolved method is `g`. -/
+def select (P : Program) (c g : Nat) : Option Nat :=
+  match P.classes c with
+  | some C => C.vtable.lookup g
+  | none => none
+
+end Program
 
 end JVM

@@ -7,6 +7,8 @@ SEED="${1:-7}"; N="${2:-300}"; K="${3:-6}"; RUN="${4:-$ROOT/.lake/build/bin/jvmr
 OUT="$ROOT/out/diff"
 mkdir -p "$OUT"
 # -XX:-OmitStackTraceInFastThrow: always give implicit exceptions their message (determinism)
-nice -n 19 java -Xmx768m -XX:-OmitStackTraceInFastThrow -cp "$ROOT/out/tools" jvm2lean.Main randgen "$OUT" "$SEED" "$N" "$K"
+# -XX:-ShowCodeDetailsInExceptionMessages: a NullPointerException's message is its detailMessage field
+# --add-opens: lets the harness read that field of any exception
+nice -n 19 java -Xmx2g -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages --add-opens java.base/java.lang=ALL-UNNAMED -cp "$ROOT/out/tools" jvm2lean.Main randgen "$OUT" "$SEED" "$N" "$K"
 ( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/conf.ir" "$OUT/conf.cases" > "$OUT/conf.actual" )
 python3 "$ROOT/scripts/compare.py" "$OUT/conf.expected" "$OUT/conf.actual" --no-unsupported

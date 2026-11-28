@@ -51,12 +51,20 @@ public final class Harness {
     private final Analysis an;
     private final long seed;
     private final int perMethod;
+    private final List<Path> deps;
 
-    public Harness(Path classesDir, Analysis an, long seed, int perMethod) {
+    public Harness(Path classesDir, Analysis an, long seed, int perMethod, List<Path> deps) {
         this.classesDir = classesDir;
         this.an = an;
         this.seed = seed;
         this.perMethod = perMethod;
+        this.deps = deps;
+    }
+
+    private static URL[] urls(List<Path> jars) throws java.net.MalformedURLException {
+        URL[] u = new URL[jars.size()];
+        for (int i = 0; i < u.length; i++) u[i] = jars.get(i).toUri().toURL();
+        return u;
     }
 
     // ---- class loading --------------------------------------------------------------
@@ -252,7 +260,12 @@ public final class Harness {
         return arr;
     }
 
+    private static final String[] STRS = {
+        "", "a", "abc", "hello", "Hello, World", "racecar", "12345", "-42", "3.14", " ", "aA", "zzz", "é", "中文",
+        "a b c", "0", "madam", "listen", "silent", "()[]{}", "A man a plan", "\uD83D\uDE00", "x\ny", "TRUE"};
+
     private static Object genArg(Class<?> t, SplittableRandom r, int k) {
+        if (t == String.class) return k % 11 == 10 ? null : k < STRS.length ? STRS[k] : STRS[r.nextInt(STRS.length)];
         if (t == int.class) return genInt(r, k);
         if (t == long.class) return genLong(r, k);
         if (t == float.class) return genFloat(r, k);
@@ -265,9 +278,11 @@ public final class Harness {
         throw new IllegalArgumentException(t.toString());
     }
 
+    /** Parameter types the harness can generate; any return type can be rendered. */
     static boolean supportedType(Class<?> t, boolean asReturn) {
-        if (t == void.class) return asReturn;
-        if (t.isPrimitive()) return true;
+        if (asReturn) return true;
+        if (t == void.class) return false;
+        if (t.isPrimitive() || t == String.class) return true;
         return t.isArray() && t.getComponentType().isPrimitive();
     }
 
@@ -303,8 +318,25 @@ public final class Harness {
         return sb.toString();
     }
 
+    /** One-line rendering of an object; mirror of {@code showAt} in Run/Text.lean. */
+    static String show(Object v, int depth) {
+        if (v instanceof String s) return "str " + Ir.hex(s);
+        Class<?> c = v.getClass();
+        if (c.isArray()) {
+            if (c.getComponentType().isPrimitive()) return showArray(v);
+            Object[] a = (Object[]) v;
+            if (a.length > MAX_ARRAY) throw new TooLarge();
+            if (depth == 0) return "rarr " + a.length + " ...";
+            StringBuilder sb = new StringBuilder("rarr " + a.length);
+            for (Object e : a) sb.append(" [").append(e == null ? "null" : show(e, depth - 1)).append("]");
+            return sb.toString();
+        }
+        return "obj " + c.getName().replace('.', '/');
+    }
+
     static String showArg(Object a, Class<?> t) {
         if (a == null) return "null";
+        if (t == String.class) return "str " + Ir.hex((String) a);
         if (t == int.class) return "int " + a;
         if (t == long.class) return "long " + a;
         if (t == float.class) return "float " + Float.floatToIntBits((Float) a);
@@ -333,11 +365,29 @@ public final class Harness {
         if (rt == double.class) return "ret double " + Double.doubleToLongBits((Double) v);
         if (rt == boolean.class) return "ret int " + ((Boolean) v ? 1 : 0);
         if (rt == char.class) return "ret int " + (int) (Character) v;
-        return "ret " + showArray(v);
+        return "ret " + show(v, 2);
     }
 
+    private static final java.lang.reflect.Field DETAIL;
+    static {
+        java.lang.reflect.Field f = null;
+        try {
+            f = Throwable.class.getDeclaredField("detailMessage");
+            f.setAccessible(true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            f = null;          // needs --add-opens java.base/java.lang=ALL-UNNAMED
+        }
+        DETAIL = f;
+    }
+
+    /** The class and the detail message field of a thrown exception. */
     static String showThrown(Throwable t) {
-        String msg = t.getMessage();
+        String msg;
+        try {
+            msg = DETAIL != null ? (String) DETAIL.get(t) : t.getMessage();
+        } catch (IllegalAccessException e) {
+            msg = t.getMessage();
+        }
         return "threw " + t.getClass().getName().replace('.', '/') + " "
             + (msg == null ? "null" : "msg:" + Ir.hex(msg));
     }
@@ -422,45 +472,76 @@ public final class Harness {
         }
     }
 
-    public void run(Path casesOut, Path expectedOut, Path summaryOut, URL[] deps) throws Exception {
-        ClassLoader depLoader = new URLClassLoader(deps, Harness.class.getClassLoader());
-        SubjectLoader plain = new SubjectLoader(classesDir, depLoader, false);
-        SubjectLoader instr = new SubjectLoader(classesDir, depLoader, true);
+    /** Native methods that touch the world outside the JVM: methods that can reach one are not run. */
+    private static final String[] DANGEROUS = {
+        "java/io/", "java/nio/", "sun/", "java/net/", "java/lang/ProcessImpl", "java/lang/ProcessHandleImpl",
+        "java/lang/Shutdown", "java/lang/Runtime.", "java/lang/Thread.start0", "java/lang/Thread.sleep",
+        "java/awt/", "javax/", "com/sun/", "jdk/internal/io/", "jdk/internal/misc/Signal", "java/util/prefs/",
+        "jdk/internal/loader/", "java/lang/ClassLoader.", "java/lang/ref/", "jdk/internal/misc/VM.",
+        "java/lang/System.", "java/util/TimeZone", "java/lang/Thread.setPriority", "java/lang/Thread.interrupt",
+        "jdk/internal/misc/Unsafe.park", "java/lang/Object.wait"};
+    private static final String[] HARMLESS = {
+        "java/lang/System.arraycopy", "java/lang/System.identityHashCode", "java/lang/System.nanoTime",
+        "java/lang/System.currentTimeMillis"};
+
+    /** Why the method must not be executed on the real JVM by the harness, or null. */
+    private String unsafe(MethodIr m) {
+        for (String k : an.closure(m)) {
+            MethodIr x = an.methods.get(k);
+            if (x == null || !x.isNative || x.isModelled) continue;
+            boolean harmless = false;
+            for (String h : HARMLESS) if (k.startsWith(h)) harmless = true;
+            if (harmless) continue;
+            for (String d : DANGEROUS) {
+                if (k.startsWith(d)) return "can reach " + k.substring(0, k.indexOf(':')) + " (I/O, threads or process state)";
+            }
+        }
+        return null;
+    }
+
+    public void run(Path casesOut, Path expectedOut, Path summaryOut) throws Exception {
+        ClassLoader depLoader = new URLClassLoader(urls(deps), Harness.class.getClassLoader());
         TreeMap<String, String> notTested = new TreeMap<>();
         int tested = 0;
         long cases = 0;
         long inconclusive = 0;
+        java.io.PrintStream realOut = System.out;
+        java.io.PrintStream realErr = System.err;
+        java.io.InputStream realIn = System.in;
+        java.io.PrintStream sink = new java.io.PrintStream(java.io.OutputStream.nullOutputStream());
         try (PrintWriter cw = new PrintWriter(Files.newBufferedWriter(casesOut, StandardCharsets.UTF_8));
              PrintWriter ew = new PrintWriter(Files.newBufferedWriter(expectedOut, StandardCharsets.UTF_8));
              PrintWriter sw = new PrintWriter(Files.newBufferedWriter(summaryOut, StandardCharsets.UTF_8))) {
+            System.setOut(sink);
+            System.setErr(sink);
+            System.setIn(java.io.InputStream.nullInputStream());
             for (MethodIr m : an.program) {
                 String key = m.key();
-                if (an.status.get(key) != Status.MODELED) {
-                    notTested.put(key, "not fully modelled (" + an.status.get(key) + ")");
+                if (!m.inProgram || m.isNative && !m.isModelled) continue;
+                if (!m.isStatic) {
+                    if (!m.fromJdk) notTested.put(key, m.name.equals("<init>") ? "constructor" : "instance method");
                     continue;
                 }
-                if (!m.initAssumptions.isEmpty()) {
-                    notTested.put(key, "class has a static initialiser, which the harness does not run");
+                if (m.name.equals("<clinit>")) continue;
+                if (m.fromJdk && !an.locallyClean(m)) continue;
+                String why0 = unsafe(m);
+                if (why0 != null) {
+                    notTested.put(key, why0);
                     continue;
                 }
-                if (m.fromJdk && an.mayDiverge(m)) {
-                    notTested.put(key, "JDK method with loops (cannot be instrumented with a budget)");
-                    continue;
-                }
-                Method plainM;
-                Method instrM;
+                Method probe;
                 try {
-                    plainM = find(m, m.fromJdk ? ClassLoader.getPlatformClassLoader() : plain);
-                    instrM = m.fromJdk ? plainM : find(m, instr);
+                    probe = find(m, m.fromJdk ? ClassLoader.getPlatformClassLoader()
+                        : new SubjectLoader(classesDir, depLoader, false));
                 } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
                     notTested.put(key, "cannot be invoked reflectively: " + e.getClass().getSimpleName());
                     continue;
                 }
-                if (plainM == null) {
-                    notTested.put(key, m.fromJdk ? "non-public JDK method" : "signature outside the harness's input generators");
+                if (probe == null) {
+                    if (!m.fromJdk) notTested.put(key, "signature outside the harness's input generators");
                     continue;
                 }
-                Class<?>[] ps = plainM.getParameterTypes();
+                Class<?>[] ps = probe.getParameterTypes();
                 SplittableRandom rnd = new SplittableRandom(seed ^ (0x9E3779B97F4A7C15L * key.hashCode()));
                 int emitted = 0;
                 int skipped = 0;
@@ -473,26 +554,33 @@ public final class Harness {
                         args[i] = genArg(ps[i], rnd, k < 64 ? (k * (i + 1) + i * 7) % 64 : 1000 + k);
                     }
                     String[] why = new String[1];
-                    Object[] pre = copyArgs(args);
-                    Budget.reset(TICKS);
-                    String preflight = runInThread(instrM, pre, why);
-                    if (preflight == null) {
+                    String preflight;
+                    String outcome;
+                    try {
+                        // a fresh class loader per run: every run starts with uninitialised classes,
+                        // like the model, so static state cannot leak from one case to the next
+                        Method instrM = m.fromJdk ? probe : find(m, new SubjectLoader(classesDir, depLoader, true));
+                        Budget.reset(TICKS);
+                        preflight = runInThread(instrM, copyArgs(args), why);
+                        if (preflight == null) {
+                            skipped++;
+                            skipWhy.merge(why[0], 1, Integer::sum);
+                            continue;
+                        }
+                        Method plainM = m.fromJdk ? probe : find(m, new SubjectLoader(classesDir, depLoader, false));
+                        outcome = m.fromJdk ? preflight : runInThread(plainM, copyArgs(args), why);
+                    } catch (ReflectiveOperationException | LinkageError e) {
                         skipped++;
-                        skipWhy.merge(why[0], 1, Integer::sum);
+                        skipWhy.merge("harness:" + e.getClass().getSimpleName(), 1, Integer::sum);
                         continue;
                     }
-                    Object[] real = copyArgs(args);
-                    String outcome = m.fromJdk ? preflight : runInThread(plainM, real, why);
-                    if (outcome != null && !sameOutcome(outcome, preflight) && System.getenv("JVM2LEAN_DEBUG") != null) {
-                        System.err.println("DIFF " + key + "\n  pre : " + preflight + "\n  real: " + outcome);
-                    }
-                    if (outcome == null || !sameOutcome(outcome, preflight)) {
+                    if (outcome == null || !outcome.equals(preflight)) {
                         skipped++;
-                        skipWhy.merge(outcome == null ? why[0] : "instrumented run differs", 1, Integer::sum);
+                        skipWhy.merge(outcome == null ? why[0] : "run differs from the instrumented run", 1, Integer::sum);
                         continue;
                     }
                     String id = "m" + m.id + "_" + k;
-                    cw.println("case " + id + " " + m.id + " " + FUEL);
+                    cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " " + FUEL);
                     for (int i = 0; i < ps.length; i++) cw.println(showArg(args[i], ps[i]));
                     ew.println(id + " " + outcome);
                     emitted++;
@@ -503,29 +591,13 @@ public final class Harness {
                 sw.println(m.id + "\t" + key + "\t" + emitted + "\t" + skipped + "\t" + skipWhy);
             }
             for (var e : notTested.entrySet()) sw.println("-\t" + e.getKey() + "\tnot tested\t" + e.getValue());
+        } finally {
+            System.setOut(realOut);
+            System.setErr(realErr);
+            System.setIn(realIn);
         }
         System.out.println("harness: " + tested + " methods, " + cases + " cases, " + inconclusive
-            + " inconclusive runs skipped, " + notTested.size() + " methods not tested");
-    }
-
-    /**
-     * Equality of two rendered outcomes, ignoring the detail message of the exceptions the JVM
-     * raises by itself: HotSpot may omit it (pre-allocated "fast throw" instances).
-     */
-    static boolean sameOutcome(String a, String b) {
-        return stripImplicitMsg(a).equals(stripImplicitMsg(b));
-    }
-
-    private static String stripImplicitMsg(String s) {
-        for (String c : new String[] {"java/lang/ArithmeticException", "java/lang/NullPointerException",
-            "java/lang/ArrayIndexOutOfBoundsException", "java/lang/NegativeArraySizeException"}) {
-            String pre = "threw " + c + " ";
-            if (s.startsWith(pre)) {
-                int bar = s.indexOf(" | ");
-                return pre + "*" + (bar < 0 ? "" : s.substring(bar));
-            }
-        }
-        return s;
+            + " inconclusive runs skipped, " + notTested.size() + " subject methods not tested");
     }
 
     /**
@@ -533,11 +605,11 @@ public final class Harness {
      * counterexamples of refuted claims on the real JVM).  Arguments are written like the lines of
      * a cases file: {@code int 5}, {@code long -1}, {@code null}, {@code iarr int 2 9 6}.
      */
-    public static String invokeOnce(Path classesDir, Analysis an, String key, List<String> argSpecs, URL[] deps)
+    public static String invokeOnce(Path classesDir, Analysis an, String key, List<String> argSpecs, List<Path> deps)
         throws Exception {
         MethodIr m = an.methods.get(key);
         if (m == null) throw new IllegalArgumentException("unknown method " + key);
-        ClassLoader depLoader = new URLClassLoader(deps, Harness.class.getClassLoader());
+        ClassLoader depLoader = new URLClassLoader(urls(deps), Harness.class.getClassLoader());
         ClassLoader cl = m.fromJdk ? ClassLoader.getPlatformClassLoader() : new SubjectLoader(classesDir, depLoader, false);
         Method jm = find(m, cl);
         if (jm == null) throw new IllegalArgumentException("method cannot be invoked by the harness: " + key);
@@ -553,6 +625,12 @@ public final class Harness {
     private static Object parseArg(String spec, Class<?> t) {
         String[] f = spec.trim().split("\\s+");
         if (f[0].equals("null")) return null;
+        if (f[0].equals("str")) {
+            if (f[1].equals("-")) return "";
+            byte[] b = new byte[f[1].length() / 2];
+            for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(f[1].substring(2 * i, 2 * i + 2), 16);
+            return new String(b, StandardCharsets.UTF_8);
+        }
         if (!t.isArray()) {
             long v = Long.parseLong(f[1]);
             if (t == int.class) return (int) v;

@@ -2,9 +2,7 @@ package jvm2lean;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Intermediate representation: one {@link Ins} per JVM instruction, mirroring the
@@ -19,7 +17,7 @@ public final class Ir {
     private Ir() {}
 
     public enum Op {
-        nop, aconst_null, iconst, lconst, fconst, dconst, ldc_str,
+        nop, aconst_null, iconst, lconst, fconst, dconst, ldc_str, ldc_class,
         iload, lload, fload, dload, aload, istore, lstore, fstore, dstore, astore, iinc,
         pop, pop2, dup, dup_x1, dup_x2, dup2, dup2_x1, dup2_x2, swap,
         iadd, isub, imul, idiv, irem, ineg, ishl, ishr, iushr, iand, ior, ixor,
@@ -30,34 +28,58 @@ public final class Ir {
         if_, if_icmp, if_acmp, ifnull, ifnonnull, goto_,
         tableswitch, lookupswitch,
         ireturn, lreturn, freturn, dreturn, areturn, return_,
-        invokestatic, newarray, newarray_long, newarray_double, arraylength,
-        iaload, laload, faload, daload, baload, caload, saload,
-        iastore, lastore, fastore, dastore, bastore, castore, sastore,
-        new_exn, init_exn, athrow, unsupported;
+        getstatic, putstatic, getfield, putfield,
+        invokestatic, invokespecial, invokevirtual, invokeinterface,
+        new_, newarray, newarray_long, newarray_double, anewarray, multianewarray, arraylength,
+        iaload, laload, faload, daload, aaload, baload, caload, saload,
+        iastore, lastore, fastore, dastore, aastore, bastore, castore, sastore,
+        athrow, checkcast, instanceof_, monitorenter, monitorexit, unsupported;
 
         /** Name of the Lean constructor / text mnemonic. */
         public String lname() {
-            return this == goto_ ? "goto" : name();
+            switch (this) {
+                case goto_: return "goto";
+                case new_: return "new";
+                case instanceof_: return "instanceof";
+                default: return name();
+            }
         }
+    }
+
+    /** Resolves names to the ids of the program being emitted. */
+    public interface Ids {
+        int method(String key);
+
+        int cls(String internalName);
     }
 
     public static final class Ins {
         public final Op op;
         /** Constant operand of iconst / lconst / iinc; bit pattern of fconst / dconst. */
         public long imm;
-        /** Local slot (loads, stores, iinc) or argument count (invokestatic). */
+        /**
+         * Local slot (loads, stores, iinc), argument count without receiver (invoke*), field index
+         * (get/putfield, get/putstatic), number of dimensions (multianewarray).
+         */
         public int n;
         /** Branch target as an instruction index; default target of a switch. */
         public int target = -1;
-        /** Condition (if_, if_icmp), element kind (newarray, ireturn), string (ldc_str), class (new_exn), reason (unsupported). */
+        /**
+         * Condition (if_, if_icmp), element kind (newarray, ireturn), string (ldc_str), reason
+         * (unsupported), field kind letter (get/put: one of Z B C S I J F D A).
+         */
         public String s;
         public int[] keys;
         public int[] targets;
-        /** Key of the callee (invokestatic), resolved to a method id when emitting. */
+        /** Key of the method named by an invoke instruction. */
         public String callee;
+        /** Class operand: new, get/putstatic (declaring class), invokestatic (declaring class), invokeinterface. */
+        public String cls;
+        /** Type operand as a field descriptor: ldc_class, anewarray (element type), multianewarray, checkcast, instanceof. */
+        public String ty;
         /** Return kind at a call site: V, I, J, F, D or A. */
         public char ret;
-        /** if_acmp: true for if_acmpeq; init_exn: true if the constructor takes a message. */
+        /** if_acmp: true for if_acmpeq. */
         public boolean flag;
         /** Unsupported only: coarse category, for the census. */
         public String category;
@@ -80,7 +102,7 @@ public final class Ir {
         }
 
         /** The instruction as a Lean term of type {@code JVM.Instr}. */
-        public String lean(java.util.function.ToIntFunction<String> methodId) {
+        public String lean(Ids ids) {
             String c = "." + op.lname();
             switch (op) {
                 case iconst: return c + " " + lit32((int) imm);
@@ -88,6 +110,8 @@ public final class Ir {
                 case fconst: return c + " " + bits32((int) imm);
                 case dconst: return c + " " + bits64(imm);
                 case ldc_str: return c + " " + leanString(s);
+                case ldc_class: case anewarray: case checkcast: case instanceof_: return c + " " + leanTy(ty, ids);
+                case multianewarray: return c + " " + leanTy(ty, ids) + " " + n;
                 case iload: case lload: case fload: case dload: case aload:
                 case istore: case lstore: case fstore: case dstore: case astore:
                     return c + " " + n;
@@ -103,24 +127,33 @@ public final class Ir {
                     }
                     return sb.append("] ").append(target).toString();
                 }
+                case getstatic: return c + " " + ids.cls(cls) + " " + n + " " + leanRet(kindOf(s));
+                case putstatic: return c + " " + ids.cls(cls) + " " + n + " " + leanFTy(s);
+                case getfield: return c + " " + n + " " + leanRet(kindOf(s));
+                case putfield: return c + " " + n + " " + leanFTy(s);
                 case invokestatic:
-                    return c + " " + methodId.applyAsInt(callee) + " " + n + " " + leanRet(ret);
+                    return c + " " + ids.cls(cls) + " " + ids.method(callee) + " " + n + " " + leanRet(ret);
+                case invokespecial: case invokevirtual:
+                    return c + " " + ids.method(callee) + " " + n + " " + leanRet(ret);
+                case invokeinterface:
+                    return c + " " + ids.cls(cls) + " " + ids.method(callee) + " " + n + " " + leanRet(ret);
+                case new_: return c + " " + ids.cls(cls);
                 case newarray: case ireturn: return c + " ." + s;
-                case new_exn: return c + " " + leanString(s);
-                case init_exn: return c + " " + flag;
                 case unsupported: return c + " " + leanString(s);
                 default: return c;
             }
         }
 
         /** The instruction in the text format read by {@code Run/Text.lean}. */
-        public String text(java.util.function.ToIntFunction<String> methodId) {
+        public String text(Ids ids) {
             String c = op.lname();
             switch (op) {
                 case iconst: return c + " " + (int) imm;
                 case lconst: case dconst: return c + " " + imm;
                 case fconst: return c + " " + (int) imm;
                 case ldc_str: return c + " " + hex(s);
+                case ldc_class: case anewarray: case checkcast: case instanceof_: return c + " " + textTy(ty, ids);
+                case multianewarray: return c + " " + textTy(ty, ids) + " " + n;
                 case iload: case lload: case fload: case dload: case aload:
                 case istore: case lstore: case fstore: case dstore: case astore:
                     return c + " " + n;
@@ -135,11 +168,18 @@ public final class Ir {
                     }
                     return sb.toString();
                 }
+                case getstatic: return c + " " + ids.cls(cls) + " " + n + " " + kindOf(s);
+                case putstatic: return c + " " + ids.cls(cls) + " " + n + " " + s;
+                case getfield: return c + " " + n + " " + kindOf(s);
+                case putfield: return c + " " + n + " " + s;
                 case invokestatic:
-                    return c + " " + methodId.applyAsInt(callee) + " " + n + " " + ret;
+                    return c + " " + ids.cls(cls) + " " + ids.method(callee) + " " + n + " " + ret;
+                case invokespecial: case invokevirtual:
+                    return c + " " + ids.method(callee) + " " + n + " " + ret;
+                case invokeinterface:
+                    return c + " " + ids.cls(cls) + " " + ids.method(callee) + " " + n + " " + ret;
+                case new_: return c + " " + ids.cls(cls);
                 case newarray: case ireturn: return c + " " + s;
-                case new_exn: return c + " " + hex(s);
-                case init_exn: return c + " " + (flag ? "1" : "0");
                 case unsupported: return c + " " + hex(s);
                 default: return c;
             }
@@ -169,7 +209,44 @@ public final class Ir {
         public boolean isSwitch() {
             return op == Op.tableswitch || op == Op.lookupswitch;
         }
+
+        public boolean isInvoke() {
+            return op == Op.invokestatic || op == Op.invokespecial || op == Op.invokevirtual || op == Op.invokeinterface;
+        }
+
+        public boolean isReturn() {
+            switch (op) {
+                case ireturn: case lreturn: case freturn: case dreturn: case areturn: case return_:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /**
+         * True if executing the instruction can make an exception appear in this frame: one the JVM
+         * raises (mirror of the {@code .sys} results of {@code JVM.stepInstr}), {@code athrow}, or
+         * one thrown by a callee.
+         */
+        public boolean mayThrow() {
+            switch (op) {
+                case idiv: case irem: case ldiv: case lrem:
+                case iaload: case laload: case faload: case daload: case aaload: case baload: case caload: case saload:
+                case iastore: case lastore: case fastore: case dastore: case aastore: case bastore: case castore:
+                case sastore:
+                case arraylength: case newarray: case newarray_long: case newarray_double: case anewarray:
+                case multianewarray:
+                case getfield: case putfield: case checkcast: case athrow: case monitorenter: case monitorexit:
+                case invokestatic: case invokespecial: case invokevirtual: case invokeinterface:
+                    return true;
+                default:
+                    return false;
+            }
+        }
     }
+
+    /** One row of an exception table, in instruction indices; {@code catchType == null} catches everything. */
+    public record HandlerIr(int start, int stop, int target, String catchType) {}
 
     /** A transcribed method. */
     public static final class MethodIr {
@@ -178,16 +255,18 @@ public final class Ir {
         public final String desc;
         public final boolean fromJdk;
         public boolean isStatic;
-        /** A native method that the Lean model implements directly ({@code JVM.nativeCall}). */
+        public boolean isAbstract;
+        /** No bytecode is transcribed: the Lean model decides ({@code JVM.nativeCall}). */
         public boolean isNative;
+        /** {@link #isNative} and the Lean model implements it. */
+        public boolean isModelled;
         public int maxLocals;
         public final List<Ins> code = new ArrayList<>();
+        public final List<HandlerIr> handlers = new ArrayList<>();
         /** Local variable names from the debug info: slot -> list of (startIdx, endIdx, name). */
         public final List<LocalName> localNames = new ArrayList<>();
-        /** Why the method as a whole is not transcribed (null if it is). */
-        public String skipReason;
-        /** Classes with a static initialiser whose normal completion this method relies on. */
-        public final Set<String> initAssumptions = new LinkedHashSet<>();
+        /** True once the body has been transcribed (or the method is native): the method has a definition. */
+        public boolean inProgram;
         public int id = -1;
 
         public MethodIr(String owner, String name, String desc, boolean fromJdk) {
@@ -202,26 +281,114 @@ public final class Ir {
         }
 
         /** The method in the text format read by {@code Run/Text.lean}. */
-        public String text(java.util.function.ToIntFunction<String> methodId) {
+        public String text(Ids ids) {
             if (isNative) return "native " + id + " " + hex(key()) + "\n";
             StringBuilder sb = new StringBuilder("method " + id + " " + maxLocals + " " + hex(key()) + "\n");
-            for (Ins x : code) sb.append(x.text(methodId)).append('\n');
+            for (Ins x : code) sb.append(x.text(ids)).append('\n');
+            for (HandlerIr h : handlers) {
+                sb.append("handler ").append(h.start()).append(' ').append(h.stop()).append(' ').append(h.target())
+                    .append(' ').append(h.catchType() == null ? "-" : String.valueOf(ids.cls(h.catchType()))).append('\n');
+            }
             return sb.append("end\n").toString();
+        }
+
+        /** The rows of the exception table that protect instruction {@code pc}, in table order. */
+        public List<HandlerIr> covering(int pc) {
+            List<HandlerIr> out = new ArrayList<>();
+            for (HandlerIr h : handlers) if (h.start() <= pc && pc < h.stop()) out.add(h);
+            return out;
         }
 
         public boolean hasUnsupported() {
             for (Ins i : code) if (i.op == Op.unsupported) return true;
             return false;
         }
-
-        public Set<String> callees() {
-            Set<String> s = new LinkedHashSet<>();
-            for (Ins i : code) if (i.op == Op.invokestatic) s.add(i.callee);
-            return s;
-        }
     }
 
     public record LocalName(int slot, int start, int end, String name) {}
+
+    // ---- kinds and types ------------------------------------------------------------
+
+    /** Value kind (I, J, F, D, A; V for void) of a descriptor or of a field kind letter. */
+    public static char kindOf(String desc) {
+        switch (desc.charAt(0)) {
+            case 'I': case 'Z': case 'B': case 'S': case 'C': return 'I';
+            case 'J': return 'J';
+            case 'F': return 'F';
+            case 'D': return 'D';
+            case 'V': return 'V';
+            default: return 'A';
+        }
+    }
+
+    /** Field kind letter (Z B C S I J F D A) of a field descriptor. */
+    public static String fieldKind(String desc) {
+        char c = desc.charAt(0);
+        return c == 'L' || c == '[' ? "A" : String.valueOf(c);
+    }
+
+    public static String leanRet(char r) {
+        switch (r) {
+            case 'V': return ".void";
+            case 'I': return ".int";
+            case 'J': return ".long";
+            case 'F': return ".float";
+            case 'D': return ".double";
+            default: return ".ref";
+        }
+    }
+
+    public static String leanFTy(String k) {
+        switch (k.charAt(0)) {
+            case 'Z': return ".bool";
+            case 'B': return ".byte";
+            case 'C': return ".char";
+            case 'S': return ".short";
+            case 'I': return ".int";
+            case 'J': return ".long";
+            case 'F': return ".float";
+            case 'D': return ".double";
+            default: return ".ref";
+        }
+    }
+
+    /** The ElemKind constructor name of a primitive descriptor with 32-bit storage, or null. */
+    public static String elemKind(char c) {
+        switch (c) {
+            case 'Z': return "bool";
+            case 'B': return "byte";
+            case 'C': return "char";
+            case 'S': return "short";
+            case 'I': return "int";
+            case 'F': return "float";
+            default: return null;
+        }
+    }
+
+    /** A field descriptor as a Lean term of type {@code JVM.Ty} (parenthesised if compound). */
+    public static String leanTy(String desc, Ids ids) {
+        char c = desc.charAt(0);
+        if (c == '[') return "(.arr " + leanTy(desc.substring(1), ids) + ")";
+        if (c == 'L') return "(.cls " + ids.cls(desc.substring(1, desc.length() - 1)) + ")";
+        if (c == 'J') return ".long";
+        if (c == 'D') return ".double";
+        return "(.prim ." + elemKind(c) + ")";
+    }
+
+    /** The same for the text format: {@code [} prefixes, a primitive letter, or {@code L<class id>}. */
+    public static String textTy(String desc, Ids ids) {
+        char c = desc.charAt(0);
+        if (c == '[') return "[" + textTy(desc.substring(1), ids);
+        if (c == 'L') return "L" + ids.cls(desc.substring(1, desc.length() - 1));
+        return String.valueOf(c);
+    }
+
+    /** The class named by a reference-type descriptor at its innermost level, or null (primitive element). */
+    public static String baseClass(String desc) {
+        int i = 0;
+        while (desc.charAt(i) == '[') i++;
+        return desc.charAt(i) == 'L' ? desc.substring(i + 1, desc.length() - 1) : null;
+    }
 
     // ---- literals -------------------------------------------------------------------
 
@@ -244,17 +411,6 @@ public final class Ir {
     /** A double bit pattern as a Lean {@code BitVec 64} literal (unsigned). */
     public static String bits64(long v) {
         return Long.toUnsignedString(v) + "#64";
-    }
-
-    public static String leanRet(char r) {
-        switch (r) {
-            case 'V': return ".void";
-            case 'I': return ".int";
-            case 'J': return ".long";
-            case 'F': return ".float";
-            case 'D': return ".double";
-            default: return ".ref";
-        }
     }
 
     /** True if {@code s} is well-formed UTF-16 (no unpaired surrogate), i.e. a valid Lean string. */

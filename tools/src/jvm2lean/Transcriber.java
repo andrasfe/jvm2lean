@@ -1,13 +1,9 @@
 package jvm2lean;
 
-import java.io.IOException;
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.ClassModel;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeModel;
 import java.lang.classfile.Instruction;
 import java.lang.classfile.Label;
-import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.TypeKind;
 import java.lang.classfile.attribute.CodeAttribute;
@@ -45,22 +41,22 @@ import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.reflect.AccessFlag;
-import java.net.URI;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.stream.Stream;
+import java.util.TreeSet;
 
+import jvm2lean.Classes.ClassInfo;
+import jvm2lean.Classes.FieldInfo;
+import jvm2lean.Classes.MethodInfo;
 import jvm2lean.Ir.Ins;
 import jvm2lean.Ir.MethodIr;
 import jvm2lean.Ir.Op;
@@ -72,23 +68,46 @@ import jvm2lean.Ir.Op;
  * model gives it exactly the JVMS meaning; anything else becomes {@code unsupported}
  * with a reason, so that execution reaching it is reported as unverified instead of
  * being approximated.
+ *
+ * <p>The program is closed under what its methods can reach: callees named by
+ * {@code invokestatic}/{@code invokespecial}; for {@code invokevirtual}/{@code invokeinterface}
+ * the methods selected for every class that some transcribed code instantiates; static
+ * initialisers of the classes whose initialisation can be triggered.  JDK and library
+ * methods are taken from their own class files.
  */
 public final class Transcriber {
 
+    /** Native methods implemented by {@code JVM.nativeCall} in the Lean model (same keys). */
+    public static final Set<String> MODELED_NATIVES = Set.of(
+        "java/lang/Float.floatToRawIntBits:(F)I", "java/lang/Float.intBitsToFloat:(I)F",
+        "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D",
+        "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
+        "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
+        "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",
+        "java/lang/Class.isHidden:()Z", "java/lang/Class.getSuperclass:()Ljava/lang/Class;",
+        "java/lang/Class.isInstance:(Ljava/lang/Object;)Z", "java/lang/Class.isAssignableFrom:(Ljava/lang/Class;)Z",
+        "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
+        "java/lang/String.intern:()Ljava/lang/String;",
+        "java/lang/StringUTF16.isBigEndian:()Z",
+        "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
+        "jdk/internal/misc/CDS.initializeFromArchive:(Ljava/lang/Class;)V", "jdk/internal/misc/CDS.getCDSConfigStatus:()I",
+        "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V");
+
+    /** Mirror of {@code JVM.isLinkageOnly}: native methods without any effect a program can observe. */
+    public static boolean linkageOnly(String key) {
+        return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V");
+    }
+
     /**
-     * JDK exception classes whose constructors {@code ()} and {@code (String)} only record the
-     * detail message (java.lang.Throwable contract), so that {@code getClass()} and
-     * {@code getMessage()} of the thrown object are fully determined by the model.
+     * Methods that have bytecode but are implemented by {@code JVM.nativeCall} instead: their
+     * Javadoc fixes the result exactly, and their bytecode asks the JVM for something the model
+     * does not have (the bit pattern of a NaN; the fields of a java.lang.Class object; the class
+     * loader's assertion status).
      */
-    public static final Set<String> EXN_CLASSES = Set.of(
-        "java/lang/Throwable", "java/lang/Exception", "java/lang/RuntimeException", "java/lang/Error",
-        "java/lang/ArithmeticException", "java/lang/IllegalArgumentException",
-        "java/lang/IllegalStateException", "java/lang/IndexOutOfBoundsException",
-        "java/lang/ArrayIndexOutOfBoundsException", "java/lang/NullPointerException",
-        "java/lang/UnsupportedOperationException", "java/lang/NumberFormatException",
-        "java/lang/NegativeArraySizeException", "java/lang/ClassCastException",
-        "java/lang/ArrayStoreException", "java/util/NoSuchElementException",
-        "java/util/InputMismatchException", "java/util/ConcurrentModificationException");
+    public static final Set<String> INTRINSICS = Set.of(
+        "java/lang/Math.abs:(F)F", "java/lang/Math.abs:(D)D", "java/lang/Class.desiredAssertionStatus:()Z",
+        "java/lang/Class.isArray:()Z", "java/lang/Class.isPrimitive:()Z", "java/lang/Class.isInterface:()Z",
+        "java/lang/Class.getComponentType:()Ljava/lang/Class;", "java/lang/Class.getName:()Ljava/lang/String;");
 
     /**
      * {@code java.lang.Math} methods whose result the JDK specifies only up to an error bound
@@ -102,142 +121,182 @@ public final class Transcriber {
         "java/lang/Math.exp:(D)D", "java/lang/Math.log:(D)D", "java/lang/Math.log10:(D)D",
         "java/lang/Math.cbrt:(D)D", "java/lang/Math.atan2:(DD)D", "java/lang/Math.pow:(DD)D",
         "java/lang/Math.sinh:(D)D", "java/lang/Math.cosh:(D)D", "java/lang/Math.tanh:(D)D",
-        "java/lang/Math.asinh:(D)D", "java/lang/Math.acosh:(D)D", "java/lang/Math.atanh:(D)D",
         "java/lang/Math.hypot:(DD)D", "java/lang/Math.expm1:(D)D", "java/lang/Math.log1p:(D)D");
 
-    /** Native methods implemented by {@code JVM.nativeCall} in the Lean model (same keys). */
-    public static final Set<String> MODELED_NATIVES = Set.of(
-        "java/lang/Float.floatToRawIntBits:(F)I", "java/lang/Float.intBitsToFloat:(I)F",
-        "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D");
+    /** Classes of the exceptions the JVM raises by itself, by {@code JVM.SysExn} constructor name. */
+    public static final Map<String, String> SYS_EXN = new LinkedHashMap<>();
+    static {
+        SYS_EXN.put("arithmetic", "java/lang/ArithmeticException");
+        SYS_EXN.put("nullPointer", "java/lang/NullPointerException");
+        SYS_EXN.put("arrayIndex", "java/lang/ArrayIndexOutOfBoundsException");
+        SYS_EXN.put("negativeArraySize", "java/lang/NegativeArraySizeException");
+        SYS_EXN.put("classCast", "java/lang/ClassCastException");
+        SYS_EXN.put("arrayStore", "java/lang/ArrayStoreException");
+        SYS_EXN.put("illegalMonitorState", "java/lang/IllegalMonitorStateException");
+        SYS_EXN.put("cloneNotSupported", "java/lang/CloneNotSupportedException");
+    }
 
-    /** Subject classes by internal name. */
-    public final Map<String, ClassModel> subject = new TreeMap<>();
-    private final Map<String, Optional<ClassModel>> jdkCache = new HashMap<>();
-    /** Every method looked at, by key. */
+    public final Classes classes = new Classes();
+    /** Every method that has an id: transcribed ones, and ones only referred to. */
     public final Map<String, MethodIr> methods = new TreeMap<>();
-    private final Deque<Resolved> pending = new ArrayDeque<>();
-    private FileSystem jrt;
+    private final Map<String, MethodInfo> infos = new HashMap<>();
+    private final Deque<MethodInfo> pending = new ArrayDeque<>();
+    private final Set<String> queued = new LinkedHashSet<>();
+    /** Classes with an entry in the class table. */
+    public final Set<String> programClasses = new TreeSet<>();
+    private final Set<String> instantiated = new LinkedHashSet<>();
+    private final Set<String> initSeen = new LinkedHashSet<>();
+    /** Resolved methods of the virtual and interface call sites seen so far. */
+    private final Map<String, MethodInfo> virtualRoots = new LinkedHashMap<>();
+    /** class -> (resolved method key -> selected method key). */
+    public final Map<String, Map<String, String>> vtables = new TreeMap<>();
+    /** JDK/library methods transcribed beyond this number are left out (calling one is unsupported). */
+    public int libraryBudget = Integer.MAX_VALUE;
+    private int libraryCount;
+    public int libraryOmitted;
 
-    private record Resolved(ClassModel cm, MethodModel mm, boolean fromJdk) {
-        String key() {
-            return cm.thisClass().asInternalName() + "." + mm.methodName().stringValue() + ":"
-                + mm.methodType().stringValue();
-        }
-    }
+    // ---- the closure ----------------------------------------------------------------
 
-    // ---- loading --------------------------------------------------------------------
-
-    public void loadSubjectDir(Path classesDir) throws IOException {
-        try (Stream<Path> s = Files.walk(classesDir)) {
-            for (Path p : (Iterable<Path>) s.filter(x -> x.toString().endsWith(".class")).sorted()::iterator) {
-                loadSubjectBytes(Files.readAllBytes(p));
+    /** Make sure the class has an entry in the class table; null if it cannot be found. */
+    public ClassInfo useClass(String internalName) {
+        ClassInfo c = classes.get(internalName);
+        if (c == null) return null;
+        if (programClasses.add(internalName)) {
+            for (String s : c.supers()) {
+                if (classes.get(s) != null) programClasses.add(s);
             }
         }
+        return c;
     }
 
-    public void loadSubjectBytes(byte[] bytes) {
-        ClassModel cm = ClassFile.of().parse(bytes);
-        if (!cm.isModuleInfo()) subject.put(cm.thisClass().asInternalName(), cm);
+    /** The class of the innermost element type of a descriptor is usable (or the type is primitive). */
+    private boolean useType(String desc) {
+        String base = Ir.baseClass(desc);
+        return base == null || useClass(base) != null;
     }
 
-    private Optional<ClassModel> classOf(String internalName) {
-        ClassModel s = subject.get(internalName);
-        if (s != null) return Optional.of(s);
-        return jdkCache.computeIfAbsent(internalName, n -> {
-            try {
-                if (jrt == null) jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
-                Path p = jrt.getPath("modules", "java.base", n + ".class");
-                if (!Files.exists(p)) return Optional.empty();
-                return Optional.of(ClassFile.of().parse(Files.readAllBytes(p)));
-            } catch (IOException e) {
-                return Optional.empty();
-            }
+    public MethodIr ir(MethodInfo m) {
+        return methods.computeIfAbsent(m.key(), k -> {
+            infos.put(k, m);
+            useClass(m.owner.name);
+            MethodIr r = new MethodIr(m.owner.name, m.name, m.desc, m.owner.fromJdk);
+            r.isStatic = m.isStatic();
+            r.isAbstract = m.isAbstract();
+            return r;
         });
     }
 
-    private boolean isSubject(String internalName) {
-        return subject.containsKey(internalName);
+    public MethodInfo info(String key) {
+        return infos.get(key);
     }
 
-    /** JVMS §5.4.3.3 method resolution restricted to the class and its superclasses. */
-    private Resolved resolveStatic(String owner, String name, String desc) {
-        String c = owner;
-        while (c != null) {
-            Optional<ClassModel> cm = classOf(c);
-            if (cm.isEmpty()) return null;
-            for (MethodModel m : cm.get().methods()) {
-                if (m.methodName().stringValue().equals(name) && m.methodType().stringValue().equals(desc)) {
-                    return new Resolved(cm.get(), m, !isSubject(c));
-                }
-            }
-            c = cm.get().superclass().map(ClassEntry::asInternalName).orElse(null);
+    /** The method may run: transcribe it. */
+    public void need(MethodInfo m) {
+        ir(m);
+        if (queued.add(m.key())) pending.add(m);
+    }
+
+    /** The class may be initialised (JVMS §5.5): its static initialiser and those it requires may run. */
+    private void needInit(ClassInfo c) {
+        if (!initSeen.add(c.name)) return;
+        useClass(c.name);
+        MethodInfo cl = c.clinit();
+        if (cl != null) need(cl);
+        for (String s : c.initFirst()) {
+            ClassInfo sc = useClass(s);
+            if (sc != null) needInit(sc);
         }
-        return null;
     }
 
-    /** True if a subject class (or a subject superclass) declares a static initialiser. */
-    private boolean subjectClinit(String internalName) {
-        String c = internalName;
-        while (c != null && isSubject(c)) {
-            ClassModel cm = subject.get(c);
-            for (MethodModel m : cm.methods()) {
-                if (m.methodName().stringValue().equals("<clinit>")) return true;
-            }
-            c = cm.superclass().map(ClassEntry::asInternalName).orElse(null);
+    /** Objects of this class may exist: it serves as a receiver class for every virtual call. */
+    private void instantiate(ClassInfo c) {
+        useClass(c.name);
+        if (!instantiated.add(c.name)) return;
+        for (MethodInfo mR : new ArrayList<>(virtualRoots.values())) {
+            if (c.isSubOf(mR.owner.name)) addSelection(c, mR);
         }
-        return false;
     }
 
-    // ---- driver ---------------------------------------------------------------------
+    private void virtualSite(MethodInfo mR) {
+        ir(mR);
+        if (virtualRoots.putIfAbsent(mR.key(), mR) != null) return;
+        for (String cn : new ArrayList<>(instantiated)) {
+            ClassInfo c = classes.get(cn);
+            if (c.isSubOf(mR.owner.name)) addSelection(c, mR);
+        }
+    }
 
-    /** Transcribe every method of every subject class, then the JDK methods they call. */
+    private void addSelection(ClassInfo c, MethodInfo mR) {
+        MethodInfo sel = classes.select(c, mR);
+        if (sel == null) return;
+        vtables.computeIfAbsent(c.name, k -> new TreeMap<>()).put(mR.key(), sel.key());
+        need(sel);
+    }
+
+    /** What the JVM itself needs, whatever the subject does. */
+    private void bootstrap() {
+        for (String w : Classes.WELL_KNOWN) {
+            if (useClass(w) == null) throw new IllegalStateException("JDK class not found: " + w);
+        }
+        ClassInfo str = classes.get("java/lang/String");
+        List<String> layout = new ArrayList<>();
+        for (FieldInfo f : str.layout()) layout.add(f.name + ":" + f.desc);
+        if (!layout.equals(List.of("value:[B", "coder:B", "hash:I", "hashIsZero:Z"))) {
+            throw new IllegalStateException("java.lang.String has an unexpected layout in this JDK: " + layout);
+        }
+        // arrays dispatch through Object; strings and class objects are created by the JVM
+        instantiate(classes.get(Classes.OBJECT));
+        instantiate(str);
+        instantiate(classes.get("java/lang/Class"));
+        for (String cn : SYS_EXN.values()) {
+            ClassInfo c = useClass(cn);
+            if (c == null) throw new IllegalStateException("JDK class not found: " + cn);
+            instantiate(c);
+            needInit(c);
+            need(c.declared("<init>", "()V"));
+            need(c.declared("<init>", "(Ljava/lang/String;)V"));
+        }
+    }
+
+    /** Transcribe every method of every subject class, and everything they can reach. */
     public void transcribeAll() {
-        for (ClassModel cm : subject.values()) {
-            for (MethodModel mm : cm.methods()) {
-                transcribe(new Resolved(cm, mm, false));
-            }
+        bootstrap();
+        for (String cn : classes.subjectClassNames()) {
+            ClassInfo c = useClass(cn);
+            if (!c.isInterface && !c.isAbstract) instantiate(c);
+            for (MethodInfo m : c.methods.values()) need(m);
         }
-        while (!pending.isEmpty()) {
-            Resolved r = pending.poll();
-            if (!methods.containsKey(r.key())) transcribe(r);
-        }
-        // class-initialiser assumptions: own class plus everything reachable through calls
-        for (MethodIr m : methods.values()) {
-            Set<String> seen = new java.util.HashSet<>();
-            Deque<MethodIr> work = new ArrayDeque<>(List.of(m));
-            while (!work.isEmpty()) {
-                MethodIr x = work.poll();
-                if (!seen.add(x.key())) continue;
-                if (subjectClinit(x.owner)) m.initAssumptions.add(x.owner);
-                for (String c : x.callees()) {
-                    MethodIr y = methods.get(c);
-                    if (y != null) work.add(y);
-                }
-            }
-        }
+        while (!pending.isEmpty()) transcribe(pending.poll());
     }
 
-    private MethodIr transcribe(Resolved r) {
-        ClassModel cm = r.cm();
-        MethodModel mm = r.mm();
-        MethodIr m = new MethodIr(cm.thisClass().asInternalName(), mm.methodName().stringValue(),
-            mm.methodType().stringValue(), r.fromJdk());
-        methods.put(m.key(), m);
-        m.isStatic = mm.flags().has(AccessFlag.STATIC);
-        Optional<CodeModel> code = mm.code();
+    // ---- one method -----------------------------------------------------------------
+
+    private void transcribe(MethodInfo mi) {
+        MethodIr m = ir(mi);
+        ClassInfo owner = mi.owner;
+        Optional<CodeModel> code = mi.mm.code();
+        if (INTRINSICS.contains(m.key())) {
+            m.isNative = true;
+            m.isModelled = true;
+            m.inProgram = true;
+            return;
+        }
         if (code.isEmpty()) {
-            if (mm.flags().has(AccessFlag.NATIVE) && MODELED_NATIVES.contains(m.key())) m.isNative = true;
-            else m.skipReason = mm.flags().has(AccessFlag.NATIVE) ? "native method" : "abstract method";
-            return m;
+            if (mi.is(AccessFlag.NATIVE)) {
+                m.isNative = true;
+                m.isModelled = MODELED_NATIVES.contains(m.key()) || linkageOnly(m.key());
+                m.inProgram = true;
+            }
+            return;                                  // abstract: no definition
         }
-        if (mm.flags().has(AccessFlag.SYNCHRONIZED)) {
-            m.skipReason = "synchronized method (threads are not modelled)";
-        } else if (!m.isStatic) {
-            m.skipReason = m.name.equals("<init>") ? "constructor (objects are not modelled)"
-                : "instance method (objects are not modelled)";
-        } else if (m.name.equals("<clinit>")) {
-            m.skipReason = "static initialiser (static state is not modelled)";
+        if (owner.fromJdk) {
+            if (libraryCount >= libraryBudget) {
+                libraryOmitted++;
+                return;
+            }
+            libraryCount++;
         }
+        m.inProgram = true;
         CodeAttribute ca = (CodeAttribute) code.get();
         m.maxLocals = ca.maxLocals();
 
@@ -265,37 +324,30 @@ public final class Transcriber {
                 }
             }
         }
-        // exception table: instruction ranges protected by some handler
-        boolean[] inTry = new boolean[instrs.size() + 1];
+        // the exception table, in class-file order
+        String badHandler = null;
         for (ExceptionCatch ec : code.get().exceptionHandlers()) {
-            int s = labelIdx.getOrDefault(ec.tryStart(), 0);
-            int t = labelIdx.getOrDefault(ec.tryEnd(), instrs.size());
-            for (int i = s; i < t && i < instrs.size(); i++) inTry[i] = true;
+            int s = labelIdx.get(ec.tryStart());
+            int t = labelIdx.get(ec.tryEnd());
+            int h = labelIdx.get(ec.handler());
+            String ct = ec.catchType().map(ClassEntry::asInternalName).orElse(null);
+            if (ct != null && useClass(ct) == null) badHandler = ct;
+            m.handlers.add(new Ir.HandlerIr(s, t, h, ct));
         }
 
         // pass 2
         for (int idx = 0; idx < instrs.size(); idx++) {
-            Ins out = convert(instrs.get(idx), labelIdx, m);
-            if (inTry[idx] && mayThrow(out.op)) {
-                out = Ins.unsupported(out.op.lname() + " inside a try block (exception handlers are not modelled)",
-                    "exception-handler");
-            }
+            Ins out = convert(instrs.get(idx), labelIdx, m, owner);
             out.line = lines.get(idx);
             m.code.add(out);
         }
-        return m;
-    }
-
-    private static boolean mayThrow(Op op) {
-        switch (op) {
-            case idiv: case irem: case ldiv: case lrem:
-            case iaload: case laload: case faload: case daload: case baload: case caload: case saload:
-            case iastore: case lastore: case fastore: case dastore: case bastore: case castore: case sastore:
-            case arraylength: case newarray: case newarray_long: case newarray_double:
-            case athrow: case invokestatic:
-                return true;
-            default:
-                return false;
+        if (badHandler != null) {
+            // a handler for a class that cannot be found would silently never catch
+            m.handlers.clear();
+            for (int idx = 0; idx < m.code.size(); idx++) {
+                m.code.set(idx, Ins.unsupported("method with an exception handler for the unavailable class " + badHandler,
+                    "class:unavailable"));
+            }
         }
     }
 
@@ -316,9 +368,9 @@ public final class Transcriber {
             {Opcode.I2L, Op.i2l}, {Opcode.L2I, Op.l2i}, {Opcode.I2B, Op.i2b}, {Opcode.I2C, Op.i2c},
             {Opcode.I2S, Op.i2s}, {Opcode.LCMP, Op.lcmp}, {Opcode.ARRAYLENGTH, Op.arraylength},
             {Opcode.IALOAD, Op.iaload}, {Opcode.LALOAD, Op.laload}, {Opcode.BALOAD, Op.baload},
-            {Opcode.CALOAD, Op.caload}, {Opcode.SALOAD, Op.saload},
+            {Opcode.CALOAD, Op.caload}, {Opcode.SALOAD, Op.saload}, {Opcode.AALOAD, Op.aaload},
             {Opcode.IASTORE, Op.iastore}, {Opcode.LASTORE, Op.lastore}, {Opcode.BASTORE, Op.bastore},
-            {Opcode.CASTORE, Op.castore}, {Opcode.SASTORE, Op.sastore},
+            {Opcode.CASTORE, Op.castore}, {Opcode.SASTORE, Op.sastore}, {Opcode.AASTORE, Op.aastore},
             {Opcode.FADD, Op.fadd}, {Opcode.FSUB, Op.fsub}, {Opcode.FMUL, Op.fmul}, {Opcode.FDIV, Op.fdiv},
             {Opcode.FREM, Op.frem}, {Opcode.FNEG, Op.fneg},
             {Opcode.DADD, Op.dadd}, {Opcode.DSUB, Op.dsub}, {Opcode.DMUL, Op.dmul}, {Opcode.DDIV, Op.ddiv},
@@ -329,11 +381,25 @@ public final class Transcriber {
             {Opcode.FCMPL, Op.fcmpl}, {Opcode.FCMPG, Op.fcmpg}, {Opcode.DCMPL, Op.dcmpl}, {Opcode.DCMPG, Op.dcmpg},
             {Opcode.FALOAD, Op.faload}, {Opcode.DALOAD, Op.daload},
             {Opcode.FASTORE, Op.fastore}, {Opcode.DASTORE, Op.dastore},
+            {Opcode.MONITORENTER, Op.monitorenter}, {Opcode.MONITOREXIT, Op.monitorexit},
         };
         for (Object[] r : t) SIMPLE.put((Opcode) r[0], (Op) r[1]);
     }
 
-    private Ins convert(Instruction ins, Map<Label, Integer> labelIdx, MethodIr m) {
+    /** Descriptor of the type a ClassEntry names (it may name an array type). */
+    private static String entryDesc(ClassEntry e) {
+        String n = e.asInternalName();
+        return n.startsWith("[") ? n : "L" + n + ";";
+    }
+
+    private Ins typed(Op op, String desc, String mn) {
+        if (!useType(desc)) return Ins.unsupported(mn + " " + desc + " (class not available)", "class:unavailable");
+        Ins o = Ins.of(op);
+        o.ty = desc;
+        return o;
+    }
+
+    private Ins convert(Instruction ins, Map<Label, Integer> labelIdx, MethodIr m, ClassInfo current) {
         Opcode opc = ins.opcode();
         String mn = opc.name().toLowerCase();
         switch (ins) {
@@ -351,12 +417,6 @@ public final class Transcriber {
                     o.imm = l;
                     return o;
                 }
-                if (v instanceof String s) {
-                    if (!Ir.wellFormed(s)) return Ins.unsupported("ldc of a string with an unpaired surrogate", "string");
-                    Ins o = Ins.of(Op.ldc_str);
-                    o.s = s;
-                    return o;
-                }
                 if (v instanceof Float f) {
                     // floatToIntBits: every NaN constant becomes the canonical NaN (the model has only one)
                     Ins o = Ins.of(Op.fconst);
@@ -368,7 +428,14 @@ public final class Transcriber {
                     o.imm = Double.doubleToLongBits(d);
                     return o;
                 }
-                return Ins.unsupported(mn + " of a non-primitive constant", "object");
+                if (v instanceof String s) {
+                    if (!Ir.wellFormed(s)) return Ins.unsupported("ldc of a string with an unpaired surrogate", "string");
+                    Ins o = Ins.of(Op.ldc_str);
+                    o.s = s;
+                    return o;
+                }
+                if (v instanceof ClassDesc cd) return typed(Op.ldc_class, cd.descriptorString(), mn);
+                return Ins.unsupported(mn + " of a method handle, method type or dynamic constant", "indy:constant");
             }
             case LoadInstruction x:
                 return local(x.typeKind(), x.slot(), Op.iload, Op.lload, Op.fload, Op.dload, Op.aload, mn);
@@ -380,13 +447,12 @@ public final class Transcriber {
                 o.imm = x.constant();
                 return o;
             }
-            case StackInstruction x: return simple(opc, mn, "stack");
-            case OperatorInstruction x: return simple(opc, mn, "other");
-            case ConvertInstruction x: return simple(opc, mn, "other");
-            case ArrayLoadInstruction x:
-                return simple(opc, mn, opc == Opcode.AALOAD ? "array:reference" : "other");
-            case ArrayStoreInstruction x:
-                return simple(opc, mn, opc == Opcode.AASTORE ? "array:reference" : "other");
+            case StackInstruction x: return simple(opc, mn);
+            case OperatorInstruction x: return simple(opc, mn);
+            case ConvertInstruction x: return simple(opc, mn);
+            case ArrayLoadInstruction x: return simple(opc, mn);
+            case ArrayStoreInstruction x: return simple(opc, mn);
+            case MonitorInstruction x: return simple(opc, mn);
             case BranchInstruction x: {
                 int t = labelIdx.get(x.target());
                 String name = opc.name();
@@ -408,7 +474,7 @@ public final class Transcriber {
                     o = Ins.of(Op.if_);
                     o.s = name.substring(2).toLowerCase();
                 } else {
-                    return Ins.unsupported(mn, "jsr");
+                    return Ins.unsupported(mn + " (not valid in class files of version 51 and later)", "jsr");
                 }
                 o.target = t;
                 return o;
@@ -432,40 +498,42 @@ public final class Transcriber {
                     default: return Ins.of(Op.areturn);
                 }
             case NewPrimitiveArrayInstruction x: {
-                String k = elemKind(x.typeKind());
                 if (x.typeKind() == TypeKind.LONG) return Ins.of(Op.newarray_long);
                 if (x.typeKind() == TypeKind.DOUBLE) return Ins.of(Op.newarray_double);
-                if (k == null) return Ins.unsupported("newarray of " + x.typeKind().name().toLowerCase(), "other");
                 Ins o = Ins.of(Op.newarray);
-                o.s = k;
+                o.s = Ir.elemKind(x.typeKind().upperBound().descriptorString().charAt(0));
                 return o;
             }
-            case NewReferenceArrayInstruction x: return Ins.unsupported("anewarray", "array:reference");
-            case NewMultiArrayInstruction x: return Ins.unsupported("multianewarray", "array:reference");
+            case NewReferenceArrayInstruction x: return typed(Op.anewarray, entryDesc(x.componentType()), mn);
+            case NewMultiArrayInstruction x: {
+                Ins o = typed(Op.multianewarray, entryDesc(x.arrayType()), mn);
+                o.n = x.dimensions();
+                return o;
+            }
+            case TypeCheckInstruction x:
+                return typed(opc == Opcode.CHECKCAST ? Op.checkcast : Op.instanceof_, entryDesc(x.type()), mn);
             case NewObjectInstruction x: {
-                String c = x.className().asInternalName();
-                if (EXN_CLASSES.contains(c)) {
-                    Ins o = Ins.of(Op.new_exn);
-                    o.s = c;
-                    return o;
+                String cn = x.className().asInternalName();
+                ClassInfo c = useClass(cn);
+                if (c == null) return Ins.unsupported("new " + cn + " (class not available)", "class:unavailable");
+                if (c.isInterface || c.isAbstract) {
+                    return Ins.unsupported("new " + cn + " (not instantiable: InstantiationError)", "linkage");
                 }
-                return Ins.unsupported("new " + c, "object:new");
+                instantiate(c);
+                needInit(c);
+                Ins o = Ins.of(Op.new_);
+                o.cls = cn;
+                return o;
             }
             case ThrowInstruction x: return Ins.of(Op.athrow);
-            case FieldInstruction x: {
-                boolean st = opc == Opcode.GETSTATIC || opc == Opcode.PUTSTATIC;
-                return Ins.unsupported(mn + " " + x.owner().asInternalName() + "." + x.name().stringValue(),
-                    st ? "field:static" : "field:instance");
-            }
+            case FieldInstruction x: return field(x, opc, mn);
             case InvokeDynamicInstruction x: {
                 String owner = x.bootstrapMethod().owner().descriptorString();
                 boolean concat = owner.equals("Ljava/lang/invoke/StringConcatFactory;");
                 return Ins.unsupported("invokedynamic " + x.bootstrapMethod().methodName()
                     + (concat ? " (string concatenation)" : ""), concat ? "indy:string-concat" : "indy:lambda");
             }
-            case InvokeInstruction x: return invoke(x, opc, m);
-            case TypeCheckInstruction x: return Ins.unsupported(mn, "object:typecheck");
-            case MonitorInstruction x: return Ins.unsupported(mn, "monitor");
+            case InvokeInstruction x: return invoke(x, opc, current);
             default: return Ins.unsupported(mn, "other");
         }
     }
@@ -485,10 +553,10 @@ public final class Transcriber {
         return o;
     }
 
-    private static Ins simple(Opcode opc, String mn, String category) {
+    private static Ins simple(Opcode opc, String mn) {
         Op op = SIMPLE.get(opc);
         if (op != null) return Ins.of(op);
-        return Ins.unsupported(mn, category);
+        return Ins.unsupported(mn, "other");
     }
 
     private static Ins sw(Op op, List<SwitchCase> cases, Label def, Map<Label, Integer> labelIdx) {
@@ -503,80 +571,92 @@ public final class Transcriber {
         return o;
     }
 
-    /** Element kind of a primitive array with 32-bit storage. */
-    static String elemKind(TypeKind k) {
-        switch (k) {
-            case BOOLEAN: return "bool";
-            case BYTE: return "byte";
-            case CHAR: return "char";
-            case SHORT: return "short";
-            case INT: return "int";
-            case FLOAT: return "float";
-            default: return null;
+    private Ins field(FieldInstruction x, Opcode opc, String mn) {
+        String owner = x.owner().asInternalName();
+        String name = x.name().stringValue();
+        String desc = x.type().stringValue();
+        String ref = owner + "." + name;
+        boolean st = opc == Opcode.GETSTATIC || opc == Opcode.PUTSTATIC;
+        ClassInfo c = useClass(owner);
+        if (c == null) return Ins.unsupported(mn + " " + ref + " (class not available)", "class:unavailable");
+        FieldInfo f = classes.resolveField(c, name, desc);
+        if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
+        useClass(f.owner.name);
+        Ins o;
+        if (st) {
+            o = Ins.of(opc == Opcode.GETSTATIC ? Op.getstatic : Op.putstatic);
+            o.cls = f.owner.name;
+            o.n = f.owner.ownStatic.indexOf(f);
+            needInit(f.owner);
+        } else {
+            o = Ins.of(opc == Opcode.GETFIELD ? Op.getfield : Op.putfield);
+            o.n = f.owner.layout().indexOf(f);
         }
+        o.s = Ir.fieldKind(desc);
+        return o;
     }
 
-    /** Value kind of a descriptor type at a call boundary: I, J, F, D, A (reference). */
-    static char argKind(ClassDesc d) {
-        String s = d.descriptorString();
-        switch (s.charAt(0)) {
-            case 'I': case 'Z': case 'B': case 'S': case 'C': return 'I';
-            case 'J': return 'J';
-            case 'F': return 'F';
-            case 'D': return 'D';
-            default: return 'A';
-        }
-    }
-
-    /** Return kind at a call site, or 0 if values of that type cannot be returned in the model. */
-    static char retKind(ClassDesc d) {
-        String s = d.descriptorString();
-        switch (s) {
-            case "V": return 'V';
-            case "I": case "Z": case "B": case "S": case "C": return 'I';
-            case "J": return 'J';
-            case "F": return 'F';
-            case "D": return 'D';
-            case "[I": case "[Z": case "[B": case "[S": case "[C": case "[J": case "[F": case "[D": return 'A';
-            default: return 0;
-        }
-    }
-
-    private Ins invoke(InvokeInstruction x, Opcode opc, MethodIr m) {
+    private Ins invoke(InvokeInstruction x, Opcode opc, ClassInfo current) {
         String owner = x.owner().asInternalName();
         String name = x.name().stringValue();
         String desc = x.type().stringValue();
         String ref = owner + "." + name + ":" + desc;
-        if (opc == Opcode.INVOKESPECIAL && name.equals("<init>") && EXN_CLASSES.contains(owner)
-            && (desc.equals("()V") || desc.equals("(Ljava/lang/String;)V"))) {
-            Ins o = Ins.of(Op.init_exn);
-            o.flag = desc.startsWith("(L");
-            return o;
-        }
-        if (opc != Opcode.INVOKESTATIC) {
-            String cat = opc == Opcode.INVOKESPECIAL ? (name.equals("<init>") ? "object:constructor" : "call:special")
-                : opc == Opcode.INVOKEINTERFACE ? "call:interface" : "call:virtual";
-            return Ins.unsupported(opc.name().toLowerCase() + " " + ref, cat);
-        }
-        MethodTypeDesc mt = x.typeSymbol();
-        char rk = retKind(mt.returnType());
-        if (rk == 0) return Ins.unsupported("invokestatic " + ref + " (returns an object)", "call:returns-object");
+        String mn = opc.name().toLowerCase();
         if (INEXACT_MATH.contains(ref)) {
-            return Ins.unsupported("invokestatic " + ref + " (the JDK specifies the result only to within 1-2 ulp)",
+            return Ins.unsupported(mn + " " + ref + " (the JDK specifies the result only to within 1-2 ulp)",
                 "float:inexact");
         }
-        Resolved r = resolveStatic(owner, name, desc);
-        if (r == null) return Ins.unsupported("invokestatic " + ref + " (class not available)", "call:unresolved");
-        if (!r.mm().flags().has(AccessFlag.STATIC)) return Ins.unsupported("invokestatic " + ref + " (not static)", "call:unresolved");
-        if (r.mm().code().isEmpty() && !MODELED_NATIVES.contains(r.key())) {
-            return Ins.unsupported("invokestatic " + ref + " (native)", "call:native");
+        // an array type as the receiver class: arrays have the methods of Object (JLS 10.7)
+        ClassInfo c = useClass(owner.startsWith("[") ? Classes.OBJECT : owner);
+        if (c == null) return Ins.unsupported(mn + " " + ref + " (class not available)", "class:unavailable");
+        if (c.name.equals("java/lang/invoke/MethodHandle") || c.name.equals("java/lang/invoke/VarHandle")) {
+            // JVMS 2.9.3 / 5.4.3.3: a native varargs method of these classes is signature polymorphic
+            // and is found by name alone
+            for (MethodInfo sp : c.methods.values()) {
+                if (sp.name.equals(name) && sp.is(AccessFlag.NATIVE) && sp.is(AccessFlag.VARARGS)) {
+                    return Ins.unsupported(mn + " " + ref + " (signature-polymorphic method)", "indy:methodhandle");
+                }
+            }
         }
-        if (r.mm().flags().has(AccessFlag.SYNCHRONIZED)) return Ins.unsupported("invokestatic " + ref + " (synchronized)", "monitor");
-        Ins o = Ins.of(Op.invokestatic);
-        o.callee = r.key();
+        MethodInfo mR = x.isInterface() ? classes.resolveInterfaceMethod(c, name, desc)
+            : classes.resolveMethod(c, name, desc);
+        if (mR == null) return Ins.unsupported(mn + " " + ref + " (method resolution fails)", "linkage");
+        MethodTypeDesc mt = x.typeSymbol();
+        Ins o;
+        switch (opc) {
+            case INVOKESTATIC:
+                if (!mR.isStatic()) return Ins.unsupported(mn + " " + ref + " (not static)", "linkage");
+                o = Ins.of(Op.invokestatic);
+                o.cls = mR.owner.name;
+                o.callee = mR.key();
+                needInit(mR.owner);
+                need(mR);
+                break;
+            case INVOKESPECIAL: {
+                MethodInfo sel = classes.selectSpecial(current, c, mR);
+                if (sel == null || sel.isStatic()) return Ins.unsupported(mn + " " + ref + " (no method to run)", "linkage");
+                o = Ins.of(Op.invokespecial);
+                o.callee = sel.key();
+                need(sel);
+                break;
+            }
+            default:
+                if (mR.isStatic()) return Ins.unsupported(mn + " " + ref + " (static)", "linkage");
+                if (mR.isPrivate()) {
+                    // JVMS 5.4.6: a private resolved method is the selected method
+                    o = Ins.of(Op.invokespecial);
+                    o.callee = mR.key();
+                    need(mR);
+                } else {
+                    o = Ins.of(opc == Opcode.INVOKEINTERFACE ? Op.invokeinterface : Op.invokevirtual);
+                    o.callee = mR.key();
+                    if (opc == Opcode.INVOKEINTERFACE) o.cls = c.name;
+                    virtualSite(mR);
+                }
+                break;
+        }
         o.n = mt.parameterCount();
-        o.ret = rk;
-        if (!methods.containsKey(o.callee)) pending.add(r);
+        o.ret = Ir.kindOf(mt.returnType().descriptorString());
         return o;
     }
 }

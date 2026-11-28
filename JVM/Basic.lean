@@ -1,5 +1,5 @@
 /-
-  JVM/Basic.lean — values, heap and frames of the JVM model.
+  JVM/Basic.lean — values, types, heap and frames of the JVM model.
 
   This file is part of the TRUSTED base: everything proved about a Java method
   is a statement about these definitions.  Keep it small and literal.
@@ -19,20 +19,18 @@ inductive Ref where
   | addr (a : Nat)
 deriving DecidableEq, Repr, Inhabited
 
-/-- A JVM value as it appears in a local variable slot or on the operand stack.
-    A `long` occupies ONE entry here (the JVMS "category 2" distinction is kept
+/-- A JVM value as it appears in a local variable slot, on the operand stack or in a field.
+    A `long` or `double` occupies ONE entry here (the JVMS "category 2" distinction is kept
     only where an instruction's behaviour depends on it: `pop2`, `dup2`, ...). -/
 inductive Value where
   | int (v : I32)
   | long (v : I64)
   /-- A `float`, as its IEEE 754 bit pattern (see `JVM/Float.lean`). -/
   | float (v : F32)
-  /-- A `double`, as its IEEE 754 bit pattern. Like a `long` it occupies one entry here. -/
+  /-- A `double`, as its IEEE 754 bit pattern. -/
   | double (v : F64)
   | ref (r : Ref)
-  /-- An interned `String` constant produced by `ldc`. No string operation is modelled. -/
-  | str (s : String)
-  /-- An unusable slot: an unassigned local, or the second slot of a `long`. -/
+  /-- An unusable slot: an unassigned local, or the second slot of a `long`/`double`. -/
   | top
 deriving DecidableEq, Repr, Inhabited
 
@@ -41,41 +39,65 @@ inductive ElemKind where
   | bool | byte | char | short | int | float
 deriving DecidableEq, Repr, Inhabited
 
-/-- Detail message of an exception. `unspecified` is used for exceptions raised by
-    the JVM itself (e.g. division by zero): the JVMS does not fix their message. -/
-inductive Msg where
-  | unspecified
-  | none
-  | some (s : String)
+/-- A run-time type, as far as `checkcast`, `instanceof`, `aastore` and array creation need it.
+    Classes and interfaces are identified by their id in the program's class table. -/
+inductive Ty where
+  | prim (k : ElemKind)
+  | long
+  | double
+  /-- Only as the type a `java.lang.Class` object stands for (`void.class`). -/
+  | void
+  | cls (c : Nat)
+  | arr (elem : Ty)
 deriving DecidableEq, Repr, Inhabited
 
-/-- What we observe about a thrown exception: its class (internal name) and message. -/
-structure Exn where
-  cls : String
-  msg : Msg
-deriving DecidableEq, Repr, Inhabited
-
-/-- A heap object. Arrays store `int`-like elements already normalised to `I32`
-    (a `byte[]` element is sign-extended, a `char[]` element zero-extended, ...);
-    a `float[]` stores bit patterns. `larr dbl` is a `long[]` (`dbl = false`) or a
-    `double[]` (`dbl = true`, bit patterns). -/
+/-- A heap object. Primitive arrays store elements already normalised to their storage type
+    (a `byte[]` element is sign-extended to `I32`, a `char[]` element zero-extended, a
+    `float[]` holds bit patterns; `larr dbl` is a `long[]` or, with `dbl = true`, a `double[]`). -/
 inductive HeapObj where
   | iarr (k : ElemKind) (data : Array I32)
   | larr (dbl : Bool) (data : Array I64)
-  /-- Result of `new C` before the constructor ran (C a modelled exception class). -/
-  | uninit (cls : String)
-  /-- An initialised exception object. -/
-  | exn (cls : String) (msg : Msg)
+  /-- An array of references with component type `elem`. -/
+  | rarr (elem : Ty) (data : Array Ref)
+  /-- An instance of class `cls`; `fields` is laid out as the class table says (inherited fields first). -/
+  | obj (cls : Nat) (fields : Array Value)
+  /-- The `java.lang.Class` object of type `t`. Its Java-level fields are not modelled. -/
+  | mirror (t : Ty)
+  /-- An object the model knows nothing about except its identity (for example the detail
+      message of some exceptions raised by the JVM). Any use of its contents is unsupported. -/
+  | opaque (what : String)
 deriving DecidableEq, Repr, Inhabited
 
-/-- The heap: object at address `a` is `h[a]`. Allocation appends. -/
-abbrev Heap := Array HeapObj
+/-- The mutable state of the machine.
+    * `objs`: the object at address `a` is `objs[a]`; allocation appends.
+    * `statics`: static fields of the classes whose initialisation has started (class id ↦ values).
+    * `strings`: interned `String` objects (UTF-16 contents ↦ address), JLS §3.10.5.
+    * `mirrors`: `java.lang.Class` objects created so far (type ↦ address).
+    * `thread`: the object `Thread.currentThread()` returns, once it has been asked for. -/
+structure Heap where
+  objs : Array HeapObj := #[]
+  statics : List (Nat × Array Value) := []
+  strings : List (List Nat × Nat) := []
+  mirrors : List (Ty × Nat) := []
+  thread : Option Nat := none
+deriving DecidableEq, Repr, Inhabited
 
 namespace Heap
+def empty : Heap := {}
+/-- Number of objects; also the address of the next object allocated. -/
+def size (h : Heap) : Nat := h.objs.size
 /-- Allocate `o`; its address is `h.size`. -/
-def alloc (h : Heap) (o : HeapObj) : Heap := h.push o
-def get? (h : Heap) (a : Nat) : Option HeapObj := h[a]?
-def put (h : Heap) (a : Nat) (o : HeapObj) : Heap := h.setIfInBounds a o
+def alloc (h : Heap) (o : HeapObj) : Heap := { h with objs := h.objs.push o }
+def get? (h : Heap) (a : Nat) : Option HeapObj := h.objs[a]?
+def put (h : Heap) (a : Nat) (o : HeapObj) : Heap := { h with objs := h.objs.setIfInBounds a o }
+
+/-- Static fields of class `c`, if its initialisation has started. -/
+def staticsOf? (h : Heap) (c : Nat) : Option (Array Value) := h.statics.lookup c
+/-- Has the initialisation of class `c` started (JVMS §5.5)? -/
+def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome
+/-- Replace the static fields of class `c`. -/
+def setStatics (h : Heap) (c : Nat) (vs : Array Value) : Heap :=
+  { h with statics := (c, vs) :: h.statics.filter (fun p => !decide (p.1 = c)) }
 end Heap
 
 /-- An activation record of one method. `pc` is an instruction index (not a byte offset). -/
@@ -101,8 +123,8 @@ def setLocal : List Value → Nat → Value → List Value
 inductive Outcome where
   /-- Normal return (`none` for `void`) with the final heap. -/
   | returned (v : Option Value) (h : Heap)
-  /-- An exception left the method uncaught. -/
-  | threw (e : Exn) (h : Heap)
+  /-- The exception object at address `a` left the method uncaught. -/
+  | threw (a : Nat) (h : Heap)
   /-- Execution reached a Java/JDK feature outside this model. NOTHING is claimed
       about what the real JVM does from here on. -/
   | unsupported (what : String)
@@ -110,9 +132,14 @@ inductive Outcome where
   | stuck
 deriving DecidableEq, Repr, Inhabited
 
-/-- Declared return type at a call site. -/
+/-- Kind of a value at a call boundary or read from a field (`void` only as a return type). -/
 inductive RetTy where
   | void | int | long | float | double | ref
+deriving DecidableEq, Repr, Inhabited
+
+/-- Declared type of a field: decides how a value is checked and narrowed when stored. -/
+inductive FTy where
+  | bool | byte | char | short | int | long | float | double | ref
 deriving DecidableEq, Repr, Inhabited
 
 /-- Branch conditions of `if<cond>` / `if_icmp<cond>`. -/
@@ -128,5 +155,19 @@ def Cond.eval : Cond → I32 → I32 → Bool
   | .ge, a, b => b.sle a
   | .gt, a, b => b.slt a
   | .le, a, b => a.sle b
+
+/-- Exceptions the JVM raises by itself (JVMS §6.5 "Run-time Exceptions", and native methods). -/
+inductive SysExn where
+  | arithmetic | nullPointer | arrayIndex | negativeArraySize | classCast | arrayStore
+  | illegalMonitorState | cloneNotSupported
+deriving DecidableEq, Repr, Inhabited
+
+/-- Detail message the JVM gives such an exception: none, a known text, or a text the model does
+    not reproduce (the exception then carries an `opaque` message object). -/
+inductive SysMsg where
+  | none
+  | text (s : String)
+  | opaque
+deriving DecidableEq, Repr, Inhabited
 
 end JVM

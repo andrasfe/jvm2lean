@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.TreeMap;
 
-import jvm2lean.Analysis.Status;
 import jvm2lean.Ir.Ins;
 import jvm2lean.Ir.MethodIr;
 
@@ -115,7 +114,7 @@ public final class RandGen {
         }
     }
 
-    /** A JDK static method that the transcriber models completely (checked at start-up). */
+    /** A JDK static method the model covers completely. */
     record Lib(ClassDesc owner, String name, String desc) {
         MethodTypeDesc mtd() {
             return MethodTypeDesc.ofDescriptor(desc);
@@ -173,7 +172,16 @@ public final class RandGen {
     private static final long[] JC = {
         0, 1, -1, 2, 31, 32, 63, 64, 255, 65535, 1L << 31, (1L << 31) - 1, 1L << 32, 1L << 62, Long.MAX_VALUE,
         Long.MIN_VALUE, 0x5555555555555555L, 0xAAAAAAAAAAAAAAAAL, -1000000007L, 0xFFFFFFFFL};
-    private static final String[] EXNS = Transcriber.EXN_CLASSES.stream().sorted().toArray(String[]::new);
+    /** Exception classes thrown by generated code (each has constructors () and (String)). */
+    private static final String[] EXNS = {
+        "java/lang/Throwable", "java/lang/Exception", "java/lang/RuntimeException", "java/lang/Error",
+        "java/lang/ArithmeticException", "java/lang/IllegalArgumentException",
+        "java/lang/IllegalStateException", "java/lang/IndexOutOfBoundsException",
+        "java/lang/ArrayIndexOutOfBoundsException", "java/lang/NullPointerException",
+        "java/lang/UnsupportedOperationException", "java/lang/NumberFormatException",
+        "java/lang/NegativeArraySizeException", "java/lang/ClassCastException",
+        "java/lang/ArrayStoreException", "java/util/NoSuchElementException",
+        "java/util/InputMismatchException", "java/util/ConcurrentModificationException"};
     private static final String[] MSGS = {"", "x", "integer overflow", "n must be >= 0", "é中\"\\\n", "a b c"};
 
     private final SplittableRandom r;
@@ -184,7 +192,7 @@ public final class RandGen {
         probeLibs();
     }
 
-    /** Keep only library methods that the transcriber models completely and that cannot loop. */
+    /** Keep the library methods that this JDK has. */
     private void probeLibs() {
         ClassDesc probe = ClassDesc.of("gen.Probe");
         byte[] bytes = ClassFile.of().build(probe, clb -> {
@@ -204,13 +212,16 @@ public final class RandGen {
             }
         });
         Transcriber t = new Transcriber();
-        t.loadSubjectBytes(bytes);
+        t.classes.addSubjectBytes(bytes);
         t.transcribeAll();
-        Analysis a = new Analysis(t.methods);
+        Analysis a = new Analysis(t);
         for (int i = 0; i < LIB_CANDIDATES.length; i++) {
             String[] c = LIB_CANDIDATES[i];
             MethodIr m = t.methods.get("gen/Probe.p" + i + ":" + c[2]);
-            if (m != null && a.status.get(m.key()) == Status.MODELED && !a.mayDiverge(m)) {
+            // every candidate is hand-picked to be within the model; the conformance run itself
+            // (which rejects any `unsupported` outcome) checks that
+            MethodIr callee = t.methods.get(c[0].replace('.', '/') + "." + c[1] + ":" + c[2]);
+            if (m != null && callee != null && callee.inProgram) {
                 libs.add(new Lib(ClassDesc.of(c[0]), c[1], c[2]));
             }
         }
@@ -1352,9 +1363,9 @@ public final class RandGen {
             bytes.put(g.name(), g.bytes());
         }
         Transcriber t = new Transcriber();
-        for (byte[] b : bytes.values()) t.loadSubjectBytes(b);
+        for (byte[] b : bytes.values()) t.classes.addSubjectBytes(b);
         t.transcribeAll();
-        Analysis an = new Analysis(t.methods);
+        Analysis an = new Analysis(t);
         BytesLoader loader = new BytesLoader(bytes);
 
         TreeMap<String, Integer> opCount = new TreeMap<>();
@@ -1364,9 +1375,8 @@ public final class RandGen {
         try (PrintWriter iw = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.ir"), StandardCharsets.UTF_8));
              PrintWriter cw = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.cases"), StandardCharsets.UTF_8));
              PrintWriter ew = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.expected"), StandardCharsets.UTF_8))) {
-            iw.println("# jvm2lean ir v1: random conformance programs");
+            iw.print(Emit.irText(an, "random conformance programs"));
             for (MethodIr m : an.program) {
-                iw.print(m.text(an::idOf));
                 for (Ins x : m.code) {
                     if (!m.fromJdk) opCount.merge(x.op.lname(), 1, Integer::sum);
                 }
@@ -1376,7 +1386,7 @@ public final class RandGen {
                 for (Sig s : g.sigs()) {
                     String key = g.name().replace('.', '/') + "." + s.name() + ":" + s.desc().descriptorString();
                     MethodIr m = an.methods.get(key);
-                    if (m == null || m.id < 0 || an.status.get(key) != Status.MODELED) {
+                    if (m == null || !m.inProgram || !an.locallyClean(m)) {
                         notModelled++;
                         continue;
                     }
@@ -1394,7 +1404,7 @@ public final class RandGen {
                             continue;
                         }
                         String id = "g" + m.id + "_" + c;
-                        cw.println("case " + id + " " + m.id + " 100000000");
+                        cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " 100000000");
                         for (int i = 0; i < ps.length; i++) cw.println(Harness.showArg(shown[i], ps[i]));
                         ew.println(id + " " + outcome);
                         cases++;
