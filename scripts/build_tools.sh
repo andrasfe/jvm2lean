@@ -5,3 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 rm -rf "$ROOT/out/tools"; mkdir -p "$ROOT/out/tools"
 find "$ROOT/tools/src" -name '*.java' | LC_ALL=C sort > "$ROOT/out/tools-sources.txt"
 javac -Xlint:all -Xlint:-fallthrough -Werror -proc:none -d "$ROOT/out/tools" @"$ROOT/out/tools-sources.txt"
+# Classes of the model that live in packages of the JDK (tools/rt/<module>/...): compiled as part
+# of the module, kept as files next to the converter, which makes them part of a translated
+# program (they are not on the converter's own class path as classes).
+find "$ROOT/tools/rt/java.base" -name '*.java' | LC_ALL=C sort > "$ROOT/out/tools-rt-sources.txt"
+javac -Xlint:all -Werror -proc:none --patch-module java.base="$ROOT/tools/rt/java.base" -d "$ROOT/out/tools/rt/java.base" @"$ROOT/out/tools-rt-sources.txt"

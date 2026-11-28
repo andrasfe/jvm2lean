@@ -40,6 +40,17 @@ def unhex (s : String) : Option String :=
     let bytes ← go s.toList ByteArray.empty
     String.fromUTF8? bytes
 
+/-- The bytes written in hexadecimal. -/
+def unhexBytes (s : String) : Option (List Nat) :=
+  let rec go : List Char → Array Nat → Option (Array Nat)
+    | [], acc => some acc
+    | [_], _ => none
+    | a :: b :: rest, acc => do
+      let x ← hexVal a
+      let y ← hexVal b
+      go rest (acc.push (x * 16 + y))
+  (go s.toList #[]).map (·.toList)
+
 def parseCond : String → Option Cond
   | "eq" => some .eq | "ne" => some .ne | "lt" => some .lt
   | "ge" => some .ge | "gt" => some .gt | "le" => some .le
@@ -218,6 +229,18 @@ structure Loaded where
   execs : Std.HashMap Nat (Array ExecMeta) := {}
   classFlags : Std.HashMap Nat Nat := {}
   nestHost : Std.HashMap Nat (Option Nat) := {}
+  interfaces : Std.HashMap Nat (List Nat) := {}
+  permitted : Std.HashMap Nat (List (Option Nat)) := {}
+  records : Std.HashMap Nat (Array RecordMeta) := {}
+  classSig : Std.HashMap Nat String := {}
+  memberClasses : Std.HashMap Nat (List (Option Nat)) := {}
+  nestMembers : Std.HashMap Nat (List (Option Nat)) := {}
+  classVersion : Std.HashMap Nat Nat := {}
+  definable : Array (Nat × List (List Nat)) := #[]
+  proxies : Array (List Nat × Nat × Nat) := #[]
+  rawAttr : Std.HashMap (Nat × String) (List Nat) := {}
+  cpEntries : Std.HashMap (Nat × Nat) CpEntry := {}
+  methodParams : Std.HashMap (Nat × Nat) (List (Option String × Nat)) := {}
   imageResources : Std.HashSet (String × String) := {}
   otherClasses : Std.HashMap String Nat := {}
   imageData : Std.HashMap (String × String) String := {}
@@ -225,6 +248,10 @@ structure Loaded where
   sourceFile : Std.HashMap Nat String := {}
   hiddenFrames : Std.HashSet (Nat × String) := {}
   nativeFrames : Std.HashSet (Nat × String) := {}
+  platformConsts : Std.HashMap String Int := {}
+  exports : Std.HashMap (String × String) (List String) := {}
+  bootPackages : Std.HashMap String String := {}
+  reads : Std.HashMap String (List String) := {}
   /-- Line tables by class and `name:descriptor`. -/
   lines : Std.HashMap (Nat × String) (List Nat) := {}
 
@@ -247,6 +274,22 @@ def Loaded.refl (l : Loaded) : Meta where
   sourceFile := fun c => l.sourceFile.get? c
   hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
+  platformConst := fun n => l.platformConsts.get? n
+  exports := fun m p => l.exports.get? (m, p)
+  bootPackage := fun p => l.bootPackages.get? p
+  reads := fun m => (l.reads.get? m).getD []
+  interfaces := fun c => (l.interfaces.get? c).getD []
+  permitted := fun c => l.permitted.get? c
+  recordComponents := fun c => (l.records.get? c).map (·.toList)
+  classSignature := fun c => l.classSig.get? c
+  memberClasses := fun c => (l.memberClasses.get? c).getD []
+  nestMembers := fun c => (l.nestMembers.get? c).getD []
+  classVersion := fun c => (l.classVersion.get? c).getD 0
+  definable := l.definable.toList
+  proxies := l.proxies.toList
+  rawAttr := fun c k => l.rawAttr.get? (c, k)
+  cpEntry := fun c i => l.cpEntries.get? (c, i)
+  methodParameters := fun c n => l.methodParams.get? (c, n)
   lines := fun c s => (l.lines.get? (c, s)).getD []
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -254,6 +297,55 @@ def Loaded.program (l : Loaded) (env : Env) : Program where
   classes := fun i => (l.classes[i]?).join
   sys := fun e => (l.sys.find? fun p => decide (p.1 = e)).map (·.2)
   native := nativeCall env l.refl
+
+/-- Bits (least significant first) as bytes, the last one filled up with zeros. -/
+def packBits (bs : List Nat) : List Nat :=
+  let rec go : Nat → List Nat → Array Nat → List Nat
+    | 0, _, acc => acc.toList
+    | fuel + 1, bs, acc =>
+      if bs.isEmpty then acc.toList
+      else go fuel (bs.drop 8) (acc.push (((bs.take 8).zipIdx).foldl (fun v p => v + p.1 * 2 ^ p.2) 0))
+  go (bs.length + 1) bs #[]
+
+/-- A number as `n` bits, most significant first (how Huffman codes are packed). -/
+def msbBits (v n : Nat) : List Nat := (List.range n).map fun i => (v / 2 ^ (n - 1 - i)) % 2
+
+/-- Bytes as stored blocks (RFC 1951 §3.2.4), the last one marked final if asked. -/
+def storedBlocks (raw : List Nat) (final : Bool) : List Nat :=
+  let rec go : Nat → List Nat → Array Nat → List Nat
+    | 0, _, acc => acc.toList
+    | fuel + 1, raw, acc =>
+      let chunk := raw.take 65535
+      let rest := raw.drop 65535
+      let n := chunk.length
+      let acc := (acc ++ #[if final && rest.isEmpty then 1 else 0, n % 256, n / 256, (65535 - n) % 256, (65535 - n) / 256]) ++ chunk.toArray
+      if rest.isEmpty then acc.toList else go fuel rest acc
+  if raw.isEmpty then (if final then [1, 0, 0, 255, 255] else []) else go (raw.length + 1) raw #[]
+
+/-- Bytes as one block of literals in the fixed Huffman code (RFC 1951 §3.2.6); if it is not
+    the final block, an empty stored block follows (which ends on a byte boundary). -/
+def fixedBlock (raw : List Nat) (final : Bool) : List Nat :=
+  let lits := raw.flatMap fun b => if b < 144 then msbBits (0x30 + b) 8 else msbBits (0x190 + (b - 144)) 9
+  let bitsOf := [if final then 1 else 0, 1, 0] ++ lits ++ List.replicate 7 0
+  if final then packBits bitsOf else packBits (bitsOf ++ [0, 0, 0]) ++ [0, 0, 255, 255]
+
+/-- What a test environment gives as the output of a deflater.  `arg`: `nowrap`, level,
+    strategy, the flush mode (0 none, 2 sync, 3 full, 4 finish), the length of the output so
+    far, whether that ends with the mark of a flush, the Adler-32 checksum of all the input,
+    whether there is a preset dictionary and its checksum; then the input not yet covered. -/
+def deflateAnswer (storedOnly eager : Bool) (arg : List Nat) : List Nat :=
+  match arg with
+  | nowrap :: _ :: _ :: flush :: outSize :: synced :: adler :: hasDict :: dictAdler :: raw =>
+    let be32 := fun (v : Nat) => [v / 16777216 % 256, v / 65536 % 256, v / 256 % 256, v % 256]
+    let header := if nowrap == 0 && outSize == 0 then (if hasDict == 1 then [0x78, 0xBB] ++ be32 dictAdler else [0x78, 0x9C]) else []
+    let block := fun (final : Bool) => if storedOnly then storedBlocks raw final else if raw.isEmpty && !final then [] else fixedBlock raw final
+    if flush == 4 then header ++ (if storedOnly || !raw.isEmpty then block true else fixedBlock [] true) ++ (if nowrap == 0 then be32 adler else [])
+    else if flush == 2 || flush == 3 then
+      (if raw.isEmpty && synced == 1 then header
+       else header ++ block false ++ (if storedOnly || raw.isEmpty then [0, 0, 0, 255, 255] else []))
+    else if eager && !raw.isEmpty then header ++ block false
+    else []
+  | _ => []
 
 /-- The settings a JVM started with, as recorded by the harness: lines `vmprop <hex>` (the
     array `SystemProps.Raw.vmProperties()` in order) and `platprop <hex>` / `platprop null`. -/
@@ -264,6 +356,22 @@ structure Settings where
   stdin : List Nat := []
   /-- The frames below the methods the harness runs (lines `caller ...`), innermost first. -/
   callers : Array CallerFrame := #[]
+  /-- The working directory of the JVM (line `cwd <hex>`). -/
+  cwd : String := "/"
+  /-- A directory that is empty when a run starts (line `sandbox <hex>`): the harness
+      clears it before every run, so every test environment knows what is in it. -/
+  sandbox : Option String := none
+  /-- The size of a page of memory on the harness's machine (line `pagesize <n>`). -/
+  pageSize : Option Nat := none
+  /-- The time zone of the harness's machine (line `tz <hex>`). -/
+  timeZone : Option String := none
+  /-- Files of the harness JVM's own installation (lines `file <path> <bytes>`): its
+      configuration, its time zone data.  Every test environment has them. -/
+  files : Std.HashMap String (List Nat) := {}
+  /-- Directories of which the harness recorded every file (lines `closed <dir>`: the
+      directories of its class path), and their files without recorded contents (`have <path>`). -/
+  closed : Array String := #[]
+  have_ : Std.HashSet String := {}
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
@@ -301,12 +409,45 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
     some (if hi == 0.0 || hi.isInf then hi else hi * Float.sqrt (1.0 + (lo / hi) * (lo / hi)))
   | _, _ => none
 
+/-- What the harness recorded about the path: 2 one of the files of the JVM's installation, 3 a
+    directory one of them is in, 0 nothing. -/
+def Settings.known (s : Settings) (path : List Nat) : Nat :=
+  let p := String.ofList (path.map Char.ofNat)
+  if s.files.contains p || s.have_.contains p then 2
+  else if s.files.any (fun f _ => f.startsWith (p ++ "/")) || s.have_.any (fun f => f.startsWith (p ++ "/")) || s.closed.contains p then 3
+  else 0
+
+/-- The names in a directory of which the harness recorded files: those of its recorded files
+    and of the directories they are in. -/
+def Settings.entries (s : Settings) (path : List Nat) : List String :=
+  let p := String.ofList (path.map Char.ofNat) ++ "/"
+  let under := (s.files.fold (fun acc f _ => if f.startsWith p then f :: acc else acc) []) ++
+               (s.have_.fold (fun acc f => if f.startsWith p then f :: acc else acc) [])
+  let names := under.map fun f => String.ofList (((f.toList.drop p.length).takeWhile (· != '/')))
+  (names.foldl (fun acc n => if acc.contains n then acc else acc ++ [n]) []).mergeSort (fun a b => a ≤ b)
+
+/-- Is the path inside a directory of which every file is recorded? -/
+def Settings.inClosed (s : Settings) (path : List Nat) : Bool :=
+  let p := String.ofList (path.map Char.ofNat)
+  s.closed.any fun d => p.startsWith (d ++ "/")
+
+/-- Where a path is with respect to the directory the harness keeps empty: 0 elsewhere (or
+    there is no such directory), 1 the directory itself or one it is in, 2 inside it. -/
+def Settings.place (s : Settings) (path : List Nat) : Nat :=
+  match s.sandbox with
+  | none => 0
+  | some d =>
+    let sb := utf16 d
+    if path == sb || path == [47] || (path ++ [47]).isPrefixOf sb then 1
+    else if (sb ++ [47]).isPrefixOf path then 2
+    else 0
+
 /-- An environment with the recorded settings.  Three kinds, so that an outcome that
     depends on the environment shows up as a difference between runs:
     * `seed = 1`: what a JVM typically answers — the C library's value for a `Math` function
       with an error bound, a clock that advances, positive hash codes, 8 processors;
     * `seed = 2`: the same kind of answers with other values (the neighbouring double, another
-      clock, other hash codes, 4 processors);
+      clock, other hash codes, 1 processor);
     * other seeds: arbitrary answers (pseudo-random bits), all the specification allows —
       except for the `Math` functions, where every test environment stays within one unit
       in the last place of the C library's value (a JVM's value is that close too; an answer
@@ -314,6 +455,36 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
 def Settings.env (s : Settings) (seed : Nat) : Env where
   answer := fun k what args =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
+    -- the directory the harness keeps empty: it and the directories it is in are directories,
+    -- nothing is in it (in every environment)
+    -- (the scheduler's question comes at every step of a program with several threads: first)
+    if what == "schedule" && seed ≤ 2 then
+      (let ready := (args.getD 0 0).toNat
+       let timed := (args.getD 1 0).toNat
+       let spurious := (args.getD 2 0).toNat
+       let pos := (args.getD 3 0).toNat
+       if ready == 0 then BitVec.ofNat 64 (if timed == 0 then spurious else 0)
+       else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
+       else BitVec.ofNat 64 ((pos + 1) % ready))
+    else
+    -- the system's sources of random bytes are devices
+    if what == "file attributes" && (args.map (·.toNat) == utf16 "/dev/urandom" || args.map (·.toNat) == utf16 "/dev/random") then 1
+    else if what == "file attributes" && s.known (args.map (·.toNat)) != 0 then
+      BitVec.ofNat 64 (s.known (args.map (·.toNat)))
+    -- (in a directory of which every file is recorded, there is nothing else)
+    else if what == "file attributes" && s.inClosed (args.map (·.toNat)) then 0
+    else if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
+      BitVec.ofNat 64 (if s.place (args.map (·.toNat)) == 1 then 3 else 0)
+    -- which file a file is: a number that depends on the file, not on when it is asked for
+    else if what == "file inode" then
+      BitVec.ofNat 64 (mix (args.foldl (fun acc a => mix (acc + UInt64.ofNat a.toNat + 1)) (UInt64.ofNat (seed * 0x9E3779B97F4A7C15)))).toNat
+    -- the machine's page size, if the harness recorded it (the answer is the exponent over 4096)
+    else if what == "page size" && s.pageSize.isSome then
+      BitVec.ofNat 64 (Nat.log2 ((s.pageSize.getD 4096) / 4096))
+    -- a file the program makes can be read and written by its owner and read by all (umask 022)
+    else if what == "file permissions" && seed ≤ 2 then
+      BitVec.ofNat 64 (if (args.headD 0).toNat == 16384 then 493 else 420)
+    else
     match libm what args with
     | some r =>
       let b := r.toBits.toNat
@@ -342,11 +513,22 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
       else if what == "thread id gap" && seed ≤ 2 then 0
+      -- zlib: a deflater takes all the input it is given; an inflater whose output buffer is
+      -- full has read as little as it had to, as much as there is, or something in between
+      else if what == "deflater input taken" then args.getD 0 0
+      else if what == "inflater input taken" && seed % 3 == 1 then 0
+      else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
       | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
-      | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 3)
+      | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777)
+      | "process id" => BitVec.ofNat 64 (4000 * seed + 21)
+      -- (both protocols, as on the machines the tests run on)
+      | "IPv4 available" => 0
+      | "IPv6 supported" => 0
+      -- (the JVM's answer is this number plus one: eight processors, or one)
+      | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
       | "maxMemory" => BitVec.ofNat 64 (4294967296 * seed)
       | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
       | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)
@@ -365,11 +547,41 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
   platformProps := s.platformProps.toList
   stdin := s.stdin
   callers := s.callers.toList
+  cwd := s.cwd
+  -- environment variables: a few in one environment, others in the other, none otherwise
+  environ := if seed == 1 then [("PATH", "/usr/bin:/bin"), ("HOME", "/home/user"), ("LANG", "en_US.UTF-8")]
+             else if seed == 2 then [("PATH", "/bin"), ("USER", "someone")] else []
   -- text answers: the text itself; with a prefix; or an I/O error / scrambled text
   text := fun k what arg =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
+    -- in and above the directory the harness keeps empty: no links (a path is its own
+    -- canonical form), no files, no entries
+    -- what a deflater produces: a valid compression of the bytes it has not yet covered (zlib's
+    -- own choice among the valid ones depends on its version; these are two simple ones)
+    if what == "deflate" then .ok (deflateAnswer (seed % 2 == 1) (seed % 3 != 0) arg)
+    else
+    -- what a device gives: bytes that depend on the environment and on when they are asked for
+    if what == "device bytes" || (what == "file contents" && (arg == utf16 "/dev/urandom" || arg == utf16 "/dev/random")) then
+      .ok ((List.range 64).map fun i => (mix (UInt64.ofNat (random + 31 * i + seed))).toNat % 256)
+    else
+    -- the machine's time zone, if the harness recorded it
+    if what == "time zone" && s.timeZone.isSome then .ok (utf16 (s.timeZone.getD "UTC"))
+    else if what == "time zone" || what == "GMT offset" then
+      (if seed == 1 then .ok (utf16 (if what == "time zone" then "UTC" else "GMT")) else .error [])
+    else if what == "file contents" && s.files.contains (String.ofList (arg.map Char.ofNat)) then
+      .ok ((s.files.get? (String.ofList (arg.map Char.ofNat))).getD [])
+    else if (s.place arg != 0 || s.known arg != 0) && what == "canonical path" then .ok arg
+    else if (s.place arg == 2 || (s.inClosed arg && s.known arg == 0)) && what == "file contents" then
+      .error (utf16 "No such file or directory")
+    else if what == "directory entries" then
+      (if s.place arg == 2 || s.sandbox == some (String.ofList (arg.map Char.ofNat)) then .ok []
+       -- (a directory with recorded files: those)
+       else if s.known arg == 3 then .ok (utf16 (String.intercalate "/" (s.entries arg)))
+       else if seed == 1 then .ok []
+       else if seed == 2 then .ok (utf16 "a/b")
+       else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok (utf16 (toString (random % 100))))
     -- no file can be opened in one environment; in the other every file is empty
-    if what == "file contents" then
+    else if what == "file contents" then
       (if seed == 1 then .error (utf16 "No such file or directory")
        else if seed == 2 then .ok []
        else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok [random % 256, 10])
@@ -416,6 +628,64 @@ def parseProgram (text : String) : Except String Loaded := do
           | "super" => curC := some (id, { C with super := (rest.head?).bind (·.toNat?) })
           | "interface" => curC := some (id, { C with isInterface := rest.head? == some "1" })
           | "hidden" => curC := some (id, { C with hidden := rest.head? == some "1" })
+          | "runtime" => curC := some (id, { C with runtime := rest.head? == some "1" })
+          | "raw" =>
+            -- raw <key> <bytes>: an annotation attribute as the class file has it
+            match rest with
+            | [k, bs] =>
+              match unhex k, unhexBytes bs with
+              | some k, some bs => out := { out with rawAttr := out.rawAttr.insert (id, k) bs }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [k] =>
+              match unhex k with
+              | some k => out := { out with rawAttr := out.rawAttr.insert (id, k) [] }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "cp" =>
+            -- cp <index> <kind> <value>: a constant-pool entry annotations refer to
+            match rest with
+            | [i, k, v] =>
+              let e : Option CpEntry :=
+                match k with
+                | "u" => (unhex v).map .utf8
+                | "i" => v.toInt?.map .int
+                | "j" => v.toInt?.map .long
+                | "f" => v.toNat?.map .float
+                | "d" => v.toNat?.map .double
+                | _ => none
+              match i.toNat?, e with
+              | some i, some e => out := { out with cpEntries := out.cpEntries.insert (id, i) e }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [i, "u"] =>
+              match i.toNat? with
+              | some i => out := { out with cpEntries := out.cpEntries.insert (id, i) (.utf8 "") }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "mparams" =>
+            -- mparams <method number> <name|->:<flags> ...
+            match rest with
+            | n :: ps =>
+              let parsed := ps.mapM fun t =>
+                match t.splitOn ":" with
+                | [nm, fl] => fl.toNat?.bind fun fl => if nm == "-" then some (none, fl) else (unhex nm).map fun x => (some x, fl)
+                | _ => none
+              match n.toNat?, parsed with
+              | some n, some ps => out := { out with methodParams := out.methodParams.insert (id, n) ps }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [] => throw s!"line {lineNo}: bad class line: {line}"
+          | "proxy" =>
+            -- proxy <access flags> <interface> ...: the class is the proxy class for these interfaces
+            match rest with
+            | fl :: is =>
+              match fl.toNat?, is.mapM (·.toNat?) with
+              | some fl, some is => out := { out with proxies := out.proxies.push (is, fl, id) }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | [] => throw s!"line {lineNo}: bad class line: {line}"
+          | "define" =>
+            -- the class file of a class defined at run time, cut at the entries with its name
+            match rest.mapM (fun t => if t == "-" then some [] else unhexBytes t) with
+            | some ps => out := { out with definable := out.definable.push (id, ps) }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
           | "fields" => curC := some (id, { C with fields := (rest.filterMap zeroOf).toArray })
           | "fieldnames" => curC := some (id, { C with fieldNames := rest.filterMap unhex })
           | "vtable" =>
@@ -471,6 +741,34 @@ def parseProgram (text : String) : Except String Loaded := do
                 out := { out with execs := out.execs.insert id (((out.execs.get? id).getD #[]).push em) }
               | _, _ => throw s!"line {lineNo}: bad class line: {line}"
             | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "interfaces" =>
+            match rest.mapM (·.toNat?) with
+            | some is => out := { out with interfaces := out.interfaces.insert id is }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "classversion" =>
+            match (rest.head?).bind (·.toNat?) with
+            | some v => out := { out with classVersion := out.classVersion.insert id v }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "permitted" => out := { out with permitted := out.permitted.insert id (rest.map (·.toNat?)) }
+          | "members" => out := { out with memberClasses := out.memberClasses.insert id (rest.map (·.toNat?)) }
+          | "nestmembers" => out := { out with nestMembers := out.nestMembers.insert id (rest.map (·.toNat?)) }
+          | "record" => out := { out with records := out.records.insert id #[] }
+          | "component" =>
+            -- component <name> <type|-> <signature|null> <annotated> <type-annotated>
+            match rest with
+            | [n, ty, sg, an, ta] =>
+              match unhex n with
+              | some n =>
+                let rm : RecordMeta := { name := n, ty := if ty == "-" then none else parseTy ty,
+                                         signature := if sg == "null" then none else unhex sg,
+                                         annotated := an == "1", typeAnnotated := ta == "1" }
+                out := { out with records := out.records.insert id (((out.records.get? id).getD #[]).push rm) }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "classsig" =>
+            match (rest.head?).bind unhex with
+            | some sg => out := { out with classSig := out.classSig.insert id sg }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
           | "nesthost" =>
             match rest with
             | [x] => out := { out with nestHost := out.nestHost.insert id x.toNat? }
@@ -527,6 +825,22 @@ def parseProgram (text : String) : Except String Loaded := do
             match c.toNat?, unhex n with
             | some c, some n => out := { out with sourceFile := out.sourceFile.insert c n }
             | _, _ => throw s!"line {lineNo}: bad srcfile line"
+          | "exports" :: m :: pk :: ts =>
+            match unhex m, unhex pk, ts.mapM unhex with
+            | some m, some pk, some ts => out := { out with exports := out.exports.insert (m, pk) ts }
+            | _, _, _ => throw s!"line {lineNo}: bad exports line"
+          | ["bootpackage", pk, m] =>
+            match unhex pk, unhex m with
+            | some pk, some m => out := { out with bootPackages := out.bootPackages.insert pk m }
+            | _, _ => throw s!"line {lineNo}: bad bootpackage line"
+          | "reads" :: m :: ts =>
+            match unhex m, ts.mapM unhex with
+            | some m, some ts => out := { out with reads := out.reads.insert m ts }
+            | _, _ => throw s!"line {lineNo}: bad reads line"
+          | ["const", n, v] =>
+            match unhex n, v.toInt? with
+            | some n, some v => out := { out with platformConsts := out.platformConsts.insert n v }
+            | _, _ => throw s!"line {lineNo}: bad const line"
           | ["nativeframe", c, n] =>
             match c.toNat?, unhex n with
             | some c, some n => out := { out with nativeFrames := out.nativeFrames.insert (c, n) }
@@ -576,6 +890,28 @@ def parseSettings (text : String) : Except String Settings := do
             moduleName := md, moduleVersion := v, format := fmt }
         out := { out with callers := out.callers.push frame }
       | _, _, _, _, _, _, _, _ => throw s!"bad line: {line}"
+    | ["cwd", v] =>
+      match unhex v with
+      | some d => out := { out with cwd := d }
+      | none => throw s!"bad line: {line}"
+    | ["pagesize", v] => out := { out with pageSize := v.toNat? }
+    | ["tz", v] => out := { out with timeZone := unhex v }
+    | ["file", n, d] =>
+      match unhex n, unhexBytes (if d == "-" then "" else d) with
+      | some n, some bs => out := { out with files := out.files.insert n bs }
+      | _, _ => throw s!"bad file line"
+    | ["sandbox", v] =>
+      match unhex v with
+      | some d => out := { out with sandbox := some d }
+      | none => throw s!"bad line: {line}"
+    | ["closed", v] =>
+      match unhex v with
+      | some d => out := { out with closed := out.closed.push d }
+      | none => throw s!"bad line: {line}"
+    | ["have", v] =>
+      match unhex v with
+      | some f => out := { out with have_ := out.have_.insert f }
+      | none => throw s!"bad line: {line}"
     | ["stdin"] => out := { out with stdin := [] }
     | ["stdin", v] =>
       match unhex v with
@@ -1020,15 +1356,38 @@ def showOut (h : Heap) (skip : Nat) : String :=
     if bs.isEmpty then "" else s!" | out{fd} " ++ hexBytes bs
   of 1 ++ of 2
 
+/-- What the run left in the directory the harness keeps empty: ` | fs` and, by path, `F<path>=<bytes>`
+    for a regular file and `D<path>` for a directory (paths relative to the directory, in
+    hexadecimal).  Mirror of `Harness.fsSnapshot`. -/
+def showFs (sandbox : Option String) (h : Heap) : String :=
+  match sandbox with
+  | none => ""
+  | some d =>
+    let pre := d ++ "/"
+    let entries := h.named.filterMap fun (key, a) =>
+      if key.startsWith ("file " ++ pre) then
+        let rel := (key.drop ("file " ++ pre).length).toString
+        match h.get? a with
+        | some (.iarr _ data) => some (rel, "F" ++ hex rel ++ "=" ++ hexBytes (data.toList.map fun b => b.toNat % 256))
+        | _ => none
+      else if key.startsWith ("dir " ++ pre) then
+        let rel := (key.drop ("dir " ++ pre).length).toString
+        some (rel, "D" ++ hex rel)
+      else none
+    match (entries.toArray.qsort fun x y => x.1 < y.1).toList with
+    | [] => ""
+    | es => " | fs" ++ es.foldl (fun acc e => acc ++ " " ++ e.2) ""
+
 /-- Canonical one-line rendering of an outcome; the Java harness prints the same format. -/
-def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) : Option Outcome → String
+def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) (sandbox : Option String) :
+    Option Outcome → String
   | none => "outoffuel"
   | some .stuck => "stuck"
   | some (.unsupported w) => "unsupported " ++ hex w
   | some (.threw a h) =>
     (match h.get? a with
      | some (.obj c _) => s!"threw {className P c} {showMsg P h a}"
-     | _ => "threw ?") ++ showArgs P refl c h {} ++ showOut h skip
+     | _ => "threw ?") ++ showArgs P refl c h {} ++ showOut h skip ++ showFs sandbox h
   | some (.returned rv h) =>
     let shown : String × DumpSt := match rv with
       | none => ("ret void", {})
@@ -1047,7 +1406,7 @@ def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) : Option Out
              ("ret obj " ++ st.out, st)
          | _ => ("ret " ++ showAt P h 2 a, {}))
       | some .top => ("ret top", {})
-    shown.1 ++ showArgs P refl c h shown.2 ++ showOut h skip
+    shown.1 ++ showArgs P refl c h shown.2 ++ showOut h skip ++ showFs sandbox h
 
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
@@ -1106,11 +1465,11 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     -- `runFast` is `run` (`JVM.runFast_eq`)
     match (if trace then runTraced P else runFast P) 100000000 (.invoke (.static c g) [] {}) with
     | some (.returned _ h) => .ok h
-    | o => .error ("the start-up did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 o ++
+    | o => .error ("the start-up did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 none o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
 
 /-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
-    `JVM.stepNextFast_eq`), with the same bound on the number of objects as `runBounded`. -/
+    `JVM.run1Fast_eq`), with the same bound on the number of objects as `runBounded`. -/
 def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (trace : Bool) (steps : Nat) :
     Nat → Config → Option Outcome × Nat
   | 0, _ => (none, steps)
@@ -1124,19 +1483,21 @@ def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (t
         let isExec := match cfg1.threads[cfg1.cur]? with
           | some t => (match t.pending with | Pending.req (Req.exec _ _ _) => true | _ => false)
           | none => false
-        let go := fun (_ : Unit) =>
-          match cfg1.step env refl P (stepNextFast P) with
-          | .error o => (some o, steps + (bif isExec then 1 else 0))
-          | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
-        if trace then
-          match cfg1.threads[cfg1.cur]? with
-          | some t =>
-            (match t.pending with
-             | Pending.req (Req.exec m fr _) => if fr.pc == 0 then dbgTrace s!"T{cfg1.cur}   {m.name}" go else go ()
-             | Pending.req (Req.init c _) => dbgTrace s!"T{cfg1.cur} init {className P c}" go
-             | _ => go ())
-          | none => go ()
-        else go ()
+        -- (with `trace`: each method entry and class initialisation on standard error)
+        let cfg1 := if trace then
+            (match cfg1.threads[cfg1.cur]? with
+             | some t =>
+               (match t.pending with
+                | Pending.req (Req.exec m fr _) =>
+                  if fr.pc == 0 then dbgTrace s!"T{cfg1.cur}   {m.name}" fun _ => cfg1 else cfg1
+                | Pending.req (Req.init c _) => dbgTrace s!"T{cfg1.cur} init {className P c}" fun _ => cfg1
+                | _ => cfg1)
+             | none => cfg1)
+          else cfg1
+        -- (the recursive call is the last thing done: a long run is a loop, not a deep stack)
+        match cfg1.step env refl P (run1Fast P) with
+        | .error o => (some o, steps + (bif isExec then 1 else 0))
+        | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
 
 /-- A test environment: the environment, the program in it, and the heap its cases start in. -/
 structure TestEnv where
@@ -1144,9 +1505,15 @@ structure TestEnv where
   refl : Meta
   P : Program
   heap : Heap
+  /-- The directory the harness keeps empty (what a run leaves in it is part of its outcome). -/
+  sandbox : Option String := none
 
-/-- Initialise the classes named in `names` that are part of the program, in order. -/
-def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
+/-- Initialise the classes named in `names` that are part of the program, in order: classes
+    that are initialised in the harness's JVM whatever method it runs.  An initialiser that
+    starts a thread (the JDK's common cleaner) runs on the machine with threads; when it has
+    returned, the thread it started is left where it is (for the JDK's daemon threads, which
+    wait for something to do, that is one of the schedules: they are not scheduled again). -/
+def warmUp (l : Loaded) (env : Env) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
   names.foldl (fun acc name =>
     match acc with
     | .error e => .error e
@@ -1154,9 +1521,18 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
       match l.byName.get? name with
       | none => .ok h
       | some c =>
-        match runFast P 100000000 (.init c h) with
+        let o1 := runFast P 100000000 (.init c h)
+        let o := match o1 with
+          | some (.unsupported w) =>
+            if w.endsWith "(needs the machine with threads)" then
+              (match Config.start (.init c h) with
+               | some cfg => (runThreadsBounded env l.refl P (h.objs.size + 3000000) false 0 100000000 cfg).1
+               | none => o1)
+            else o1
+          | _ => o1
+        match o with
         | some (.returned _ h') => .ok h'
-        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 o)) (.ok h)
+        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 none o)) (.ok h)
 
 /-- Do the environments `es` give the outcome `s` too?  With the instructions they executed
     until the answer was known. -/
@@ -1210,7 +1586,7 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
         | some (.returned _ h') => h'.asked - h0.asked
         | some (.threw _ h') => h'.asked - h0.asked
         | _ => 0
-      (showOutcome P e.refl c h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
+      (showOutcome P e.refl c h0.out.length e.sandbox o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
        (match o with | some (.unsupported _) => true | none => true | _ => false), o2.2)
     match one e₁ with
     | (s₁, final, n₁) =>

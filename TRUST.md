@@ -80,13 +80,23 @@ specification or, where that is silent, from what HotSpot does.
   of two JDK classes with long static initialisers (`BigInteger`, `BigDecimal`: the JVM
   under test has initialised them once, too).
   A real JVM does not start exactly like this (with a class-data archive it restores much
-  of the result instead of computing it). Therefore a static field of the JDK that is
-  written outside its class's static initialiser — a private static method that only the
-  initialiser calls counts as part of it — is *unsupported to read*, unless it is on one of
-  two short lists in `Transcriber.java`, each entry with its reason: fields the replayed
-  start-up sets (`REPRODUCED`), and fields whose value cannot change what a program
-  observes (`transparent`: caches, lazily initialised singletons, the fields of the
-  class-data archive).
+  of the result instead of computing it). Therefore a static field of a JDK class *that a
+  JVM has initialised when it calls a program* and that is written outside its class's
+  static initialiser — a private static method that only the initialiser calls counts as
+  part of it — is *unsupported to read*, unless it is on one of two short lists in
+  `Transcriber.java`, each entry with its reason: fields the replayed start-up sets
+  (`REPRODUCED`), and fields whose value cannot change what a program observes
+  (`transparent`: caches, lazily initialised singletons, the fields of the class-data
+  archive). Which classes a JVM has initialised by then, the translator finds out by
+  starting one — with the options of the model's JVM and without a class-data archive — on
+  a program that does nothing, and reading its log of class initialisation
+  (`Classes.initialisedAtStartup`). A class that is not initialised when the program starts
+  has no state yet (JVMS §5.5: assigning a static field initialises the class).
+
+- **Every class keeps its static initialiser.** The translator includes a static
+  initialiser when it sees what can trigger it; where it sees nothing (a class initialised
+  only through reflection or `Unsafe` with a computed class), the class table still names
+  the initialiser, and initialising the class is unsupported — not without effect.
 
 - **Classes are there from the start.** All classes of the program exist when it starts
   (JVMS §5.4 allows a JVM to load eagerly), each loaded by its defining loader: bootstrap,
@@ -99,17 +109,60 @@ specification or, where that is silent, from what HotSpot does.
   `java.base` (root and English; other locales are in `jdk.localedata` and unsupported).
   Looking up any other name gives `ClassNotFoundException` if no class of that name exists
   in the run-time image, the libraries or the subject (the translator records all names),
-  and is unsupported if one exists. Classes defined at run time, and class loaders of the
-  program's own, are unsupported.
+  and is unsupported if one exists. Class loaders of the program's own are unsupported.
 
-- **The file system and standard input are part of the environment.** Whether a file
-  exists, the canonical form of a path, the bytes of a file when it is opened, the bytes on
-  standard input and how many of them one `read` delivers: `JVM.Env` answers, and nothing
-  is assumed. A statement about a run that reads a file therefore holds for every content,
-  and in the differential tests such a run is *environment-dependent* unless its outcome
-  does not depend on the answers. The model has no read errors after a successful open.
+- **Classes defined at run time are generated when the program is translated.** The model
+  cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` therefore
+  accepts a class file only if it is, byte for byte, the class file of a class that was
+  translated with the program and marked as defined at run time (`JVM.Class.runtime`,
+  `JVM.Meta.definable`); the class then exists, with the name, the loader, the module (of
+  the name's package: `Module.defineModule0` records the packages of modules defined after
+  start-up) and the protection domain it was defined with. Every other class file is
+  unsupported. The classes generated beforehand are the *dynamic proxies*
+  (`tools/.../Proxies.java`): for each list of interfaces the program is seen to ask
+  `java.lang.reflect.Proxy` for — written out at the call
+  (`new Class<?>[] {A.class, B.class}`), or, if the subject has a call with computed
+  interfaces, each interface of the subject on its own and the interfaces of each of its
+  classes — the JDK's own generator (`java.lang.reflect.ProxyGenerator`, called by the
+  translator) writes the class file. That file depends on the order in which the JVM lists
+  the interfaces' methods, which is not specified. So the model does not run the generator
+  (`Boot.PATCHES`): `generateProxyClass` returns the file made by the translator — the one
+  for the order by name and descriptor, which the translator obtains by sorting the lists
+  the interfaces cache before the generator reads them — with the name the JDK's code chose
+  at run time in place of the one used at translation (the name occurs once in the file, as
+  a constant-pool entry; the translator checks that). What you trust here: that a proxy
+  class does the same whatever the order of its methods in its class file. The differential
+  tests compare the behaviour of the proxies with the JVM's, whose proxy classes are made at
+  run time by the generator in the JVM's order.
+
+- **The file system is the environment's until the program changes it.** Whether a path
+  exists and what it is, the canonical form of a path, the bytes of a file when the program
+  first looks at it, the entries of a directory and their order, permissions, owners,
+  inode numbers and times, the bytes on standard input and how many of them one `read`
+  delivers: `JVM.Env` answers, and nothing is assumed. What the program itself creates,
+  writes, renames or removes is state of the model (records in the heap, by absolute path):
+  later reads, listings and `stat`s see it, and what a run leaves behind is part of its
+  outcome. `java.io` (`FileInputStream`, `FileOutputStream`, `RandomAccessFile`, `File`) and
+  `java.nio.file` with file channels work on the same records, through the JDK's own code
+  down to its native methods, which the model implements (`JVM/Native.lean`: the file
+  system; `nioCall`). Simplifications:
+  - no permissions (what exists can be read and written), no times the program can set, no
+    links of the model's own (`.` and `..` are resolved in the name; `canonical path` asks
+    the environment about the rest); `chmod`, `chown`, `setLastModified`, extended
+    attributes, file stores, memory-mapped files, renaming a directory with contents and
+    Unicode normalisation of path names (macOS) are unsupported;
+  - a read from a regular file delivers what is asked for (or what is left); only standard
+    input delivers "at least one byte";
+  - the file system changes only through the program: a file the environment described
+    stays as it was described;
+  - memory outside the Java heap (`Unsafe.allocateMemory`, direct buffers) is zero when
+    allocated, and an access outside an allocated block is unsupported.
+  A statement about a run that reads a file it did not write holds for every content, and
+  in the differential tests such a run is *environment-dependent* unless its outcome does
+  not depend on the answers. The tests run in a directory the harness empties before every
+  run (so every test environment knows it is empty) and compare what is in it afterwards.
   The resources of the run-time image are not environment: the translator records their
-  names, and for `java.base` their bytes. Writing files is unsupported.
+  names, and for `java.base` their bytes.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
@@ -129,19 +182,81 @@ specification or, where that is silent, from what HotSpot does.
   `VarHandle` becomes a generated call site that runs the JDK's own linkage
   (`MethodHandleNatives.linkMethod`) and then calls the method it returned. The JVM's side
   of that — resolving a `MemberName`, with the access check of JVMS §5.4.4 — is a native
-  method of the model; where it would need what its own record lacks (which packages a
-  module exports to which), the run is unsupported.
+  method of the model (methods of every kind, constructors, fields; with the modules'
+  exports and the module graph as their descriptors have them); where it would need what
+  its own record lacks (an export or a read edge added at run time), the run is unsupported.
+  An error of resolution is the JVM's `LinkageError` with a detail message of which only
+  the identity is known.
+
+- **Method handles are interpreted.** HotSpot calls a method handle through bytecode the
+  JDK generates at run time from the handle's *lambda form* (`java.lang.invoke.LambdaForm`:
+  a list of calls); the JDK also has an interpreter for lambda forms
+  (`LambdaForm.interpretWithArguments`) and may use either. The model cannot define
+  generated classes, so it always uses the interpreter — the JDK's own code, run like any
+  other:
+  - a call site `mh.invokeExact(...)` / `mh.invoke(...)` becomes a generated method that
+    does what the JDK's invoker for the site's type does: the null check,
+    `Invokers.checkExactType` (the `WrongMethodTypeException`) or `checkGenericType`
+    (`asType`), then `MethodHandle.invokeBasic`;
+  - `invokeBasic` (a native of the JVM) boxes the arguments and runs the interpreter on the
+    handle's lambda form (`tools/rt/.../ModelHandles.java`, a class of the model compiled
+    into `java.lang.invoke`);
+  - the interpreter calls each function of a lambda form through
+    `LambdaForm.NamedFunction.invokeWithArguments`, whose JDK body needs generated code
+    again; its body in the model (`Boot.PATCHES`) calls the method the function names
+    directly, with the arguments unboxed — the method itself, or the one the receiver's
+    class selects (JVMS §5.4.6, computed from the class files' tables) — reads or writes
+    the field it names, or, for the JVM's own linkers (`linkToStatic`, ..., `invokeBasic`),
+    does what the JVM specification says they do;
+  - `LambdaForm.prepare` and `compileToBytecode`, which would generate the bytecode, do
+    nothing.
+  What you trust here: that the JDK's interpreter computes what the bytecode generated from
+  the same lambda form computes. The classes of handles that carry values
+  (`BoundMethodHandle$Species_*`) are defined at run time like proxy classes: generated
+  when the program is translated by the JDK's own generator, for the usual kinds of values
+  (`tools/.../Species.java` lists them); another species is unsupported. Not modelled:
+  hidden classes (`Lookup.defineHiddenClass`, `LambdaMetafactory` called directly,
+  `MethodHandleProxies`), handles on caller-sensitive methods, the foreign function
+  interface.
+  A method reached only through a handle or reflection is part of the program if the class
+  and the name are written at the lookup (`lookup.findVirtual(X.class, "name", ...)`,
+  `X.class.getMethod("name")`), if it belongs to the subject, or if the JDK's lambda forms
+  name it; calling any other is unsupported.
+
+- **Serialization** runs the JDK's own code (`java.io.ObjectOutputStream`,
+  `ObjectStreamClass`); the methods it looks up by name (`writeObject`, `readObject`,
+  `readResolve`, ..., the constructors without parameters) are part of the program for
+  every serializable class the program can instantiate.
+
+- **Compression.** `java.util.zip.Inflater` is a function of the compressed data (RFC 1950,
+  RFC 1951: `JVM/Zip.lean`, with zlib's checks and messages); how far zlib reads ahead when
+  its output buffer is full is the environment's. What a `Deflater` produces is the
+  environment's altogether — any valid compression is a correct answer of zlib, and which
+  one it gives depends on its version — checked by the model wherever the stream must be
+  whole (a flush, the end): it must decompress to the input, else the run is unsupported.
+  The test environments compress with stored blocks and with the fixed Huffman code.
 
 - **Reflection** shows what the class files say (`JVM.Meta`, written by the translator).
   The order in which `getDeclaredMethods` lists methods is unspecified and chosen by the
-  environment. Annotations are objects of which only the identity is known.
+  environment. Annotations are parsed by the JDK's own code (`sun.reflect.annotation`),
+  running in the model, from what the JVM hands it: the bytes of the run-time visible
+  annotation attributes as the class file has them, and the constant-pool entries those
+  bytes refer to (`JVM.Meta.rawAttr`, `cpEntry`); an annotation is an instance of the
+  proxy class of its interface. The classes annotations name (annotation interfaces, enum
+  classes, class literals) are part of the program if the program can read annotations.
+  `java.lang.reflect.Array` is modelled after HotSpot's `Reflection::array_get/array_set`,
+  with its checks in their order and its messages.
 
 - **The model's JVM** — HotSpot started as `java -XX:-ShowCodeDetailsInExceptionMessages
-  -XX:-OmitStackTraceInFastThrow` (the differential tests start it that way): a
-  `NullPointerException` the JVM raises has no detail message (by default HotSpot computes a
-  "helpful" one from the bytecode), and an exception the JVM raises is always a new object.
+  -XX:-OmitStackTraceInFastThrow -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations`
+  (the differential tests start it that way): a `NullPointerException` the JVM raises has
+  no detail message (by default HotSpot computes a "helpful" one from the bytecode), an
+  exception the JVM raises is always a new object, and the JVM has no continuations: the
+  JDK then runs every virtual thread on a platform thread of its own
+  (`ThreadBuilders.BoundVirtualThread`, the JDK's implementation for JVMs without
+  continuations), so a virtual thread is a thread like any other to the scheduler, which
+  the environment is.
   Otherwise the assumptions hold for a default `java` command:
-  - platform threads only (no virtual threads);
   - no garbage collector: a `Reference` is never cleared, a finalizer or cleaner never runs;
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
@@ -204,8 +319,15 @@ specification or, where that is silent, from what HotSpot does.
   - the harness loads the classes under test with a loader of its own, so the loader's
     name in an element of such a class is `null` there and `app` in the model (as for a
     class on the class path);
-  - `StackWalker`, and the stack trace of another thread (`Thread.getStackTrace`,
-    `getAllStackTraces`), are unsupported.
+  - `StackWalker` walks the same frames (`JVM/Threads.lean`: the JVM's side of
+    `StackStreamFactory`, after HotSpot's stackwalk.cpp): the program's, then — on the first
+    thread — those of its caller, of which the model knows the method names and, for
+    classes the program has, the classes; the class of any other frame of the caller is an
+    object of which only the identity is known. A frame's line number is exact; its
+    bytecode index is unsupported (the model numbers instructions, not bytes), as are the
+    local variables of frames (`LiveStackFrame`);
+  - the stack trace of another thread (`Thread.getStackTrace`, `getAllStackTraces`) is
+    unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. The detail message is exact where the differential tests pin it

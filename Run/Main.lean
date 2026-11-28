@@ -33,13 +33,13 @@ def main (args : List String) : IO UInt32 := do
         let P := prog.program env
         if (← IO.getEnv "JVMRUN_NOBOOT").isSome then
           -- cases start in the empty heap (the unit tests turned into theorems are stated for it)
-          envs := { env := env, refl := prog.refl, P := P, heap := {} } :: envs
+          envs := { env := env, refl := prog.refl, P := P, heap := {}, sandbox := settings.sandbox } :: envs
         else
           -- JVMRUN_TRACE=boot traces the start-up as well
           match bootHeap prog P ((← IO.getEnv "JVMRUN_TRACE") == some "boot") with
           | .ok h =>
-            match warmUp prog P settings.warm h with
-            | .ok h' => envs := { env := env, refl := prog.refl, P := P, heap := h' } :: envs
+            match warmUp prog env P settings.warm h with
+            | .ok h' => envs := { env := env, refl := prog.refl, P := P, heap := h', sandbox := settings.sandbox } :: envs
             | .error e => IO.eprintln e; return 3
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout

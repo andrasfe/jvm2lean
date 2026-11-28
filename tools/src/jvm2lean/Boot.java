@@ -51,15 +51,29 @@ public final class Boot {
     private static final MethodTypeDesc MTD_V = MethodTypeDesc.ofDescriptor("()V");
 
     /** Methods of {@code jvm2lean/Boot} with bytecode that the model's native methods call: name -> descriptor. */
-    public static final Map<String, String> HELPERS = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(Map.of(
-        "ioException", "(Ljava/lang/String;)V",
-        "classNotFound", "(Ljava/lang/String;)V", "fileNotFound", "(Ljava/lang/String;)V",
-        "indexOutOfBounds", "(Ljava/lang/String;)V", "interruptedException", "(Ljava/lang/String;)V",
-        "interrupted", "(Ljava/lang/String;)V")));   // sorted: what is generated must not depend on the run
+    public static final Map<String, String> HELPERS;
+    static {
+        // sorted: what is generated must not depend on the run
+        java.util.TreeMap<String, String> hs = new java.util.TreeMap<>();
+        for (String n : new String[] {"ioException", "illegalArgument", "illegalArgumentBare", "classNotFound", "fileNotFound",
+                                      "indexOutOfBounds", "interruptedException", "interrupted", "unixException", "dataFormat",
+                                      "noSuchMethodError", "noSuchFieldError", "illegalAccessError", "incompatibleClassChange"}) {
+            hs.put(n, "(Ljava/lang/String;)V");
+        }
+        HELPERS = java.util.Collections.unmodifiableMap(hs);
+    }
 
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
     static {
+        // the bytecode index of a frame of a stack walk: outside the model
+        NATIVES.put("bytecodeIndex", "()I");
+        // the field protectionDomain of a Class object, where the model knows it
+        NATIVES.put("protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;");
+        // a new object of the class, its fields zero (no constructor runs)
+        NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
+        // the class file of the proxy class for these interfaces and access flags, under this name
+        NATIVES.put("proxyClassFile", "(Ljava/lang/String;[Ljava/lang/Object;I)[B");
         // makes the object the one Thread.currentThread() returns
         NATIVES.put("setCurrentThread", "(Ljava/lang/Thread;)V");
         // the application and the platform class loader (objects of which the model has only the identity)
@@ -74,6 +88,8 @@ public final class Boot {
         NATIVES.put("imageHas", "(Ljava/lang/String;Ljava/lang/String;)Z");
         // the contents of a resource of a module of the run-time image (a new array), or null
         NATIVES.put("imageBytes", "(Ljava/lang/String;Ljava/lang/String;)[B");
+        // the size of a page of memory on this machine
+        NATIVES.put("pageSize", "()I");
         // reflective invocation (HotSpot's Reflection::invoke), in steps: initialise the declaring
         // class; allocate (for a constructor); check receiver and arguments; call
         NATIVES.put("reflInit", "(Ljava/lang/reflect/Executable;)V");
@@ -112,6 +128,12 @@ public final class Boot {
             clb.withMethodBody("classNotFound", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(cnfe).dup().aload(0)
                     .invokespecial(cnfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
+            // sun.nio.fs.UnixException(errno): the argument is the number, in decimal
+            ClassDesc ux = ClassDesc.of("sun.nio.fs.UnixException");
+            clb.withMethodBody("unixException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(ux).dup().aload(0)
+                    .invokestatic(ConstantDescs.CD_Integer, "parseInt", MethodTypeDesc.of(ConstantDescs.CD_int, CD_String))
+                    .invokespecial(ux, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int)).athrow());
             ClassDesc fnfe = ClassDesc.of("java.io.FileNotFoundException");
             clb.withMethodBody("fileNotFound", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(fnfe).dup().aload(0)
@@ -120,6 +142,27 @@ public final class Boot {
             ClassDesc ioobe = ClassDesc.of("java.lang.IndexOutOfBoundsException");
             clb.withMethodBody("indexOutOfBounds", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(ioobe).dup().invokespecial(ioobe, "<init>", MTD_V).athrow());
+            // IllegalArgumentException, with a message and (the argument is not used) without one
+            ClassDesc iae = ClassDesc.of("java.lang.IllegalArgumentException");
+            clb.withMethodBody("illegalArgument", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(iae).dup().aload(0)
+                    .invokespecial(iae, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
+            clb.withMethodBody("illegalArgumentBare", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(iae).dup().invokespecial(iae, "<init>", MTD_V).athrow());
+            // the errors of resolution (JVMS 5.4.3), with the JVM's message
+            for (String[] le : new String[][] {{"noSuchMethodError", "java.lang.NoSuchMethodError"}, {"noSuchFieldError", "java.lang.NoSuchFieldError"},
+                                               {"illegalAccessError", "java.lang.IllegalAccessError"},
+                                               {"incompatibleClassChange", "java.lang.IncompatibleClassChangeError"}}) {
+                ClassDesc ec = ClassDesc.of(le[1]);
+                clb.withMethodBody(le[0], MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                    cb -> cb.new_(ec).dup().aload(0)
+                        .invokespecial(ec, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
+            }
+            // java.util.zip.DataFormatException, with zlib's message
+            ClassDesc dfe = ClassDesc.of("java.util.zip.DataFormatException");
+            clb.withMethodBody("dataFormat", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(dfe).dup().aload(0)
+                    .invokespecial(dfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
             // InterruptedException, with a message and (the argument is not used) without one
             ClassDesc ie = ClassDesc.of("java.lang.InterruptedException");
             clb.withMethodBody("interruptedException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
@@ -156,6 +199,8 @@ public final class Boot {
         cb.invokespecial(CD_Thread, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_ThreadGroup, CD_String));
         // java_lang_Thread::set_thread_status(RUNNABLE): JVMTI_THREAD_STATE_ALIVE + _RUNNABLE
         cb.aload(2).getfield(CD_Thread, "holder", CD_Holder).loadConstant(5).putfield(CD_Holder, "threadStatus", ConstantDescs.CD_int);
+        // java_lang_Thread::set_thread: the object has its JVM thread (eetop is not zero: the thread is alive)
+        cb.aload(2).lconst_1().putfield(CD_Thread, "eetop", ConstantDescs.CD_long);
         init(cb, ClassDesc.of("java.lang.Module"));
         init(cb, ClassDesc.of("jdk.internal.misc.UnsafeConstants"));
         init(cb, ClassDesc.of("java.lang.reflect.Method"));
@@ -196,9 +241,52 @@ public final class Boot {
         // Terminator.setup installs handlers for the signals HUP, INT and TERM. No signal arrives
         // in the model, so no handler ever runs.
         PATCHES.put("java/lang/Terminator.setup:()V", cb -> cb.return_());
+        // Loading one of the JDK's own native libraries (libnio, libnet, ...): their functions
+        // are the native methods the model implements itself, there is nothing to load.
+        PATCHES.put("jdk/internal/loader/BootLoader.loadLibrary:(Ljava/lang/String;)V", cb -> cb.return_());
+        // Unsafe.pageSize() reads a constant the JVM stores at start-up (UnsafeConstants.PAGE_SIZE):
+        // the page size of the machine, which the model's environment says.
+        PATCHES.put("jdk/internal/misc/Unsafe.pageSize:()I",
+            cb -> cb.invokestatic(SELF, "pageSize", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn());
         // Reference$1.startThreads starts the reference-handler and finalizer threads, which act
         // only after a garbage collection has cleared a reference; the model has none.
         PATCHES.put("java/lang/ref/Reference$1.startThreads:()V", cb -> cb.return_());
+        // ProxyGenerator.generateProxyClass writes the class file of a proxy class.  The file
+        // depends on the order in which the JVM lists the interfaces' methods, which is not
+        // specified; the model takes the file the same generator wrote when the program was
+        // translated (for the order by name and descriptor), with the name asked for
+        // (Proxies.java; JVM/Native.lean: Boot.proxyClassFile).
+        PATCHES.put("java/lang/reflect/ProxyGenerator.generateProxyClass:(Ljava/lang/ClassLoader;Ljava/lang/String;Ljava/util/List;I)[B",
+            cb -> cb.aload(1).aload(2).invokeinterface(ClassDesc.of("java.util.List"), "toArray", MethodTypeDesc.of(CD_ObjectArray))
+                .iload(3).invokestatic(SELF, "proxyClassFile",
+                    MethodTypeDesc.of(ConstantDescs.CD_byte.arrayType(), CD_String, CD_ObjectArray, ConstantDescs.CD_int)).areturn());
+        // Unsafe.allocateInstance makes an object without running a constructor, after it has
+        // initialised the class (HotSpot: Unsafe_AllocateInstance).
+        PATCHES.put("jdk/internal/misc/Unsafe.allocateInstance:(Ljava/lang/Class;)Ljava/lang/Object;",
+            cb -> cb.aload(0).aload(1).invokevirtual(ClassDesc.of("jdk.internal.misc.Unsafe"), "ensureClassInitialized",
+                    MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class))
+                .aload(1).invokestatic(SELF, "allocate", MethodTypeDesc.of(ConstantDescs.CD_Object, CD_Class)).areturn());
+        // StackFrameInfo.getByteCodeIndex: -1 for a native method, else the index the JVM stored.
+        // The model stores its own number of the instruction there (for the line numbers); the
+        // bytecode index it does not have.
+        PATCHES.put("java/lang/StackFrameInfo.getByteCodeIndex:()I", cb -> {
+            Label notNative = cb.newLabel();
+            cb.aload(0).invokevirtual(ClassDesc.of("java.lang.StackFrameInfo"), "isNativeMethod", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                .ifeq(notNative).iconst_m1().ireturn();
+            cb.labelBinding(notNative).invokestatic(SELF, "bytecodeIndex", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn();
+        });
+        // Lambda forms are interpreted (tools/rt: java.lang.invoke.ModelHandles has the whole
+        // story).  HotSpot runs a method handle through bytecode the JDK generates from the
+        // handle's lambda form when the form is made ("prepared", "compiled"); the model
+        // generates nothing: these two do nothing ...
+        PATCHES.put("java/lang/invoke/LambdaForm.prepare:()V", cb -> cb.return_());
+        PATCHES.put("java/lang/invoke/LambdaForm.compileToBytecode:()V", cb -> cb.return_());
+        // ... and the interpreter calls a function of a lambda form directly, where the JDK's
+        // body would go through generated bytecode once more.
+        PATCHES.put("java/lang/invoke/LambdaForm$NamedFunction.invokeWithArguments:([Ljava/lang/Object;)Ljava/lang/Object;",
+            cb -> cb.aload(0).aload(1).invokestatic(ClassDesc.of("java.lang.invoke.ModelHandles"), "invokeFunction",
+                MethodTypeDesc.of(ConstantDescs.CD_Object, ClassDesc.of("java.lang.invoke.LambdaForm$NamedFunction"), CD_ObjectArray))
+                .areturn());
         // Class.forName0 is the JVM's class lookup: find the class the loader sees under the name
         // (the model knows the classes of the translated program; any other name is unsupported),
         // initialise it if asked to, and return it.

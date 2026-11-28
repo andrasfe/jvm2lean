@@ -123,6 +123,20 @@ public final class Classes {
         }
 
         /**
+         * The MethodParameters attribute: for each parameter its name (null if it has none) and
+         * its access flags; null if the method has no such attribute.
+         */
+        public List<Object[]> methodParameters() {
+            var a = mm.findAttribute(Attributes.methodParameters());
+            if (a.isEmpty()) return null;
+            List<Object[]> out = new ArrayList<>();
+            for (var mp : a.get().parameters()) {
+                out.add(new Object[] {mp.name().map(u -> u.stringValue()).orElse(null), mp.flagsMask()});
+            }
+            return out;
+        }
+
+        /**
          * Four characters 0/1: has RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations,
          * AnnotationDefault; is {@code @CallerSensitive} to the JVM.
          */
@@ -167,6 +181,13 @@ public final class Classes {
         public String module;
         /** Generated for an invokedynamic call site (see {@link Desugar}); like a JVM hidden class. */
         public boolean hidden;
+        /** A class the program defines at run time (see {@link Proxies}); {@code JVM.Class.runtime}. */
+        public boolean runtime;
+        /** For such a class: its class file cut at the entries with its name ({@link Proxies#pieces}). */
+        public List<byte[]> definePieces;
+        /** For a proxy class: the interfaces it was generated for, in order, and its access flags. */
+        public List<String> proxyInterfaces;
+        public int proxyFlags;
         public final String superName;                       // null for Object
         public final List<String> interfaceNames = new ArrayList<>();
         public final boolean isInterface;
@@ -183,6 +204,16 @@ public final class Classes {
         }
         private List<FieldInfo> layout;
         private Set<String> supers;
+
+        private RawAttrs rawAttrs;
+        /** The class file. */
+        byte[] bytes;
+
+        /** The annotation attributes as the class file has them (see {@link RawAttrs}). */
+        public RawAttrs rawAttrs() {
+            if (rawAttrs == null) rawAttrs = new RawAttrs(bytes);
+            return rawAttrs;
+        }
 
         ClassInfo(ClassModel cm, boolean fromJdk) {
             this.cm = cm;
@@ -241,6 +272,76 @@ public final class Classes {
             if (nm.isEmpty()) return name;
             for (var m : nm.get().nestMembers()) if (m.asInternalName().equals(name)) return h.name;
             return name;
+        }
+
+        /** The PermittedSubclasses attribute (internal names), or null if there is none or it is empty. */
+        public List<String> permittedSubclasses() {
+            var a = cm.findAttribute(Attributes.permittedSubclasses());
+            if (a.isEmpty() || a.get().permittedSubclasses().isEmpty()) return null;
+            List<String> out = new ArrayList<>();
+            for (ClassEntry e : a.get().permittedSubclasses()) out.add(e.asInternalName());
+            return out;
+        }
+
+        /**
+         * The components of a record class, each {name, descriptor, signature or null, "1" if it
+         * has run-time visible annotations else "0", the same for type annotations}; null for a
+         * class that is not a record as HotSpot's InstanceKlass::is_record has it: a final class
+         * with superclass java.lang.Record and a Record attribute.
+         */
+        public List<String[]> recordComponents() {
+            var a = cm.findAttribute(Attributes.record());
+            if (a.isEmpty() || (cm.flags().flagsMask() & 0x10) == 0) return null;
+            if (cm.superclass().isEmpty() || !cm.superclass().get().asInternalName().equals("java/lang/Record")) return null;
+            List<String[]> out = new ArrayList<>();
+            for (var rc : a.get().components()) {
+                out.add(new String[] {rc.name().stringValue(), rc.descriptor().stringValue(),
+                    rc.findAttribute(Attributes.signature()).map(x -> x.signature().stringValue()).orElse(null),
+                    rc.findAttribute(Attributes.runtimeVisibleAnnotations()).isPresent() ? "1" : "0",
+                    rc.findAttribute(Attributes.runtimeVisibleTypeAnnotations()).isPresent() ? "1" : "0"});
+            }
+            return out;
+        }
+
+        /** The Signature attribute of the class, or null. */
+        public String classSignature() {
+            return cm.findAttribute(Attributes.signature()).map(a -> a.signature().stringValue()).orElse(null);
+        }
+
+        /**
+         * The classes the InnerClasses attribute lists as members of this class, in the
+         * attribute's order (what Class.getDeclaredClasses returns: JVM_GetDeclaredClasses).
+         */
+        public List<String> memberClasses() {
+            List<String> out = new ArrayList<>();
+            var inner = cm.findAttribute(Attributes.innerClasses());
+            if (inner.isEmpty()) return out;
+            for (var ic : inner.get().classes()) {
+                if (ic.outerClass().isPresent() && ic.outerClass().get().asInternalName().equals(name)) {
+                    out.add(ic.innerClass().asInternalName());
+                }
+            }
+            return out;
+        }
+
+        /**
+         * The classes of the NestMembers attribute that are available and have this class as
+         * their nest host, in the attribute's order (JVM_GetNestMembers leaves out the others).
+         */
+        public List<String> nestMembers() {
+            List<String> out = new ArrayList<>();
+            var nm = cm.findAttribute(Attributes.nestMembers());
+            if (nm.isEmpty()) return out;
+            for (var m : nm.get().nestMembers()) {
+                ClassInfo mc = get(m.asInternalName());
+                if (mc != null && name.equals(mc.nestHost())) out.add(mc.name);
+            }
+            return out;
+        }
+
+        /** The version of the class file as Class.getClassFileVersion0 gives it: minor << 16 | major. */
+        public int version() {
+            return (cm.minorVersion() << 16) | cm.majorVersion();
         }
 
         /**
@@ -430,10 +531,48 @@ public final class Classes {
 
     /** A class generated for an invokedynamic call site of a class that is / is not part of the subject. */
     public ClassInfo addSynthetic(byte[] bytes, boolean fromJdk) {
-        ClassInfo c = new ClassInfo(ClassFile.of().parse(bytes), fromJdk);
+        ClassInfo c = make(bytes, fromJdk);
         c.hidden = true;
         cache.put(c.name, Optional.of(c));
         return c;
+    }
+
+    private ClassInfo make(byte[] bytes, boolean fromJdk) {
+        ClassInfo c = new ClassInfo(ClassFile.of().parse(bytes), fromJdk);
+        c.bytes = bytes;
+        return c;
+    }
+
+    /** A class the program defines at run time, generated beforehand (see {@link Proxies}). */
+    public ClassInfo addRuntime(byte[] bytes) {
+        return addRuntime(bytes, false);
+    }
+
+    /** ... {@code fromJdk}: it is a class of the JDK's own (not one made for the subject). */
+    public ClassInfo addRuntime(byte[] bytes, boolean fromJdk) {
+        ClassInfo c = make(bytes, fromJdk);
+        c.runtime = true;
+        cache.put(c.name, Optional.of(c));
+        return c;
+    }
+
+    /** The class file of a class of the subject or of one of its libraries; null for any other class. */
+    public byte[] libraryBytes(String internalName) {
+        byte[] b = subject.get(internalName);
+        if (b != null) return b;
+        try {
+            for (JarFile jf : jars) {
+                var e = jf.getEntry(internalName + ".class");
+                if (e != null) {
+                    try (InputStream in = jf.getInputStream(e)) {
+                        return in.readAllBytes();
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return null;
     }
 
     /** A library the subject depends on: its classes are transcribed on demand, like the JDK's. */
@@ -514,12 +653,12 @@ public final class Classes {
     private Optional<ClassInfo> load(String n) {
         try {
             byte[] b = subject.get(n);
-            if (b != null) return Optional.of(new ClassInfo(ClassFile.of().parse(b), false));
+            if (b != null) return Optional.of(make(b, false));
             for (JarFile jf : jars) {
                 var e = jf.getEntry(n + ".class");
                 if (e != null) {
                     try (InputStream in = jf.getInputStream(e)) {
-                        return Optional.of(new ClassInfo(ClassFile.of().parse(in.readAllBytes()), true));
+                        return Optional.of(make(in.readAllBytes(), true));
                     }
                 }
             }
@@ -539,7 +678,7 @@ public final class Classes {
             for (String module : modules) {
                 Path p = jrt.getPath("modules", module, n + ".class");
                 if (Files.exists(p)) {
-                    ClassInfo c = new ClassInfo(ClassFile.of().parse(Files.readAllBytes(p)), true);
+                    ClassInfo c = make(Files.readAllBytes(p), true);
                     c.module = module;
                     return Optional.of(c);
                 }
@@ -643,11 +782,45 @@ public final class Classes {
         return out;
     }
 
+    private Set<String> startup;
+
+    /**
+     * The classes a JVM of this JDK has initialised when it calls the main method of a program
+     * (internal names), found by starting one on a program that does nothing, with the options
+     * of the model's JVM (TRUST.md) and without a class-data archive, and reading its log of
+     * class initialisation.  Null if that cannot be done.
+     */
+    public synchronized Set<String> initialisedAtStartup() {
+        if (startup != null) return startup.isEmpty() ? null : startup;
+        startup = new java.util.TreeSet<>();
+        try {
+            Process p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xshare:off", "-XX:-ShowCodeDetailsInExceptionMessages", "-XX:-OmitStackTraceInFastThrow",
+                "-XX:+UnlockExperimentalVMOptions", "-XX:-VMContinuations", "-Xlog:class+init=info:stdout",
+                "-cp", System.getProperty("java.class.path"), "jvm2lean.Nop").redirectErrorStream(true).start();
+            java.util.regex.Pattern init = java.util.regex.Pattern.compile("Initializing '([^']+)'");
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
+                    java.nio.charset.StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) {
+                    java.util.regex.Matcher m = init.matcher(line);
+                    if (m.find()) startup.add(m.group(1));
+                }
+            }
+            if (p.waitFor() != 0 || !startup.contains("java/lang/Object")) startup.clear();
+        } catch (IOException | InterruptedException e) {
+            startup.clear();
+        }
+        return startup.isEmpty() ? null : startup;
+    }
+
     /**
      * True if the value of this static field of a JDK class may have been set by the time a
-     * program starts: some code other than the declaring class's static initialiser assigns it
-     * (JVM start-up runs a good part of java.base), or the JVM itself injects it.  The model
-     * starts with nothing initialised, so it cannot know such a value.
+     * program starts in a way the model does not know: the JVM itself sets it; or the class is
+     * initialised when a JVM calls a program ({@link #initialisedAtStartup}) and code other than
+     * its static initialiser assigns the field (JVM start-up runs a good part of java.base, and
+     * the model's replay of it may not have taken every path the JVM's took).  A class that is
+     * not initialised when the program starts has no state yet: assigning a static field
+     * initialises its class (JVMS 5.5).
      */
     public boolean setBeforeProgram(FieldInfo f) {
         if (f.owner.module == null || !f.isStatic) return false;
@@ -656,6 +829,8 @@ public final class Classes {
             return true;                              // assigned by native code during start-up
         }
         if (f.owner.name.equals("jdk/internal/misc/UnsafeConstants")) return true;   // injected by the JVM
+        Set<String> atStartup = initialisedAtStartup();
+        if (atStartup != null && !atStartup.contains(f.owner.name)) return false;
         return writtenOutsideClinit.computeIfAbsent(f.owner.module, this::scanModule).contains(key);
     }
 

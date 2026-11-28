@@ -19,7 +19,12 @@ public final class Main {
         switch (args[0]) {
             case "census": census(args); break;
             case "convert": convert(args); break;
-            case "harness": harness(args); break;
+            case "harness":
+                harness(args);
+                // (threads of runs that did not end in time may still be there)
+                System.out.flush();
+                System.exit(0);
+                break;
             case "invoke": invoke(args); break;
             case "randjava":
                 new RandJava(Long.parseLong(args[3])).run(Path.of(args[1]), Path.of(args[2]), Integer.parseInt(args[4]));

@@ -114,6 +114,10 @@ structure Class where
   isInterface : Bool := false
   /-- A class the JVM would generate at run time (for a lambda): its name is not specified. -/
   hidden : Bool := false
+  /-- A class the program defines at run time (`ClassLoader.defineClass`; the classes of
+      `java.lang.reflect.Proxy`): it exists from then on, under the name, with the loader and in
+      the module it is defined with. -/
+  runtime : Bool := false
   /-- All proper supertypes: superclasses and (transitively) implemented interfaces. -/
   supers : List Nat
   /-- Values of the instance fields of a new object (zero of each field's type), inherited

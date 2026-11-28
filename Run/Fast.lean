@@ -11,6 +11,7 @@
 -/
 import JVM.Exec
 import JVM.Steps
+import JVM.Threads
 
 set_option linter.unusedSimpArgs false
 
@@ -331,5 +332,31 @@ theorem runFast_eq (P : Program) (n : Nat) : runFast P n = run P n := by
     | invoke t args h => simp only [runFast, run, ih]
     | init c h => simp only [runFast, run, ih]
     | sys e msg h => simp only [runFast, run, ih]
+
+/-! ### The machine with threads
+
+`Config.run1` takes the step of a request in the heap of the configuration.  Taken literally
+the configuration still refers to that heap while the step runs, so that the step's in-place
+stores find the heap shared and copy it.  `run1Fast` takes the heap out of the configuration
+first; it is the same function, because `Config.after` does not look at the heap of the
+configuration it is given. -/
+
+theorem Config.after_heap (c : Config) (h' : Heap) (nx : Next) (site : Option Site) :
+    ({ c with heap := h' }).after nx site = c.after nx site := by
+  cases nx with
+  | done o =>
+    cases o <;> simp only [Config.after, Config.modifyThread, Config.setThread, Config.withHeapOf] <;> split <;> rfl
+  | sub r k => simp only [Config.after, Config.modifyThread, Config.setThread]; split <;> rfl
+  | tail r => simp only [Config.after, Config.modifyThread, Config.setThread]; split <;> rfl
+
+/-- `Config.run1 (stepNext P)` with the fast steps, the heap taken out of the configuration
+    while the step is taken. -/
+def run1Fast (P : Program) (c : Config) (r : Req) (site : Option Site) : Stepped :=
+  let h := c.heap
+  ({ c with heap := {} }).after (stepNextFast P (r.setHeap h)) site
+
+theorem run1Fast_eq (P : Program) : run1Fast P = Config.run1 (stepNext P) := by
+  funext c r site
+  simp only [run1Fast, Config.run1, stepNextFast_eq, Config.after_heap]
 
 end JVM

@@ -10,6 +10,7 @@
   Any native method not listed is reported as `Outcome.unsupported`.
 -/
 import JVM.Semantics
+import JVM.Zip
 
 namespace JVM
 
@@ -56,6 +57,10 @@ structure Env where
   /-- The frames below the program's entry point, innermost first: a stack trace taken on the
       first thread ends with them. -/
   callers : List CallerFrame := []
+  /-- The working directory of the process: what a relative path name is relative to. -/
+  cwd : String := "/"
+  /-- The environment variables of the process: names and values. -/
+  environ : List (String × String) := []
 
 /-- A field as reflection shows it (`java.lang.reflect.Field`): what the class file says. -/
 structure FieldMeta where
@@ -100,6 +105,26 @@ def ExecMeta.isStatic (e : ExecMeta) : Bool := decide ((e.modifiers / 8) % 2 = 1
 def ExecMeta.isPrivate (e : ExecMeta) : Bool := decide ((e.modifiers / 2) % 2 = 1)
 def ExecMeta.isPublic (e : ExecMeta) : Bool := decide (e.modifiers % 2 = 1)
 
+/-- A constant-pool entry of a class file, of the kinds annotations refer to. -/
+inductive CpEntry where
+  | utf8 (s : String)
+  | int (v : Int)
+  | long (v : Int)
+  /-- A `float`, by its bits. -/
+  | float (bits : Nat)
+  /-- A `double`, by its bits. -/
+  | double (bits : Nat)
+
+/-- A component of a record class, as its `Record` attribute describes it. -/
+structure RecordMeta where
+  name : String
+  /-- The type the descriptor names (`none`: its class is not part of the program). -/
+  ty : Option Ty
+  /-- The `Signature` attribute of the component. -/
+  signature : Option String := none
+  annotated : Bool := false
+  typeAnnotated : Bool := false
+
 /-- Reflective data about the classes of the program (beyond what executing bytecode needs). -/
 structure Meta where
   /-- The method `name:descriptor` that class `c` declares. -/
@@ -141,6 +166,51 @@ structure Meta where
   /-- Is the method `name:descriptor` of class `c` native in its class file, with a body in
       the model?  Its frames are those of a native method. -/
   nativeFrame : Nat → String → Bool := fun _ _ => false
+  /-- The direct superinterfaces of class `c`, in the order of its class file. -/
+  interfaces : Nat → List Nat := fun _ => []
+  /-- The `PermittedSubclasses` of a sealed class (an entry is `none` for a class that is not
+      part of the program); `none` for a class without the attribute. -/
+  permitted : Nat → Option (List (Option Nat)) := fun _ => none
+  /-- The components of a record class (a final class with superclass `java.lang.Record` and a
+      `Record` attribute: what HotSpot's `InstanceKlass::is_record` asks for); `none` for any
+      other class. -/
+  recordComponents : Nat → Option (List RecordMeta) := fun _ => none
+  /-- The `Signature` attribute of class `c`. -/
+  classSignature : Nat → Option String := fun _ => none
+  /-- The classes the `InnerClasses` attribute of class `c` lists as its members, in the
+      attribute's order (`none`: not part of the program). -/
+  memberClasses : Nat → List (Option Nat) := fun _ => []
+  /-- The `NestMembers` of a nest host that name it as their host (`none`: not part of the program). -/
+  nestMembers : Nat → List (Option Nat) := fun _ => []
+  /-- The version of the class file of class `c`: minor * 65536 + major. -/
+  classVersion : Nat → Nat := fun _ => 0
+  /-- The classes the program may define at run time (`JVM.Class.runtime`), each with its class
+      file cut at the constant-pool entry that holds its name: the bytes before the entry, the
+      bytes between one occurrence and the next, the bytes after the last. -/
+  definable : List (Nat × List (List Nat)) := []
+  /-- The proxy classes among them: the interfaces a class was generated for (in order), its
+      access flags, the class. -/
+  proxies : List (List Nat × Nat × Nat) := []
+  /-- The module of the classes of a package that the boot loader defines (packages with a
+      class in the program; the name with dots). -/
+  bootPackage : String → Option String := fun _ => none
+  /-- The modules a package of a module is exported to, as the module's descriptor says
+      (`some []`: to all; `none`: it is not exported). -/
+  exports : String → String → Option (List String) := fun _ _ => none
+  /-- The modules a module reads in the JDK's own module graph. -/
+  reads : String → List String := fun _ => []
+  /-- The bytes of the attributes of class `c` that the JVM hands to the library as they are:
+      the run-time visible annotations of `class`, `field <n>`, `exec <n>`, `component <n>`
+      (members numbered in class-file order), with ` type` appended for the type annotations,
+      ` param` for the parameter annotations, ` default` for an `AnnotationDefault`. -/
+  rawAttr : Nat → String → Option (List Nat) := fun _ _ => none
+  /-- Entry `i` of the constant pool of class `c` (the entries the annotations refer to). -/
+  cpEntry : Nat → Nat → Option CpEntry := fun _ _ => none
+  /-- The `MethodParameters` attribute of method number `n` of class `c`: names and access flags. -/
+  methodParameters : Nat → Nat → Option (List (Option String × Nat)) := fun _ _ => none
+  /-- A constant of the platform the JDK was built for, by `class.field` (the values of
+      `sun/nio/fs/UnixConstants`: `O_CREAT`, `ENOENT`, ...). -/
+  platformConst : String → Option Int := fun _ => none
   /-- The `LineNumberTable` of the method `name:descriptor` of class `c`, for the model's
       instruction indices: index, line, index, line, ... (each line from its index up to the
       next index; indices ascending). -/
@@ -192,6 +262,12 @@ def isHiddenTy (P : ClassTable) : Ty → Bool
   | .arr e => P.isHiddenTy e
   | _ => false
 
+/-- Is `t` (or its innermost element type) a class the program defines at run time? -/
+def isRuntimeTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.runtime | none => false)
+  | .arr e => P.isRuntimeTy e
+  | _ => false
+
 /-- `Class.isAssignableFrom`: identical types, or reference types related by subtyping. -/
 def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t
 
@@ -215,6 +291,14 @@ def Heap.mirrorTy? (h : Heap) (r : Ref) : Option Ty :=
   match r with
   | .addr a => h.mirrorOf? a
   | .null => none
+
+/-- What a native method that expects a `Class` object answers for another reference: for an
+    object of which only the identity is known (the class of a frame of the program's caller),
+    that it is outside the model; for anything else, that the state is ill-typed. -/
+def Heap.notMirror (h : Heap) (r : Ref) : Outcome :=
+  match r with
+  | .addr a => badObj (h.get? a)
+  | .null => .stuck
 
 /-- A new array with component type `e` and `n` elements, each the zero of the type. -/
 def newArrayOf (e : Ty) (n : Nat) : Option HeapObj :=
@@ -294,6 +378,10 @@ def nanBits (answer : BitVec 64) (w m : Nat) : Nat :=
     a Java program can observe. -/
 def isLinkageOnly (key : String) : Bool :=
   key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V" ||
+  key == "java/lang/ProcessImpl.init:()V" || key == "java/lang/ProcessHandleImpl.initNative:()V" ||
+  key == "java/io/ObjectStreamClass.initNative:()V" ||
+  key == "java/net/InetAddress.init:()V" || key == "java/net/Inet4Address.init:()V" ||
+  key == "java/net/Inet6Address.init:()V" || key == "java/net/NetworkInterface.init:()V" ||
   key == "jdk/internal/misc/VM.initialize:()V" ||
   -- tells the JVM which Module object stands for the boot loader's unnamed module
   key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V" ||
@@ -482,10 +570,65 @@ def slotPut (fk k : UKind) (old v : Value) : Option Value :=
        else none
      | _, _ => none)
 
+/-! #### Memory outside the Java heap
+
+`Unsafe.allocateMemory` gives a block of bytes that is addressed by a number.  In the model a
+block is a `byte[]` of the heap, and its address is `memBase + 2^32 *` the heap address of
+that array: blocks do not overlap, and an address tells its block.  New memory is zero (a JVM
+promises nothing about its contents); freed memory is no longer a block, and an access
+outside a block is outside the model. -/
+
+def memBase : Nat := 2 ^ 52
+
+/-- Where the byte at offset `off` of `o` is: the heap address of a primitive array and the
+    position of the byte in its contents.  For `o = null`, `off` is an address in memory
+    outside the Java heap. -/
+def byteLoc (h : Heap) (o : Ref) (off : Nat) : Option (Nat × Nat) :=
+  match o with
+  | .null =>
+    bif decide (memBase ≤ off) then
+      (match h.get? ((off - memBase) / 2 ^ 32) with
+       | some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)
+       | _ => none)
+    else none
+  | .addr a =>
+    (match h.get? a with
+     | some (.iarr _ _) => bif decide (unsafeBase ≤ off) then some (a, off - unsafeBase) else none
+     | some (.larr _ _) => bif decide (unsafeBase ≤ off) then some (a, off - unsafeBase) else none
+     | _ => none)
+
+/-- The `n` bytes from position `p` of the contents of the array at `a`. -/
+def Heap.readBytes (h : Heap) (a p n : Nat) : Option (List Nat) :=
+  match h.get? a with
+  | some o =>
+    (List.range n).foldr (fun i acc =>
+      match o.byteAt? (p + i), acc with
+      | some b, some r => some (b :: r)
+      | _, _ => none) (some [])
+  | none => none
+
+/-- The heap with `bytes` written from position `p` of the contents of the array at `a`. -/
+def Heap.writeBytes (h : Heap) (a p : Nat) (bytes : List Nat) : Option Heap :=
+  match h.get? a with
+  | some o =>
+    ((bytes.zipIdx).foldl (fun (acc : Option HeapObj) x => acc.bind fun o' => o'.setByte? (p + x.2) x.1) (some o)).map
+      fun o' => h.put a o'
+  | none => none
+
+def unsafeOutside : NativeResult :=
+  .fail (.unsupported "Unsafe access to memory outside the Java heap that is not allocated")
+
 /-- `Unsafe.get<K>(o, offset)`. -/
 def unsafeGet (refl : Meta) (P : ClassTable) (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult Value :=
   match o with
-  | .null => .error (.fail (.unsupported "Unsafe access to memory outside the Java heap"))
+  | .null =>
+    (match byteLoc h .null off.toNat with
+     | some (a, p) =>
+       bif decide (k = .ref) then .error unsafeOut
+       else (match (h.get? a).bind fun x => x.readLE p k.bytes with
+             | some n => .ok (k.ofBits n)
+             | none => .error unsafeOutside)
+     | none => .error unsafeOutside)
   | .addr a =>
     match h.get? a with
     | some (.obj c fs) =>
@@ -527,7 +670,14 @@ def unsafeGet (refl : Meta) (P : ClassTable) (h : Heap) (k : UKind) (o : Ref) (o
 /-- `Unsafe.put<K>(o, offset, v)`. -/
 def unsafePut (refl : Meta) (P : ClassTable) (h : Heap) (k : UKind) (o : Ref) (off : I64) (v : Value) : Except NativeResult Heap :=
   match o with
-  | .null => .error (.fail (.unsupported "Unsafe access to memory outside the Java heap"))
+  | .null =>
+    (match byteLoc h .null off.toNat, k.toBits v with
+     | some (a, p), some bits =>
+       (match (h.get? a).bind fun x => x.writeLE p k.bytes bits with
+        | some x' => .ok (h.put a x')
+        | none => .error unsafeOutside)
+     | some _, none => .error unsafeOut
+     | none, _ => .error unsafeOutside)
   | .addr a =>
     match h.get? a with
     | some (.obj c fs) =>
@@ -665,6 +815,52 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
         | some i => some (.ret (some (.long (BitVec.ofNat 64 (staticBase + 8 * i)))) h)
         | none => some (.fail (.unsupported "Unsafe.staticFieldOffset of an instance field")))
      | none => some (.fail .stuck))
+  -- memory outside the Java heap
+  | "allocateMemory0", [_, .long n] =>
+    bif decide (n.toNat ≤ 2 ^ 28) then
+      some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size)))) (h.alloc (.iarr .byte (Array.replicate n.toNat 0#32))))
+    else some (.fail (.unsupported "a very large block of memory outside the Java heap"))
+  | "freeMemory0", [_, .long a] =>
+    (match byteLoc h .null a.toNat with
+     | some (b, 0) => some (.ret none (h.put b (.opaque "freed memory")))
+     | _ => some (.fail (.unsupported "freeing memory that is not the start of an allocated block")))
+  | "reallocateMemory0", [_, .long a, .long n] =>
+    (match byteLoc h .null a.toNat with
+     | some (b, 0) =>
+       (match h.get? b with
+        | some (.iarr .byte d) =>
+          bif decide (n.toNat ≤ 2 ^ 28) then
+            some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size))))
+              ((h.alloc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).put b (.opaque "freed memory")))
+          else some (.fail (.unsupported "a very large block of memory outside the Java heap"))
+        | _ => some (.fail .stuck))
+     | _ => some (.fail (.unsupported "reallocating memory that is not the start of an allocated block")))
+  | "setMemory0", [_, .ref o, .long off, .long n, .int v] =>
+    (match byteLoc h o off.toNat with
+     | some (a, p) =>
+       (match h.writeBytes a p (List.replicate n.toNat (v.toNat % 256)) with
+        | some h' => some (.ret none h')
+        | none => some unsafeOutside)
+     | none => some unsafeOutside)
+  | "copyMemory0", [_, .ref src, .long so, .ref dst, .long dof, .long n] =>
+    (match byteLoc h src so.toNat, byteLoc h dst dof.toNat with
+     | some (sa, sp), some (da, dp) =>
+       (match (h.readBytes sa sp n.toNat).bind fun bs => h.writeBytes da dp bs with
+        | some h' => some (.ret none h')
+        | none => some unsafeOutside)
+     | _, _ => some unsafeOutside)
+  -- copySwapMemory0(src, srcOffset, dst, dstOffset, bytes, elemSize): a copy with the bytes of
+  -- each element of `elemSize` bytes in reverse order
+  | "copySwapMemory0", [_, .ref src, .long so, .ref dst, .long dof, .long n, .long size] =>
+    (match byteLoc h src so.toNat, byteLoc h dst dof.toNat with
+     | some (sa, sp), some (da, dp) =>
+       bif decide (size.toNat = 0) then some (.fail .stuck)
+       else
+         (match (h.readBytes sa sp n.toNat).bind fun bs =>
+                  h.writeBytes da dp (((List.range (n.toNat / size.toNat)).map fun i => ((bs.drop (i * size.toNat)).take size.toNat).reverse).flatten) with
+          | some h' => some (.ret none h')
+          | none => some unsafeOutside)
+     | _, _ => some unsafeOutside)
   | "addressSize0", [_] => some (.ret (some (.int 8#32)) h)
   | "isBigEndian0", [_] => some (.ret (some (.int 0#32)) h)
   | "unalignedAccess0", [_] => some (.ret (some (.int 1#32)) h)
@@ -722,14 +918,40 @@ def fdOf (P : ClassTable) (h : Heap) (stream : Ref) : Option I32 :=
      | _ => none)
   | .null => none
 
-/-- Writing `bytes` to the stream: recorded for the standard output and error streams (file
-    descriptors 1 and 2), which the model assumes writable; other files are outside the model. -/
-def writeOut (P : ClassTable) (h : Heap) (stream : Ref) (bytes : List Nat) : NativeResult :=
+/-- Write `bytes` on the open file with descriptor number `n`: at its position, or at the end
+    if it was opened for appending; the position moves past them.  The record of a descriptor
+    is in the heap under its number (`Heap.named`): `descriptor n`, a one-element `long[]`
+    with the position; `descriptor n data`, the `byte[]` with the contents of the file;
+    `descriptor n append` if it was opened for appending. -/
+def Heap.fdWrite (h : Heap) (n : Nat) (bytes : List Nat) : Option Heap :=
+  let key := "descriptor " ++ toString n
+  match h.named.lookup key, h.named.lookup (key ++ " data") with
+  | some pc, some dc =>
+    (match h.get? pc, h.get? dc with
+     | some (.larr _ p), some (.iarr _ d) =>
+       let pos := bif (h.named.lookup (key ++ " append")).isSome then d.size else (p.getD 0 0#64).toNat
+       let old := d.toList
+       let new := old.take pos ++ List.replicate (pos - old.length) 0#32 ++
+         bytes.map (fun b => (BitVec.ofNat 8 b).signExtend 32) ++ old.drop (pos + bytes.length)
+       some ((h.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))
+     | _, _ => none)
+  | _, _ => none
+
+/-- Writing `bytes` to the stream: to standard output or standard error (file descriptors 1
+    and 2, which the model assumes writable) it is recorded as output; otherwise it goes into
+    the file the descriptor is open on.  `error`: the message of the IOException for a closed
+    stream, or for a file that was opened for reading only (`descriptor n readonly`). -/
+def writeOut (P : ClassTable) (h : Heap) (stream : Ref) (bytes : List Nat) : Except String NativeResult :=
   match fdOf P h stream with
   | some n =>
-    bif decide (n = 1#32) || decide (n = 2#32) then .ret none { h with out := (n.toNat, bytes) :: h.out }
-    else .fail (.unsupported "writing to a file")
-  | none => .fail (.unsupported "writing to a stream without a file descriptor")
+    bif decide (n = 1#32) || decide (n = 2#32) then .ok (.ret none { h with out := (n.toNat, bytes) :: h.out })
+    else bif n.slt 0#32 then .error "Stream Closed"
+    else bif (h.named.lookup ("descriptor " ++ toString n.toNat ++ " readonly")).isSome then .error "Bad file descriptor"
+    else
+      (match h.fdWrite n.toNat bytes with
+       | some h' => .ok (.ret none h')
+       | none => .ok (.fail (.unsupported "writing to a descriptor the model has no record of")))
+  | none => .ok (.fail (.unsupported "writing to a stream without a file descriptor"))
 
 /-- `System.arraycopy` between arrays of references when the component types do not make
     every store legal: elements are copied in order until one is not assignable (Javadoc:
@@ -749,23 +971,41 @@ def copyChecked (P : ClassTable) (h : Heap) (e2 : Ty) (src : Array Ref) (srcPos 
        | none => none)
     | r => r) (some (dst, true))
 
+/-- The `Class` object of a type; for a type whose class is not part of the translated program,
+    an object of which only the identity is known (the JVM would load the class here; whatever
+    the program does with it is outside the model). -/
+def Heap.mirrorOpt (h : Heap) (P : ClassTable) (t : Option Ty) : Nat × Heap :=
+  match t with
+  | some t => h.mirror P t
+  | none => (h.size, h.alloc (.opaque "a class that is not part of the translated program"))
+
+/-- A new `Class[]` holding the `Class` objects of these types (see `Heap.mirrorOpt`). -/
+def classArrayOpt (P : ClassTable) (h : Heap) (ts : List (Option Ty)) : Nat × Heap :=
+  let r := ts.foldl (fun (acc : Array Ref × Heap) t => (acc.1.push (.addr (acc.2.mirrorOpt P t).1), (acc.2.mirrorOpt P t).2)) (#[], h)
+  (r.2.size, r.2.alloc (.rarr (.cls Cls.class_) r.1))
+
+/-- A new `byte[]` with these bytes, or `null` (HotSpot's `Annotations::make_java_array`). -/
+def optBytes (h : Heap) (bs : Option (List Nat)) : Ref × Heap :=
+  match bs with
+  | some bs => (.addr h.size, h.alloc (.iarr .byte (bs.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+  | none => (.null, h)
+
 /-- A new `java.lang.reflect.Field` for field number `slot` of class `c`, with the fields
     HotSpot's `Reflection::new_field` sets: the declaring class, the slot, the interned name,
     the type, the modifiers, the signature and the annotation bytes. -/
-def newField (P : ClassTable) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap) : Option (Nat × Heap) :=
-  match f.ty with
+def newField (P : ClassTable) (raw : String → Option (List Nat)) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap) :
+    Option (Nat × Heap) :=
+  match some f.ty with
   | none => none
   | some t =>
     let nm := h.intern f.name
-    let ty := nm.2.mirror P t
+    let ty := nm.2.mirrorOpt P t
     let cl := ty.2.mirror P (.cls c)
     let sg : Ref × Heap :=
       match f.signature with
       | some s => (.addr (cl.2.newString s).1, (cl.2.newString s).2)
       | none => (.null, cl.2)
-    let an : Ref × Heap :=
-      bif f.annotated then (.addr sg.2.size, sg.2.alloc (.opaque "the annotations of a field (they refer to the class file's constant pool)"))
-      else (.null, sg.2)
+    let an := optBytes sg.2 (raw ("field " ++ toString slot))
     let fs := P.fieldsOf fieldCls
     let fs := P.setField fieldCls fs "clazz" (.ref (.addr cl.1))
     let fs := P.setField fieldCls fs "slot" (.int (BitVec.ofNat 32 slot))
@@ -795,18 +1035,19 @@ def optOpaque (h : Heap) (present : Bool) (what : String) : Ref × Heap :=
 /-- A new `java.lang.reflect.Constructor` (class id `cc`) or `Method` (class id `mc`) for entry
     `slot` of class `c`, with the fields HotSpot's `Reflection::new_constructor` /
     `new_method` set. -/
-def newExec (P : ClassTable) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) (h : Heap) : Option (Nat × Heap) :=
-  match allSome e.params, allSome e.exceptions, e.ret with
+def newExec (P : ClassTable) (raw : String → Option (List Nat)) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) (h : Heap) :
+    Option (Nat × Heap) :=
+  match some e.params, some e.exceptions, some e.ret with
   | some ps, some xs, some rt =>
     let cl := h.mirror P (.cls c)
-    let pa := classArray P cl.2 ps
-    let xa := classArray P pa.2 xs
+    let pa := classArrayOpt P cl.2 ps
+    let xa := classArrayOpt P pa.2 xs
     let sg : Ref × Heap :=
       match e.signature with
       | some s => (.addr (xa.2.newString s).1, (xa.2.newString s).2)
       | none => (.null, xa.2)
-    let an := optOpaque sg.2 e.annotated "the annotations of a method (they refer to the class file's constant pool)"
-    let pn := optOpaque an.2 e.paramAnnotated "the parameter annotations of a method"
+    let an := optBytes sg.2 (raw ("exec " ++ toString slot))
+    let pn := optBytes an.2 (raw ("exec " ++ toString slot ++ " param"))
     let fs := P.fieldsOf ec
     let fs := P.setField ec fs "clazz" (.ref (.addr cl.1))
     let fs := P.setField ec fs "slot" (.int (BitVec.ofNat 32 slot))
@@ -818,8 +1059,8 @@ def newExec (P : ClassTable) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) 
     let fs := P.setField ec fs "parameterAnnotations" (.ref pn.1)
     bif isMethod then
       let nm := pn.2.intern e.name
-      let rm := nm.2.mirror P rt
-      let ad := optOpaque rm.2 e.hasDefault "the default value of an annotation method"
+      let rm := nm.2.mirrorOpt P rt
+      let ad := optBytes rm.2 (raw ("exec " ++ toString slot ++ " default"))
       let fs := P.setField ec fs "name" (.ref (.addr nm.1))
       let fs := P.setField ec fs "returnType" (.ref (.addr rm.1))
       let fs := P.setField ec fs "annotationDefault" (.ref ad.1)
@@ -837,14 +1078,14 @@ def envOrder {α : Type} (env : Env) (k : Nat) (xs : Array α) : Array α :=
 
 /-- `Class.getDeclaredConstructors0` / `getDeclaredMethods0`: a new array with a new object
     per declared constructor (method), in an order the environment chooses. -/
-def declaredExecs (env : Env) (P : ClassTable) (ec c : Nat) (execs : List ExecMeta) (isMethod publicOnly : Bool)
-    (h : Heap) : Option (Nat × Heap) :=
+def declaredExecs (env : Env) (P : ClassTable) (raw : String → Option (List Nat)) (ec c : Nat) (execs : List ExecMeta)
+    (isMethod publicOnly : Bool) (h : Heap) : Option (Nat × Heap) :=
   let sel := (execs.zipIdx.filter fun p =>
     (bif isMethod then p.1.name != "<init>" && p.1.name != "<clinit>" else p.1.name == "<init>") &&
     (!publicOnly || p.1.isPublic)).toArray
   let r := (envOrder env h.asked sel).foldl (fun (acc : Option (Array Ref × Heap)) (p : ExecMeta × Nat) =>
     match acc with
-    | some (refs, h') => (newExec P ec c p.2 p.1 isMethod h').map fun q => (refs.push (.addr q.1), q.2)
+    | some (refs, h') => (newExec P raw ec c p.2 p.1 isMethod h').map fun q => (refs.push (.addr q.1), q.2)
     | none => none) (some (#[], h.ask))
   r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls ec) q.1))
 
@@ -858,6 +1099,21 @@ def execOf (refl : Meta) (P : ClassTable) (h : Heap) (e : Ref) : Option (Nat × 
         | some (.ref cr), some (.int slot) =>
           (match h.mirrorTy? cr with
            | some (.cls c) => ((refl.execs c)[slot.toNat]?).map fun m => (c, m)
+           | _ => none)
+        | _, _ => none)
+     | _ => none)
+  | .null => none
+
+/-- The class and the number of the member a `Field`, `Method` or `Constructor` object stands for. -/
+def memberSlot? (P : ClassTable) (h : Heap) (e : Ref) : Option (Nat × Nat) :=
+  match e with
+  | .addr a =>
+    (match h.get? a with
+     | some (.obj ec fs) =>
+       (match (P.fieldIdx? ec "clazz").bind (fun i => fs[i]?), (P.fieldIdx? ec "slot").bind (fun i => fs[i]?) with
+        | some (.ref cr), some (.int slot) =>
+          (match h.mirrorTy? cr with
+           | some (.cls c) => some (c, slot.toNat)
            | _ => none)
         | _, _ => none)
      | _ => none)
@@ -943,13 +1199,13 @@ def reflTarget (P : ClassTable) (c : Nat) (e : ExecMeta) (g : Nat) : Target :=
 
 /-- `Class.getDeclaredFields0(publicOnly)`: a new `Field[]` with a new `Field` per declared
     field, in class-file order (HotSpot's `JVM_GetClassDeclaredFields`). -/
-def declaredFields (P : ClassTable) (fieldCls c : Nat) (fields : List FieldMeta) (publicOnly : Bool) (h : Heap) :
-    Option (Nat × Heap) :=
+def declaredFields (P : ClassTable) (raw : String → Option (List Nat)) (fieldCls c : Nat) (fields : List FieldMeta)
+    (publicOnly : Bool) (h : Heap) : Option (Nat × Heap) :=
   let r := (fields.zipIdx).foldl (fun (acc : Option (Array Ref × Heap)) (p : FieldMeta × Nat) =>
     match acc with
     | some (refs, h') =>
       bif publicOnly && decide (p.1.modifiers % 2 = 0) then some (refs, h')
-      else (newField P fieldCls c p.2 p.1 h').map fun q => (refs.push (.addr q.1), q.2)
+      else (newField P raw fieldCls c p.2 p.1 h').map fun q => (refs.push (.addr q.1), q.2)
     | none => none) (some (#[], h))
   r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls fieldCls) q.1))
 
@@ -1085,7 +1341,20 @@ def memberAccess (refl : Meta) (P : ClassTable) (h : Heap) (caller : Ref) (c d m
        let classOk : Option Bool :=
          bif decide (k = c) || samePackage P k c then some true
          else bif decide (refl.classFlags c % 2 = 1) then
-           (bif P.moduleOf (.cls k) == P.moduleOf (.cls c) && decide (P.loaderOf (.cls k) = P.loaderOf (.cls c)) then some true else none)
+           -- (HotSpot: Reflection::verify_class_access)  a public class: of the same module; or
+           -- of a module the caller's module reads, in a package exported to it.  What the
+           -- model knows is what the modules' descriptors say; readability and exports added
+           -- at run time it does not know.
+           let mk := P.moduleOf (.cls k)
+           let mc := P.moduleOf (.cls c)
+           bif mk == mc && (mk != "" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true
+           else bif mc == "" then (bif mk == "" then some true else none)
+           else bif mk == "" || (refl.reads mk).contains mc then
+             (match refl.exports mc ((packageOf (match P c with | some C => C.name | none => "")).replace "/" ".") with
+              | some [] => some true
+              | some ts => bif ts.contains mk then some true else none
+              | none => none)
+           else none
          else some false
        -- the member
        let memberOk : Option Bool :=
@@ -1105,6 +1374,46 @@ def memberAccess (refl : Meta) (P : ClassTable) (h : Heap) (caller : Ref) (c d m
         | _, _ => none)
      | _ => none)
 
+/-- The superinterfaces of `c` (and `c` itself, if it is an interface) that declare a method
+    with this name and type which is neither private nor static; `concrete`: only one with a body. -/
+def interfaceMethods (refl : Meta) (P : ClassTable) (c : Nat) (name : String) (ps : List Ty) (r : Ty) (concrete : Bool) : List Nat :=
+  match P c with
+  | some C =>
+    ((bif C.isInterface then [c] else []) ++ C.supers).filter fun s =>
+      (match P s with | some S => S.isInterface | none => false) &&
+      (refl.execs s).any fun e => e.hasType name ps r && !e.isStatic && !e.isPrivate &&
+        (!concrete || decide ((e.modifiers / 1024) % 2 = 0))
+  | none => []
+
+/-- Method resolution (JVMS §5.4.3.3, §5.4.3.4): the class or interface that declares the
+    method `c.name` refers to, and the method.  First `c` and its superclasses (for an
+    interface: `c`, then `Object`); then the superinterfaces: the one maximally specific
+    method with a body, or else the only one there is.  `.error none`: there is no such
+    method; `.error (some _)`: the JVM chooses among several abstract ones, the model does not. -/
+def resolveMethod (refl : Meta) (P : ClassTable) (c : Nat) (name : String) (ps : List Ty) (r : Ty) :
+    Except (Option String) (Nat × ExecMeta) :=
+  let inIface := fun (i : Nat) => ((refl.execs i).find? fun e => e.hasType name ps r).map fun e => (i, e)
+  let viaInterfaces : Except (Option String) (Nat × ExecMeta) :=
+    let conc := interfaceMethods refl P c name ps r true
+    (match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with
+     | [i] => (match inIface i with | some x => .ok x | none => .error none)
+     | _ =>
+       (match interfaceMethods refl P c name ps r false with
+        | [] => .error none
+        | [i] => (match inIface i with | some x => .ok x | none => .error none)
+        | _ => .error (some "several superinterfaces declare it")))
+  bif (match P c with | some C => C.isInterface | none => false) then
+    (match inIface c with
+     | some x => .ok x
+     | none =>
+       (match (refl.execs Cls.object).find? (fun e => e.hasType name ps r && e.isPublic && !e.isStatic) with
+        | some e => .ok (Cls.object, e)
+        | none => viaInterfaces))
+  else
+    (match lookupExec refl P 1000 c (fun e => e.hasType name ps r) with
+     | some x => .ok x
+     | none => viaInterfaces)
+
 /-- `MethodHandleNatives.resolve(self, caller, lookupMode, speculativeResolve)`: fill in
     `self` with the member it names — its declaring class and its flags (the access flags, the
     kind of member, the kind of reference: `MethodHandles::init_method_MemberName`,
@@ -1115,9 +1424,19 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
     let kind := (flags / 16777216) % 16
     -- no such member, or one the caller may not access: a LinkageError, which a speculative
     -- resolution turns into the answer `null`
+    -- (the error's message is HotSpot's: an object of which only the identity is known)
+    let linkageError := fun (helper : String) =>
+      bif speculative then NativeResult.ret (some (.ref .null)) h
+      else
+        (match refl.classNamed "jvm2lean/Boot" with
+         | some b =>
+           (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
+            | some g => .call (.static b g) [.ref (.addr h.size)] (h.alloc (.opaque "the detail message of an error of resolution"))
+            | none => .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)")))
+         | none => .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)")))
     let notFound : NativeResult :=
-      bif speculative then .ret (some (.ref .null)) h
-      else .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)"))
+      linkageError (bif decide ((flags / 262144) % 2 = 1) then "noSuchFieldError" else "noSuchMethodError")
+    let noAccess : NativeResult := linkageError "illegalAccessError"
     let finish := fun (d flags' : Nat) (withMethod : Bool) =>
       let cl := h.mirror P (.cls d)
       let rm : Ref × Heap :=
@@ -1131,24 +1450,54 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
       let fs := P.setField mc fs "flags" (.int (BitVec.ofNat 32 flags'))
       let fs := P.setField mc fs "method" (.ref rm.1)
       NativeResult.ret (some (.ref (.addr mn))) (rm.2.put mn (.obj mc fs))
-    bif decide ((flags / 65536) % 2 = 1) then           -- IS_METHOD
+    bif decide ((flags / 65536) % 2 = 1) || decide ((flags / 131072) % 2 = 1) then     -- IS_METHOD, IS_CONSTRUCTOR
       (match methodTypeOf P h tr with
        | some (ps, r) =>
-         bif decide (kind = 6) then                     -- REF_invokeStatic
+         let ctor := decide ((flags / 131072) % 2 = 1)
+         -- the JVM's own linkers and invokers (JVMS §2.9.3) have every type
+         bif (match P c with | some C => C.name == "java/lang/invoke/MethodHandle" | none => false) &&
+            (name == "invokeBasic" || name == "linkToStatic" || name == "linkToVirtual" || name == "linkToSpecial" ||
+             name == "linkToInterface" || name == "linkToNative") then
+           -- (native, synthetic, final; the linkers are static: HotSpot's Method::make_method_handle_intrinsic)
+           bif name == "invokeBasic" then finish c (4368 + 65536 + 7 * 16777216) true
+           else finish c (4376 + 65536 + 6 * 16777216) true
+         else bif decide (kind = 6) then                     -- REF_invokeStatic
            (match lookupExec refl P 1000 c (fun e => e.hasType name ps r) with
             | some (d, e) =>
               bif !e.isStatic then
-                .fail (.unsupported ("resolution of " ++ name ++ " as a static method finds an instance method (IncompatibleClassChangeError)"))
+                linkageError "incompatibleClassChange"
               else
                 (match memberAccess refl P h caller c d e.modifiers with
                  | some true =>
                    finish d (e.modifiers % 8192 + 65536 + 6 * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
-                 | some false => notFound
+                 | some false => noAccess
                  | none => .fail (.unsupported ("the access check of the resolution of method " ++ name)))
             | none =>
               bif interfaceDeclares P c (fun s => (refl.execs s).any fun e => e.hasType name ps r) then
                 .fail (.unsupported ("resolution of method " ++ name ++ " through a superinterface"))
               else notFound)
+         else bif decide (kind = 5) || decide (kind = 7) || decide (kind = 8) || decide (kind = 9) then
+           (match resolveMethod refl P c name ps r with
+            | .ok (d, e) =>
+              bif e.isStatic then
+                linkageError "incompatibleClassChange"
+              else
+                (match memberAccess refl P h caller c d e.modifiers with
+                 | some true =>
+                   let dIface := (match P d with | some D => D.isInterface | none => false)
+                   let cIface := (match P c with | some C => C.isInterface | none => false)
+                   -- (HotSpot: MethodHandles::init_method_MemberName)  A method that cannot be
+                   -- overridden — private, final, of a final class — is called directly; one found
+                   -- in an interface, through a class, is a virtual call recorded for that class.
+                   let direct := decide (kind = 7) || decide (kind = 8) || e.isPrivate ||
+                     (!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))
+                   let k' := bif direct then 7 else bif dIface && cIface then 9 else 5
+                   finish (bif dIface && !cIface && !direct then c else d)
+                     (e.modifiers % 8192 + (bif ctor then 131072 else 65536) + k' * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
+                 | some false => noAccess
+                 | none => .fail (.unsupported ("the access check of the resolution of method " ++ name)))
+            | .error none => notFound
+            | .error (some why) => .fail (.unsupported ("resolution of method " ++ name ++ ": " ++ why)))
          else .fail (.unsupported ("MethodHandleNatives.resolve of method " ++ name ++ " (reference kind " ++ toString kind ++ ")"))
        | none => .fail (.unsupported "MethodHandleNatives.resolve of a member whose type is not a MethodType"))
     else bif decide ((flags / 262144) % 2 = 1) then     -- IS_FIELD
@@ -1161,7 +1510,7 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
             else
             (match memberAccess refl P h caller c d f.modifiers with
              | none => .fail (.unsupported ("the access check of the resolution of field " ++ name))
-             | some false => notFound
+             | some false => noAccess
              | some true =>
               let isStatic := decide ((f.modifiers / 8) % 2 = 1)
               let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)
@@ -1246,17 +1595,132 @@ def Heap.patchMirrors (h : Heap) (P : ClassTable) (p : Ty → Bool) (field : Str
        | _ => h')
     else h') h
 
+/-- The packages of a module defined after start-up (the JVM's table of the packages of a
+    class loader): `package <loader number> <name>` is the module's object.  (The modules of
+    start-up are those of the JDK's image; the class table says which class is in which.) -/
+def Heap.recordPackages (h : Heap) (k : Nat) (m : Nat) (pkgs : Ref) : Heap :=
+  match pkgs with
+  | .addr pa =>
+    (match h.get? pa with
+     | some (.rarr _ d) =>
+       d.foldl (fun acc r =>
+         match r with
+         | .addr sa =>
+           (match acc.strUnits? sa with
+            | some us =>
+              acc.rename ("package " ++ toString k ++ " " ++ String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) m
+            | none => acc)
+         | .null => acc) h
+     | _ => h)
+  | .null => h
+
 /-- `Module.defineModule0(module, ...)` (HotSpot: `Modules::define_module`): the module named
-    `module.name` is this object. -/
-def defineModule (P : ClassTable) (m : Nat) (h : Heap) : NativeResult :=
+    `module.name` is this object.  For a module defined when the JVM has started (the
+    application class loader exists), the packages it is defined with are recorded. -/
+def defineModule (P : ClassTable) (m : Nat) (pkgs : Ref) (h : Heap) : NativeResult :=
   match h.field? P m "name" with
   | some (.ref (.addr na)) =>
     (match h.strUnits? na with
      | some us =>
        let name := String.ofList (us.map Char.ofNat)
-       .ret none ((h.rename ("module " ++ name) m).patchMirrors P (fun t => P.moduleOf t == name) "module" (.ref (.addr m)))
+       let h1 := (h.rename ("module " ++ name) m).patchMirrors P (fun t => P.moduleOf t == name) "module" (.ref (.addr m))
+       bif (h.named.lookup "class loader 2").isSome then
+         (match h.field? P m "loader" with
+          | some (.ref l) =>
+            (match loaderKind h l with
+             | some k => .ret none (h1.recordPackages k m pkgs)
+             | none => .fail (.unsupported "a module defined at run time for a class loader the model does not know"))
+          | _ => .fail .stuck)
+       else .ret none h1
      | none => .fail .stuck)
   | _ => .fail (.unsupported "Module.defineModule0 of a module without a name")
+
+/-! ### Classes defined at run time -/
+
+/-- The name a class was defined with at run time (as `ClassLoader.defineClass` got it, with dots). -/
+def Heap.runtimeName? (h : Heap) (c : Nat) : Option String :=
+  (h.named.lookup ("defined " ++ toString c)).bind fun a => (h.strUnits? a).map fun us => String.ofList (us.map Char.ofNat)
+
+/-- `Class.getName` of a type: for a class defined at run time, with the name it was defined
+    with (`none`: it has not been defined). -/
+def Heap.typeName? (h : Heap) (P : ClassTable) : Ty → Option String
+  | .cls c =>
+    bif P.isRuntimeTy (.cls c) then h.runtimeName? c else some (P.typeName (.cls c))
+  | .arr e =>
+    bif P.isRuntimeTy e then
+      (match e with
+       | .cls c => (h.runtimeName? c).map fun n => "[L" ++ n ++ ";"
+       | e => (h.typeName? P e).map fun n => "[" ++ n)
+    else some (P.typeName (.arr e))
+  | t => some (P.typeName t)
+
+/-- Does a class file match a class file cut at the entries with its name, for the name `entry`
+    (the constant-pool entry: tag, length, bytes)? -/
+def matchPieces (entry : List Nat) : List (List Nat) → List Nat → Bool
+  | [], _ => false
+  | [p], bs => bs == p
+  | p :: rest, bs =>
+    p.isPrefixOf bs && entry.isPrefixOf (bs.drop p.length) && matchPieces entry rest (bs.drop (p.length + entry.length))
+
+/-- The module of the classes a loader defines in a package: the module that was defined with
+    the package, else the loader's unnamed module (known for the application class loader). -/
+def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
+  match h.named.lookup ("package " ++ toString k ++ " " ++ pkg) with
+  | some m => some m
+  | none => bif k == 2 then h.named.lookup "module " else none
+
+/-- `ClassLoader.defineClass1(loader, name, bytes, off, len, protectionDomain, source)`: the
+    class file `bytes[off .. off+len)` must be, byte for byte, that of a class of the program
+    marked as defined at run time (`Meta.definable`), with `name` in place of the name it was
+    generated with; the class then exists, with a `Class` object that has the loader, the
+    module of the name's package and the protection domain. -/
+def defineClass (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref) : NativeResult :=
+  match name, bytes with
+  | .addr na, .addr ba =>
+    (match h.strUnits? na, h.get? ba, loaderKind h loader with
+     | some us, some (.iarr .byte d), some k =>
+       bif off.slt 0#32 || len.slt 0#32 || decide (d.size < off.toNat + len.toNat) then
+         .fail (.unsupported "ClassLoader.defineClass with a range outside the array")
+       else
+         let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
+         -- (a name in ASCII: its bytes in the class file are its characters)
+         let internal := us.map fun u => if u == 46 then 47 else u
+         let us := us.map fun u => if u == 47 then 46 else u
+         let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal
+         bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
+           .fail (.unsupported "ClassLoader.defineClass of a class with a name that is not in ASCII")
+         else
+         -- (a class file in one piece has its name in other places too: it is the class only
+         -- under the name it was generated with)
+         (match refl.definable.find? (fun p => matchPieces entry p.2 file &&
+                  (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))) with
+          | some (c, _) =>
+            bif (h.named.lookup ("defined " ++ toString c)).isSome then
+              .fail (.unsupported "a class defined at run time twice (by two class loaders)")
+            else
+              let dotted := String.ofList (us.map Char.ofNat)
+              let pkg := String.ofList ((dotted.toList.reverse.dropWhile (· != '.')).drop 1).reverse
+              (match (h.moduleOfPackage k pkg).orElse (fun _ =>
+                        -- (a package of a module of start-up: the module the class table names)
+                        bif P.moduleOf (.cls c) == "" then none else h.named.lookup ("module " ++ P.moduleOf (.cls c))) with
+               | some m =>
+                 let nm := h.newStringUnits us
+                 let h1 := { nm.2 with named := ("defined " ++ toString c, nm.1) :: nm.2.named }
+                 let mir := h1.mirror P (.cls c)
+                 (match mir.2.get? mir.1 with
+                  | some (.obj cc fs) =>
+                    let fs := P.setField Cls.class_ fs "classLoader" (.ref loader)
+                    let fs := P.setField Cls.class_ fs "module" (.ref (.addr m))
+                    let fs := P.setField Cls.class_ fs "protectionDomain" (.ref pd)
+                    .ret (some (.ref (.addr mir.1))) (mir.2.put mir.1 (.obj cc fs))
+                  | _ => .fail .stuck)
+               | none => .fail (.unsupported "a class defined at run time in a package whose module the model does not know"))
+          | none =>
+            .fail (.unsupported ("a class defined at run time that was not generated when the program was translated ("
+                                  ++ String.ofList (us.map Char.ofNat) ++ ")")))
+     | some _, some _, none => .fail (.unsupported "ClassLoader.defineClass with a class loader the model does not know")
+     | _, _, _ => .fail .stuck)
+  | _, _ => .fail (.unsupported "ClassLoader.defineClass without a name or without bytes")
 
 /-- The JVM's record of the platform and the application class loader, and with the latter
     of its unnamed module (the module of the classes it defines from the class path). -/
@@ -1300,6 +1764,146 @@ def askText (env : Env) (refl : Meta) (what : String) (a : Nat) (h : Heap) : Nat
      | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
      | .error msg => throwIO refl msg h.ask)
   | none => .fail (badObj (h.get? a))
+
+/-- Set field `name` of the object at `a`. -/
+def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
+  match h.get? a with
+  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
+  | _ => h
+
+/-! ### The file system
+
+The file system is the environment's, until the program changes it.  What the program has
+created, written or removed is recorded in the heap under names (`Heap.named`), by absolute
+path: `file <path>` is the `byte[]` with the contents of a regular file; `dir <path>` a
+directory the program made; `gone <path>` something the program removed.  A path without a
+record is what the environment says (`"file attributes"`, `"file contents"`, `"directory
+entries"`) — except under a directory the program made or removed, where there is only what
+the records say.  The model's file system has no permissions, no times and no links of its
+own: every file that exists can be read and written; `.` and `..` are resolved in the
+name. -/
+
+/-- What a path leads to. -/
+inductive FsKind where
+  | absent
+  | file
+  | dir
+  /-- Something else (a device, a socket). -/
+  | other
+deriving DecidableEq
+
+/-- The parts of a path between slashes (`cur`: the part being read, backwards). -/
+def splitSlash : List Nat → List Nat → List (List Nat)
+  | [], cur => [cur.reverse]
+  | c :: cs, cur => bif decide (c = 47) then cur.reverse :: splitSlash cs [] else splitSlash cs (c :: cur)
+
+/-- The path with these components. -/
+def joinSlash (parts : List (List Nat)) : List Nat :=
+  match parts with
+  | [] => [47]
+  | _ => parts.foldr (fun c acc => 47 :: c ++ acc) []
+
+/-- The components of the absolute path that `p` names in the working directory `cwd`,
+    without `.`, `..` and empty components. -/
+def pathParts (cwd p : List Nat) : List (List Nat) :=
+  (splitSlash (bif (match p with | 47 :: _ => true | _ => false) then p else cwd ++ 47 :: p) []).foldl
+    (fun (acc : List (List Nat)) c =>
+      bif c.isEmpty || decide (c = [46]) then acc
+      else bif decide (c = [46, 46]) then acc.dropLast
+      else acc ++ [c]) []
+
+/-- The absolute path that `p` names in the working directory `cwd`. -/
+def absPath (cwd p : List Nat) : List Nat := joinSlash (pathParts cwd p)
+
+/-- The directory an absolute path is in. -/
+def parentPath (p : List Nat) : List Nat := joinSlash (pathParts [] p).dropLast
+
+/-- The directories an absolute path is under, nearest first. -/
+def ancestorPaths (p : List Nat) : List (List Nat) :=
+  let parts := pathParts [] p
+  (List.range parts.length).reverse.map fun n => joinSlash (parts.take n)
+
+def fsKey (kind : String) (p : List Nat) : String := kind ++ " " ++ String.ofList (p.map Char.ofNat)
+
+/-- What the heap records about the path itself. -/
+def Heap.fsOwn (h : Heap) (p : List Nat) : Option FsKind :=
+  bif (h.named.lookup (fsKey "gone" p)).isSome then some .absent
+  else bif (h.named.lookup (fsKey "file" p)).isSome then some .file
+  else bif (h.named.lookup (fsKey "dir" p)).isSome then some .dir
+  else none
+
+/-- Record what is at `p` now, in place of what was recorded before. -/
+def Heap.fsRecord (h : Heap) (p : List Nat) (kind : String) (a : Nat) : Heap :=
+  { h with named := (fsKey kind p, a) ::
+      h.named.filter fun e => !(e.1 == fsKey "file" p || e.1 == fsKey "dir" p || e.1 == fsKey "gone" p) }
+
+/-- What is at the absolute path `p`. -/
+def Heap.fsKind (env : Env) (h : Heap) (p : List Nat) : FsKind × Heap :=
+  match h.fsOwn p with
+  | some k => (k, h)
+  | none =>
+    bif (ancestorPaths p).any fun q => (h.fsOwn q).isSome then (.absent, h)
+    else
+      let x := (env.answer h.asked "file attributes" (p.map (BitVec.ofNat 64))).toNat % 4
+      (bif decide (x = 0) then .absent else bif decide (x = 1) then .other else bif decide (x = 2) then .file else .dir,
+       h.ask)
+
+/-- The `byte[]` with the contents of the regular file at `p`: the one the heap records, or
+    one made from the environment's bytes when the program first looks at the file. -/
+def Heap.fsData (env : Env) (h : Heap) (p : List Nat) : Except (List Nat) (Nat × Heap) :=
+  match h.named.lookup (fsKey "file" p) with
+  | some a => .ok (a, h)
+  | none =>
+    match env.text h.asked "file contents" p with
+    | .ok bytes =>
+      .ok (h.size, (h.ask.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)).fsRecord p "file" h.size)
+    | .error msg => .error msg
+
+/-- A new, empty regular file at `p` (or the file there, emptied). -/
+def Heap.fsCreate (h : Heap) (p : List Nat) : Nat × Heap :=
+  match h.named.lookup (fsKey "file" p) with
+  | some a => (a, h.put a (.iarr .byte #[]))
+  | none => (h.size, (h.alloc (.iarr .byte #[])).fsRecord p "file" h.size)
+
+/-- The names in the directory at `p`: what the environment lists (unless the program made the
+    directory), without what the program removed, and what the program made there. -/
+def Heap.fsEntries (env : Env) (h : Heap) (p : List Nat) : List (List Nat) × Heap :=
+  let pre := fsKey "" (bif decide (p = [47]) then [] else p) ++ "/"
+  -- (records are `<kind> <path>`: those of the children of `p`)
+  let child := fun (kind : String) (key : String) =>
+    bif key.startsWith (kind ++ pre) then
+      let rest := (key.drop (kind ++ pre).length).toString
+      bif rest.isEmpty || rest.contains '/' then none else some (utf16 rest)
+    else none
+  let made := h.named.filterMap fun e => (child "file" e.1).orElse fun _ => child "dir" e.1
+  let gone := h.named.filterMap fun e => child "gone" e.1
+  bif (h.fsOwn p).isSome || (ancestorPaths p).any fun q => (h.fsOwn q).isSome then (made.reverse, h)
+  else
+    match env.text h.asked "directory entries" p with
+    | .ok names =>
+      (((splitSlash names []).filter fun n => !n.isEmpty && !gone.contains n && !made.contains n) ++ made.reverse, h.ask)
+    | .error _ => (made.reverse, h.ask)
+
+/-- A new descriptor on the contents at `data`, positioned at the start: its number. -/
+def Heap.fdOpen (h : Heap) (data : Nat) (append readOnly : Bool) : Nat × Heap :=
+  let n := 3 + (h.named.filter fun p =>
+    p.1.startsWith "descriptor " && !p.1.endsWith " data" && !p.1.endsWith " append" && !p.1.endsWith " readonly").length
+  let key := "descriptor " ++ toString n
+  let h1 := h.alloc (.larr false #[0#64])
+  (n, { h1 with named := (key, h.size) :: (key ++ " data", data) ::
+                         (bif append then [(key ++ " append", 0)] else []) ++
+                         (bif readOnly then [(key ++ " readonly", 0)] else []) ++ h1.named })
+
+/-- The position and the contents of the open file with descriptor number `n`: the addresses
+    of the two records, the position, the bytes. -/
+def Heap.fdState (h : Heap) (n : Nat) : Option (Nat × Nat × Nat × Array I32) :=
+  let key := "descriptor " ++ toString n
+  match h.named.lookup key, h.named.lookup (key ++ " data") with
+  | some pc, some dc =>
+    (match h.get? pc, h.get? dc with
+     | some (.larr _ p), some (.iarr _ d) => some (pc, dc, (p.getD 0 0#64).toNat, d)
+     | _, _ => none)
+  | _, _ => none
 
 /-! ### Reading: standard input and files
 
@@ -1354,17 +1958,1167 @@ def askFile (env : Env) (P : ClassTable) (what : String) (a : Nat) (h : Heap) (k
   | some us => .ret (some (k (env.answer h.asked what (us.map (BitVec.ofNat 64))))) h.ask
   | none => .fail (badObj (h.get? a))
 
+/-- Set the field `fd` of the `FileDescriptor` at `d` (and, for a file opened for writing, its
+    field `append`, as libjava's `fileOpen` does). -/
+def Heap.setFd (h : Heap) (P : ClassTable) (d : Nat) (n : Nat) (append : Option Bool) : Heap :=
+  let h1 := h.setFieldOf P d "fd" (.int (BitVec.ofNat 32 n))
+  match append with
+  | some a => h1.setFieldOf P d "append" (.int (bif a then 1#32 else 0#32))
+  | none => h1
+
+/-- Open the file `name` on the `FileDescriptor` at `d` (libjava `fileOpen`).  `write`: for
+    writing; `create`: made if it is not there; `truncate`: emptied; `append`: writes go to
+    the end.  FileNotFoundException "name (reason)" if it cannot be opened. -/
+def openFile (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (d : Nat) (name : List Nat)
+    (write create truncate append : Bool) : NativeResult :=
+  let p := absPath (utf16 env.cwd) name
+  let notFound := fun (why : String) (h' : Heap) => throwNamed refl "fileNotFound" (name ++ utf16 (" (" ++ why ++ ")")) h'
+  let opened := fun (data : Nat) (h' : Heap) =>
+    .ret none ((h'.fdOpen data append !write).2.setFd P d (h'.fdOpen data append !write).1 (bif write then some append else none))
+  match h.fsKind env p with
+  | (.dir, h1) => notFound "Is a directory" h1
+  | (.other, h1) =>
+    -- a device (`/dev/urandom`): it can be read; the bytes are the environment's, as many as
+    -- are asked for (the record of the descriptor is marked `descriptor n device`)
+    bif write then .fail (.unsupported "writing to something that is neither a file nor a directory")
+    else
+      (match env.text h1.asked "file contents" p with
+       | .ok bytes =>
+         let h2 := h1.ask.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
+         let o := h2.fdOpen h1.size false true
+         .ret none ({ o.2 with named := ("descriptor " ++ toString o.1 ++ " device", 0) :: o.2.named }.setFd P d o.1 none)
+       | .error msg => throwNamed refl "fileNotFound" (name ++ utf16 " (" ++ msg ++ utf16 ")") h1.ask)
+  | (.absent, h1) =>
+    bif create then
+      (match h1.fsKind env (parentPath p) with
+       | (.dir, h2) => opened (h2.fsCreate p).1 (h2.fsCreate p).2
+       | (.absent, h2) => notFound "No such file or directory" h2
+       | (_, h2) => notFound "Not a directory" h2)
+    else notFound "No such file or directory" h1
+  | (.file, h1) =>
+    bif truncate then opened (h1.fsCreate p).1 (h1.fsCreate p).2
+    else
+      (match h1.fsData env p with
+       | .ok (a, h2) => opened a h2
+       | .error msg => throwNamed refl "fileNotFound" (name ++ utf16 " (" ++ msg ++ utf16 ")") h1.ask)
+
+/-- A device never ends: when everything the environment gave has been read, it gives more. -/
+def Heap.refill (env : Env) (h : Heap) (n : Nat) : Heap :=
+  let key := "descriptor " ++ toString n
+  bif (h.named.lookup (key ++ " device")).isSome then
+    (match h.fdState n with
+     | some (_, dc, pos, d) =>
+       bif decide (d.size ≤ pos) then
+         (match env.text h.asked "device bytes" [n] with
+          | .ok bytes => h.ask.put dc (.iarr .byte (d ++ (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+          | .error _ => h.ask)
+       else h
+     | none => h)
+  else h
+
+/-- `readBytes(b, off, len)` of a stream (libjava `readBytes`): NullPointerException for a null
+    array, IndexOutOfBoundsException for a bad range, 0 for `len = 0`, IOException "Stream
+    Closed" for a closed stream; otherwise the number of bytes read, or -1 at the end.  From a
+    regular file that is `len` bytes or what is left of the file (POSIX `read`; libjava
+    restarts an interrupted call); from standard input at least one byte and at most `len`,
+    and how many is the environment's choice (a pipe or a terminal delivers what it has). -/
+def readInto (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (b : Ref) (off len : I32) : NativeResult :=
+  match b with
+  | .null => .sys .nullPointer .none h
+  | .addr ba =>
+    (match h.get? ba, streamFd P h s with
+     | some (.iarr .byte data), some (_, fd) =>
+       bif off.slt 0#32 || len.slt 0#32 || decide (data.size < off.toNat + len.toNat) then
+         throwNamed refl "indexOutOfBounds" [] h
+       else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
+       else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+       else
+         (match unread env (h.refill env fd.toNat) fd.toNat with
+          | some (rest, pc, pos, h1) =>
+            bif rest.isEmpty then .ret (some (.int (-1#32))) h1
+            else
+              let most := min len.toNat rest.length
+              let n := bif decide (fd = 0#32) then 1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most else most
+              let h2 := bif decide (fd = 0#32) then h1.ask else h1
+              let chunk := rest.take n
+              let data' := (chunk.zipIdx).foldl (fun (acc : Array I32) p =>
+                acc.setIfInBounds (off.toNat + p.2) ((BitVec.ofNat 8 p.1).signExtend 32)) data
+              .ret (some (.int (BitVec.ofNat 32 n))) ((h2.put ba (.iarr .byte data')).setPosition pc (pos + n))
+          | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
+     | some (.iarr .byte _), none => .fail .stuck
+     | o, _ => .fail (badObj o))
+
+/-- `read0()` of a stream: one byte (0..255), or -1 at the end. -/
+def readOne (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) : NativeResult :=
+  match streamFd P h s with
+  | some (_, fd) =>
+    bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+    else
+      (match unread env (h.refill env fd.toNat) fd.toNat with
+       | some (b :: _, pc, pos, h1) => .ret (some (.int (BitVec.ofNat 32 b))) (h1.setPosition pc (pos + 1))
+       | some ([], _, _, h1) => .ret (some (.int (-1#32))) h1
+       | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
+  | none => .fail .stuck
+
+/-- With the open file of the stream at `s`: the addresses of its position and contents, the
+    position, the bytes.  IOException "Stream Closed" for a closed stream. -/
+def withFile (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (k : Nat → Nat → Nat → Array I32 → NativeResult) : NativeResult :=
+  match streamFd P h s with
+  | some (_, fd) =>
+    bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+    else
+      (match h.fdState fd.toNat with
+       | some (pc, dc, pos, d) => k pc dc pos d
+       | none => .fail (.unsupported "a descriptor the model has no record of"))
+  | none => .fail .stuck
+
+/-! ### Reflection on arrays (`java.lang.reflect.Array`), and more of `java.lang.Class` -/
+
+def PKind.ofElem : ElemKind → PKind
+  | .bool => .bool | .byte => .byte | .char => .char | .short => .short | .int => .int | .float => .float
+
+/-- The class that boxes the values of a primitive kind. -/
+def PKind.wrapper : PKind → String
+  | .bool => "java/lang/Boolean" | .byte => "java/lang/Byte" | .char => "java/lang/Character"
+  | .short => "java/lang/Short" | .int => "java/lang/Integer" | .long => "java/lang/Long"
+  | .float => "java/lang/Float" | .double => "java/lang/Double"
+
+/-- The length of an array object. -/
+def arrayLen? : HeapObj → Option Nat
+  | .iarr _ d => some d.size | .larr _ d => some d.size | .rarr _ d => some d.size | _ => none
+
+/-- The kind of the elements of an array of a primitive type. -/
+def primArrayKind? : HeapObj → Option PKind
+  | .iarr k _ => some (PKind.ofElem k) | .larr false _ => some .long | .larr true _ => some .double | _ => none
+
+/-- Element `i` of an array of a primitive type, as a value. -/
+def primElem? (o : HeapObj) (i : Nat) : Option Value :=
+  match o with
+  | .iarr .float d => (d[i]?).map .float
+  | .iarr _ d => (d[i]?).map .int
+  | .larr false d => (d[i]?).map .long
+  | .larr true d => (d[i]?).map .double
+  | _ => none
+
+/-- An array of a primitive type with `v`, a value of the kind of its elements, as element `i`. -/
+def primStore? (o : HeapObj) (i : Nat) (v : Value) : Option HeapObj :=
+  match o, v with
+  | .iarr .float d, .float x => some (.iarr .float (d.setIfInBounds i x))
+  | .iarr .float _, _ => none
+  | .iarr k d, .int x => some (.iarr k (d.setIfInBounds i x))
+  | .larr false d, .long x => some (.larr false (d.setIfInBounds i x))
+  | .larr true d, .double x => some (.larr true (d.setIfInBounds i x))
+  | _, _ => none
+
+/-- A new wrapper object for a primitive value (HotSpot's `Reflection::box`: always a new
+    object, not one of those `valueOf` keeps). -/
+def Heap.box (h : Heap) (refl : Meta) (P : ClassTable) (k : PKind) (v : Value) : Option (Nat × Heap) :=
+  (refl.classNamed k.wrapper).map fun wc => (h.size, h.alloc (.obj wc (P.setField wc (P.fieldsOf wc) "value" v)))
+
+/-- The kind and the value a wrapper object boxes (`none`: the object is not a wrapper). -/
+def unbox? (refl : Meta) (P : ClassTable) (h : Heap) (a : Nat) : Option (PKind × Value) :=
+  match h.get? a with
+  | some (.obj wc fs) =>
+    (match wrapperKind refl wc, (P.fieldIdx? wc "value").bind fun i => fs[i]? with
+     | some s, some v => some (s, v)
+     | _, _ => none)
+  | _ => none
+
+/-- What `java.lang.reflect.Array` checks of its argument (`check_array` in HotSpot's jvm.cpp):
+    it is not `null`, it is an array, and (for the accessors of primitive values) an array of a
+    primitive type.  Then `k` gets the address, the array and its length. -/
+def reflArray (refl : Meta) (h : Heap) (r : Ref) (primOnly : Bool) (k : Nat → HeapObj → Nat → NativeResult) :
+    NativeResult :=
+  match r with
+  | .null => .sys .nullPointer .none h
+  | .addr a =>
+    (match h.get? a with
+     | none => .fail .stuck
+     | some o =>
+       (match arrayLen? o with
+        | none => throwNamed refl "illegalArgument" (utf16 "Argument is not an array") h
+        | some n =>
+          bif primOnly && (primArrayKind? o).isNone then
+            throwNamed refl "illegalArgument" (utf16 "Argument is not an array of primitive type") h
+          else k a o n))
+
+/-- `Array.getInt` and its like (`JVM_GetPrimitiveArrayElement`): element `i`, widened to the
+    kind asked for (`Reflection::array_get`, then `Reflection::widen`). -/
+def reflArrayGet (refl : Meta) (h : Heap) (r : Ref) (i : I32) (want : PKind) : NativeResult :=
+  reflArray refl h r true fun _ o n =>
+    bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+    else
+      (match primArrayKind? o, primElem? o i.toNat with
+       | some k, some v =>
+         (match widenTo k want v with
+          | some w => .ret (some w) h
+          | none => throwNamed refl "illegalArgument" (utf16 "argument type mismatch") h)
+       | _, _ => .fail .stuck)
+
+/-- Storing a primitive value into an array of a primitive type (`Reflection::array_set`): the
+    index is checked, then the value (`none`: what was given is not a wrapper object) is widened
+    to the kind of the elements. -/
+def reflArrayPut (refl : Meta) (h : Heap) (a : Nat) (o : HeapObj) (n : Nat) (i : I32) (src : Option (PKind × Value)) :
+    NativeResult :=
+  bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+  else
+    (match primArrayKind? o, src with
+     | some k, some (s, v) =>
+       (match (widenTo s k v).bind fun w => primStore? o i.toNat w with
+        | some o' => .ret none (h.put a o')
+        | none => throwNamed refl "illegalArgument" (utf16 "argument type mismatch") h)
+     | some _, none => throwNamed refl "illegalArgument" (utf16 "argument type mismatch") h
+     | none, _ => .fail .stuck)
+
+/-- The number of dimensions of a type. -/
+def tyDims : Ty → Nat
+  | .arr e => tyDims e + 1
+  | _ => 0
+
+/-- The type of arrays with `n` dimensions more than `t`. -/
+def arrTimes : Nat → Ty → Ty
+  | 0, t => t
+  | n + 1, t => .arr (arrTimes n t)
+
+/-- A new `java.lang.reflect.RecordComponent` (class id `rc`) for a component of record class
+    `c`, with the fields HotSpot's `java_lang_reflect_RecordComponent::create` sets: the record
+    class, the interned name, the type, the accessor (a new `Method` for the instance method
+    the class declares with that name, no parameters and that return type; `null` if there is
+    none), the interned signature.  `none`: a type is not part of the program. -/
+def newRecordComponent (P : ClassTable) (refl : Meta) (rc c idx : Nat) (m : RecordMeta) (h : Heap) : Option (Nat × Heap) :=
+  match m.ty with
+  | none => none
+  | some t =>
+    let cl := h.mirror P (.cls c)
+    let nm := cl.2.intern m.name
+    let tm := nm.2.mirror P t
+    let acc : Option (Ref × Heap) :=
+      match (refl.execs c).zipIdx.find? (fun p => p.1.name == m.name && p.1.params.isEmpty && !p.1.isStatic &&
+                                                  decide (p.1.ret = some t)) with
+      | some p =>
+        (match refl.classNamed "java/lang/reflect/Method" with
+         | some mc => (newExec P (refl.rawAttr c) mc c p.2 p.1 true tm.2).map fun q => (.addr q.1, q.2)
+         | none => none)
+      | none => some (.null, tm.2)
+    acc.map fun ac =>
+      let sg : Ref × Heap :=
+        match m.signature with
+        | some s => (.addr (ac.2.intern s).1, (ac.2.intern s).2)
+        | none => (.null, ac.2)
+      let an := optBytes sg.2 (refl.rawAttr c ("component " ++ toString idx))
+      let ta := optBytes an.2 (refl.rawAttr c ("component " ++ toString idx ++ " type"))
+      let fs := P.fieldsOf rc
+      let fs := P.setField rc fs "clazz" (.ref (.addr cl.1))
+      let fs := P.setField rc fs "name" (.ref (.addr nm.1))
+      let fs := P.setField rc fs "type" (.ref (.addr tm.1))
+      let fs := P.setField rc fs "accessor" (.ref ac.1)
+      let fs := P.setField rc fs "signature" (.ref sg.1)
+      let fs := P.setField rc fs "annotations" (.ref an.1)
+      let fs := P.setField rc fs "typeAnnotations" (.ref ta.1)
+      (ta.2.size, ta.2.alloc (.obj rc fs))
+
+/-! ### java.nio.file
+
+The JDK's file system provider for Unix (`sun.nio.fs`) and its file channels (`sun.nio.ch`)
+call the operating system with path names and buffers in memory outside the Java heap.  The
+model's versions of these native methods work on the same file system as those of
+`java.io` (above): the same records of files, directories and open descriptors. -/
+
+/-- UTF-8 of a code point. -/
+def utf8OfCode (c : Nat) : List Nat :=
+  bif decide (c < 128) then [c]
+  else bif decide (c < 2048) then [192 + c / 64, 128 + c % 64]
+  else bif decide (c < 65536) then [224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64]
+  else [240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64]
+
+/-- UTF-8 of UTF-16 code units (`hi`: a high surrogate that waits for its low one). -/
+def utf8Go : Option Nat → List Nat → List Nat
+  | none, [] => []
+  | some hi, [] => utf8OfCode hi
+  | none, u :: rest =>
+    bif decide (55296 ≤ u) && decide (u < 56320) then utf8Go (some u) rest else utf8OfCode u ++ utf8Go none rest
+  | some hi, u :: rest =>
+    bif decide (56320 ≤ u) && decide (u < 57344) then
+      utf8OfCode (65536 + (hi - 55296) * 1024 + (u - 56320)) ++ utf8Go none rest
+    else bif decide (55296 ≤ u) && decide (u < 56320) then utf8OfCode hi ++ utf8Go (some u) rest
+    else utf8OfCode hi ++ utf8OfCode u ++ utf8Go none rest
+
+def utf8Of (us : List Nat) : List Nat := utf8Go none us
+
+def utf16OfCode (c : Nat) : List Nat :=
+  bif decide (c < 65536) then [c] else [55296 + (c - 65536) / 1024, 56320 + (c - 65536) % 1024]
+
+/-- UTF-16 code units of well-formed UTF-8 (a sequence cut short gives U+FFFD). -/
+def utf16OfUtf8 : List Nat → List Nat
+  | [] => []
+  | b :: rest =>
+    bif decide (b < 128) then b :: utf16OfUtf8 rest
+    else bif decide (b < 224) then
+      (match rest with
+       | c1 :: r => utf16OfCode ((b - 192) * 64 + (c1 - 128)) ++ utf16OfUtf8 r
+       | [] => [65533])
+    else bif decide (b < 240) then
+      (match rest with
+       | c1 :: c2 :: r => utf16OfCode ((b - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128)) ++ utf16OfUtf8 r
+       | _ => [65533])
+    else
+      (match rest with
+       | c1 :: c2 :: c3 :: r =>
+         utf16OfCode ((b - 240) * 262144 + (c1 - 128) * 4096 + (c2 - 128) * 64 + (c3 - 128)) ++ utf16OfUtf8 r
+       | _ => [65533])
+
+/-- The bytes of the NUL-terminated string at an address outside the Java heap. -/
+def cstring (h : Heap) (addr : Nat) : Option (List Nat) :=
+  match byteLoc h .null addr with
+  | some (a, p) =>
+    (match h.get? a with
+     | some (.iarr .byte d) => some (((d.toList.drop p).takeWhile fun b => b != 0#32).map fun b => b.toNat % 256)
+     | _ => none)
+  | none => none
+
+/-- The absolute path that the C string at `addr` names. -/
+def pathAt (env : Env) (h : Heap) (addr : I64) : Option (List Nat) :=
+  (cstring h addr.toNat).map fun bs => absPath (utf16 env.cwd) (utf16OfUtf8 bs)
+
+/-- A new `byte[]` with these bytes. -/
+def Heap.newBytes (h : Heap) (bs : List Nat) : Nat × Heap :=
+  (h.size, h.alloc (.iarr .byte (bs.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+
+def unixConst (refl : Meta) (name : String) : Option Nat :=
+  (refl.platformConst ("sun/nio/fs/UnixConstants." ++ name)).map Int.toNat
+
+/-- The native method fails with the error `name` of the operating system (`ENOENT`, ...):
+    `sun.nio.fs.UnixException` with its number on this platform. -/
+def throwUnix (refl : Meta) (name : String) (h : Heap) : NativeResult :=
+  match unixConst refl name with
+  | some n => throwNamed refl "unixException" (utf16 (toString n)) h
+  | none => .fail (.unsupported ("an error of the operating system whose number on this platform the program does not have (" ++ name ++ ")"))
+
+/-- The text of an error of the operating system (`strerror`). -/
+def unixErrorText (refl : Meta) (n : Nat) : String :=
+  let is := fun (name : String) => unixConst refl name == some n
+  bif is "ENOENT" then "No such file or directory" else bif is "EACCES" then "Permission denied"
+  else bif is "EEXIST" then "File exists" else bif is "ENOTDIR" then "Not a directory"
+  else bif is "EISDIR" then "Is a directory" else bif is "EINVAL" then "Invalid argument"
+  else bif is "ENOTEMPTY" then "Directory not empty" else bif is "EXDEV" then "Cross-device link"
+  else bif is "ENOSPC" then "No space left on device" else bif is "EROFS" then "Read-only file system"
+  else bif is "EMFILE" then "Too many open files" else bif is "ELOOP" then "Too many levels of symbolic links"
+  else bif is "ENOTSUP" then "Operation not supported" else "Unknown error: " ++ toString n
+
+/-- Fill in the `sun.nio.fs.UnixFileAttributes` at `attrs` for what is at `p` (`stat`): the
+    type and the size are the model's; permissions, owner, device, inode and times are the
+    environment's. -/
+def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : List Nat) (kind : FsKind) (size : Nat)
+    (ident : Nat := 0) : Heap :=
+  let path := p.map (BitVec.ofNat 64)
+  let ty : Nat := match kind with | .file => 32768 | .dir => 16384 | _ => 8192
+  let perms := (env.answer h.asked "file permissions" (BitVec.ofNat 64 ty :: path)).toNat % 512
+  -- which file it is: the environment's number for the file (a regular file is known by its
+  -- contents object `ident`, whatever its name is now; anything else by its path); the same
+  -- whenever it is asked for
+  let ino := env.answer 0 "file inode" (bif decide (ident = 0) then path else [BitVec.ofNat 64 ident])
+  let dev := env.answer 0 "file device" []
+  let owner := env.answer (h.asked + 3) "file owner" path
+  let time := env.answer (h.asked + 4) "file time" path &&& 0x7FFFFFFF#64
+  let links := match kind with | .dir => 2 + (env.answer (h.asked + 5) "directory links" path).toNat % 64 | _ => 1
+  let set := fun (acc : Heap) (f : String × Value) => acc.setFieldOf P attrs f.1 f.2
+  [("st_mode", Value.int (BitVec.ofNat 32 (ty + perms))), ("st_ino", .long (ino &&& 0x7FFFFFFFFFFFFFFF#64)),
+   ("st_dev", .long (dev &&& 0xFFFFFFFF#64)), ("st_rdev", .long 0#64), ("st_nlink", .int (BitVec.ofNat 32 links)),
+   ("st_uid", .int (BitVec.ofNat 32 (owner.toNat % 65536))), ("st_gid", .int (BitVec.ofNat 32 ((owner.toNat / 65536) % 65536))),
+   ("st_size", .long (BitVec.ofNat 64 size)),
+   ("st_atime_sec", .long time), ("st_atime_nsec", .long 0#64), ("st_mtime_sec", .long time), ("st_mtime_nsec", .long 0#64),
+   ("st_ctime_sec", .long time), ("st_ctime_nsec", .long 0#64), ("st_birthtime_sec", .long time), ("st_birthtime_nsec", .long 0#64)].foldl
+    set { h with asked := h.asked + 6 }
+
+/-- `stat` of the path into `attrs`: the heap, or the name of the error. -/
+def statPath (env : Env) (P : ClassTable) (h : Heap) (p : List Nat) (attrs : Nat) : Except (String × Heap) Heap :=
+  match h.fsKind env p with
+  | (.absent, h1) => .error ("ENOENT", h1)
+  | (.file, h1) =>
+    (match h1.fsData env p with
+     | .ok (a, h2) => .ok (h2.statInto env P attrs p .file (match h2.get? a with | some (.iarr _ d) => d.size | _ => 0) a)
+     | .error _ => .error ("EACCES", h1.ask))
+  | (k, h1) => .ok (h1.statInto env P attrs p k 0)
+
+/-- The descriptor number in the `java.io.FileDescriptor` at `d`. -/
+def fdNum (P : ClassTable) (h : Heap) (d : Ref) : Option Nat :=
+  match d with
+  | .addr a => (match h.field? P a "fd" with | some (.int n) => bif n.slt 0#32 then none else some n.toNat | _ => none)
+  | .null => none
+
+/-- Read up to `len` bytes at position `pos` of the open file `n` into memory at `addr`
+    (`read`/`pread`): the count, or −1 at the end of the file (`IOStatus.EOF`), and the heap. -/
+def Heap.fdReadInto (h : Heap) (d : Array I32) (pos : Nat) (addr len : Nat) : Option (Int × Heap) :=
+  let chunk := (d.toList.drop pos).take len
+  bif chunk.isEmpty && !decide (len = 0) then some (-1, h)
+  else
+    match byteLoc h .null addr with
+    | some (a, p) => (h.writeBytes a p (chunk.map fun b => b.toNat % 256)).map fun h' => ((chunk.length : Int), h')
+    | none => none
+
+/-- The contents of a file with `bytes` written at `pos`. -/
+def spliceBytes (d : Array I32) (pos : Nat) (bytes : List Nat) : Array I32 :=
+  (d.toList.take pos ++ List.replicate (pos - d.size) 0#32 ++ bytes.map (fun b => (BitVec.ofNat 8 b).signExtend 32) ++
+    d.toList.drop (pos + bytes.length)).toArray
+
+/-! ### Checksums (`java.util.zip.CRC32`, `Adler32`: zlib's functions) -/
+
+/-- One byte into a CRC-32 register (the reflected polynomial 0xEDB88320, as in RFC 1952). -/
+def crc32Byte (reg b : Nat) : Nat :=
+  (List.range 8).foldl (fun r _ => bif decide (r % 2 = 1) then (r / 2) ^^^ 0xEDB88320 else r / 2) ((reg ^^^ b) % 4294967296)
+
+/-- `crc32(crc, bytes)` of zlib: the checksum so far, updated with the bytes. -/
+def crc32Update (crc : Nat) (bytes : List Nat) : Nat :=
+  (bytes.foldl crc32Byte (crc ^^^ 0xFFFFFFFF)) ^^^ 0xFFFFFFFF
+
+/-- `adler32(adler, bytes)` of zlib (RFC 1950). -/
+def adler32Update (adler : Nat) (bytes : List Nat) : Nat :=
+  let r := bytes.foldl (fun (acc : Nat × Nat) b => ((acc.1 + b) % 65521, (acc.2 + (acc.1 + b) % 65521) % 65521))
+    (adler % 65536, (adler / 65536) % 65536)
+  r.2 * 65536 + r.1
+
+/-! ### Calling what a member name names
+
+The natives of the model's `java.lang.invoke.ModelHandles` (tools/rt) and the JVM's linkers
+(`MethodHandle.linkToVirtual` and the others).  A `MemberName` says which method by its class,
+its name and its type; how it is called, the caller says: the method itself (static, special),
+or the one the receiver's class selects. -/
+
+/-- The method a resolved `MemberName` names: found again from its class, name and type (JVMS
+    §5.4.3.3), with the class or interface that declares it. -/
+def memberExec (refl : Meta) (P : ClassTable) (h : Heap) (mn : Nat) : Except String (Nat × ExecMeta) :=
+  match memberOf P h mn with
+  | some (c, name, tr, _) =>
+    (match methodTypeOf P h tr with
+     | some (ps, r) =>
+       (match resolveMethod refl P c name ps r with
+        | .ok x => .ok x
+        | .error _ => .error ("call through a MemberName that names no method: " ++ name))
+     | none => .error "call through a MemberName whose type is not a MethodType")
+  | none => .error "call through a MemberName the model cannot read"
+
+/-- From class `k` up its superclasses: the first that declares an instance method with the
+    name and type of `e` that overrides the method `e` of `d` (JVMS §5.4.5: `e` is public or
+    protected, or has package access and the class is in the package of `d`) or is `e` itself. -/
+def selectInClasses (refl : Meta) (P : ClassTable) (d : Nat) (e : ExecMeta) : Nat → Nat → Option (Nat × ExecMeta)
+  | 0, _ => none
+  | n + 1, k =>
+    let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)
+    match (refl.execs k).find? (fun x => x.name == e.name && decide (x.params = e.params) && decide (x.ret = e.ret) &&
+             !x.isStatic && !x.isPrivate && (decide (k = d) || open_ || samePackage P k d)) with
+    | some x => some (k, x)
+    | none =>
+      match (P k).bind (·.super) with
+      | some s => selectInClasses refl P d e n s
+      | none => none
+
+/-- Method selection (JVMS §5.4.6) for a receiver of class `rc`, when the method resolved is
+    `e`, declared by `d`: a private method is selected itself; else the overriding method of
+    `rc` or the nearest superclass that has one; else the one maximally specific method with
+    a body among the superinterfaces of `rc`. -/
+def selectMethod (refl : Meta) (P : ClassTable) (rc d : Nat) (e : ExecMeta) : Except String (Nat × ExecMeta) :=
+  bif e.isPrivate then .ok (d, e)
+  else
+    match selectInClasses refl P d e 1000 rc with
+    | some x => .ok x
+    | none =>
+      (match allSome e.params, e.ret with
+       | some ps, some r =>
+         let conc := interfaceMethods refl P rc e.name ps r true
+         (match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with
+          | [i] =>
+            (match (refl.execs i).find? (fun x => x.hasType e.name ps r) with
+             | some x => .ok (i, x)
+             | none => .error "no method is selected")
+          | [] => .error ("no method with a body is selected for " ++ e.name ++ " (AbstractMethodError)")
+          | _ => .error ("several default methods are selected for " ++ e.name ++ " (IncompatibleClassChangeError)"))
+       | _, _ => .error "a method with a type that is not part of the program")
+
+/-- The call `kind` (6 static, 7 special, 5 virtual, 9 interface: the reference kinds of
+    `java.lang.invoke`) of the method `e` of `d` with these arguments (the receiver first,
+    unless static). -/
+def kindCall (refl : Meta) (P : ClassTable) (h : Heap) (kind : Nat) (d : Nat) (e : ExecMeta) (args : List Value) : NativeResult :=
+  let direct := fun (k : Nat) (x : ExecMeta) (vs : List Value) =>
+    match x.id with
+    | some g =>
+      bif decide ((x.modifiers / 1024) % 2 = 1) then
+        .fail (.unsupported ("call of the abstract method " ++ x.name ++ " (AbstractMethodError)"))
+      else bif x.isStatic then .call (.static k g) vs h else .call (.special g) vs h
+    | none => NativeResult.fail (.unsupported ("call through a MemberName of a method that is not part of the translated program: " ++ x.name))
+  bif decide (kind = 6) then
+    bif e.isStatic then direct d e args else .fail .stuck
+  else
+    match args with
+    | .ref .null :: _ => .sys .nullPointer .none h
+    | .ref (.addr ra) :: _ =>
+      bif e.isStatic then .fail .stuck
+      else bif decide (kind = 5) || decide (kind = 9) then
+        (match h.tyOf? ra with
+         | some t =>
+           (match selectMethod refl P (match t with | .cls k => k | _ => Cls.object) d e with
+            | .ok (k, x) => direct k x args
+            | .error w => .fail (.unsupported w))
+         | none => .fail .stuck)
+      else direct d e args
+    | _ => .fail .stuck
+
+/-- An argument the lambda form interpreter passes, as a value of parameter type `t`: a
+    reference as it is; a primitive value out of its wrapper object (the interpreter keeps
+    every `int`-like value in an `Integer`). -/
+def unboxArg (refl : Meta) (P : ClassTable) (h : Heap) (t : Option Ty) (r : Ref) : Option Value :=
+  match t with
+  | none => none
+  | some t =>
+    (match PKind.ofTy t with
+     | none => some (.ref r)
+     | some d =>
+       (match r with
+        | .null => none
+        | .addr a =>
+          (match unbox? refl P h a, d with
+           | some (_, .long x), .long => some (.long x)
+           | some (_, .float x), .float => some (.float x)
+           | some (_, .double x), .double => some (.double x)
+           | some (_, .int x), .bool => some (.int x) | some (_, .int x), .byte => some (.int x)
+           | some (_, .int x), .char => some (.int x) | some (_, .int x), .short => some (.int x)
+           | some (_, .int x), .int => some (.int x)
+           | _, _ => none)))
+
+/-- `ModelHandles.call*(member, kind, args)`: call the method `member` names with the boxed
+    arguments `args` (the receiver first, unless the call is static). -/
+def handleCall (refl : Meta) (P : ClassTable) (h : Heap) (mn : Ref) (kind : Nat) (args : Ref) : NativeResult :=
+  match mn, args with
+  | .addr m, .addr aa =>
+    (match memberExec refl P h m, h.get? aa with
+     | .ok (d, e), some (.rarr _ objs) =>
+       let recv := bif decide (kind = 6) then [] else (objs.toList.take 1).map Value.ref
+       let rest := bif decide (kind = 6) then objs.toList else objs.toList.drop 1
+       bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck
+       else
+         (match allSome ((rest.zip e.params).map fun p => unboxArg refl P h p.2 p.1) with
+          | some vs => kindCall refl P h kind d e (recv ++ vs)
+          | none => .fail .stuck)
+     | .error w, _ => .fail (.unsupported w)
+     | _, _ => .fail .stuck)
+  | _, _ => .sys .nullPointer .none h
+
+/-- `MethodHandle.linkToVirtual / linkToSpecial / linkToInterface (args..., member)`: the JVM's
+    linkers call what the `MemberName` in the last argument names, with the other arguments. -/
+def linkCall (refl : Meta) (P : ClassTable) (h : Heap) (kind : Nat) (args : List Value) : NativeResult :=
+  match args.getLast? with
+  | some (.ref (.addr mn)) =>
+    (match memberExec refl P h mn with
+     | .ok (d, e) => kindCall refl P h kind d e args.dropLast
+     | .error w => .fail (.unsupported w))
+  | some (.ref .null) => .sys .nullPointer .none h
+  | _ => .fail .stuck
+
+/-- `MethodHandle.invokeBasic(args...)` on the handle in the first argument: the arguments are
+    boxed (primitive values in new wrapper objects) and `ModelHandles.basic<X>` runs the JDK's
+    interpreter on the handle's lambda form (`X`: the kind of the result, from the descriptor
+    in `key`). -/
+def invokeBasic (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+  match args with
+  | .ref (.addr m) :: rest =>
+    let boxed := rest.foldl (fun (acc : Option (Array Ref × Heap)) v =>
+      acc.bind fun p =>
+        match v with
+        | .ref r => some (p.1.push r, p.2)
+        | .int _ => (p.2.box refl P .int v).map fun q => (p.1.push (.addr q.1), q.2)
+        | .long _ => (p.2.box refl P .long v).map fun q => (p.1.push (.addr q.1), q.2)
+        | .float _ => (p.2.box refl P .float v).map fun q => (p.1.push (.addr q.1), q.2)
+        | .double _ => (p.2.box refl P .double v).map fun q => (p.1.push (.addr q.1), q.2)
+        | _ => none) (some (#[], h))
+    let ret := ((key.toList.dropWhile (· != ')')).drop 1).headD 'V'
+    let x := bif ret == 'V' then "V" else bif ret == 'J' then "J" else bif ret == 'F' then "F" else bif ret == 'D' then "D"
+             else bif ret == 'L' || ret == '[' then "L" else "I"
+    let desc := bif x == "L" then "Ljava/lang/Object;" else x
+    (match boxed, refl.classNamed "java/lang/invoke/ModelHandles" with
+     | some (rs, h1), some mc =>
+       (match refl.declared mc ("basic" ++ x ++ ":(Ljava/lang/invoke/MethodHandle;[Ljava/lang/Object;)" ++ desc) with
+        | some g => .call (.static mc g) [.ref (.addr m), .ref (.addr h1.size)] (h1.alloc (.rarr (.cls Cls.object) rs))
+        | none => .fail (.unsupported "a call of a method handle (the model's class for it is not part of the program)"))
+     | _, _ => .fail (.unsupported "a call of a method handle (the model's class for it is not part of the program)"))
+  | .ref .null :: _ => .sys .nullPointer .none h
+  | _ => .fail .stuck
+
+/-- `MethodHandleNatives.init(self, ref)` (HotSpot: `MethodHandles::init_MemberName`): make
+    `self` the name of what the `Field`, `Method` or `Constructor` object `ref` reflects — its
+    class and its flags (the access flags, the kind of member, how it is called).  A method that
+    cannot be overridden — private, final, of a final class — is called directly (special);
+    one of an interface through the interface; any other is a virtual call. -/
+def initMember (refl : Meta) (P : ClassTable) (h : Heap) (mn : Nat) (ref : Ref) : NativeResult :=
+  match h.get? mn, memberSlot? P h ref, ref with
+  | some (.obj mc fs), some (c, n), .addr ra =>
+    let refCls := match h.get? ra with | some (.obj rc _) => some rc | _ => none
+    let finish := fun (flags' : Nat) (withMethod : Bool) =>
+      let cl := h.mirror P (.cls c)
+      let rm : Ref × Heap :=
+        bif withMethod then
+          (match refl.classNamed "java/lang/invoke/ResolvedMethodName" with
+           | some rc =>
+             (.addr cl.2.size, cl.2.alloc (.obj rc (P.setField rc (P.fieldsOf rc) "vmholder" (.ref (.addr cl.1)))))
+           | none => (.null, cl.2))
+        else (.null, cl.2)
+      let fs := P.setField mc fs "clazz" (.ref (.addr cl.1))
+      let fs := P.setField mc fs "flags" (.int (BitVec.ofNat 32 flags'))
+      let fs := P.setField mc fs "method" (.ref rm.1)
+      NativeResult.ret none (rm.2.put mn (.obj mc fs))
+    bif refCls.isSome && refCls == refl.classNamed "java/lang/reflect/Field" then
+      (match (refl.fields c)[n]? with
+       | some f =>
+         let isStatic := decide ((f.modifiers / 8) % 2 = 1)
+         let mods := f.modifiers % 256 - (bif decide ((f.modifiers / 32) % 2 = 1) then 32 else 0)
+           + (bif decide ((f.modifiers / 4096) % 2 = 1) then 4096 else 0)
+           + (bif decide ((f.modifiers / 16384) % 2 = 1) then 16384 else 0)
+         finish (mods + 262144 + (bif isStatic then 2 else 1) * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false
+       | none => .fail .stuck)
+    else
+      (match (refl.execs c)[n]? with
+       | some e =>
+         let iface := (match P c with | some C => C.isInterface | none => false)
+         bif e.name == "<init>" then finish (e.modifiers % 8192 + 131072 + 7 * 16777216) true
+         else
+           let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))
+           let k := bif e.isStatic then 6 else bif direct then 7 else bif iface then 9 else 5
+           finish (e.modifiers % 8192 + 65536 + k * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
+       | none => .fail .stuck)
+  | _, _, _ => .fail (.unsupported "MethodHandleNatives.init of something that is not a field, method or constructor")
+
+/-! ### java.util.zip: Inflater and Deflater
+
+A stream (the `long` the JDK keeps as the address of zlib's `z_stream`) is the number `n` of a
+record in the heap: at `n` a `byte[]` with the input taken so far; at `n + 1` a `long[]` with
+0: 1 for an inflater, 2 for a deflater; 1: `nowrap`; 2: the number of bytes of output handed
+out; 3: the address + 1 of the preset dictionary (0: none); 4, 5: level and strategy;
+6: the address of the output produced so far (deflater); 7: 1 once the stream has ended.
+
+What an inflater's output is, the format decides (`JVM.Zip.inflate`).  How far zlib reads
+ahead when its output buffer is full, it does not: the environment says.  A deflater's
+output is the environment's altogether (any valid compression of the input is a correct
+answer of zlib, and which one it gives depends on its version); the model checks, wherever
+the stream must be whole (a flush, the end), that it decompresses to the input. -/
+
+def bytesOfArr (d : Array I32) : Array Nat := d.map fun b => b.toNat % 256
+def arrOfBytes (bs : Array Nat) : Array I32 := bs.map fun b => (BitVec.ofNat 8 b).signExtend 32
+
+def Heap.zstream? (h : Heap) (n : Nat) : Option (Array Nat × Array I64) :=
+  match h.get? n, h.get? (n + 1) with
+  | some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none
+  | _, _ => none
+
+def Heap.zbytes? (h : Heap) (a : Nat) : Option (Array Nat) :=
+  match h.get? a with
+  | some (.iarr .byte d) => some (bytesOfArr d)
+  | _ => none
+
+/-- A new stream; a deflater has its output array right behind. -/
+def Heap.zinit (h : Heap) (kind nowrap level strategy : Nat) : Nat × Heap :=
+  let h1 := h.alloc (.iarr .byte #[])
+  let h2 := h1.alloc (.larr false #[BitVec.ofNat 64 kind, BitVec.ofNat 64 nowrap, 0, 0, BitVec.ofNat 64 level,
+                                      BitVec.ofNat 64 strategy, BitVec.ofNat 64 (h.size + 2), 0])
+  (h.size, bif kind == 2 then h2.alloc (.iarr .byte #[]) else h2)
+
+/-- The preset dictionary of a stream. -/
+def Heap.zdict (h : Heap) (c : Array I64) : Option (Array Nat) :=
+  bif (c.getD 3 0) == 0 then none else h.zbytes? ((c.getD 3 0).toNat - 1)
+
+/-- The bytes a native of `java.util.zip` is given: a range of a `byte[]`, or memory at an address. -/
+def zinput (h : Heap) (src : Ref ⊕ Nat) (off len : Nat) : Option (List Nat) :=
+  match src with
+  | .inl (.addr a) => h.readBytes a off len
+  | .inl .null => none
+  | .inr addr => (byteLoc h .null addr).bind fun l => h.readBytes l.1 l.2 len
+
+/-- ... and where it puts its output. -/
+def zoutput (h : Heap) (dst : Ref ⊕ Nat) (off : Nat) (bytes : List Nat) : Option Heap :=
+  match dst with
+  | .inl (.addr a) => h.writeBytes a off bytes
+  | .inl .null => none
+  | .inr addr => (byteLoc h .null addr).bind fun l => h.writeBytes l.1 l.2 bytes
+
+/-- The `long` an inflate or deflate native returns: bytes read, bytes written, two flags. -/
+def zresult (read written : Nat) (f62 f63 : Bool) : Value :=
+  .long (BitVec.ofNat 64 (read + written * 2 ^ 31 + (bif f62 then 2 ^ 62 else 0) + (bif f63 then 2 ^ 63 else 0)))
+
+/-- `Inflater.inflate*` (the JDK's `Inflater.c`, zlib's `inflate`): as much output as the input
+    at hand gives and the output buffer takes.  If the buffer is not filled, zlib has taken all
+    the input (up to the end of the stream, if that is reached).  If it is filled, how much of
+    the input zlib has taken beyond what the output needed is the environment's.  Invalid data:
+    the fields `inputConsumed` and `outputConsumed` say how far zlib got, and a
+    `DataFormatException` carries zlib's message. -/
+def inflateCall (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (this : Ref) (n : Nat)
+    (src : Ref ⊕ Nat) (off len : Nat) (dst : Ref ⊕ Nat) (doff m : Nat) : NativeResult :=
+  match h.zstream? n, zinput h src off len with
+  | some (taken, c), some inp =>
+    let nowrap := (c.getD 1 0) != 0
+    let d := (c.getD 2 0).toNat
+    let dict := h.zdict c
+    let all := taken ++ inp.toArray
+    let r := Zip.inflate nowrap dict (2 ^ 62) all
+    let w := min m (r.out.size - d)
+    let finish := fun (k : Nat) (fin nd : Bool) (h0 : Heap) =>
+      match zoutput h0 dst doff (r.out.extract d (d + w)).toList with
+      | some h1 =>
+        .ret (some (zresult k w fin nd))
+          ((h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1) (.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w)))))
+      | none => .fail .stuck
+    bif decide (w < m) then
+      (match r.status with
+       | .more => finish inp.length false false h
+       | .full => finish inp.length false false h
+       | .done => finish (r.used - taken.size) true false h
+       | .needDict _ => finish (r.used - taken.size) false true h
+       | .bad msg =>
+         let k := (env.answer h.asked "inflater input taken" [0, BitVec.ofNat 64 inp.length]).toNat % (inp.length + 1)
+         (match this, zoutput h.ask dst doff (r.out.extract d (d + w)).toList with
+          | .addr ta, some h1 =>
+            let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)
+                        (.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w))))
+            throwNamed refl "dataFormat" (utf16 msg)
+              ((h2.setFieldOf P ta "inputConsumed" (.int (BitVec.ofNat 32 k))).setFieldOf P ta "outputConsumed" (.int (BitVec.ofNat 32 w)))
+          | _, _ => .fail .stuck))
+    else
+      let kmin := (Zip.inflate nowrap dict (d + m) all).used - taken.size
+      let kmax := match r.status with
+        | .done => r.used - taken.size
+        | .needDict _ => r.used - taken.size
+        | _ => inp.length
+      let k := bif decide (kmax ≤ kmin) then kmax
+               else kmin + (env.answer h.asked "inflater input taken" [BitVec.ofNat 64 kmin, BitVec.ofNat 64 kmax]).toNat % (kmax - kmin + 1)
+      finish k (decide (r.status = .done) && decide (k = kmax) && decide (r.out.size = d + m)) false
+        (bif decide (kmax ≤ kmin) then h else h.ask)
+  | _, _ => .fail .stuck
+
+/-- `Deflater.deflate*` (the JDK's `Deflater.c`, zlib's `deflate`).  Output still waiting goes
+    out first; if it fills the buffer, nothing else happens.  Otherwise the environment says
+    how much of the input zlib takes and which bytes it produces for it.  Then, as zlib
+    promises: if the buffer is not filled, all the input was taken; and where the stream must
+    be whole — at a flush (it ends with an empty stored block), at the end — it decompresses
+    to the input taken.  An answer of the environment that is not like that is no answer of
+    zlib: the run is unsupported. -/
+def deflateCall (env : Env) (h : Heap) (n : Nat) (src : Ref ⊕ Nat) (off len : Nat) (dst : Ref ⊕ Nat) (doff m : Nat)
+    (flush params : Nat) : NativeResult :=
+  match h.zstream? n, zinput h src off len with
+  | some (taken, c0), some inp =>
+    -- (new level and strategy, if the call brings them)
+    let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0
+    (match h.zbytes? (c.getD 6 0).toNat with
+     | some out =>
+       let nowrap := (c.getD 1 0) != 0
+       let d := (c.getD 2 0).toNat
+       let dict := h.zdict c
+       let ended := (c.getD 7 0) != 0
+       let w0 := min m (out.size - d)
+       bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then
+         -- only output that was waiting
+         (match zoutput h dst doff (out.extract d (d + w0)).toList with
+          | some h1 =>
+            .ret (some (zresult 0 w0 (ended && decide (d + w0 = out.size)) false))
+              (h1.put (n + 1) (.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w0)))))
+          | none => .fail .stuck)
+       else
+         let r := (env.answer h.asked "deflater input taken" [BitVec.ofNat 64 inp.length, BitVec.ofNat 64 (m - w0)]).toNat % (inp.length + 1)
+         let f := bif decide (r = inp.length) then flush else 0
+         let taken' := taken ++ (inp.take r).toArray
+         let covered := (Zip.inflate nowrap dict (2 ^ 62) out).out.size
+         let synced := decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])
+         let e := match env.text h.asked "deflate"
+                     ([bif nowrap then 1 else 0, (c.getD 4 0).toNat, (c.getD 5 0).toNat, f, out.size, bif synced then 1 else 0,
+                       Zip.adler32 1 taken', bif dict.isSome then 1 else 0, Zip.adler32 1 (dict.getD #[])]
+                      ++ (taken'.extract covered taken'.size).toList) with
+           | .ok bs => bs.map (· % 256)
+           | .error _ => []
+         let out' := out ++ e.toArray
+         let whole := Zip.inflate nowrap dict (2 ^ 62) out'
+         let valid :=
+           bif f == 4 then decide (whole.status = .done) && decide (whole.used = out'.size) && whole.out == taken'
+           else bif f == 2 || f == 3 then
+             decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&
+               (out'.extract (out'.size - 4) out'.size == #[0, 0, 255, 255])
+           else true
+         let w1 := min (m - w0) (out'.size - (d + w0))
+         bif !valid then .fail (.unsupported "what the environment gives as compressed data is not a compression of the input")
+         else bif decide (w0 + w1 < m) && decide (r < inp.length) then
+           .fail (.unsupported "the environment has the deflater stop taking input while its output buffer has room")
+         else
+           (match zoutput h.ask dst doff (out'.extract d (d + w0 + w1)).toList with
+            | some h1 =>
+              let fin := f == 4 && decide (d + w0 + w1 = out'.size)
+              let c' := (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w0 + w1))).setIfInBounds 7 (bif f == 4 then 1 else 0)
+              .ret (some (zresult r (w0 + w1) fin false))
+                (((h1.put n (.iarr .byte (arrOfBytes taken'))).put (c.getD 6 0).toNat (.iarr .byte (arrOfBytes out'))).put (n + 1) (.larr false c'))
+            | none => .fail .stuck)
+     | none => .fail .stuck)
+  | _, _ => .fail .stuck
+
+/-- `Inflater.setDictionary` / `Deflater.setDictionary` (zlib's `inflateSetDictionary`,
+    `deflateSetDictionary`). -/
+def zsetDictionary (refl : Meta) (h : Heap) (n : Nat) (src : Ref ⊕ Nat) (off len : Nat) : NativeResult :=
+  match h.zstream? n, zinput h src off len with
+  | some (taken, c), some bs =>
+    let store := fun (h0 : Heap) =>
+      .ret none ((h0.alloc (.iarr .byte (arrOfBytes bs.toArray))).put (n + 1) (.larr false (c.setIfInBounds 3 (BitVec.ofNat 64 (h0.size + 1)))))
+    bif (c.getD 0 0) == 1 then
+      bif (c.getD 1 0) != 0 then
+        -- a bare deflate stream: the dictionary is its history from the start
+        bif taken.isEmpty then store h else .fail (.unsupported "Inflater.setDictionary of a bare deflate stream after data")
+      else
+        -- a zlib stream takes the dictionary when it has asked for it, and only the one it asked for
+        (match (Zip.inflate false none (2 ^ 62) taken).status with
+         | .needDict id => bif decide (Zip.adler32 1 bs.toArray = id) then store h else throwNamed refl "illegalArgumentBare" [] h
+         | _ => throwNamed refl "illegalArgumentBare" [] h)
+    else
+      bif taken.isEmpty && (h.zbytes? (c.getD 6 0).toNat == some #[]) then store h
+      else .fail (.unsupported "Deflater.setDictionary after input")
+  | _, _ => .fail .stuck
+
+/-- `getAdler` (zlib's `strm->adler`): for an inflater the checksum of the output so far (the
+    one that names the dictionary, while the stream waits for it; 0 for a bare deflate
+    stream); for a deflater that of the input taken (1 for a bare deflate stream). -/
+def zadler (h : Heap) (n : Nat) : Option Nat :=
+  (h.zstream? n).map fun p =>
+    let nowrap := (p.2.getD 1 0) != 0#64
+    bif (p.2.getD 0 0) == 1#64 then
+      bif nowrap then 0
+      else
+        let r := Zip.inflate false (h.zdict p.2) (2 ^ 62) p.1
+        (match r.status with
+         | .needDict id => id
+         | _ => Zip.adler32 1 (r.out.extract 0 (p.2.getD 2 0).toNat))
+    else bif nowrap then 1
+    else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])
+    else Zip.adler32 1 p.1
+
+/-- `reset`: the stream as new, with its settings. -/
+def zreset (h : Heap) (n : Nat) : Option Heap :=
+  (h.zstream? n).map fun p =>
+    let c := (((p.2.setIfInBounds 2 0).setIfInBounds 3 0).setIfInBounds 7 0)
+    let h1 := (h.put n (.iarr .byte #[])).put (n + 1) (.larr false c)
+    bif (p.2.getD 0 0) == 2 then h1.put (p.2.getD 6 0).toNat (.iarr .byte #[]) else h1
+
+/-- The natives of `java.util.zip.Inflater` and `Deflater`. -/
+def zipCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
+  match key, args with
+  | "java/util/zip/Inflater.init:(Z)J", [.int nowrap] =>
+    some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.zinit 1 nowrap.toNat 0 0).2)
+  | "java/util/zip/Deflater.init:(IIZ)J", [.int level, .int strategy, .int nowrap] =>
+    some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.zinit 2 nowrap.toNat level.toNat strategy.toNat).2)
+  | "java/util/zip/Inflater.inflateBytesBytes:(J[BII[BII)J", [.ref this, .long a, .ref i, .int io, .int il, .ref o, .int oo, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inl i) io.toNat il.toNat (.inl o) oo.toNat ol.toNat)
+  | "java/util/zip/Inflater.inflateBytesBuffer:(J[BIIJI)J", [.ref this, .long a, .ref i, .int io, .int il, .long o, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inl i) io.toNat il.toNat (.inr o.toNat) 0 ol.toNat)
+  | "java/util/zip/Inflater.inflateBufferBytes:(JJI[BII)J", [.ref this, .long a, .long i, .int il, .ref o, .int oo, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inr i.toNat) 0 il.toNat (.inl o) oo.toNat ol.toNat)
+  | "java/util/zip/Inflater.inflateBufferBuffer:(JJIJI)J", [.ref this, .long a, .long i, .int il, .long o, .int ol] =>
+    some (inflateCall env refl P h this a.toNat (.inr i.toNat) 0 il.toNat (.inr o.toNat) 0 ol.toNat)
+  | "java/util/zip/Deflater.deflateBytesBytes:(J[BII[BIIII)J",
+      [.ref _, .long a, .ref i, .int io, .int il, .ref o, .int oo, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inl i) io.toNat il.toNat (.inl o) oo.toNat ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Deflater.deflateBytesBuffer:(J[BIIJIII)J",
+      [.ref _, .long a, .ref i, .int io, .int il, .long o, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inl i) io.toNat il.toNat (.inr o.toNat) 0 ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Deflater.deflateBufferBytes:(JJI[BIIII)J",
+      [.ref _, .long a, .long i, .int il, .ref o, .int oo, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inr i.toNat) 0 il.toNat (.inl o) oo.toNat ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Deflater.deflateBufferBuffer:(JJIJIII)J",
+      [.ref _, .long a, .long i, .int il, .long o, .int ol, .int flush, .int params] =>
+    some (deflateCall env h a.toNat (.inr i.toNat) 0 il.toNat (.inr o.toNat) 0 ol.toNat flush.toNat params.toNat)
+  | "java/util/zip/Inflater.setDictionary:(J[BII)V", [.long a, .ref b, .int off, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inl b) off.toNat len.toNat)
+  | "java/util/zip/Deflater.setDictionary:(J[BII)V", [.long a, .ref b, .int off, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inl b) off.toNat len.toNat)
+  | "java/util/zip/Inflater.setDictionaryBuffer:(JJI)V", [.long a, .long b, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inr b.toNat) 0 len.toNat)
+  | "java/util/zip/Deflater.setDictionaryBuffer:(JJI)V", [.long a, .long b, .int len] =>
+    some (zsetDictionary refl h a.toNat (.inr b.toNat) 0 len.toNat)
+  | "java/util/zip/Inflater.getAdler:(J)I", [.long a] =>
+    some (match zadler h a.toNat with | some v => .ret (some (.int (BitVec.ofNat 32 v))) h | none => .fail .stuck)
+  | "java/util/zip/Deflater.getAdler:(J)I", [.long a] =>
+    some (match zadler h a.toNat with | some v => .ret (some (.int (BitVec.ofNat 32 v))) h | none => .fail .stuck)
+  | "java/util/zip/Inflater.reset:(J)V", [.long a] =>
+    some (match zreset h a.toNat with | some h1 => .ret none h1 | none => .fail .stuck)
+  | "java/util/zip/Deflater.reset:(J)V", [.long a] =>
+    some (match zreset h a.toNat with | some h1 => .ret none h1 | none => .fail .stuck)
+  | "java/util/zip/Inflater.end:(J)V", [.long _] => some (.ret none h)
+  | "java/util/zip/Deflater.end:(J)V", [.long _] => some (.ret none h)
+  | _, _ => none
+
+/-- The native methods of `sun.nio.fs` and `sun.nio.ch` for files. -/
+def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
+  let cwd := utf16 env.cwd
+  match key, args with
+  -- what the operating system can do: no `openat` family, no extended attributes, no birth
+  -- time (the JDK then takes the plain calls)
+  | "sun/nio/fs/UnixNativeDispatcher.init:()I", [] => some (.ret (some (.int 0#32)) h)
+  | "sun/nio/fs/UnixNativeDispatcher.fchmodatNoFollowSupported0:()Z", [] => some (.ret (boolVal false) h)
+  | "sun/nio/fs/UnixNativeDispatcher.getcwd:()[B", [] =>
+    some (.ret (some (.ref (.addr (h.newBytes (utf8Of cwd)).1))) (h.newBytes (utf8Of cwd)).2)
+  | "sun/nio/fs/UnixNativeDispatcher.strerror:(I)[B", [.int n] =>
+    some (.ret (some (.ref (.addr (h.newBytes (utf8Of (utf16 (unixErrorText refl n.toNat)))).1)))
+      (h.newBytes (utf8Of (utf16 (unixErrorText refl n.toNat)))).2)
+  -- stat0 answers with the error number, 0 for none; lstat0 (no links of the model's own:
+  -- the same) and fstat0 throw
+  | "sun/nio/fs/UnixNativeDispatcher.stat0:(JLsun/nio/fs/UnixFileAttributes;)I", [.long pa, .ref (.addr attrs)] =>
+    (pathAt env h pa).map fun p =>
+      match statPath env P h p attrs with
+      | .ok h' => .ret (some (.int 0#32)) h'
+      | .error (e, h') =>
+        (match unixConst refl e with
+         | some n => .ret (some (.int (BitVec.ofNat 32 n))) h'
+         | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
+  | "sun/nio/fs/UnixNativeDispatcher.lstat0:(JLsun/nio/fs/UnixFileAttributes;)V", [.long pa, .ref (.addr attrs)] =>
+    (pathAt env h pa).map fun p =>
+      match statPath env P h p attrs with
+      | .ok h' => .ret none h'
+      | .error (e, h') => throwUnix refl e h'
+  | "sun/nio/fs/UnixNativeDispatcher.fstat0:(ILsun/nio/fs/UnixFileAttributes;)V", [.int fd, .ref (.addr attrs)] =>
+    (match h.fdState fd.toNat with
+     | some (_, dc, _, d) => some (.ret none (h.statInto env P attrs [] .file d.size dc))
+     | none => some (.fail (.unsupported "a descriptor the model has no record of")))
+  -- access0: the error number, 0 if the file is there (no permissions in the model)
+  | "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I", [.long pa, .int _] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) =>
+        (match unixConst refl "ENOENT" with
+         | some n => .ret (some (.int (BitVec.ofNat 32 n))) h1
+         | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
+      | (_, h1) => .ret (some (.int 0#32)) h1
+  -- open0(path, flags, mode): a new descriptor
+  | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int _] =>
+    (pathAt env h pa).map fun p =>
+      match unixConst refl "O_WRONLY", unixConst refl "O_RDWR", unixConst refl "O_CREAT", unixConst refl "O_EXCL",
+            unixConst refl "O_TRUNC", unixConst refl "O_APPEND" with
+      | some wr, some rw, some cr, some ex, some tr, some ap =>
+        let has := fun (bit : Nat) => decide ((flags.toNat / bit) % 2 = 1)
+        let write := has wr || has rw
+        let opened := fun (data : Nat) (h' : Heap) =>
+          NativeResult.ret (some (.int (BitVec.ofNat 32 (h'.fdOpen data (has ap) !write).1))) (h'.fdOpen data (has ap) !write).2
+        (match h.fsKind env p with
+         | (.dir, h1) =>
+           bif write then throwUnix refl "EISDIR" h1 else .fail (.unsupported "a descriptor on a directory")
+         | (.other, _) => .fail (.unsupported "opening something that is neither a file nor a directory")
+         | (.absent, h1) =>
+           bif has cr then
+             (match h1.fsKind env (parentPath p) with
+              | (.dir, h2) => opened (h2.fsCreate p).1 (h2.fsCreate p).2
+              | (.absent, h2) => throwUnix refl "ENOENT" h2
+              | (_, h2) => throwUnix refl "ENOTDIR" h2)
+           else throwUnix refl "ENOENT" h1
+         | (.file, h1) =>
+           bif has cr && has ex then throwUnix refl "EEXIST" h1
+           else bif has tr && write then opened (h1.fsCreate p).1 (h1.fsCreate p).2
+           else
+             (match h1.fsData env p with
+              | .ok (a, h2) => opened a h2
+              | .error _ => throwUnix refl "EACCES" h1.ask))
+      | _, _, _, _, _, _ => .fail (.unsupported "the flags of `open` on this platform are not known to the program")
+  | "sun/nio/fs/UnixNativeDispatcher.close0:(I)V", [.int _] => some (.ret none h)
+  | "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", [.int _] => some (.ret none h)
+  | "sun/nio/fs/UnixNativeDispatcher.dup:(I)I", [.int fd] =>
+    (match h.fdState fd.toNat with
+     | some (pc, dc, _, _) =>
+       let n := 3 + (h.named.filter fun p =>
+         p.1.startsWith "descriptor " && !p.1.endsWith " data" && !p.1.endsWith " append" && !p.1.endsWith " readonly").length
+       let key' := "descriptor " ++ toString n
+       some (.ret (some (.int (BitVec.ofNat 32 n))) { h with named := (key', pc) :: (key' ++ " data", dc) :: h.named })
+     | none => some (.fail (.unsupported "a descriptor the model has no record of")))
+  -- mkdir, rmdir, unlink, rename
+  | "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", [.long pa, .int _] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) =>
+        (match h1.fsKind env (parentPath p) with
+         | (.dir, h2) => .ret none (h2.fsRecord p "dir" 0)
+         | (.absent, h2) => throwUnix refl "ENOENT" h2
+         | (_, h2) => throwUnix refl "ENOTDIR" h2)
+      | (_, h1) => throwUnix refl "EEXIST" h1
+  | "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V", [.long pa] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (.dir, h1) =>
+        (match h1.fsEntries env p with
+         | ([], h2) => .ret none (h2.fsRecord p "gone" 0)
+         | (_, h2) => throwUnix refl "ENOTEMPTY" h2)
+      | (_, h1) => throwUnix refl "ENOTDIR" h1
+  | "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", [.long pa] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      -- (what `unlink` says about a directory depends on the system: EPERM or EISDIR)
+      | (.dir, _) => .fail (.unsupported "unlink of a directory")
+      | (_, h1) => .ret none (h1.fsRecord p "gone" 0)
+  | "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V", [.long fa, .long ta] =>
+    (match pathAt env h fa, pathAt env h ta with
+     | some p, some q =>
+       some (match h.fsKind env p with
+        | (.absent, h1) => throwUnix refl "ENOENT" h1
+        | (.file, h1) =>
+          (match h1.fsKind env q, h1.fsData env p with
+           | (.dir, h2), _ => throwUnix refl "EISDIR" h2
+           | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
+           | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+           | (_, _), .ok (a, h3) =>
+             (match h3.fsKind env (parentPath q) with
+              | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+              | (.absent, h4) => throwUnix refl "ENOENT" h4
+              | (_, h4) => throwUnix refl "ENOTDIR" h4))
+        | (.dir, h1) =>
+          -- an empty directory the program made can move; one with contents is outside the model
+          (match h1.fsOwn p, h1.fsEntries env p, h1.fsKind env q with
+           | some .dir, ([], h2), (.absent, _) =>
+             (match h2.fsKind env (parentPath q) with
+              | (.dir, h3) => .ret none ((h3.fsRecord p "gone" 0).fsRecord q "dir" 0)
+              | (_, h3) => throwUnix refl "ENOENT" h3)
+           | _, _, _ => .fail (.unsupported "renaming a directory with contents, or onto something"))
+        | (.other, _) => .fail (.unsupported "renaming something that is neither a file nor a directory"))
+     | _, _ => none)
+  -- realpath0: the path must exist; `.` and `..` are resolved in the name, links by the environment
+  | "sun/nio/fs/UnixNativeDispatcher.realpath0:(J)[B", [.long pa] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (_, h1) =>
+        (match env.text h1.asked "canonical path" p with
+         | .ok r => .ret (some (.ref (.addr (h1.ask.newBytes (utf8Of r)).1))) (h1.ask.newBytes (utf8Of r)).2
+         | .error _ => throwUnix refl "EACCES" h1.ask)
+  -- directories: the stream is an array of the names, with a cell that says how far it has
+  -- been read (the handle is the address of the array)
+  | "sun/nio/fs/UnixNativeDispatcher.opendir0:(J)J", [.long pa] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (.dir, h1) =>
+        (match h1.fsEntries env p with
+         | (names, h2) =>
+           let k := bif decide (names.length ≤ 1) then 0 else (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length]).toNat % names.length
+           let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
+           let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
+             (acc.1.push (.addr (acc.2.newBytes (utf8Of n)).1), (acc.2.newBytes (utf8Of n)).2)) (#[], h3)
+           .ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64])))
+      | (_, h1) => throwUnix refl "ENOTDIR" h1
+  | "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B", [.long dir] =>
+    (match h.get? dir.toNat, h.get? (dir.toNat + 1) with
+     | some (.rarr _ names), some (.larr _ pos) =>
+       let i := (pos.getD 0 0#64).toNat
+       some (.ret (some (.ref (names.getD i .null))) (h.put (dir.toNat + 1) (.larr false #[BitVec.ofNat 64 (i + 1)])))
+     | _, _ => some (.fail (.unsupported "a directory stream the model has no record of")))
+  | "sun/nio/fs/UnixNativeDispatcher.closedir:(J)V", [.long _] => some (.ret none h)
+  -- copying: the bytes of the open file `src` from its position to its end go to `dst`
+  | "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V", [.int dst, .int src, .long _, .int _, .long _] =>
+    (match h.fdState src.toNat with
+     | some (pc, _, pos, d) =>
+       (match (h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with
+        | some h' => some (.ret none h')
+        | none => some (.fail (.unsupported "a descriptor the model has no record of")))
+     | none => some (.fail (.unsupported "a descriptor the model has no record of")))
+  -- copying inside the operating system (macOS `fcopyfile`, Linux `copy_file_range` or
+  -- `sendfile`): the same bytes
+  | "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I", [.int dst, .int src, .long _] =>
+    (match h.fdState src.toNat with
+     | some (pc, _, pos, d) =>
+       ((h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
+         .ret (some (.int 0#32)) h'
+     | none => none)
+  | "sun/nio/fs/LinuxFileSystem.directCopy0:(IIJ)I", [.int dst, .int src, .long _] =>
+    (match h.fdState src.toNat with
+     | some (pc, _, pos, d) =>
+       ((h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
+         .ret (some (.int 0#32)) h'
+     | none => none)
+  -- (Linux: advice to the kernel about how a file will be read; the dispatcher's own set-up)
+  | "sun/nio/fs/LinuxNativeDispatcher.posix_fadvise:(IJJI)I", [.int _, .long _, .long _, .int _] => some (.ret (some (.int 0#32)) h)
+  | "sun/nio/fs/LinuxNativeDispatcher.init:()V", [] => some (.ret none h)
+  -- macOS: clonefile makes `dst` (which must not exist) a copy of the file `src`
+  | "sun/nio/fs/BsdNativeDispatcher.clonefile0:(JJI)I", [.long sa, .long da, .int _] =>
+    (match pathAt env h sa, pathAt env h da, unixConst refl "ENOENT", unixConst refl "EEXIST", unixConst refl "ENOTSUP" with
+     | some p, some q, some enoent, some eexist, some enotsup =>
+       some (match h.fsKind env p with
+        | (.file, h1) =>
+          (match h1.fsKind env q, h1.fsData env p with
+           | (.absent, h2), .ok (a, _) =>
+             (match h2.fsKind env (parentPath q), h2.get? a with
+              | (.dir, h3), some (.iarr _ d) => .ret (some (.int 0#32)) ((h3.alloc (.iarr .byte d)).fsRecord q "file" h3.size)
+              | (_, h3), _ => .ret (some (.int (BitVec.ofNat 32 enoent))) h3)
+           | (.absent, h2), .error _ => .ret (some (.int (BitVec.ofNat 32 enotsup))) h2
+           | (_, h2), _ => .ret (some (.int (BitVec.ofNat 32 eexist))) h2)
+        | (.absent, h1) => .ret (some (.int (BitVec.ofNat 32 enoent))) h1
+        | (_, h1) => .ret (some (.int (BitVec.ofNat 32 enotsup))) h1)
+     | _, _, _, _, _ => none)
+  -- file channels: descriptors by their `FileDescriptor` objects, buffers outside the heap
+  | "sun/nio/ch/IOUtil.fdVal:(Ljava/io/FileDescriptor;)I", [.ref (.addr d)] =>
+    some (.ret (some ((h.field? P d "fd").getD (.int (-1#32)))) h)
+  | "sun/nio/ch/IOUtil.setfdVal:(Ljava/io/FileDescriptor;I)V", [.ref (.addr d), .int n] =>
+    some (.ret none (h.setFieldOf P d "fd" (.int n)))
+  | "sun/nio/ch/IOUtil.iovMax:()I", [] => some (.ret (some (.int 1024#32)) h)
+  | "sun/nio/ch/IOUtil.writevMax:()J", [] => some (.ret (some (.long 2147483647#64)) h)
+  | "sun/nio/ch/IOUtil.fdLimit:()I", [] =>
+    some (.ret (some (.int (BitVec.ofNat 32 (256 + (env.answer h.asked "descriptor limit" []).toNat % 1048576)))) h.ask)
+  | "sun/nio/ch/IOUtil.configureBlocking:(Ljava/io/FileDescriptor;Z)V", [.ref _, .int _] => some (.ret none h)
+  | "sun/nio/ch/NativeThread.init:()V", [] => some (.ret none h)
+  | "sun/nio/ch/NativeThread.supportPendingSignals0:()Z", [] => some (.ret (boolVal false) h)
+  | "sun/nio/ch/NativeThread.current0:()J", [] =>
+    some (.ret (some (.long (BitVec.ofNat 64 (1 + (h.named.lookup "thread").getD 0)))) h)
+  | "sun/nio/ch/NativeThread.signal0:(J)V", [.long _] => some (.ret none h)
+  | "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", [] =>
+    some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ ((env.answer h.asked "page size" []).toNat % 5))))) h.ask)
+  | "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z", [.ref _] => some (.ret (boolVal false) h)
+  | "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
+  | "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
+  | "sun/nio/ch/UnixFileDispatcherImpl.size0:(Ljava/io/FileDescriptor;)J", [.ref d] =>
+    ((fdNum P h d).bind h.fdState).map fun (_, _, _, data) => .ret (some (.long (BitVec.ofNat 64 data.size))) h
+  | "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I", [.ref d] =>
+    ((fdNum P h d).bind h.fdState).map fun (_, _, pos, data) => .ret (some (.int (BitVec.ofNat 32 (min (data.size - pos) 2147483647)))) h
+  -- seek0(fd, offset): a negative offset asks for the position
+  | "sun/nio/ch/UnixFileDispatcherImpl.seek0:(Ljava/io/FileDescriptor;J)J", [.ref d, .long off] =>
+    ((fdNum P h d).bind h.fdState).map fun (pc, _, pos, _) =>
+      bif off.slt 0#64 then .ret (some (.long (BitVec.ofNat 64 pos))) h
+      else .ret (some (.long off)) (h.setPosition pc off.toNat)
+  | "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I", [.ref d, .long n] =>
+    ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
+      .ret (some (.int 0#32)) (h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray)))
+  | "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
+    ((fdNum P h d).bind h.fdState).map fun (pc, _, pos, data) =>
+      match h.fdReadInto data pos addr.toNat len.toNat with
+      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) (bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h')
+      | none => unsafeOutside
+  | "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I", [.ref d, .long addr, .int len, .long posn] =>
+    ((fdNum P h d).bind h.fdState).map fun (_, _, _, data) =>
+      match h.fdReadInto data posn.toNat addr.toNat len.toNat with
+      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) h'
+      | none => unsafeOutside
+  | "sun/nio/ch/UnixFileDispatcherImpl.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
+    (match fdNum P h d, (byteLoc h .null addr.toNat).bind fun (a, p) => h.readBytes a p len.toNat with
+     | some n, some bytes =>
+       bif decide (n = 1) || decide (n = 2) then some (.ret (some (.int len)) { h with out := (n, bytes) :: h.out })
+       else bif (h.named.lookup ("descriptor " ++ toString n ++ " readonly")).isSome then some (throwNamed refl "ioException" (utf16 "Bad file descriptor") h)
+       else (h.fdWrite n bytes).map fun h' => .ret (some (.int len)) h'
+     | _, _ => none)
+  | "sun/nio/ch/UnixFileDispatcherImpl.pwrite0:(Ljava/io/FileDescriptor;JIJ)I", [.ref d, .long addr, .int len, .long posn] =>
+    (match (fdNum P h d).bind h.fdState, (byteLoc h .null addr.toNat).bind fun (a, p) => h.readBytes a p len.toNat with
+     | some (_, dc, _, data), some bytes => some (.ret (some (.int len)) (h.put dc (.iarr .byte (spliceBytes data posn.toNat bytes))))
+     | _, _ => none)
+  -- transferTo0(src, position, count, dst, append) (sendfile): bytes of `src` from `position` go to `dst`
+  | "sun/nio/ch/FileDispatcherImpl.transferTo0:(Ljava/io/FileDescriptor;JJLjava/io/FileDescriptor;Z)J",
+      [.ref s, .long posn, .long count, .ref d, .int _] =>
+    (match (fdNum P h s).bind h.fdState, fdNum P h d with
+     | some (_, _, _, data), some n =>
+       let bytes := ((data.toList.drop posn.toNat).take count.toNat).map fun b => b.toNat % 256
+       (h.fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
+     | _, _ => none)
+  -- the identity of the open file, for the table of file locks: device and inode
+  | "sun/nio/ch/FileKey.init:(Ljava/io/FileDescriptor;[J)V", [.ref _, .ref (.addr a)] =>
+    some (.ret none ((h.put a (.larr false #[env.answer h.asked "file device" [] &&& 0xFFFFFFFF#64,
+                                              env.answer (h.asked + 1) "file inode" [] &&& 0x7FFFFFFFFFFFFFFF#64])).ask.ask))
+  | _, _ => none
+
 /-! ### Threads
 
 With one thread (`JVM.run`) the operations that need another thread to act are outside the
 model; the machine of `JVM/Threads.lean` carries them out itself, before a native method is
 looked up here. -/
-
-/-- Set field `name` of the object at `a`. -/
-def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
-  match h.get? a with
-  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
-  | _ => h
 
 /-- Record in the `Thread` object at `t` the JVM's code for its state
     (`Thread.FieldHolder.threadStatus`; HotSpot's `JavaThreadStatus`: 5 is RUNNABLE). -/
@@ -1453,7 +3207,7 @@ def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : St
       (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app")
       (bif moduleName == "" then none else some moduleName)
       (bif moduleName == "" then none else mir.2.moduleVersion? P moduleName)
-      (P.typeName (.cls c)) (keyName key) (refl.sourceFile c)
+      ((h.typeName? P (.cls c)).getD "?") (keyName key) (refl.sourceFile c)
       (bif decide (pc = nativeSite) || refl.nativeFrame c (keyMember key) then -2
        else lineAt (refl.lines c (keyMember key)) pc))
   | none => none
@@ -1467,6 +3221,11 @@ def Heap.fillCaller (h : Heap) (P : ClassTable) (e : Nat) (f : CallerFrame) (sta
     f.fileName f.lineNumber
 
 /-- The native methods the machine with threads carries out itself (by key). -/
+def callStackWalkKey : String :=
+  "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;"
+def fetchStackFramesKey : String :=
+  "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I"
+
 def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
   key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
@@ -1476,7 +3235,9 @@ def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
   key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
   -- (the stack is the machine's)
-  key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V"
+  key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V" ||
+  key == "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;" ||
+  key == callStackWalkKey || key == fetchStackFramesKey
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
@@ -1521,10 +3282,26 @@ def tidAccess (env : Env) (key : String) (args : List Value) (h : Heap) : Option
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToVirtual:" then linkCall refl P h 5 args else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToSpecial:" then linkCall refl P h 7 args else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToInterface:" then linkCall refl P h 9 args else
+  bif key.startsWith "java/lang/invoke/MethodHandle.invokeBasic:" then invokeBasic refl P key args h else
+  bif key.startsWith "java/lang/invoke/ModelHandles.call" then
+    (match args with
+     | [.ref mn, .int kind, .ref a] => handleCall refl P h mn kind.toNat a
+     | _ => .fail .stuck) else
   bif isLinkedSite key then callMember refl P args true h else
   bif (tidAccess env key args h).isSome then (tidAccess env key args h).getD (.fail .stuck) else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
+     | some r => r
+     | none => .fail (.unsupported ("native method " ++ key)))
+  else bif key.startsWith "sun/nio/" then
+    (match nioCall env refl P key args h with
+     | some r => r
+     | none => .fail (.unsupported ("native method " ++ key)))
+  else bif key.startsWith "java/util/zip/Inflater." || key.startsWith "java/util/zip/Deflater." then
+    (match zipCall env refl P key args h with
      | some r => r
      | none => .fail (.unsupported ("native method " ++ key)))
   else
@@ -1598,7 +3375,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h
      | some _ => .ret (boolVal false) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getSuperclass:()Ljava/lang/Class;", [.ref r] =>
     -- null for Object, interfaces, primitive types and void; Object for arrays
     (match h.mirrorTy? r with
@@ -1608,7 +3385,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | none => .ret (some (.ref .null)) h)
      | some (.arr _) => .ret (some (.ref (.addr (h.mirror P (.cls Cls.object)).1))) (h.mirror P (.cls Cls.object)).2
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.isInstance:(Ljava/lang/Object;)Z", [.ref r, .ref o] =>
     (match h.mirrorTy? r with
      | some t =>
@@ -1618,15 +3395,15 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           (match h.tyOf? b with
            | some s => .ret (boolVal (P.subTy s t)) h
            | none => .fail (badObj (h.get? b))))
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.isAssignableFrom:(Ljava/lang/Class;)Z", [.ref r, .ref o] =>
     (match h.mirrorTy? r, o with
      | some _, .null => .sys .nullPointer .none h
      | some t, o =>
        (match h.mirrorTy? o with
         | some s => .ret (boolVal (P.assignable s t)) h
-        | none => .fail .stuck)
-     | none, _ => .fail .stuck)
+        | none => .fail (h.notMirror o))
+     | none, _ => .fail (h.notMirror r))
   -- What the class file says about nesting (HotSpot: JVM_GetDeclaringClass,
   -- JVM_GetSimpleBinaryName, JVM_GetEnclosingMethodInfo); the strings are new objects
   | "java/lang/Class.getDeclaringClass0:()Ljava/lang/Class;", [.ref r] =>
@@ -1636,7 +3413,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some d => .ret (some (.ref (.addr (h.mirror P (.cls d)).1))) (h.mirror P (.cls d)).2
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getSimpleBinaryName0:()Ljava/lang/String;", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) =>
@@ -1644,7 +3421,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some n => .ret (some (.ref (.addr (h.newString n).1))) (h.newString n).2
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Class.getEnclosingMethod0:()[Ljava/lang/Object;", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) =>
@@ -1660,7 +3437,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             (strs.2.2.alloc (.rarr (.cls Cls.object) #[.addr m.1, strs.1, strs.2.1]))
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Reflection.getClassAccessFlags: the access flags as written in the class file
   -- (HotSpot: JVM_GetClassAccessFlags; `public final abstract` for a primitive type)
   | "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I", [.ref r] =>
@@ -1668,7 +3445,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classFlags c)))) h
      | some (.arr _) => .fail (.unsupported "Reflection.getClassAccessFlags of an array class")
      | some _ => .ret (some (.int 0x411#32)) h
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   -- Reference.refersTo0: is this the referent? (the model has no garbage collector: a
   -- reference keeps its referent until the program clears it)
   | "java/lang/ref/Reference.refersTo0:(Ljava/lang/Object;)Z", [.ref (.addr a), .ref o] =>
@@ -1700,6 +3477,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match m with
      | .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h
      | .null => .fail (.unsupported "MethodHandleNatives.resolve(null) (InternalError)"))
+  -- Reflection.areNestMates (`JVM_AreNestMates`): do the two classes have the same nest host?
+  | "jdk/internal/reflect/Reflection.areNestMates:(Ljava/lang/Class;Ljava/lang/Class;)Z", [.ref a, .ref b] =>
+    (match h.mirrorTy? a, h.mirrorTy? b with
+     | some (.cls ca), some (.cls cb) =>
+       (match refl.nestHost ca, refl.nestHost cb with
+        | some x, some y => .ret (boolVal (decide (x = y))) h
+        | _, _ => .fail (.unsupported "the nest host of a class is not part of the translated program"))
+     | some _, some _ => .ret (boolVal false) h
+     | _, _ => .fail .stuck)
+  | "java/lang/invoke/MethodHandleNatives.init:(Ljava/lang/invoke/MemberName;Ljava/lang/Object;)V", [.ref (.addr mn), .ref r] =>
+    initMember refl P h mn r
   | "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J", [.ref (.addr mn)] =>
     (match memberOf P h mn with
      | some (c, name, _, _) =>
@@ -1722,7 +3510,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Constructor", h.mirrorTy? r with
      | some ec, some (.cls c) =>
-       (match declaredExecs env P ec c (refl.execs c) false (!decide (publicOnly = 0#32)) h with
+       (match declaredExecs env P (refl.rawAttr c) ec c (refl.execs c) false (!decide (publicOnly = 0#32)) h with
         | some q => .ret (some (.ref (.addr q.1))) q.2
         | none => .fail (.unsupported "reflection on a constructor with a type that is not part of the program"))
      | some ec, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls ec) #[]))
@@ -1731,7 +3519,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Class.getDeclaredMethods0:(Z)[Ljava/lang/reflect/Method;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Method", h.mirrorTy? r with
      | some ec, some (.cls c) =>
-       (match declaredExecs env P ec c (refl.execs c) true (!decide (publicOnly = 0#32)) h with
+       (match declaredExecs env P (refl.rawAttr c) ec c (refl.execs c) true (!decide (publicOnly = 0#32)) h with
         | some q => .ret (some (.ref (.addr q.1))) q.2
         | none => .fail (.unsupported "reflection on a method with a type that is not part of the program"))
      | some ec, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls ec) #[]))
@@ -1777,7 +3565,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Field", h.mirrorTy? r with
      | some fc, some (.cls c) =>
-       (match declaredFields P fc c (refl.fields c) (!decide (publicOnly = 0#32)) h with
+       (match declaredFields P (refl.rawAttr c) fc c (refl.fields c) (!decide (publicOnly = 0#32)) h with
         | some q => .ret (some (.ref (.addr q.1))) q.2
         | none => .fail (.unsupported "reflection on a field whose type is not part of the program"))
      | some fc, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls fc) #[]))
@@ -1790,20 +3578,312 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some t =>
        bif P.isHiddenTy t then .fail (.unsupported "the name of a class the JVM generates at run time (a lambda)")
        else
-         (match (h.intern (P.typeName t)).2.get? a with
-          | some (.obj c fs) =>
-            .ret (some (.ref (.addr (h.intern (P.typeName t)).1)))
-              ((h.intern (P.typeName t)).2.put a
-                (.obj c (P.setField Cls.class_ fs "name" (.ref (.addr (h.intern (P.typeName t)).1)))))
-          | _ => .fail .stuck)
+         (match h.typeName? P t with
+          | some name =>
+            (match (h.intern name).2.get? a with
+             | some (.obj c fs) =>
+               .ret (some (.ref (.addr (h.intern name).1)))
+                 ((h.intern name).2.put a (.obj c (P.setField Cls.class_ fs "name" (.ref (.addr (h.intern name).1)))))
+             | _ => .fail .stuck)
+          | none => .fail .stuck)
      | none => .fail .stuck)
   -- java.lang.reflect.Array.newArray(componentType, length)
+  -- Array.newArray (HotSpot's `Reflection::reflect_new_array`): the checks in its order
   | "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;", [.ref r, .int n] =>
-    (match (h.mirrorTy? r).bind fun e => newArrayOf e n.toNat with
-     | some o =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | r =>
        bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h
-       else .ret (some (.ref (.addr h.size))) (h.alloc o)
+       else
+         (match h.mirrorTy? r with
+          | some .void => throwNamed refl "illegalArgumentBare" [] h
+          | some e =>
+            bif decide (255 ≤ tyDims e) then throwNamed refl "illegalArgumentBare" [] h
+            else
+              (match newArrayOf e n.toNat with
+               | some o => .ret (some (.ref (.addr h.size))) (h.alloc o)
+               | none => .fail .stuck)
+          | none => .fail (h.notMirror r)))
+  -- Array.multiNewArray (`Reflection::reflect_new_multi_array`)
+  | "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;", [.ref r, .ref dims] =>
+    (match dims with
+     | .null => .sys .nullPointer .none h
+     | .addr da =>
+       (match h.get? da with
+        | some (.iarr .int ds) =>
+          (match r with
+           | .null => .sys .nullPointer .none h
+           | r =>
+             bif ds.isEmpty || decide (255 < ds.size) then throwNamed refl "illegalArgumentBare" [] h
+             else
+               (match ds.toList.find? (fun d => d.slt 0#32) with
+                | some d => .sys .negativeArraySize (nasMsg d) h
+                | none =>
+                  (match h.mirrorTy? r with
+                   | some .void => throwNamed refl "illegalArgumentBare" [] h
+                   | some e =>
+                     bif decide (255 < tyDims e + ds.size) then throwNamed refl "illegalArgumentBare" [] h
+                     else
+                       .ret (some (.ref (h.allocMulti (arrTimes ds.size e) (ds.toList.map (·.toNat))).1))
+                         (h.allocMulti (arrTimes ds.size e) (ds.toList.map (·.toNat))).2
+                   | none => .fail (h.notMirror r))))
+        | _ => .fail .stuck))
+  -- NullPointerException.getExtendedNPEMessage (`JVM_GetExtendedNPEMessage`): the "helpful"
+  -- message computed from the bytecode.  The model's JVM is HotSpot started with
+  -- -XX:-ShowCodeDetailsInExceptionMessages (TRUST.md), which answers `null`.
+  | "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;", [.ref _] => .ret (some (.ref .null)) h
+  -- System.mapLibraryName (libjava's System.c): the platform's name for a native library
+  -- (`Meta.platformConst`: 0 `lib<name>.so`, 1 `lib<name>.dylib`, 2 `<name>.dll`)
+  | "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;", [.ref r] =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | .addr a =>
+       (match h.strUnits? a, refl.platformConst "java/lang/System.mapLibraryName" with
+        | some us, some k =>
+          bif decide (240 < us.length) then throwNamed refl "illegalArgument" (utf16 "name too long") h
+          else
+            let name := (bif k == 2 then [] else utf16 "lib") ++ us ++ utf16 (bif k == 0 then ".so" else bif k == 1 then ".dylib" else ".dll")
+            .ret (some (.ref (.addr (h.newStringUnits name).1))) (h.newStringUnits name).2
+        | some _, none => .fail (.unsupported "System.mapLibraryName (the platform is not recorded)")
+        | none, _ => .fail .stuck))
+  | "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I", [.ref r] =>
+    reflArray refl h r false fun _ _ n => .ret (some (.int (BitVec.ofNat 32 n))) h
+  -- Array.get (`JVM_GetArrayElement`): a primitive value comes in a new wrapper object
+  | "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;", [.ref r, .int i] =>
+    reflArray refl h r false fun _ o n =>
+      bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+      else
+        (match o with
+         | .rarr _ d => .ret (some (.ref (d.getD i.toNat .null))) h
+         | o =>
+           (match primArrayKind? o, primElem? o i.toNat with
+            | some k, some v =>
+              (match h.box refl P k v with
+               | some q => .ret (some (.ref (.addr q.1))) q.2
+               | none => .fail (.unsupported "a wrapper class that is not part of the translated program"))
+            | _, _ => .fail .stuck))
+  | "java/lang/reflect/Array.getBoolean:(Ljava/lang/Object;I)Z", [.ref r, .int i] => reflArrayGet refl h r i .bool
+  | "java/lang/reflect/Array.getByte:(Ljava/lang/Object;I)B", [.ref r, .int i] => reflArrayGet refl h r i .byte
+  | "java/lang/reflect/Array.getChar:(Ljava/lang/Object;I)C", [.ref r, .int i] => reflArrayGet refl h r i .char
+  | "java/lang/reflect/Array.getShort:(Ljava/lang/Object;I)S", [.ref r, .int i] => reflArrayGet refl h r i .short
+  | "java/lang/reflect/Array.getInt:(Ljava/lang/Object;I)I", [.ref r, .int i] => reflArrayGet refl h r i .int
+  | "java/lang/reflect/Array.getLong:(Ljava/lang/Object;I)J", [.ref r, .int i] => reflArrayGet refl h r i .long
+  | "java/lang/reflect/Array.getFloat:(Ljava/lang/Object;I)F", [.ref r, .int i] => reflArrayGet refl h r i .float
+  | "java/lang/reflect/Array.getDouble:(Ljava/lang/Object;I)D", [.ref r, .int i] => reflArrayGet refl h r i .double
+  -- Array.set (`JVM_SetArrayElement`): into an array of references, a reference of the
+  -- elements' type; into an array of a primitive type, what a wrapper object boxes (`null`
+  -- is refused before the index is looked at)
+  | "java/lang/reflect/Array.set:(Ljava/lang/Object;ILjava/lang/Object;)V", [.ref r, .int i, .ref v] =>
+    reflArray refl h r false fun a o n =>
+      (match o with
+       | .rarr e d =>
+         bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+         else
+           (match v with
+            | .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))
+            | .addr b =>
+              (match h.tyOf? b with
+               | some s =>
+                 bif P.subTy s e then .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat (.addr b))))
+                 else throwNamed refl "illegalArgument" (utf16 "array element type mismatch") h
+               | none => .fail .stuck))
+       | o =>
+         (match v with
+          | .null => throwNamed refl "illegalArgumentBare" [] h
+          | .addr b => reflArrayPut refl h a o n i (unbox? refl P h b)))
+  | "java/lang/reflect/Array.setBoolean:(Ljava/lang/Object;IZ)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.bool, .int v))
+  | "java/lang/reflect/Array.setByte:(Ljava/lang/Object;IB)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.byte, .int v))
+  | "java/lang/reflect/Array.setChar:(Ljava/lang/Object;IC)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.char, .int v))
+  | "java/lang/reflect/Array.setShort:(Ljava/lang/Object;IS)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.short, .int v))
+  | "java/lang/reflect/Array.setInt:(Ljava/lang/Object;II)V", [.ref r, .int i, .int v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.int, .int v))
+  | "java/lang/reflect/Array.setLong:(Ljava/lang/Object;IJ)V", [.ref r, .int i, .long v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.long, .long v))
+  | "java/lang/reflect/Array.setFloat:(Ljava/lang/Object;IF)V", [.ref r, .int i, .float v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.float, .float v))
+  | "java/lang/reflect/Array.setDouble:(Ljava/lang/Object;ID)V", [.ref r, .int i, .double v] =>
+    reflArray refl h r true fun a o n => reflArrayPut refl h a o n i (some (.double, .double v))
+  -- Class.getRawAnnotations / getRawTypeAnnotations (`JVM_GetClassAnnotations`,
+  -- `JVM_GetClassTypeAnnotations`): the bytes of the attribute in a new array, or `null`
+  | "java/lang/Class.getRawAnnotations:()[B", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.ref (optBytes h (refl.rawAttr c "class")).1)) (optBytes h (refl.rawAttr c "class")).2
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail (h.notMirror r))
+  | "java/lang/Class.getRawTypeAnnotations:()[B", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.ref (optBytes h (refl.rawAttr c "class type")).1)) (optBytes h (refl.rawAttr c "class type")).2
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail (h.notMirror r))
+  | "java/lang/reflect/Field.getTypeAnnotationBytes0:()[B", [.ref f] =>
+    (match memberSlot? P h f with
+     | some (c, n) =>
+       .ret (some (.ref (optBytes h (refl.rawAttr c ("field " ++ toString n ++ " type"))).1))
+         (optBytes h (refl.rawAttr c ("field " ++ toString n ++ " type"))).2
      | none => .fail .stuck)
+  | "java/lang/reflect/Executable.getTypeAnnotationBytes0:()[B", [.ref e] =>
+    (match memberSlot? P h e with
+     | some (c, n) =>
+       .ret (some (.ref (optBytes h (refl.rawAttr c ("exec " ++ toString n ++ " type"))).1))
+         (optBytes h (refl.rawAttr c ("exec " ++ toString n ++ " type"))).2
+     | none => .fail .stuck)
+  -- Executable.getParameters0 (`JVM_GetMethodParameters`): `null` without a MethodParameters
+  -- attribute; else a `Parameter` per entry (a new string for its name, or `null`)
+  | "java/lang/reflect/Executable.getParameters0:()[Ljava/lang/reflect/Parameter;", [.ref e] =>
+    (match memberSlot? P h e with
+     | some (c, n) =>
+       (match refl.methodParameters c n, refl.classNamed "java/lang/reflect/Parameter" with
+        | none, _ => .ret (some (.ref .null)) h
+        | some ps, some pc =>
+          let r := ps.zipIdx.foldl (fun (acc : Array Ref × Heap) (p : (Option String × Nat) × Nat) =>
+            let nm : Ref × Heap :=
+              match p.1.1 with
+              | some s => (.addr (acc.2.newString s).1, (acc.2.newString s).2)
+              | none => (.null, acc.2)
+            let fs := P.fieldsOf pc
+            let fs := P.setField pc fs "name" (.ref nm.1)
+            let fs := P.setField pc fs "modifiers" (.int (BitVec.ofNat 32 p.1.2))
+            let fs := P.setField pc fs "executable" (.ref e)
+            let fs := P.setField pc fs "index" (.int (BitVec.ofNat 32 p.2))
+            (acc.1.push (.addr nm.2.size), nm.2.alloc (.obj pc fs))) (#[], h)
+          .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.cls pc) r.1))
+        | some _, none => .fail (.unsupported "reflection (java.lang.reflect.Parameter is not part of the program)"))
+     | none => .fail .stuck)
+  -- Class.getConstantPool (`JVM_GetClassConstantPool`): an object that names the class
+  | "java/lang/Class.getConstantPool:()Ljdk/internal/reflect/ConstantPool;", [.ref r] =>
+    (match h.mirrorTy? r, refl.classNamed "jdk/internal/reflect/ConstantPool" with
+     | some (.cls _), some pc =>
+       .ret (some (.ref (.addr h.size))) (h.alloc (.obj pc (P.setField pc (P.fieldsOf pc) "constantPoolOop" (.ref r))))
+     | some (.cls _), none => .fail (.unsupported "reflection (jdk.internal.reflect.ConstantPool is not part of the program)")
+     | some _, _ => .ret (some (.ref .null)) h
+     | none, _ => .fail .stuck)
+  -- the entries of a constant pool (`JVM_ConstantPoolGetUTF8At` and its like): the model has
+  -- the entries annotations refer to; an entry of another kind is an IllegalArgumentException
+  | "jdk/internal/reflect/ConstantPool.getUTF8At0:(Ljava/lang/Object;I)Ljava/lang/String;", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.utf8 s) => .ret (some (.ref (.addr (h.newString s).1))) (h.newString s).2
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getIntAt0:(Ljava/lang/Object;I)I", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.int v) => .ret (some (.int (BitVec.ofInt 32 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getLongAt0:(Ljava/lang/Object;I)J", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.long v) => .ret (some (.long (BitVec.ofInt 64 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getFloatAt0:(Ljava/lang/Object;I)F", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.float v) => .ret (some (.float (BitVec.ofNat 32 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  | "jdk/internal/reflect/ConstantPool.getDoubleAt0:(Ljava/lang/Object;I)D", [.ref _, .ref cp, .int i] =>
+    (match (h.mirrorTy? cp).bind fun t => match t with | .cls c => refl.cpEntry c i.toNat | _ => none with
+     | some (.double v) => .ret (some (.double (BitVec.ofNat 64 v))) h
+     | some _ => throwNamed refl "illegalArgument" (utf16 "Wrong type at constant pool index") h
+     | none => .fail (.unsupported "a constant-pool entry the model has no record of"))
+  -- Class.getInterfaces0 (`JVM_GetClassInterfaces`): the direct superinterfaces in the class
+  -- file's order; `Cloneable` and `Serializable` for an array type; none for a primitive type
+  | "java/lang/Class.getInterfaces0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       .ret (some (.ref (.addr (classArray P h ((refl.interfaces c).map .cls)).1))) (classArray P h ((refl.interfaces c).map .cls)).2
+     | some (.arr _) =>
+       .ret (some (.ref (.addr (classArray P h [.cls Cls.cloneable, .cls Cls.serializable]).1)))
+         (classArray P h [.cls Cls.cloneable, .cls Cls.serializable]).2
+     | some _ => .ret (some (.ref (.addr (classArray P h []).1))) (classArray P h []).2
+     | none => .fail (h.notMirror r))
+  | "java/lang/Class.isRecord0:()Z", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h
+     | some _ => .ret (some (.int 0#32)) h
+     | none => .fail (h.notMirror r))
+  -- Class.getRecordComponents0 (`JVM_GetRecordComponents`): `null` for a class that is not a record
+  | "java/lang/Class.getRecordComponents0:()[Ljava/lang/reflect/RecordComponent;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.recordComponents c, refl.classNamed "java/lang/reflect/RecordComponent" with
+        | none, _ => .ret (some (.ref .null)) h
+        | some ms, some rc =>
+          (match ms.zipIdx.foldl (fun (acc : Option (Array Ref × Heap)) m =>
+                   acc.bind fun p => (newRecordComponent P refl rc c m.2 m.1 p.2).map fun q => (p.1.push (.addr q.1), q.2))
+                 (some (#[], h)) with
+           | some q => .ret (some (.ref (.addr q.2.size))) (q.2.alloc (.rarr (.cls rc) q.1))
+           | none => .fail (.unsupported "reflection on a record component with a type that is not part of the program"))
+        | some _, none => .fail (.unsupported "reflection (java.lang.reflect.RecordComponent is not part of the program)"))
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail (h.notMirror r))
+  -- Class.getPermittedSubclasses0 (`JVM_GetPermittedSubclasses`): `null` for a class that is not sealed
+  | "java/lang/Class.getPermittedSubclasses0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.permitted c with
+        | none => .ret (some (.ref .null)) h
+        | some ps =>
+          (match allSome ps with
+           | some cs => .ret (some (.ref (.addr (classArray P h (cs.map .cls)).1))) (classArray P h (cs.map .cls)).2
+           | none => .fail (.unsupported "a permitted subclass that is not part of the translated program")))
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail (h.notMirror r))
+  | "java/lang/Class.getNestHost0:()Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.nestHost c with
+        | some hc => .ret (some (.ref (.addr (h.mirror P (.cls hc)).1))) (h.mirror P (.cls hc)).2
+        | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
+     | some _ => .ret (some (.ref r)) h
+     | none => .fail (h.notMirror r))
+  -- Class.getNestMembers0 (`JVM_GetNestMembers`): the host, then its members
+  | "java/lang/Class.getNestMembers0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.nestHost c with
+        | some hc =>
+          (match allSome (refl.nestMembers hc) with
+           | some ms =>
+             .ret (some (.ref (.addr (classArray P h ((hc :: ms).map .cls)).1))) (classArray P h ((hc :: ms).map .cls)).2
+           | none => .fail (.unsupported "a nest member that is not part of the translated program"))
+        | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
+     | _ => .fail .stuck)
+  -- Class.getDeclaredClasses0 (`JVM_GetDeclaredClasses`)
+  | "java/lang/Class.getDeclaredClasses0:()[Ljava/lang/Class;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match allSome (refl.memberClasses c) with
+        | some ms => .ret (some (.ref (.addr (classArray P h (ms.map .cls)).1))) (classArray P h (ms.map .cls)).2
+        | none => .fail (.unsupported "a member class that is not part of the translated program"))
+     | some _ => .ret (some (.ref (.addr (classArray P h []).1))) (classArray P h []).2
+     | none => .fail (h.notMirror r))
+  -- Class.getGenericSignature0 (`JVM_GetClassSignature`): a new string, or `null`
+  | "java/lang/Class.getGenericSignature0:()Ljava/lang/String;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.classSignature c with
+        | some s => .ret (some (.ref (.addr (h.newString s).1))) (h.newString s).2
+        | none => .ret (some (.ref .null)) h)
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail (h.notMirror r))
+  -- Class.getClassFileVersion0 (`JVM_GetClassFileVersion`): for a primitive type the latest
+  -- version, which is that of the class file of `java.lang.Object` in this JVM's library
+  | "java/lang/Class.getClassFileVersion0:()I", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classVersion c)))) h
+     | some (.arr _) => .fail .stuck
+     | some _ => .ret (some (.int (BitVec.ofNat 32 (refl.classVersion Cls.object % 65536)))) h
+     | none => .fail (h.notMirror r))
+  -- Class.getClassAccessFlagsRaw0 (`JVM_GetClassAccessFlags`)
+  | "java/lang/Class.getClassAccessFlagsRaw0:()I", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classFlags c)))) h
+     | some (.arr _) => .fail .stuck
+     | some _ => .ret (some (.int 0x411#32)) h
+     | none => .fail (h.notMirror r))
   -- java.lang.String.intern: the canonical object with these contents (this one, if there is none yet)
   | "java/lang/String.intern:()Ljava/lang/String;", [.ref (.addr a)] =>
     (match h.strUnits? a with
@@ -1827,9 +3907,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some a => .ret (some (.ref (.addr a))) h
      | none => .fail (.unsupported "Thread.currentCarrierThread in a state the JVM's start-up has not set up"))
   | "java/lang/Thread.getNextThreadIdOffset:()J", [] => .ret (some (.long tidAddress)) h
-  -- ContinuationSupport.isSupported0: does the JVM have continuations (virtual threads)?
-  -- HotSpot on the 64-bit platforms the model stands for: yes
-  | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal true) h
+  -- ContinuationSupport.isSupported0: does the JVM have continuations?  The model's JVM does
+  -- not (HotSpot started with -XX:-VMContinuations, TRUST.md): the JDK then runs each virtual
+  -- thread on a platform thread of its own (java.lang.ThreadBuilders.BoundVirtualThread).
+  | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal false) h
   -- with one thread: giving up the processor changes nothing; an interrupt wakes nobody
   | "java/lang/Thread.yield0:()V", [] => .ret none h
   | "java/lang/Thread.interrupt0:()V", [.ref _] => .ret none h
@@ -1850,6 +3931,66 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- the JVM's record of a stack as `StackTraceElement`s: `JVM.run` keeps no stack
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V", _ =>
     .fail (.unsupported "a stack trace (needs the machine with threads)")
+  | "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;", _ =>
+    .fail (.unsupported "the class loaders on the stack (needs the machine with threads)")
+  | "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;", _ =>
+    .fail (.unsupported "a stack walk (needs the machine with threads)")
+  | "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I", _ =>
+    .fail (.unsupported "a stack walk (needs the machine with threads)")
+  -- StackStreamFactory.checkStackWalkModes: do the JDK's constants for the modes of a stack
+  -- walk agree with the JVM's?  (They are the JDK's own.)
+  | "java/lang/StackStreamFactory.checkStackWalkModes:()Z", [] => .ret (boolVal true) h
+  -- StackTraceElement.initStackTraceElement(element, frame) (`JVM_InitStackTraceElement`): the
+  -- element for a frame a stack walk has filled in — its class (in the frame's
+  -- `ResolvedMethodName`), the method's name and descriptor, and where it is in the method
+  -- (the machine put its instruction number where the JVM has the bytecode index)
+  | "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
+      [.ref (.addr e), .ref (.addr f)] =>
+    (match h.field? P f "classOrMemberName", h.field? P f "name", h.field? P f "type", h.field? P f "bci" with
+     | some (.ref (.addr rm)), some (.ref (.addr na)), some (.ref (.addr ta)), some (.int pc) =>
+       let desc : Option String :=
+         match h.strUnits? ta with
+         | some us => some (String.ofList (us.map Char.ofNat))
+         | none => (methodTypeOf P h (.addr ta)).map fun p => "(" ++ String.join (p.1.map P.descOf) ++ ")" ++ P.descOf p.2
+       (match h.field? P rm "vmholder", h.strUnits? na, desc with
+        | some (.ref cr), some nus, some d =>
+          (match h.mirrorTy? cr with
+           | some (.cls c) =>
+             (match (P c).bind fun C => h.fillFrame refl P e (C.name ++ "." ++ String.ofList (nus.map Char.ofNat) ++ ":" ++ d) pc.toNat with
+              | some h' => .ret none h'
+              | none => .fail .stuck)
+           | some _ => .fail .stuck
+           | none => .fail (h.notMirror cr))
+        | _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
+     | _, _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
+  | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
+    .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
+  -- Finalizer.isFinalizationEnabled (`JVM_IsFinalizationEnabled`): yes, unless the JVM is
+  -- started with --finalization=disabled (the model has no garbage collector: no finalizer runs)
+  | "java/lang/ref/Finalizer.isFinalizationEnabled:()Z", [] => .ret (boolVal true) h
+  -- which Internet protocols the machine has: the environment's
+  | "java/net/InetAddress.isIPv4Available:()Z", [] =>
+    .ret (boolVal (decide ((env.answer h.asked "IPv4 available" []).toNat % 2 = 0))) h.ask
+  | "java/net/InetAddress.isIPv6Supported:()Z", [] =>
+    .ret (boolVal (decide ((env.answer h.asked "IPv6 supported" []).toNat % 2 = 0))) h.ask
+  -- BootLoader.getSystemPackageLocation(name) (`JVM_GetSystemPackage`): where the boot loader
+  -- has the package from — `jrt:/<module>` — or null if it has loaded no class of it.  The
+  -- program's classes are loaded from the start (TRUST.md); a package the program has no
+  -- class of is not loaded.
+  | "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;", [.ref (.addr na)] =>
+    (match h.strUnits? na with
+     | some us =>
+       (match refl.bootPackage (String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) with
+        | some m => .ret (some (.ref (.addr (h.newString ("jrt:/" ++ m)).1))) (h.newString ("jrt:/" ++ m)).2
+        | none => .ret (some (.ref .null)) h)
+     | none => .fail (badObj (h.get? na)))
+  -- ObjectStreamClass.hasStaticInitializer (the JDK's ObjectStreamClass.c): does the class
+  -- itself declare a static initialiser?
+  | "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (boolVal ((refl.execs c).any fun e => e.name == "<clinit>")) h
+     | some _ => .ret (boolVal false) h
+     | none => .fail (h.notMirror r))
   | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
   | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
   | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"
@@ -1863,13 +4004,25 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- "the precise definition of canonical form is system-dependent"; it resolves symbolic
   -- links by asking the file system)
   | "java/io/UnixFileSystem.canonicalize0:(Ljava/lang/String;)Ljava/lang/String;", [.ref _, .ref (.addr a)] =>
-    askText env refl "canonical path" a h
+    -- (`.`, `..` and repeated slashes are resolved in the name; what else the canonical form
+    -- of that path is — symbolic links — the environment says)
+    (match h.strUnits? a with
+     | some us =>
+       (match env.text h.asked "canonical path" (absPath (utf16 env.cwd) us) with
+        | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+        | .error msg => throwIO refl msg h.ask)
+     | none => .fail (badObj (h.get? a)))
   -- UnixFileSystem.getBooleanAttributes0 (stat): 0 if there is no such file; otherwise
   -- BA_EXISTS (1), with BA_REGULAR (2) for a regular file or BA_DIRECTORY (4) for a directory
   | "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I", [.ref _, .ref (.addr f)] =>
-    askFile env P "file attributes" f h fun x =>
-      .int (bif decide (x.toNat % 4 = 0) then 0#32 else bif decide (x.toNat % 4 = 1) then 1#32
-            else bif decide (x.toNat % 4 = 2) then 3#32 else 5#32)
+    (match filePath? P h f with
+     | some name =>
+       (match h.fsKind env (absPath (utf16 env.cwd) name) with
+        | (.absent, h1) => .ret (some (.int 0#32)) h1
+        | (.other, h1) => .ret (some (.int 1#32)) h1
+        | (.file, h1) => .ret (some (.int 3#32)) h1
+        | (.dir, h1) => .ret (some (.int 5#32)) h1)
+     | none => .fail (badObj (h.get? f)))
   -- Class loading.  The classes of the program are there from the start (the JVM is free to
   -- load eagerly, JVMS §5.4): each has been loaded by its defining loader.
   -- ClassLoader.findLoadedClass0(name): "the class with the given binary name if this loader
@@ -1886,7 +4039,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           else
             (match loaderKind h l, refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
              | some k, some c =>
-               bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' then
+               -- (a class the program defines at run time is there once it has been defined)
+               bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&
+                  (!P.isRuntimeTy (.cls c) || (h.runtimeName? c).isSome) then
                  .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
                else .ret (some (.ref .null)) h
              | _, _ => .ret (some (.ref .null)) h)
@@ -1900,7 +4055,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        let cs := us.map Char.ofNat
        (match refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
         | some c =>
-          bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' then
+          bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&
+             (!P.isRuntimeTy (.cls c) || (h.runtimeName? c).isSome) then
             .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
           else .ret (some (.ref .null)) h
         | none =>
@@ -1909,6 +4065,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
              .fail (.unsupported ("class " ++ String.ofList cs ++ " of the run-time image is not part of the translated program"))
            | _ => .ret (some (.ref .null)) h))
      | none => .fail (badObj (h.get? na)))
+  -- the size of a page of memory (a power of two; 4096 and 16384 are common)
+  | "jvm2lean/Boot.pageSize:()I", [] =>
+    .ret (some (.int (BitVec.ofNat 32 (4096 * 2 ^ ((env.answer h.asked "page size" []).toNat % 5))))) h.ask
   | "jvm2lean/Boot.imageHas:(Ljava/lang/String;Ljava/lang/String;)Z", [.ref (.addr ma), .ref (.addr na)] =>
     (match h.strUnits? ma, h.strUnits? na with
      | some ms, some ns =>
@@ -1935,7 +4094,75 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             else .ret (some (.ref .null)) h)
      | _, _ => .fail .stuck)
   | "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
-      [.ref (.addr m), .int _, .ref _, .ref _, .ref _] => defineModule P m h
+      [.ref (.addr m), .int _, .ref _, .ref _, .ref pkgs] => defineModule P m pkgs h
+  -- the model's body of ProxyGenerator.generateProxyClass (Boot.java): the class file of the
+  -- proxy class generated for these interfaces and access flags when the program was
+  -- translated, with `name` in place of the name it was generated with
+  | "jvm2lean/Boot.proxyClassFile:(Ljava/lang/String;[Ljava/lang/Object;I)[B", [.ref name, .ref ifs, .int flags] =>
+    (match name, ifs with
+     | .addr na, .addr ia =>
+       (match h.strUnits? na, h.get? ia with
+        | some us, some (.rarr _ d) =>
+          (match allSome (d.toList.map fun r => match h.mirrorTy? r with | some (.cls c) => some c | _ => none) with
+           | some cs =>
+             (match refl.proxies.find? (fun p => p.1 == cs && p.2.1 == flags.toNat) with
+              | some (_, _, c) =>
+                (match refl.definable.lookup c with
+                 | some pieces =>
+                   let internal := us.map fun u => if u == 46 then 47 else u
+                   let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal
+                   bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
+                     .fail (.unsupported "a proxy class with a name that is not in ASCII")
+                   else
+                     .ret (some (.ref (.addr h.size)))
+                       (h.alloc (.iarr .byte ((List.intercalate entry pieces).map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+                 | none => .fail .stuck)
+              | none =>
+                .fail (.unsupported ("a proxy class for interfaces for which none was generated when the program was translated: "
+                  ++ String.intercalate ", " (cs.map fun c => P.typeName (.cls c)))))
+           | none => .fail (.unsupported "a proxy class for a type that is not a class of the program"))
+        | _, _ => .fail .stuck)
+     | _, _ => .sys .nullPointer .none h)
+  -- ClassLoader.defineClass0 (`JVM_LookupDefineClass`): a class defined through a `Lookup`.
+  -- The model has the ones that are ordinary classes (flags without HIDDEN_CLASS = 2) and are
+  -- not to be initialised at once; a hidden class is made of bytes generated for the occasion.
+  | "java/lang/ClassLoader.defineClass0:(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;",
+      [.ref loader, .ref _, .ref name, .ref bytes, .int off, .int len, .ref pd, .int initNow, .int flags, .ref _] =>
+    bif decide ((flags.toNat / 2) % 2 = 1) then
+      .fail (.unsupported "a hidden class defined at run time (MethodHandles.Lookup.defineHiddenClass)")
+    else bif initNow != 0#32 then .fail (.unsupported "a class defined at run time and initialised at once")
+    else defineClass refl P h loader name bytes off len pd
+  -- Boot.protectionDomain (what the model reads for the field `protectionDomain` of a `Class`
+  -- object): the JVM sets the field when a class loader defines the class.  The boot loader
+  -- gives none; a class the program defines at run time has the one it was defined with; for
+  -- any other class it says where the class was loaded from, which the model does not know.
+  | "jvm2lean/Boot.protectionDomain:(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", [.ref r] =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | .addr a =>
+       (match h.mirrorOf? a with
+        | some t =>
+          bif P.isRuntimeTy t then
+            (match h.field? P a "protectionDomain" with
+             | some v => .ret (some v) h
+             | none => .fail .stuck)
+          else bif decide (P.loaderOf t = 0) then .ret (some (.ref .null)) h
+          else .fail (.unsupported "the protection domain of a class a class loader has loaded (where the class comes from)")
+        | none => .fail (h.notMirror r)))
+  -- Boot.allocate (the model's body of Unsafe.allocateInstance): a new object of the class
+  | "jvm2lean/Boot.allocate:(Ljava/lang/Class;)Ljava/lang/Object;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match P c with
+        | some C =>
+          bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then
+            .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
+          else .ret (some (.ref (.addr h.size))) (h.alloc (.obj c C.fields))
+        | none => .fail .stuck)
+     | some _ => .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
+     | none => .sys .nullPointer .none h)
+  | "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
+      [.ref loader, .ref name, .ref bytes, .int off, .int len, .ref pd, .ref _] => defineClass refl P h loader name bytes off len pd
   -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in
   -- loaders delegate upwards: a loader sees the classes of the loaders before it.
   | "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;", [.ref n, .ref l] =>
@@ -1946,7 +4173,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some us, some k =>
           (match forNameTy refl (us.map Char.ofNat) with
            | some t =>
-             bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
+             bif P.isRuntimeTy t then
+               .fail (.unsupported "Class.forName of a class the program defines at run time")
+             else bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
              else .fail (.unsupported "Class.forName of a class the loader does not see (ClassNotFoundException)")
            | none =>
              -- not a class of the program: one that exists and the loader sees is outside the
@@ -1969,7 +4198,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.mirrorTy? r with
      | some (.cls c) => .init c h
      | some _ => .ret none h          -- array and primitive types have nothing to initialise
-     | none => .fail .stuck)
+     | none => .fail (h.notMirror r))
   | "java/lang/Thread.holdsLock:(Ljava/lang/Object;)Z", [.ref r] =>
     (match r with
      | .null => .sys .nullPointer .none h
@@ -2000,6 +4229,58 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (some (.long (env.answer h.asked "maxMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
   | "java/lang/Runtime.totalMemory:()J", [_] =>
     .ret (some (.long (env.answer h.asked "totalMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  -- the time zone of the system, by its identifier (`null`: unknown, the JDK then uses GMT)
+  | "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;", [.ref _] =>
+    (match env.text h.asked "time zone" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref .null)) h.ask)
+  | "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", [] =>
+    (match env.text h.asked "GMT offset" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref .null)) h.ask)
+  -- VM.getNanoTimeAdjustment(offset): the nanoseconds between `offset` seconds after the epoch
+  -- and now, or -1 if that is more than 2^32 seconds
+  | "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J", [.long offset] =>
+    let now := (env.answer h.asked "nanoseconds since the epoch" []).toNat % 2 ^ 62
+    let secs : Int := (now / 1000000000 : Nat) - offset.toInt
+    .ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)
+                       else BitVec.ofInt 64 (secs * 1000000000 + (now % 1000000000 : Nat))))) h.ask
+  -- ProcessHandleImpl.isAlive0(pid): when the process started (milliseconds since the epoch),
+  -- or -1 if there is no such process
+  | "java/lang/ProcessHandleImpl.isAlive0:(J)J", [.long pid] =>
+    .ret (some (.long (env.answer h.asked "process start time" [pid] &&& 0x7FFFFFFFFFFF#64))) h.ask
+  | "java/lang/ProcessHandleImpl.getCurrentPid0:()J", [] =>
+    .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "process id" []).toNat % 4194304)))) h.ask
+  -- Runtime.gc(): "a suggestion"; the model has no garbage collector
+  | "java/lang/Runtime.gc:()V", [_] => .ret none h
+  -- the environment variables: name, value, name, value, ... as byte arrays
+  | "java/lang/ProcessEnvironment.environ:()[[B", [] =>
+    let r := env.environ.foldl (fun (acc : Array Ref × Heap) nv =>
+      let a := acc.2.newBytes (utf8Of (utf16 nv.1))
+      let b := a.2.newBytes (utf8Of (utf16 nv.2))
+      ((acc.1.push (.addr a.1)).push (.addr b.1), b.2)) (#[], h)
+    .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.arr (.prim .byte)) r.1))
+  -- checksums
+  | "java/util/zip/CRC32.update:(II)I", [.int crc, .int b] =>
+    .ret (some (.int (BitVec.ofNat 32 (crc32Update crc.toNat [b.toNat % 256])))) h
+  | "java/util/zip/CRC32.updateBytes0:(I[BII)I", [.int crc, .ref (.addr b), .int off, .int len] =>
+    (match h.readBytes b off.toNat len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (crc32Update crc.toNat bytes)))) h
+     | none => .fail .stuck)
+  | "java/util/zip/CRC32.updateByteBuffer0:(IJII)I", [.int crc, .long addr, .int off, .int len] =>
+    (match (byteLoc h .null (addr.toNat + off.toNat)).bind fun (a, p) => h.readBytes a p len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (crc32Update crc.toNat bytes)))) h
+     | none => unsafeOutside)
+  | "java/util/zip/Adler32.update:(II)I", [.int ad, .int b] =>
+    .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat [b.toNat % 256])))) h
+  | "java/util/zip/Adler32.updateBytes:(I[BII)I", [.int ad, .ref (.addr b), .int off, .int len] =>
+    (match h.readBytes b off.toNat len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat bytes)))) h
+     | none => .fail .stuck)
+  | "java/util/zip/Adler32.updateByteBuffer:(IJII)I", [.int ad, .long addr, .int off, .int len] =>
+    (match (byteLoc h .null (addr.toNat + off.toNat)).bind fun (a, p) => h.readBytes a p len.toNat with
+     | some bytes => .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat bytes)))) h
+     | none => unsafeOutside)
   | "java/lang/Runtime.freeMemory:()J", [_] =>
     .ret (some (.long (env.answer h.asked "freeMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
   -- System properties as the JVM hands them to the library at start-up
@@ -2018,58 +4299,15 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- Descriptors are numbered from 3 in the order they are opened.
   | "java/io/FileInputStream.open0:(Ljava/lang/String;)V", [.ref (.addr s), .ref (.addr na)] =>
     (match h.strUnits? na, streamFd P h s with
-     | some path, some (d, _) =>
-       (match env.text h.asked "file contents" path with
-        | .ok bytes =>
-          let n := 3 + (h.named.filter fun p => p.1.startsWith "descriptor " && !p.1.endsWith " data").length
-          let h1 := h.ask.alloc (.larr false #[0#64])
-          let h2 := h1.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
-          let key := "descriptor " ++ toString n
-          (match h2.get? d with
-           | some (.obj dc dfs) =>
-             .ret none ({ h2 with named := (key, h.size) :: (key ++ " data", h1.size) :: h2.named }.put d
-               (.obj dc (P.setField dc dfs "fd" (.int (BitVec.ofNat 32 n)))))
-           | _ => .fail .stuck)
-        | .error msg => throwNamed refl "fileNotFound" (path ++ utf16 " (" ++ msg ++ utf16 ")") h.ask)
+     | some name, some (d, _) => openFile env refl P h d name false false false false
      | _, _ => .fail .stuck)
   -- FileInputStream.readBytes(b, off, len) (libjava `readBytes`): NullPointerException for a
   -- null array, IndexOutOfBoundsException for a bad range, 0 for len = 0, IOException
   -- "Stream Closed" for a closed stream; otherwise the number of bytes read, or -1 at the end
   | "java/io/FileInputStream.readBytes:([BII)I", [.ref (.addr s), .ref b, .int off, .int len] =>
-    (match b with
-     | .null => .sys .nullPointer .none h
-     | .addr ba =>
-       (match h.get? ba, streamFd P h s with
-        | some (.iarr .byte data), some (_, fd) =>
-          bif off.slt 0#32 || len.slt 0#32 || decide (data.size < off.toNat + len.toNat) then
-            throwNamed refl "indexOutOfBounds" [] h
-          else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
-          else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
-          else
-            (match unread env h fd.toNat with
-             | some (rest, pc, pos, h1) =>
-               bif rest.isEmpty then .ret (some (.int (-1#32))) h1
-               else
-                 let most := min len.toNat rest.length
-                 let n := 1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most
-                 let chunk := rest.take n
-                 let data' := (chunk.zipIdx).foldl (fun (acc : Array I32) p =>
-                   acc.setIfInBounds (off.toNat + p.2) ((BitVec.ofNat 8 p.1).signExtend 32)) data
-                 .ret (some (.int (BitVec.ofNat 32 n))) ((h1.ask.put ba (.iarr .byte data')).setPosition pc (pos + n))
-             | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
-        | some (.iarr .byte _), none => .fail .stuck
-        | o, _ => .fail (badObj o)))
+    readInto env refl P h s b off len
   -- FileInputStream.read0(): one byte (0..255), or -1 at the end
-  | "java/io/FileInputStream.read0:()I", [.ref (.addr s)] =>
-    (match streamFd P h s with
-     | some (_, fd) =>
-       bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
-       else
-         (match unread env h fd.toNat with
-          | some (b :: _, pc, pos, h1) => .ret (some (.int (BitVec.ofNat 32 b))) (h1.setPosition pc (pos + 1))
-          | some ([], _, _, h1) => .ret (some (.int (-1#32))) h1
-          | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
-     | none => .fail .stuck)
+  | "java/io/FileInputStream.read0:()I", [.ref (.addr s)] => readOne env refl P h s
   -- FileInputStream.available0(): how many bytes can be read without blocking: for a file
   -- the model opened, what is left of it; for standard input the environment's answer, at
   -- most what is left
@@ -2094,10 +4332,190 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.get? b with
      | some (.iarr .byte d) =>
        bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then
-         writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256)
+         (match writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256) with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
        else .fail (.unsupported "FileOutputStream.writeBytes outside the array")
      | o => .fail (badObj o))
-  | "java/io/FileOutputStream.write:(IZ)V", [.ref s, .int b, .int _] => writeOut P h s [b.toNat % 256]
+  | "java/io/FileOutputStream.write:(IZ)V", [.ref s, .int b, .int _] =>
+    (match writeOut P h s [b.toNat % 256] with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
+  -- FileOutputStream.open0(name, append) (libjava `fileOpen` with O_WRONLY | O_CREAT and
+  -- O_APPEND or O_TRUNC): the file is made if it is not there, and emptied unless it is opened
+  -- for appending.  FileNotFoundException "name (reason)" for a directory, or if the
+  -- directory the file would be in does not exist.
+  | "java/io/FileOutputStream.open0:(Ljava/lang/String;Z)V", [.ref (.addr s), .ref (.addr na), .int append] =>
+    (match h.strUnits? na, streamFd P h s with
+     | some name, some (d, _) => openFile env refl P h d name true true (decide (append = 0#32)) (decide (append ≠ 0#32))
+     | _, _ => .fail .stuck)
+  -- RandomAccessFile.open0(name, mode): mode 1 is read-only (the file must exist), with 2
+  -- (read-write) the file is made if it is not there; it is never emptied
+  | "java/io/RandomAccessFile.open0:(Ljava/lang/String;I)V", [.ref (.addr s), .ref (.addr na), .int mode] =>
+    (match h.strUnits? na, streamFd P h s with
+     | some name, some (d, _) => openFile env refl P h d name (decide ((mode.toNat / 2) % 2 = 1)) (decide ((mode.toNat / 2) % 2 = 1)) false false
+     | _, _ => .fail .stuck)
+  | "java/io/RandomAccessFile.readBytes0:([BII)I", [.ref (.addr s), .ref b, .int off, .int len] =>
+    readInto env refl P h s b off len
+  | "java/io/RandomAccessFile.read0:()I", [.ref (.addr s)] => readOne env refl P h s
+  | "java/io/RandomAccessFile.writeBytes0:([BII)V", [.ref s, .ref (.addr b), .int off, .int len] =>
+    (match h.get? b with
+     | some (.iarr .byte d) =>
+       bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then
+         (match writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256) with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
+       else throwNamed refl "indexOutOfBounds" [] h
+     | o => .fail (badObj o))
+  | "java/io/RandomAccessFile.write0:(I)V", [.ref s, .int b] =>
+    (match writeOut P h s [b.toNat % 256] with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
+  -- the position of an open file, its length, moving the position, cutting or extending it
+  | "java/io/RandomAccessFile.getFilePointer:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ pos _ => .ret (some (.long (BitVec.ofNat 64 pos))) h
+  | "java/io/FileInputStream.position0:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ pos _ => .ret (some (.long (BitVec.ofNat 64 pos))) h
+  | "java/io/RandomAccessFile.length0:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ _ d => .ret (some (.long (BitVec.ofNat 64 d.size))) h
+  | "java/io/FileInputStream.length0:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ _ d => .ret (some (.long (BitVec.ofNat 64 d.size))) h
+  | "java/io/RandomAccessFile.seek0:(J)V", [.ref (.addr s), .long pos] =>
+    withFile refl P h s fun pc _ _ _ => .ret none (h.setPosition pc pos.toNat)
+  -- FileInputStream.skip0(n) (lseek SEEK_CUR): the position may go past the end, not before
+  -- the start; the answer is how far it moved
+  | "java/io/FileInputStream.skip0:(J)J", [.ref (.addr s), .long n] =>
+    withFile refl P h s fun pc _ pos _ =>
+      bif (BitVec.ofNat 64 pos + n).slt 0#64 then throwNamed refl "ioException" (utf16 "Invalid argument") h
+      else .ret (some (.long n)) (h.setPosition pc (BitVec.ofNat 64 pos + n).toNat)
+  -- RandomAccessFile.setLength0(n) (ftruncate): cut, or extended with zeros; a position past
+  -- the new end moves to it
+  | "java/io/RandomAccessFile.setLength0:(J)V", [.ref (.addr s), .long n] =>
+    withFile refl P h s fun pc dc pos d =>
+      .ret none (((h.put dc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).setPosition pc
+        (min pos n.toNat)))
+  -- is the descriptor open on a regular file?  One the model opened is; for standard input
+  -- the environment knows
+  | "java/io/FileInputStream.isRegularFile0:(Ljava/io/FileDescriptor;)Z", [.ref _, .ref (.addr d)] =>
+    (match h.field? P d "fd" with
+     | some (.int n) =>
+       bif (h.named.lookup ("descriptor " ++ toString n.toNat ++ " data")).isSome && !decide (n = 0#32) then .ret (boolVal true) h
+       else .ret (boolVal (decide ((env.answer h.asked "regular file" [n.zeroExtend 64]).toNat % 2 = 1))) h.ask
+     | _ => .fail .stuck)
+  | "java/io/FileDescriptor.sync0:()V", [.ref _] => .ret none h
+  -- java.io.File on Unix: questions about a path, and changes to the file system
+  | "java/io/UnixFileSystem.getLength0:(Ljava/io/File;)J", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.file, h1) =>
+          (match h1.fsData env p with
+           | .ok (a, h2) => .ret (some (.long (BitVec.ofNat 64 (match h2.get? a with | some (.iarr _ d) => d.size | _ => 0)))) h2
+           | .error _ => .ret (some (.long 0#64)) h1.ask)
+        | (.absent, h1) => .ret (some (.long 0#64)) h1
+        -- (the size of a directory or a device is the file system's business)
+        | (_, h1) => .ret (some (.long (env.answer h1.asked "file length" (p.map (BitVec.ofNat 64))))) h1.ask)
+     | none => .fail (badObj (h.get? f)))
+  | "java/io/UnixFileSystem.getLastModifiedTime0:(Ljava/io/File;)J", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) => .ret (some (.long 0#64)) h1
+        | (_, h1) => .ret (some (.long (env.answer h1.asked "file time" (p.map (BitVec.ofNat 64))))) h1.ask)
+     | none => .fail (badObj (h.get? f)))
+  -- (no permissions: what exists can be read, written and executed)
+  | "java/io/UnixFileSystem.checkAccess0:(Ljava/io/File;I)Z", [.ref _, .ref (.addr f), .int _] =>
+    (match filePath? P h f with
+     | some name =>
+       (match h.fsKind env (absPath (utf16 env.cwd) name) with
+        | (k, h1) => .ret (boolVal (decide (k ≠ .absent))) h1)
+     | none => .fail (badObj (h.get? f)))
+  -- createFileExclusively0(path) (open with O_CREAT | O_EXCL): false if something is there;
+  -- IOException if the directory is not
+  | "java/io/UnixFileSystem.createFileExclusively0:(Ljava/lang/String;)Z", [.ref _, .ref (.addr na)] =>
+    (match h.strUnits? na with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) =>
+          (match h1.fsKind env (parentPath p) with
+           | (.dir, h2) => .ret (boolVal true) (h2.fsCreate p).2
+           | (.absent, h2) => throwNamed refl "ioException" (utf16 "No such file or directory") h2
+           | (_, h2) => throwNamed refl "ioException" (utf16 "Not a directory") h2)
+        | (_, h1) => .ret (boolVal false) h1)
+     | none => .fail (badObj (h.get? na)))
+  -- delete0 (remove): a file, or a directory with nothing in it
+  | "java/io/UnixFileSystem.delete0:(Ljava/io/File;)Z", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) => .ret (boolVal false) h1
+        | (.dir, h1) =>
+          (match h1.fsEntries env p with
+           | ([], h2) => .ret (boolVal true) (h2.fsRecord p "gone" 0)
+           | (_, h2) => .ret (boolVal false) h2)
+        | (_, h1) => .ret (boolVal true) (h1.fsRecord p "gone" 0))
+     | none => .fail (badObj (h.get? f)))
+  -- createDirectory0 (mkdir): true if the directory was made
+  | "java/io/UnixFileSystem.createDirectory0:(Ljava/io/File;)Z", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) =>
+          (match h1.fsKind env (parentPath p) with
+           | (.dir, h2) => .ret (boolVal true) (h2.fsRecord p "dir" 0)
+           | (_, h2) => .ret (boolVal false) h2)
+        | (_, h1) => .ret (boolVal false) h1)
+     | none => .fail (badObj (h.get? f)))
+  -- list0 (readdir): the names in a directory, `null` if it is not one.  Their order is the
+  -- file system's ("there is no guarantee that the name strings in the resulting array will
+  -- appear in any specific order"): the environment says where the list starts.
+  | "java/io/UnixFileSystem.list0:(Ljava/io/File;)[Ljava/lang/String;", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.dir, h1) =>
+          (match h1.fsEntries env p with
+           | (names, h2) =>
+             let k := bif decide (names.length ≤ 1) then 0 else (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length]).toNat % names.length
+             let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
+             let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
+               (acc.1.push (.addr (acc.2.newStringUnits n).1), (acc.2.newStringUnits n).2)) (#[], h3)
+             .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.cls Cls.string) r.1)))
+        | (_, h1) => .ret (some (.ref .null)) h1)
+     | none => .fail (badObj (h.get? f)))
+  -- rename0: a regular file moves (onto another regular file, which it replaces); other
+  -- cases are outside the model
+  | "java/io/UnixFileSystem.rename0:(Ljava/io/File;Ljava/io/File;)Z", [.ref _, .ref (.addr f), .ref (.addr g)] =>
+    (match filePath? P h f, filePath? P h g with
+     | some from_, some to_ =>
+       let p := absPath (utf16 env.cwd) from_
+       let q := absPath (utf16 env.cwd) to_
+       (match h.fsKind env p with
+        | (.absent, h1) => .ret (boolVal false) h1
+        | (.file, h1) =>
+          (match h1.fsKind env q, h1.fsData env p with
+           | (.dir, h2), _ => .ret (boolVal false) h2
+           | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
+           | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+           | (_, _), .ok (a, h3) =>
+             (match h3.fsKind env (parentPath q) with
+              | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+              | (_, h4) => .ret (boolVal false) h4))
+        | (_, _) => .fail (.unsupported "renaming a directory"))
+     | _, _ => .fail .stuck)
+  | "java/io/UnixFileSystem.setLastModifiedTime0:(Ljava/io/File;J)Z", _ => .fail (.unsupported "setting the time of a file")
+  | "java/io/UnixFileSystem.setReadOnly0:(Ljava/io/File;)Z", _ => .fail (.unsupported "file permissions")
+  | "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", _ => .fail (.unsupported "file permissions")
+  | "java/io/UnixFileSystem.getSpace0:(Ljava/io/File;I)J", [.ref _, .ref _, .int t] =>
+    .ret (some (.long (env.answer h.asked "disk space" [t.zeroExtend 64] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  | "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J", [.ref _, .ref _] =>
+    .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "longest file name" []).toNat % 4096)))) h.ask
   -- Enum constants (called from the model's version of Class.getEnumConstantsShared, which
   -- in the JDK finds and calls the method `values()` by reflection)
   | "jvm2lean/Boot.enumValues:(Ljava/lang/Class;)[Ljava/lang/Object;", [.ref r] =>

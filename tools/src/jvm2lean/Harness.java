@@ -1524,11 +1524,143 @@ public final class Harness {
         return sb.toString();
     }
 
+    // ---- the file system -------------------------------------------------------------
+
+    /**
+     * The directory the harness empties before every run and looks into after it: the working
+     * directory, if {@code -Djvm2lean.sandbox} names it, it has no symbolic link in its path
+     * and it was empty when the harness started.  Without the property the harness touches no
+     * file (and what a run leaves in the file system is not part of its outcome).
+     */
+    private static final Path SANDBOX = sandbox();
+
+    private static Path sandbox() {
+        String p = System.getProperty("jvm2lean.sandbox");
+        if (p == null) return null;
+        try {
+            Path s = Path.of(p);
+            if (!s.isAbsolute() || !s.toRealPath().toString().equals(p) || !p.equals(System.getProperty("user.dir"))) {
+                throw new IllegalStateException("jvm2lean.sandbox must be the working directory, by its real path: " + p);
+            }
+            try (java.util.stream.Stream<Path> in = Files.list(s)) {
+                if (in.findAny().isPresent()) throw new IllegalStateException("jvm2lean.sandbox is not empty: " + p);
+            }
+            return s;
+        } catch (IOException e) {
+            throw new IllegalStateException("jvm2lean.sandbox: " + e);
+        }
+    }
+
+    /** Remove everything in the sandbox (links are removed, not followed). */
+    private static void cleanSandbox() {
+        if (SANDBOX == null) return;
+        try {
+            Files.walkFileTree(SANDBOX, new java.nio.file.SimpleFileVisitor<Path>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) throws IOException {
+                    Files.delete(f);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException {
+                    if (!d.equals(SANDBOX)) Files.delete(d);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot empty the sandbox: " + e);
+        }
+    }
+
+    /**
+     * What a run left in the sandbox: {@code | fs} and, by path, {@code F<path>=<bytes>} for a
+     * regular file and {@code D<path>} for a directory (paths relative to the sandbox, in
+     * hexadecimal).  Mirror of {@code showFs} in Run/Text.lean.
+     */
+    private static String fsSnapshot() {
+        if (SANDBOX == null) return "";
+        TreeMap<String, String> entries = new TreeMap<>();
+        try (java.util.stream.Stream<Path> in = Files.walk(SANDBOX)) {
+            for (Path f : (Iterable<Path>) in::iterator) {
+                if (f.equals(SANDBOX)) continue;
+                String rel = SANDBOX.relativize(f).toString();
+                if (Files.isDirectory(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) entries.put(rel, "D" + Ir.hex(rel));
+                else if (Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                    entries.put(rel, "F" + Ir.hex(rel) + "=" + java.util.HexFormat.of().formatHex(Files.readAllBytes(f)));
+                } else entries.put(rel, "O" + Ir.hex(rel));
+            }
+        } catch (IOException | java.io.UncheckedIOException e) {
+            throw new IllegalStateException("cannot read the sandbox: " + e);
+        }
+        if (entries.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(" | fs");
+        for (String e : entries.values()) sb.append(' ').append(e);
+        return sb.toString();
+    }
+
     /** {@code withCallers}: for methods run by {@link #runInThread}, with the frames below them. */
     public static String settings(boolean withCallers) throws ReflectiveOperationException {
         Class<?> raw = Class.forName("jdk.internal.util.SystemProps$Raw");
         StringBuilder sb = new StringBuilder();
         if (withCallers) sb.append(callerLines());
+        // the working directory; and the sandbox, which every run finds empty
+        sb.append("cwd ").append(Ir.hex(System.getProperty("user.dir"))).append('\n');
+        // files of this JVM's own installation that the JDK reads when it needs them: its
+        // configuration and its time zone data (every test environment of the model has them)
+        Path home = Path.of(System.getProperty("java.home"));
+        List<Path> own = new ArrayList<>();
+        try (java.util.stream.Stream<Path> in = Files.walk(home.resolve("conf"))) {
+            in.filter(Files::isRegularFile).forEach(own::add);
+        } catch (IOException | java.io.UncheckedIOException e) {
+            // no configuration directory
+        }
+        own.add(home.resolve("lib/tzdb.dat"));
+        own.add(home.resolve("lib/security/default.policy"));
+        own.add(home.resolve("lib/security/blocked.certs"));
+        own.sort(null);
+        for (Path f : own) {
+            try {
+                if (Files.isRegularFile(f) && Files.size(f) < (1 << 20)) {
+                    String hx = java.util.HexFormat.of().formatHex(Files.readAllBytes(f));
+                    sb.append("file ").append(Ir.hex(f.toString())).append(' ').append(hx.isEmpty() ? "-" : hx).append('\n');
+                }
+            } catch (IOException e) {
+                // not readable: not recorded
+            }
+        }
+        // the directories of the class path: every test environment has exactly their files
+        // (the JDK looks there for resources: the files of services, of resource bundles)
+        for (String entry : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+            if (entry.isEmpty()) continue;
+            Path dir = Path.of(entry).toAbsolutePath().normalize();
+            if (!Files.isDirectory(dir)) continue;
+            sb.append("closed ").append(Ir.hex(dir.toString())).append('\n');
+            try (java.util.stream.Stream<Path> in = Files.walk(dir)) {
+                for (Path f : in.filter(Files::isRegularFile).sorted().toList()) {
+                    if (!f.toString().endsWith(".class") && Files.size(f) < (1 << 16)) {
+                        String hx = java.util.HexFormat.of().formatHex(Files.readAllBytes(f));
+                        sb.append("file ").append(Ir.hex(f.toString())).append(' ').append(hx.isEmpty() ? "-" : hx).append('\n');
+                    } else {
+                        sb.append("have ").append(Ir.hex(f.toString())).append('\n');
+                    }
+                }
+            } catch (IOException | java.io.UncheckedIOException e) {
+                // not readable: not recorded
+            }
+        }
+        // the time zone of this machine
+        sb.append("tz ").append(Ir.hex(java.util.TimeZone.getDefault().getID())).append('\n');
+        // the size of a page of memory on this machine
+        try {
+            Class<?> u = Class.forName("sun.misc.Unsafe");
+            java.lang.reflect.Field f = u.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            sb.append("pagesize ").append(u.getMethod("pageSize").invoke(f.get(null))).append('\n');
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // unknown: the model's environments choose
+        }
+        if (SANDBOX != null) sb.append("sandbox ").append(Ir.hex(SANDBOX.toString())).append('\n');
         Method vm = raw.getDeclaredMethod("vmProperties");
         vm.setAccessible(true);
         for (String s : (String[]) vm.invoke(null)) if (s != null) sb.append("vmprop ").append(Ir.hex(s)).append('\n');
@@ -1548,7 +1680,9 @@ public final class Harness {
      * model's interpreter is told to initialise them once as well, before the cases, instead of
      * in every case.
      */
-    static final String[] WARM = {"java/math/BigInteger", "java/math/BigDecimal"};
+    static final String[] WARM = {"java/math/BigInteger", "java/math/BigDecimal",
+        // the JDK's common cleaner (its thread is running in every JVM that has opened a file)
+        "jdk/internal/ref/CleanerFactory"};
 
     /** A run that allocates more than this is not compared (the model has no notion of memory). */
     private static final long MAX_ALLOCATION = 32L << 20;
@@ -1579,6 +1713,7 @@ public final class Harness {
             STDIN.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         java.io.PrintStream out0 = System.out;
         java.io.PrintStream err0 = System.err;
+        cleanSandbox();
         System.setOut(stdStream(o1, System.getProperty("stdout.encoding")));
         System.setErr(stdStream(o2, System.getProperty("stderr.encoding")));
         Thread t = new Thread(null, () -> {
@@ -1590,7 +1725,9 @@ public final class Harness {
             }
             allocated[0] = mx.getCurrentThreadAllocatedBytes() - before;
         }, "main", 512 * 1024);
-        t.setDaemon(true);
+        // (like the thread a JVM starts a program in: not a daemon; a run that does not end in
+        // time is left behind, and the harness ends the JVM itself: Main)
+        t.setDaemon(false);
         t.start();
         t.join(MAX_MILLIS);
         System.setIn(in0);
@@ -1607,6 +1744,6 @@ public final class Harness {
         if (out[0] == null && why[0] == null) why[0] = "harness:no result";
         if (out[0] == null) return null;
         // not flushed: what is still in a stream's own buffer has not been written
-        return out[0] + written(1, o1) + written(2, o2);
+        return out[0] + written(1, o1) + written(2, o2) + fsSnapshot();
     }
 }
