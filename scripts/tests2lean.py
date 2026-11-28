@@ -7,8 +7,9 @@ Evidence-derived, no judgement involved: an assertion such as
 
 states an expected behaviour.  For every assertion of a simple literal form on a
 transcribed method, this script emits a theorem saying that the Lean model, run on the
-method's bytecode, produces exactly that outcome; the proof is evaluation by the Lean
-kernel (`decide +kernel`, no native code).  Each theorem cites its test line.
+method's bytecode, produces exactly that outcome when called in the empty heap, in every
+environment; the proof is evaluation by the Lean kernel (`kernel_rfl`, no native code).
+Each theorem cites its test line.
 
 Recognised forms (arguments must be integer/char/boolean literals, `Integer.MAX_VALUE`
 style constants, simple constant arithmetic, or `new int[] {...}`):
@@ -37,8 +38,8 @@ CONSTS = {
 INTLIKE = {"int", "boolean", "byte", "short", "char"}
 ARRAYS = {"int[]": ("int", 32), "long[]": (None, 64), "boolean[]": ("bool", 32), "byte[]": ("byte", 32),
           "short[]": ("short", 32), "char[]": ("char", 32)}
-FUEL = 200000
-MAX_KERNEL_STEPS = 1500   # longer runs are checked by the compiled interpreter only (kernel evaluation cost)
+FUEL = 100000000
+KERNEL_FUEL = 20000       # longer runs are checked by the compiled interpreter only (kernel evaluation cost)
 
 
 def split_args(s):
@@ -163,14 +164,14 @@ def lean_args(bound):
                 continue
             kind, bits = ARRAYS[p]
             elems = ", ".join(lit(x, bits) for x in v)
-            obj = f"HeapObj.larr #[{elems}]" if kind is None else f"HeapObj.iarr ElemKind.{kind} #[{elems}]"
+            obj = f"HeapObj.larr false #[{elems}]" if kind is None else f"HeapObj.iarr ElemKind.{kind} #[{elems}]"
             vals.append(f"Value.ref (Ref.addr {len(heap)})")
             heap.append(obj)
         elif p == "long":
             vals.append(f"Value.long {lit(v, 64)}")
         else:
             vals.append(f"Value.int {lit(v, 32)}")
-    return "[" + ", ".join(vals) + "]", "#[" + ", ".join(heap) + "]"
+    return "[" + ", ".join(vals) + "]", ("{ objs := #[" + ", ".join(heap) + "] }" if heap else "{}")
 
 
 def case_lines(bound):
@@ -270,34 +271,47 @@ def main():
                             continue
                         expect = ("threw", EXN[short])
                     found.append({"file": rel, "line": ln, "quote": line.strip(), "method": c["key"],
-                                  "id": c["id"], "lean": c["lean"], "bound": bound, "expect": expect})
+                                  "id": c["id"], "cls": c["class"], "lean": c["lean"], "bound": bound,
+                                  "expect": expect})
                     break
 
-    # pre-check with the compiled interpreter
+    # pre-check with the compiled interpreter: in the empty heap (JVMRUN_NOBOOT), first with the
+    # fuel the kernel will be given, then with plenty
     work = os.path.dirname(out_json)
     os.makedirs(work, exist_ok=True)
-    cases = os.path.join(work, "tests.cases")
-    with open(cases, "w") as f:
-        for i, a in enumerate(found):
-            f.write(f"case t{i} {a['id']} {FUEL}\n")
-            for l in case_lines(a["bound"]):
-                f.write(l + "\n")
     ir = os.path.join(os.path.dirname(manifest_path), "program.ir")
-    r = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; {jvmrun} {ir} {cases}"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit("jvmrun failed: " + r.stderr[:500])
-    actual = dict(l.split(" ", 1) for l in r.stdout.strip().split("\n") if l)
-    r2 = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; {jvmrun} --steps {ir} {cases}"],
-                        capture_output=True, text=True)
-    if r2.returncode != 0:
-        sys.exit("jvmrun --steps failed: " + r2.stderr[:500])
-    steps = {k: int(v) for k, v in (l.split(" ", 1) for l in r2.stdout.strip().split("\n") if l)}
+
+    def interpret(fuel, tag):
+        cases = os.path.join(work, f"tests.{tag}.cases")
+        with open(cases, "w") as f:
+            for i, a in enumerate(found):
+                f.write(f"case t{i} {a['cls']} {a['id']} {fuel}\n")
+                for l in case_lines(a["bound"]):
+                    f.write(l + "\n")
+        r = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; JVMRUN_NOBOOT=1 {jvmrun} {ir} {cases}"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("jvmrun failed: " + r.stderr[:500])
+        return dict(l.split(" ", 1) for l in r.stdout.strip().split("\n") if l)
+
+    quick = interpret(KERNEL_FUEL, "kernel")
+    actual = interpret(FUEL, "full")
+    names = {}
+    for l in open(ir + ".names", encoding="utf-8") if os.path.exists(ir + ".names") else []:
+        k, i_, n = l.rstrip("\n").split(" ", 2)
+        if k == "C":
+            names[n] = i_
+    by_owner = {m["owner"]: m for m in manifest["methods"] if "lean" in m}
+
+    def exn_cls(internal):
+        """Lean constant for the id of a class: any method of the class names its namespace."""
+        return "Gen." + internal.replace("/", "_").replace("$", "_S_") + ".cls"
 
     lean = ["/- Generated by scripts/tests2lean.py from the subject's unit tests. DO NOT EDIT.",
             "   Each theorem states an assertion of the subject's own test suite for the Lean model of the",
             "   method's bytecode, and is proved by kernel evaluation. -/",
             "import Specs.Lib", "import Gen.Facts", "", "open JVM Gen SpecLib", "", "set_option maxRecDepth 100000", "", "namespace Specs.Tests", ""]
+    lean[2] = "   method's bytecode, called in the empty heap, in every environment; proved by kernel evaluation. -/"
     records, disagreements, n_ok = [], [], 0
     seen_names = set()
     for i, a in enumerate(found):
@@ -317,12 +331,13 @@ def main():
             k += 1
             name = f"{base}_{k}"
         seen_names.add(name)
-        n_steps = steps.get(f"t{i}", 0)
-        if ok and n_steps > MAX_KERNEL_STEPS:
+        if ok and quick.get(f"t{i}", "") != got:
             # the model agrees with the test, but the run is too long to replay in the kernel
             status, ok = "interpreter-only", False
+        if not ok and status == "not-evaluated" and head.startswith("envdep"):
+            status = "environment-dependent"
         rec = {"theorem": f"Specs.Tests.{name}" if ok else None, "file": a["file"], "line": a["line"],
-               "quote": a["quote"], "method": a["method"], "status": status, "model": head, "steps": n_steps}
+               "quote": a["quote"], "method": a["method"], "status": status, "model": head[:200]}
         records.append(rec)
         if status == "model-disagrees":
             disagreements.append(rec)
@@ -332,14 +347,14 @@ def main():
         args, heap = lean_args(a["bound"])
         lean.append(f"/-- `{a['file']}:{a['line']}`: `{a['quote']}` -/")
         if kind == "threw":
-            lean.append(f"theorem {name} :\n    ∃ m h', Calls Prog {a['lean']}.id {args} {heap}\n"
-                        f"      (Outcome.threw {{ cls := \"{val}\", msg := m }} h') :=\n"
-                        f"  throws_of_run {FUEL} (by decide +kernel)\n")
+            lean.append(f"theorem {name} (env : Env) :\n    ∃ a h', Calls (Prog env) {a['cls']} {a['lean']}.id {args} {heap}\n"
+                        f"      (Outcome.threw a h') ∧ IsExn h' a {exn_cls(val)} :=\n"
+                        f"  throws_of_run {KERNEL_FUEL} (by kernel_rfl)\n")
         else:
             v = f"Value.long {lit(val, 64)}" if kind == "long" else f"Value.int {lit(val, 32)}"
-            lean.append(f"theorem {name} :\n    ∃ h', Calls Prog {a['lean']}.id {args} {heap}\n"
+            lean.append(f"theorem {name} (env : Env) :\n    ∃ h', Calls (Prog env) {a['cls']} {a['lean']}.id {args} {heap}\n"
                         f"      (Outcome.returned (some ({v})) h') :=\n"
-                        f"  returns_of_run {FUEL} (by decide +kernel)\n")
+                        f"  returns_of_run {KERNEL_FUEL} (by kernel_rfl)\n")
     lean.append("end Specs.Tests")
     open(out_lean, "w", encoding="utf-8").write("\n".join(lean) + "\n")
     json.dump({"assertions": records}, open(out_json, "w"), indent=1, ensure_ascii=False)

@@ -4,10 +4,26 @@
   NOT trusted: only definitions used to *state* observations about runs of the model
   (`returnsB`, `throwsB`) and lemmas about them.
 -/
+import Lean
 import JVM
 
 namespace SpecLib
 open JVM
+
+open Lean Elab Tactic Meta in
+/-- Close a goal `a = b` with `Eq.refl b`, leaving it to the **kernel** to check that `a`
+    evaluates to `b`.  Unlike `decide +kernel` this works under hypotheses and with variables
+    in the goal (an arbitrary environment `env`): the kernel evaluates as far as the term
+    determines, and rejects the proof if that is not all the way to `b`. -/
+elab "kernel_rfl" : tactic => do
+  let g ← getMainGoal
+  let tgt ← instantiateMVars (← g.getType)
+  match tgt.eq? with
+  | some (ty, _, rhs) =>
+    let u ← getLevel ty
+    g.assign (mkApp2 (mkConst ``Eq.refl [u]) ty rhs)
+    replaceMainGoal []
+  | none => throwError "kernel_rfl: the goal is not an equation"
 
 /-- The run `r` returned exactly the value `v`. -/
 def returnsB (r : Option Outcome) (v : Value) : Bool :=
@@ -15,16 +31,22 @@ def returnsB (r : Option Outcome) (v : Value) : Bool :=
   | some (.returned (some x) _) => decide (x = v)
   | _ => false
 
-/-- The run `r` ended with an uncaught exception of class `cls`. -/
-def throwsB (r : Option Outcome) (cls : String) : Bool :=
+/-- The run `r` ended with an uncaught exception whose class has id `cls`. -/
+def throwsB (r : Option Outcome) (cls : Nat) : Bool :=
   match r with
-  | some (.threw e _) => decide (e.cls = cls)
+  | some (.threw a h) =>
+    (match h.get? a with
+     | some (.obj c _) => decide (c = cls)
+     | _ => false)
   | _ => false
 
+/-- The exception object at `a` in `h` is an instance of exactly the class with id `cls`. -/
+def IsExn (h : Heap) (a : Nat) (cls : Nat) : Prop := ∃ fs, h.get? a = some (.obj cls fs)
+
 /-- A concrete run of the model that returns `v` is a terminating call returning `v`. -/
-theorem returns_of_run {P : Program} {g : Nat} {args : List Value} {h : Heap} {v : Value} (n : Nat)
-    (hr : returnsB (invoke P n g args h) v = true) :
-    ∃ h', Calls P g args h (.returned (some v) h') := by
+theorem returns_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} {v : Value} (n : Nat)
+    (hr : returnsB (run P n (.invoke (.static c g) args h)) v = true) :
+    ∃ h', Calls P c g args h (.returned (some v) h') := by
   unfold returnsB at hr
   split at hr
   · rename_i x h' heq
@@ -32,20 +54,40 @@ theorem returns_of_run {P : Program} {g : Nat} {args : List Value} {h : Heap} {v
     exact ⟨h', n, by rw [heq, hx]⟩
   · cases hr
 
-/-- A concrete run of the model that throws `cls` is a terminating call throwing `cls`. -/
-theorem throws_of_run {P : Program} {g : Nat} {args : List Value} {h : Heap} {cls : String} (n : Nat)
-    (hr : throwsB (invoke P n g args h) cls = true) :
-    ∃ m h', Calls P g args h (.threw { cls := cls, msg := m } h') := by
+/-- A concrete run of the model that throws an instance of `cls` is a terminating call that does. -/
+theorem throws_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} {cls : Nat} (n : Nat)
+    (hr : throwsB (run P n (.invoke (.static c g) args h)) cls = true) :
+    ∃ a h', Calls P c g args h (.threw a h') ∧ IsExn h' a cls := by
   unfold throwsB at hr
   split at hr
-  · rename_i e h' heq
-    have hc : e.cls = cls := of_decide_eq_true hr
-    exact ⟨e.msg, h', n, by rw [heq, ← hc]⟩
+  · rename_i a h' heq
+    split at hr
+    · rename_i c' fs hget
+      have hc : c' = cls := of_decide_eq_true hr
+      exact ⟨a, h', ⟨n, heq⟩, fs, by rw [hget, hc]⟩
+    · cases hr
   · cases hr
 
+/-- Follow lifted code whose next steps are determined: jumps, up to a `halt`. -/
+macro "arun" : tactic => `(tactic| repeat (first | exact ARun.halt | apply ARun.jump))
+
+/-- One step of lifted code: unfold the block (with the given definitions and facts about its
+    branch conditions) and take the jump it makes. -/
+macro "astep" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  `(tactic| (simp only [AReaches, Bool.cond_true, Bool.cond_false, decide_true, decide_false, Bool.not_true,
+      Bool.not_false, $ls,*]; apply ARun.jump))
+
+/-- The last step of lifted code: unfold the block and stop at its `halt`. -/
+macro "ahalt" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  `(tactic| (simp only [AReaches, Bool.cond_true, Bool.cond_false, decide_true, decide_false, Bool.not_true,
+      Bool.not_false, $ls,*]; exact ARun.halt))
+
+/-- Some environment (to refute a claim it is enough to refute it in one). -/
+def env0 : Env := { answer := fun _ _ _ => 0, hash := fun _ => 0, vmProps := [], platformProps := [] }
+
 /-- A concrete run with outcome `o` is a terminating call with outcome `o`. -/
-theorem calls_of_run {P : Program} {g : Nat} {args : List Value} {h : Heap} {o : Outcome} (n : Nat)
-    (hr : invoke P n g args h = some o) : Calls P g args h o := ⟨n, hr⟩
+theorem calls_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} {o : Outcome} (n : Nat)
+    (hr : run P n (.invoke (.static c g) args h) = some o) : Calls P c g args h o := ⟨n, hr⟩
 
 /-! ### `lcmp` followed by a comparison with zero (how javac compiles `long` comparisons) -/
 

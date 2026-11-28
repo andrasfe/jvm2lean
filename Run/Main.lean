@@ -30,9 +30,13 @@ def main (args : List String) : IO UInt32 := do
         | none => [3, 2, 1]
       for seed in seeds do
         let P := prog.program (settings.env seed)
-        match bootHeap prog P (trace && seed == 1) with
-        | .ok h => envs := (P, h) :: envs
-        | .error e => IO.eprintln e; return 3
+        if (← IO.getEnv "JVMRUN_NOBOOT").isSome then
+          -- cases start in the empty heap (the unit tests turned into theorems are stated for it)
+          envs := (P, {}) :: envs
+        else
+          match bootHeap prog P (trace && seed == 1) with
+          | .ok h => envs := (P, h) :: envs
+          | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout
       for c in cases do
         out.putStrLn (runCase envs c)

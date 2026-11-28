@@ -3,16 +3,20 @@
   Evidence ids refer to `Specs/TheAlgorithms/registry.json`.
 -/
 import Specs.Lib
+import Specs.JDK
 import Gen.Facts
 
 open JVM Gen SpecLib
 open Gen.com_thealgorithms_maths_GCD
 
 namespace Specs.GCD
+open Specs.JDK
+
+set_option maxRecDepth 100000
 
 /-- The loop of Euclid's algorithm (blocks `b17`/`b21`), by induction on the second argument. -/
-theorem loop (n : Nat) : ∀ (a b : I32) (l2 : Value) (h : Heap), b.toNat = n → 0 ≤ a.toInt → 0 < b.toInt →
-    ∃ r : I32, AReaches Prog gcd_II_I.step (.b17 a b l2) h (.returned (some (.int r)) h) ∧
+theorem loop (env : Env) (n : Nat) : ∀ (a b : I32) (l2 : Value) (h : Heap), b.toNat = n → 0 ≤ a.toInt → 0 < b.toInt →
+    ∃ r : I32, AReaches (Prog env) (gcd_II_I.step (Prog env)) (.b17 a b l2) h (.returned (some (.int r)) h) ∧
       r.toNat = Nat.gcd a.toNat b.toNat := by
   induction n using Nat.strongRecOn with
   | _ n ih =>
@@ -24,8 +28,8 @@ theorem loop (n : Nat) : ∀ (a b : I32) (l2 : Value) (h : Heap), b.toNat = n �
     by_cases hz : a.srem b = 0#32
     · -- remainder 0: return b
       refine ⟨b, ?_, ?_⟩
-      · refine .jump (s' := .b30 a b l2) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b17, hb0, hz]) ?_
-        exact .halt (by simp [gcd_II_I.step, gcd_II_I.step_b30])
+      · astep [gcd_II_I.step, gcd_II_I.step_b17, hb0, hz]
+        ahalt [gcd_II_I.step, gcd_II_I.step_b30]
       · have : a.toNat % b.toNat = 0 := by rw [← hrem, hz]; rfl
         exact (Nat.gcd_eq_right (Nat.dvd_of_mod_eq_zero this)).symm
     · -- otherwise continue with (b, a % b)
@@ -38,45 +42,45 @@ theorem loop (n : Nat) : ∀ (a b : I32) (l2 : Value) (h : Heap), b.toNat = n �
       obtain ⟨r, hreach, hgcd⟩ := ih (a.srem b).toNat (by omega) b (a.srem b) (.int (a.srem b)) h rfl
         (by omega) (by omega)
       refine ⟨r, ?_, ?_⟩
-      · refine .jump (s' := .b21 a b l2) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b17, hb0, hz]) ?_
-        exact .jump (s' := .b17 b (a.srem b) (.int (a.srem b))) (h' := h)
-          (by simp [gcd_II_I.step, gcd_II_I.step_b21, hb0]) hreach
+      · astep [gcd_II_I.step, gcd_II_I.step_b17, hb0, hz]
+        astep [gcd_II_I.step, gcd_II_I.step_b21, hb0]
+        exact hreach
       · rw [hgcd, hrem, Nat.gcd_comm a.toNat, Nat.gcd_rec b.toNat a.toNat, Nat.gcd_comm]
 
 /-- Evidence `GCD.javadoc.class` ("The Greatest Common Divisor (GCD) of two or more integers is
     the largest positive integer that divides each of the integers without leaving a remainder")
     and `GCD.javadoc.return` ("@return gcd").
 
-    **Verified for all non-negative arguments, in every heap:** the method terminates, leaves the
-    heap unchanged and returns `gcd(num1, num2)` (with `gcd(0, 0) = 0`). -/
-theorem gcd_correct (a b : I32) (h : Heap) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.toInt) :
-    ∃ r : I32, Calls Prog gcd_II_I.id [.int a, .int b] h (.returned (some (.int r)) h) ∧
+    **Verified for all non-negative arguments, in every environment and in every heap in which
+    `java.lang.Math` is initialised** (the method calls `Math.abs`): the method terminates,
+    leaves the heap unchanged and returns `gcd(num1, num2)` (with `gcd(0, 0) = 0`). -/
+theorem gcd_correct (env : Env) (a b : I32) (h : Heap) (hm : MathReady h) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.toInt) :
+    ∃ r : I32, Calls (Prog env) cls gcd_II_I.id [.int a, .int b] h (.returned (some (.int r)) h) ∧
       r.toNat = Nat.gcd a.toNat b.toNat := by
   have hs0 : BitVec.slt a 0#32 = false := by simp [BitVec.slt_eq_decide]; omega
   have hs2 : BitVec.sle 0#32 b = true := by simp [BitVec.sle_eq_decide]; omega
   -- the two blocks that check the signs
-  have entry : ∀ o, AReaches Prog gcd_II_I.step (.b8 a b) h o → Calls Prog gcd_II_I.id [.int a, .int b] h o := by
+  have entry : ∀ o, AReaches (Prog env) (gcd_II_I.step (Prog env)) (.b8 a b) h o →
+      Calls (Prog env) cls gcd_II_I.id [.int a, .int b] h o := by
     intro o hr
-    rw [gcd_II_I.prog_correct]
-    refine .jump (s' := .b2 a b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b0, hs0]) ?_
-    exact .jump (s' := .b8 a b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b2, hs2]) hr
+    rw [gcd_II_I.calls_iff]
+    astep [gcd_II_I.step, gcd_II_I.step_b0, hs0]
+    astep [gcd_II_I.step, gcd_II_I.step_b2, hs2]
+    exact hr
   -- `Math.abs(num1 - num2)` when one argument is zero
   have viaAbs : ∀ r : I32, (bif BitVec.sle 0#32 (a - b) then a - b else -(a - b)) = r →
-      AReaches Prog gcd_II_I.step (.b12 a b) h (.returned (some (.int r)) h) := by
+      AReaches (Prog env) (gcd_II_I.step (Prog env)) (.b12 a b) h (.returned (some (.int r)) h) := by
     intro r hr
-    have habs := java_lang_Math.abs_I_I.calls (a - b) h
-    simp only [jvm_fn] at habs
-    have habs' : Calls Prog java_lang_Math.abs_I_I.id [.int (a - b)] h (.returned (some (.int r)) h) := by
-      rw [← hr]; cases hc : BitVec.sle 0#32 (a - b) <;> simpa [hc] using habs
-    refine .callRet (x := r)
-      (rfl : gcd_II_I.step (.b12 a b) h = AStep.call java_lang_Math.abs_I_I.id [Value.int (a - b)] h RetTy.int (fun r1' => .b16 a b r1'))
-      habs' rfl ?_
-    exact .halt (by simp [gcd_II_I.step, gcd_II_I.step_b16])
+    have habs := abs_int env (a - b) h hm
+    rw [hr] at habs
+    simp only [AReaches, gcd_II_I.step, gcd_II_I.step_b12]
+    exact .callRet habs rfl .halt
   by_cases ha0 : a = 0#32
   · -- gcd(0, b) = b
     subst ha0
     refine ⟨b, entry _ ?_, by simp⟩
-    refine .jump (s' := .b12 0#32 b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b8]) (viaAbs b ?_)
+    astep [gcd_II_I.step, gcd_II_I.step_b8]
+    refine viaAbs b ?_
     by_cases hb0 : b = 0#32
     · subst hb0; decide
     · have hbn := toInt_eq_toNat b hb
@@ -93,8 +97,9 @@ theorem gcd_correct (a b : I32) (h : Heap) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.to
     · -- gcd(a, 0) = a
       subst hb0
       refine ⟨a, entry _ ?_, by simp⟩
-      refine .jump (s' := .b10 a 0#32) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b8, ha0]) ?_
-      refine .jump (s' := .b12 a 0#32) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b10]) (viaAbs a ?_)
+      astep [gcd_II_I.step, gcd_II_I.step_b8, ha0]
+      astep [gcd_II_I.step, gcd_II_I.step_b10]
+      refine viaAbs a ?_
       have hsle : BitVec.sle 0#32 a = true := by simp [BitVec.sle_eq_decide]; omega
       simp [hsle]
     · -- both positive: Euclid's loop
@@ -103,28 +108,40 @@ theorem gcd_correct (a b : I32) (h : Heap) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.to
         rcases Nat.eq_zero_or_pos b.toNat with h0 | h0
         · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h0)) hb0
         · exact h0
-      obtain ⟨r, hreach, hgcd⟩ := loop b.toNat a b .top h rfl ha (by omega)
+      obtain ⟨r, hreach, hgcd⟩ := loop env b.toNat a b .top h rfl ha (by omega)
       refine ⟨r, entry _ ?_, hgcd⟩
-      refine .jump (s' := .b10 a b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b8, ha0]) ?_
-      exact .jump (s' := .b17 a b .top) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b10, hb0]) hreach
+      astep [gcd_II_I.step, gcd_II_I.step_b8, ha0]
+      astep [gcd_II_I.step, gcd_II_I.step_b10, hb0]
+      exact hreach
 
-/-- Evidence `GCDTest.negative` (three `assertThrows(ArithmeticException.class, ...)` tests).
-
-    **Verified for all arguments:** if either argument is negative the method throws an
-    `ArithmeticException` without a message. -/
-theorem gcd_negative_throws (a b : I32) (h : Heap) (hneg : a.toInt < 0 ∨ b.toInt < 0) :
-    Calls Prog gcd_II_I.id [.int a, .int b] h
-      (.threw { cls := "java/lang/ArithmeticException", msg := .none }
-        (h.alloc (.exn "java/lang/ArithmeticException" .none))) := by
-  rw [gcd_II_I.prog_correct]
+/-- If either argument is negative, the method goes to the statement
+    `throw new ArithmeticException()` (block `b4`) in the heap it was called in, in every
+    environment and heap. -/
+theorem negative_reaches_throw (env : Env) (a b : I32) (h : Heap) (hneg : a.toInt < 0 ∨ b.toInt < 0) (o : Outcome) :
+    AReaches (Prog env) (gcd_II_I.step (Prog env)) (.b4 a b) h o →
+      Calls (Prog env) cls gcd_II_I.id [.int a, .int b] h o := by
+  intro hr
+  rw [gcd_II_I.calls_iff]
   by_cases ha : a.toInt < 0
   · have hs0 : BitVec.slt a 0#32 = true := by simp [BitVec.slt_eq_decide]; omega
-    refine .jump (s' := .b4 a b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b0, hs0]) ?_
-    exact .halt (by simp [gcd_II_I.step, gcd_II_I.step_b4])
+    astep [gcd_II_I.step, gcd_II_I.step_b0, hs0]
+    exact hr
   · have hs0 : BitVec.slt a 0#32 = false := by simp [BitVec.slt_eq_decide]; omega
     have hs2 : BitVec.sle 0#32 b = false := by simp [BitVec.sle_eq_decide]; omega
-    refine .jump (s' := .b2 a b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b0, hs0]) ?_
-    refine .jump (s' := .b4 a b) (h' := h) (by simp [gcd_II_I.step, gcd_II_I.step_b2, hs2]) ?_
-    exact .halt (by simp [gcd_II_I.step, gcd_II_I.step_b4])
+    astep [gcd_II_I.step, gcd_II_I.step_b0, hs0]
+    astep [gcd_II_I.step, gcd_II_I.step_b2, hs2]
+    exact hr
+
+/-- Evidence `GCDTest.negative` (three `assertThrows(ArithmeticException.class, ...)` tests):
+    the three calls of the tests, each a run of the model evaluated by the kernel (from the
+    empty heap, in every environment), throw an `ArithmeticException`. -/
+theorem gcd_negative_throws (env : Env) :
+    (∃ a h', Calls (Prog env) cls gcd_II_I.id [.int (-1#32), .int 0#32] {} (.threw a h') ∧
+      IsExn h' a java_lang_ArithmeticException.cls) ∧
+    (∃ a h', Calls (Prog env) cls gcd_II_I.id [.int 10#32, .int (-2#32)] {} (.threw a h') ∧
+      IsExn h' a java_lang_ArithmeticException.cls) ∧
+    (∃ a h', Calls (Prog env) cls gcd_II_I.id [.int (-5#32), .int (-3#32)] {} (.threw a h') ∧
+      IsExn h' a java_lang_ArithmeticException.cls) :=
+  ⟨throws_of_run 100000 (by kernel_rfl), throws_of_run 100000 (by kernel_rfl), throws_of_run 100000 (by kernel_rfl)⟩
 
 end Specs.GCD

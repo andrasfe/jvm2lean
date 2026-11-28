@@ -61,10 +61,20 @@ theorem calls_of_init_exec {P : Program} {c g : Nat} {m : Method} (hm : P.method
   simp only [invokeStep, resolve, run_mono_le P e1 (Nat.le_max_left n1 n2), thenOk, hm, hn, Bool.cond_false]
   exact run_mono_le P e2 (Nat.le_max_right n1 n2)
 
-/-- For a method of a class whose initialisation does nothing, calling it is running its body. -/
+/-- Initialising a class whose initialisation has started does nothing. -/
+theorem init_started {P : Program} {c : Nat} {C : Class} (hc : P.classes c = some C) {h : Heap}
+    (hs : h.started c = true) : Runs P (.init c h) (.returned none h) := by
+  refine ⟨1, ?_⟩
+  rw [run_init_succ]
+  unfold initStep
+  rw [hc]
+  simp only [hs, Bool.cond_true]
+
+/-- Where initialising the class does nothing (it has no static state, or it is initialised
+    already), calling a static method is running its body. -/
 theorem calls_iff_terminates {P : Program} {c g : Nat} {m : Method} (hm : P.methods g = some m)
-    (hn : m.native = false) (hi : ∀ h, Runs P (.init c h) (.returned none h))
-    (args : List Value) (h : Heap) (o : Outcome) :
+    (hn : m.native = false) (args : List Value) {h : Heap} (hi : Runs P (.init c h) (.returned none h))
+    (o : Outcome) :
     Calls P c g args h o ↔ Terminates P m (entryFrame m args) h o := by
   constructor
   · rintro ⟨n, e⟩
@@ -76,12 +86,12 @@ theorem calls_iff_terminates {P : Program} {c g : Nat} {m : Method} (hm : P.meth
       cases hr : run P n (.init c h) with
       | none => rw [hr] at e; simp [thenOk] at e
       | some o1 =>
-        have := Runs.unique ⟨n, hr⟩ (hi h)
+        have := Runs.unique ⟨n, hr⟩ hi
         subst this
         rw [hr] at e
         simp only [thenOk, hm, hn, Bool.cond_false] at e
         exact ⟨n, e⟩
-  · exact fun hx => calls_of_init_exec hm hn (hi h) hx
+  · exact fun hx => calls_of_init_exec hm hn hi hx
 
 /-- A terminating run found by evaluation. -/
 theorem Runs.of_run {P : Program} {r : Req} {o : Outcome} (n : Nat) (e : run P n r = some o) : Runs P r o := ⟨n, e⟩

@@ -12,17 +12,18 @@ namespace Specs.MaxValue
 
 /-- Evidence `MaxValue.javadoc.return`: "@return the larger of {@code a} and {@code b}."
 
-    For all `int` arguments and every heap, `MaxValue.max(a, b)` terminates, leaves the heap
-    unchanged and returns the larger argument (as signed integers). -/
-theorem max_returns_larger (a b : I32) (h : Heap) :
-    Calls Prog max.id [.int a, .int b] h
+    In every environment, for all `int` arguments and every heap, `MaxValue.max(a, b)`
+    terminates, leaves the heap unchanged and returns the larger argument (as signed integers). -/
+theorem max_returns_larger (env : Env) (a b : I32) (h : Heap) :
+    Calls (Prog env) cls «max».id [.int a, .int b] h
       (.returned (some (.int (if b.toInt ≤ a.toInt then a else b))) h) := by
-  have hc := max.calls a b h
-  simp only [jvm_fn] at hc
+  rw [«max».calls_iff]
   by_cases hab : b.toInt ≤ a.toInt
   · have hs : a.slt b = false := by simp [BitVec.slt]; omega
-    simpa [hs, hab] using hc
+    simp only [AReaches, «max».step, «max».step_b0, hs, hab, ↓reduceIte, cond_false]
+    exact .jump (.jump .halt)
   · have hs : a.slt b = true := by simp [BitVec.slt]; omega
-    simpa [hs, hab] using hc
+    simp only [AReaches, «max».step, «max».step_b0, hs, hab, ↓reduceIte, cond_true]
+    exact .jump (.jump .halt)
 
 end Specs.MaxValue

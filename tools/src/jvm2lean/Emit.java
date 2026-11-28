@@ -34,6 +34,8 @@ public final class Emit {
     public boolean liftLibrary;
     /** If set, only methods whose key matches are lifted (for quick partial builds). */
     public java.util.regex.Pattern liftOnly;
+    /** JDK and library methods whose key matches are lifted too (the ones specifications reason about). */
+    public java.util.regex.Pattern liftLib;
     private final Map<String, String> classNs = new HashMap<>();
     private final Map<String, String> methodNs = new HashMap<>();
     private final Map<String, String> codeModule = new HashMap<>();
@@ -140,7 +142,8 @@ public final class Emit {
 
     private boolean lifted(MethodIr m) {
         if (liftOnly != null && !liftOnly.matcher(m.key()).find()) return false;
-        return m.inProgram && !m.isNative && (!m.fromJdk || liftLibrary);
+        return m.inProgram && !m.isNative
+            && (!m.fromJdk || liftLibrary || liftLib != null && liftLib.matcher(m.key()).find());
     }
 
     // ---- values ---------------------------------------------------------------------
@@ -538,27 +541,35 @@ public final class Emit {
         p.append("def classTable : Array (Array (Option JVM.Class)) := #[");
         for (int r = 0; r < classRows; r++) p.append(r == 0 ? "" : ", ").append("classRow").append(r);
         p.append("]\n\n");
-        p.append("/-- Reflective data natives use: the `values()` method of each enum class. -/\n");
-        p.append("def refl : JVM.Meta where\n  declared := fun c s =>\n    match c, s with\n");
-        for (String[] ev : enumValues()) {
-            p.append("    | ").append(ev[0]).append(", ").append(Ir.leanString(ev[1])).append(" => some ").append(ev[2]).append("\n");
-        }
-        p.append("    | _, _ => none\n");
-        StringBuilder dc = new StringBuilder("  declaring := fun c =>\n    match c with\n");
-        StringBuilder sn = new StringBuilder("  simpleName := fun c =>\n    match c with\n");
-        StringBuilder en = new StringBuilder("  enclosing := fun c =>\n    match c with\n");
+        // reflective data natives use, as association lists (in pieces: Lean elaborates a long
+        // literal slowly)
+        List<String> ev = new ArrayList<>();
+        for (String[] e : enumValues()) ev.add("(" + e[0] + ", " + Ir.leanString(e[1]) + ", " + e[2] + ")");
+        List<String> dc = new ArrayList<>();
+        List<String> sn = new ArrayList<>();
+        List<String> en = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn == null) continue;
             String[] n = nesting(t.classes.get(cn));
             int id = an.cls(cn);
-            if (n[0] != null) dc.append("    | ").append(id).append(" => some ").append(n[0]).append("\n");
-            if (n[1] != null) sn.append("    | ").append(id).append(" => some ").append(Ir.leanString(n[1])).append("\n");
+            if (n[0] != null) dc.add("(" + id + ", " + n[0] + ")");
+            if (n[1] != null) sn.add("(" + id + ", " + Ir.leanString(n[1]) + ")");
             if (n[2] != null) {
-                en.append("    | ").append(id).append(" => some (").append(n[2]).append(", ")
-                    .append(n[3] == null ? "none" : "some (" + Ir.leanString(n[3]) + ", " + Ir.leanString(n[4]) + ")").append(")\n");
+                en.add("(" + id + ", " + n[2] + ", "
+                    + (n[3] == null ? "none" : "some (" + Ir.leanString(n[3]) + ", " + Ir.leanString(n[4]) + ")") + ")");
             }
         }
-        p.append(dc).append("    | _ => none\n").append(sn).append("    | _ => none\n").append(en).append("    | _ => none\n\n");
+        table(p, "enumValuesTable", "Nat × String × Nat", ev);
+        table(p, "declaringTable", "Nat × Nat", dc);
+        table(p, "simpleNameTable", "Nat × String", sn);
+        table(p, "enclosingTable", "Nat × Nat × Option (String × String)", en);
+        p.append("/-- Reflective data about the classes (`JVM.Meta`): the `values()` method of each enum class,\n");
+        p.append("    and what the class files say about nesting. -/\n");
+        p.append("def refl : JVM.Meta where\n");
+        p.append("  declared := fun c s => (enumValuesTable.find? fun e => e.1 == c && e.2.1 == s).map fun e => e.2.2\n");
+        p.append("  declaring := fun c => declaringTable.lookup c\n");
+        p.append("  simpleName := fun c => simpleNameTable.lookup c\n");
+        p.append("  enclosing := fun c => enclosingTable.lookup c\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
         p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");
@@ -576,12 +587,58 @@ public final class Emit {
         StringBuilder f = new StringBuilder(banner).append("import JVM\nimport Gen.Program\n");
         for (String mod : liftModules) f.append("import ").append(mod).append("\n");
         f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n");
+        // classes whose initialisation does nothing: no static state, here and in what is initialised first
+        Map<String, Boolean> stateless = new HashMap<>();
+        List<String> order = new ArrayList<>();
+        for (MethodIr m : an.program) {
+            if (m != null && lifters.containsKey(m.key())) noState(m.owner, stateless, order);
+        }
+        f.append("\n/-! Class ids in `Gen.Prog`. -/\n");
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).hidden) continue;
+            f.append("abbrev ").append(classNs.get(cn)).append(".cls : Nat := ").append(an.cls(cn)).append("\n");
+        }
+        for (String cn : order) {
+            if (!stateless.get(cn)) continue;
+            f.append("\n/-- Initialising `").append(cn).append("` changes nothing: it has no static state. -/\n");
+            f.append("theorem ").append(classNs.get(cn)).append(".init_noop (env : JVM.Env) (h : Heap) :\n");
+            f.append("    Runs (Prog env) (.init ").append(an.cls(cn)).append(" h) (.returned none h) :=\n");
+            StringBuilder first = new StringBuilder();
+            int close = 0;
+            for (String s : initFirst(t.classes.get(cn))) {
+                first.append("(And.intro (").append(classNs.get(s)).append(".init_noop env) ");
+                close++;
+            }
+            first.append("True.intro").append(")".repeat(close));
+            f.append("  JVM.init_noop (P := Prog env) (c := ").append(an.cls(cn)).append(") rfl rfl ").append(close == 0 ? "True.intro" : first).append(" h\n");
+        }
         for (MethodIr m : an.program) {
             if (m == null || !lifters.containsKey(m.key())) continue;
             String ns = classNs.get(m.owner) + "." + methodNs.get(m.key());
+            Lifter lf = lifters.get(m.key());
             f.append("\nnamespace ").append(ns).append("\n");
             f.append("/-- `").append(m.key()).append("` is where its id says. -/\n");
             f.append("theorem at_prog (env : JVM.Env) : (Prog env).methods id = some method := rfl\n");
+            if (m.isStatic) {
+                try {
+                    boolean noop = Boolean.TRUE.equals(stateless.get(m.owner));
+                    String st = lf.entryState();
+                    f.append(noop ? "/-- Calling the method is running its lifted form. -/\n"
+                        : "/-- Once the class is initialised, calling the method is running its lifted form. -/\n");
+                    f.append("theorem calls_iff (env : JVM.Env)").append(lf.entryBinders()).append(" (h : Heap)");
+                    if (!noop) f.append(" (hs : h.started ").append(an.cls(m.owner)).append(" = true)");
+                    f.append(" (o : Outcome) :\n");
+                    f.append("    Calls (Prog env) ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
+                    f.append("      AReaches (Prog env) (step (Prog env)) ").append(st).append(" h o :=\n");
+                    f.append("  (JVM.calls_iff_terminates (at_prog env) rfl _ ")
+                        .append(noop ? "(" + classNs.get(m.owner) + ".init_noop env h)"
+                            : "(JVM.init_started (P := Prog env) (c := " + an.cls(m.owner) + ") rfl hs)")
+                        .append(" o).trans\n");
+                    f.append("    (correct (Prog env)").append(lf.entryNames()).append(" h o)\n");
+                } catch (Lifter.LiftFailure e) {
+                    throw new IllegalStateException(e);
+                }
+            }
             f.append("end ").append(ns).append("\n");
         }
         f.append("\nend Gen\n");
@@ -591,6 +648,31 @@ public final class Emit {
 
         write(root.resolve("out/gen/program.ir"), irText(an, subjectLabel));
         write(root.resolve("out/gen/manifest.json"), manifest());
+    }
+
+    /** A list constant, written in pieces of 200 entries. */
+    private static void table(StringBuilder p, String name, String type, List<String> rows) {
+        int parts = Math.max(1, (rows.size() + 199) / 200);
+        for (int k = 0; k < parts; k++) {
+            p.append("def ").append(name).append(k).append(" : List (").append(type).append(") := [");
+            p.append(String.join(", ", rows.subList(k * 200, Math.min(rows.size(), (k + 1) * 200)))).append("]\n");
+        }
+        p.append("def ").append(name).append(" : List (").append(type).append(") := ");
+        for (int k = 0; k < parts; k++) p.append(k == 0 ? "" : " ++ ").append(name).append(k);
+        p.append("\n\n");
+    }
+
+    /** Does initialising the class leave the heap as it is (JVM.init_noop)? Fills {@code order} callees first. */
+    private boolean noState(String cn, Map<String, Boolean> memo, List<String> order) {
+        Boolean known = memo.get(cn);
+        if (known != null) return known;
+        memo.put(cn, false);                      // cycles cannot occur among supertypes
+        ClassInfo c = t.classes.get(cn);
+        boolean ok = t.clinitKey(c) == null && c.ownStatic.isEmpty();
+        for (String s : initFirst(c)) ok &= noState(s, memo, order);
+        memo.put(cn, ok);
+        order.add(cn);
+        return ok;
     }
 
     private String sysInfo(String cn, boolean text) {

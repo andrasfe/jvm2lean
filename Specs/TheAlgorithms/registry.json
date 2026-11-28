@@ -1,6 +1,6 @@
 {
  "subject": "TheAlgorithms/Java",
- "note": "Every claim below formalises text that is quoted, with file and line, from the subject at the pinned commit (scripts/subject.lock) or from the JDK's own sources. scripts/check_evidence.py verifies the quotes, the existence of the theorems, and the JVM reproduction of each counterexample.",
+ "note": "Every claim below formalises text that is quoted, with file and line, from the subject at the pinned commit (scripts/subject.lock) or from the JDK's own sources. scripts/check_evidence.py verifies the quotes, the existence of the theorems, and the JVM reproduction of each counterexample. Theorems hold in every environment (JVM.Env); where a method calls java.lang.Math, they are stated for heaps in which that class is initialised (Specs.JDK.MathReady), because its first use runs its static initialiser.",
  "evidence": [
   {
    "id": "MaxValue.javadoc.return",
@@ -230,10 +230,11 @@
    "evidence": [
     "SumOfOddNumbersTest.negative"
    ],
-   "statement": "A negative argument is rejected with an IllegalArgumentException.",
+   "statement": "The call of the cited test, sumOfFirstNOddNumbers(-1), throws an IllegalArgumentException (a run of the model from the empty heap, evaluated by the Lean kernel, in every environment); and every negative argument takes the method to the same throw statement.",
    "verdict": "verified",
    "theorems": [
-    "Specs.SumOfOddNumbers.negative_throws"
+    "Specs.SumOfOddNumbers.negative_throws",
+    "Specs.SumOfOddNumbers.negative_reaches_throw"
    ]
   },
   {
@@ -297,6 +298,10 @@
      ],
      "jvm": "ret long -9223372036854775808"
     }
+   ],
+   "lemmas": [
+    "Specs.JDK.abs_long",
+    "Specs.JDK.mathHeap_ready"
    ]
   },
   {
@@ -307,12 +312,12 @@
    ],
    "statement": "For every n >= 0 the method returns n!.",
    "verdict": "refuted",
-   "finding": "Silent long overflow from n = 21 on (factorial(21) is negative). Holds for 0 <= n <= 20.",
+   "finding": "Silent long overflow from n = 21 on (factorial(21) is negative). Holds for 0 <= n <= 20. What the method computes for every n >= 0 is n! modulo 2^64 (Specs.FactorialRecursion.returns_factorial_mod).",
    "theorems": [
     "Specs.FactorialRecursion.claim_refuted",
     "Specs.FactorialRecursion.counterexample",
     "Specs.FactorialRecursion.holds_up_to_20",
-    "Specs.FactorialRecursion.runs_0_to_20"
+    "Specs.FactorialRecursion.returns_factorial_mod"
    ],
    "counterexamples": [
     {
@@ -321,6 +326,9 @@
      ],
      "jvm": "ret long -4249290049419214848"
     }
+   ],
+   "lemmas": [
+    "Specs.FactorialRecursion.signExtend_nonneg"
    ]
   },
   {
@@ -437,13 +445,14 @@
     "GCD.javadoc.class",
     "GCD.javadoc.return"
    ],
-   "statement": "For non-negative arguments the method returns their greatest common divisor.",
+   "statement": "For non-negative arguments the method returns their greatest common divisor (in every heap in which java.lang.Math is initialised: the method calls Math.abs).",
    "verdict": "verified",
    "theorems": [
     "Specs.GCD.gcd_correct"
    ],
    "lemmas": [
-    "Specs.GCD.loop"
+    "Specs.GCD.loop",
+    "Specs.JDK.abs_int"
    ]
   },
   {
@@ -452,10 +461,11 @@
    "evidence": [
     "GCDTest.negative"
    ],
-   "statement": "If an argument is negative the method throws ArithmeticException.",
+   "statement": "The three calls of the cited tests - gcd(-1, 0), gcd(10, -2), gcd(-5, -3) - throw an ArithmeticException (runs of the model from the empty heap, evaluated by the Lean kernel, in every environment); and whenever an argument is negative the method reaches the same throw statement.",
    "verdict": "verified",
    "theorems": [
-    "Specs.GCD.gcd_negative_throws"
+    "Specs.GCD.gcd_negative_throws",
+    "Specs.GCD.negative_reaches_throw"
    ]
   }
  ]
