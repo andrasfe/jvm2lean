@@ -1293,7 +1293,10 @@ public final class RandGen {
 
     // ---- floating point, exhaustively on boundary values ------------------------------
 
-    /** One method of {@code gen.Fp}: a single floating-point instruction applied to the arguments. */
+    /**
+     * One method of {@code gen.Fp}: a single floating-point instruction applied to the arguments, or
+     * (if {@code op} is null) a call of the {@code java.lang.Math} method of that name.
+     */
     private record FpOp(String name, String desc, Opcode op) {}
 
     private static final FpOp[] FP_OPS = {
@@ -1311,21 +1314,31 @@ public final class RandGen {
         new FpOp("d2l", "(D)J", Opcode.D2L), new FpOp("d2f", "(D)F", Opcode.D2F),
         new FpOp("i2f", "(I)F", Opcode.I2F), new FpOp("i2d", "(I)D", Opcode.I2D),
         new FpOp("l2f", "(J)F", Opcode.L2F), new FpOp("l2d", "(J)D", Opcode.L2D),
+        new FpOp("sqrt", "(D)D", null), new FpOp("floor", "(D)D", null), new FpOp("ceil", "(D)D", null),
+        new FpOp("rint", "(D)D", null), new FpOp("round", "(D)J", null), new FpOp("round", "(F)I", null),
+        new FpOp("abs", "(D)D", null), new FpOp("abs", "(F)F", null),
+        new FpOp("fma", "(DDD)D", null), new FpOp("fma", "(FFF)F", null), new FpOp("pow", "(DD)D", null),
     };
+
+    /** Name of the method of {@code gen.Fp} for an operation (overloads of Math methods get the descriptor's first letter). */
+    private static String fpName(FpOp o) {
+        return o.op() != null ? o.name() : o.name() + "_" + o.desc().charAt(1);
+    }
 
     private static byte[] fpClass() {
         return ClassFile.of().build(ClassDesc.of("gen.Fp"), clb -> {
             clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             for (FpOp o : FP_OPS) {
                 MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(o.desc());
-                clb.withMethodBody(o.name(), mt, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cb -> {
+                clb.withMethodBody(fpName(o), mt, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cb -> {
                     int slot = 0;
                     for (ClassDesc p : mt.parameterList()) {
                         TypeKind tk = TypeKind.from(p);
                         cb.loadLocal(tk, slot);
                         slot += tk.slotSize();
                     }
-                    cb.with(fpInstr(o.op()));
+                    if (o.op() != null) cb.with(fpInstr(o.op()));
+                    else cb.invokestatic(ClassDesc.of("java.lang.Math"), o.name(), mt);
                     cb.return_(TypeKind.from(mt.returnType()));
                 });
             }
@@ -1362,6 +1375,29 @@ public final class RandGen {
         int[] fb = Harness.FBITS;
         long[] db = Harness.DBITS;
         switch (desc.substring(0, desc.indexOf(')') + 1)) {
+            case "(DDD)":
+                for (int i = 0; i < 4000; i++) {
+                    out.add(new Object[] {Harness.genDouble(r, i % 97), Harness.genDouble(r, (i / 7) % 89), Harness.genDouble(r, (i / 3) % 83)});
+                }
+                for (int i = 0; i < 300; i++) {
+                    // products that cancel against the addend almost exactly
+                    double a = Harness.genDouble(r, 1000);
+                    double b = Harness.genDouble(r, 1000);
+                    out.add(new Object[] {a, b, -(a * b)});
+                    out.add(new Object[] {a, b, Math.nextUp(-(a * b))});
+                }
+                break;
+            case "(FFF)":
+                for (int i = 0; i < 4000; i++) {
+                    out.add(new Object[] {Harness.genFloat(r, i % 97), Harness.genFloat(r, (i / 7) % 89), Harness.genFloat(r, (i / 3) % 83)});
+                }
+                for (int i = 0; i < 300; i++) {
+                    float a = Harness.genFloat(r, 1000);
+                    float b = Harness.genFloat(r, 1000);
+                    out.add(new Object[] {a, b, -(a * b)});
+                    out.add(new Object[] {a, b, Math.nextUp(-(a * b))});
+                }
+                break;
             case "(FF)":
                 for (int x : fb) for (int y : fb) out.add(new Object[] {Float.intBitsToFloat(x), Float.intBitsToFloat(y)});
                 for (int[] p : FDIV_STICKY) out.add(new Object[] {Float.intBitsToFloat(p[0]), Float.intBitsToFloat(p[1])});
@@ -1376,6 +1412,11 @@ public final class RandGen {
             case "(DD)":
                 for (long x : db) for (long y : db) out.add(new Object[] {Double.longBitsToDouble(x), Double.longBitsToDouble(y)});
                 for (long[] p : DDIV_STICKY) out.add(new Object[] {Double.longBitsToDouble(p[0]), Double.longBitsToDouble(p[1])});
+                // integer-valued pairs (the cases in which Math.pow is specified exactly)
+                double[] bases = {-10, -3, -2, -1, 2, 3, 4, 5, 7, 8, 10, 16, 255, 1000, 1048576, 9007199254740992.0, 0.5, 0.25, -0.5, 1.5};
+                double[] exps = {-1074, -1023, -64, -5, -3, -2, -1, 2, 3, 4, 5, 10, 12, 15, 16, 22, 31, 52, 53, 54, 63, 64, 100,
+                    308, 1023, 1024, 2000, 0.5, -0.5, 1.5, 2.5};
+                for (double x : bases) for (double y : exps) out.add(new Object[] {x, y});
                 for (int i = 0; i < 400; i++) {
                     boolean sub = i % 3 == 0;
                     long x = sub ? r.nextLong(1, 1L << r.nextInt(1, 12)) : r.nextLong();
@@ -1534,15 +1575,15 @@ public final class RandGen {
                  java.nio.file.StandardOpenOption.APPEND))) {
             Class<?> k = Class.forName("gen.Fp", true, loader);
             for (FpOp o : FP_OPS) {
-                MethodIr m = an.methods.get("gen/Fp." + o.name() + ":" + o.desc());
+                MethodIr m = an.methods.get("gen/Fp." + fpName(o) + ":" + o.desc());
                 Method jm = null;
-                for (Method x : k.getDeclaredMethods()) if (x.getName().equals(o.name())) jm = x;
+                for (Method x : k.getDeclaredMethods()) if (x.getName().equals(fpName(o))) jm = x;
                 Class<?>[] ps = jm.getParameterTypes();
                 int c = 0;
                 for (Object[] args : fpArgs(o.desc())) {
                     String[] why = new String[1];
                     String outcome = Harness.run(jm, args, why);
-                    String id = "fp_" + o.name() + "_" + (c++);
+                    String id = "fp_" + fpName(o) + "_" + (c++);
                     cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " 1000");
                     for (int i = 0; i < ps.length; i++) cw.println(Harness.showArg(args[i], ps[i]));
                     ew.println(id + " " + outcome);

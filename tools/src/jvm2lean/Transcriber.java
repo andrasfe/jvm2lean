@@ -106,6 +106,9 @@ public final class Transcriber {
      */
     public static final Set<String> INTRINSICS = Set.of(
         "java/lang/Math.abs:(F)F", "java/lang/Math.abs:(D)D", "java/lang/Class.desiredAssertionStatus:()Z",
+        "java/lang/Math.sqrt:(D)D", "java/lang/Math.floor:(D)D", "java/lang/Math.ceil:(D)D", "java/lang/Math.rint:(D)D",
+        "java/lang/Math.round:(D)J", "java/lang/Math.round:(F)I", "java/lang/Math.fma:(DDD)D", "java/lang/Math.fma:(FFF)F",
+        "java/lang/Math.pow:(DD)D",
         "java/lang/Class.isArray:()Z", "java/lang/Class.isPrimitive:()Z", "java/lang/Class.isInterface:()Z",
         "java/lang/Class.getComponentType:()Ljava/lang/Class;", "java/lang/Class.getName:()Ljava/lang/String;",
         "java/lang/System.getProperty:(Ljava/lang/String;)Ljava/lang/String;",
@@ -122,7 +125,7 @@ public final class Transcriber {
         "java/lang/Math.sin:(D)D", "java/lang/Math.cos:(D)D", "java/lang/Math.tan:(D)D",
         "java/lang/Math.asin:(D)D", "java/lang/Math.acos:(D)D", "java/lang/Math.atan:(D)D",
         "java/lang/Math.exp:(D)D", "java/lang/Math.log:(D)D", "java/lang/Math.log10:(D)D",
-        "java/lang/Math.cbrt:(D)D", "java/lang/Math.atan2:(DD)D", "java/lang/Math.pow:(DD)D",
+        "java/lang/Math.cbrt:(D)D", "java/lang/Math.atan2:(DD)D",
         "java/lang/Math.sinh:(D)D", "java/lang/Math.cosh:(D)D", "java/lang/Math.tanh:(D)D",
         "java/lang/Math.hypot:(DD)D", "java/lang/Math.expm1:(D)D", "java/lang/Math.log1p:(D)D");
 

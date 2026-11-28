@@ -93,7 +93,7 @@ def newArrayOf (e : Ty) (n : Nat) : Option HeapObj :=
     JVM runs with default settings, so they are absent; every other property (the platform's
     `os.name`, `user.dir`, ...) is outside the model. -/
 def unsetProperties : List String :=
-  ["java.lang.Integer.IntegerCache.high", "java.util.Arrays.useLegacyMergeSort"]
+  ["java.lang.Integer.IntegerCache.high", "java.util.Arrays.useLegacyMergeSort", "java.security.debug"]
 
 /-- The value of system property `key` (a `String` object), if the model knows it: `null`. -/
 def propertyOf (h : Heap) (key : Ref) : NativeResult :=
@@ -131,6 +131,20 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
   | "java/lang/Math.abs:(F)F", [.float v] => .ret (some (.float (F32.canon (v &&& 2147483647#32)))) h
   | "java/lang/Math.abs:(D)D", [.double v] =>
     .ret (some (.double (F64.canon (v &&& 9223372036854775807#64)))) h
+  -- java.lang.Math functions whose result the Javadoc fixes exactly (intrinsics; their bytecode
+  -- inspects bit patterns, which is unsupported for a NaN)
+  | "java/lang/Math.sqrt:(D)D", [.double v] => .ret (some (.double (F64.sqrt v))) h
+  | "java/lang/Math.floor:(D)D", [.double v] => .ret (some (.double (F64.toIntegral 0 v))) h
+  | "java/lang/Math.ceil:(D)D", [.double v] => .ret (some (.double (F64.toIntegral 1 v))) h
+  | "java/lang/Math.rint:(D)D", [.double v] => .ret (some (.double (F64.toIntegral 2 v))) h
+  | "java/lang/Math.round:(D)J", [.double v] => .ret (some (.long (F64.round v))) h
+  | "java/lang/Math.round:(F)I", [.float v] => .ret (some (.int (F32.round v))) h
+  | "java/lang/Math.fma:(DDD)D", [.double a, .double b, .double c] => .ret (some (.double (F64.fma a b c))) h
+  | "java/lang/Math.fma:(FFF)F", [.float a, .float b, .float c] => .ret (some (.float (F32.fma a b c))) h
+  | "java/lang/Math.pow:(DD)D", [.double a, .double b] =>
+    (match F64.pow? a b with
+     | some r => .ret (some (.double r)) h
+     | none => .fail (.unsupported "Math.pow of these arguments (the JDK specifies the result only to within 1 ulp)"))
   -- Throwable.fillInStackTrace(int): records the stack trace, which the model does not have
   -- (reading it back goes through other native methods, all unsupported); returns `this`.
   | "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;", [.ref r, .int _] => .ret (some (.ref r)) h

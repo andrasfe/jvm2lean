@@ -19,7 +19,8 @@ import sys
 
 
 # Reasons for `unsupported` that depend on the input, not on the instruction set (substring match).
-DATA_DEPENDENT = ["of a NaN (its bit pattern is not specified)"]
+DATA_DEPENDENT = ["of a NaN (its bit pattern is not specified)",
+                  "Math.pow of these arguments (the JDK specifies the result only to within 1 ulp)"]
 
 
 def data_dependent(act):
