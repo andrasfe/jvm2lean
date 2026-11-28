@@ -61,7 +61,12 @@ specification or, where that is silent, from what HotSpot does.
   holds on every machine. Each question gets its own answer, so nothing follows from asking
   twice. The differential tester runs every case in three environments (two with the
   answers a JVM typically gives, one with arbitrary answers) and reports a case as
-  *environment-dependent* instead of comparing it when the outcomes differ.
+  *environment-dependent* instead of comparing it when the outcomes differ. The
+  model itself assumes nothing about the answers; the *test* environments are samples of
+  it, and in each of them the wall clock is one clock (`System.currentTimeMillis` and the
+  JVM's high-resolution time read the same, advancing): with two unrelated clocks the
+  JDK's `Clock.currentInstant` ends in `InternalError`, which every run that creates a
+  timestamp would then have as one of its outcomes.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -93,6 +98,10 @@ specification or, where that is silent, from what HotSpot does.
   (`Classes.initialisedAtStartup`). A class that is not initialised when the program starts
   has no state yet (JVMS §5.5: assigning a static field initialises the class).
 
+- **String constants** are `String` objects with the constant's UTF-16 code units, interned
+  (JLS §3.10.5). A constant that is not well-formed UTF-16 (an unpaired surrogate) is no
+  Lean `String`; it is carried by its code units (`Instr.ldc_units`, `Class.staticUnits`).
+
 - **Every class keeps its static initialiser.** The translator includes a static
   initialiser when it sees what can trigger it; where it sees nothing (a class initialised
   only through reflection or `Unsafe` with a computed class), the class table still names
@@ -105,11 +114,25 @@ specification or, where that is silent, from what HotSpot does.
   class of the program before a lazy JVM would have loaded it. A class is part of the
   program if code refers to it; if a string constant names it in a place where classes are
   looked up by name; if a module of the run-time image provides it for a service the
-  program loads (`provides ... with ...`); or if it belongs to the JDK's locale data in
-  `java.base` (root and English; other locales are in `jdk.localedata` and unsupported).
-  Looking up any other name gives `ClassNotFoundException` if no class of that name exists
-  in the run-time image, the libraries or the subject (the translator records all names),
-  and is unsupported if one exists. Class loaders of the program's own are unsupported.
+  program loads (`provides ... with ...`); or if it belongs to the JDK's locale data: that
+  of `java.base` (root and English), and that of `jdk.localedata` for each language the
+  subject names — by a constant of `java.util.Locale` or by a string constant given to
+  `Locale.of`, `Locale.forLanguageTag`, a constructor of `Locale` or a `Locale.Builder`.
+  The implementations of security algorithms are found by name too
+  (`Provider.Service.newInstance`): a string constant given to a `getInstance` makes the
+  classes that implement an algorithm of that name for that kind of service part of the
+  program, with the provider that has them; `SecureRandom`, `KeyStore`,
+  `KeyManagerFactory` and `TrustManagerFactory` bring the algorithms the installation's
+  `java.security` names as their defaults. (The security providers are *not* included
+  wholesale as services: they implement hundreds of algorithms a program never asks for.)
+  These rules decide only how much of the JDK is translated; they are not trusted.
+  Looking up a name that is not part of the program gives `ClassNotFoundException` — or,
+  where the JDK's loaders read the class file from the image, "no such resource" — if no
+  class of that name exists in the run-time image, the libraries or the subject (the
+  translator records all names), and is unsupported if one exists. So a language whose
+  name the program computes, or an algorithm whose name it reads from a file, is reported
+  as unsupported, never answered as if the class did not exist. Class loaders of the
+  program's own are unsupported.
 
 - **Classes defined at run time are generated when the program is translated.** The model
   cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` therefore
@@ -162,7 +185,11 @@ specification or, where that is silent, from what HotSpot does.
   not depend on the answers. The tests run in a directory the harness empties before every
   run (so every test environment knows it is empty) and compare what is in it afterwards.
   The resources of the run-time image are not environment: the translator records their
-  names, and for `java.base` their bytes.
+  names, and for `java.base` their bytes. Nor is which files the installation has: the
+  harness records the files in the JDK's `conf` and `lib` directories (and the contents of
+  its configuration), and every test environment has exactly those — so the optional
+  files the JDK looks for (`lib/currency.properties`, ...) are absent in the model as they
+  are in the installation the tests ran on.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
@@ -330,11 +357,54 @@ specification or, where that is silent, from what HotSpot does.
     unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
-  their constructors. The detail message is exact where the differential tests pin it
-  (`/ by zero`, array index, negative array size) and otherwise an object of which the
-  model only knows the identity: using it is unsupported. **Stack traces** are not
-  modelled: `getStackTrace()` and `printStackTrace()` are unsupported. An exception in a
-  static initialiser (`ExceptionInInitializerError`) is unsupported.
+  their constructors. Their detail messages are not specified; the model has HotSpot's
+  texts, and the differential tests compare them: `/ by zero`, array index, negative array
+  size; for a failed cast, `class A cannot be cast to class B (A and B are in module M of
+  loader L)` with the modules and built-in loaders of the two classes
+  (`ClassTable.castMsg`); for a failed array store and for `clone()` of an object that is
+  not cloneable, the name of the object's class; for `System.arraycopy`, the texts of
+  `arraycopyKindMsg`, `arraycopyRangeMsg` and `arraycopyElemMsg` (`JVM/Native.lean`).
+  Where a class of the message has a name or module only known at run time (a hidden
+  class, a class the program defines), the message is an object of which the model only
+  knows the identity: using it is unsupported. The harness loads its subject through
+  class loaders of its own, whose identity HotSpot puts in these messages; so the texts
+  for classes of the application class loader (`unnamed module of loader 'app'`) are
+  compared in plain runs with the classes on the class path (`scripts/direct.sh`,
+  `tests/direct/calls.txt`). **Stack traces** exist on the
+  machine with threads (above); in `JVM.run` the JVM's record of a stack is an object of
+  which only the identity is known, and turning it into `StackTraceElement`s is
+  unsupported.
+
+- **The end of the JVM** is an outcome of its own: `Outcome.exited status h`.
+  `Runtime.halt` ends the JVM at once (the native `Shutdown.halt0`); `System.exit` and
+  `Runtime.exit` come to it through the JDK's own code, which first runs the shutdown hooks
+  (threads: on the machine with threads). After it nothing runs — no handler, no `finally`,
+  no other thread — and what the program wrote before is part of the outcome. The harness
+  cannot let the JVM that runs it end, so it does not run code that can reach these
+  methods; such runs are compared in JVMs of their own, by exit status and by what reached
+  standard output and standard error (`scripts/direct.sh`, the calls marked `exit` in
+  `tests/direct/calls.txt`).
+
+- **A class initialisation that fails** (JVMS §5.5 steps 5, 7, 10 and 11) throws at the
+  instruction that triggered it, where the handlers of the method see the exception; the
+  class is erroneous from then on. `JVM.initStep` decides *when*: the static initialiser
+  threw, the initialisation of a superclass or superinterface threw, or the class is
+  already erroneous. *What* the JVM then does is Java code of the model, which the step
+  calls (`java.lang.ModelInit`, `tools/rt`; part of every program, its frames are not in
+  stack traces): record the failure, wrap an exception that is not an `Error` in an
+  `ExceptionInInitializerError`, and at later attempts throw `NoClassDefFoundError: Could
+  not initialize class C` — with, as HotSpot does (it is not specified), the cause
+  `ExceptionInInitializerError: Exception E: message [in thread "name"]` that HotSpot keeps
+  for the class, carrying the stack trace of the original exception. The code follows
+  HotSpot's `InstanceKlass::initialize_impl` and
+  `java_lang_Throwable::create_initialization_error` step by step, and the differential
+  tests compare all of it (`tests/features/feat/InitFail_.java`). Two things to know: the
+  record needs the original exception's stack trace, so in `JVM.run` (which has no stack)
+  a failing initialisation ends as unsupported and only the machine with threads carries
+  it through; and a class whose initialisation cannot fail — neither it nor anything
+  initialised before it has a static initialiser or static fields (`ClassTable.canFail`)
+  — is never looked up as erroneous, which is what lets "initialising this class does
+  nothing" be a theorem about every heap.
 
 - **`invokedynamic`** call sites are replaced by calls to methods of generated classes
   (`Desugar.java`) that do what the bootstrap method's specification says; for records and

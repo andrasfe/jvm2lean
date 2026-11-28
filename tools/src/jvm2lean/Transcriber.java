@@ -82,6 +82,7 @@ public final class Transcriber {
         "java/lang/Float.floatToRawIntBits:(F)I", "java/lang/Float.intBitsToFloat:(I)F",
         "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D",
         "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
+        "java/lang/Shutdown.halt0:(I)V", "java/lang/Shutdown.beforeHalt:()V",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",
@@ -256,7 +257,7 @@ public final class Transcriber {
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
-            || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".")
+            || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -676,6 +677,7 @@ public final class Transcriber {
     /** Transcribe every method of every subject class, and everything they can reach. */
     public void transcribeAll() {
         bootstrap();
+        initFailures();
         for (String cn : classes.subjectClassNames()) {
             ClassInfo c = useClass(cn);
             if (!c.isInterface && !c.isAbstract) instantiate(c);
@@ -1621,8 +1623,8 @@ public final class Transcriber {
                     return o;
                 }
                 if (v instanceof String s) {
-                    if (!Ir.wellFormed(s)) return Ins.unsupported("ldc of a string with an unpaired surrogate", "string");
-                    Ins o = Ins.of(Op.ldc_str);
+                    // (a string with an unpaired surrogate is no Lean string: by its code units)
+                    Ins o = Ins.of(Ir.wellFormed(s) ? Op.ldc_str : Op.ldc_units);
                     o.s = s;
                     classNamedBy(s);
                     // (where it is given to a getInstance: algorithms have names like "Default",
@@ -1852,6 +1854,30 @@ public final class Transcriber {
     /** The model's class for calling method handles (tools/rt: java.lang.invoke.ModelHandles). */
     public static final String MODEL_HANDLES = "java/lang/invoke/ModelHandles";
 
+    /** The model's class for what the JVM does when a class initialisation fails (tools/rt: java.lang.ModelInit). */
+    public static final String MODEL_INIT = "java/lang/ModelInit";
+
+    /**
+     * Every program has the model's code for a failed class initialisation: the step that
+     * initialises a class calls it (JVM/Exec.lean, {@code initStep}; {@code JVM.Program.initFail}).
+     */
+    private void initFailures() {
+        ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
+        mi.module = "java.base";
+        useClass(mi.name);
+        for (MethodInfo m : mi.methods.values()) if (!m.name.startsWith("<")) need(m);
+    }
+
+    /** The class file of a class of the model that lives in a package of the JDK (tools/rt, scripts/build_tools.sh). */
+    private static byte[] modelClass(String internalName) {
+        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + internalName + ".class")) {
+            if (in == null) throw new IllegalStateException("the model's class " + internalName + " is missing (scripts/build_tools.sh)");
+            return in.readAllBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /**
      * The program can call a method handle: the model's class that does it becomes part of the
      * program (its methods are called by the model's natives), with the wrapper classes its
@@ -1860,14 +1886,7 @@ public final class Transcriber {
     private void handleEngine() {
         if (handleEngineDone) return;
         handleEngineDone = true;
-        byte[] bytes;
-        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + MODEL_HANDLES + ".class")) {
-            if (in == null) throw new IllegalStateException("the model's class " + MODEL_HANDLES + " is missing (scripts/build_tools.sh)");
-            bytes = in.readAllBytes();
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
-        ClassInfo mh = classes.addSynthetic(bytes, true);
+        ClassInfo mh = classes.addSynthetic(modelClass(MODEL_HANDLES), true);
         mh.module = "java.base";
         useClass(mh.name);
         for (MethodInfo m : mh.methods.values()) if (!m.name.startsWith("<")) need(m);

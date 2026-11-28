@@ -934,7 +934,7 @@ public final class Harness {
      * code can reach is not a guide: nearly everything can reach a file through class loading.)
      */
     private String unsafe(MethodIr m) {
-        if (TRUSTED) return null;
+        if (TRUSTED) return endsJvm(m);
         if (classesOfJdk(m.owner)) return unsafeJdk(m);
         java.util.ArrayDeque<MethodIr> work = new java.util.ArrayDeque<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -950,6 +950,34 @@ public final class Harness {
                         int colon = ref.indexOf(':');
                         return "calls " + (colon < 0 ? ref : ref.substring(0, colon)) + " (files, network, processes, threads or JVM state)";
                     }
+                }
+            }
+            for (String s : an.successors(x)) {
+                MethodIr y = an.methods.get(s);
+                if (y != null) work.push(y);
+            }
+        }
+        return null;
+    }
+
+    /** API that ends the JVM. */
+    private static final String[] EXIT = {"java/lang/System.exit:", "java/lang/Runtime.exit:", "java/lang/Runtime.halt:"};
+
+    /**
+     * Why even trusted code is not run by the harness, or null: code that can end the JVM would
+     * end the harness.  (Such runs are compared in JVMs of their own: scripts/direct.sh.)
+     */
+    private String endsJvm(MethodIr m) {
+        java.util.ArrayDeque<MethodIr> work = new java.util.ArrayDeque<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        work.push(m);
+        while (!work.isEmpty()) {
+            MethodIr x = work.pop();
+            if (!seen.add(x.key()) || classesOfJdk(x.owner)) continue;
+            for (Ir.Ins ins : x.code) {
+                if (ins.callee == null) continue;
+                for (String d : EXIT) {
+                    if (ins.callee.startsWith(d)) return "can end the JVM (" + d.substring(0, d.length() - 1) + "): compared in a JVM of its own (scripts/direct.sh)";
                 }
             }
             for (String s : an.successors(x)) {

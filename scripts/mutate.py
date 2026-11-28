@@ -8,7 +8,8 @@ a case that agreed before no longer does; it SURVIVES if no suite can tell it fr
 model.  A survivor is accepted only if scripts/mutation_equivalent.json documents why no
 program can tell it apart; any other survivor fails the run (exit 1).
 
-The suites: random bytecode, random Java programs, the feature suite, the subject's methods.
+The suites: random bytecode, random Java programs, the feature suite, the subject's methods,
+and the direct runs (scripts/direct.sh: what names the application class loader, runs that end the JVM).
 They are tried cheapest first: all of the bytecode suite, then the first cases of every method
 of the other three, and only a mutant that is still alive is run on the three complete suites.
 (A sample is a subset, so this decides exactly what running the complete suites would.)
@@ -22,7 +23,7 @@ is not disturbed by later changes to the repository.  Every finished mutant is a
 out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
 
 Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
-Prerequisite: the four suites have been run (scripts/conformance.sh, conformance_java.sh,
+Prerequisite: the suites have been run (scripts/conformance.sh, conformance_java.sh, direct.sh,
 features.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
 import hashlib
@@ -45,11 +46,11 @@ FILES = ["JVM/Float.lean", "JVM/Basic.lean", "JVM/Instr.lean", "JVM/Semantics.le
          "JVM/Native.lean"]
 # (name, directory under out/, file prefix)
 SOURCES = [("bytecode", "diff", "conf"), ("java", "rj", "subject"), ("features", "feat", "subject"),
-           ("subject", "diff", "subject")]
+           ("subject", "diff", "subject"), ("direct", "direct", "direct")]
 # The order in which a mutant meets the suites: (stage name, suite, cases per method or None for all).
-STAGES = [("bytecode", "bytecode", None), ("java (sample)", "java", 3), ("features (sample)", "features", 2),
-          ("subject (sample)", "subject", 2), ("java", "java", None), ("features", "features", None),
-          ("subject", "subject", None)]
+STAGES = [("bytecode", "bytecode", None), ("direct", "direct", None), ("java (sample)", "java", 3),
+          ("features (sample)", "features", 2), ("subject (sample)", "subject", 2), ("java", "java", None),
+          ("features", "features", None), ("subject", "subject", None)]
 JOBS = int(os.environ.get("MUTATION_JOBS", "2"))   # interpreter processes per suite run
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
@@ -540,7 +541,7 @@ def main():
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
     survived = [r for r in valid if r["status"] == "survived"]
-    names = ["bytecode", "java", "features", "subject", "properties"]
+    names = ["bytecode", "direct", "java", "features", "subject", "properties"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},

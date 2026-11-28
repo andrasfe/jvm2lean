@@ -33,6 +33,9 @@ inductive Instr where
   | fconst (v : F32)
   | dconst (v : F64)
   | ldc_str (s : String)
+  /-- A string constant by its UTF-16 code units: one that is not well-formed UTF-16 (it has an
+      unpaired surrogate) and so is no Lean `String`. -/
+  | ldc_units (units : List Nat)
   | ldc_class (t : Ty)
   | iload (n : Nat) | lload (n : Nat) | fload (n : Nat) | dload (n : Nat) | aload (n : Nat)
   | istore (n : Nat) | lstore (n : Nat) | fstore (n : Nat) | dstore (n : Nat) | astore (n : Nat)
@@ -136,6 +139,9 @@ structure Class where
   /-- Static fields whose `ConstantValue` is a string: (index, contents). They start out as
       the interned `String` object. -/
   staticStrings : List (Nat × String) := []
+  /-- Such fields whose string is not well-formed UTF-16 (it has an unpaired surrogate):
+      (index, UTF-16 code units). -/
+  staticUnits : List (Nat × List Nat) := []
   /-- What JVMS §5.5 step 7 initialises before this class, in order: the superclass, then the
       superinterfaces that declare a non-abstract, non-static method. -/
   initFirst : List Nat := []
@@ -183,14 +189,26 @@ inductive NativeResult where
   /-- Outside the model (`unsupported`) or ill-typed (`stuck`). -/
   | fail (o : Outcome)
 
+/-- The model's Java code for what the JVM does when the initialisation of a class fails
+    (`java.lang.ModelInit`, tools/rt): its class, and its static methods
+    `failed(Class, Throwable)`, `superFailed(Class, Throwable)` and `erroneous(Class)`. -/
+structure InitFail where
+  cls : Nat
+  failed : Nat
+  superFailed : Nat
+  erroneous : Nat
+deriving Repr, Inhabited
+
 /-- A program: the methods and classes by id, where the JVM finds the exception classes it
-    instantiates itself, and the behaviour of native methods (by method name; the programs
-    this project generates use `JVM.nativeCall`). -/
+    instantiates itself, the behaviour of native methods (by method name; the programs
+    this project generates use `JVM.nativeCall`), and the code for a failed class
+    initialisation (without it, that is unsupported). -/
 structure Program where
   methods : Nat → Option Method
   classes : ClassTable
   sys : SysExn → Option SysInfo
   native : ClassTable → String → List Value → Heap → NativeResult
+  initFail : Option InitFail := none
 
 /-! Classes the JVM itself must know have fixed ids in every program. -/
 namespace Cls
@@ -225,6 +243,17 @@ def isSub (T : ClassTable) (c d : Nat) : Bool :=
   match T c with
   | some C => C.supers.any fun s => decide (s = d)
   | none => false
+
+/-- Can the initialisation of class `c` fail?  Not if neither the class nor anything that is
+    initialised before it (JVMS §5.5 step 7; looked at to depth `fuel`) has a static
+    initialiser or static fields: then no code runs.  (For a class that is not in the table,
+    or when the depth is used up: yes.) -/
+def canFail (T : ClassTable) : Nat → Nat → Bool
+  | 0, _ => true
+  | fuel + 1, c =>
+    match T c with
+    | some C => C.clinit.isSome || !C.statics.isEmpty || C.initFirst.any (T.canFail fuel)
+    | none => true
 
 /-- Assignability of a value of run-time type `s` to type `t` (JVMS §6.5 `instanceof`). -/
 def subTy (T : ClassTable) : Ty → Ty → Bool
@@ -278,6 +307,73 @@ def staticIdx? (T : ClassTable) (c : Nat) (name : String) : Option Nat :=
   match T c with
   | some C => C.staticNames.idxOf? name
   | none => none
+
+/-- Name of a type as `Class.getName` gives it (JLS §13.1 binary name; arrays as descriptors). -/
+def elemDesc (P : ClassTable) : Ty → String
+  | .prim .bool => "Z" | .prim .byte => "B" | .prim .char => "C" | .prim .short => "S"
+  | .prim .int => "I" | .prim .float => "F" | .long => "J" | .double => "D" | .void => "V"
+  | .cls c => "L" ++ (match P c with | some C => C.name.replace "/" "." | none => "?") ++ ";"
+  | .arr e => "[" ++ P.elemDesc e
+
+def typeName (P : ClassTable) : Ty → String
+  | .prim .bool => "boolean" | .prim .byte => "byte" | .prim .char => "char" | .prim .short => "short"
+  | .prim .int => "int" | .prim .float => "float" | .long => "long" | .double => "double" | .void => "void"
+  | .cls c => (match P c with | some C => C.name.replace "/" "." | none => "?")
+  | .arr e => "[" ++ P.elemDesc e
+
+/-- Is `t` (or its innermost element type) a class generated at run time? -/
+def isHiddenTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.hidden | none => false)
+  | .arr e => P.isHiddenTy e
+  | _ => false
+
+/-- Is `t` (or its innermost element type) a class the program defines at run time? -/
+def isRuntimeTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.runtime | none => false)
+  | .arr e => P.isRuntimeTy e
+  | _ => false
+
+/-! ### The texts HotSpot puts in the exceptions it raises for a failed cast or store
+
+`SharedRuntime::generate_class_cast_message`, `Klass::class_in_module_of_loader`,
+`InterpreterRuntime::create_klass_exception`.  They are not specified; they are what the
+reference JVM of the differential tests produces, and the tests compare them. -/
+
+/-- The module and the defining loader of the classes of type `t` (for an array: of its
+    innermost element type; arrays of primitives are in `java.base`).  None for a class whose
+    name or module is only known at run time. -/
+def placeOf (P : ClassTable) : Ty → Option (String × Nat)
+  | .cls c => (P c).bind fun C => bif C.hidden || C.runtime then none else some (C.module, C.loader)
+  | .arr e => P.placeOf e
+  | .void => none
+  | _ => some ("java.base", 0)
+
+/-- "module java.base of loader 'bootstrap'", "unnamed module of loader 'app'": a module of
+    the run-time image (HotSpot shows no version for those) with its built-in loader, or the
+    unnamed module of the application loader.  None for anything else. -/
+def placeText (w : String × Nat) : Option String :=
+  let loader := bif w.2 == 0 then "'bootstrap'" else bif w.2 == 1 then "'platform'" else "'app'"
+  bif w.1.isEmpty then (bif w.2 == 2 then some "unnamed module of loader 'app'" else none)
+  else bif (w.1.startsWith "java." && decide (w.2 ≤ 1)) || (w.1.startsWith "jdk." && decide (w.2 ≤ 2)) then
+    some ("module " ++ w.1 ++ " of loader " ++ loader)
+  else none
+
+/-- The detail message of the `ClassCastException` for an object of type `s` cast to `t`. -/
+def castMsg (P : ClassTable) (s t : Ty) : SysMsg :=
+  match P.placeOf s, P.placeOf t with
+  | some ws, some wt =>
+    (match placeText ws, placeText wt with
+     | some ds, some dt =>
+       .text ("class " ++ P.typeName s ++ " cannot be cast to class " ++ P.typeName t ++ " (" ++
+         (bif ws == wt then P.typeName s ++ " and " ++ P.typeName t ++ " are in " ++ dt
+          else P.typeName s ++ " is in " ++ ds ++ "; " ++ P.typeName t ++ " is in " ++ dt) ++ ")")
+     | _, _ => .opaque)
+  | _, _ => .opaque
+
+/-- The detail message of the `ArrayStoreException` for storing an object of type `s`: the
+    name of its class. -/
+def storeMsg (P : ClassTable) (s : Ty) : SysMsg :=
+  bif P.isHiddenTy s || P.isRuntimeTy s then .opaque else .text (P.typeName s)
 
 end ClassTable
 

@@ -1,0 +1,43 @@
+# Calls compared between a plain `java -cp` run (the classes are the application class loader's,
+# as the model has them) and the model: scripts/direct.sh.  The differential harness loads its
+# subject through class loaders of its own, so what depends on the loader's identity (the JVM's
+# messages name it) cannot be compared there.
+# <class> <static method with int parameters returning String> <arguments>
+feat.Messages_ casts 5 0
+feat.Messages_ casts 5 1
+feat.Messages_ casts 0 2
+feat.Messages_ casts 5 3
+feat.Messages_ casts 6 2
+feat.Messages_ casts 7 7
+feat.Messages_ casts 0 7
+feat.Messages_ casts 3 2
+feat.Messages_ casts 8 7
+feat.Messages_ casts 6 9
+feat.Messages_ casts 13 2
+feat.Messages_ casts 9 8
+feat.Messages_ stores 5 0
+feat.Messages_ stores 0 2
+feat.Messages_ stores 6 3
+feat.Messages_ stores 5 3
+feat.Messages_ stores 1 2
+feat.Messages_ stores 3 3
+feat.Messages_ pollution 0
+feat.Messages_ pollution 1
+feat.Messages_ pollution 6
+feat.Messages_ pollution 7
+feat.Messages_ pollution 5
+feat.Messages_ copies 2 10 1
+feat.Messages_ copies 13 3 0
+feat.Messages_ clones 3
+# Runs that end the JVM, each in a JVM of its own ("exit" in front): the exit status and what
+# was written to standard output and standard error are compared.
+exit feat.Exit_ status 0
+exit feat.Exit_ status 3
+exit feat.Exit_ halt 5
+exit feat.Exit_ halt 0
+exit feat.Exit_ notCaught 2
+exit feat.Exit_ hooks 4
+exit feat.Exit_ inInitialiser 1
+exit feat.Exit_ nested 1
+exit feat.Exit_ nested 2
+exit feat.Exit_ nested 0

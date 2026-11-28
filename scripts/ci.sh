@@ -84,6 +84,8 @@ step "8. ... on random Java programs compiled by javac"
 
 step "9. ... on the feature suite (tests/features)"
 ./scripts/features.sh "$FEATURE_CASES"
+# ... and, for what depends on the classes being the application class loader's, on plain runs
+./scripts/direct.sh
 
 step "10. ... and on the subject's methods"
 STRICT_GEN=1 ./scripts/subjecttest.sh "$SUBJECT_SEED" "$SUBJECT_CASES"

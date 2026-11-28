@@ -90,8 +90,11 @@ public final class Lifter {
     record CallN(String target, List<String> args, String heap, char ret, int slack, String x, String hv, Node k,
         String ev, String hx, Node kx) implements Node {}
 
-    /** Class initialisation, then {@code body} under the heap binder {@code hv}. */
-    record Init(String cls, String heap, int slack, String hv, Node body) implements Node {}
+    /**
+     * Class initialisation, then {@code body} under the heap binder {@code hv}; {@code kx}: what
+     * happens to the exception {@code ev} (in heap {@code hx}) of a failed initialisation.
+     */
+    record Init(String cls, String heap, int slack, String hv, Node body, String ev, String hx, Node kx) implements Node {}
 
     /** An exception raised by the JVM; {@code kx} continues under {@code ev} (its address) and {@code hx}. */
     record Sys(String exn, String msg, String heap, int slack, String ev, String hx, Node kx) implements Node {}
@@ -319,6 +322,12 @@ public final class Lifter {
                     st.setHeap("(Heap.intern " + st.heap + " " + s + ").2");
                     break;
                 }
+                case ldc_units: {
+                    String s = Ir.leanUnits(x.s);
+                    st.push(T.R, "(Ref.addr (Heap.internUnits " + st.heap + " " + s + ").1)");
+                    st.setHeap("(Heap.internUnits " + st.heap + " " + s + ").2");
+                    break;
+                }
                 case ldc_class: {
                     String t = leanTyTerm(x.ty);
                     st.push(T.R, "(Ref.addr (Heap.mirror P.classes " + st.heap + " " + t + ").1)");
@@ -544,13 +553,16 @@ public final class Lifter {
                     String v = fresh("x");
                     String h0 = st.heap;
                     int slack = st.slack();
+                    String ev = fresh("e");
+                    String hx = fresh("h");
+                    Node kx = dispatch(st, ev, hx);
                     st.heap = hv;
                     st.push(typeOf(k), v);
                     st.pc++;
                     Node rest = exec(st);
                     Node body = new Elim("Heap.withStatic " + hv + " " + c + " " + x.n + " " + retTy(k),
                         List.of(BAD, new Arm(v, rest)));
-                    return new Init(String.valueOf(c), h0, slack, hv, body);
+                    return new Init(String.valueOf(c), h0, slack, hv, body, ev, hx, kx);
                 }
                 case putstatic: {
                     SV v = st.pop(typeOf(Ir.kindOf(x.s)));
@@ -559,12 +571,15 @@ public final class Lifter {
                     String vs = fresh("vs");
                     String h0 = st.heap;
                     int slack = st.slack();
+                    String ev = fresh("e");
+                    String hx = fresh("h");
+                    Node kx = dispatch(st, ev, hx);
                     st.setHeap("(Heap.setStatics " + hv + " " + c + " (Array.setIfInBounds " + vs + " " + x.n + " "
                         + stored(x.s, v) + "))");
                     st.pc++;
                     Node rest = exec(st);
                     Node body = new Elim("Heap.withStatics " + hv + " " + c, List.of(BAD, new Arm(vs, rest)));
-                    return new Init(String.valueOf(c), h0, slack, hv, body);
+                    return new Init(String.valueOf(c), h0, slack, hv, body, ev, hx, kx);
                 }
                 case getfield: {
                     char k = Ir.kindOf(x.s);
@@ -627,17 +642,20 @@ public final class Lifter {
                     String hv = fresh("h");
                     String h0 = st.heap;
                     int slack = st.slack();
+                    String ev = fresh("e");
+                    String hx = fresh("h");
+                    Node kx = dispatch(st, ev, hx);
                     st.push(T.R, "(Ref.addr (Heap.size " + hv + "))");
                     st.setHeap("(Heap.alloc " + hv + " (HeapObj.obj " + c + " (Program.fieldsOf P " + c + ")))");
                     st.pc++;
-                    return new Init(String.valueOf(c), h0, slack, hv, exec(st));
+                    return new Init(String.valueOf(c), h0, slack, hv, exec(st), ev, hx, kx);
                 }
                 case checkcast: {
                     SV r = st.peek(0);
                     if (r.t != T.R) throw new LiftFailure("checkcast of a non-reference at " + st.pc);
                     String ok = fresh("ok");
-                    Node cce = sys(st, "classCast", "SysMsg.opaque");
                     String h0 = st.heap;
+                    Node cce = sys(st, "classCast", "(Heap.castMsgAt " + h0 + " P " + r.e + " " + leanTyTerm(x.ty) + ")");
                     st.pc++;
                     Node rest = exec(st);
                     return new Elim("Heap.withAssignable " + h0 + " P " + r.e + " " + leanTyTerm(x.ty) + " true",
@@ -813,8 +831,8 @@ public final class Lifter {
                     String ok = fresh("ok");
                     Node onNull = npe(st);
                     Node oob = sys(st, "arrayIndex", "(aioobeMsg " + i.e + " (Array.size " + d + "))");
-                    Node ase = sys(st, "arrayStore", "SysMsg.opaque");
                     String h0 = st.heap;
+                    Node ase = sys(st, "arrayStore", "(Heap.storeMsgAt " + h0 + " P " + v.e + ")");
                     st.setHeap("(Heap.put " + h0 + " " + a + " (HeapObj.rarr " + el + " (Array.setIfInBounds " + d
                         + " (BitVec.toNat " + i.e + ") " + v.e + ")))");
                     st.pc++;
@@ -955,7 +973,10 @@ public final class Lifter {
                 leaves(c.k(), out);
                 leaves(c.kx(), out);
             }
-            case Init i -> leaves(i.body(), out);
+            case Init i -> {
+                leaves(i.body(), out);
+                leaves(i.kx(), out);
+            }
             case Sys s -> leaves(s.kx(), out);
             case Cond c -> {
                 leaves(c.t(), out);
@@ -1130,8 +1151,10 @@ public final class Lifter {
             }
             case Init i -> {
                 sb.append(ind).append("AStep.init ").append(i.cls()).append(' ').append(i.heap()).append(' ')
-                    .append(i.slack()).append(" (fun ").append(i.hv()).append(" =>\n");
-                print(i.body(), sb, ind + "  ");
+                    .append(i.slack()).append("\n").append(ind).append("  (fun ").append(i.hv()).append(" =>\n");
+                print(i.body(), sb, ind + "    ");
+                sb.append(")\n").append(ind).append("  (fun ").append(i.ev()).append(' ').append(i.hx()).append(" =>\n");
+                print(i.kx(), sb, ind + "    ");
                 sb.append(")");
             }
             case Sys s -> {

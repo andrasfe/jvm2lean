@@ -45,6 +45,7 @@ theorem AReaches.of_step {s : σ} {h : Heap} {o : Outcome}
     | threw e h2 => exact .callExit hs hc (by intro rv h2 hh; cases hh)
     | unsupported w => exact .callExit hs hc (by intro rv h2 hh; cases hh)
     | stuck => exact .callExit hs hc (by intro rv h2 hh; cases hh)
+    | exited st h2 => exact .callExit hs hc (by intro rv h2 hh; cases hh)
 
 namespace AStep.Reaches
 

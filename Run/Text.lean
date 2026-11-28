@@ -107,6 +107,7 @@ def parseInstr (toks : List String) : Option Instr :=
   | ["fconst", v] => (i32? v).map .fconst
   | ["dconst", v] => (i64? v).map .dconst
   | ["ldc_str", s] => (unhex s).map .ldc_str
+  | "ldc_units" :: us => (us.mapM fun (u : String) => u.toNat?).map .ldc_units
   | ["ldc_class", t] => (parseTy t).map .ldc_class
   | ["iload", n] => n.toNat?.map .iload
   | ["lload", n] => n.toNat?.map .lload
@@ -218,6 +219,7 @@ structure Loaded where
   methods : Array (Option Method) := #[]
   classes : Array (Option Class) := #[]
   sys : List (SysExn × SysInfo) := []
+  initFail : Option InitFail := none
   /-- Class and method that replay the JVM's start-up. -/
   boot : Option (Nat × Nat) := none
   /-- Method ids by `owner.name:descriptor`. -/
@@ -297,6 +299,7 @@ def Loaded.program (l : Loaded) (env : Env) : Program where
   classes := fun i => (l.classes[i]?).join
   sys := fun e => (l.sys.find? fun p => decide (p.1 = e)).map (·.2)
   native := nativeCall env l.refl
+  initFail := l.initFail
 
 /-- Bits (least significant first) as bytes, the last one filled up with zeros. -/
 def packBits (bs : List Nat) : List Nat :=
@@ -518,6 +521,14 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "deflater input taken" then args.getD 0 0
       else if what == "inflater input taken" && seed % 3 == 1 then 0
       else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
+      -- the wall clock is one clock in every test environment: `currentTimeMillis` and the
+      -- JVM's high-resolution time read the same clock (elsewhere: any start, any pace)
+      else if seed > 2 && what == "currentTimeMillis" then
+        BitVec.ofNat 64 (((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k) / 1000000)
+      else if seed > 2 && what == "nanoseconds since the epoch" then
+        BitVec.ofNat 64 ((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
@@ -701,7 +712,12 @@ def parseProgram (text : String) : Except String Loaded := do
               match p.splitOn ":" with
               | [a, b] => do pure ((← a.toNat?), (← unhex b))
               | _ => none
-            curC := some (id, { C with staticStrings := ss })
+            -- (a string that is not well-formed UTF-16: `index=unit.unit...`)
+            let su := rest.filterMap fun p =>
+              match p.splitOn "=" with
+              | [a, b] => do pure ((← a.toNat?), (← (if b == "" then some [] else (b.splitOn ".").mapM fun (u : String) => u.toNat?)))
+              | _ => none
+            curC := some (id, { C with staticStrings := ss, staticUnits := su })
           | "initfirst" => curC := some (id, { C with initFirst := rest.filterMap (·.toNat?) })
           | "staticnames" => curC := some (id, { C with staticNames := rest.filterMap unhex })
           | "modifiers" => curC := some (id, { C with modifiers := ((rest.head?).bind (·.toNat?)).getD 0 })
@@ -857,6 +873,11 @@ def parseProgram (text : String) : Except String Loaded := do
             match ld.toNat?, unhex n with
             | some ld, some n => out := { out with otherClasses := out.otherClasses.insert n ld }
             | _, _ => throw s!"line {lineNo}: bad avail line"
+          | ["initfail", c, g1, g2, g3] =>
+            match c.toNat?, g1.toNat?, g2.toNat?, g3.toNat? with
+            | some c, some g1, some g2, some g3 =>
+              out := { out with initFail := some { cls := c, failed := g1, superFailed := g2, erroneous := g3 } }
+            | _, _, _, _ => throw s!"line {lineNo}: bad initfail line"
           | ["boot", c, g] =>
             match c.toNat?, g.toNat? with
             | some c, some g => out := { out with boot := some (c, g) }
@@ -1384,6 +1405,8 @@ def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) (sandbox : O
   | none => "outoffuel"
   | some .stuck => "stuck"
   | some (.unsupported w) => "unsupported " ++ hex w
+  -- the JVM ended: the exit status, and what the run wrote and left behind
+  | some (.exited st h) => "exit " ++ toString st.toInt ++ showOut h skip ++ showFs sandbox h
   | some (.threw a h) =>
     (match h.get? a with
      | some (.obj c _) => s!"threw {className P c} {showMsg P h a}"

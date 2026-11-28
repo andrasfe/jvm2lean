@@ -319,6 +319,18 @@ def withStatic {β : Type} (h : Heap) (c idx : Nat) (t : RetTy) (onBad : Outcome
     | some x => k x
     | none => onBad .stuck
 
+/-- The detail message of the `ClassCastException` for casting the object `r` refers to to `t`. -/
+def castMsgAt (P : Program) (h : Heap) (r : Ref) (t : Ty) : SysMsg :=
+  match r with
+  | .addr a => (match h.tyOf? a with | some s => P.classes.castMsg s t | none => .opaque)
+  | .null => .opaque
+
+/-- The detail message of the `ArrayStoreException` for storing the object `r` refers to. -/
+def storeMsgAt (P : Program) (h : Heap) (r : Ref) : SysMsg :=
+  match r with
+  | .addr a => (match h.tyOf? a with | some s => P.classes.storeMsg s | none => .opaque)
+  | .null => .opaque
+
 /-- Is the object `r` refers to assignable to type `t` (JVMS §6.5 `instanceof`)?
     `nullOk` is the answer for `null`. -/
 def withAssignable {β : Type} (h : Heap) (P : Program) (r : Ref) (t : Ty) (nullOk : Bool) (onBad : Outcome → β)
@@ -476,6 +488,7 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .fconst v => .next (fr.advance (.float v :: fr.stack)) h
   | .dconst v => .next (fr.advance (.double v :: fr.stack)) h
   | .ldc_str s => .next (fr.advance (.ref (.addr (h.intern s).1) :: fr.stack)) (h.intern s).2
+  | .ldc_units us => .next (fr.advance (.ref (.addr (h.internUnits us).1) :: fr.stack)) (h.internUnits us).2
   | .ldc_class t => .next (fr.advance (.ref (.addr (h.mirror P.classes t).1) :: fr.stack)) (h.mirror P.classes t).2
   -- locals
   | .iload n =>
@@ -782,7 +795,7 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
     match fr.stack with
     | .ref r :: st =>
       h.withAssignable P r t true (fun o => .done o) fun ok =>
-        bif ok then .next (fr.advance (.ref r :: st)) h else .sys .classCast .opaque h
+        bif ok then .next (fr.advance (.ref r :: st)) h else .sys .classCast (h.castMsgAt P r t) h
     | _ => .done .stuck
   | .instanceof t =>
     -- `null` is an instance of nothing
@@ -921,7 +934,7 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
         bif inBounds i data.size then
           h.withAssignable P v e true (fun o => .done o) fun ok =>
             bif ok then .next (fr.advance st) (h.put a (.rarr e (data.setIfInBounds i.toNat v)))
-            else .sys .arrayStore .opaque h
+            else .sys .arrayStore (h.storeMsgAt P v) h
         else .sys .arrayIndex (aioobeMsg i data.size) h
     | _ => .done .stuck
   | .unsupported what => .done (.unsupported what)

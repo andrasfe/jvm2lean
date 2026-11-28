@@ -346,6 +346,7 @@ def traceOf (refl : Meta) (P : Program) (h : Heap) (a : Nat) (sites : List Site)
     keyOwner key == "jvm2lean/Boot" ||
     -- (the JVM's linkers of method handles are not methods with frames)
     (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+    keyOwner key == "java/lang/ModelInit" ||
     (match refl.classNamed (keyOwner key) with
      | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
      | none => false)
@@ -391,6 +392,7 @@ def walkerFrame (refl : Meta) (P : Program) (key : String) : Bool :=
 def hiddenSite (refl : Meta) (P : Program) (key : String) : Bool :=
   keyOwner key == "jvm2lean/Boot" ||
   (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+    keyOwner key == "java/lang/ModelInit" ||
   (match refl.classNamed (keyOwner key) with
    | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
    | none => false)
@@ -679,6 +681,8 @@ def Config.after (cfg : Config) (nx : Next) (site : Option Site) : Stepped :=
   -- heap of the old one)
   | .done (.unsupported w) => .error (.unsupported w)
   | .done .stuck => .error .stuck
+  -- (the JVM ended: no thread goes on)
+  | .done (.exited st h) => .error (.exited st h)
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .ofOut o }).withHeapOf o)
   | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site :: t.stack }) with heap := r.heap })
   | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap })
@@ -711,6 +715,7 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
   match o with
   | .unsupported w => .error (.unsupported w)
   | .stuck => .error .stuck
+  | .exited st h => .error (.exited st h)
   | _ =>
     match self.stack with
     | [] =>
