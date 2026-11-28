@@ -1630,20 +1630,39 @@ public final class RandGen {
 
     // ---- driver ---------------------------------------------------------------------
 
-    private static final class BytesLoader extends ClassLoader {
-        private final Map<String, byte[]> classes;
-
-        BytesLoader(Map<String, byte[]> classes) {
-            super(RandGen.class.getClassLoader());
-            this.classes = classes;
+    /**
+     * Defines the generated classes in the application class loader, where the model has the
+     * classes of a program: the JVM names the loader of a class in messages
+     * ({@code ClassCastException}), and a loader of the generator's own would be named there.
+     * (The JVM that runs this is started with {@code --add-opens java.base/java.lang=ALL-UNNAMED}.)
+     * A class is defined after the classes it extends or implements: those that cannot be
+     * defined yet are tried again.
+     */
+    private static ClassLoader defineInApplicationLoader(Map<String, byte[]> classes) {
+        ClassLoader app = ClassLoader.getSystemClassLoader();
+        try {
+            java.lang.reflect.Method define = ClassLoader.class.getDeclaredMethod("defineClass", String.class, byte[].class, int.class, int.class);
+            define.setAccessible(true);
+            Map<String, byte[]> left = new java.util.LinkedHashMap<>(classes);
+            while (!left.isEmpty()) {
+                int before = left.size();
+                Throwable last = null;
+                for (var it = left.entrySet().iterator(); it.hasNext();) {
+                    Map.Entry<String, byte[]> e = it.next();
+                    try {
+                        define.invoke(app, e.getKey(), e.getValue(), 0, e.getValue().length);
+                        it.remove();
+                    } catch (java.lang.reflect.InvocationTargetException x) {
+                        if (!(x.getCause() instanceof NoClassDefFoundError)) throw new IllegalStateException(e.getKey(), x.getCause());
+                        last = x.getCause();
+                    }
+                }
+                if (left.size() == before) throw new IllegalStateException("classes that cannot be defined: " + left.keySet(), last);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
-
-        @Override
-        protected Class<?> findClass(String name) throws ClassNotFoundException {
-            byte[] b = classes.get(name);
-            if (b == null) throw new ClassNotFoundException(name);
-            return defineClass(name, b, 0, b.length);
-        }
+        return app;
     }
 
     private Object genArg(Ty t, int k) {
@@ -1705,7 +1724,7 @@ public final class RandGen {
         for (byte[] b : bytes.values()) t.classes.addSubjectBytes(b);
         t.transcribeAll();
         Analysis an = new Analysis(t);
-        BytesLoader loader = new BytesLoader(bytes);
+        ClassLoader loader = defineInApplicationLoader(bytes);
 
         TreeMap<String, Integer> opCount = new TreeMap<>();
         long cases = 0;
