@@ -361,6 +361,185 @@ public final class Harness {
     }
 
     static String showReturn(Object v, Class<?> rt) {
+        return showReturn(v, rt, new Dump());
+    }
+
+    /** The objects met so far in the dumps of one outcome, numbered in the order of meeting. */
+    static final class Dump {
+        final java.util.IdentityHashMap<Object, Integer> seen = new java.util.IdentityHashMap<>();
+    }
+
+    private static final int DUMP_OBJECTS = 64;
+    private static final int DUMP_ELEMENTS = 32;
+    static final int DUMP_DEPTH = 8;
+
+    /** Is the class one of the application (the subject or its libraries), not of the JDK? */
+    static boolean ofApplication(Class<?> c) {
+        ClassLoader l = c.getClassLoader();
+        return l != null && l != ClassLoader.getPlatformClassLoader() && l != Harness.class.getClassLoader();
+    }
+
+    /**
+     * Classes of the JDK that are shown by some of their fields: the ones that make up the
+     * structure of a collection (not caches and counters).  Mirror of {@code structure_} in
+     * Run/Text.lean.
+     */
+    private static final Map<String, Set<String>> STRUCTURE = Map.ofEntries(
+        Map.entry("java.util.ArrayList", Set.of("elementData", "size")),
+        Map.entry("java.util.LinkedList", Set.of("size", "first")),
+        Map.entry("java.util.LinkedList$Node", Set.of("item", "next")),
+        Map.entry("java.util.ArrayDeque", Set.of("elements", "head", "tail")),
+        Map.entry("java.util.Vector", Set.of("elementData", "elementCount")),
+        Map.entry("java.util.PriorityQueue", Set.of("queue", "size")),
+        Map.entry("java.util.HashMap", Set.of("table", "size")),
+        Map.entry("java.util.HashMap$Node", Set.of("hash", "key", "value", "next")),
+        Map.entry("java.util.HashSet", Set.of("map")),
+        Map.entry("java.util.TreeMap", Set.of("root", "size")),
+        Map.entry("java.util.TreeMap$Entry", Set.of("key", "value", "left", "right")),
+        Map.entry("java.util.TreeSet", Set.of("m")),
+        Map.entry("java.util.Optional", Set.of("value")),
+        Map.entry("java.math.BigInteger", Set.of("signum", "mag")),
+        Map.entry("java.util.concurrent.atomic.AtomicInteger", Set.of("value")),
+        Map.entry("java.util.concurrent.atomic.AtomicLong", Set.of("value")));
+
+    /** The instance fields an object is shown by: those the classes of the application declare
+     *  and the listed ones of the classes of {@link #STRUCTURE}; superclasses first, in the
+     *  order of the class file. */
+    private static List<java.lang.reflect.Field> appFields(Class<?> c) {
+        List<Class<?>> chain = new ArrayList<>();
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) chain.add(0, k);
+        List<java.lang.reflect.Field> out = new ArrayList<>();
+        for (Class<?> k : chain) {
+            Set<String> listed = ofApplication(k) ? null : STRUCTURE.get(k.getName());
+            if (!ofApplication(k) && listed == null) continue;
+            for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                if (!Modifier.isStatic(f.getModifiers()) && (listed == null || listed.contains(f.getName()))) out.add(f);
+            }
+        }
+        return out;
+    }
+
+    private static void dumpPrim(Object v, Class<?> t, StringBuilder sb) {
+        if (t == long.class) sb.append((long) (Long) v).append('L');
+        // (every NaN is the same value: which of its bit patterns a NaN has is not part of the
+        // model's values, only of what Double.doubleToRawLongBits answers)
+        else if (t == float.class) sb.append('f').append(Float.floatToIntBits((Float) v));
+        else if (t == double.class) sb.append('d').append(Double.doubleToLongBits((Double) v));
+        else if (t == boolean.class) sb.append((Boolean) v ? 1 : 0);
+        else if (t == char.class) sb.append((int) (Character) v);
+        else sb.append(((Number) v).intValue());
+    }
+
+    private static Class<?> unboxed(Class<?> c) {
+        if (c == Integer.class) return int.class;
+        if (c == Long.class) return long.class;
+        if (c == Short.class) return short.class;
+        if (c == Byte.class) return byte.class;
+        if (c == Character.class) return char.class;
+        if (c == Boolean.class) return boolean.class;
+        if (c == Float.class) return float.class;
+        if (c == Double.class) return double.class;
+        return null;
+    }
+
+    /**
+     * What an object looks like: the fields that classes of the application declare (the
+     * fields of JDK classes hold caches and other things that need not be the same), objects
+     * numbered in the order in which they are met.  Mirror of {@code dumpVal} in Run/Text.lean.
+     */
+    static void dump(Object v, Dump d, StringBuilder sb, int depth) {
+        if (v == null) {
+            sb.append("null");
+            return;
+        }
+        if (v instanceof String s) {
+            sb.append('s').append(Ir.hex(s));
+            return;
+        }
+        Integer known = d.seen.get(v);
+        if (known != null) {
+            sb.append('^').append(known);
+            return;
+        }
+        if (depth == 0 || d.seen.size() >= DUMP_OBJECTS) {
+            sb.append("...");
+            return;
+        }
+        int k = d.seen.size();
+        d.seen.put(v, k);
+        sb.append('#').append(k);
+        Class<?> c = v.getClass();
+        if (c.isArray()) {
+            Class<?> e = c.getComponentType();
+            int n = java.lang.reflect.Array.getLength(v);
+            sb.append('[').append(e.isPrimitive() ? kind(e) : "ref").append(':').append(n).append(':');
+            for (int i = 0; i < Math.min(n, DUMP_ELEMENTS); i++) {
+                if (i > 0) sb.append(',');
+                if (!e.isPrimitive()) dump(java.lang.reflect.Array.get(v, i), d, sb, depth - 1);
+                else if (e == long.class) sb.append(java.lang.reflect.Array.getLong(v, i));
+                else if (e == double.class) sb.append(Double.doubleToLongBits(java.lang.reflect.Array.getDouble(v, i)));
+                else if (e == float.class) sb.append(Float.floatToIntBits(java.lang.reflect.Array.getFloat(v, i)));
+                else if (e == boolean.class) sb.append(java.lang.reflect.Array.getBoolean(v, i) ? 1 : 0);
+                else if (e == char.class) sb.append((int) java.lang.reflect.Array.getChar(v, i));
+                else sb.append(java.lang.reflect.Array.getInt(v, i));
+            }
+            if (n > DUMP_ELEMENTS) sb.append(",...");
+            sb.append(']');
+            return;
+        }
+        if (c.isHidden()) {
+            sb.append("<lambda>");
+            return;
+        }
+        String name = c.getName().replace('.', '/');
+        if (v instanceof Enum<?> en) {
+            sb.append("E:").append(name).append('.').append(en.name());
+            return;
+        }
+        Class<?> prim = unboxed(c);
+        if (prim != null) {
+            sb.append("B:");
+            dumpPrim(v, prim, sb);
+            return;
+        }
+        List<java.lang.reflect.Field> fs = appFields(c);
+        sb.append(name);
+        if (fs.isEmpty()) return;
+        sb.append('{');
+        boolean first = true;
+        for (java.lang.reflect.Field f : fs) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append(f.getName()).append('=');
+            Object x;
+            try {
+                f.setAccessible(true);
+                x = f.get(v);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                throw new IllegalStateException("cannot read " + f, e);
+            }
+            if (f.getType().isPrimitive()) dumpPrim(x, f.getType(), sb);
+            else dump(x, d, sb, depth - 1);
+        }
+        sb.append('}');
+    }
+
+    /** After the call: the arguments that are arrays ({@code | a<i>}) or objects ({@code | o<i>}). */
+    static String showAfter(Object[] built, Recipe[] recipes, Dump d) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < built.length; i++) {
+            if (built[i] == null) continue;
+            if (built[i].getClass().isArray() && built[i].getClass().getComponentType().isPrimitive()) {
+                sb.append(" | a").append(i).append(' ').append(showArray(built[i]));
+            } else if (recipes != null && recipes[i].isObject()) {
+                sb.append(" | o").append(i).append(' ');
+                dump(built[i], d, sb, DUMP_DEPTH);
+            }
+        }
+        return sb.toString();
+    }
+
+    static String showReturn(Object v, Class<?> rt, Dump d) {
         if (rt == void.class) return "ret void";
         if (v == null) return "ret null";
         if (rt == int.class || rt == byte.class || rt == short.class) return "ret int " + v;
@@ -369,6 +548,11 @@ public final class Harness {
         if (rt == double.class) return "ret double " + Double.doubleToLongBits((Double) v);
         if (rt == boolean.class) return "ret int " + ((Boolean) v ? 1 : 0);
         if (rt == char.class) return "ret int " + (int) (Character) v;
+        if (!(v instanceof String) && !v.getClass().isArray()) {
+            StringBuilder sb = new StringBuilder("ret obj ");
+            dump(v, d, sb, DUMP_DEPTH);
+            return sb.toString();
+        }
         return "ret " + show(v, 2);
     }
 
@@ -412,27 +596,178 @@ public final class Harness {
         return c;
     }
 
+    // ---- objects as arguments --------------------------------------------------------
+
+    /**
+     * How an argument of a case is made: a value the harness generates; an object, made by a
+     * constructor on arguments made in the same way; or an enum constant.
+     */
+    static final class Recipe {
+        static final Recipe NULL = new Recipe(null, null, null, null, null);
+        final Object value;
+        /** Internal name of the class to instantiate, or of the enum. */
+        final String cls;
+        final String ctorDesc;
+        final Recipe[] args;
+        final String constant;
+        /** Name of a static method of {@code cls} to call (then {@code ctorDesc} is its descriptor). */
+        final String factory;
+        /** An array with elements of class {@code cls} (the elements are {@code args}). */
+        final boolean array;
+
+        private Recipe(Object value, String cls, String ctorDesc, Recipe[] args, String constant) {
+            this(value, cls, ctorDesc, args, constant, null, false);
+        }
+
+        private Recipe(Object value, String cls, String ctorDesc, Recipe[] args, String constant, String factory, boolean array) {
+            this.value = value;
+            this.cls = cls;
+            this.ctorDesc = ctorDesc;
+            this.args = args;
+            this.constant = constant;
+            this.factory = factory;
+            this.array = array;
+        }
+
+        /** What the static method {@code cls.name desc} returns on these arguments. */
+        static Recipe call(String cls, String name, String desc, Recipe[] args) {
+            return new Recipe(null, cls, desc, args, null, name, false);
+        }
+
+        /** A new array with elements of class {@code cls}. */
+        static Recipe array(String cls, Recipe[] elems) {
+            return new Recipe(null, cls, null, elems, null, null, true);
+        }
+
+        static Recipe value(Object v) {
+            return v == null ? NULL : new Recipe(v, null, null, null, null);
+        }
+
+        static Recipe make(String cls, String ctorDesc, Recipe[] args) {
+            return new Recipe(null, cls, ctorDesc, args, null);
+        }
+
+        static Recipe constant(String cls, String name) {
+            return new Recipe(null, cls, null, null, name);
+        }
+
+        boolean isObject() {
+            return cls != null;
+        }
+
+        /**
+         * Make the argument with the classes of {@code cl}.  For an object: the arguments
+         * first, then the constructor (which initialises the class), as Run/Text.lean does.
+         * An InvocationTargetException is an exception a constructor threw.
+         */
+        Object build(ClassLoader cl) throws ReflectiveOperationException {
+            if (cls == null) {
+                if (value != null && value.getClass().isArray()) return copyArgs(new Object[] {value})[0];
+                return value;
+            }
+            // (an element type that is an array of primitives is written as its descriptor: "[I")
+            Class<?> c = Class.forName(cls.replace('/', '.'), false, cl);
+            if (constant != null) {
+                java.lang.reflect.Field f = c.getDeclaredField(constant);
+                f.setAccessible(true);
+                return f.get(null);                // (initialises the class, as getstatic does)
+            }
+            if (array) {
+                Object[] es = new Object[args.length];
+                for (int i = 0; i < es.length; i++) es[i] = args[i].build(cl);
+                Object arr = java.lang.reflect.Array.newInstance(c, es.length);
+                for (int i = 0; i < es.length; i++) java.lang.reflect.Array.set(arr, i, es[i]);
+                return arr;
+            }
+            if (factory != null) {
+                Class<?>[] fps = paramTypes(ctorDesc, cl);
+                Object[] fas = new Object[fps.length];
+                for (int i = 0; i < fps.length; i++) fas[i] = args[i].build(cl);
+                Method f = c.getDeclaredMethod(factory, fps);
+                f.setAccessible(true);
+                return f.invoke(null, fas);
+            }
+            Class<?>[] ps = paramTypes(ctorDesc, cl);
+            Object[] as = new Object[ps.length];
+            for (int i = 0; i < ps.length; i++) as[i] = args[i].build(cl);
+            java.lang.reflect.Constructor<?> k = c.getDeclaredConstructor(ps);
+            k.setAccessible(true);
+            return k.newInstance(as);
+        }
+
+        /** The lines of a cases file that describe the argument, for a parameter of type {@code t}. */
+        void lines(Class<?> t, Analysis an, ClassLoader cl, List<String> out) throws ClassNotFoundException {
+            if (cls == null) {
+                // (a string may stand for a parameter of a more general type)
+                out.add(value instanceof String str ? "str " + Ir.hex(str) : showArg(value, t));
+                return;
+            }
+            if (constant != null) {
+                out.add("static " + an.cls(cls) + " " + Ir.hex(constant));
+                return;
+            }
+            if (array) {
+                out.add("rarr " + (cls.startsWith("[") ? cls : "L" + an.cls(cls)) + " " + args.length);
+                Class<?> e = Class.forName(cls.replace('/', '.'), false, cl);
+                for (Recipe a : args) a.lines(e, an, cl, out);
+                return;
+            }
+            if (factory != null) {
+                out.add("scall " + an.cls(cls) + " " + an.method(cls + "." + factory + ":" + ctorDesc) + " " + args.length);
+                Class<?>[] fps = paramTypes(ctorDesc, cl);
+                for (int i = 0; i < args.length; i++) args[i].lines(fps[i], an, cl, out);
+                return;
+            }
+            out.add("new " + an.cls(cls) + " " + an.method(cls + ".<init>:" + ctorDesc) + " " + args.length);
+            Class<?>[] ps = paramTypes(ctorDesc, cl);
+            for (int i = 0; i < args.length; i++) args[i].lines(ps[i], an, cl, out);
+        }
+    }
+
     /** Invoke and render the outcome; {@code null} if the run is not comparable (reason in {@code why}). */
     static String run(Method m, Object[] args, String[] why) {
+        return run(m, args, null, null, why);
+    }
+
+    /** The reason a throwable makes a run not comparable, or null. */
+    private static String notComparable(Throwable t) {
+        if (t instanceof Budget.Exceeded) return "budget";
+        if (t instanceof VirtualMachineError) return "resource:" + t.getClass().getSimpleName();
+        if (t instanceof LinkageError) return "linkage:" + t.getClass().getSimpleName();
+        return null;
+    }
+
+    /**
+     * With {@code recipes}: build the receiver (of an instance method) and the arguments from
+     * them with the classes of {@code cl}, then invoke.  An exception a constructor throws
+     * while they are built is the outcome of the run.
+     */
+    static String run(Method m, Object[] args, Recipe[] recipes, ClassLoader cl, String[] why) {
+        Object[] built = args;
+        Object recv = null;
         try {
-            Object v = m.invoke(null, args);
-            return showReturn(v, m.getReturnType()) + showArrays(args);
+            if (recipes != null) {
+                built = new Object[recipes.length];
+                try {
+                    for (int i = 0; i < recipes.length; i++) built[i] = recipes[i].build(cl);
+                } catch (InvocationTargetException e) {
+                    Throwable t = e.getCause();
+                    why[0] = notComparable(t);
+                    return why[0] != null ? null : showThrown(t);
+                }
+                boolean st = Modifier.isStatic(m.getModifiers());
+                recv = st ? null : built[0];
+                args = st ? built : java.util.Arrays.copyOfRange(built, 1, built.length);
+            }
+            Object v = m.invoke(recv, args);
+            Dump d = new Dump();
+            return showReturn(v, m.getReturnType(), d) + showAfter(built, recipes, d);
         } catch (InvocationTargetException e) {
             Throwable t = e.getCause();
-            if (t instanceof Budget.Exceeded) {
-                why[0] = "budget";
-                return null;
-            }
-            if (t instanceof VirtualMachineError) {
-                why[0] = "resource:" + t.getClass().getSimpleName();
-                return null;
-            }
-            if (t instanceof LinkageError) {
-                why[0] = "linkage:" + t.getClass().getSimpleName();
-                return null;
-            }
+            why[0] = notComparable(t);
+            if (why[0] != null) return null;
             try {
-                return showThrown(t) + showArrays(args);
+                return showThrown(t) + showAfter(built, recipes, new Dump());
             } catch (TooLarge big) {
                 why[0] = "large-array";
                 return null;
@@ -443,8 +778,8 @@ public final class Harness {
         } catch (VirtualMachineError e) {
             why[0] = "resource:" + e.getClass().getSimpleName();
             return null;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            why[0] = "harness:" + e;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            why[0] = (e instanceof LinkageError ? "linkage:" : "harness:") + e;
             return null;
         }
     }
@@ -452,7 +787,11 @@ public final class Harness {
     // ---- driver ---------------------------------------------------------------------
 
     private static Class<?>[] paramTypes(MethodIr m, ClassLoader cl) throws ClassNotFoundException {
-        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(m.desc);
+        return paramTypes(m.desc, cl);
+    }
+
+    private static Class<?>[] paramTypes(String desc, ClassLoader cl) throws ClassNotFoundException {
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(desc);
         Class<?>[] ps = new Class<?>[mt.parameterCount()];
         for (int i = 0; i < ps.length; i++) ps[i] = toClass(mt.parameterType(i), cl);
         return ps;
@@ -568,7 +907,8 @@ public final class Harness {
     /** Is the class from the JDK's run-time image (not from the subject or a library jar)? */
     private boolean classesOfJdk(String owner) {
         var c = an.t.classes.get(owner);
-        return c != null && c.module != null;
+        // (a class the translator generated for a lambda belongs where the lambda is)
+        return c != null && (c.module != null || c.host() != null && c.host().module != null);
     }
 
     /** With the system property {@code jvm2lean.progress}, each method is named on stderr before it runs. */
@@ -614,8 +954,256 @@ public final class Harness {
         return null;
     }
 
+    // ---- making objects ----------------------------------------------------------------
+
+    /** A loader of the subject's classes to look at them (their constructors, their subclasses). */
+    private ClassLoader scan;
+    /** The classes of the subject, by name. */
+    private List<Class<?>> subjectClasses;
+    private final Map<Class<?>, List<Class<?>>> candidateCache = new HashMap<>();
+    private final Map<Class<?>, List<java.lang.reflect.Constructor<?>>> ctorCache = new HashMap<>();
+
+    /** A parameter type the harness has arguments for: the types of {@link #supportedType}, or
+     *  a class or interface of the application (an object the harness makes, or null). */
+    static boolean generatable(Class<?> t) {
+        if (supportedType(t, false)) return true;
+        if (t.isPrimitive()) return false;
+        if (t.isArray()) {
+            Class<?> e = t.getComponentType();
+            return e.isArray() ? e.getComponentType().isPrimitive() : generatable(e);
+        }
+        return ofApplication(t) || unboxed(t) != null || GENERAL.contains(t) || COLLECTIONS.containsKey(t)
+            || t == java.math.BigInteger.class || t == java.math.BigDecimal.class;
+    }
+
+    /** Collection types of the JDK and the class the harness makes for them (from a collection of
+     *  strings or boxed integers, by the constructor that copies a collection). */
+    private static final Map<Class<?>, String> COLLECTIONS = Map.ofEntries(
+        Map.entry(java.util.List.class, "java/util/ArrayList"), Map.entry(java.util.Collection.class, "java/util/ArrayList"),
+        Map.entry(Iterable.class, "java/util/ArrayList"), Map.entry(java.util.ArrayList.class, "java/util/ArrayList"),
+        Map.entry(java.util.AbstractList.class, "java/util/ArrayList"), Map.entry(java.util.LinkedList.class, "java/util/LinkedList"),
+        Map.entry(java.util.Set.class, "java/util/HashSet"), Map.entry(java.util.HashSet.class, "java/util/HashSet"),
+        Map.entry(java.util.TreeSet.class, "java/util/TreeSet"), Map.entry(java.util.SortedSet.class, "java/util/TreeSet"),
+        Map.entry(java.util.Queue.class, "java/util/ArrayDeque"), Map.entry(java.util.Deque.class, "java/util/ArrayDeque"),
+        Map.entry(java.util.ArrayDeque.class, "java/util/ArrayDeque"), Map.entry(java.util.PriorityQueue.class, "java/util/PriorityQueue"));
+
+    /** {@code new C(Arrays.asList(elements))}: a collection of strings or of boxed integers. */
+    private Recipe collection(Class<?> t, SplittableRandom r, int k) {
+        String cn = COLLECTIONS.get(t);
+        String asList = "([Ljava/lang/Object;)Ljava/util/List;";
+        String copy = "(Ljava/util/Collection;)V";
+        if (!inProgram("java/util/Arrays.asList:" + asList) || !inProgram(cn + ".<init>:" + copy)) return null;
+        // (no null elements: sets and queues refuse them)
+        Recipe arr = genRecipe(Comparable[].class, r, k == 3 ? 4 : k, 0, true);
+        if (arr == null) return null;
+        for (int i = 0; i < arr.args.length; i++) if (arr.args[i] == Recipe.NULL) return null;
+        Recipe list = Recipe.call("java/util/Arrays", "asList", asList, new Recipe[] {arr});
+        return Recipe.make(cn, copy, new Recipe[] {list});
+    }
+
+    /** Types of the JDK for which the harness passes a string or a boxed integer. */
+    private static final Set<Class<?>> GENERAL = Set.of(Object.class, Comparable.class, Number.class, CharSequence.class,
+        java.io.Serializable.class);
+
+    private boolean inProgram(String key) {
+        MethodIr m = an.methods.get(key);
+        return m != null && m.inProgram;
+    }
+
+    /** {@code Integer.valueOf(v)} and its like, if the program has the method. */
+    private Recipe boxed(Class<?> box, Object v) {
+        Class<?> prim = unboxed(box);
+        String desc = "(" + prim.descriptorString() + ")" + box.descriptorString();
+        if (!inProgram(internal(box) + ".valueOf:" + desc)) return null;
+        return Recipe.call(internal(box), "valueOf", desc, new Recipe[] {Recipe.value(v)});
+    }
+
+    /** A string or a boxed integer where the type allows either; {@code flavor} says which. */
+    private Recipe general(Class<?> t, SplittableRandom r, int k, int flavor) {
+        boolean str = t != Number.class && (t == CharSequence.class || flavor % 2 == 1);
+        if (!str) {
+            Recipe b = boxed(Integer.class, genArg(int.class, r, k));
+            if (b != null) return b;
+            if (t == Number.class) return null;
+        }
+        Object s = genArg(String.class, r, k);
+        return Recipe.value(s == null ? "" : s);
+    }
+
+    private static String internal(Class<?> c) {
+        return c.getName().replace('.', '/');
+    }
+
+    private static String descriptor(java.lang.reflect.Constructor<?> k) {
+        return java.lang.invoke.MethodType.methodType(void.class, k.getParameterTypes()).descriptorString();
+    }
+
+    /** The constructors of {@code c} the harness can call: of a class it can instantiate, part of
+     *  the translated program, with parameters it has arguments for; fewest parameters first. */
+    private List<java.lang.reflect.Constructor<?>> usableCtors(Class<?> c) {
+        List<java.lang.reflect.Constructor<?>> known = ctorCache.get(c);
+        if (known != null) return known;
+        List<java.lang.reflect.Constructor<?>> out = new ArrayList<>();
+        ctorCache.put(c, out);
+        if (c.isInterface() || Modifier.isAbstract(c.getModifiers()) || c.isEnum() || c.isAnnotation() || c.isHidden()
+            || c.isAnonymousClass() || c.isLocalClass() || !ofApplication(c)) {
+            return out;
+        }
+        try {
+            for (java.lang.reflect.Constructor<?> k : c.getDeclaredConstructors()) {
+                if (k.isSynthetic()) continue;
+                MethodIr ir = an.methods.get(internal(c) + ".<init>:" + descriptor(k));
+                if (ir == null || !ir.inProgram || unsafe(ir) != null) continue;
+                boolean ok = true;
+                for (Class<?> p : k.getParameterTypes()) ok &= generatable(p);
+                if (ok) out.add(k);
+            }
+        } catch (LinkageError e) {
+            return out;
+        }
+        out.sort(java.util.Comparator.<java.lang.reflect.Constructor<?>>comparingInt(k -> k.getParameterCount())
+            .thenComparing(Harness::descriptor));
+        return out;
+    }
+
+    /** The classes an object for a parameter of type {@code t} can be an instance of: {@code t}
+     *  itself first, then a few of its subclasses or implementations in the subject. */
+    private List<Class<?>> candidates(Class<?> t) {
+        List<Class<?>> known = candidateCache.get(t);
+        if (known != null) return known;
+        List<Class<?>> out = new ArrayList<>();
+        if (!usableCtors(t).isEmpty()) out.add(t);
+        for (Class<?> c : subjectClasses) {
+            if (out.size() >= 4) break;
+            if (c != t && t.isAssignableFrom(c) && !usableCtors(c).isEmpty()) out.add(c);
+        }
+        candidateCache.put(t, out);
+        return out;
+    }
+
+    /**
+     * A recipe for an argument of type {@code t}.  An object of the application is made by a
+     * constructor, to {@code depth} levels of objects as arguments of constructors; now and
+     * then it is {@code null}.  {@code must}: not {@code null} (a receiver); then the result
+     * is null if the harness cannot make an object.
+     */
+    private Recipe genRecipe(Class<?> t, SplittableRandom r, int k, int depth, boolean must) {
+        if (supportedType(t, false)) return Recipe.value(genArg(t, r, k));
+        if (unboxed(t) != null) {
+            Recipe b = !must && k % 6 == 5 ? null : boxed(t, genArg(unboxed(t), r, k));
+            return b != null ? b : must ? null : Recipe.NULL;
+        }
+        if (GENERAL.contains(t)) {
+            Recipe g = !must && k % 6 == 5 ? null : general(t, r, k, k / 2);
+            return g != null ? g : must ? null : Recipe.NULL;
+        }
+        if (COLLECTIONS.containsKey(t)) {
+            Recipe c = !must && k % 6 == 5 ? null : collection(t, r, k);
+            return c != null ? c : must ? null : Recipe.NULL;
+        }
+        if (t == java.math.BigInteger.class || t == java.math.BigDecimal.class) {
+            String desc = "(J)" + t.descriptorString();
+            if (!must && k % 6 == 5 || !inProgram(internal(t) + ".valueOf:" + desc)) return must ? null : Recipe.NULL;
+            return Recipe.call(internal(t), "valueOf", desc, new Recipe[] {Recipe.value(genArg(long.class, r, k))});
+        }
+        if (t.isArray() && t.getComponentType().isArray()) {
+            // a matrix of primitives: square most of the time
+            Class<?> row = t.getComponentType();
+            if (!must && k == 3) return Recipe.NULL;
+            int rows = k == 0 ? 0 : k == 1 ? 1 : k == 2 ? 2 : r.nextInt(1, 6);
+            int cols = r.nextInt(4) == 0 ? r.nextInt(0, 6) : rows;
+            Recipe[] rs = new Recipe[rows];
+            for (int i = 0; i < rows; i++) {
+                if (r.nextInt(24) == 0) {
+                    rs[i] = Recipe.NULL;
+                    continue;
+                }
+                Object src = genArray(row.getComponentType(), r, 1000);
+                int n = r.nextInt(24) == 0 ? r.nextInt(0, 6) : cols;
+                Object dst = java.lang.reflect.Array.newInstance(row.getComponentType(), n);
+                System.arraycopy(src, 0, dst, 0, Math.min(n, java.lang.reflect.Array.getLength(src)));
+                rs[i] = Recipe.value(dst);
+            }
+            return Recipe.array(row.descriptorString(), rs);
+        }
+        if (t.isArray()) {
+            // an array of references: all strings, all boxed integers, or objects made one by one
+            Class<?> e = t.getComponentType();
+            if (!must && k == 3) return Recipe.NULL;
+            int len = k == 0 ? 0 : k == 1 ? 1 : k == 2 ? 2 : r.nextInt(0, 7);
+            int flavor = r.nextInt(2);
+            Class<?> elemClass = e;
+            if (GENERAL.contains(e)) {
+                Recipe probe = general(e, new SplittableRandom(0), 0, flavor);
+                if (probe == null) return must ? null : Recipe.NULL;
+                elemClass = probe.factory != null ? Integer.class : String.class;
+            }
+            try {
+                an.cls(internal(elemClass));
+            } catch (IllegalStateException x) {
+                return must ? null : Recipe.NULL;
+            }
+            Recipe[] es = new Recipe[len];
+            for (int i = 0; i < len; i++) {
+                int ek = 1000 + r.nextInt(1 << 20);
+                Recipe x = GENERAL.contains(e) ? general(e, r, ek, flavor)
+                    : e == String.class ? Recipe.value(genArg(String.class, r, r.nextInt(8) == 0 ? 10 : ek))
+                    : genRecipe(e, r, r.nextInt(8) == 0 ? 4 : i, depth - 1, false);
+                es[i] = x == null ? Recipe.NULL : x;
+            }
+            return Recipe.array(internal(elemClass), es);
+        }
+        if (Enum.class.isAssignableFrom(t) && t != Enum.class) {
+            // an enum, or the class of a constant with a body: one of its constants
+            Class<?> en = t.isEnum() ? t : t.getSuperclass();
+            List<Object> cs = new ArrayList<>();
+            try {
+                Object[] all = en.getEnumConstants();
+                if (all != null) for (Object c : all) if (t.isInstance(c)) cs.add(c);
+            } catch (LinkageError e) {
+                cs.clear();
+            }
+            if (cs.isEmpty() || !must && k % 7 == 6) return must ? null : Recipe.NULL;
+            Enum<?> e = (Enum<?>) cs.get(Math.floorMod(k, cs.size()));
+            try {
+                an.cls(internal(e.getDeclaringClass()));
+            } catch (IllegalStateException x) {
+                return must ? null : Recipe.NULL;
+            }
+            return Recipe.constant(internal(e.getDeclaringClass()), e.name());
+        }
+        if (!must && (depth <= 0 || k % 5 == 4)) return Recipe.NULL;
+        List<Class<?>> cands = candidates(t);
+        if (cands.isEmpty()) return must ? null : Recipe.NULL;
+        Class<?> c = cands.get(Math.floorMod(k, cands.size()));
+        List<java.lang.reflect.Constructor<?>> ks = usableCtors(c);
+        java.lang.reflect.Constructor<?> ctor = ks.get(Math.floorMod(k / cands.size(), ks.size()));
+        Class<?>[] ps = ctor.getParameterTypes();
+        Recipe[] as = new Recipe[ps.length];
+        for (int i = 0; i < ps.length; i++) {
+            // the enclosing instance of an inner class: an object, if the harness can make one
+            boolean outer = i == 0 && c.isMemberClass() && !Modifier.isStatic(c.getModifiers()) && c.getEnclosingClass() == ps[0];
+            Recipe a = outer ? genRecipe(ps[i], r, k, depth - 1, true) : null;
+            if (a == null) a = genRecipe(ps[i], r, k < 64 ? (k * (i + 2) + i * 5) % 64 : 1000 + k, depth - 1, false);
+            as[i] = a;
+        }
+        return Recipe.make(internal(c), descriptor(ctor), as);
+    }
+
     public void run(Path casesOut, Path expectedOut, Path summaryOut) throws Exception {
         ClassLoader depLoader = new URLClassLoader(urls(deps), Harness.class.getClassLoader());
+        scan = new SubjectLoader(classesDir, depLoader, false);
+        subjectClasses = new ArrayList<>();
+        TreeSet<String> names = new TreeSet<>();
+        for (String cn : an.classOrder) if (cn != null) names.add(cn);
+        for (String cn : names) {
+            if (!Files.exists(classesDir.resolve(cn + ".class"))) continue;
+            try {
+                subjectClasses.add(Class.forName(cn.replace('/', '.'), false, scan));
+            } catch (ClassNotFoundException | LinkageError e) {
+                // not a class the harness can look at
+            }
+        }
         TreeMap<String, String> notTested = new TreeMap<>();
         int tested = 0;
         long cases = 0;
@@ -635,8 +1223,11 @@ public final class Harness {
                 String key = m.key();
                 if (!m.inProgram || m.isNative && !m.isModelled) continue;
                 if (!m.isStatic) {
-                    if (!m.fromJdk) notTested.put(key, m.name.equals("<init>") ? "constructor" : "instance method");
-                    continue;
+                    if (m.fromJdk || m.isNative) continue;
+                    if (m.name.equals("<init>")) {
+                        notTested.put(key, "constructor (run where the harness makes an object)");
+                        continue;
+                    }
                 }
                 if (m.name.equals("<clinit>")) continue;
                 if (SKIP != null && SKIP.matcher(key).find()) continue;
@@ -652,8 +1243,7 @@ public final class Harness {
                 }
                 Method probe;
                 try {
-                    probe = find(m, m.fromJdk ? ClassLoader.getPlatformClassLoader()
-                        : new SubjectLoader(classesDir, depLoader, false));
+                    probe = find(m, m.fromJdk ? ClassLoader.getPlatformClassLoader() : scan);
                 } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
                     notTested.put(key, "cannot be invoked reflectively: " + e.getClass().getSimpleName());
                     continue;
@@ -662,7 +1252,19 @@ public final class Harness {
                     if (!m.fromJdk) notTested.put(key, "signature outside the harness's input generators");
                     continue;
                 }
+                // the types of the arguments of a case: for an instance method, the receiver first
                 Class<?>[] ps = probe.getParameterTypes();
+                if (!m.isStatic) {
+                    if (genRecipe(probe.getDeclaringClass(), new SplittableRandom(0), 0, 2, true) == null) {
+                        notTested.put(key, "instance method of a class the harness cannot make an object of");
+                        continue;
+                    }
+                    Class<?>[] withReceiver = new Class<?>[ps.length + 1];
+                    withReceiver[0] = probe.getDeclaringClass();
+                    System.arraycopy(ps, 0, withReceiver, 1, ps.length);
+                    ps = withReceiver;
+                }
+                String callKind = m.isStatic ? "" : Modifier.isPrivate(probe.getModifiers()) ? " special" : " virtual";
                 if (PROGRESS) realErr.println("harness: " + key);
                 SplittableRandom rnd = new SplittableRandom(seed ^ (0x9E3779B97F4A7C15L * key.hashCode()));
                 int emitted = 0;
@@ -670,10 +1272,10 @@ public final class Harness {
                 TreeMap<String, Integer> skipWhy = new TreeMap<>();
                 int total = ps.length == 0 ? 1 : perMethod;
                 for (int k = 0; k < total; k++) {
-                    Object[] args = new Object[ps.length];
+                    Recipe[] args = new Recipe[ps.length];
                     for (int i = 0; i < ps.length; i++) {
                         // boundary values on a diagonal with a different stride per parameter, then random
-                        args[i] = genArg(ps[i], rnd, k < 64 ? (k * (i + 1) + i * 7) % 64 : 1000 + k);
+                        args[i] = genRecipe(ps[i], rnd, k < 64 ? (k * (i + 1) + i * 7) % 64 : 1000 + k, 2, i == 0 && !m.isStatic);
                     }
                     String[] why = new String[1];
                     String preflight;
@@ -681,9 +1283,10 @@ public final class Harness {
                     try {
                         // a fresh class loader per run: every run starts with uninitialised classes,
                         // like the model, so static state cannot leak from one case to the next
-                        Method instrM = m.fromJdk ? probe : find(m, new SubjectLoader(classesDir, depLoader, true));
+                        ClassLoader instrL = m.fromJdk ? ClassLoader.getPlatformClassLoader() : new SubjectLoader(classesDir, depLoader, true);
+                        Method instrM = m.fromJdk ? probe : find(m, instrL);
                         Budget.reset(TICKS);
-                        preflight = runInThread(instrM, copyArgs(args), why);
+                        preflight = runInThread(instrM, null, args, instrL, why);
                         if (preflight == null) {
                             skipped++;
                             skipWhy.merge(why[0], 1, Integer::sum);
@@ -697,8 +1300,9 @@ public final class Harness {
                             }
                             continue;
                         }
-                        Method plainM = m.fromJdk ? probe : find(m, new SubjectLoader(classesDir, depLoader, false));
-                        outcome = m.fromJdk ? preflight : runInThread(plainM, copyArgs(args), why);
+                        ClassLoader plainL = m.fromJdk ? ClassLoader.getPlatformClassLoader() : new SubjectLoader(classesDir, depLoader, false);
+                        Method plainM = m.fromJdk ? probe : find(m, plainL);
+                        outcome = m.fromJdk ? preflight : runInThread(plainM, null, args, plainL, why);
                     } catch (ReflectiveOperationException | LinkageError e) {
                         skipped++;
                         skipWhy.merge("harness:" + e.getClass().getSimpleName(), 1, Integer::sum);
@@ -715,8 +1319,10 @@ public final class Harness {
                         continue;
                     }
                     String id = "m" + m.id + "_" + k;
-                    cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " " + FUEL);
-                    for (int i = 0; i < ps.length; i++) cw.println(showArg(args[i], ps[i]));
+                    List<String> argLines = new ArrayList<>();
+                    for (int i = 0; i < ps.length; i++) args[i].lines(ps[i], an, scan, argLines);
+                    cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " " + FUEL + callKind);
+                    for (String l : argLines) cw.println(l);
                     ew.println(id + " " + outcome);
                     emitted++;
                 }
@@ -798,7 +1404,7 @@ public final class Harness {
     private static Method find(MethodIr m, ClassLoader cl) throws ReflectiveOperationException {
         Class<?> c = Class.forName(m.owner.replace('/', '.'), false, cl);
         Class<?>[] ps = paramTypes(m, cl);
-        for (Class<?> p : ps) if (!supportedType(p, false)) return null;
+        for (Class<?> p : ps) if (!generatable(p)) return null;
         Method x = c.getDeclaredMethod(m.name, ps);
         if (!supportedType(x.getReturnType(), true)) return null;
         if (m.fromJdk) {
@@ -920,6 +1526,11 @@ public final class Harness {
      * measure what the run allocates.
      */
     private static String runInThread(Method m, Object[] args, String[] why) throws InterruptedException {
+        return runInThread(m, args, null, null, why);
+    }
+
+    private static String runInThread(Method m, Object[] args, Recipe[] recipes, ClassLoader cl, String[] why)
+        throws InterruptedException {
         String[] out = new String[1];
         long[] allocated = new long[1];
         com.sun.management.ThreadMXBean mx =
@@ -939,7 +1550,7 @@ public final class Harness {
         Thread t = new Thread(null, () -> {
             long before = mx.getCurrentThreadAllocatedBytes();
             try {
-                out[0] = run(m, args, why);
+                out[0] = run(m, args, recipes, cl, why);
             } catch (Throwable e) {
                 why[0] = "resource:" + e.getClass().getSimpleName();
             }

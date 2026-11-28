@@ -605,12 +605,27 @@ inductive Arg where
   | larr (dbl : Bool) (data : Array I64)
   /-- A `String` (a fresh object, not interned). -/
   | str (s : String)
+  /-- A new object of class `cls`, made by its constructor `ctor` on these arguments (the
+      arguments are built first, then the class is initialised, as for `new` by reflection). -/
+  | obj (cls ctor : Nat) (args : List Arg)
+  /-- The value of the static field `name` of class `cls`, once the class is initialised (an
+      enum constant). -/
+  | static (cls : Nat) (name : String)
+  /-- What the static method `method` of class `cls` returns on these arguments (a factory:
+      `Integer.valueOf`). -/
+  | call (cls method : Nat) (args : List Arg)
+  /-- A new array of references with this element type. -/
+  | rarr (elem : Ty) (elems : List Arg)
+deriving Inhabited
 
 structure Case where
   id : String
   cls : Nat
   method : Nat
   fuel : Nat
+  /-- 0: a static method; 1: an instance method, the first argument is the receiver
+      (`invokevirtual`); 2: likewise, `invokespecial` (a private method). -/
+  kind : Nat := 0
   args : Array Arg
 
 def parseArg (toks : List String) : Option Arg :=
@@ -633,24 +648,95 @@ def parseArg (toks : List String) : Option Arg :=
     pure (.larr true vs.toArray)
   | _ => none
 
+/-- The element type of an array of references in a case: `L<class id>`, or the descriptor of
+    an array of primitives (`[I`). -/
+partial def parseElemTy : List Char → Option Ty
+  | ['Z'] => some (.prim .bool)
+  | ['B'] => some (.prim .byte)
+  | ['C'] => some (.prim .char)
+  | ['S'] => some (.prim .short)
+  | ['I'] => some (.prim .int)
+  | ['F'] => some (.prim .float)
+  | ['J'] => some .long
+  | ['D'] => some .double
+  | '[' :: rest => (parseElemTy rest).map .arr
+  | 'L' :: rest => (String.ofList rest).toNat?.map .cls
+  | _ => none
+
+/-- The argument that starts at the first of these lines, and the lines after it: `new <class>
+    <constructor> <n>` is followed by its `n` arguments. -/
+partial def parseArgAt : List (List String) → Option (Arg × List (List String))
+  | ["new", c, g, n] :: rest => do
+    let c ← c.toNat?
+    let g ← g.toNat?
+    let n ← n.toNat?
+    let mut args : Array Arg := #[]
+    let mut rest := rest
+    for _ in [0:n] do
+      let (a, r) ← parseArgAt rest
+      args := args.push a
+      rest := r
+    pure (.obj c g args.toList, rest)
+  | ["static", c, nm] :: rest => do
+    let c ← c.toNat?
+    let nm ← unhex nm
+    pure (.static c nm, rest)
+  | ["scall", c, g, n] :: rest => do
+    let c ← c.toNat?
+    let g ← g.toNat?
+    let n ← n.toNat?
+    let mut args : Array Arg := #[]
+    let mut rest := rest
+    for _ in [0:n] do
+      let (a, r) ← parseArgAt rest
+      args := args.push a
+      rest := r
+    pure (.call c g args.toList, rest)
+  | ["rarr", c, n] :: rest => do
+    let c ← parseElemTy c.toList
+    let n ← n.toNat?
+    let mut elems : Array Arg := #[]
+    let mut rest := rest
+    for _ in [0:n] do
+      let (a, r) ← parseArgAt rest
+      elems := elems.push a
+      rest := r
+    pure (.rarr c elems.toList, rest)
+  | toks :: rest => (parseArg toks).map fun a => (a, rest)
+  | [] => none
+
+/-- All the arguments these lines describe. -/
+partial def parseArgLines (ls : List (List String)) (acc : Array Arg) : Option (Array Arg) :=
+  match ls with
+  | [] => some acc
+  | _ => (parseArgAt ls).bind fun (a, rest) => parseArgLines rest (acc.push a)
+
 def parseCasesFile (text : String) : Except String (Array Case) := do
   let mut out : Array Case := #[]
   let mut cur : Option Case := none
+  let mut lines : Array (List String) := #[]
   let mut lineNo := 0
+  let finish := fun (c : Case) (ls : Array (List String)) =>
+    match parseArgLines ls.toList #[] with
+    | some args => Except.ok { c with args := args }
+    | none => Except.error s!"case {c.id}: bad argument lines"
   for line in text.splitOn "\n" do
     lineNo := lineNo + 1
     match tokens line with
     | [] => pure ()
-    | ["case", id, c, m, fuel] =>
-      if let some c := cur then out := out.push c
+    | "case" :: id :: c :: m :: fuel :: kind =>
+      if let some c := cur then out := out.push (← finish c lines)
+      lines := #[]
       match c.toNat?, m.toNat?, fuel.toNat? with
-      | some c, some m, some fuel => cur := some { id := id, cls := c, method := m, fuel := fuel, args := #[] }
+      | some c, some m, some fuel =>
+        cur := some { id := id, cls := c, method := m, fuel := fuel, args := #[],
+                      kind := if kind == ["virtual"] then 1 else if kind == ["special"] then 2 else 0 }
       | _, _, _ => throw s!"line {lineNo}: bad case header"
     | toks =>
-      match cur, parseArg toks with
-      | some c, some a => cur := some { c with args := c.args.push a }
-      | _, _ => throw s!"line {lineNo}: bad argument line: {line}"
-  if let some c := cur then out := out.push c
+      match cur with
+      | some _ => lines := lines.push toks
+      | none => throw s!"line {lineNo}: bad argument line: {line}"
+  if let some c := cur then out := out.push (← finish c lines)
   return out
 
 def showI32 (v : I32) : String := toString v.toInt
@@ -716,31 +802,198 @@ def showMsg (P : Program) (h : Heap) (a : Nat) : String :=
     | none => "?"
   | _ => "?"
 
-/-- Add the array and string arguments to the start heap; the argument values. -/
-def setup (h0 : Heap) (args : Array Arg) : Heap × List Value × Array (Nat × Nat) := Id.run do
-  let mut h : Heap := h0
-  let mut vs : Array Value := #[]
-  let mut arrs : Array (Nat × Nat) := #[]   -- (argument index, address)
-  let mut idx := 0
-  for a in args do
-    match a with
-    | .int v => vs := vs.push (.int v)
-    | .long v => vs := vs.push (.long v)
-    | .float v => vs := vs.push (.float v)
-    | .double v => vs := vs.push (.double v)
-    | .null => vs := vs.push (.ref .null)
-    | .iarr k d =>
-      arrs := arrs.push (idx, h.size); vs := vs.push (.ref (.addr h.size)); h := h.alloc (.iarr k d)
-    | .larr dbl d =>
-      arrs := arrs.push (idx, h.size); vs := vs.push (.ref (.addr h.size)); h := h.alloc (.larr dbl d)
-    | .str s =>
-      let p := h.newString s
-      vs := vs.push (.ref (.addr p.1)); h := p.2
-    idx := idx + 1
-  return (h, vs.toList, arrs)
+/-! ### A case as a script
 
-def showArrays (P : Program) (h : Heap) (arrs : Array (Nat × Nat)) : String :=
-  arrs.foldl (fun acc (i, a) => acc ++ s!" | a{i} " ++ showAt P h 0 a) ""
+A case builds its arguments and makes one call.  Arrays and strings are put into the heap;
+an object is made by running its constructor.  The whole case is one step tree (`Next`), so
+that it runs as one piece on either machine; an exception a constructor throws is the
+outcome of the case. -/
+
+instance : Inhabited Next := ⟨.done .stuck⟩
+
+mutual
+/-- Build argument `a` in `h`, then go on with the heap and the value. -/
+partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value → Next) : Next :=
+  match a with
+  | .int v => k h (.int v)
+  | .long v => k h (.long v)
+  | .float v => k h (.float v)
+  | .double v => k h (.double v)
+  | .null => k h (.ref .null)
+  | .iarr kind d => k (h.alloc (.iarr kind d)) (.ref (.addr h.size))
+  | .larr dbl d => k (h.alloc (.larr dbl d)) (.ref (.addr h.size))
+  | .str s => k (h.newString s).2 (.ref (.addr (h.newString s).1))
+  | .obj cls ctor args =>
+    scriptArgs P args h fun h1 vs =>
+      .ok (.init cls h1) fun h2 =>
+        .ok (.invoke (.special ctor) (.ref (.addr h2.size) :: vs) (h2.alloc (.obj cls (P.fieldsOf cls)))) fun h3 =>
+          k h3 (.ref (.addr h2.size))
+  | .static cls name =>
+    .ok (.init cls h) fun h1 =>
+      match P.classes.staticIdx? cls name, h1.staticsOf? cls with
+      | some i, some st => (match st[i]? with | some v => k h1 v | none => .done .stuck)
+      | _, _ => .done .stuck
+  | .call cls m args =>
+    scriptArgs P args h fun h1 vs =>
+      .sub (.invoke (.static cls m) vs h1) fun o =>
+        match o with
+        | .returned (some v) h2 => k h2 v
+        | .returned none _ => .done .stuck
+        | o => .done o
+  | .rarr elem elems =>
+    scriptArgs P elems h fun h1 vs =>
+      k (h1.alloc (.rarr elem (vs.map fun v => match v with | .ref r => r | _ => .null).toArray)) (.ref (.addr h1.size))
+
+partial def scriptArgs (P : Program) (as : List Arg) (h : Heap) (k : Heap → List Value → Next) : Next :=
+  match as with
+  | [] => k h []
+  | a :: rest => scriptArg P a h fun h1 v => scriptArgs P rest h1 fun h2 vs => k h2 (v :: vs)
+end
+
+/-- The name under which the heap of a case records where its argument number `i` is. -/
+def argName (i : Nat) : String := s!"case argument {i}"
+
+/-- The case as a step tree in the heap `h0`.  The arguments that are arrays or objects are
+    recorded by name in the heap the call starts in, to show them after the call. -/
+def caseScript (P : Program) (c : Case) (h0 : Heap) : Next :=
+  scriptArgs P c.args.toList h0 fun h vs =>
+    let named := (vs.zipIdx.filterMap fun (v, i) =>
+      match v, c.args[i]? with
+      | .ref (.addr a), some (.iarr _ _) => some (argName i, a)
+      | .ref (.addr a), some (.larr _ _) => some (argName i, a)
+      | .ref (.addr a), some (.obj _ _ _) => some (argName i, a)
+      | .ref (.addr a), some (.static _ _) => some (argName i, a)
+      | .ref (.addr a), some (.call _ _ _) => some (argName i, a)
+      | .ref (.addr a), some (.rarr _ _) => some (argName i, a)
+      | _, _ => none)
+    let h' := { h with named := named ++ h.named }
+    .tail (match c.kind with
+           | 0 => .invoke (.static c.cls c.method) vs h'
+           | 1 => .invoke (.virtual c.method) vs h'
+           | _ => .invoke (.special c.method) vs h')
+
+/-! ### What an object looks like
+
+Objects are compared by their fields: those the classes of the application declare (the
+fields of JDK classes hold caches and other things that need not be the same), with the
+objects numbered in the order in which they are met.  Mirror of `Harness.dump`. -/
+
+structure DumpSt where
+  seen : List (Nat × Nat) := []
+  out : String := ""
+
+def boxClasses : List String :=
+  ["java/lang/Integer", "java/lang/Long", "java/lang/Short", "java/lang/Byte", "java/lang/Character",
+   "java/lang/Boolean", "java/lang/Float", "java/lang/Double"]
+
+/-- Classes of the JDK that are shown by some of their fields: the ones that make up the
+    structure of a collection (not caches and counters).  Mirror of `Harness.STRUCTURE`. -/
+def structure_ : List (String × List String) :=
+  [("java/util/ArrayList", ["elementData", "size"]),
+   ("java/util/LinkedList", ["size", "first"]),
+   ("java/util/LinkedList$Node", ["item", "next"]),
+   ("java/util/ArrayDeque", ["elements", "head", "tail"]),
+   ("java/util/Vector", ["elementData", "elementCount"]),
+   ("java/util/PriorityQueue", ["queue", "size"]),
+   ("java/util/HashMap", ["table", "size"]),
+   ("java/util/HashMap$Node", ["hash", "key", "value", "next"]),
+   ("java/util/HashSet", ["map"]),
+   ("java/util/TreeMap", ["root", "size"]),
+   ("java/util/TreeMap$Entry", ["key", "value", "left", "right"]),
+   ("java/util/TreeSet", ["m"]),
+   ("java/util/Optional", ["value"]),
+   ("java/math/BigInteger", ["signum", "mag"]),
+   ("java/util/concurrent/atomic/AtomicInteger", ["value"]),
+   ("java/util/concurrent/atomic/AtomicLong", ["value"])]
+
+/-- The instance fields an object of class `c` is shown by: those that classes of the
+    application declare, and the listed ones of the classes of `structure_`; position and
+    name, superclasses first, in the order of the class file. -/
+partial def appFields (P : Program) (c : Nat) : List (Nat × String) :=
+  match P.classes c with
+  | none => []
+  | some C =>
+    let inherited := match C.super.bind P.classes with | some S => S.fieldNames.length | none => 0
+    let above := match C.super with | some s => appFields P s | none => []
+    let own := (List.range (C.fieldNames.length - inherited)).map fun i => (inherited + i, C.fieldNames.getD (inherited + i) "?")
+    if C.loader == 2 then above ++ own
+    else
+      match structure_.lookup C.name with
+      | some names => above ++ own.filter fun f => names.contains f.2
+      | none => above
+
+def joinWith (sep : String) (xs : List String) : String :=
+  match xs with
+  | [] => ""
+  | x :: rest => rest.foldl (fun acc y => acc ++ sep ++ y) x
+
+partial def dumpVal (P : Program) (refl : Meta) (h : Heap) (depth : Nat) (st : DumpSt) (v : Value) : DumpSt :=
+  let emit := fun (s : String) => { st with out := st.out ++ s }
+  match v with
+  | .int x => emit (showI32 x)
+  | .long x => emit (showI64 x ++ "L")
+  | .float x => emit ("f" ++ showI32 x)
+  | .double x => emit ("d" ++ showI64 x)
+  | .top => emit "top"
+  | .ref .null => emit "null"
+  | .ref (.addr a) =>
+    match stringAt h a with
+    | some s => emit ("s" ++ hex s)
+    | none =>
+      match st.seen.lookup a with
+      | some k => emit s!"^{k}"
+      | none =>
+        if depth == 0 || st.seen.length ≥ 64 then emit "..."
+        else
+          let k := st.seen.length
+          let st1 : DumpSt := { seen := (a, k) :: st.seen, out := st.out ++ s!"#{k}" }
+          let add := fun (s : String) => { st1 with out := st1.out ++ s }
+          let more := fun (n : Nat) => if n > 32 then ",..." else ""
+          match h.get? a with
+          | some (.iarr kind data) =>
+            add ("[" ++ kindName kind ++ s!":{data.size}:" ++ joinWith "," ((data.toList.take 32).map showI32) ++ more data.size ++ "]")
+          | some (.larr dbl data) =>
+            add ("[" ++ (if dbl then "double" else "long") ++ s!":{data.size}:" ++
+              joinWith "," ((data.toList.take 32).map showI64) ++ more data.size ++ "]")
+          | some (.rarr _ data) =>
+            let st2 := (data.toList.take 32).foldl (fun (acc : DumpSt × Bool) r =>
+              let s0 := if acc.2 then { acc.1 with out := acc.1.out ++ "," } else acc.1
+              (dumpVal P refl h (depth - 1) s0 (.ref r), true)) (add s!"[ref:{data.size}:", false)
+            { st2.1 with out := st2.1.out ++ more data.size ++ "]" }
+          | some (.obj c fs) =>
+            (match P.classes c with
+             | none => add "?"
+             | some C =>
+               if C.hidden then add "<lambda>"
+               else if (match refl.classNamed "java/lang/Enum" with | some e => P.isSub c e | none => false) then
+                 add ("E:" ++ C.name ++ "." ++
+                   (match h.field? P.classes a "name" with
+                    | some (.ref (.addr n)) => (stringAt h n).getD "?"
+                    | _ => "?"))
+               else if boxClasses.contains C.name then
+                 dumpVal P refl h (depth - 1) (add "B:") ((h.field? P.classes a "value").getD .top)
+               else
+                 match appFields P c with
+                 | [] => add C.name
+                 | fields =>
+                   let st2 := fields.foldl (fun (acc : DumpSt × Bool) (i, name) =>
+                     let s0 := { acc.1 with out := acc.1.out ++ (if acc.2 then "," else "") ++ name ++ "=" }
+                     (dumpVal P refl h (depth - 1) s0 (fs.getD i .top), true)) (add (C.name ++ "{"), false)
+                   { st2.1 with out := st2.1.out ++ "}" })
+          | some (.opaque _) => add "?"
+          | none => add "!"
+
+/-- The arguments of the case that are arrays or objects, as the heap `h` has them: ` | a<i>
+    <array>` (as before the dump existed), ` | o<i> <dump>`. -/
+def showArgs (P : Program) (refl : Meta) (c : Case) (h : Heap) (st : DumpSt) : String :=
+  ((List.range c.args.size).foldl (fun (acc : String × DumpSt) i =>
+    match h.named.lookup (argName i), c.args[i]? with
+    | some a, some (.iarr _ _) => (acc.1 ++ s!" | a{i} " ++ showAt P h 0 a, acc.2)
+    | some a, some (.larr _ _) => (acc.1 ++ s!" | a{i} " ++ showAt P h 0 a, acc.2)
+    | some a, some _ =>
+      let st' := dumpVal P refl h 8 { acc.2 with out := "" } (.ref (.addr a))
+      (acc.1 ++ s!" | o{i} " ++ st'.out, st')
+    | _, _ => acc) ("", st)).1
 
 def hexBytes (bs : List Nat) : String :=
   bs.foldl (fun acc b => (acc.push (hexDigit (b / 16))).push (hexDigit (b % 16))) ""
@@ -755,24 +1008,33 @@ def showOut (h : Heap) (skip : Nat) : String :=
   of 1 ++ of 2
 
 /-- Canonical one-line rendering of an outcome; the Java harness prints the same format. -/
-def showOutcome (P : Program) (arrs : Array (Nat × Nat)) (skip : Nat) : Option Outcome → String
+def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) : Option Outcome → String
   | none => "outoffuel"
   | some .stuck => "stuck"
   | some (.unsupported w) => "unsupported " ++ hex w
   | some (.threw a h) =>
     (match h.get? a with
      | some (.obj c _) => s!"threw {className P c} {showMsg P h a}"
-     | _ => "threw ?") ++ showArrays P h arrs ++ showOut h skip
+     | _ => "threw ?") ++ showArgs P refl c h {} ++ showOut h skip
   | some (.returned rv h) =>
-    (match rv with
-      | none => "ret void"
-      | some (.int v) => "ret int " ++ showI32 v
-      | some (.long v) => "ret long " ++ showI64 v
-      | some (.float v) => "ret float " ++ showI32 v
-      | some (.double v) => "ret double " ++ showI64 v
-      | some (.ref .null) => "ret null"
-      | some (.ref (.addr a)) => "ret " ++ showAt P h 2 a
-      | some .top => "ret top") ++ showArrays P h arrs ++ showOut h skip
+    let shown : String × DumpSt := match rv with
+      | none => ("ret void", {})
+      | some (.int v) => ("ret int " ++ showI32 v, {})
+      | some (.long v) => ("ret long " ++ showI64 v, {})
+      | some (.float v) => ("ret float " ++ showI32 v, {})
+      | some (.double v) => ("ret double " ++ showI64 v, {})
+      | some (.ref .null) => ("ret null", {})
+      | some (.ref (.addr a)) =>
+        (match h.get? a with
+         | some (.obj cl _) =>
+           -- a string as before; another object by its fields
+           if cl == Cls.string then ("ret " ++ showAt P h 2 a, {})
+           else
+             let st := dumpVal P refl h 8 {} (.ref (.addr a))
+             ("ret obj " ++ st.out, st)
+         | _ => ("ret " ++ showAt P h 2 a, {}))
+      | some .top => ("ret top", {})
+    shown.1 ++ showArgs P refl c h shown.2 ++ showOut h skip
 
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
@@ -831,7 +1093,7 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     -- `runFast` is `run` (`JVM.runFast_eq`)
     match (if trace then runTraced P else runFast P) 100000000 (.invoke (.static c g) [] {}) with
     | some (.returned _ h) => .ok h
-    | o => .error ("the start-up did not complete: " ++ showOutcome P #[] 0 o ++
+    | o => .error ("the start-up did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
 
 /-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
@@ -881,7 +1143,7 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
       | some c =>
         match runFast P 100000000 (.init c h) with
         | some (.returned _ h') => .ok h'
-        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P #[] 0 o)) (.ok h)
+        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 o)) (.ok h)
 
 /-- Do the environments `es` give the outcome `s` too?  With the instructions they executed
     until the answer was known. -/
@@ -905,22 +1167,26 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
     let one := fun (e : TestEnv) =>
       let P := e.P
       let h0 := e.heap
-      let (h, vs, arrs) := setup h0 c.args
-      let r : Req := .invoke (.static c.cls c.method) vs h
+      let nx := caseScript P c h0
       -- `threads` (JVMRUN_MACHINE=threads): everything on the machine with threads, to compare it
       -- with `JVM.run` on programs with one thread
       let o1 : Option Outcome × Nat :=
         if threads then (some (Outcome.unsupported "asked for (needs the machine with threads)"), 0)
-        else if trace then (runTraced P c.fuel r, 0)
-        else if count then runCounted P (h0.objs.size + 3000000) c.fuel r
-        else (runBounded P (h0.objs.size + 3000000) c.fuel r, 0)
+        else if trace then (nx.interp (runTraced P c.fuel), 0)
+        else if count then interpCount (runCounted P (h0.objs.size + 3000000) c.fuel) nx
+        else (nx.interp (runBounded P (h0.objs.size + 3000000) c.fuel), 0)
       -- a run that needs another thread or the stack: the machine with threads takes over from
       -- the start
       let o2 : Option Outcome × Nat := match o1.1 with
         | some (.unsupported w) =>
           if w.endsWith "(needs the machine with threads)" then
-            (match Config.start r with
-             | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) trace 0 c.fuel cfg
+            (match h0.named.lookup "thread" with
+             | some t =>
+               let base : Config :=
+                 { threads := #[{ obj := t, pending := .out (.returned none h0), stack := [] }], heap := h0 }
+               (match base.after nx none with
+                | .ok cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) trace 0 c.fuel cfg
+                | .error o => (some o, 0))
              | none => o1)
           else o1
         | _ => o1
@@ -931,7 +1197,7 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
         | some (.returned _ h') => h'.asked - h0.asked
         | some (.threw _ h') => h'.asked - h0.asked
         | _ => 0
-      (showOutcome P arrs h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
+      (showOutcome P e.refl c h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
        (match o with | some (.unsupported _) => true | none => true | _ => false), o2.2)
     match one e₁ with
     | (s₁, final, n₁) =>
