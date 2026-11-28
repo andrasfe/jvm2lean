@@ -39,7 +39,10 @@ git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithm
 test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests)"
 
 step "5. check proofs: the program, the specifications, and lifting equivalences"
-./scripts/lake.sh build Gen.Base Specs audit
+./scripts/lake.sh build Gen.Base audit
+# the kernel replays the subject's unit tests: a few GB per module, so KERNEL_JOBS (default: as
+# many as JVM2LEAN_THREADS) says how many of them are checked at a time
+JVM2LEAN_THREADS="${KERNEL_JOBS:-${JVM2LEAN_THREADS:-2}}" ./scripts/lake.sh build Specs
 SPEC_MODS="$(find Specs -name '*.lean' | LC_ALL=C sort | sed 's/\.lean$//; s#/#.#g' | tr '\n' ' ')"
 case "${LIFT:-sample}" in
   skip) LIFT_MODS="" ;;

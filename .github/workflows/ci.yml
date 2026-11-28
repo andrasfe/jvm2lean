@@ -62,6 +62,7 @@ jobs:
           # a hosted runner has 2 cores and 7 GB: one Lean process at a time checks the
           # kernel-evaluated theorems
           JVM2LEAN_THREADS: "2"
+          KERNEL_JOBS: "1"
           LIFT: ${{ github.event.inputs.lift || 'sample' }}
           LIFT_SAMPLE: "20"
           MUTATION: ${{ github.event.inputs.mutation || 'sample' }}
