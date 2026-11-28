@@ -587,27 +587,34 @@ public final class Emit {
             write(gen.resolve("Classes").resolve("C" + r + ".lean"), c.toString());
         }
 
-        // ---- program
+        // ---- program.  Its tables are in modules of their own (Gen/Meta): Lean checks each in a
+        // process of its own, which bounds the memory any one of them needs.
+        StringBuilder metaImports = new StringBuilder();
         StringBuilder p = new StringBuilder(banner).append("import JVM.Native\n");
-        for (String mod : codeModules) p.append("import ").append(mod).append("\n");
         for (int r = 0; r < classRows; r++) p.append("import Gen.Classes.C").append(r).append("\n");
-        p.append("%%EXEC_IMPORTS%%");
+        p.append("%%META_IMPORTS%%");
         p.append("\nnamespace Gen\n\n");
         int nMethods = an.program.size();
         int methodRows = (nMethods + ROW - 1) / ROW;
+        StringBuilder mm = new StringBuilder(banner).append("import JVM.Instr\n");
+        for (String mod : codeModules) mm.append("import ").append(mod).append("\n");
+        mm.append("\nnamespace Gen\n\n");
         for (int r = 0; r < methodRows; r++) {
-            p.append("def methodRow").append(r).append(" : Array (Option JVM.Method) := #[");
+            mm.append("def methodRow").append(r).append(" : Array (Option JVM.Method) := #[");
             for (int i = r * ROW; i < Math.min(nMethods, (r + 1) * ROW); i++) {
                 MethodIr m = an.program.get(i);
-                p.append(i == r * ROW ? "" : ", ");
-                p.append(m != null && m.inProgram ? "some " + classNs.get(m.owner) + "." + methodNs.get(m.key()) + ".method" : "none");
+                mm.append(i == r * ROW ? "" : ", ");
+                mm.append(m != null && m.inProgram ? "some " + classNs.get(m.owner) + "." + methodNs.get(m.key()) + ".method" : "none");
             }
-            p.append("]\n");
+            mm.append("]\n");
         }
-        p.append("\n/-- All methods, by method id, in rows of ").append(ROW).append(". -/\n");
-        p.append("def methodTable : Array (Array (Option JVM.Method)) := #[");
-        for (int r = 0; r < methodRows; r++) p.append(r == 0 ? "" : ", ").append("methodRow").append(r);
-        p.append("]\n\n/-- All classes, by class id, in rows of ").append(ROW).append(". -/\n");
+        mm.append("\n/-- All methods, by method id, in rows of ").append(ROW).append(". -/\n");
+        mm.append("def methodTable : Array (Array (Option JVM.Method)) := #[");
+        for (int r = 0; r < methodRows; r++) mm.append(r == 0 ? "" : ", ").append("methodRow").append(r);
+        mm.append("]\n\nend Gen\n");
+        write(gen.resolve("Meta").resolve("Methods.lean"), mm.toString());
+        metaImports.append("import Gen.Meta.Methods\n");
+        p.append("/-- All classes, by class id, in rows of ").append(ROW).append(". -/\n");
         p.append("def classTable : Array (Array (Option JVM.Class)) := #[");
         for (int r = 0; r < classRows; r++) p.append(r == 0 ? "" : ", ").append("classRow").append(r);
         p.append("]\n\n");
@@ -635,11 +642,14 @@ public final class Emit {
             String nh = nestHostOf(t.classes.get(cn));
             if (nh != null) nhs.add("(" + an.cls(cn) + ", " + (nh.equals("-") ? "none" : "some " + nh) + ")");
         }
-        table(p, "nestHostTable", "Nat × Option Nat", nhs);
-        table(p, "enumValuesTable", "Nat × String × Nat", ev);
-        table(p, "declaringTable", "Nat × Nat", dc);
-        table(p, "simpleNameTable", "Nat × String", sn);
-        table(p, "enclosingTable", "Nat × Nat × Option (String × String)", en);
+        StringBuilder nest = new StringBuilder(banner).append("namespace Gen\n\n");
+        table(nest, "nestHostTable", "Nat × Option Nat", nhs);
+        table(nest, "enumValuesTable", "Nat × String × Nat", ev);
+        table(nest, "declaringTable", "Nat × Nat", dc);
+        table(nest, "simpleNameTable", "Nat × String", sn);
+        table(nest, "enclosingTable", "Nat × Nat × Option (String × String)", en);
+        write(gen.resolve("Meta").resolve("Nesting.lean"), nest.append("end Gen\n").toString());
+        metaImports.append("import Gen.Meta.Nesting\n");
         List<String> fl = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn == null) continue;
@@ -656,7 +666,7 @@ public final class Emit {
             }
             fl.add(row.append("])").toString());
         }
-        table(p, "fieldsTable", "Nat × List JVM.FieldMeta", fl);
+        tableModules(banner, gen, metaImports, p, "Fields", "fieldsTable", "Nat × List JVM.FieldMeta", fl, 30);
         // methods and constructors as reflection lists them: one module per 150 classes
         List<String> ex = new ArrayList<>();
         for (String cn : an.classOrder) {
@@ -710,28 +720,31 @@ public final class Emit {
         rm.append("]\n\nend Gen\n");
         write(gen.resolve("Meta").resolve("Res.lean"), rm.toString());
         p.append("def execsTable : List (Nat × List JVM.ExecMeta) := ");
-        StringBuilder execImports = new StringBuilder("import Gen.Meta.Res\n");
+        metaImports.append("import Gen.Meta.Res\n");
         for (int k = 0; k < execMods; k++) {
             p.append(k == 0 ? "" : " ++ ").append("execs").append(k);
-            execImports.append("import Gen.Meta.E").append(k).append("\n");
+            metaImports.append("import Gen.Meta.E").append(k).append("\n");
         }
         p.append("\n\n");
         List<String> cflags = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn != null) cflags.add("(" + an.cls(cn) + ", " + (t.classes.get(cn).cm.flags().flagsMask() & 0xFFFF) + ")");
         }
-        table(p, "classFlagsTable", "Nat × Nat", cflags);
+        StringBuilder names = new StringBuilder(banner).append("namespace Gen\n\n");
+        table(names, "classFlagsTable", "Nat × Nat", cflags);
         List<String> cnames = new ArrayList<>();
         for (String cn : an.classOrder) if (cn != null) cnames.add("(" + Ir.leanString(cn) + ", " + an.cls(cn) + ")");
-        table(p, "classNamesTable", "String × Nat", cnames);
+        table(names, "classNamesTable", "String × Nat", cnames);
         List<String> avail = new ArrayList<>();
         for (Map.Entry<String, Integer> av : t.classes.available().entrySet()) {
             if (!t.programClasses.contains(av.getKey())) avail.add("(" + Ir.leanString(av.getKey()) + ", " + av.getValue() + ")");
         }
-        table(p, "otherClassesTable", "String × Nat", avail);
+        tableModules(banner, gen, metaImports, p, "Other", "otherClassesTable", "String × Nat", avail, 60);
         List<String> ires = new ArrayList<>();
         for (String[] r : Image.resources()) ires.add("(" + Ir.leanString(r[0]) + ", " + Ir.leanString(r[1]) + ")");
-        table(p, "imageResourcesTable", "String × String", ires);
+        table(names, "imageResourcesTable", "String × String", ires);
+        write(gen.resolve("Meta").resolve("Names.lean"), names.append("end Gen\n").toString());
+        metaImports.append("import Gen.Meta.Names\n");
         p.append("/-- Reflective data about the classes (`JVM.Meta`): the `values()` method of each enum class,\n");
         p.append("    and what the class files say about nesting. -/\n");
         p.append("def refl : JVM.Meta where\n");
@@ -758,7 +771,7 @@ public final class Emit {
             p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
         }
         p.append("\nend Gen\n");
-        write(gen.resolve("Program.lean"), p.toString().replace("%%EXEC_IMPORTS%%", execImports.toString()));
+        write(gen.resolve("Program.lean"), p.toString().replace("%%META_IMPORTS%%", metaImports.toString()));
 
         // ---- facts about the concrete program
         // Gen/Base.lean: class ids, and the classes whose initialisation does nothing (no static
@@ -843,7 +856,7 @@ public final class Emit {
 
     /** A list constant, written in pieces of 200 entries. */
     private static void table(StringBuilder p, String name, String type, List<String> rows) {
-        int per = name.equals("fieldsTable") ? 40 : 200;
+        int per = name.startsWith("fieldsTable") ? 40 : 200;
         int parts = Math.max(1, (rows.size() + per - 1) / per);
         for (int k = 0; k < parts; k++) {
             p.append("def ").append(name).append(k).append(" : List (").append(type).append(") := [");
@@ -851,6 +864,25 @@ public final class Emit {
         }
         p.append("def ").append(name).append(" : List (").append(type).append(") := ");
         for (int k = 0; k < parts; k++) p.append(k == 0 ? "" : " ++ ").append(name).append(k);
+        p.append("\n\n");
+    }
+
+    /** A list constant in modules of its own, {@code Gen/Meta/<file><k>.lean} with {@code pieces}
+     *  pieces each (as {@code table} writes them); its definition in the program module puts
+     *  them together. */
+    private static void tableModules(String banner, Path gen, StringBuilder imports, StringBuilder p, String file, String name,
+                                     String type, List<String> rows, int pieces) throws IOException {
+        int per = name.startsWith("fieldsTable") ? 40 : 200;
+        int perModule = per * pieces;
+        int mods = Math.max(1, (rows.size() + perModule - 1) / perModule);
+        p.append("def ").append(name).append(" : List (").append(type).append(") := ");
+        for (int k = 0; k < mods; k++) {
+            StringBuilder m = new StringBuilder(banner).append("import JVM.Native\n\nnamespace Gen\n\n");
+            table(m, name + "_" + k + "_", type, rows.subList(Math.min(rows.size(), k * perModule), Math.min(rows.size(), (k + 1) * perModule)));
+            write(gen.resolve("Meta").resolve(file + k + ".lean"), m.append("end Gen\n").toString());
+            imports.append("import Gen.Meta.").append(file).append(k).append("\n");
+            p.append(k == 0 ? "" : " ++ ").append(name).append("_").append(k).append("_");
+        }
         p.append("\n\n");
     }
 
