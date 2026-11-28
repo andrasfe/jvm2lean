@@ -30,9 +30,10 @@ theorem initAll_noop {P : Program} : ∀ {cs : List Nat}, InitNoop P cs → ∀ 
     exact hn2 m (Nat.le_trans (Nat.le_max_right n1 n2) hm)
 
 /-- Initialising a class that has neither a static initialiser nor static fields, and whose
-    predecessors (superclass, superinterfaces with default methods) initialise without effect,
-    leaves the heap as it is. -/
+    predecessors (superclass, superinterfaces with default methods) have none either and
+    initialise without effect, leaves the heap as it is. -/
 theorem init_noop {P : Program} {c : Nat} {C : Class} (hc : P.classes c = some C) (hs : C.hasState = false)
+    (hcf : P.classes.canFail failDepth c = false)
     (hf : InitNoop P C.initFirst) (h : Heap) : Runs P (.init c h) (.returned none h) := by
   obtain ⟨n, hn⟩ := initAll_noop hf h
   refine ⟨n + 1, ?_⟩
@@ -47,7 +48,7 @@ theorem init_noop {P : Program} {c : Nat} {C : Class} (hc : P.classes c = some C
   cases hst : h.started c with
   | true => rfl
   | false =>
-    simp only [hs, hn n (Nat.le_refl n), thenOk, hcl, Bool.cond_false]
+    simp only [hs, hcf, hn n (Nat.le_refl n), thenCall, RetTy.proj, hcl, Bool.cond_false, Bool.false_and]
 
 /-- A static call is: initialise the class, then run the method. -/
 theorem calls_of_init_exec {P : Program} {c g : Nat} {m : Method} (hm : P.methods g = some m)

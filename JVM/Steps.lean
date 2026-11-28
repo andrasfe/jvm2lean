@@ -123,7 +123,7 @@ def StepResult.toNext (r : StepResult) (P : Program) (m : Method) (fr : Frame) :
   | .sys e msg h => .threw (.sys e msg h) (catchNext P m fr)
   | .call t args ret fr' h =>
     .call (.invoke t args h) ret (fun x h' => .req (.exec m (fr'.pushRet ret x) h')) (catchNext P m fr)
-  | .init c h f => .ok (.init c h) fun h' => (f h').toNext P m fr
+  | .init c h f => .call (.init c h) .void (fun _ h' => (f h').toNext P m fr) (catchNext P m fr)
 
 /-- `execStep`. -/
 def execNext (P : Program) (m : Method) (fr : Frame) (h : Heap) : Next :=
@@ -155,17 +155,26 @@ def invokeNext (P : Program) (t : Target) (args : List Value) (h : Heap) : Next 
     | none => enterNext P g args h
     | some c => .ok (.init c h) (enterNext P g args)
 
-/-- `initAll`, then `k`. -/
-def initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) : Next :=
+/-- `initAll`, then `k`; `kx` if one of the initialisations throws. -/
+def initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : Nat → Heap → Next) : Next :=
   match cs with
   | [] => k h
-  | c :: cs => .ok (.init c h) fun h' => initAllNext cs h' k
+  | c :: cs => .call (.init c h) .void (fun _ h' => initAllNext cs h' k kx) kx
 
-/-- `clinitDone` on an outcome. -/
-def clinitOutcome : Outcome → Outcome
-  | .returned _ h => .returned none h
-  | .threw _ _ => .unsupported "exception in a static initialiser (ExceptionInInitializerError)"
-  | o => o
+/-- `thrown` on the outcome of a request. -/
+def thrownNext (r : Req) : Next :=
+  .sub r fun o =>
+    match o with
+    | .returned _ _ => .done .stuck
+    | o => .done o
+
+/-- `initFailure`. -/
+def initFailureNext (P : Program) (how : InitFail → Nat) (c : Nat) (args : List Value) (h : Heap) : Next :=
+  match P.initFail with
+  | none => .done (.unsupported "a failed class initialisation (ExceptionInInitializerError, NoClassDefFoundError)")
+  | some f =>
+    thrownNext (.invoke (.static f.cls (how f)) (.ref (.addr (h.mirror P.classes (.cls c)).1) :: args)
+                  (h.mirror P.classes (.cls c)).2)
 
 /-- `initStep`. -/
 def initNext (P : Program) (c : Nat) (h : Heap) : Next :=
@@ -173,14 +182,21 @@ def initNext (P : Program) (c : Nat) (h : Heap) : Next :=
   | none => .done (.unsupported "initialisation of a class that is not part of the program")
   | some C =>
     bif h.started c then .done (.returned none h)
+    else bif P.classes.canFail failDepth c && h.initFailed c then initFailureNext P (·.erroneous) c [] h
     else
-      initAllNext C.initFirst (bif C.hasState then h.prepare c C else h) fun h2 =>
-        match C.clinit with
-        | none => .done (.returned none h2)
-        | some g =>
-          match P.methods g with
-          | none => .done (.unsupported "static initialiser that is not part of the program")
-          | some gm => .sub (.exec gm (entryFrame gm []) h2) fun o => .done (clinitOutcome o)
+      initAllNext C.initFirst (bif C.hasState then h.prepare c C else h)
+        (fun h2 =>
+          match C.clinit with
+          | none => .done (.returned none h2)
+          | some g =>
+            match P.methods g with
+            | none => .done (.unsupported "static initialiser that is not part of the program")
+            | some gm =>
+              .call (.exec gm (entryFrame gm []) h2) .void (fun _ h3 => .done (.returned none h3))
+                (fun a h3 => initFailureNext P (·.failed) c [.ref (.addr a)] h3))
+        (fun a h2 =>
+          bif P.classes.canFail failDepth c then initFailureNext P (·.superFailed) c [.ref (.addr a)] h2
+          else .done (.unsupported "a failed initialisation before a class whose initialisation cannot fail"))
 
 /-- `sysStep`. -/
 def sysNext (P : Program) (e : SysExn) (msg : SysMsg) (h : Heap) : Next :=
@@ -247,7 +263,7 @@ theorem interp_next (k : Req → Option Outcome) (P : Program) (m : Method) (fr 
   | call t args ret fr' h =>
     simp only [StepResult.toNext, StepResult.resume, Next.interp_call, Next.interp_req, interp_catchNext]
   | init c h f ih =>
-    simp only [StepResult.toNext, StepResult.resume, Next.interp_ok, ih]
+    simp only [StepResult.toNext, StepResult.resume, Next.interp_call, ih, interp_catchNext]
 
 theorem interp_execNext (k : Req → Option Outcome) (P : Program) (m : Method) (fr : Frame) (h : Heap) :
     (execNext P m fr h).interp k = execStep P k m fr h := by
@@ -290,15 +306,38 @@ theorem interp_invokeNext (k : Req → Option Outcome) (P : Program) (t : Target
     | none => simp only [interp_enterNext, thenOk]; rfl
     | some c => simp only [Next.interp_ok, interp_enterNext]; rfl
 
-theorem interp_initAllNext (k : Req → Option Outcome) (cs : List Nat) (h : Heap) (g : Heap → Next) :
-    (initAllNext cs h g).interp k = thenOk (initAll (fun s h' => k (.init s h')) cs h) (fun h' => (g h').interp k) := by
+theorem interp_initAllNext (k : Req → Option Outcome) (cs : List Nat) (h : Heap) (g : Heap → Next)
+    (gx : Nat → Heap → Next) :
+    (initAllNext cs h g gx).interp k =
+      thenCall (initAll (fun s h' => k (.init s h')) cs h) .void (fun _ h' => (g h').interp k)
+        (fun a h' => (gx a h').interp k) := by
   induction cs generalizing h with
   | nil => rfl
   | cons c cs ih =>
-    simp only [initAllNext, initAll, Next.interp_ok, ih]
+    simp only [initAllNext, initAll, Next.interp_call, ih]
     cases k (.init c h) with
     | none => rfl
-    | some o => cases o <;> rfl
+    | some o =>
+      cases o with
+      | returned rv h' => cases rv <;> rfl
+      | threw a h' => rfl
+      | unsupported w => rfl
+      | stuck => rfl
+
+theorem interp_thrownNext (k : Req → Option Outcome) (r : Req) : (thrownNext r).interp k = thrown (k r) := by
+  unfold thrownNext thrown
+  simp only [Next.interp]
+  cases k r with
+  | none => rfl
+  | some o => cases o <;> rfl
+
+theorem interp_initFailureNext (k : Req → Option Outcome) (P : Program) (how : InitFail → Nat) (c : Nat)
+    (args : List Value) (h : Heap) :
+    (initFailureNext P how c args h).interp k = initFailure P k how c args h := by
+  unfold initFailureNext initFailure
+  cases P.initFail with
+  | none => rfl
+  | some f => exact interp_thrownNext k _
 
 theorem interp_initNext (k : Req → Option Outcome) (P : Program) (c : Nat) (h : Heap) :
     (initNext P c h).interp k = initStep P k c h := by
@@ -308,20 +347,25 @@ theorem interp_initNext (k : Req → Option Outcome) (P : Program) (c : Nat) (h 
   | some C =>
     simp only
     cases h.started c
-    · simp only [Bool.cond_false, interp_initAllNext]
-      congr 1
-      funext h2
-      cases C.clinit with
-      | none => rfl
-      | some g =>
-        simp only
-        cases P.methods g with
-        | none => rfl
-        | some gm =>
-          simp only [Next.interp, clinitDone]
-          cases k (.exec gm (entryFrame gm []) h2) with
+    · simp only [Bool.cond_false]
+      cases (P.classes.canFail failDepth c && h.initFailed c)
+      · simp only [Bool.cond_false, interp_initAllNext]
+        congr 1
+        · funext _ h2
+          cases C.clinit with
           | none => rfl
-          | some o => cases o <;> rfl
+          | some g =>
+            simp only
+            cases P.methods g with
+            | none => rfl
+            | some gm =>
+              simp only [Next.interp_call, interp_initFailureNext]
+              rfl
+        · funext a h2
+          cases P.classes.canFail failDepth c
+          · rfl
+          · simp only [Bool.cond_true, interp_initFailureNext]
+      · simp only [Bool.cond_true, interp_initFailureNext]
     · rfl
 
 theorem interp_sysNext (k : Req → Option Outcome) (P : Program) (e : SysExn) (msg : SysMsg) (h : Heap) :

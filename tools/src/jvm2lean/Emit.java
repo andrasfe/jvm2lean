@@ -1178,6 +1178,7 @@ public final class Emit {
         p.append("/-- The program every statement about the subject refers to, in an environment. -/\n");
         p.append("def Prog (env : JVM.Env) : JVM.Program where\n  methods := JVM.tableGet methodTable\n  classes := JVM.tableGet classTable\n");
         p.append("  native := JVM.nativeCall env refl\n");
+        p.append("  initFail := ").append(initFail(false) == null ? "none" : "some " + initFail(false)).append("\n");
         p.append("  sys := fun e =>\n    match e with\n");
         for (Map.Entry<String, String> e : Transcriber.SYS_EXN.entrySet()) {
             p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
@@ -1212,7 +1213,7 @@ public final class Emit {
                 close++;
             }
             first.append("True.intro").append(")".repeat(close));
-            f.append("  JVM.init_noop (P := Prog env) (c := ").append(an.cls(cn)).append(") rfl rfl ").append(close == 0 ? "True.intro" : first).append(" h\n");
+            f.append("  JVM.init_noop (P := Prog env) (c := ").append(an.cls(cn)).append(") rfl rfl rfl ").append(close == 0 ? "True.intro" : first).append(" h\n");
         }
         f.append("\nend Gen\n");
         write(gen.resolve("Base.lean"), f.toString());
@@ -1307,9 +1308,36 @@ public final class Emit {
         ClassInfo c = t.classes.get(cn);
         boolean ok = t.clinitKey(c) == null && c.ownStatic.isEmpty();
         for (String s : initFirst(c)) ok &= noState(s, memo, order);
+        // (JVM.ClassTable.canFail looks 64 classes deep)
+        ok &= initDepth(c) < 60;
         memo.put(cn, ok);
         order.add(cn);
         return ok;
+    }
+
+    /** How many classes deep what is initialised before this class goes. */
+    private int initDepth(ClassInfo c) {
+        int d = 0;
+        for (String s : initFirst(c)) d = Math.max(d, initDepth(t.classes.get(s)));
+        return d + 1;
+    }
+
+    /** The model's code for a failed class initialisation ({@code JVM.InitFail}), or null if the program has none. */
+    private String initFail(boolean text) {
+        ClassInfo c = t.programClasses.contains(Transcriber.MODEL_INIT) ? t.classes.get(Transcriber.MODEL_INIT) : null;
+        if (c == null) return null;
+        int[] ids = new int[3];
+        String[] names = {"failed", "superFailed", "erroneous"};
+        for (int k = 0; k < 3; k++) {
+            Classes.MethodInfo found = null;
+            for (Classes.MethodInfo mi : c.methods.values()) if (mi.name.equals(names[k])) found = mi;
+            MethodIr m = found == null ? null : an.methods.get(found.key());
+            if (m == null || !m.inProgram) return null;
+            ids[k] = m.id;
+        }
+        int c0 = an.cls(c.name);
+        return text ? c0 + " " + ids[0] + " " + ids[1] + " " + ids[2]
+            : "{ cls := " + c0 + ", failed := " + ids[0] + ", superFailed := " + ids[1] + ", erroneous := " + ids[2] + " }";
     }
 
     private String sysInfo(String cn, boolean text) {
@@ -1328,6 +1356,7 @@ public final class Emit {
         for (Map.Entry<String, String> s : Transcriber.SYS_EXN.entrySet()) {
             ir.append("sys ").append(s.getKey()).append(' ').append(e.sysInfo(s.getValue(), true)).append('\n');
         }
+        if (e.initFail(true) != null) ir.append("initfail ").append(e.initFail(true)).append('\n');
         MethodIr boot = an.methods.get(Boot.KEY);
         if (boot != null) ir.append("boot ").append(an.cls(Boot.CLASS)).append(' ').append(boot.id).append('\n');
         for (String[] r : Image.resources()) ir.append("imageres ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append('\n');

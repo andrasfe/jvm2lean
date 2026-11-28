@@ -346,6 +346,7 @@ def traceOf (refl : Meta) (P : Program) (h : Heap) (a : Nat) (sites : List Site)
     keyOwner key == "jvm2lean/Boot" ||
     -- (the JVM's linkers of method handles are not methods with frames)
     (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+    keyOwner key == "java/lang/ModelInit" ||
     (match refl.classNamed (keyOwner key) with
      | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
      | none => false)
@@ -391,6 +392,7 @@ def walkerFrame (refl : Meta) (P : Program) (key : String) : Bool :=
 def hiddenSite (refl : Meta) (P : Program) (key : String) : Bool :=
   keyOwner key == "jvm2lean/Boot" ||
   (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+    keyOwner key == "java/lang/ModelInit" ||
   (match refl.classNamed (keyOwner key) with
    | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
    | none => false)

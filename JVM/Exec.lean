@@ -8,7 +8,8 @@
     * `exec m fr h`      run method `m` from frame `fr`;
     * `invoke t args h`  a call (JVMS §6.5 invoke*): find the method, initialise its class
                          if the call is static, run it (or its native implementation);
-    * `init c h`         initialise class `c` (JVMS §5.5); answers `returned none h'`;
+    * `init c h`         initialise class `c` (JVMS §5.5); answers `returned none h'`, or
+                         `threw a h'` with the exception of a failed initialisation;
     * `sys e msg h`      the JVM raises an exception: create the object by running the
                          constructor of the exception class, as HotSpot does; answers
                          `threw a h'` with the new object.
@@ -95,7 +96,9 @@ def StepResult.resume (r : StepResult) (P : Program) (m : Method) (fr : Frame)
   | .sys e msg h => thenThrew (k (.sys e msg h)) (catchAt P m fr k)
   | .call t args ret fr' h =>
     thenCall (k (.invoke t args h)) ret (fun x h' => k (.exec m (fr'.pushRet ret x) h')) (catchAt P m fr k)
-  | .init c h f => thenOk (k (.init c h)) fun h' => (f h').resume P m fr k
+  | .init c h f =>
+    -- (the exception of a failed initialisation is thrown at the instruction)
+    thenCall (k (.init c h)) .void (fun _ h' => (f h').resume P m fr k) (catchAt P m fr k)
 
 /-! ### Calls -/
 
@@ -189,30 +192,60 @@ def invokeStep (P : Program) (k : Req → Option Outcome) (t : Target) (args : L
            | .fail o => some o)
         else k (.exec gm (entryFrame gm args) h1)
 
-/-- The outcome of a static initialiser, as the outcome of the initialisation. -/
-def clinitDone : Option Outcome → Option Outcome
-  | none => none
-  | some (.returned _ h) => some (.returned none h)
-  | some (.threw _ _) => some (.unsupported "exception in a static initialiser (ExceptionInInitializerError)")
-  | some o => some o
+/-! A failed initialisation (JVMS §5.5 steps 5, 7, 10 and 11).  What the JVM then does —
+record that the class is erroneous, wrap the exception in an `ExceptionInInitializerError`
+unless it is an `Error`, throw `NoClassDefFoundError` at later attempts — is Java code of the
+model (`java.lang.ModelInit`, `P.initFail`), which the step calls.  The record is an object
+the JVM keeps (`Heap.named`), and the class no longer counts as started. -/
+
+/-- The name under which the heap keeps the record of the failed initialisation of class `c`. -/
+def Heap.failedKey (c : Nat) : String := "failed initialisation " ++ toString c
+
+/-- Has the initialisation of class `c` failed? -/
+def Heap.initFailed (h : Heap) (c : Nat) : Bool := (h.named.lookup (Heap.failedKey c)).isSome
+
+/-- How deep `ClassTable.canFail` looks. -/
+def failDepth : Nat := 64
+
+/-- The outcome of a method of the model's code for failed initialisations: they always throw. -/
+def thrown : Option Outcome → Option Outcome
+  | some (.returned _ _) => some .stuck
+  | o => o
+
+/-- Call method `how` of that code for class `c` with these further arguments. -/
+def initFailure (P : Program) (k : Req → Option Outcome) (how : InitFail → Nat) (c : Nat) (args : List Value)
+    (h : Heap) : Option Outcome :=
+  match P.initFail with
+  | none => some (.unsupported "a failed class initialisation (ExceptionInInitializerError, NoClassDefFoundError)")
+  | some f =>
+    thrown (k (.invoke (.static f.cls (how f)) (.ref (.addr (h.mirror P.classes (.cls c)).1) :: args)
+                (h.mirror P.classes (.cls c)).2))
 
 /-- Initialise class `c` (JVMS §5.5). With one thread, "initialisation in progress" and
     "initialised" are the same state: started. A class without static initialiser and static
-    fields has no state to record, so initialising it only initialises what comes before it. -/
+    fields has no state to record, so initialising it only initialises what comes before it.
+    A class whose initialisation cannot fail (`ClassTable.canFail`) is never erroneous. -/
 def initStep (P : Program) (k : Req → Option Outcome) (c : Nat) (h : Heap) : Option Outcome :=
   match P.classes c with
   | none => some (.unsupported "initialisation of a class that is not part of the program")
   | some C =>
     bif h.started c then some (.returned none h)
+    else bif P.classes.canFail failDepth c && h.initFailed c then initFailure P k (·.erroneous) c [] h
     else
-      thenOk (initAll (fun s h' => k (.init s h')) C.initFirst
-               (bif C.hasState then h.prepare c C else h)) fun h2 =>
-        match C.clinit with
-        | none => some (.returned none h2)
-        | some g =>
-          match P.methods g with
-          | none => some (.unsupported "static initialiser that is not part of the program")
-          | some gm => clinitDone (k (.exec gm (entryFrame gm []) h2))
+      thenCall (initAll (fun s h' => k (.init s h')) C.initFirst
+                 (bif C.hasState then h.prepare c C else h)) .void
+        (fun _ h2 =>
+          match C.clinit with
+          | none => some (.returned none h2)
+          | some g =>
+            match P.methods g with
+            | none => some (.unsupported "static initialiser that is not part of the program")
+            | some gm =>
+              thenCall (k (.exec gm (entryFrame gm []) h2)) .void (fun _ h3 => some (.returned none h3))
+                (fun a h3 => initFailure P k (·.failed) c [.ref (.addr a)] h3))
+        (fun a h2 =>
+          bif P.classes.canFail failDepth c then initFailure P k (·.superFailed) c [.ref (.addr a)] h2
+          else some (.unsupported "a failed initialisation before a class whose initialisation cannot fail"))
 
 /-- The JVM raises an exception of class `e`: initialise the class, allocate the object (at
     address `h1.size`), run the constructor `<init>()` or `<init>(String)`, and answer

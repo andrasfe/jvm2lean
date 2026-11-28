@@ -256,7 +256,7 @@ public final class Transcriber {
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
-            || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".")
+            || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -676,6 +676,7 @@ public final class Transcriber {
     /** Transcribe every method of every subject class, and everything they can reach. */
     public void transcribeAll() {
         bootstrap();
+        initFailures();
         for (String cn : classes.subjectClassNames()) {
             ClassInfo c = useClass(cn);
             if (!c.isInterface && !c.isAbstract) instantiate(c);
@@ -1852,6 +1853,30 @@ public final class Transcriber {
     /** The model's class for calling method handles (tools/rt: java.lang.invoke.ModelHandles). */
     public static final String MODEL_HANDLES = "java/lang/invoke/ModelHandles";
 
+    /** The model's class for what the JVM does when a class initialisation fails (tools/rt: java.lang.ModelInit). */
+    public static final String MODEL_INIT = "java/lang/ModelInit";
+
+    /**
+     * Every program has the model's code for a failed class initialisation: the step that
+     * initialises a class calls it (JVM/Exec.lean, {@code initStep}; {@code JVM.Program.initFail}).
+     */
+    private void initFailures() {
+        ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
+        mi.module = "java.base";
+        useClass(mi.name);
+        for (MethodInfo m : mi.methods.values()) if (!m.name.startsWith("<")) need(m);
+    }
+
+    /** The class file of a class of the model that lives in a package of the JDK (tools/rt, scripts/build_tools.sh). */
+    private static byte[] modelClass(String internalName) {
+        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + internalName + ".class")) {
+            if (in == null) throw new IllegalStateException("the model's class " + internalName + " is missing (scripts/build_tools.sh)");
+            return in.readAllBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /**
      * The program can call a method handle: the model's class that does it becomes part of the
      * program (its methods are called by the model's natives), with the wrapper classes its
@@ -1860,14 +1885,7 @@ public final class Transcriber {
     private void handleEngine() {
         if (handleEngineDone) return;
         handleEngineDone = true;
-        byte[] bytes;
-        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + MODEL_HANDLES + ".class")) {
-            if (in == null) throw new IllegalStateException("the model's class " + MODEL_HANDLES + " is missing (scripts/build_tools.sh)");
-            bytes = in.readAllBytes();
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
-        ClassInfo mh = classes.addSynthetic(bytes, true);
+        ClassInfo mh = classes.addSynthetic(modelClass(MODEL_HANDLES), true);
         mh.module = "java.base";
         useClass(mh.name);
         for (MethodInfo m : mh.methods.values()) if (!m.name.startsWith("<")) need(m);

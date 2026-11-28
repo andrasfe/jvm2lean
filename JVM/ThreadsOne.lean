@@ -79,7 +79,7 @@ theorem strict_toNext (P : Program) (m : Method) (fr : Frame) (r : StepResult) :
   | sys e msg h => exact Next.strict_threw _ _ (strict_catchNext P m fr)
   | call t args ret fr' h =>
     exact Next.strict_call _ _ _ _ (fun _ _ => Next.strict_req _) (strict_catchNext P m fr)
-  | init c h f ih => exact Next.strict_ok _ _ ih
+  | init c h f ih => exact Next.strict_call _ _ _ _ (fun _ h' => ih h') (strict_catchNext P m fr)
 
 theorem strict_execNext (P : Program) (m : Method) (fr : Frame) (h : Heap) : (execNext P m fr h).Strict := by
   unfold execNext
@@ -109,11 +109,23 @@ theorem strict_invokeNext (P : Program) (t : Target) (args : List Value) (h : He
     | none => exact strict_enterNext P g args h
     | some c => exact Next.strict_ok _ _ (strict_enterNext P g args)
 
-theorem strict_initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (hk : ∀ h, (k h).Strict) :
-    (initAllNext cs h k).Strict := by
+theorem strict_initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : Nat → Heap → Next)
+    (hk : ∀ h, (k h).Strict) (hkx : ∀ a h, (kx a h).Strict) : (initAllNext cs h k kx).Strict := by
   induction cs generalizing h with
   | nil => exact hk h
-  | cons c cs ih => exact Next.strict_ok _ _ (fun h' => ih h')
+  | cons c cs ih => exact Next.strict_call _ _ _ _ (fun _ h' => ih h') hkx
+
+theorem strict_thrownNext (r : Req) : (thrownNext r).Strict := by
+  refine .sub _ _ ?_ ?_
+  · intro o ho; cases o <;> simp_all [Outcome.aborts]
+  · intro o; cases o <;> exact .done _
+
+theorem strict_initFailureNext (P : Program) (how : InitFail → Nat) (c : Nat) (args : List Value) (h : Heap) :
+    (initFailureNext P how c args h).Strict := by
+  unfold initFailureNext
+  cases P.initFail with
+  | none => exact .done _
+  | some f => exact strict_thrownNext _
 
 theorem strict_initNext (P : Program) (c : Nat) (h : Heap) : (initNext P c h).Strict := by
   unfold initNext
@@ -123,18 +135,23 @@ theorem strict_initNext (P : Program) (c : Nat) (h : Heap) : (initNext P c h).St
     simp only
     cases h.started c
     · simp only [Bool.cond_false]
-      apply strict_initAllNext
-      intro h2
-      cases C.clinit with
-      | none => exact .done _
-      | some g =>
-        simp only
-        cases P.methods g with
-        | none => exact .done _
-        | some gm =>
-          refine .sub _ _ ?_ (fun o => .done _)
-          intro o ho
-          cases o <;> simp_all [Outcome.aborts, clinitOutcome]
+      cases (P.classes.canFail failDepth c && h.initFailed c)
+      · simp only [Bool.cond_false]
+        apply strict_initAllNext
+        · intro h2
+          cases C.clinit with
+          | none => exact .done _
+          | some g =>
+            simp only
+            cases P.methods g with
+            | none => exact .done _
+            | some gm =>
+              exact Next.strict_call _ _ _ _ (fun _ _ => .done _) (fun a h3 => strict_initFailureNext P _ c _ h3)
+        · intro a h2
+          cases P.classes.canFail failDepth c
+          · exact .done _
+          · exact strict_initFailureNext P _ c _ h2
+      · exact strict_initFailureNext P _ c _ h
     · exact .done _
 
 theorem strict_sysNext (P : Program) (e : SysExn) (msg : SysMsg) (h : Heap) : (sysNext P e msg h).Strict := by

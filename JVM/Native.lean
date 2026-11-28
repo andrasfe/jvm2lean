@@ -3385,6 +3385,40 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             ((h.alloc (.opaque "the JVM's record of a stack trace")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))
         | none => .fail .stuck)
      | o => .fail (badObj o))
+  -- java.lang.ModelInit: the natives of the model's code for a failed class initialisation
+  -- (tools/rt).  message(e): the field `detailMessage` of `e`.
+  | "java/lang/ModelInit.message:(Ljava/lang/Throwable;)Ljava/lang/String;", [.ref (.addr a)] =>
+    (match h.get? a with
+     | some (.obj c fs) =>
+       (match (P.fieldIdx? c "detailMessage").bind fun i => fs[i]? with
+        | some (.ref r) => .ret (some (.ref r)) h
+        | _ => .fail .stuck)
+     | o => .fail (badObj o))
+  -- setTrace(saved, trace): the field `stackTrace` becomes `trace`, the field `backtrace` null
+  | "java/lang/ModelInit.setTrace:(Ljava/lang/Throwable;[Ljava/lang/StackTraceElement;)V", [.ref (.addr a), .ref t] =>
+    (match h.get? a with
+     | some (.obj c fs) =>
+       (match P.fieldIdx? c "stackTrace", P.fieldIdx? c "backtrace" with
+        | some i, some j => .ret none (h.put a (.obj c ((fs.setIfInBounds i (.ref t)).setIfInBounds j (.ref .null))))
+        | _, _ => .fail .stuck)
+     | o => .fail (badObj o))
+  -- record(c, saved): the class is erroneous from now on (`Heap.initFailed`; it no longer
+  -- counts as started), and the JVM keeps `saved` for later attempts (without one, the
+  -- record is the `Class` object itself)
+  | "java/lang/ModelInit.record:(Ljava/lang/Class;Ljava/lang/Throwable;)V", [.ref (.addr m), .ref saved] =>
+    (match h.mirrorOf? m with
+     | some (.cls c) =>
+       .ret none { h with named := (Heap.failedKey c, (match saved with | .addr s => s | .null => m)) ::
+                                     h.named.filter (fun p => p.1 != Heap.failedKey c),
+                          statics := h.statics.filter (fun p => !decide (p.1 = c)) }
+     | _ => .fail .stuck)
+  | "java/lang/ModelInit.recorded:(Ljava/lang/Class;)Ljava/lang/Throwable;", [.ref (.addr m)] =>
+    (match h.mirrorOf? m with
+     | some (.cls c) =>
+       (match h.named.lookup (Heap.failedKey c) with
+        | some s => .ret (some (.ref (bif decide (s = m) then .null else .addr s))) h
+        | none => .ret (some (.ref .null)) h)
+     | _ => .fail .stuck)
   -- java.lang.Object
   | "java/lang/Object.getClass:()Ljava/lang/Class;", [.ref (.addr a)] =>
     (match h.tyOf? a with

@@ -218,6 +218,7 @@ structure Loaded where
   methods : Array (Option Method) := #[]
   classes : Array (Option Class) := #[]
   sys : List (SysExn × SysInfo) := []
+  initFail : Option InitFail := none
   /-- Class and method that replay the JVM's start-up. -/
   boot : Option (Nat × Nat) := none
   /-- Method ids by `owner.name:descriptor`. -/
@@ -297,6 +298,7 @@ def Loaded.program (l : Loaded) (env : Env) : Program where
   classes := fun i => (l.classes[i]?).join
   sys := fun e => (l.sys.find? fun p => decide (p.1 = e)).map (·.2)
   native := nativeCall env l.refl
+  initFail := l.initFail
 
 /-- Bits (least significant first) as bytes, the last one filled up with zeros. -/
 def packBits (bs : List Nat) : List Nat :=
@@ -865,6 +867,11 @@ def parseProgram (text : String) : Except String Loaded := do
             match ld.toNat?, unhex n with
             | some ld, some n => out := { out with otherClasses := out.otherClasses.insert n ld }
             | _, _ => throw s!"line {lineNo}: bad avail line"
+          | ["initfail", c, g1, g2, g3] =>
+            match c.toNat?, g1.toNat?, g2.toNat?, g3.toNat? with
+            | some c, some g1, some g2, some g3 =>
+              out := { out with initFail := some { cls := c, failed := g1, superFailed := g2, erroneous := g3 } }
+            | _, _, _, _ => throw s!"line {lineNo}: bad initfail line"
           | ["boot", c, g] =>
             match c.toNat?, g.toNat? with
             | some c, some g => out := { out with boot := some (c, g) }

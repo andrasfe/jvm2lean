@@ -183,14 +183,26 @@ inductive NativeResult where
   /-- Outside the model (`unsupported`) or ill-typed (`stuck`). -/
   | fail (o : Outcome)
 
+/-- The model's Java code for what the JVM does when the initialisation of a class fails
+    (`java.lang.ModelInit`, tools/rt): its class, and its static methods
+    `failed(Class, Throwable)`, `superFailed(Class, Throwable)` and `erroneous(Class)`. -/
+structure InitFail where
+  cls : Nat
+  failed : Nat
+  superFailed : Nat
+  erroneous : Nat
+deriving Repr, Inhabited
+
 /-- A program: the methods and classes by id, where the JVM finds the exception classes it
-    instantiates itself, and the behaviour of native methods (by method name; the programs
-    this project generates use `JVM.nativeCall`). -/
+    instantiates itself, the behaviour of native methods (by method name; the programs
+    this project generates use `JVM.nativeCall`), and the code for a failed class
+    initialisation (without it, that is unsupported). -/
 structure Program where
   methods : Nat → Option Method
   classes : ClassTable
   sys : SysExn → Option SysInfo
   native : ClassTable → String → List Value → Heap → NativeResult
+  initFail : Option InitFail := none
 
 /-! Classes the JVM itself must know have fixed ids in every program. -/
 namespace Cls
@@ -225,6 +237,17 @@ def isSub (T : ClassTable) (c d : Nat) : Bool :=
   match T c with
   | some C => C.supers.any fun s => decide (s = d)
   | none => false
+
+/-- Can the initialisation of class `c` fail?  Not if neither the class nor anything that is
+    initialised before it (JVMS §5.5 step 7; looked at to depth `fuel`) has a static
+    initialiser or static fields: then no code runs.  (For a class that is not in the table,
+    or when the depth is used up: yes.) -/
+def canFail (T : ClassTable) : Nat → Nat → Bool
+  | 0, _ => true
+  | fuel + 1, c =>
+    match T c with
+    | some C => C.clinit.isSome || !C.statics.isEmpty || C.initFirst.any (T.canFail fuel)
+    | none => true
 
 /-- Assignability of a value of run-time type `s` to type `t` (JVMS §6.5 `instanceof`). -/
 def subTy (T : ClassTable) : Ty → Ty → Bool

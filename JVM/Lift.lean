@@ -45,7 +45,8 @@ theorem resume_call (t : Target) (args : List Value) (ret : RetTy) (fr' : Frame)
     (StepResult.call t args ret fr' h).resume P m fr k =
       thenCall (k (.invoke t args h)) ret (fun x h' => k (.exec m (fr'.pushRet ret x) h')) (catchAt P m fr k) := rfl
 theorem resume_init (c : Nat) (h : Heap) (f : Heap → StepResult) :
-    (StepResult.init c h f).resume P m fr k = thenOk (k (.init c h)) fun h' => (f h').resume P m fr k := rfl
+    (StepResult.init c h f).resume P m fr k =
+      thenCall (k (.init c h)) .void (fun _ h' => (f h').resume P m fr k) (catchAt P m fr k) := rfl
 
 theorem resume_cond (c : Bool) (a b : StepResult) :
     (bif c then a else b).resume P m fr k = bif c then a.resume P m fr k else b.resume P m fr k := by
@@ -150,7 +151,7 @@ theorem resume_mono (P : Program) (m : Method) (fr : Frame) {k k' : Req → Opti
   | call t args ret fr' h =>
     exact fun o hx => thenCall_mono (fun _ hh => hk _ _ hh) (fun _ _ _ hh => hk _ _ hh) (catchAt_mono P m fr hk) hx
   | init c h f ih =>
-    exact fun o hx => thenOk_mono (fun _ hh => hk _ _ hh) (fun h' o' hh => ih h' o' hh) hx
+    exact fun o hx => thenCall_mono (fun _ hh => hk _ _ hh) (fun _ h' o' hh => ih h' o' hh) (catchAt_mono P m fr hk) hx
 
 theorem initAll_mono {f f' : Nat → Heap → Option Outcome} (hf : ∀ c h o, f c h = some o → f' c h = some o) :
     ∀ (cs : List Nat) (h : Heap) (o : Outcome), initAll f cs h = some o → initAll f' cs h = some o := by
@@ -159,11 +160,19 @@ theorem initAll_mono {f f' : Nat → Heap → Option Outcome} (hf : ∀ c h o, f
   | nil => exact fun h o hx => hx
   | cons c cs ih => exact fun h o hx => thenOk_mono (hf c h) (fun h' o' hh => ih h' o' hh) hx
 
-theorem clinitDone_mono {r r' : Option Outcome} {o : Outcome} (hr : ∀ o, r = some o → r' = some o)
-    (hx : clinitDone r = some o) : clinitDone r' = some o := by
+theorem thrown_mono {r r' : Option Outcome} {o : Outcome} (hr : ∀ o, r = some o → r' = some o)
+    (hx : thrown r = some o) : thrown r' = some o := by
   cases r with
   | none => cases hx
   | some o1 => rw [hr o1 rfl]; exact hx
+
+theorem initFailure_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono k k') (how : InitFail → Nat)
+    (c : Nat) (args : List Value) (h : Heap) (o : Outcome) (hx : initFailure P k how c args h = some o) :
+    initFailure P k' how c args h = some o := by
+  unfold initFailure at hx ⊢
+  cases hf : P.initFail with
+  | none => rw [hf] at hx; exact hx
+  | some f => rw [hf] at hx; exact thrown_mono (fun _ hh => hk _ _ hh) hx
 
 theorem execStep_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono k k') (m : Method) (fr : Frame)
     (h : Heap) (o : Outcome) (hx : execStep P k m fr h = some o) : execStep P k' m fr h = some o := by
@@ -213,15 +222,27 @@ theorem initStep_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono k
     | true => rw [hs] at hx; exact hx
     | false =>
       rw [hs] at hx
-      refine thenOk_mono (fun o' hh => initAll_mono (fun _ _ _ h1 => hk _ _ h1) _ _ o' hh) ?_ hx
-      intro h2 o'
-      cases C.clinit with
-      | none => exact fun hh => hh
-      | some g =>
-        dsimp only
-        cases P.methods g with
-        | none => exact fun hh => hh
-        | some gm => exact fun hh => clinitDone_mono (fun _ h1 => hk _ _ h1) hh
+      dsimp only [Bool.cond_false] at hx ⊢
+      cases hf : (P.classes.canFail failDepth c && h.initFailed c) with
+      | true => rw [hf] at hx; exact initFailure_mono P hk _ c _ h o hx
+      | false =>
+        rw [hf] at hx
+        dsimp only [Bool.cond_false] at hx ⊢
+        refine thenCall_mono (fun o' hh => initAll_mono (fun _ _ _ h1 => hk _ _ h1) _ _ o' hh) ?_ ?_ hx
+        · intro _ h2 o'
+          cases C.clinit with
+          | none => exact fun hh => hh
+          | some g =>
+            dsimp only
+            cases P.methods g with
+            | none => exact fun hh => hh
+            | some gm =>
+              exact fun hh => thenCall_mono (fun _ h1 => hk _ _ h1) (fun _ _ _ h1 => h1)
+                (fun a h3 o'' h1 => initFailure_mono P hk _ c _ h3 o'' h1) hh
+        · intro a h2 o'
+          cases P.classes.canFail failDepth c with
+          | false => exact fun hh => hh
+          | true => exact fun hh => initFailure_mono P hk _ c _ h2 o' hh
 
 theorem sysStep_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono k k') (e : SysExn) (msg : SysMsg)
     (h : Heap) (o : Outcome) (hx : sysStep P k e msg h = some o) : sysStep P k' e msg h = some o := by
@@ -283,8 +304,9 @@ inductive AStep (σ : Type) where
   /-- A call; `k` continues with the returned value, `kx` with an exception it threw. -/
   | call (t : Target) (args : List Value) (h : Heap) (ret : RetTy) (slack : Nat)
       (k : ret.Carrier → Heap → AStep σ) (kx : Nat → Heap → AStep σ)
-  /-- Initialise class `c`, then continue with `k`. -/
-  | init (c : Nat) (h : Heap) (slack : Nat) (k : Heap → AStep σ)
+  /-- Initialise class `c`, then continue with `k`; `kx` continues with the exception of a
+      failed initialisation. -/
+  | init (c : Nat) (h : Heap) (slack : Nat) (k : Heap → AStep σ) (kx : Nat → Heap → AStep σ)
   /-- The JVM raises an exception; `kx` continues with the exception object. -/
   | sys (e : SysExn) (msg : SysMsg) (h : Heap) (slack : Nat) (kx : Nat → Heap → AStep σ)
 
@@ -295,7 +317,9 @@ def AStep.run {σ : Type} (P : Program) (n : Nat) (m : Method) (conc : σ → Fr
   | .call t args h ret sl k kx =>
     thenCall (JVM.run P (n + sl) (.invoke t args h)) ret
       (fun x h' => (k x h').run P n m conc) (fun a h' => (kx a h').run P n m conc)
-  | .init c h sl k => thenOk (JVM.run P (n + sl) (.init c h)) fun h' => (k h').run P n m conc
+  | .init c h sl k kx =>
+    thenCall (JVM.run P (n + sl) (.init c h)) .void
+      (fun _ h' => (k h').run P n m conc) (fun a h' => (kx a h').run P n m conc)
   | .sys e msg h sl kx => thenThrew (JVM.run P (n + sl) (.sys e msg h)) fun a h' => (kx a h').run P n m conc
 
 section RunLemmas
@@ -308,9 +332,10 @@ theorem run_call (t : Target) (args : List Value) (h : Heap) (ret : RetTy) (sl :
     (AStep.call t args h ret sl k kx).run P n m conc =
       thenCall (JVM.run P (n + sl) (.invoke t args h)) ret
         (fun x h' => (k x h').run P n m conc) (fun a h' => (kx a h').run P n m conc) := rfl
-theorem run_init (c : Nat) (h : Heap) (sl : Nat) (k : Heap → AStep σ) :
-    (AStep.init c h sl k).run P n m conc =
-      thenOk (JVM.run P (n + sl) (.init c h)) fun h' => (k h').run P n m conc := rfl
+theorem run_init (c : Nat) (h : Heap) (sl : Nat) (k : Heap → AStep σ) (kx : Nat → Heap → AStep σ) :
+    (AStep.init c h sl k kx).run P n m conc =
+      thenCall (JVM.run P (n + sl) (.init c h)) .void
+        (fun _ h' => (k h').run P n m conc) (fun a h' => (kx a h').run P n m conc) := rfl
 theorem run_sys (e : SysExn) (msg : SysMsg) (h : Heap) (sl : Nat) (kx : Nat → Heap → AStep σ) :
     (AStep.sys e msg h sl kx).run P n m conc =
       thenThrew (JVM.run P (n + sl) (.sys e msg h)) fun a h' => (kx a h').run P n m conc := rfl
@@ -332,10 +357,11 @@ theorem AStep.run_mono {σ : Type} (P : Program) (m : Method) (conc : σ → Fra
     rw [run_call] at hx ⊢
     refine thenCall_mono (fun o' hh => ?_) (fun x h' o' hh => ih x h' o' hh) (fun a h' o' hh => ihx a h' o' hh) hx
     exact JVM.run_mono_le P hh (by omega)
-  | init c h sl f ih =>
+  | init c h sl f fx ih ihx =>
     intro o hx
     rw [run_init] at hx ⊢
-    exact thenOk_mono (fun o' hh => JVM.run_mono_le P hh (by omega)) (fun h' o' hh => ih h' o' hh) hx
+    refine thenCall_mono (fun o' hh => ?_) (fun _ h' o' hh => ih h' o' hh) (fun a h' o' hh => ihx a h' o' hh) hx
+    exact JVM.run_mono_le P hh (by omega)
   | sys e msg h sl fx ihx =>
     intro o hx
     rw [run_sys] at hx ⊢
@@ -369,10 +395,16 @@ inductive ARun {σ : Type} (P : Program) (step : σ → Heap → AStep σ) : ASt
       ARun P step (.call t args h ret sl k kx) (.unsupported w)
   | callStuck {t args h ret sl k kx} : Runs P (.invoke t args h) .stuck →
       ARun P step (.call t args h ret sl k kx) .stuck
-  | initOk {c h sl k rv h2 o} : Runs P (.init c h) (.returned rv h2) → ARun P step (k h2) o →
-      ARun P step (.init c h sl k) o
-  | initExit {c h sl k o} : Runs P (.init c h) o → (∀ rv h2, o ≠ .returned rv h2) →
-      ARun P step (.init c h sl k) o
+  | initOk {c h sl k kx h2 o} : Runs P (.init c h) (.returned none h2) → ARun P step (k h2) o →
+      ARun P step (.init c h sl k kx) o
+  | initBad {c h sl k kx v h2} : Runs P (.init c h) (.returned (some v) h2) →
+      ARun P step (.init c h sl k kx) .stuck
+  | initThrew {c h sl k kx a h2 o} : Runs P (.init c h) (.threw a h2) → ARun P step (kx a h2) o →
+      ARun P step (.init c h sl k kx) o
+  | initUnsupported {c h sl k kx w} : Runs P (.init c h) (.unsupported w) →
+      ARun P step (.init c h sl k kx) (.unsupported w)
+  | initStuck {c h sl k kx} : Runs P (.init c h) .stuck →
+      ARun P step (.init c h sl k kx) .stuck
   | sysThrew {e msg h sl kx a h2 o} : Runs P (.sys e msg h) (.threw a h2) → ARun P step (kx a h2) o →
       ARun P step (.sys e msg h sl kx) o
   | sysExit {e msg h sl kx o} : Runs P (.sys e msg h) o → (∀ a h2, o ≠ .threw a h2) →
@@ -412,7 +444,7 @@ theorem arun_of_run (M : Nat)
       | threw a h2 => exact .callThrew hruns (ihx a h2 o hx)
       | unsupported w => cases hx; exact .callUnsupported hruns
       | stuck => cases hx; exact .callStuck hruns
-  | init c h sl f ih =>
+  | init c h sl f fx ih ihx =>
     intro o hx
     rw [run_init] at hx
     cases hi : run P (M + sl) (.init c h) with
@@ -421,10 +453,13 @@ theorem arun_of_run (M : Nat)
       rw [hi] at hx
       have hruns : Runs P (.init c h) o1 := ⟨_, hi⟩
       cases o1 with
-      | returned rv h2 => exact .initOk hruns (ih h2 o hx)
-      | threw a h2 => cases hx; exact .initExit hruns (by intro rv h2 hh; cases hh)
-      | unsupported w => cases hx; exact .initExit hruns (by intro rv h2 hh; cases hh)
-      | stuck => cases hx; exact .initExit hruns (by intro rv h2 hh; cases hh)
+      | returned rv h2 =>
+        cases rv with
+        | none => exact .initOk hruns (ih h2 o hx)
+        | some v => cases hx; exact .initBad hruns
+      | threw a h2 => exact .initThrew hruns (ihx a h2 o hx)
+      | unsupported w => cases hx; exact .initUnsupported hruns
+      | stuck => cases hx; exact .initStuck hruns
   | sys e msg h sl fx ihx =>
     intro o hx
     rw [run_sys] at hx
@@ -488,21 +523,27 @@ theorem arun_complete (sim : BlockSim P m conc step len) :
   | @callStuck t args h ret sl k kx hc =>
     obtain ⟨n1, hn1⟩ := hc
     exact ⟨n1, by rw [run_call, run_mono_le P hn1 (by omega)]; rfl⟩
-  | @initOk c h sl k rv h2 o hc _ ih =>
+  | @initOk c h sl k kx h2 o hc _ ih =>
     obtain ⟨n1, hn1⟩ := hc
     obtain ⟨n2, hn2⟩ := ih
     refine ⟨n1 + n2, ?_⟩
     rw [run_init, run_mono_le P hn1 (by omega)]
     exact AStep.run_mono_le' P m conc hn2 (by omega)
-  | @initExit c h sl k o hc hne =>
+  | @initBad c h sl k kx v h2 hc =>
     obtain ⟨n1, hn1⟩ := hc
-    refine ⟨n1, ?_⟩
+    exact ⟨n1, by rw [run_init, run_mono_le P hn1 (by omega)]; rfl⟩
+  | @initThrew c h sl k kx a h2 o hc _ ih =>
+    obtain ⟨n1, hn1⟩ := hc
+    obtain ⟨n2, hn2⟩ := ih
+    refine ⟨n1 + n2, ?_⟩
     rw [run_init, run_mono_le P hn1 (by omega)]
-    cases o with
-    | returned rv h2 => exact absurd rfl (hne rv h2)
-    | threw a h2 => rfl
-    | unsupported w => rfl
-    | stuck => rfl
+    exact AStep.run_mono_le' P m conc hn2 (by omega)
+  | @initUnsupported c h sl k kx w hc =>
+    obtain ⟨n1, hn1⟩ := hc
+    exact ⟨n1, by rw [run_init, run_mono_le P hn1 (by omega)]; rfl⟩
+  | @initStuck c h sl k kx hc =>
+    obtain ⟨n1, hn1⟩ := hc
+    exact ⟨n1, by rw [run_init, run_mono_le P hn1 (by omega)]; rfl⟩
   | @sysThrew e msg h sl kx a h2 o hc _ ih =>
     obtain ⟨n1, hn1⟩ := hc
     obtain ⟨n2, hn2⟩ := ih
