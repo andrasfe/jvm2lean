@@ -334,6 +334,32 @@ public class Objects_ {
         return i % 3 == 0 ? java.util.Optional.empty() : java.util.Optional.of(Level.values()[Math.floorMod(i, 3)]);
     }
 
+    public static int fill(java.util.Map<String, Integer> m, java.util.Stack<Object> st, java.util.BitSet bits, int n) {
+        int r = 0;
+        if (m != null) {
+            for (int i = 0; i < (n & 7); i++) m.merge("k" + (i % 3), i, Integer::sum);
+            r += m.size();
+        }
+        if (st != null) {
+            st.push(n);
+            st.push("x");
+            r += st.size() * 10;
+        }
+        if (bits != null) {
+            bits.set(n & 63);
+            bits.set(3);
+            r += bits.cardinality() * 100;
+        }
+        return r;
+    }
+
+    public static String builder(StringBuilder sb, java.util.Random rnd, java.util.TreeMap<Object, Object> tm) {
+        if (sb != null) sb.append('!').reverse();
+        int x = rnd == null ? -1 : rnd.nextInt(100);
+        if (tm != null) tm.put(x, String.valueOf(sb));
+        return sb + "/" + x + "/" + tm;
+    }
+
     // ---- objects holding JDK objects: shown by class only, but their effects are in the results
 
     public static final class Bag {

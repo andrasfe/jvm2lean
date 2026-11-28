@@ -237,6 +237,43 @@ specification or, where that is silent, from what HotSpot does.
   with `o`". The model is deterministic for a fixed environment (`Runs.unique`), so this
   pins the behaviour down.
 
+## What the differential tests compare
+
+The harness (`tools/.../Harness.java`) runs methods of the subject on the real JVM, the
+interpreter (`Run/`) runs the same cases on the model, and the outcomes must be the same
+text.  A case is a method with arguments; static methods and instance methods are both
+run.
+
+- **Arguments.** Numbers, strings and arrays of primitives are generated (boundary values,
+  then random ones). An object — the receiver of an instance method, or an argument of a
+  class of the subject — is made by one of the class's constructors on arguments made in
+  the same way (two levels deep; an enum constant for an enum; for an interface or abstract
+  class, an object of a subclass in the subject), and now and then is `null`. For types of
+  the JDK the harness has: boxed numbers (`Integer.valueOf`), a string or boxed integer for
+  `Object`/`Comparable`/`Number`/`CharSequence`, arrays of these, matrices of primitives,
+  `BigInteger`/`BigDecimal.valueOf`, and collections (`new ArrayList<>(Arrays.asList(...))`
+  and its like). The model makes the same objects by running the same constructors and
+  factory methods; a case is one script on either side, and an exception a constructor
+  throws is the outcome of the case.
+- **Outcomes.** The returned value or the thrown exception (class and detail message); what
+  was written to standard output and standard error; every array argument after the call;
+  and **every object involved, by its fields**: the returned object, the receiver and the
+  object arguments, as they are after the call (also after an exception). An object is
+  shown by the fields that classes of the subject (and its libraries) declare, recursively,
+  with objects numbered in the order met, so that sharing and cycles are part of the text.
+  Objects of JDK classes are shown by class only, except the collections and numbers whose
+  structure is listed in `Harness.STRUCTURE` (`ArrayList`, `LinkedList`, `HashMap`,
+  `TreeMap`, `ArrayDeque`, `PriorityQueue`, `BigInteger`, ...), which are shown by the
+  fields that make up that structure — the model runs the JDK's own bytecode, so even the
+  layout of a hash table must be the same. All NaNs are one value.
+- **What is not run on the real JVM.** A method that can reach files, the network,
+  processes or threads through the subject's own code (the harness executes the subject on
+  this machine); a method with a parameter type the harness has no arguments for; an
+  instance method of a class it cannot make an object of. `REPORT.md` has the numbers.
+- A run on the real JVM is compared only if it is repeatable there: it is done twice, in
+  fresh class loaders (so that static state does not leak between cases), once with a
+  budget of steps.
+
 ## Limits of the evidence
 
 - Differential and mutation testing give confidence in the model; they are not a proof that

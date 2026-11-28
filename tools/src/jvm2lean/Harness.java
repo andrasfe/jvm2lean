@@ -589,6 +589,8 @@ public final class Harness {
                 Object b = java.lang.reflect.Array.newInstance(a.getClass().getComponentType(), n);
                 System.arraycopy(a, 0, b, 0, n);
                 c[i] = b;
+            } else if (a instanceof String str) {
+                c[i] = new String(str);       // an object of its own (see Recipe.build)
             } else {
                 c[i] = a;
             }
@@ -663,6 +665,10 @@ public final class Harness {
         Object build(ClassLoader cl) throws ReflectiveOperationException {
             if (cls == null) {
                 if (value != null && value.getClass().isArray()) return copyArgs(new Object[] {value})[0];
+                // a string argument is an object of its own, as in the model (Run/Text.lean: a fresh
+                // object, not interned): code that compares strings with == must not find two
+                // arguments, or an argument and a constant of the program, identical
+                if (value instanceof String str) return new String(str);
                 return value;
             }
             // (an element type that is an array of primitives is written as its descriptor: "[I")
@@ -973,8 +979,22 @@ public final class Harness {
             return e.isArray() ? e.getComponentType().isPrimitive() : generatable(e);
         }
         return ofApplication(t) || unboxed(t) != null || GENERAL.contains(t) || COLLECTIONS.containsKey(t)
-            || t == java.math.BigInteger.class || t == java.math.BigDecimal.class;
+            || SIMPLE.containsKey(t) || t == java.math.BigInteger.class || t == java.math.BigDecimal.class;
     }
+
+    /** Types of the JDK the harness makes an object of with one constructor: class, descriptor. */
+    private static final Map<Class<?>, String[]> SIMPLE = Map.ofEntries(
+        Map.entry(java.util.Map.class, new String[] {"java/util/HashMap", "()V"}),
+        Map.entry(java.util.HashMap.class, new String[] {"java/util/HashMap", "()V"}),
+        Map.entry(java.util.AbstractMap.class, new String[] {"java/util/HashMap", "()V"}),
+        Map.entry(java.util.SortedMap.class, new String[] {"java/util/TreeMap", "()V"}),
+        Map.entry(java.util.NavigableMap.class, new String[] {"java/util/TreeMap", "()V"}),
+        Map.entry(java.util.TreeMap.class, new String[] {"java/util/TreeMap", "()V"}),
+        Map.entry(java.util.Stack.class, new String[] {"java/util/Stack", "()V"}),
+        Map.entry(java.util.Vector.class, new String[] {"java/util/Vector", "()V"}),
+        Map.entry(java.util.BitSet.class, new String[] {"java/util/BitSet", "()V"}),
+        Map.entry(StringBuilder.class, new String[] {"java/lang/StringBuilder", "(Ljava/lang/String;)V"}),
+        Map.entry(java.util.Random.class, new String[] {"java/util/Random", "(J)V"}));
 
     /** Collection types of the JDK and the class the harness makes for them (from a collection of
      *  strings or boxed integers, by the constructor that copies a collection). */
@@ -1100,6 +1120,14 @@ public final class Harness {
         if (COLLECTIONS.containsKey(t)) {
             Recipe c = !must && k % 6 == 5 ? null : collection(t, r, k);
             return c != null ? c : must ? null : Recipe.NULL;
+        }
+        if (SIMPLE.containsKey(t)) {
+            String[] cd = SIMPLE.get(t);
+            if (!must && k % 6 == 5 || !inProgram(cd[0] + ".<init>:" + cd[1])) return must ? null : Recipe.NULL;
+            Recipe[] as = cd[1].startsWith("()") ? new Recipe[0]
+                : cd[1].startsWith("(J)") ? new Recipe[] {Recipe.value(genArg(long.class, r, k))}
+                : new Recipe[] {Recipe.value(k < STRS.length ? STRS[k] : STRS[r.nextInt(STRS.length)])};
+            return Recipe.make(cd[0], cd[1], as);
         }
         if (t == java.math.BigInteger.class || t == java.math.BigDecimal.class) {
             String desc = "(J)" + t.descriptorString();
@@ -1329,9 +1357,15 @@ public final class Harness {
                 tested++;
                 cases += emitted;
                 inconclusive += skipped;
-                sw.println(m.id + "\t" + key + "\t" + emitted + "\t" + skipped + "\t" + skipWhy);
+                sw.println(m.id + "\t" + key + "\t" + emitted + "\t" + skipped + "\t" + skipWhy
+                    + "\t" + (m.isStatic ? "static" : "instance") + "\t" + (m.fromJdk ? "jdk" : "subject"));
             }
-            for (var e : notTested.entrySet()) sw.println("-\t" + e.getKey() + "\tnot tested\t" + e.getValue());
+            for (var e : notTested.entrySet()) {
+                MethodIr x = an.methods.get(e.getKey());
+                // (a class the translator generated for a lambda or a string concatenation is not a method of the subject's source)
+                String whose = x == null || x.fromJdk ? "jdk" : x.owner.contains("$$Indy$") ? "generated" : "subject";
+                sw.println("-\t" + e.getKey() + "\tnot tested\t" + e.getValue() + "\t" + whose);
+            }
         } finally {
             System.setOut(realOut);
             System.setErr(realErr);

@@ -138,6 +138,12 @@
    "def": "pow?",
    "src": "else if (x % f.signBit > one) != yneg then some f.infBits else some 0",
    "reason": "The branch before this one returns NaN when |x| = 1 (`x % f.signBit == one`), so here |x| ≠ 1 and `>` and `≥` agree."
+  },
+  {
+   "op": "fp:==→!=",
+   "def": "pow?",
+   "src": "| .nan, _ => if y == one then some x else some f.nanBits",
+   "reason": "Both branches answer with a NaN: the first argument, which is a NaN here, or the canonical one. The model has exactly one NaN (TRUST.md, floating point): its operations produce the canonical bit pattern, the values the tests put in are canonical (`Double.doubleToLongBits`), and what `doubleToRawLongBits` says about a NaN is the environment's answer, not the stored pattern. So the two branches are the same value; the differential tests compare every NaN as one value."
   }
  ]
 }

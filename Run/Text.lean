@@ -742,6 +742,15 @@ def parseCasesFile (text : String) : Except String (Array Case) := do
 def showI32 (v : I32) : String := toString v.toInt
 def showI64 (v : I64) : String := toString v.toInt
 
+/-- The bits of a `float`, with one bit pattern for every NaN: which pattern a NaN has is not
+    part of what a program computes (only `floatToRawIntBits` shows it, and that is the
+    environment's).  The harness shows a `float` by `Float.floatToIntBits`, which does the same. -/
+def showF32 (v : I32) : String :=
+  if (v &&& 0x7FFFFFFF#32).toNat > 0x7F800000 then "2143289344" else showI32 v
+
+def showF64 (v : I64) : String :=
+  if (v &&& 0x7FFFFFFFFFFFFFFF#64).toNat > 0x7FF0000000000000 then "9221120237041090560" else showI64 v
+
 /-- UTF-16 code units to a string; an unpaired surrogate becomes `?` (as Java's UTF-8 encoder does). -/
 partial def ofUtf16 : List Nat → List Char → String
   | [], acc => String.ofList acc.reverse
@@ -768,9 +777,12 @@ def className (P : Program) (c : Nat) : String :=
 def showAt (P : Program) (h : Heap) : Nat → Nat → String
   | d, a =>
     match h.get? a with
-    | some (.iarr k data) => s!"iarr {kindName k} {data.size}" ++ data.foldl (fun acc v => acc ++ " " ++ showI32 v) ""
+    | some (.iarr k data) =>
+      s!"iarr {kindName k} {data.size}" ++
+        data.foldl (fun acc v => acc ++ " " ++ (if kindName k == "float" then showF32 v else showI32 v)) ""
     | some (.larr dbl data) =>
-      (if dbl then "darr" else "larr") ++ s!" {data.size}" ++ data.foldl (fun acc v => acc ++ " " ++ showI64 v) ""
+      (if dbl then "darr" else "larr") ++ s!" {data.size}" ++
+        data.foldl (fun acc v => acc ++ " " ++ (if dbl then showF64 v else showI64 v)) ""
     | some (.rarr _ data) =>
       match d with
       | 0 => s!"rarr {data.size} ..."
@@ -932,8 +944,8 @@ partial def dumpVal (P : Program) (refl : Meta) (h : Heap) (depth : Nat) (st : D
   match v with
   | .int x => emit (showI32 x)
   | .long x => emit (showI64 x ++ "L")
-  | .float x => emit ("f" ++ showI32 x)
-  | .double x => emit ("d" ++ showI64 x)
+  | .float x => emit ("f" ++ showF32 x)
+  | .double x => emit ("d" ++ showF64 x)
   | .top => emit "top"
   | .ref .null => emit "null"
   | .ref (.addr a) =>
@@ -951,10 +963,11 @@ partial def dumpVal (P : Program) (refl : Meta) (h : Heap) (depth : Nat) (st : D
           let more := fun (n : Nat) => if n > 32 then ",..." else ""
           match h.get? a with
           | some (.iarr kind data) =>
-            add ("[" ++ kindName kind ++ s!":{data.size}:" ++ joinWith "," ((data.toList.take 32).map showI32) ++ more data.size ++ "]")
+            add ("[" ++ kindName kind ++ s!":{data.size}:" ++
+              joinWith "," ((data.toList.take 32).map (if kindName kind == "float" then showF32 else showI32)) ++ more data.size ++ "]")
           | some (.larr dbl data) =>
             add ("[" ++ (if dbl then "double" else "long") ++ s!":{data.size}:" ++
-              joinWith "," ((data.toList.take 32).map showI64) ++ more data.size ++ "]")
+              joinWith "," ((data.toList.take 32).map (if dbl then showF64 else showI64)) ++ more data.size ++ "]")
           | some (.rarr _ data) =>
             let st2 := (data.toList.take 32).foldl (fun (acc : DumpSt × Bool) r =>
               let s0 := if acc.2 then { acc.1 with out := acc.1.out ++ "," } else acc.1
@@ -1021,8 +1034,8 @@ def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) : Option Out
       | none => ("ret void", {})
       | some (.int v) => ("ret int " ++ showI32 v, {})
       | some (.long v) => ("ret long " ++ showI64 v, {})
-      | some (.float v) => ("ret float " ++ showI32 v, {})
-      | some (.double v) => ("ret double " ++ showI64 v, {})
+      | some (.float v) => ("ret float " ++ showF32 v, {})
+      | some (.double v) => ("ret double " ++ showF64 v, {})
       | some (.ref .null) => ("ret null", {})
       | some (.ref (.addr a)) =>
         (match h.get? a with

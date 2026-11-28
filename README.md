@@ -133,8 +133,9 @@ byte for byte, and `Gen.digest` records what it must be.
 
 To point the tool at another codebase: compile it to a directory of class files, run
 `java -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...` and look
-at `out/gen/manifest.json`; `Main harness` and `jvmrun` then compare its static methods with
-the real JVM.
+at `out/gen/manifest.json`; `Main harness` and `jvmrun` then compare its methods — static
+and instance methods, on objects the harness makes with the classes' constructors — with the
+real JVM, down to the fields of every object involved.
 
 ## Layout
 

@@ -221,17 +221,23 @@ def main():
         w("")
     summ = os.path.join(ROOT, "out", "diff", "subject.summary.tsv")
     if os.path.exists(summ):
-        tested, skipped, nottested = 0, 0, collections.Counter()
+        tested, skipped, nottested = collections.Counter(), 0, collections.Counter()
         for line in open(summ, encoding="utf-8"):
             f = line.rstrip("\n").split("\t")
             if f[0] == "-":
-                nottested[f[3].split(":")[0].split(" java/")[0].split(" sun/")[0].split(" jdk/")[0]] += 1
+                # (columns added later: whose method it is)
+                if len(f) < 5 or f[4] == "subject":
+                    nottested[f[3].split(":")[0].split(" java/")[0].split(" sun/")[0].split(" jdk/")[0]] += 1
             else:
-                tested += 1
+                kind = (f[6] if len(f) > 6 else "subject") + " " + (f[5] if len(f) > 5 else "static")
+                tested[kind] += 1
                 skipped += int(f[3])
-        w(f"**Subject methods.** {tested} static methods were run directly; {skipped} further runs were "
-          "inconclusive on the JVM side (time or allocation limit) and are not counted. Not run directly: "
-          + "; ".join(f"{n} × {r}" for r, n in nottested.most_common()) + ".")
+        w(f"**Subject methods.** Run directly on the real JVM and on the model: {tested['subject static']} static and "
+          f"{tested['subject instance']} instance methods of the subject (on receivers and arguments the harness makes "
+          f"with the classes' constructors; every object involved is compared by its fields), and "
+          f"{tested['jdk static']} static methods of the JDK that the subject uses. {skipped} further runs were "
+          "inconclusive on the JVM side (time or allocation limit) and are not counted. Methods of the subject "
+          "not run directly: " + "; ".join(f"{n} × {r}" for r, n in nottested.most_common()) + ".")
         w("")
     mut = load("out/mutation/report.json") or load("out/mutation/report.partial.json")
     if mut:
