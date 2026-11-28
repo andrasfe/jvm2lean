@@ -27,18 +27,76 @@ def lock():
     for line in open(os.path.join(ROOT, "scripts", "subject.lock")):
         if "=" in line and not line.startswith("#"):
             k, v = line.strip().split("=", 1)
-            d[k] = v
+            d[k] = v.strip("'")
     return d
 
 
-def compare(prefix):
-    exp = os.path.join(ROOT, "out", "diff", prefix + ".expected")
-    act = os.path.join(ROOT, "out", "diff", prefix + ".actual")
+def outcomes(sub, prefix):
+    """(expected, actual) outcome maps of a differential suite, or None if it was not run."""
+    exp = os.path.join(ROOT, "out", sub, prefix + ".expected")
+    act = os.path.join(ROOT, "out", sub, prefix + ".actual")
     if not (os.path.exists(exp) and os.path.exists(act)):
         return None
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), exp, act, "--no-unsupported"],
+    rd = lambda p: {l.split(" ", 1)[0]: l.rstrip("\n").split(" ", 1)[1] for l in open(p, encoding="utf-8") if " " in l}
+    return rd(exp), rd(act)
+
+
+def compare(sub, prefix):
+    exp = os.path.join(ROOT, "out", sub, prefix + ".expected")
+    act = os.path.join(ROOT, "out", sub, prefix + ".actual")
+    if not (os.path.exists(exp) and os.path.exists(act)):
+        return None
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), exp, act],
                        capture_output=True, text=True)
     return json.loads(r.stdout.strip().split("\n")[-1])
+
+
+def reasons(sub, prefix):
+    """Why the model's runs of a suite ended as unsupported: reason -> number of cases."""
+    oc = outcomes(sub, prefix)
+    c = collections.Counter()
+    if not oc:
+        return c
+    for a in oc[1].values():
+        if a.startswith("unsupported "):
+            try:
+                r = bytes.fromhex(a.split(" ")[1]).decode()
+            except ValueError:
+                r = "?"
+            r = re.sub(r"^(native method|invoke\w+) ([^\s:]+):\S*", r"\1 \2", r)
+            r = r.replace(" (its value depends on what the JVM and the library did before the program started)",
+                          " (may have been set by JVM start-up)")
+            c[r[:110]] += 1
+    return c
+
+
+def per_method(sub, prefix):
+    """method key -> (agreeing cases, other cases) from a suite's summary and outcomes."""
+    oc = outcomes(sub, prefix)
+    summ = os.path.join(ROOT, "out", sub, prefix + ".summary.tsv")
+    if not oc or not os.path.exists(summ):
+        return {}
+    names = {}
+    for l in open(summ, encoding="utf-8"):
+        f = l.rstrip("\n").split("\t")
+        if f[0] != "-":
+            names[f[0]] = f[1]
+    out = collections.defaultdict(lambda: [0, 0])
+    for k, e in oc[0].items():
+        mid = re.match(r"m(\d+)_", k).group(1)
+        a = oc[1].get(k, "")
+        same = a == e or (e.startswith("threw ") and a.startswith("threw ") and a.split(" ")[1] == e.split(" ")[1]
+                          and a.split(" ")[2] == "?")
+        out[names.get(mid, mid)][0 if same else 1] += 1
+    return out
+
+
+def suite_line(w, title, c, extra=""):
+    if not c:
+        w(f"| {title} | *not run* | | | | |")
+        return
+    w(f"| {title} | {c['cases']} | **{c['agree']}** | {c['unverified']} | {c['envdep']} "
+      f"({c['envdepTypical']} with the typical outcome) | **{c['mismatch'] + c['missing']}** |{extra}")
 
 
 def main():
@@ -47,8 +105,8 @@ def main():
     w = out.append
     manifest = load("out/gen/manifest.json", {"methods": []})["methods"]
     subj = [m for m in manifest if m["origin"] == "subject"]
-    jdk = [m for m in manifest if m["origin"] == "jdk"]
-    prog = [m for m in manifest if "id" in m]
+    prog = [m for m in manifest if "lean" in m]
+    jdk = [m for m in prog if m["origin"] == "jdk"]
 
     w("# Verification report")
     w("")
@@ -60,124 +118,128 @@ def main():
     w("")
 
     # ---- 1. coverage
-    w("## 1. What was converted, and what was not")
+    w("## 1. What was converted")
     w("")
-    st = collections.Counter(m["status"] for m in subj)
     lifted = [m for m in prog if m.get("lift") == "lifted"]
-    closed = [m for m in prog if m.get("closed")]
-    w(f"The subject has **{len(subj)} methods**. {st['SKIPPED']} are not candidates at all (constructors, instance "
-      "methods, abstract methods, static initialisers: objects and static state are outside the model). "
-      f"Of the remaining {len(subj) - st['SKIPPED']} static methods:")
+    instr = sum(m.get("instructions", 0) for m in prog)
+    w(f"The subject has **{len(subj)} methods** in {len(set(m['owner'] for m in subj))} classes. The Lean program "
+      f"contains them and everything they can reach in the JDK and the subject's libraries: "
+      f"**{len(prog)} methods of {load('out/gen/manifest.json', {}).get('classes', '?')} classes, {instr} instructions**. "
+      f"The {len(jdk)} JDK and library methods are the bytecode of the pinned JDK, not hand-written models.")
     w("")
-    w("| status | methods | meaning |")
-    w("|---|---:|---|")
-    w(f"| MODELED | {st['MODELED']} | every reachable instruction, in the method and in everything it calls, is in the model |")
-    w(f"| PARTIAL | {st['PARTIAL']} | some paths are in the model; the others end in `Outcome.unsupported` and are **unverified** |")
-    w(f"| UNSUPPORTED | {st['UNSUPPORTED']} | every path reaches an unsupported instruction: **unverified** |")
-    w("")
-    w(f"{len(jdk)} JDK methods called by the subject were transcribed from the JDK's own bytecode "
-      f"(`java.base`), not hand-modelled. The Lean program contains {len(prog)} methods in total.")
-    w("")
-    w(f"- **{len(lifted)} methods lifted**, each with a kernel-checked theorem `correct` stating that calling the "
-      "bytecode terminates with outcome `o` iff the lifted transition system does.")
-    notl = [m for m in prog if m.get("lift") != "lifted"]
-    for reason, n in collections.Counter(m.get("lift", "?") for m in notl).most_common():
+    w(f"- **{len(lifted)} methods are lifted**: each has a typed transition system in Lean and a kernel-checked "
+      "theorem `correct` stating that the bytecode terminates with outcome `o` exactly when the lifted form does.")
+    notl = collections.Counter(m.get("lift", "?") for m in prog if m["origin"] == "subject" and m.get("lift") != "lifted")
+    for reason, n in notl.most_common():
         if reason.startswith("native"):
-            w(f"- {n} are native methods: they have no bytecode to lift; the model implements them "
-              "directly (`JVM/Native.lean`).")
+            w(f"- {n} subject methods are native ({reason}).")
         else:
-            w(f"- {n} not lifted ({reason}): **unverified**.")
-    w(f"- **{len(closed)} of them are loop-free** and also get a closed form `fn` (a total Lean function) with the "
-      "theorem `calls : Calls Prog id args h (fn args h)`.")
-    why = collections.Counter(m.get("closedWhy") for m in prog if m.get("lift") == "lifted" and not m.get("closed"))
-    w("- No closed form: " + ", ".join(f"{n} × {r}" for r, n in why.most_common()) + ".")
-    w("")
-    w("### Unsupported Java/JDK features (reachable instructions in subject methods)")
-    w("")
-    w("These are reported, never approximated: reaching one yields `Outcome.unsupported \"...\"` in the model.")
+            w(f"- {n} subject methods are not lifted ({reason}): **unverified**.")
+    nat = collections.Counter(m.get("lift", "?") for m in prog if m.get("lift", "").startswith("native"))
+    for reason, n in nat.most_common():
+        w(f"- {n} methods of the program are {reason}.")
+    w("- JDK and library methods are part of the program and are executed by the model, but only the ones "
+      "specifications reason about are lifted.")
     w("")
     cats = collections.Counter()
     meths = collections.Counter()
-    for m in subj:
+    for m in prog:
         for c, n in m.get("categories", {}).items():
             cats[c] += n
             meths[c] += 1
-    w("| feature | instructions | methods |")
-    w("|---|---:|---:|")
-    names = {"field:instance": "instance fields (getfield/putfield)", "object:constructor": "constructor calls",
-             "call:virtual": "virtual calls", "object:new": "object creation", "array:reference": "arrays of references",
-             "float": "floating point", "float:inexact": "`Math` functions specified only to within 1-2 ulp", "call:returns-object": "static calls returning objects",
-             "field:static": "static fields", "call:interface": "interface calls", "indy:lambda": "lambdas / method references",
-             "indy:string-concat": "string concatenation", "object:typecheck": "checkcast / instanceof",
-             "object": "class / method-handle constants", "call:native": "native methods",
-             "exception-handler": "throwing inside try blocks", "call:special": "invokespecial",
-             "call:unresolved": "unresolved calls", "monitor": "synchronisation", "string": "malformed string constants",
-             "stack": "stack", "jsr": "jsr/ret", "other": "other"}
-    for c, n in cats.most_common():
-        w(f"| {names.get(c, c)} | {n} | {meths[c]} |")
-    w("")
-    skip = collections.Counter(m.get("skip") for m in subj if m["status"] == "SKIPPED")
-    w("Not candidates: " + "; ".join(f"{n} × {r}" for r, n in skip.most_common()) + ".")
-    init = sum(1 for m in prog if m.get("initAssumptions"))
-    w("")
-    w(f"{init} converted methods live in (or call into) classes with a static initialiser. Theorems about them assume "
-      "that initialiser completed normally; the differential tester does not run them.")
-    w("")
+    if cats:
+        w("### Instructions outside the model")
+        w("")
+        w("Each of these is an `Instr.unsupported` in the program: a run that reaches one ends as "
+          "`Outcome.unsupported` and claims nothing. Counted over all methods of the program that contain one.")
+        w("")
+        w("| kind | instructions | methods |")
+        w("|---|---:|---:|")
+        names = {"jvm-state": "read of a JDK static field that JVM start-up may have set (not replayed)",
+                 "indy:other": "`invokedynamic` with another bootstrap method",
+                 "indy:constant": "`ldc` of a method handle, method type or dynamic constant",
+                 "indy:methodhandle": "signature-polymorphic call (`MethodHandle`, `VarHandle`)",
+                 "linkage": "reference the JVM could not link", "class:unavailable": "class not available",
+                 "string": "malformed string constant", "jsr": "`jsr`/`ret`", "other": "other"}
+        for c, n in cats.most_common():
+            w(f"| {names.get(c, c)} | {n} | {meths[c]} |")
+        w("")
 
     # ---- 2. model validation
     w("## 2. Is the Lean model of the JVM right?")
     w("")
-    conf = compare("conf")
-    if conf:
-        ops = {}
-        p = os.path.join(ROOT, "out", "diff", "conf.opcodes.tsv")
-        if os.path.exists(p):
-            for line in open(p):
-                k, v = line.strip().split("\t")
-                ops[k] = int(v)
-        w(f"**Random bytecode (conformance).** Seed {lk['CONFORMANCE_SEED']}: {lk['CONFORMANCE_CLASSES']} generated "
-          f"classes, {conf['cases']} runs on HotSpot vs. the Lean model: **{conf['agree']} agree, "
-          f"{conf['mismatch'] + conf['missing']} disagree**, {conf['inconclusive']} inconclusive.")
-        if ops:
-            least = sorted(ops.items(), key=lambda kv: kv[1])[:3]
-            w(f"All {len(ops)} modelled instruction kinds occur (least frequent: "
-              + ", ".join(f"`{k}` {v}×" for k, v in least) + ").")
+    w("Each row runs the same cases on HotSpot and on the compiled Lean model and compares the outcome: the "
+      "returned value or the exception with its message, the final contents of array arguments, and the bytes "
+      "written to standard output and standard error. *Unsupported*: the model's run reached something outside "
+      "the model. *Environment-dependent*: the model's three test environments (clock, hash codes, last bits of "
+      "`Math.sin`, ...) gave different outcomes, so there is no single outcome to compare.")
+    w("")
+    w("| suite | cases | agree | unsupported | environment-dependent | **disagree** |")
+    w("|---|---:|---:|---:|---|---:|")
+    suite_line(w, f"random bytecode (seed {lk['CONFORMANCE_SEED']}, {lk['CONFORMANCE_CLASSES']} classes)", compare("diff", "conf"))
+    suite_line(w, f"random Java programs (seed {lk.get('JAVA_SEED', '?')}, {lk.get('JAVA_PACKAGES', '?')} packages)",
+               compare("rj", "subject"))
+    suite_line(w, "feature suite (`tests/features`)", compare("feat", "subject"))
+    suite_line(w, f"subject methods (seed {lk['SUBJECT_SEED']})", compare("diff", "subject"))
+    w("")
+    feat = per_method("feat", "subject")
+    if feat:
+        w("### The feature suite, by area")
         w("")
-    sub = compare("subject")
+        w("One hand-written class per area of the language or the library; a method counts as *agreeing* when "
+          "every one of its cases has the same outcome on HotSpot and in the model.")
+        w("")
+        w("| area | methods | agree on every case | cases agreeing |")
+        w("|---|---:|---:|---:|")
+        by = collections.defaultdict(lambda: [0, 0, 0, 0])
+        for key, (ok, bad) in feat.items():
+            cls = key.split(".")[0].split("/")[-1].split("$")[0]
+            name = key.split(".")[1].split(":")[0]
+            if "lambda$" in name or name.startswith("$") or name in ("values", "valueOf"):
+                continue
+            b = by[cls]
+            b[0] += 1
+            b[1] += 1 if bad == 0 else 0
+            b[2] += ok
+            b[3] += ok + bad
+        for cls in sorted(by):
+            b = by[cls]
+            w(f"| {cls.rstrip('_')} | {b[0]} | {b[1]} | {b[2]} of {b[3]} |")
+        w("")
+    rs = reasons("feat", "subject") + reasons("diff", "subject")
+    if rs:
+        w("### Why runs were unsupported (feature suite and subject)")
+        w("")
+        w("| reason | cases |")
+        w("|---|---:|")
+        for r, n in rs.most_common(25):
+            w(f"| {r} | {n} |")
+        w("")
     summ = os.path.join(ROOT, "out", "diff", "subject.summary.tsv")
-    if sub and os.path.exists(summ):
+    if os.path.exists(summ):
         tested, skipped, nottested = 0, 0, collections.Counter()
         for line in open(summ, encoding="utf-8"):
             f = line.rstrip("\n").split("\t")
             if f[0] == "-":
-                nottested[f[3].split(":")[0]] += 1
+                nottested[f[3].split(":")[0].split(" java/")[0].split(" sun/")[0].split(" jdk/")[0]] += 1
             else:
                 tested += 1
                 skipped += int(f[3])
-        w(f"**Subject methods.** Seed {lk['SUBJECT_SEED']}: {tested} fully modelled methods, {sub['cases']} runs: "
-          f"**{sub['agree']} agree, {sub['mismatch'] + sub['missing']} disagree**. {skipped} further runs were "
-          "inconclusive on the JVM side (budget exceeded, stack overflow, huge allocation) and are not counted.")
-        w("")
-        w("Methods not differentially tested: " + "; ".join(f"{n} × {r}" for r, n in nottested.most_common()) + ".")
+        w(f"**Subject methods.** {tested} static methods were run directly; {skipped} further runs were "
+          "inconclusive on the JVM side (time or allocation limit) and are not counted. Not run directly: "
+          + "; ".join(f"{n} × {r}" for r, n in nottested.most_common()) + ".")
         w("")
     mut = load("out/mutation/report.json") or load("out/mutation/report.partial.json")
     if mut:
         s = mut["summary"]
         if not s.get("complete", True):
-            w(f"*(This run tested a sample of {s['mutants']} mutants; a complete campaign is run weekly "
-              "and by `MUTATION=full scripts/ci.sh`.)*")
+            w(f"*(This run tested a sample of {s['mutants']} mutants; complete campaigns are run with "
+              "`MUTATION=full scripts/ci.sh`.)*")
             w("")
-        w(f"**Mutation testing of the model.** {s['mutants']} single-change mutants of `JVM/Basic.lean` and "
-          f"`JVM/Semantics.lean` ({s['invalid']} do not compile). Of the {s['valid']} valid ones the differential suite "
-          f"**kills {s['killed']}**; {s.get('equivalent', 0)} survive and are documented as equivalent on bytecode the JVM "
-          f"accepts (`scripts/mutation_equivalent.json`); **{s['survived']} undocumented survivors**.")
-        if s.get("equivalent"):
-            w("")
-            w("| equivalent mutant | why no test can kill it |")
-            w("|---|---|")
-            for m in mut["mutants"]:
-                if m["status"] == "equivalent":
-                    w(f"| `{m['def']}`: `{m['from'].strip()}` → `{m['to'].strip()}` | {m['detail']} |")
+        w(f"**Mutation testing of the model.** {s['mutants']} single-change mutants of the model's source "
+          f"({s['invalid']} do not compile). Of the {s['valid']} valid ones the differential suites "
+          f"**kill {s['killed']}**; {s.get('equivalent', 0)} survive and are documented as indistinguishable "
+          f"(`scripts/mutation_equivalent.json`); **{s['survived']} undocumented survivors**.")
         w("")
     audit = os.path.join(ROOT, "out", "audit", "audit.log")
     if os.path.exists(audit):
@@ -194,7 +256,8 @@ def main():
         v = collections.Counter(c["verdict"] for c in reg["claims"])
         w(f"{len(reg['claims'])} claims, each quoting the subject's Javadoc or tests "
           f"(`Specs/TheAlgorithms/registry.json`): **{v['verified']} verified, {v['refuted']} refuted**. "
-          "A refuted claim comes with a kernel-checked counterexample that reproduces on the real JVM.")
+          "A refuted claim comes with a kernel-checked counterexample that reproduces on the real JVM. "
+          "Theorems hold in every environment.")
         w("")
         w("| method | cited evidence | verdict | finding | theorems |")
         w("|---|---|---|---|---|")
@@ -210,21 +273,22 @@ def main():
         w("")
         tc = collections.Counter(t["status"] for t in tests)
         w(f"**The subject's own unit tests as theorems.** {len(tests)} assertions of a simple literal form on "
-          f"converted methods were found: **{tc['established']} are proved** for the Lean model by kernel evaluation "
-          f"(`Specs/TheAlgorithms/Tests.lean`); {tc['interpreter-only']} hold in the compiled interpreter but are too "
-          f"long to replay in the kernel; {tc['not-evaluated']} reach an unsupported feature and are **unverified**; "
+          f"static methods were found: **{tc['established']} are proved** for the Lean model, in every environment, "
+          f"by kernel evaluation (`Specs/TheAlgorithms/Tests.lean`); {tc['interpreter-only']} hold in the compiled "
+          f"interpreter but are too long to replay in the kernel; {tc['environment-dependent']} depend on the "
+          f"environment and {tc['not-evaluated']} reach an unsupported feature (**unverified**); "
           f"**{tc['model-disagrees']} contradict the model**.")
         w("")
 
     # ---- 4. caveats
     w("## 4. What these results do and do not mean")
     w("")
-    w("- Theorems are about the Lean model `JVM.execFrom` applied to the transcribed bytecode. That the model matches "
-      "the JVM is supported by the differential and mutation tests above, not proved.")
-    w("- Resource exhaustion (`StackOverflowError`, `OutOfMemoryError`) is not modelled.")
-    w("- A single thread is assumed; class initialisers are assumed to complete normally.")
-    w("- Everything listed as PARTIAL, UNSUPPORTED, not lifted, or not evaluated is unverified.")
-    w("- See `TRUST.md` for the full list of what has to be trusted.")
+    w("- Theorems are about the Lean model `JVM.run` applied to the translated program. That the model matches the "
+      "JVM is supported by the differential and mutation tests above, not proved.")
+    w("- Unsupported and environment-dependent runs, methods that are not lifted, and assertions that were not "
+      "evaluated are **unverified**.")
+    w("- The model has one thread, no garbage collector and no resource limits; `TRUST.md` lists every assumption "
+      "and everything that has to be trusted.")
     w("")
     open(os.path.join(ROOT, "REPORT.md"), "w", encoding="utf-8").write("\n".join(out))
     print("report: wrote REPORT.md")

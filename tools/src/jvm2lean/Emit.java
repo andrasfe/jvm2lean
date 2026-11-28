@@ -263,6 +263,20 @@ public final class Emit {
         return sb.append(" }").toString();
     }
 
+    /** The type of a field as a {@code JVM.Ty} (text or Lean), or "-" / "none" if its class is not in the program. */
+    private String fieldTy(FieldInfo f, boolean text) {
+        String base = Ir.baseClass(f.desc);
+        if (base != null && !t.programClasses.contains(base)) return text ? "-" : "none";
+        return text ? Ir.textTy(f.desc, an) : "some (" + Ir.leanTy(f.desc, an) + ")";
+    }
+
+    /** HotSpot's fieldDescriptor::is_trusted_final: a final field that is static or of a record or hidden class. */
+    private static boolean trustedFinal(ClassInfo c, FieldInfo f) {
+        boolean isFinal = (f.flags & 0x10) != 0;
+        boolean record = "java/lang/Record".equals(c.superName);
+        return isFinal && (f.isStatic || record || c.hidden);
+    }
+
     /**
      * What the class file says about the nesting of a class ({@code JVM.Meta}): {id of the
      * declaring class, simple name, id of the class of the EnclosingMethod attribute, name and
@@ -347,6 +361,11 @@ public final class Emit {
         sb.append("\nmodifiers ").append(c.modifiers());
         sb.append("\nloader ").append(c.loader());
         sb.append("\nmodule ").append(Ir.hex(c.moduleName()));
+        for (FieldInfo f : c.declaredFields) {
+            sb.append("\nfield ").append(Ir.hex(f.name)).append(' ').append(fieldTy(f, true)).append(' ')
+                .append(f.flags & 0xFFFF).append(' ').append(trustedFinal(c, f) ? 1 : 0).append(' ')
+                .append(f.signature == null ? "null" : Ir.hex(f.signature)).append(' ').append(f.annotated ? 1 : 0);
+        }
         String[] n = nesting(c);
         if (n[0] != null) sb.append("\ndeclaring ").append(n[0]);
         if (n[1] != null) sb.append("\nsimplename ").append(Ir.hex(n[1]));
@@ -563,13 +582,34 @@ public final class Emit {
         table(p, "declaringTable", "Nat × Nat", dc);
         table(p, "simpleNameTable", "Nat × String", sn);
         table(p, "enclosingTable", "Nat × Nat × Option (String × String)", en);
+        List<String> fl = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            ClassInfo c = t.classes.get(cn);
+            if (c.declaredFields.isEmpty() || c.hidden) continue;
+            StringBuilder row = new StringBuilder("(").append(an.cls(cn)).append(", [");
+            boolean firstF = true;
+            for (FieldInfo f : c.declaredFields) {
+                row.append(firstF ? "" : ", ").append("{ name := ").append(Ir.leanString(f.name)).append(", ty := ").append(fieldTy(f, false))
+                    .append(", modifiers := ").append(f.flags & 0xFFFF).append(", trustedFinal := ").append(trustedFinal(c, f))
+                    .append(", signature := ").append(f.signature == null ? "none" : "some " + Ir.leanString(f.signature))
+                    .append(", annotated := ").append(f.annotated).append(" }");
+                firstF = false;
+            }
+            fl.add(row.append("])").toString());
+        }
+        table(p, "fieldsTable", "Nat × List JVM.FieldMeta", fl);
+        ClassInfo fieldClass = t.programClasses.contains("java/lang/reflect/Field") ? t.classes.get("java/lang/reflect/Field") : null;
         p.append("/-- Reflective data about the classes (`JVM.Meta`): the `values()` method of each enum class,\n");
         p.append("    and what the class files say about nesting. -/\n");
         p.append("def refl : JVM.Meta where\n");
         p.append("  declared := fun c s => (enumValuesTable.find? fun e => e.1 == c && e.2.1 == s).map fun e => e.2.2\n");
         p.append("  declaring := fun c => declaringTable.lookup c\n");
         p.append("  simpleName := fun c => simpleNameTable.lookup c\n");
-        p.append("  enclosing := fun c => enclosingTable.lookup c\n\n");
+        p.append("  enclosing := fun c => enclosingTable.lookup c\n");
+        p.append("  fields := fun c => (fieldsTable.lookup c).getD []\n");
+        p.append("  classNamed := fun n => ").append(fieldClass == null ? "none"
+            : "bif n == \"java/lang/reflect/Field\" then some " + an.cls("java/lang/reflect/Field") + " else none").append("\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
         p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");
@@ -666,10 +706,11 @@ public final class Emit {
 
     /** A list constant, written in pieces of 200 entries. */
     private static void table(StringBuilder p, String name, String type, List<String> rows) {
-        int parts = Math.max(1, (rows.size() + 199) / 200);
+        int per = name.equals("fieldsTable") ? 40 : 200;
+        int parts = Math.max(1, (rows.size() + per - 1) / per);
         for (int k = 0; k < parts; k++) {
             p.append("def ").append(name).append(k).append(" : List (").append(type).append(") := [");
-            p.append(String.join(", ", rows.subList(k * 200, Math.min(rows.size(), (k + 1) * 200)))).append("]\n");
+            p.append(String.join(", ", rows.subList(k * per, Math.min(rows.size(), (k + 1) * per)))).append("]\n");
         }
         p.append("def ").append(name).append(" : List (").append(type).append(") := ");
         for (int k = 0; k < parts; k++) p.append(k == 0 ? "" : " ++ ").append(name).append(k);

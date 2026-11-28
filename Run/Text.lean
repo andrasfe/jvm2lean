@@ -211,6 +211,8 @@ structure Loaded where
   declaring : Std.HashMap Nat Nat := {}
   simpleName : Std.HashMap Nat String := {}
   enclosing : Std.HashMap Nat (Nat × Option (String × String)) := {}
+  fields : Std.HashMap Nat (Array FieldMeta) := {}
+  byName : Std.HashMap String Nat := {}
 
 def Loaded.refl (l : Loaded) : Meta where
   declared := fun c s =>
@@ -220,6 +222,8 @@ def Loaded.refl (l : Loaded) : Meta where
   declaring := fun c => l.declaring.get? c
   simpleName := fun c => l.simpleName.get? c
   enclosing := fun c => l.enclosing.get? c
+  fields := fun c => ((l.fields.get? c).getD #[]).toList
+  classNamed := fun n => l.byName.get? n
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
   methods := fun i => (l.methods[i]?).join
@@ -344,6 +348,18 @@ def parseProgram (text : String) : Except String Loaded := do
           | "modifiers" => curC := some (id, { C with modifiers := ((rest.head?).bind (·.toNat?)).getD 0 })
           | "loader" => curC := some (id, { C with loader := ((rest.head?).bind (·.toNat?)).getD 0 })
           | "module" => curC := some (id, { C with module := ((rest.head?).bind unhex).getD "" })
+          | "field" =>
+            -- field <name> <type|-> <modifiers> <trusted 0|1> <signature|null> <annotated 0|1>
+            match rest with
+            | [n, ty, mods, tr, sg, an] =>
+              match unhex n, mods.toNat? with
+              | some n, some mods =>
+                let fm : FieldMeta := { name := n, ty := if ty == "-" then none else parseTy ty, modifiers := mods,
+                                         trustedFinal := tr == "1", signature := if sg == "null" then none else unhex sg,
+                                         annotated := an == "1" }
+                out := { out with fields := out.fields.insert id (((out.fields.get? id).getD #[]).push fm) }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
           | "declaring" =>
             match (rest.head?).bind (·.toNat?) with
             | some d => out := { out with declaring := out.declaring.insert id d }
@@ -380,7 +396,9 @@ def parseProgram (text : String) : Except String Loaded := do
             | _, _ => throw s!"line {lineNo}: bad native header"
           | ["class", id, nm] =>
             match id.toNat?, unhex nm with
-            | some id, some nm => curC := some (id, { name := nm, supers := [], fields := #[] })
+            | some id, some nm =>
+              curC := some (id, { name := nm, supers := [], fields := #[] })
+              out := { out with byName := out.byName.insert nm id }
             | _, _ => throw s!"line {lineNo}: bad class header"
           | ["boot", c, g] =>
             match c.toNat?, g.toNat? with
@@ -633,13 +651,14 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     the environment for a few things).  Different outcomes mean the result depends on
     something the JVM specification leaves open: `envdep`, with the first outcome for
     information. -/
-def runCase (envs : List (Program × Heap)) (c : Case) : String :=
+def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) : String :=
   match envs with
   | [] => c.id ++ " stuck"
   | (P₁, h₁) :: rest =>
     let one := fun (P : Program) (h0 : Heap) =>
       let (h, vs, arrs) := setup h0 c.args
-      let o := runBounded P (h0.objs.size + 3000000) c.fuel (.invoke (.static c.cls c.method) vs h)
+      let o := if trace then runTraced P c.fuel (.invoke (.static c.cls c.method) vs h)
+               else runBounded P (h0.objs.size + 3000000) c.fuel (.invoke (.static c.cls c.method) vs h)
       (showOutcome P arrs h0.out.length o, match o with | some (.unsupported _) => true | none => true | _ => false)
     let (s₁, final) := one P₁ h₁
     if final then c.id ++ " " ++ s₁

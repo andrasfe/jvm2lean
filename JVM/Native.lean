@@ -31,6 +31,23 @@ structure Env where
   /-- What `SystemProps.Raw.platformProperties()` returns, by index (`none` is `null`). -/
   platformProps : List (Option String)
 
+/-- A field as reflection shows it (`java.lang.reflect.Field`): what the class file says. -/
+structure FieldMeta where
+  name : String
+  /-- The field's type; `none` if its class is not part of the program. -/
+  ty : Option Ty
+  /-- The access flags. -/
+  modifiers : Nat
+  /-- A final field the JVM does not let reflection write (static, or of a record or hidden class). -/
+  trustedFinal : Bool
+  /-- The `Signature` attribute, if any. -/
+  signature : Option String
+  /-- Does the field have a `RuntimeVisibleAnnotations` attribute?  Its bytes refer to the
+      class file's constant pool, which the model does not have: the `Field` object gets an
+      array of which only the identity is known. -/
+  annotated : Bool
+deriving Inhabited
+
 /-- Reflective data about the classes of the program (beyond what executing bytecode needs). -/
 structure Meta where
   /-- The method `name:descriptor` that class `c` declares. -/
@@ -43,6 +60,10 @@ structure Meta where
   /-- The `EnclosingMethod` attribute (JVMS §4.7.7) of a local or anonymous class: the
       enclosing class, and name and descriptor of the enclosing method if there is one. -/
   enclosing : Nat → Option (Nat × Option (String × String))
+  /-- The fields class `c` declares, in class-file order. -/
+  fields : Nat → List FieldMeta
+  /-- The id of the class with this internal name (`java/lang/reflect/Field`), if it is part of the program. -/
+  classNamed : String → Option Nat
 
 /-- One more question has been asked. -/
 def Heap.ask (h : Heap) : Heap := { h with asked := h.asked + 1 }
@@ -192,7 +213,9 @@ def nanBits (answer : BitVec 64) (w m : Nat) : Nat :=
     a Java program can observe. -/
 def isLinkageOnly (key : String) : Bool :=
   key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V" ||
-  key == "jdk/internal/misc/VM.initialize:()V"
+  key == "jdk/internal/misc/VM.initialize:()V" ||
+  -- tells the JVM which Module object stands for the boot loader's unnamed module
+  key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V"
 
 /-! ### `jdk.internal.misc.Unsafe`: memory access by offset
 
@@ -201,8 +224,13 @@ them by an offset they obtain from `Unsafe` itself (`arrayBaseOffset`, `arrayInd
 `objectFieldOffset`) and treat as opaque, apart from adding element positions to an array's
 base offset.  The model fixes a layout in the style of 64-bit HotSpot: array elements start
 at offset 16 and are stored little-endian with their natural size (references: 4 bytes);
-the field at layout position `i` of an object has offset `8 * (i + 2)`.  Access outside an
-object, or to a field with another type than the accessor's, is unsupported. -/
+the field at layout position `i` of an object has offset `8 * (i + 2)`.  A static field is
+addressed, as in HotSpot, through the `Class` object of its class: static field number `i`
+has offset `staticBase + 8 * i` there.  Access outside an object, or to a field with
+another type than the accessor's, is unsupported. -/
+
+/-- Offsets from here on, in a `Class` object, address the static fields of its class. -/
+def staticBase : Nat := 1048576
 
 /-- The value kinds of `Unsafe` accessors. -/
 inductive UKind where
@@ -297,6 +325,15 @@ def unsafeGet (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult
   | .addr a =>
     match h.get? a with
     | some (.obj _ fs) =>
+      bif decide (staticBase ≤ off.toNat) then
+        -- a static field of the class this `Class` object stands for
+        (match (h.mirrorOf? a).bind fun t => match t with | .cls c => h.staticsOf? c | _ => none with
+         | some vs =>
+           (match vs[(off.toNat - staticBase) / 8]? with
+            | some v => bif decide (off.toNat % 8 = 0) && k.fits v then .ok v else .error unsafeOut
+            | none => .error unsafeOut)
+         | none => .error unsafeOut)
+      else
       (match fs[off.toNat / 8 - 2]? with
        | some v => bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) && k.fits v then .ok v else .error unsafeOut
        | none => .error unsafeOut)
@@ -323,6 +360,17 @@ def unsafePut (h : Heap) (k : UKind) (o : Ref) (off : I64) (v : Value) : Except 
   | .addr a =>
     match h.get? a with
     | some (.obj c fs) =>
+      bif decide (staticBase ≤ off.toNat) then
+        (match (h.mirrorOf? a).bind fun t => match t with | .cls sc => (h.staticsOf? sc).map fun vs => (sc, vs) | _ => none with
+         | some (sc, vs) =>
+           (match vs[(off.toNat - staticBase) / 8]? with
+            | some old =>
+              bif decide (off.toNat % 8 = 0) && k.fits old && k.fits v then
+                .ok (h.setStatics sc (vs.setIfInBounds ((off.toNat - staticBase) / 8) v))
+              else .error unsafeOut
+            | none => .error unsafeOut)
+         | none => .error unsafeOut)
+      else
       (match fs[off.toNat / 8 - 2]? with
        | some old =>
          bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) && k.fits old && k.fits v then
@@ -373,6 +421,21 @@ def fieldOffset? (P : ClassTable) (c : Nat) (name : String) : Option Nat :=
     ((C.fieldNames.drop inherited).idxOf? name).map fun i => 8 * (inherited + i + 2)
   | none => none
 
+/-- The class and the name of the field a `java.lang.reflect.Field` object stands for. -/
+def fieldOf (P : ClassTable) (h : Heap) (f : Ref) : Option (Nat × String) :=
+  match f with
+  | .addr a =>
+    (match h.get? a with
+     | some (.obj fc fs) =>
+       (match (P.fieldIdx? fc "clazz").bind (fun i => fs[i]?), (P.fieldIdx? fc "name").bind (fun i => fs[i]?) with
+        | some (.ref cr), some (.ref (.addr n)) =>
+          (match h.mirrorTy? cr, h.strUnits? n with
+           | some (.cls c), some us => some (c, String.ofList (us.map Char.ofNat))
+           | _, _ => none)
+        | _, _ => none)
+     | _ => none)
+  | .null => none
+
 /-- The methods of `jdk.internal.misc.Unsafe` the model implements; `name` is the method name. -/
 def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) : Option NativeResult :=
   match name, args with
@@ -399,6 +462,24 @@ def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) :
         | some off => some (.ret (some (.long (BitVec.ofNat 64 off))) h)
         | none => some (.fail (.unsupported "Unsafe.objectFieldOffset of a field the class does not declare (InternalError)")))
      | _, _ => some (.fail .stuck))
+  | "objectFieldOffset0", [_, .ref f] =>
+    (match fieldOf P h f with
+     | some (c, name) =>
+       (match fieldOffset? P c name with
+        | some off => some (.ret (some (.long (BitVec.ofNat 64 off))) h)
+        | none => some (.fail (.unsupported "Unsafe.objectFieldOffset of a static field")))
+     | none => some (.fail .stuck))
+  | "staticFieldBase0", [_, .ref f] =>
+    (match fieldOf P h f with
+     | some (c, _) => some (.ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2)
+     | none => some (.fail .stuck))
+  | "staticFieldOffset0", [_, .ref f] =>
+    (match fieldOf P h f with
+     | some (c, name) =>
+       (match P.staticIdx? c name with
+        | some i => some (.ret (some (.long (BitVec.ofNat 64 (staticBase + 8 * i)))) h)
+        | none => some (.fail (.unsupported "Unsafe.staticFieldOffset of an instance field")))
+     | none => some (.fail .stuck))
   | "addressSize0", [_] => some (.ret (some (.int 8#32)) h)
   | "isBigEndian0", [_] => some (.ret (some (.int 0#32)) h)
   | "unalignedAccess0", [_] => some (.ret (some (.int 1#32)) h)
@@ -482,6 +563,46 @@ def copyChecked (P : ClassTable) (h : Heap) (e2 : Ty) (src : Array Ref) (srcPos 
           | none => none)
        | none => none)
     | r => r) (some (dst, true))
+
+/-- A new `java.lang.reflect.Field` for field number `slot` of class `c`, with the fields
+    HotSpot's `Reflection::new_field` sets: the declaring class, the slot, the interned name,
+    the type, the modifiers, the signature and the annotation bytes. -/
+def newField (P : ClassTable) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap) : Option (Nat × Heap) :=
+  match f.ty with
+  | none => none
+  | some t =>
+    let nm := h.intern f.name
+    let ty := nm.2.mirror P t
+    let cl := ty.2.mirror P (.cls c)
+    let sg : Ref × Heap :=
+      match f.signature with
+      | some s => (.addr (cl.2.newString s).1, (cl.2.newString s).2)
+      | none => (.null, cl.2)
+    let an : Ref × Heap :=
+      bif f.annotated then (.addr sg.2.size, sg.2.alloc (.opaque "the annotations of a field (they refer to the class file's constant pool)"))
+      else (.null, sg.2)
+    let fs := P.fieldsOf fieldCls
+    let fs := P.setField fieldCls fs "clazz" (.ref (.addr cl.1))
+    let fs := P.setField fieldCls fs "slot" (.int (BitVec.ofNat 32 slot))
+    let fs := P.setField fieldCls fs "name" (.ref (.addr nm.1))
+    let fs := P.setField fieldCls fs "type" (.ref (.addr ty.1))
+    let fs := P.setField fieldCls fs "modifiers" (.int (BitVec.ofNat 32 f.modifiers))
+    let fs := P.setField fieldCls fs "trustedFinal" (.int (bif f.trustedFinal then 1#32 else 0#32))
+    let fs := P.setField fieldCls fs "signature" (.ref sg.1)
+    let fs := P.setField fieldCls fs "annotations" (.ref an.1)
+    some (an.2.size, an.2.alloc (.obj fieldCls fs))
+
+/-- `Class.getDeclaredFields0(publicOnly)`: a new `Field[]` with a new `Field` per declared
+    field, in class-file order (HotSpot's `JVM_GetClassDeclaredFields`). -/
+def declaredFields (P : ClassTable) (fieldCls c : Nat) (fields : List FieldMeta) (publicOnly : Bool) (h : Heap) :
+    Option (Nat × Heap) :=
+  let r := (fields.zipIdx).foldl (fun (acc : Option (Array Ref × Heap)) (p : FieldMeta × Nat) =>
+    match acc with
+    | some (refs, h') =>
+      bif publicOnly && decide (p.1.modifiers % 2 = 0) then some (refs, h')
+      else (newField P fieldCls c p.2 p.1 h').map fun q => (refs.push (.addr q.1), q.2)
+    | none => none) (some (#[], h))
+  r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls fieldCls) q.1))
 
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
@@ -624,6 +745,16 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
      | none => .fail .stuck)
+  -- Reflection on fields
+  | "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;", [.ref r, .int publicOnly] =>
+    (match refl.classNamed "java/lang/reflect/Field", h.mirrorTy? r with
+     | some fc, some (.cls c) =>
+       (match declaredFields P fc c (refl.fields c) (!decide (publicOnly = 0#32)) h with
+        | some q => .ret (some (.ref (.addr q.1))) q.2
+        | none => .fail (.unsupported "reflection on a field whose type is not part of the program"))
+     | some fc, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls fc) #[]))
+     | none, _ => .fail (.unsupported "reflection (java.lang.reflect.Field is not part of the program)")
+     | _, none => .fail .stuck)
   | "java/lang/Class.initClassName:()Ljava/lang/String;", [.ref (.addr a)] =>
     -- the name, interned (as HotSpot does), which the method also stores in the field `name`;
     -- the name of a class generated at run time is not specified

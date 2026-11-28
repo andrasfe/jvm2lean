@@ -480,36 +480,43 @@ public final class Harness {
     /** With the system property {@code jvm2lean.subjectOnly}, library methods are not tested directly. */
     private static final boolean SUBJECT_ONLY = System.getProperty("jvm2lean.subjectOnly") != null;
 
-    /** Native methods that touch the world outside the JVM: methods that can reach one are not run. */
+    /**
+     * API through which a program reaches the world outside the JVM, other threads, or the state
+     * of the JVM that runs the harness: prefixes of {@code owner.method}.
+     */
+    private static final String[] WORLD = {
+        "java/io/File", "java/io/RandomAccessFile", "java/io/Console", "java/nio/file/", "java/nio/channels/",
+        "java/net/", "java/lang/ProcessBuilder", "java/lang/Process", "java/lang/Runtime.exec", "java/lang/Runtime.exit",
+        "java/lang/Runtime.halt", "java/lang/Runtime.addShutdownHook", "java/lang/Runtime.load",
+        "java/lang/System.exit", "java/lang/System.setIn", "java/lang/System.setOut", "java/lang/System.setErr",
+        "java/lang/System.setProperty", "java/lang/System.setProperties", "java/lang/System.clearProperty",
+        "java/lang/System.load", "java/lang/System.console", "java/lang/Thread.start", "java/lang/Thread.sleep",
+        "java/lang/Thread.setDaemon", "java/lang/Thread.interrupt", "java/lang/Object.wait",
+        "java/util/concurrent/Executors", "java/util/concurrent/ThreadPoolExecutor", "java/util/concurrent/ForkJoinPool",
+        "java/util/concurrent/CompletableFuture", "java/util/concurrent/ScheduledThreadPoolExecutor",
+        "java/util/Timer", "java/util/Locale.setDefault", "java/util/TimeZone.setDefault",
+        "javax/", "java/awt/", "java/applet/", "java/sql/", "java/rmi/", "java/util/prefs/", "java/util/logging/",
+        "java/lang/instrument/", "java/lang/management/", "sun/", "com/sun/", "jdk/"};
+
+    /** Native methods that touch the world outside the JVM. */
     private static final String[] DANGEROUS = {
         "java/io/", "java/nio/", "sun/", "java/net/", "java/lang/ProcessImpl", "java/lang/ProcessHandleImpl",
         "java/lang/Shutdown", "java/lang/Runtime.", "java/lang/Thread.start0", "java/lang/Thread.sleep",
         "java/awt/", "javax/", "com/sun/", "jdk/internal/io/", "jdk/internal/misc/Signal", "java/util/prefs/",
         "jdk/internal/loader/", "java/lang/ClassLoader.", "java/lang/ref/", "jdk/internal/misc/VM.",
-        "java/lang/System.", "java/util/TimeZone", "java/lang/Thread.setPriority", "java/lang/Thread.interrupt"};
+        "java/lang/System.", "java/util/TimeZone", "java/lang/Thread.setPriority", "java/lang/Thread.interrupt",
+        "jdk/internal/misc/Unsafe.park", "java/lang/Object.wait"};
     private static final String[] HARMLESS = {
         "java/lang/System.arraycopy", "java/lang/System.identityHashCode", "java/lang/System.nanoTime",
         "java/lang/System.currentTimeMillis"};
 
     /**
-     * With the system property {@code jvm2lean.trusted}, the code under test is known not to
-     * touch files, the network or processes (the generated and hand-written test suites), and
-     * every method is run.
+     * A method of the JDK that the harness would call directly with random arguments: refused if
+     * anything it can reach is a native method that touches the world outside the JVM (the
+     * model does not implement those, so nothing could be compared anyway).
      */
-    private static final boolean TRUSTED = System.getProperty("jvm2lean.trusted") != null;
-
-    /** Is the class from the JDK's run-time image (not from a library jar)? */
-    private boolean classesOfJdk(String owner) {
-        var c = an.t.classes.get(owner);
-        return c != null && c.module != null;
-    }
-
-    /** With the system property {@code jvm2lean.progress}, each method is named on stderr before it runs. */
-    private static final boolean PROGRESS = System.getProperty("jvm2lean.progress") != null;
-
-    /** Why the method must not be executed on the real JVM by the harness, or null. */
-    private String unsafe(MethodIr m) {
-        if (TRUSTED) return null;
+    private String unsafeJdk(MethodIr m) {
+        for (String d : WORLD) if (m.key().startsWith(d)) return "is " + d + " API";
         for (String k : an.closure(m)) {
             MethodIr x = an.methods.get(k);
             if (x == null || !x.isNative || x.isModelled) continue;
@@ -518,6 +525,55 @@ public final class Harness {
             if (harmless) continue;
             for (String d : DANGEROUS) {
                 if (k.startsWith(d)) return "can reach " + k.substring(0, k.indexOf(':')) + " (I/O, threads or process state)";
+            }
+        }
+        return null;
+    }
+
+    /** Is the class from the JDK's run-time image (not from the subject or a library jar)? */
+    private boolean classesOfJdk(String owner) {
+        var c = an.t.classes.get(owner);
+        return c != null && c.module != null;
+    }
+
+    /** With the system property {@code jvm2lean.progress}, each method is named on stderr before it runs. */
+    private static final boolean PROGRESS = System.getProperty("jvm2lean.progress") != null;
+
+    /**
+     * With the system property {@code jvm2lean.trusted}, the code under test is known not to
+     * touch files, the network or processes (the generated and hand-written test suites), and
+     * every method is run.
+     */
+    private static final boolean TRUSTED = System.getProperty("jvm2lean.trusted") != null;
+
+    /**
+     * Why the method must not be executed on the real JVM by the harness, or null.  The harness
+     * runs code it has not read.  It refuses a method if the code of the subject or of its
+     * libraries that the method can reach calls {@link #WORLD} API directly.  (What the JDK's own
+     * code can reach is not a guide: nearly everything can reach a file through class loading.)
+     */
+    private String unsafe(MethodIr m) {
+        if (TRUSTED) return null;
+        if (classesOfJdk(m.owner)) return unsafeJdk(m);
+        java.util.ArrayDeque<MethodIr> work = new java.util.ArrayDeque<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        work.push(m);
+        while (!work.isEmpty()) {
+            MethodIr x = work.pop();
+            if (!seen.add(x.key()) || classesOfJdk(x.owner)) continue;
+            for (Ir.Ins ins : x.code) {
+                String ref = ins.callee != null ? ins.callee : ins.op == Ir.Op.new_ ? ins.cls + "." : null;
+                if (ref == null) continue;
+                for (String d : WORLD) {
+                    if (ref.startsWith(d)) {
+                        int colon = ref.indexOf(':');
+                        return "calls " + (colon < 0 ? ref : ref.substring(0, colon)) + " (files, network, processes, threads or JVM state)";
+                    }
+                }
+            }
+            for (String s : an.successors(x)) {
+                MethodIr y = an.methods.get(s);
+                if (y != null) work.push(y);
             }
         }
         return null;

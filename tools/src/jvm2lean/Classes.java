@@ -51,9 +51,16 @@ public final class Classes {
         public final boolean isStatic;
         /** Value of the ConstantValue attribute (Integer, Long, Float, Double, String), or null. */
         public final ConstantDesc constant;
+        /** Access flags, the Signature attribute (or null), whether it has RuntimeVisibleAnnotations. */
+        public final int flags;
+        public final String signature;
+        public final boolean annotated;
 
         FieldInfo(ClassInfo owner, FieldModel fm) {
             this.owner = owner;
+            this.flags = fm.flags().flagsMask();
+            this.signature = fm.findAttribute(Attributes.signature()).map(a -> a.signature().stringValue()).orElse(null);
+            this.annotated = fm.findAttribute(Attributes.runtimeVisibleAnnotations()).isPresent();
             this.name = fm.fieldName().stringValue();
             this.desc = fm.fieldType().stringValue();
             this.isStatic = fm.flags().has(AccessFlag.STATIC);
@@ -122,6 +129,8 @@ public final class Classes {
         public final boolean isAbstract;
         public final List<FieldInfo> ownInstance = new ArrayList<>();
         public final List<FieldInfo> ownStatic = new ArrayList<>();
+        /** All declared fields, in class-file order (what reflection lists). */
+        public final List<FieldInfo> declaredFields = new ArrayList<>();
         public final Map<String, MethodInfo> methods = new LinkedHashMap<>();
         private List<FieldInfo> layout;
         private Set<String> supers;
@@ -137,6 +146,7 @@ public final class Classes {
             for (FieldModel fm : cm.fields()) {
                 FieldInfo f = new FieldInfo(this, fm);
                 (f.isStatic ? ownStatic : ownInstance).add(f);
+                declaredFields.add(f);
             }
             for (MethodModel mm : cm.methods()) {
                 MethodInfo m = new MethodInfo(this, mm);

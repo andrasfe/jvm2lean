@@ -94,6 +94,7 @@ public final class Transcriber {
         "jdk/internal/misc/CDS.getRandomSeedForDumping:()J",
         "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
         "java/lang/Class.initClassName:()Ljava/lang/String;",
+        "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;",
         "java/lang/Class.getDeclaringClass0:()Ljava/lang/Class;",
         "java/lang/Class.getSimpleBinaryName0:()Ljava/lang/String;",
         "java/lang/Class.getEnclosingMethod0:()[Ljava/lang/Object;",
@@ -111,14 +112,15 @@ public final class Transcriber {
     /** Mirror of {@code JVM.isLinkageOnly}: native methods without any effect a program can observe. */
     public static boolean linkageOnly(String key) {
         return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V")
-            || key.equals("jdk/internal/misc/VM.initialize:()V");
+            || key.equals("jdk/internal/misc/VM.initialize:()V")
+            || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V");
     }
 
     private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
         "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
         + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
-        + "|ensureClassInitialized0:.*)");
+        + "|ensureClassInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*)");
 
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
@@ -180,11 +182,18 @@ public final class Transcriber {
     private static final Set<String> TRANSPARENT = Set.of(
         // Charset.lookup: the two most recently looked-up charsets (name -> the singleton)
         "java/nio/charset/Charset.cache1", "java/nio/charset/Charset.cache2",
+        // Charset.defaultCharset(): computed from the property file.encoding when first asked for
+        "java/nio/charset/Charset.defaultCharset",
         // Locale.getDefault: computed from the system properties when first asked for
         "java/util/Locale.defaultLocale", "java/util/Locale.defaultDisplayLocale", "java/util/Locale.defaultFormatLocale",
         // set by the static initialiser of ConstantDescs ("avoid circular initialization"); the
         // code that reads it runs only after java.lang.constant.ConstantDescs is initialised
         "jdk/internal/constant/ConstantUtils.CD_Object_array",
+        // members hidden from reflection: set by Reflection's own static initialiser and extended
+        // only by the static initialiser of a class that hides members of itself (sun.misc.Unsafe)
+        "jdk/internal/reflect/Reflection.fieldFilterMap", "jdk/internal/reflect/Reflection.methodFilterMap",
+        // Class.getReflectionFactory(): the one ReflectionFactory, remembered when first asked for
+        "java/lang/Class.reflectionFactory",
         // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
         "java/util/Formatter.DFS",
         // tables of powers that grow on demand; their contents are fixed
@@ -431,6 +440,11 @@ public final class Transcriber {
                 m.isNative = true;
                 m.isModelled = modelledNative(m.key());
                 m.inProgram = true;
+                // objects the model's native creates
+                if (m.key().startsWith("java/lang/Class.getDeclaredFields0:")) {
+                    ClassInfo f = useClass("java/lang/reflect/Field");
+                    if (f != null) instantiate(f);
+                }
             }
             return;                                  // abstract: no definition
         }

@@ -34,12 +34,12 @@ def main (args : List String) : IO UInt32 := do
           -- cases start in the empty heap (the unit tests turned into theorems are stated for it)
           envs := (P, {}) :: envs
         else
-          match bootHeap prog P (trace && seed == 1) with
+          match bootHeap prog P false with
           | .ok h => envs := (P, h) :: envs
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout
       for c in cases do
-        out.putStrLn (runCase envs c)
+        out.putStrLn (runCase envs c trace)
       return 0
     | .error e, _, _ => IO.eprintln s!"program: {e}"; return 2
     | _, .error e, _ => IO.eprintln s!"cases: {e}"; return 2
