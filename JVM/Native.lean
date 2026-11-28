@@ -13,14 +13,6 @@ import JVM.Semantics
 
 namespace JVM
 
-/-- What a directly implemented method does. -/
-inductive NativeResult where
-  | ret (v : Option Value) (h : Heap)
-  /-- It makes the JVM raise an exception. -/
-  | sys (e : SysExn) (msg : SysMsg) (h : Heap)
-  /-- Outside the model (`unsupported`) or ill-typed (`stuck`). -/
-  | fail (o : Outcome)
-
 /-- `System.arraycopy` on two arrays of the same component type (Javadoc of
     `System.arraycopy`): copies as if through a temporary array. -/
 def copyWithin {α : Type} (src : Array α) (srcPos : Nat) (dst : Array α) (dstPos len : Nat) : Array α :=
@@ -35,31 +27,31 @@ def copyInRange (srcPos dstPos len : I32) (srcLen dstLen : Nat) : Bool :=
 
 def boolVal (b : Bool) : Option Value := some (.int (bif b then 1#32 else 0#32))
 
-namespace Program
+namespace ClassTable
 
 /-- Name of a type as `Class.getName` gives it (JLS §13.1 binary name; arrays as descriptors). -/
-def elemDesc (P : Program) : Ty → String
+def elemDesc (P : ClassTable) : Ty → String
   | .prim .bool => "Z" | .prim .byte => "B" | .prim .char => "C" | .prim .short => "S"
   | .prim .int => "I" | .prim .float => "F" | .long => "J" | .double => "D" | .void => "V"
-  | .cls c => "L" ++ (match P.classes c with | some C => C.name.replace "/" "." | none => "?") ++ ";"
+  | .cls c => "L" ++ (match P c with | some C => C.name.replace "/" "." | none => "?") ++ ";"
   | .arr e => "[" ++ P.elemDesc e
 
-def typeName (P : Program) : Ty → String
+def typeName (P : ClassTable) : Ty → String
   | .prim .bool => "boolean" | .prim .byte => "byte" | .prim .char => "char" | .prim .short => "short"
   | .prim .int => "int" | .prim .float => "float" | .long => "long" | .double => "double" | .void => "void"
-  | .cls c => (match P.classes c with | some C => C.name.replace "/" "." | none => "?")
+  | .cls c => (match P c with | some C => C.name.replace "/" "." | none => "?")
   | .arr e => "[" ++ P.elemDesc e
 
 /-- Is `t` (or its innermost element type) a class generated at run time? -/
-def isHiddenTy (P : Program) : Ty → Bool
-  | .cls c => (match P.classes c with | some C => C.hidden | none => false)
+def isHiddenTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.hidden | none => false)
   | .arr e => P.isHiddenTy e
   | _ => false
 
 /-- `Class.isAssignableFrom`: identical types, or reference types related by subtyping. -/
-def assignable (P : Program) (s t : Ty) : Bool := decide (s = t) || P.subTy s t
+def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t
 
-end Program
+end ClassTable
 
 /-- The primitive type `Class.getPrimitiveClass` names. -/
 def primNamed (units : List Nat) : Option Ty :=
@@ -113,7 +105,7 @@ def isLinkageOnly (key : String) : Bool :=
   key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V"
 
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
-def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
   match key, args with
   -- java.lang.Float / java.lang.Double: conversions between a value and its bit pattern.
@@ -184,12 +176,12 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
      | none => .fail .stuck)
   | "java/lang/Class.isInterface:()Z", [.ref r] =>
     (match h.mirrorTy? r with
-     | some (.cls c) => .ret (boolVal (match P.classes c with | some C => C.isInterface | none => false)) h
+     | some (.cls c) => .ret (boolVal (match P c with | some C => C.isInterface | none => false)) h
      | some _ => .ret (boolVal false) h
      | none => .fail .stuck)
   | "java/lang/Class.isHidden:()Z", [.ref r] =>
     (match h.mirrorTy? r with
-     | some (.cls c) => .ret (boolVal (match P.classes c with | some C => C.hidden | none => false)) h
+     | some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h
      | some _ => .ret (boolVal false) h
      | none => .fail .stuck)
   | "java/lang/Class.getComponentType:()Ljava/lang/Class;", [.ref r] =>
@@ -201,7 +193,7 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
     -- null for Object, interfaces, primitive types and void; Object for arrays
     (match h.mirrorTy? r with
      | some (.cls c) =>
-       (match (P.classes c).bind (·.super) with
+       (match (P c).bind (·.super) with
         | some s => .ret (some (.ref (.addr (h.mirror (.cls s)).1))) (h.mirror (.cls s)).2
         | none => .ret (some (.ref .null)) h)
      | some (.arr _) => .ret (some (.ref (.addr (h.mirror (.cls Cls.object)).1))) (h.mirror (.cls Cls.object)).2
@@ -209,7 +201,13 @@ def nativeCall (P : Program) (key : String) (args : List Value) (h : Heap) : Nat
      | none => .fail .stuck)
   | "java/lang/Class.isInstance:(Ljava/lang/Object;)Z", [.ref r, .ref o] =>
     (match h.mirrorTy? r with
-     | some t => h.withAssignable P o t false (fun x => .fail x) fun ok => .ret (boolVal ok) h
+     | some t =>
+       (match o with
+        | .null => .ret (boolVal false) h
+        | .addr b =>
+          (match h.tyOf? b with
+           | some s => .ret (boolVal (P.subTy s t)) h
+           | none => .fail (badObj (h.get? b))))
      | none => .fail .stuck)
   | "java/lang/Class.isAssignableFrom:(Ljava/lang/Class;)Z", [.ref r, .ref o] =>
     (match h.mirrorTy? r, o with

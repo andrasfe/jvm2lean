@@ -194,7 +194,7 @@ theorem invokeStep_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono
         | false => exact fun hh => hk _ _ hh
         | true =>
           dsimp only [Bool.cond_true]
-          cases nativeCall P gm.name args h1 with
+          cases P.native P.classes gm.name args h1 with
           | ret v h2 => exact fun hh => hh
           | sys e msg h2 => exact fun hh => hk _ _ hh
           | fail o2 => exact fun hh => hh

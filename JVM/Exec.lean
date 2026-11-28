@@ -16,7 +16,7 @@
   An exception (`threw a h`) coming back from an instruction or a call is offered to the
   handlers of the current method that cover the current pc, in table order (JVMS §2.10).
 -/
-import JVM.Native
+import JVM.Semantics
 
 namespace JVM
 
@@ -182,7 +182,7 @@ def invokeStep (P : Program) (k : Req → Option Outcome) (t : Target) (args : L
       | none => some (.unsupported "call of a method that is not part of the program")
       | some gm =>
         bif gm.native then
-          (match nativeCall P gm.name args h1 with
+          (match P.native P.classes gm.name args h1 with
            | .ret v h2 => some (.returned v h2)
            | .sys e msg h2 => k (.sys e msg h2)
            | .fail o => some o)

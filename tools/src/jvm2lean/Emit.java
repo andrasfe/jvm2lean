@@ -356,11 +356,11 @@ public final class Emit {
             }
             c.append("\nend Gen.").append(ns).append("\n");
             if (!e.getValue().get(0).fromJdk) {
-                write(gen.resolve("Code").resolve(ns + ".lean"), banner + "import JVM\n" + c);
+                write(gen.resolve("Code").resolve(ns + ".lean"), banner + "import JVM.Instr\n" + c);
                 codeModules.add("Gen.Code." + ns);
                 codeModule.put(e.getKey(), "Gen.Code." + ns);
             } else {
-                if (lib == null) lib = new StringBuilder(banner).append("import JVM\n");
+                if (lib == null) lib = new StringBuilder(banner).append("import JVM.Instr\n");
                 lib.append(c);
                 libInstrs += instrs;
                 codeModule.put(e.getKey(), "Gen.Code.Lib" + libIndex);
@@ -383,7 +383,7 @@ public final class Emit {
         for (Map.Entry<String, List<MethodIr>> e : byClass.entrySet()) {
             String ns = classNs.get(e.getKey());
             StringBuilder l = new StringBuilder(banner);
-            l.append("import JVM\nimport ").append(codeModule.get(e.getKey())).append("\n\nopen JVM\n\n");
+            l.append("import JVM.Tactics\nimport ").append(codeModule.get(e.getKey())).append("\n\nopen JVM\n\n");
             l.append("set_option linter.unusedVariables false\nset_option linter.unusedSimpArgs false\n");
             l.append("set_option maxRecDepth 100000\nset_option maxHeartbeats 2000000\n\n");
             l.append("namespace Gen.").append(ns).append("\n");
@@ -433,7 +433,7 @@ public final class Emit {
         int nClasses = an.classOrder.size();
         int classRows = (nClasses + ROW - 1) / ROW;
         for (int r = 0; r < classRows; r++) {
-            StringBuilder c = new StringBuilder(banner).append("import JVM\n\nnamespace Gen\n\n");
+            StringBuilder c = new StringBuilder(banner).append("import JVM.Instr\n\nnamespace Gen\n\n");
             c.append("def classRow").append(r).append(" : Array (Option JVM.Class) := #[");
             for (int i = r * ROW; i < Math.min(nClasses, (r + 1) * ROW); i++) {
                 c.append(i == r * ROW ? "\n  " : ",\n  ").append("some ").append(classLean(an.classOrder.get(i)));
@@ -443,7 +443,7 @@ public final class Emit {
         }
 
         // ---- program
-        StringBuilder p = new StringBuilder(banner);
+        StringBuilder p = new StringBuilder(banner).append("import JVM.Native\n");
         for (String mod : codeModules) p.append("import ").append(mod).append("\n");
         for (int r = 0; r < classRows; r++) p.append("import Gen.Classes.C").append(r).append("\n");
         p.append("\nnamespace Gen\n\n");
@@ -466,6 +466,7 @@ public final class Emit {
         for (int r = 0; r < classRows; r++) p.append(r == 0 ? "" : ", ").append("classRow").append(r);
         p.append("]\n\n/-- The program every statement about the subject refers to. -/\n");
         p.append("def Prog : JVM.Program where\n  methods := JVM.tableGet methodTable\n  classes := JVM.tableGet classTable\n");
+        p.append("  native := JVM.nativeCall\n");
         p.append("  sys := fun e =>\n    match e with\n");
         for (Map.Entry<String, String> e : Transcriber.SYS_EXN.entrySet()) {
             p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
@@ -474,7 +475,7 @@ public final class Emit {
         write(gen.resolve("Program.lean"), p.toString());
 
         // ---- facts about the concrete program
-        StringBuilder f = new StringBuilder(banner).append("import Gen.Program\n");
+        StringBuilder f = new StringBuilder(banner).append("import JVM\nimport Gen.Program\n");
         for (String mod : liftModules) f.append("import ").append(mod).append("\n");
         f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n");
         for (MethodIr m : an.program) {

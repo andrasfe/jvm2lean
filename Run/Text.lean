@@ -6,6 +6,7 @@
   methods, without recompiling Lean.  The format is written by `tools/` (Java).
 -/
 import JVM.Exec
+import JVM.Native
 
 namespace JVM.Text
 
@@ -207,6 +208,7 @@ def Loaded.program (l : Loaded) : Program where
   methods := fun i => (l.methods[i]?).join
   classes := fun i => (l.classes[i]?).join
   sys := fun e => (l.sys.find? fun p => decide (p.1 = e)).map (·.2)
+  native := nativeCall
 
 /-- Parse a program file (see `tools/.../Emit.java` for the format). -/
 def parseProgram (text : String) : Except String Loaded := do

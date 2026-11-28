@@ -287,7 +287,7 @@ def pow? (f : Fmt) (x y : Nat) : Option Nat :=
   | _, .fin _ 0 _ => some one                                   -- second argument ±0
   | _, .nan => some f.nanBits
   | .nan, _ => if y == one then some x else some f.nanBits
-  | .fin sa ma ea, .inf yneg =>
+  | .fin _ ma _, .inf yneg =>
     -- |x| compared with 1
     if ma == 0 then some (if yneg then f.infBits else 0)
     else if x % f.signBit == one then some f.nanBits

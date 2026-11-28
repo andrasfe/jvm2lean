@@ -144,12 +144,25 @@ structure SysInfo where
   init1 : Nat
 deriving Repr, Inhabited
 
-/-- A program: the methods and classes by id, and where the JVM finds the exception classes it
-    instantiates itself. -/
+/-- The classes of a program, by id. -/
+abbrev ClassTable := Nat → Option Class
+
+/-- What a method implemented directly by the model does (see `JVM/Native.lean`). -/
+inductive NativeResult where
+  | ret (v : Option Value) (h : Heap)
+  /-- It makes the JVM raise an exception. -/
+  | sys (e : SysExn) (msg : SysMsg) (h : Heap)
+  /-- Outside the model (`unsupported`) or ill-typed (`stuck`). -/
+  | fail (o : Outcome)
+
+/-- A program: the methods and classes by id, where the JVM finds the exception classes it
+    instantiates itself, and the behaviour of native methods (by method name; the programs
+    this project generates use `JVM.nativeCall`). -/
 structure Program where
   methods : Nat → Option Method
-  classes : Nat → Option Class
+  classes : ClassTable
   sys : SysExn → Option SysInfo
+  native : ClassTable → String → List Value → Heap → NativeResult
 
 /-! Classes the JVM itself must know have fixed ids in every program. -/
 namespace Cls
@@ -170,36 +183,43 @@ def tableGet {α : Type} (t : Array (Array (Option α))) (i : Nat) : Option α :
      | none => none)
   | none => none
 
-namespace Program
+namespace ClassTable
 
 /-- Field values of a new instance of class `c`. -/
-def fieldsOf (P : Program) (c : Nat) : Array Value :=
-  match P.classes c with
+def fieldsOf (T : ClassTable) (c : Nat) : Array Value :=
+  match T c with
   | some C => C.fields
   | none => #[]
 
 /-- `c` is `d` or a subclass / subinterface / implementation of `d`. -/
-def isSub (P : Program) (c d : Nat) : Bool :=
+def isSub (T : ClassTable) (c d : Nat) : Bool :=
   decide (c = d) ||
-  match P.classes c with
+  match T c with
   | some C => C.supers.any fun s => decide (s = d)
   | none => false
 
 /-- Assignability of a value of run-time type `s` to type `t` (JVMS §6.5 `instanceof`). -/
-def subTy (P : Program) : Ty → Ty → Bool
-  | .cls c, .cls d => P.isSub c d
+def subTy (T : ClassTable) : Ty → Ty → Bool
+  | .cls c, .cls d => T.isSub c d
   | .arr _, .cls d => decide (d = Cls.object) || decide (d = Cls.cloneable) || decide (d = Cls.serializable)
-  | .arr (.cls c), .arr (.cls d) => P.isSub c d
-  | .arr (.arr s), .arr t => P.subTy (.arr s) t
+  | .arr (.cls c), .arr (.cls d) => T.isSub c d
+  | .arr (.arr s), .arr t => T.subTy (.arr s) t
   | .arr s, .arr t => decide (s = t)
   | _, _ => false
 
 /-- The method selected for a receiver of class `c` when the resolved method is `g`. -/
-def select (P : Program) (c g : Nat) : Option Nat :=
-  match P.classes c with
+def select (T : ClassTable) (c g : Nat) : Option Nat :=
+  match T c with
   | some C => C.vtable.lookup g
   | none => none
 
+end ClassTable
+
+namespace Program
+def fieldsOf (P : Program) (c : Nat) : Array Value := P.classes.fieldsOf c
+def isSub (P : Program) (c d : Nat) : Bool := P.classes.isSub c d
+def subTy (P : Program) (s t : Ty) : Bool := P.classes.subTy s t
+def select (P : Program) (c g : Nat) : Option Nat := P.classes.select c g
 end Program
 
 end JVM
