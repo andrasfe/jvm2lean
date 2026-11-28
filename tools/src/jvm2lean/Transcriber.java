@@ -91,6 +91,11 @@ public final class Transcriber {
         "java/lang/StringUTF16.isBigEndian:()Z",
         "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
         "java/lang/Thread.currentCarrierThread:()Ljava/lang/Thread;",
+        "java/lang/Thread.getNextThreadIdOffset:()J", "java/lang/Thread.start0:()V", "java/lang/Thread.yield0:()V",
+        "jdk/internal/vm/ContinuationSupport.isSupported0:()Z",
+        "java/lang/Thread.sleepNanos0:(J)V", "java/lang/Thread.interrupt0:()V", "java/lang/Object.wait0:(J)V",
+        "jdk/internal/misc/Unsafe.park:(ZJ)V", "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V",
+        "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V",
         "jdk/internal/misc/CDS.initializeFromArchive:(Ljava/lang/Class;)V", "jdk/internal/misc/CDS.getCDSConfigStatus:()I",
         "jdk/internal/misc/CDS.getRandomSeedForDumping:()J",
         "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
@@ -133,7 +138,11 @@ public final class Transcriber {
             || key.equals("jdk/internal/misc/VM.initialize:()V")
             || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
             || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
-            || key.startsWith("java/lang/Module.addExportsToAll0:") || key.startsWith("java/lang/Module.addExportsToAllUnnamed0:");
+            || key.startsWith("java/lang/Module.addExportsToAll0:") || key.startsWith("java/lang/Module.addExportsToAllUnnamed0:")
+            || key.equals("java/lang/Thread.setPriority0:(I)V") || key.equals("java/lang/Thread.setNativeName:(Ljava/lang/String;)V")
+            || key.equals("java/lang/Thread.ensureMaterializedForStackWalk:(Ljava/lang/Object;)V")
+            || key.equals("java/lang/Thread.clearInterruptEvent:()V")
+            || key.equals("jdk/internal/vm/Continuation.pin:()V") || key.equals("jdk/internal/vm/Continuation.unpin:()V");
     }
 
     private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
@@ -710,6 +719,16 @@ public final class Transcriber {
                     if (m.key().startsWith(made[0])) {
                         ClassInfo f = useClass(made[1]);
                         if (f != null) instantiate(f);
+                    }
+                }
+                if (m.key().equals("java/lang/Thread.start0:()V")) {
+                    // what the JVM calls on a started thread: run(), then exit(); for an
+                    // exception run() does not catch, dispatchUncaughtException
+                    MethodInfo run = owner.declared("run", "()V");
+                    if (run != null) virtualSite(run);
+                    for (String[] nd : new String[][] {{"exit", "()V"}, {"dispatchUncaughtException", "(Ljava/lang/Throwable;)V"}}) {
+                        MethodInfo x = owner.declared(nd[0], nd[1]);
+                        if (x != null) need(x);
                     }
                 }
                 if (m.key().startsWith("java/lang/Class.getDeclaredMethods0:") || m.key().startsWith("java/lang/Class.getDeclaredConstructors0:")) {

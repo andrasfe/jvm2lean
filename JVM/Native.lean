@@ -269,7 +269,15 @@ def isLinkageOnly (key : String) : Bool :=
   -- tell the JVM what a module reads and exports, for the access checks of its linking
   -- (JVMS §5.4.4); the model's programs are linked when they are translated
   key.startsWith "java/lang/Module.addReads0:" || key.startsWith "java/lang/Module.addExports0:" ||
-  key.startsWith "java/lang/Module.addExportsToAll0:" || key.startsWith "java/lang/Module.addExportsToAllUnnamed0:"
+  key.startsWith "java/lang/Module.addExportsToAll0:" || key.startsWith "java/lang/Module.addExportsToAllUnnamed0:" ||
+  -- tell the operating system or the JVM's tools about a thread: its priority, its name,
+  -- that its stack may be walked
+  key == "java/lang/Thread.setPriority0:(I)V" || key == "java/lang/Thread.setNativeName:(Ljava/lang/String;)V" ||
+  key == "java/lang/Thread.ensureMaterializedForStackWalk:(Ljava/lang/Object;)V" ||
+  key == "java/lang/Thread.clearInterruptEvent:()V" ||
+  -- pin / unpin the continuation mounted on the current thread: a platform thread has none
+  -- (HotSpot's `Continuation::pin` returns at once), and the model has no virtual threads
+  key == "jdk/internal/vm/Continuation.pin:()V" || key == "jdk/internal/vm/Continuation.unpin:()V"
 
 /-! ### `jdk.internal.misc.Unsafe`: memory access by offset
 
@@ -1315,11 +1323,67 @@ def askFile (env : Env) (P : ClassTable) (what : String) (a : Nat) (h : Heap) (k
   | some us => .ret (some (k (env.answer h.asked what (us.map (BitVec.ofNat 64))))) h.ask
   | none => .fail (badObj (h.get? a))
 
+/-! ### Threads
+
+With one thread (`JVM.run`) the operations that need another thread to act are outside the
+model; the machine of `JVM/Threads.lean` carries them out itself, before a native method is
+looked up here. -/
+
+/-- The native methods the machine with threads carries out itself (by key). -/
+def isThreadNative (key : String) : Bool :=
+  key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
+  key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
+  key == "java/lang/Object.notify:()V" || key == "java/lang/Object.notifyAll:()V" ||
+  key == "jdk/internal/misc/Unsafe.park:(ZJ)V" || key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" ||
+  key == "java/lang/Thread.interrupt0:()V" ||
+  key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
+  key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V"
+
+/-- What `JVM.run` answers when one of them needs another thread. -/
+def needsThreads (what : String) : NativeResult :=
+  .fail (.unsupported ("thread operation " ++ what ++ " (needs the machine with threads)"))
+
+/-- The address `Thread.getNextThreadIdOffset()` returns: where the JVM keeps the next thread
+    identifier (the JDK reads and advances it through `Unsafe`, with a null base). -/
+def tidAddress : I64 := 0x7F0000000000#64
+
+/-- `Unsafe` access to the JVM's thread-identifier counter.  Its value when a program first
+    looks is the environment's (the JVM has started threads of its own), and so is how far
+    it has advanced between two looks (it may start more). -/
+def tidAccess (env : Env) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
+  let cell := (h.named.lookup "next thread id").bind fun a =>
+    match h.get? a with
+    | some (.larr _ d) => (d[0]?).map fun v => (a, v)
+    | _ => none
+  match args with
+  | [_, .ref .null, .long off] =>
+    bif decide (off = tidAddress) && (key == "jdk/internal/misc/Unsafe.getLongVolatile:(Ljava/lang/Object;J)J" ||
+        key == "jdk/internal/misc/Unsafe.getLong:(Ljava/lang/Object;J)J") then
+      (match cell with
+       | some (a, v) =>
+         let v' := v + BitVec.ofNat 64 ((env.answer h.asked "thread id gap" []).toNat % 4)
+         some (.ret (some (.long v')) (h.ask.put a (.larr false #[v'])))
+       | none =>
+         let v := BitVec.ofNat 64 (4 + (env.answer h.asked "first thread id" []).toNat % 1000)
+         let h1 := h.ask.alloc (.larr false #[v])
+         some (.ret (some (.long v)) { h1 with named := ("next thread id", h.size) :: h1.named }))
+    else none
+  | [_, .ref .null, .long off, .long expected, .long x] =>
+    bif decide (off = tidAddress) && key == "jdk/internal/misc/Unsafe.compareAndSetLong:(Ljava/lang/Object;JJJ)Z" then
+      (match cell with
+       | some (a, v) =>
+         bif decide (v = expected) then some (.ret (boolVal true) (h.put a (.larr false #[x])))
+         else some (.ret (boolVal false) h)
+       | none => some (.ret (boolVal false) h))
+    else none
+  | _ => none
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
   bif isLinkedSite key then callMember refl P args true h else
+  bif (tidAccess env key args h).isSome then (tidAccess env key args h).getD (.fail .stuck) else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
@@ -1614,6 +1678,31 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.named.lookup "thread" with
      | some a => .ret (some (.ref (.addr a))) h
      | none => .fail (.unsupported "Thread.currentCarrierThread in a state the JVM's start-up has not set up"))
+  | "java/lang/Thread.getNextThreadIdOffset:()J", [] => .ret (some (.long tidAddress)) h
+  -- ContinuationSupport.isSupported0: does the JVM have continuations (virtual threads)?
+  -- HotSpot on the 64-bit platforms the model stands for: yes
+  | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal true) h
+  -- with one thread: giving up the processor changes nothing; an interrupt wakes nobody
+  | "java/lang/Thread.yield0:()V", [] => .ret none h
+  | "java/lang/Thread.interrupt0:()V", [.ref _] => .ret none h
+  -- Thread.sleepNanos0: InterruptedException("sleep interrupted") if the interrupt status is
+  -- set (it is cleared); otherwise the time passes
+  | "java/lang/Thread.sleepNanos0:(J)V", [.long _] =>
+    (match h.named.lookup "thread" with
+     | some t =>
+       (match h.field? P t "interrupted", h.get? t with
+        | some (.int v), some (.obj c fs) =>
+          bif decide (v = 0#32) then .ret none h
+          else throwNamed refl "interruptedException" (utf16 "sleep interrupted")
+                 (h.put t (.obj c (P.setField c fs "interrupted" (.int 0#32))))
+        | _, _ => .fail .stuck)
+     | none => .fail (.unsupported "Thread.sleep in a state the JVM's start-up has not set up"))
+  | "java/lang/Thread.start0:()V", [.ref _] => needsThreads "Thread.start"
+  | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
+  | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
+  | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"
+  | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => needsThreads "Thread.scopedValueCache"
+  | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref _] => needsThreads "Thread.setScopedValueCache"
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
     .ret none { h with named := ("thread", a) :: h.named }
   | "jvm2lean/Boot.registerLoaders:(Ljava/lang/ClassLoader;Ljava/lang/ClassLoader;)V", [.ref (.addr pl), .ref (.addr al)] =>

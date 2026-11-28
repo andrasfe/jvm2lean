@@ -22,23 +22,24 @@ def main (args : List String) : IO UInt32 := do
     match parseProgram progText, parseCasesFile casesText, parseSettings settingsText with
     | .ok prog, .ok cases, .ok settings =>
       let trace := (← IO.getEnv "JVMRUN_TRACE").isSome
-      let mut envs : List (Program × Heap) := []
+      let mut envs : List TestEnv := []
       -- JVMRUN_SEEDS (a debugging aid): the test environments to use, e.g. "2" or "1 3"
       let seedVar ← IO.getEnv "JVMRUN_SEEDS"
       let seeds : List Nat := match seedVar with
         | some v => ((v.splitOn " ").filterMap String.toNat?).reverse
         | none => [3, 2, 1]
       for seed in seeds do
-        let P := prog.program (settings.env seed)
+        let env := settings.env seed
+        let P := prog.program env
         if (← IO.getEnv "JVMRUN_NOBOOT").isSome then
           -- cases start in the empty heap (the unit tests turned into theorems are stated for it)
-          envs := (P, {}) :: envs
+          envs := { env := env, refl := prog.refl, P := P, heap := {} } :: envs
         else
           -- JVMRUN_TRACE=boot traces the start-up as well
           match bootHeap prog P ((← IO.getEnv "JVMRUN_TRACE") == some "boot") with
           | .ok h =>
             match warmUp prog P settings.warm h with
-            | .ok h' => envs := (P, h') :: envs
+            | .ok h' => envs := { env := env, refl := prog.refl, P := P, heap := h' } :: envs
             | .error e => IO.eprintln e; return 3
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout

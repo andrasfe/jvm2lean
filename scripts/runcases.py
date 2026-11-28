@@ -1,19 +1,65 @@
 #!/usr/bin/env python3
 """Run the Lean interpreter on a file of cases with a few processes.
 
-Usage: scripts/runcases.py <jvmrun> <program.ir> <cases> <settings> <out> [processes]
+Usage: scripts/runcases.py <jvmrun> <program.ir> <cases> <settings> <out> [--expected <file>]
 
-The cases are cut into consecutive blocks, one per process (JVM2LEAN_THREADS, default 2, unless
-given); the outputs are concatenated in order, so the result is the same as that of one run.
+The cases are cut into consecutive blocks, one per process (JVM2LEAN_THREADS, default 2); the
+outputs are concatenated in order, so the result is the same as that of one run.
+
+With --expected (the JVM's outcomes): a case whose outcome is the same in the interpreter's
+three test environments but is not the JVM's is run again in twelve more environments.  If the
+outcome is not the same in all of them, it depends on the environment (the three agreed by
+chance — a random number from a clock-seeded generator has few possible values) and the case
+is reported as `envdep`, like any other such case.
 """
 import os
 import subprocess
 import sys
 
 
+MORE_SEEDS = "1 4 5 6 7 8 9 10 11 12 13 14 15"
+
+
+def recheck(jvmrun, ir, cases, settings, out, expected_path):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from compare import agree, load
+    exp = load(expected_path)
+    act = load(out)
+    by_id = {c[0].split(" ", 2)[1]: c for c in cases}
+    suspects = [cid for cid, e in exp.items()
+                if cid in act and cid in by_id and act[cid].startswith(("ret", "threw")) and not act[cid].startswith("ret opaque")
+                and not agree(e, act[cid])]
+    if not suspects:
+        return
+    pc = out + ".recheck.cases"
+    with open(pc, "w", encoding="utf-8") as f:
+        f.write("".join("".join(by_id[cid]) for cid in suspects))
+    cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS='{MORE_SEEDS}' nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}'"
+    r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True)
+    os.remove(pc)
+    again = dict(l.split(" ", 1) for l in r.stdout.strip().split("\n") if " " in l)
+    changed = {cid: v for cid, v in again.items() if v.startswith("envdep ")}
+    if not changed:
+        return
+    lines = open(out, encoding="utf-8").read().split("\n")
+    for k, l in enumerate(lines):
+        cid = l.split(" ", 1)[0]
+        if cid in changed:
+            lines[k] = cid + " " + changed[cid]
+    open(out, "w", encoding="utf-8").write("\n".join(lines))
+    print(f"runcases: {len(changed)} of {len(suspects)} disagreeing cases depend on the environment "
+          f"(seen in {len(MORE_SEEDS.split()) - 1} more environments)", file=sys.stderr)
+
+
 def main():
-    jvmrun, ir, cases_path, settings, out = sys.argv[1:6]
-    jobs = int(sys.argv[6]) if len(sys.argv) > 6 else int(os.environ.get("JVM2LEAN_THREADS", "2"))
+    args = sys.argv[1:]
+    expected = None
+    if "--expected" in args:
+        k = args.index("--expected")
+        expected = args[k + 1]
+        del args[k:k + 2]
+    jvmrun, ir, cases_path, settings, out = args[:5]
+    jobs = int(os.environ.get("JVM2LEAN_THREADS", "2"))
     cases, cur = [], None
     for line in open(cases_path, encoding="utf-8"):
         if line.startswith("case "):
@@ -38,6 +84,8 @@ def main():
             f.write(open(f"{out}.part{k}", encoding="utf-8").read())
             os.remove(f"{out}.part{k}")
             os.remove(f"{out}.part{k}.cases")
+    if rc == 0 and expected:
+        recheck(jvmrun, ir, cases, settings, out, expected)
     return rc
 
 

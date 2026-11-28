@@ -53,7 +53,8 @@ public final class Boot {
     /** Methods of {@code jvm2lean/Boot} with bytecode that the model's native methods call: name -> descriptor. */
     public static final Map<String, String> HELPERS = Map.of("ioException", "(Ljava/lang/String;)V",
         "classNotFound", "(Ljava/lang/String;)V", "fileNotFound", "(Ljava/lang/String;)V",
-        "indexOutOfBounds", "(Ljava/lang/String;)V");
+        "indexOutOfBounds", "(Ljava/lang/String;)V", "interruptedException", "(Ljava/lang/String;)V",
+        "interrupted", "(Ljava/lang/String;)V");
 
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
@@ -118,6 +119,13 @@ public final class Boot {
             ClassDesc ioobe = ClassDesc.of("java.lang.IndexOutOfBoundsException");
             clb.withMethodBody("indexOutOfBounds", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                 cb -> cb.new_(ioobe).dup().invokespecial(ioobe, "<init>", MTD_V).athrow());
+            // InterruptedException, with a message and (the argument is not used) without one
+            ClassDesc ie = ClassDesc.of("java.lang.InterruptedException");
+            clb.withMethodBody("interruptedException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(ie).dup().aload(0)
+                    .invokespecial(ie, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
+            clb.withMethodBody("interrupted", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(ie).dup().invokespecial(ie, "<init>", MTD_V).athrow());
             // what a native method of the model calls to fail with an I/O error
             ClassDesc ioe = ClassDesc.of("java.io.IOException");
             clb.withMethodBody("ioException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,

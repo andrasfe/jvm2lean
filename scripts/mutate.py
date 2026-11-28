@@ -18,7 +18,7 @@ suites' programs, cases and expected outcomes are copied to out/mutation/, and t
 is not disturbed by later changes to the repository.  Every finished mutant is appended to
 out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
 
-Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean] [--resume]
+Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
 Prerequisite: the four suites have been run (scripts/conformance.sh, conformance_java.sh,
 features.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
@@ -393,6 +393,7 @@ def main():
     only = None
     only_file = None
     resume = False
+    only_lines = None
     args = sys.argv[1:]
     while args:
         a = args.pop(0)
@@ -404,6 +405,8 @@ def main():
             only_file = args.pop(0)
         elif a == "--resume":
             resume = True
+        elif a == "--lines":
+            only_lines = {int(x) for x in args.pop(0).split(",")}
     if resume and not (os.path.isdir(SNAP) and os.path.isdir(WORK) and os.path.exists(PROGRESS)):
         sys.exit("nothing to resume: no interrupted campaign in out/mutation/")
     if not resume:
@@ -417,6 +420,8 @@ def main():
     ms = mutants(SNAP)
     if only_file:
         ms = [m for m in ms if m["file"] == only_file]
+    if only_lines:
+        ms = [m for m in ms if m["line"] in only_lines]
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
     if only:
         ms = [m for m in ms if only.search(m["op"])]
@@ -496,8 +501,8 @@ def main():
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
                "seconds": round(time.time() - t0), "snapshot": snap}
     # only a complete campaign may be reported as the mutation score
-    name = "report.json" if not (limit or only or only_file) else "report.partial.json"
-    summary["complete"] = not (limit or only or only_file)
+    name = "report.json" if not (limit or only or only_file or only_lines) else "report.partial.json"
+    summary["complete"] = not (limit or only or only_file or only_lines)
     json.dump({"summary": summary, "mutants": results},
               open(os.path.join(MUT, name), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))

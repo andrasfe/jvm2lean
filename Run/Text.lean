@@ -8,6 +8,7 @@
 import JVM.Exec
 import JVM.Native
 import Run.Fast
+import JVM.Threads
 import Std.Data.HashMap
 import Std.Data.HashSet
 
@@ -273,6 +274,20 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
   | "Math.cbrt", [x] => some (f x).cbrt | "Math.sinh", [x] => some (f x).sinh | "Math.cosh", [x] => some (f x).cosh
   | "Math.tanh", [x] => some (f x).tanh
   | "Math.atan2", [y, x] => some (Float.atan2 (f y) (f x)) | "Math.pow", [x, y] => some (Float.pow (f x) (f y))
+  -- not in Lean's `Float`: computed from `log`, `exp` and `sqrt` in the usual accurate way
+  | "Math.log1p", [x] =>
+    let u := 1.0 + f x
+    some (if u == 1.0 then f x else if u.isInf || u.isNaN then Float.log u else Float.log u * (f x / (u - 1.0)))
+  | "Math.expm1", [x] =>
+    let u := Float.exp (f x)
+    some (if u == 1.0 then f x else if u.isInf || u.isNaN then u else if u - 1.0 == -1.0 then -1.0
+          else (u - 1.0) * (f x / Float.log u))
+  | "Math.hypot", [x, y] =>
+    let a := Float.abs (f x)
+    let b := Float.abs (f y)
+    let hi := if a < b then b else a
+    let lo := if a < b then a else b
+    some (if hi == 0.0 || hi.isInf then hi else hi * Float.sqrt (1.0 + (lo / hi) * (lo / hi)))
   | _, _ => none
 
 /-- An environment with the recorded settings.  Three kinds, so that an outcome that
@@ -281,17 +296,37 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
       with an error bound, a clock that advances, positive hash codes, 8 processors;
     * `seed = 2`: the same kind of answers with other values (the neighbouring double, another
       clock, other hash codes, 4 processors);
-    * other seeds: arbitrary answers (pseudo-random bits), all the specification allows. -/
+    * other seeds: arbitrary answers (pseudo-random bits), all the specification allows —
+      except for the `Math` functions, where every test environment stays within one unit
+      in the last place of the C library's value (a JVM's value is that close too; an answer
+      far away would only show that the outcome depends on it). -/
 def Settings.env (s : Settings) (seed : Nat) : Env where
   answer := fun k what args =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
-    if seed > 2 then BitVec.ofNat 64 random else
     match libm what args with
     | some r =>
       let b := r.toBits.toNat
-      -- a neighbouring double, unless the value is special (zero, infinite, NaN) or at an exponent boundary
-      BitVec.ofNat 64 (if b % 2 ^ 52 < 4 || 2 ^ 52 - 4 < b % 2 ^ 52 || (b / 2 ^ 52) % 2048 == 2047 then b else b + seed - 1)
+      -- the C library's value (seed 1) or a neighbouring double (seed 2: the next, seed 3: the
+      -- previous, further seeds: one of the three), unless the value is special (zero,
+      -- infinite, NaN) or at an exponent boundary
+      let off : Int := if seed == 1 then 0 else if seed == 2 then 1 else if seed == 3 then -1 else (random % 3 : Nat) - 1
+      BitVec.ofNat 64 (if b % 2 ^ 52 < 4 || 2 ^ 52 - 4 < b % 2 ^ 52 || (b / 2 ^ 52) % 2048 == 2047 then b
+                       else (b + off).toNat)
     | none =>
+      -- threads: which of the ready ones runs (`args`: how many are ready, how many could wake
+      -- up without a reason, the position of the running one among the ready, or their number
+      -- if it is not ready).  Seed 1: the running thread as long as it can; seed 2: the next
+      -- one after every step; other seeds: any, also a wake-up without a reason.
+      if what == "schedule" && seed ≤ 2 then
+        (let ready := (args.getD 0 0).toNat
+         let pos := (args.getD 2 0).toNat
+         if ready == 0 then 0
+         else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
+         else BitVec.ofNat 64 ((pos + 1) % ready))
+      else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
+      else if what == "thread id gap" && seed ≤ 2 then 0
+      else if seed > 2 then BitVec.ofNat 64 random else
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
       | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
@@ -744,6 +779,27 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     | o => .error ("the start-up did not complete: " ++ showOutcome P #[] 0 o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
 
+/-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
+    `JVM.stepNextFast_eq`), with the same bound on the number of objects as `runBounded`. -/
+def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) : Nat → Config → Option Outcome
+  | 0, _ => none
+  | n+1, cfg =>
+    if cfg.heap.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
+    else
+      match cfg.pick env P with
+      | none => none
+      | some cfg1 =>
+        match (tick cfg1).step env refl P (stepNextFast P) with
+        | .error o => some o
+        | .ok cfg2 => runThreadsBounded env refl P maxObjs n cfg2
+
+/-- A test environment: the environment, the program in it, and the heap its cases start in. -/
+structure TestEnv where
+  env : Env
+  refl : Meta
+  P : Program
+  heap : Heap
+
 /-- Initialise the classes named in `names` that are part of the program, in order. -/
 def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
   names.foldl (fun acc name =>
@@ -761,14 +817,25 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
     the environment for a few things).  Different outcomes mean the result depends on
     something the JVM specification leaves open: `envdep`, with the first outcome for
     information. -/
-def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) (showAsked : Bool := false) : String :=
+def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked : Bool := false) : String :=
   match envs with
   | [] => c.id ++ " stuck"
-  | (P₁, h₁) :: rest =>
-    let one := fun (P : Program) (h0 : Heap) =>
+  | e₁ :: rest =>
+    let one := fun (e : TestEnv) =>
+      let P := e.P
+      let h0 := e.heap
       let (h, vs, arrs) := setup h0 c.args
-      let o := if trace then runTraced P c.fuel (.invoke (.static c.cls c.method) vs h)
-               else runBounded P (h0.objs.size + 3000000) c.fuel (.invoke (.static c.cls c.method) vs h)
+      let r : Req := .invoke (.static c.cls c.method) vs h
+      let o1 := if trace then runTraced P c.fuel r else runBounded P (h0.objs.size + 3000000) c.fuel r
+      -- a run that needs another thread: the machine with threads takes over from the start
+      let o := match o1 with
+        | some (.unsupported w) =>
+          if w.startsWith "thread operation " then
+            (match Config.start r with
+             | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) c.fuel cfg
+             | none => o1)
+          else o1
+        | _ => o1
       -- with `showAsked`: how many questions the run put to its environment (none: its outcome
       -- is the same in every environment)
       let asked : Nat := match o with
@@ -777,9 +844,9 @@ def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) (
         | _ => 0
       (showOutcome P arrs h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
        match o with | some (.unsupported _) => true | none => true | _ => false)
-    let (s₁, final) := one P₁ h₁
+    let (s₁, final) := one e₁
     if final then c.id ++ " " ++ s₁
-    else if rest.all (fun (P, h) => (one P h).1 == s₁) then c.id ++ " " ++ s₁
+    else if rest.all (fun e => (one e).1 == s₁) then c.id ++ " " ++ s₁
     else c.id ++ " envdep " ++ s₁
 
 end JVM.Text

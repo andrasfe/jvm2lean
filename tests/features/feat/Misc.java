@@ -48,4 +48,29 @@ public final class Misc {
     public static String concurrentMap(int a) { java.util.concurrent.ConcurrentHashMap<Integer, Integer> m = new java.util.concurrent.ConcurrentHashMap<>(); for (int i = 0; i < 5; i++) m.merge(i * a % 3, 1, Integer::sum); return m.toString(); }
     public static String optionalInts(int a) { java.util.OptionalInt o = a > 0 ? java.util.OptionalInt.of(a) : java.util.OptionalInt.empty(); return o.orElse(-1) + "" + o.isPresent(); }
     public static String scanner(String s) { java.util.Scanner sc = new java.util.Scanner(s + " 12 x"); StringBuilder sb = new StringBuilder(); while (sc.hasNext()) sb.append(sc.hasNextInt() ? "i" + sc.nextInt() : "s" + sc.next()).append(';'); return sb.toString(); }
+
+    public static String memory(int a) {
+        Runtime r = Runtime.getRuntime();
+        return (r.totalMemory() >= 0) + "/" + (r.maxMemory() >= 0) + "/" + (r.freeMemory() >= 0) + "/" + (r.availableProcessors() > 0);
+    }
+
+    static String widened(long l, long m, double d, float f, int i) {
+        return l + "/" + m + "/" + d + "/" + f + "/" + i;
+    }
+
+    /** Method.invoke unwraps the arguments and widens them to the parameter types. */
+    public static String invokeWiden(int a) throws Exception {
+        java.lang.reflect.Method m = Misc.class.getDeclaredMethod("widened", long.class, long.class, double.class, float.class, int.class);
+        return (String) m.invoke(null, Short.valueOf((short) -a), Integer.valueOf(-a - 1), Integer.valueOf(-a), Byte.valueOf((byte) a),
+            Character.valueOf((char) ('a' + (a & 7))));
+    }
+
+    public static String assignableFrom(int a) {
+        Class<?>[] cs = {Object.class, Number.class, Integer.class, int.class, Comparable.class, int[].class, Object[].class,
+            String[].class, long.class, Cloneable.class, CharSequence.class, String.class};
+        Class<?> x = cs[(a & 0x7fffffff) % cs.length];
+        StringBuilder sb = new StringBuilder(x.getSimpleName()).append(':');
+        for (Class<?> c : cs) sb.append(c.isAssignableFrom(x) ? '1' : '0');
+        return sb.toString();
+    }
 }

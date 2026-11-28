@@ -11,13 +11,13 @@ WD="$ROOT/out/harness-cwd"; rm -rf "$WD"; mkdir -p "$WD"
 ( cd "$WD" && nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages \
     --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED \
     -Djvm2lean.ids="$ROOT/Gen/ids.tsv" -cp "$ROOT/out/tools" jvm2lean.Main harness \
-    "$ROOT/out/subject-classes" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )
+    "$(cd "$ROOT/out/subject-classes" && pwd -P)" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )
 # The harness wrote the program its cases refer to.  It must be the program the proofs are
 # about (out/gen/program.ir, written by scripts/convert.sh); STRICT_GEN=1 makes that a gate.
 if [ -f "$ROOT/out/gen/program.ir" ] && ! cmp -s <(tail -n +2 "$ROOT/out/gen/program.ir") <(tail -n +2 "$OUT/subject.ir"); then
   echo "note: out/gen/program.ir is not the program the harness tested (the conversion is older than the tools)"
   if [ "${STRICT_GEN:-0}" = 1 ]; then exit 1; fi
 fi
-python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual"
+python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual" --expected "$OUT/subject.expected"
 # A run that reaches something outside the model is reported as unverified, never as agreement.
 python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual"

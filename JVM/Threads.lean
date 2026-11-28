@@ -1,0 +1,523 @@
+/-
+  JVM/Threads.lean — several threads.
+
+  TRUSTED.  A machine in which every thread has its work as data: the request it is carrying
+  out (or the outcome it is about to hand back) and a stack of continuations.  One step of
+  the machine is one step of one thread — `JVM.stepNext`, the step of `JVM.run` (see
+  `JVM/Steps.lean`: on one thread the machine does what `run` does) — and the environment
+  says whose turn it is (`"schedule"`), so a statement proved for every environment holds
+  for every interleaving of the threads' steps.
+
+  What the JVM does for threads and `java.lang.Thread` leaves to native code is here:
+    * starting a thread (`Thread.start0`): its work is a call of `run()`; when that ends the
+      JVM calls `Thread.exit()` (after `dispatchUncaughtException` if `run` threw), marks the
+      thread terminated and wakes the threads waiting on the `Thread` object (`join`);
+    * monitors: a thread that wants a monitor another thread holds is blocked (JVMS §6.5
+      `monitorenter`); every thread has its own entry counts, so the one-thread rules for
+      `monitorexit`, `Thread.holdsLock`, `notify` apply to the running thread unchanged;
+    * `Object.wait` / `notify` / `notifyAll`, `Unsafe.park` / `unpark`, `Thread.sleep`,
+      `yield`, `interrupt` (JLS §17.2).  A waiting or parked thread may wake up without a
+      reason (JLS §17.2.1 "spurious wake-ups"; `LockSupport.park`): the environment may
+      schedule it;
+    * class initialisation (JVMS §5.5): a thread that needs a class another thread is
+      initialising waits for it.
+  Time is not modelled: a sleeping thread, or one waiting with a time-out, may go on whenever
+  it is scheduled.
+
+  The outcome of the machine is the outcome of the first thread's work; what other threads
+  do after that is not part of it.
+-/
+import JVM.Steps
+import JVM.Native
+
+namespace JVM
+
+/-- A frame of a thread's stack: what happens to the outcome of the work above it. -/
+inductive Kont where
+  /-- A continuation of the one-thread semantics. -/
+  | fn (k : Outcome → Next)
+  /-- The initialisation of class `c` by this thread ends here. -/
+  | endInit (c : Nat)
+  /-- `run()` of a started thread ends here. -/
+  | endRun
+  /-- `dispatchUncaughtException` ends here. -/
+  | endUncaught
+  /-- `Thread.exit()` ends here, and with it the thread. -/
+  | endExit
+
+/-- What a thread does next: carry out a request, or hand an outcome to the frame on top. -/
+inductive Pending where
+  | req (r : Req)
+  | out (o : Outcome)
+
+def Req.setHeap (h : Heap) : Req → Req
+  | .exec m fr _ => .exec m fr h
+  | .invoke t args _ => .invoke t args h
+  | .init c _ => .init c h
+  | .sys e msg _ => .sys e msg h
+
+def Req.heap : Req → Heap
+  | .exec _ _ h => h
+  | .invoke _ _ h => h
+  | .init _ h => h
+  | .sys _ _ h => h
+
+def Outcome.setHeap (h : Heap) : Outcome → Outcome
+  | .returned v _ => .returned v h
+  | .threw a _ => .threw a h
+  | o => o
+
+inductive ThreadStatus where
+  | runnable
+  /-- Wants the monitor of the object at `a`. -/
+  | blocked (a : Nat)
+  /-- Wants class `c`, which another thread is initialising. -/
+  | blockedInit (c : Nat)
+  /-- In `Object.wait` on the object at `a`, having given up `count` entries of its monitor. -/
+  | waiting (a count : Nat) (timed : Bool)
+  /-- Left the wait set of `a` (`notified`: by `notify`; otherwise by an interrupt, the
+      time-out or for no reason) and needs the monitor back. -/
+  | waking (a count : Nat) (notified : Bool)
+  | parked (timed : Bool)
+  | sleeping
+  | terminated
+deriving DecidableEq
+
+structure ThreadRec where
+  /-- The `java.lang.Thread` object. -/
+  obj : Nat
+  pending : Pending
+  stack : List Kont
+  status : ThreadStatus := .runnable
+  /-- The monitors the thread holds, with entry counts (while it is not the running thread). -/
+  locks : List (Nat × Nat) := []
+  /-- The permit of `LockSupport`. -/
+  permit : Bool := false
+  /-- `Thread.scopedValueCache()`. -/
+  scopedCache : Ref := .null
+
+structure Config where
+  threads : Array ThreadRec
+  /-- The running thread. `heap.locks` and the JVM's "current thread" are its. -/
+  cur : Nat := 0
+  heap : Heap
+  /-- Classes being initialised, with the thread that does it. -/
+  initing : List (Nat × Nat) := []
+
+/-- Values of `Thread.FieldHolder.threadStatus` (HotSpot's `JavaThreadStatus`). -/
+def ThreadStatus.code : ThreadStatus → Nat
+  | .runnable => 5
+  | .blocked _ => 1025
+  | .blockedInit _ => 401
+  | .waiting _ _ false => 401
+  | .waiting _ _ true => 417
+  | .waking _ _ _ => 1025
+  | .parked false => 657
+  | .parked true => 673
+  | .sleeping => 225
+  | .terminated => 2
+
+/-- Set field `name` of the object at `a`. -/
+def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
+  match h.get? a with
+  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
+  | _ => h
+
+/-- Record in the `Thread` object at `t` what the JVM records about its state. -/
+def Heap.setThreadStatus (h : Heap) (P : ClassTable) (t : Nat) (s : ThreadStatus) : Heap :=
+  match h.field? P t "holder" with
+  | some (.ref (.addr hd)) => h.setFieldOf P hd "threadStatus" (.int (BitVec.ofNat 32 s.code))
+  | _ => h
+
+/-- Is the `Thread` object's interrupt status set? -/
+def Heap.interrupted (h : Heap) (P : ClassTable) (t : Nat) : Bool :=
+  match h.field? P t "interrupted" with
+  | some (.int v) => decide (v ≠ 0#32)
+  | _ => false
+
+namespace Config
+
+def thread? (cfg : Config) (i : Nat) : Option ThreadRec := cfg.threads[i]?
+
+def setThread (cfg : Config) (i : Nat) (t : ThreadRec) : Config :=
+  { cfg with threads := cfg.threads.setIfInBounds i t }
+
+def modifyThread (cfg : Config) (i : Nat) (f : ThreadRec → ThreadRec) : Config :=
+  match cfg.threads[i]? with
+  | some t => cfg.setThread i (f t)
+  | none => cfg
+
+/-- The index of the thread whose `Thread` object is at `a`. -/
+def indexOf? (cfg : Config) (a : Nat) : Option Nat :=
+  (List.range cfg.threads.size).find? fun i =>
+    match cfg.threads[i]? with
+    | some t => decide (t.obj = a)
+    | none => false
+
+/-- Does a thread other than `i` hold the monitor of the object at `a`?  (The running
+    thread's entries are in the heap, those of the others in their records.) -/
+def heldByOther (cfg : Config) (i a : Nat) : Bool :=
+  (List.range cfg.threads.size).any fun j =>
+    !decide (j = i) &&
+    (bif decide (j = cfg.cur) then decide (0 < cfg.heap.lockCount a)
+     else match cfg.threads[j]? with
+          | some t => (t.locks.lookup a).isSome
+          | none => false)
+
+/-- Set the status of thread `i`, in the machine and in its `Thread` object. -/
+def setStatus (cfg : Config) (P : Program) (i : Nat) (s : ThreadStatus) : Config :=
+  match cfg.threads[i]? with
+  | some t =>
+    { cfg.setThread i { t with status := s } with heap := cfg.heap.setThreadStatus P.classes t.obj s }
+  | none => cfg
+
+/-- Can thread `i` take a step?  `spurious`: only by a wake-up without a reason. -/
+def readiness (cfg : Config) (P : Program) (i : Nat) : Option Bool :=
+  match cfg.threads[i]? with
+  | none => none
+  | some t =>
+    match t.status with
+    | .runnable => some false
+    | .sleeping => some false
+    | .blocked a => bif cfg.heldByOther i a then none else some false
+    | .blockedInit c => bif (cfg.initing.lookup c).isSome then none else some false
+    | .waiting _ _ timed => some (!timed && !cfg.heap.interrupted P.classes t.obj)
+    | .waking a _ _ => bif cfg.heldByOther i a then none else some false
+    | .parked timed => some (!timed && !t.permit && !cfg.heap.interrupted P.classes t.obj)
+    | .terminated => none
+
+end Config
+
+/-! ### Whose turn it is -/
+
+/-- Make thread `j` the running thread: the heap gets its monitors and it becomes the JVM's
+    current thread. -/
+def Config.switchTo (cfg : Config) (j : Nat) : Config :=
+  bif decide (j = cfg.cur) then cfg
+  else
+    match cfg.threads[j]? with
+    | none => cfg
+    | some t =>
+      let cfg1 := cfg.modifyThread cfg.cur fun c => { c with locks := cfg.heap.locks }
+      { cfg1 with cur := j,
+                  heap := { cfg1.heap with locks := t.locks,
+                                           named := ("thread", t.obj) :: cfg1.heap.named.filter fun p => p.1 != "thread" } }
+
+/-- The threads that can take a step: first those that are ready, then those that could only
+    wake up without a reason.  The environment picks one by its position in this list; with
+    one ready thread and no other candidate there is nothing to ask.  `none`: no thread is
+    ready — the program is stuck for good, unless the environment wakes a thread that waits
+    or is parked. -/
+def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
+  let all := List.range cfg.threads.size
+  let ready := all.filter fun i => cfg.readiness P i == some false
+  let spurious := all.filter fun i => cfg.readiness P i == some true
+  let cands := ready ++ spurious
+  match cands with
+  | [] => none
+  | [i] => bif ready.isEmpty then
+             -- a single thread, asleep in wait or park: only the environment can wake it
+             (bif decide ((env.answer cfg.heap.asked "schedule" [0#64, 1#64, 0#64]).toNat % 2 = 1) then
+                some ({ cfg with heap := cfg.heap.ask }.switchTo i)
+              else none)
+           else some (cfg.switchTo i)
+  | _ =>
+    let pos := (ready.idxOf? cfg.cur).getD ready.length
+    let a := (env.answer cfg.heap.asked "schedule"
+      [BitVec.ofNat 64 ready.length, BitVec.ofNat 64 spurious.length, BitVec.ofNat 64 pos]).toNat
+    match cands[a % cands.length]? with
+    | some i => some ({ cfg with heap := cfg.heap.ask }.switchTo i)
+    | none => none
+
+/-! ### What the machine does itself -/
+
+/-- The id of the method `name` with `n` parameters that class `c` declares. -/
+def methodNamed (refl : Meta) (c : Nat) (name : String) (n : Nat) : Option Nat :=
+  ((refl.execs c).find? fun e => e.name == name && e.params.length == n).bind (·.id)
+
+/-- A request that throws a new `InterruptedException` with this message (`none`: without one),
+    by way of `jvm2lean/Boot.interruptedException`. -/
+def interruptedReq (refl : Meta) (msg : Option String) (h : Heap) : Option Req :=
+  match refl.classNamed "jvm2lean/Boot" with
+  | some b =>
+    (match msg with
+     | some s =>
+       (refl.declared b "interruptedException:(Ljava/lang/String;)V").map fun g =>
+         .invoke (.static b g) [.ref (.addr (h.newString s).1)] (h.newString s).2
+     | none =>
+       (refl.declared b "interrupted:(Ljava/lang/String;)V").map fun g => .invoke (.static b g) [.ref .null] h)
+  | none => none
+
+/-- The result of a step of the running thread: the machine goes on, or the program has its outcome. -/
+abbrev Stepped := Except Outcome Config
+
+/-- The heap is the one the outcome carries, if it carries one. -/
+def Config.withHeapOf (c : Config) : Outcome → Config
+  | .returned _ h => { c with heap := h }
+  | .threw _ h => { c with heap := h }
+  | _ => c
+
+/-- The running thread hands `o` back to its caller. -/
+def Config.finish (cfg : Config) (o : Outcome) : Stepped :=
+  .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
+
+/-- The running thread's next work is request `r` (in the heap `r` carries). -/
+def Config.continueWith (cfg : Config) (r : Req) : Stepped :=
+  .ok { cfg.modifyThread cfg.cur (fun t => { t with pending := .req r }) with heap := r.heap }
+
+def Config.returnVoid (cfg : Config) : Stepped := cfg.finish (.returned none cfg.heap)
+
+def Config.raiseSys (cfg : Config) (e : SysExn) (msg : SysMsg) : Stepped :=
+  cfg.continueWith (.sys e msg cfg.heap)
+
+def Config.raiseInterrupted (cfg : Config) (refl : Meta) (msg : Option String) : Stepped :=
+  match interruptedReq refl msg cfg.heap with
+  | some r => cfg.continueWith r
+  | none => .error (.unsupported "InterruptedException: its class is not part of the program")
+
+/-- Wake the threads in the wait set of the object at `a`: all of them, or the one at position
+    `which` among them. -/
+def Config.wake (cfg : Config) (P : Program) (a : Nat) (which : Option Nat) : Config :=
+  let waiters := (List.range cfg.threads.size).filter fun i =>
+    match cfg.threads[i]? with
+    | some t => (match t.status with | .waiting b _ _ => decide (b = a) | _ => false)
+    | none => false
+  let chosen := match which with
+    | none => waiters
+    | some k => (waiters[k % max waiters.length 1]?).toList
+  chosen.foldl (fun c i =>
+    match c.threads[i]? with
+    | some t =>
+      (match t.status with
+       | .waiting b n _ => c.setStatus P i (.waking b n true)
+       | _ => c)
+    | none => c) cfg
+
+/-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
+def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
+  let h := cfg.heap
+  let me := cfg.cur
+  match cfg.threads[me]? with
+  | none => .error .stuck
+  | some self =>
+  match key, args with
+  -- Thread.start0: a new thread whose work is `this.run()`; the JVM marks the Thread object
+  -- as started (`eetop`) and runnable
+  | "java/lang/Thread.start0:()V", [.ref (.addr t)] =>
+    (match refl.classNamed "java/lang/Thread" with
+     | some tc =>
+       (match methodNamed refl tc "run" 0 with
+        | some run =>
+          let h1 := (h.setFieldOf P.classes t "eetop" (.long (BitVec.ofNat 64 (cfg.threads.size + 1)))).setThreadStatus P.classes t .runnable
+          let rec0 : ThreadRec := { obj := t, pending := .req (.invoke (.virtual run) [.ref (.addr t)] h1), stack := [.endRun] }
+          { cfg with threads := cfg.threads.push rec0, heap := h1 }.returnVoid
+        | none => .error (.unsupported "Thread.start: Thread.run() is not part of the program"))
+     | none => .error (.unsupported "Thread.start: java.lang.Thread is not part of the program"))
+  | "java/lang/Thread.yield0:()V", [] => cfg.returnVoid
+  -- Thread.sleepNanos0: InterruptedException("sleep interrupted") if the thread is or gets
+  -- interrupted (the interrupt status is cleared); otherwise it goes on when it is scheduled
+  | "java/lang/Thread.sleepNanos0:(J)V", [.long _] =>
+    bif h.interrupted P.classes self.obj then
+      { cfg with heap := h.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl (some "sleep interrupted")
+    else
+      (match self.status with
+       | .sleeping => (cfg.setStatus P me .runnable).returnVoid
+       | _ => .ok (cfg.setStatus P me .sleeping))
+  -- Object.wait0 (JLS §17.2.1)
+  | "java/lang/Object.wait0:(J)V", [.ref (.addr a), .long timeout] =>
+    (match self.status with
+     | .waking b n notified =>
+       -- back from the wait set, and the monitor is free: take it again
+       let cfg1 := { cfg with heap := { h with locks := (b, n) :: h.locks.filter fun p => !decide (p.1 = b) } }.setStatus P me .runnable
+       bif !notified && cfg1.heap.interrupted P.classes self.obj then
+         { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl none
+       else cfg1.returnVoid
+     | .waiting b n _ =>
+       -- scheduled while waiting: an interrupt, the time-out, or a wake-up without a reason
+       .ok (cfg.setStatus P me (.waking b n false))
+     | _ =>
+       bif timeout.slt 0#64 then
+         .error (.unsupported "Object.wait with a negative time-out (IllegalArgumentException)")
+       else bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+       else bif h.interrupted P.classes self.obj then
+         { cfg with heap := h.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl none
+       else
+         .ok ({ cfg with heap := { h with locks := h.locks.filter fun p => !decide (p.1 = a) } }.setStatus P me
+               (.waiting a (h.lockCount a) (decide (timeout ≠ 0#64)))))
+  -- Object.notify / notifyAll: the caller must own the monitor; which waiting thread notify
+  -- wakes is not specified
+  | "java/lang/Object.notify:()V", [.ref (.addr a)] =>
+    bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+    else ({ cfg with heap := h.ask }.wake P a (some (env.answer h.asked "notify" []).toNat)).returnVoid
+  | "java/lang/Object.notifyAll:()V", [.ref (.addr a)] =>
+    bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+    else (cfg.wake P a none).returnVoid
+  -- Unsafe.park: returns at once if the permit is available (consuming it) or the thread is
+  -- interrupted; otherwise the thread is parked until it is scheduled again
+  | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int absolute, .long time] =>
+    (match self.status with
+     | .parked _ => ((cfg.modifyThread me fun t => { t with permit := false }).setStatus P me .runnable).returnVoid
+     | _ =>
+       bif self.permit then (cfg.modifyThread me fun t => { t with permit := false }).returnVoid
+       else bif h.interrupted P.classes self.obj then cfg.returnVoid
+       else .ok (cfg.setStatus P me (.parked (decide (absolute ≠ 0#32) || decide (time ≠ 0#64)))))
+  | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref r] =>
+    (match r with
+     | .null => cfg.returnVoid
+     | .addr t =>
+       (match cfg.indexOf? t with
+        | some i => (cfg.modifyThread i fun x => { x with permit := true }).returnVoid
+        -- a thread that has not been started: HotSpot does nothing
+        | none => cfg.returnVoid))
+  -- Thread.interrupt0: the Java code has set the interrupt status; the JVM wakes the thread
+  -- from wait (readiness looks at the status for sleep and park)
+  | "java/lang/Thread.interrupt0:()V", [.ref (.addr t)] =>
+    (match cfg.indexOf? t with
+     | some i =>
+       (match cfg.threads[i]? with
+        | some x =>
+          (match x.status with
+           | .waiting b n _ => (cfg.setStatus P i (.waking b n false)).returnVoid
+           | _ => cfg.returnVoid)
+        | none => cfg.returnVoid)
+     | none => cfg.returnVoid)
+  | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
+  | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
+    (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid
+  | _, _ => .error .stuck
+
+/-! ### One step of the running thread -/
+
+/-- The running thread carries out the step `nx` of its work. -/
+def Config.after (cfg : Config) (nx : Next) : Stepped :=
+  match nx with
+  | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
+  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r, stack := .fn k :: t.stack }) with heap := r.heap })
+
+/-- The JVM's end of a thread: terminated, no longer alive, and the threads waiting on its
+    `Thread` object are woken (`Thread.join`). -/
+def Config.endThread (cfg : Config) (P : Program) (i : Nat) : Config :=
+  match cfg.threads[i]? with
+  | some t =>
+    let cfg1 := cfg.setStatus P i .terminated
+    let cfg2 := { cfg1 with heap := cfg1.heap.setFieldOf P.classes t.obj "eetop" (.long 0#64) }
+    cfg2.wake P t.obj none
+  | none => cfg
+
+/-- The running thread is runnable (again). -/
+def Config.resume (cfg : Config) (P : Program) : Config :=
+  match cfg.threads[cfg.cur]? with
+  | some t => bif decide (t.status = .runnable) then cfg else cfg.setStatus P cfg.cur .runnable
+  | none => cfg
+
+/-- One step of the running thread.  `sn` is the step of a request: `stepNext P`, or something
+    proved equal to it. -/
+def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg : Config) : Stepped :=
+  match cfg.threads[cfg.cur]? with
+  | none => .error .stuck
+  | some self =>
+    let h := cfg.heap
+    match self.pending with
+    | .out o0 =>
+      let o := o0.setHeap h
+      (match o with
+       | .unsupported w => .error (.unsupported w)
+       | .stuck => .error .stuck
+       | _ =>
+         match self.stack with
+         | [] =>
+           -- the first thread's work is done: the outcome of the program
+           bif decide (cfg.cur = 0) then .error o else .error .stuck
+         | .fn k :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o)
+         | .endInit c :: rest =>
+           .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
+                  initing := cfg.initing.filter fun p => !decide (p.1 = c) })
+         | .endRun :: _ =>
+           (match refl.classNamed "java/lang/Thread" with
+            | some tc =>
+              (match o with
+               | .threw a h' =>
+                 (match methodNamed refl tc "dispatchUncaughtException" 1 with
+                  | some g =>
+                    .ok (cfg.modifyThread cfg.cur fun t =>
+                      { t with stack := [.endUncaught],
+                               pending := .req (.invoke (.special g) [.ref (.addr self.obj), .ref (.addr a)] h') })
+                  | none => .error (.unsupported "an uncaught exception in a thread: Thread.dispatchUncaughtException is not part of the program"))
+               | _ =>
+                 (match methodNamed refl tc "exit" 0 with
+                  | some g =>
+                    .ok (cfg.modifyThread cfg.cur fun t =>
+                      { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] h) })
+                  | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program")))
+            | none => .error .stuck)
+         | .endUncaught :: _ =>
+           -- whatever the handler did (HotSpot ignores an exception it throws), the thread exits
+           (match (refl.classNamed "java/lang/Thread").bind fun tc => methodNamed refl tc "exit" 0 with
+            | some g =>
+              .ok (cfg.modifyThread cfg.cur fun t =>
+                { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] h) })
+            | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program"))
+         | .endExit :: _ => .ok (cfg.endThread P cfg.cur))
+    | .req r0 =>
+      let r := r0.setHeap h
+      -- woken from wait, sleep or park, or a blocked thread whose turn has come: the native
+      -- method (or the instruction) is taken up again
+      (match r with
+       | .init c _ =>
+         bif h.started c then
+           (match cfg.initing.lookup c with
+            | some j =>
+              bif decide (j = cfg.cur) then run1 (cfg.resume P) r
+              else .ok (cfg.setStatus P cfg.cur (.blockedInit c))
+            | none => run1 (cfg.resume P) r)
+         else
+           -- this thread initialises the class; the frame below marks the end of it
+           (match P.classes c with
+            | some C =>
+              bif C.hasState then
+                run1 { (cfg.resume P).modifyThread cfg.cur (fun t => { t with stack := .endInit c :: t.stack }) with
+                       initing := (c, cfg.cur) :: cfg.initing } r
+              else run1 cfg r
+            | none => run1 cfg r)
+       | .exec m fr _ =>
+         (match m.code[fr.pc]?, fr.stack with
+          | some .monitorenter, .ref (.addr a) :: _ =>
+            bif cfg.heldByOther cfg.cur a then .ok (cfg.setStatus P cfg.cur (.blocked a))
+            else run1 (cfg.resume P) r
+          | _, _ => run1 cfg r)
+       | .invoke t args _ =>
+         (match resolve P t args h with
+          | .ok _ g =>
+            (match P.methods g with
+             | some gm =>
+               bif gm.native && isThreadNative gm.name then threadNative env refl P cfg gm.name args
+               else run1 cfg r
+             | none => run1 cfg r)
+          | _ => run1 cfg r)
+       | .sys _ _ _ => run1 cfg r)
+where
+  /-- Take the step of request `r` in the heap as it is now. -/
+  run1 (c : Config) (r : Req) : Stepped := c.after (sn (r.setHeap c.heap))
+
+/-- Run the machine: `n` steps at most. -/
+def runThreadsWith (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) : Nat → Config → Option Outcome
+  | 0, _ => none
+  | n+1, cfg =>
+    match cfg.pick env P with
+    | none => none
+    | some cfg1 =>
+      match cfg1.step env refl P sn with
+      | .error o => some o
+      | .ok cfg2 => runThreadsWith env refl P sn n cfg2
+
+/-- The machine with the steps of `JVM.run`. -/
+def runThreads (env : Env) (refl : Meta) (P : Program) : Nat → Config → Option Outcome :=
+  runThreadsWith env refl P (stepNext P)
+
+/-- The machine at the start of request `r`: one thread, the JVM's current thread. -/
+def Config.start (r : Req) : Option Config :=
+  match r.heap.named.lookup "thread" with
+  | some t => some { threads := #[{ obj := t, pending := .req r, stack := [] }], heap := r.heap }
+  | none => none
+
+end JVM

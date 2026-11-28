@@ -10,6 +10,7 @@
   `JVM.stepInstr`.
 -/
 import JVM.Exec
+import JVM.Steps
 
 set_option linter.unusedSimpArgs false
 
@@ -299,6 +300,25 @@ def runFast (P : Program) : Nat → Req → Option Outcome
   | n+1, .invoke t args h => invokeStep P (runFast P n) t args h
   | n+1, .init c h => initStep P (runFast P n) c h
   | n+1, .sys e msg h => sysStep P (runFast P n) e msg h
+
+/-- `stepNext` with the stores in place (for the machine with threads). -/
+def stepNextFast (P : Program) : Req → Next
+  | .exec m fr h =>
+    (match m.code[fr.pc]? with
+     | none => .done .stuck
+     | some i => (stepFast P i fr h).toNext P m fr)
+  | r => stepNext P r
+
+theorem stepNextFast_eq (P : Program) (r : Req) : stepNextFast P r = stepNext P r := by
+  cases r with
+  | exec m fr h =>
+    simp only [stepNextFast, stepNext, execNext]
+    cases m.code[fr.pc]? with
+    | none => rfl
+    | some i => simp only [stepFast_eq]
+  | invoke t args h => rfl
+  | init c h => rfl
+  | sys e msg h => rfl
 
 /-- The fast interpreter is the model. -/
 theorem runFast_eq (P : Program) (n : Nat) : runFast P n = run P n := by
