@@ -301,6 +301,7 @@ def nanBits (answer : BitVec 64) (w m : Nat) : Nat :=
     a Java program can observe. -/
 def isLinkageOnly (key : String) : Bool :=
   key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V" ||
+  key == "java/lang/ProcessImpl.init:()V" || key == "java/lang/ProcessHandleImpl.initNative:()V" ||
   key == "jdk/internal/misc/VM.initialize:()V" ||
   -- tells the JVM which Module object stands for the boot loader's unnamed module
   key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V" ||
@@ -1642,7 +1643,17 @@ def openFile (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (d : Nat) (na
     .ret none ((h'.fdOpen data append !write).2.setFd P d (h'.fdOpen data append !write).1 (bif write then some append else none))
   match h.fsKind env p with
   | (.dir, h1) => notFound "Is a directory" h1
-  | (.other, _) => .fail (.unsupported "opening something that is neither a file nor a directory")
+  | (.other, h1) =>
+    -- a device (`/dev/urandom`): it can be read; the bytes are the environment's, as many as
+    -- are asked for (the record of the descriptor is marked `descriptor n device`)
+    bif write then .fail (.unsupported "writing to something that is neither a file nor a directory")
+    else
+      (match env.text h1.asked "file contents" p with
+       | .ok bytes =>
+         let h2 := h1.ask.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
+         let o := h2.fdOpen h1.size false true
+         .ret none ({ o.2 with named := ("descriptor " ++ toString o.1 ++ " device", 0) :: o.2.named }.setFd P d o.1 none)
+       | .error msg => throwNamed refl "fileNotFound" (name ++ utf16 " (" ++ msg ++ utf16 ")") h1.ask)
   | (.absent, h1) =>
     bif create then
       (match h1.fsKind env (parentPath p) with
@@ -1656,6 +1667,20 @@ def openFile (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (d : Nat) (na
       (match h1.fsData env p with
        | .ok (a, h2) => opened a h2
        | .error msg => throwNamed refl "fileNotFound" (name ++ utf16 " (" ++ msg ++ utf16 ")") h1.ask)
+
+/-- A device never ends: when everything the environment gave has been read, it gives more. -/
+def Heap.refill (env : Env) (h : Heap) (n : Nat) : Heap :=
+  let key := "descriptor " ++ toString n
+  bif (h.named.lookup (key ++ " device")).isSome then
+    (match h.fdState n with
+     | some (_, dc, pos, d) =>
+       bif decide (d.size ≤ pos) then
+         (match env.text h.asked "device bytes" [n] with
+          | .ok bytes => h.ask.put dc (.iarr .byte (d ++ (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+          | .error _ => h.ask)
+       else h
+     | none => h)
+  else h
 
 /-- `readBytes(b, off, len)` of a stream (libjava `readBytes`): NullPointerException for a null
     array, IndexOutOfBoundsException for a bad range, 0 for `len = 0`, IOException "Stream
@@ -1674,7 +1699,7 @@ def readInto (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (b 
        else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
        else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
        else
-         (match unread env h fd.toNat with
+         (match unread env (h.refill env fd.toNat) fd.toNat with
           | some (rest, pc, pos, h1) =>
             bif rest.isEmpty then .ret (some (.int (-1#32))) h1
             else
@@ -1695,7 +1720,7 @@ def readOne (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) : Na
   | some (_, fd) =>
     bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
     else
-      (match unread env h fd.toNat with
+      (match unread env (h.refill env fd.toNat) fd.toNat with
        | some (b :: _, pc, pos, h1) => .ret (some (.int (BitVec.ofNat 32 b))) (h1.setPosition pc (pos + 1))
        | some ([], _, _, h1) => .ret (some (.int (-1#32))) h1
        | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
@@ -2802,6 +2827,28 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (some (.long (env.answer h.asked "maxMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
   | "java/lang/Runtime.totalMemory:()J", [_] =>
     .ret (some (.long (env.answer h.asked "totalMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  -- the time zone of the system, by its identifier (`null`: unknown, the JDK then uses GMT)
+  | "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;", [.ref _] =>
+    (match env.text h.asked "time zone" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref .null)) h.ask)
+  | "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", [] =>
+    (match env.text h.asked "GMT offset" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref .null)) h.ask)
+  -- VM.getNanoTimeAdjustment(offset): the nanoseconds between `offset` seconds after the epoch
+  -- and now, or -1 if that is more than 2^32 seconds
+  | "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J", [.long offset] =>
+    let now := (env.answer h.asked "nanoseconds since the epoch" []).toNat % 2 ^ 62
+    let secs : Int := (now / 1000000000 : Nat) - offset.toInt
+    .ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)
+                       else BitVec.ofInt 64 (secs * 1000000000 + (now % 1000000000 : Nat))))) h.ask
+  -- ProcessHandleImpl.isAlive0(pid): when the process started (milliseconds since the epoch),
+  -- or -1 if there is no such process
+  | "java/lang/ProcessHandleImpl.isAlive0:(J)J", [.long pid] =>
+    .ret (some (.long (env.answer h.asked "process start time" [pid] &&& 0x7FFFFFFFFFFF#64))) h.ask
+  | "java/lang/ProcessHandleImpl.getCurrentPid0:()J", [] =>
+    .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "process id" []).toNat % 4194304)))) h.ask
   -- Runtime.gc(): "a suggestion"; the model has no garbage collector
   | "java/lang/Runtime.gc:()V", [_] => .ret none h
   -- the environment variables: name, value, name, value, ... as byte arrays

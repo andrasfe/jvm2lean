@@ -112,6 +112,9 @@ public final class Transcriber {
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
         "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B",
+        "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;",
+        "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J",
+        "java/lang/ProcessHandleImpl.getCurrentPid0:()J", "java/lang/ProcessHandleImpl.isAlive0:(J)J",
         "java/util/zip/CRC32.update:(II)I", "java/util/zip/CRC32.updateBytes0:(I[BII)I", "java/util/zip/CRC32.updateByteBuffer0:(IJII)I",
         "java/util/zip/Adler32.update:(II)I", "java/util/zip/Adler32.updateBytes:(I[BII)I", "java/util/zip/Adler32.updateByteBuffer:(IJII)I",
         // java.nio.file on Unix (JVM/Native.lean: nioCall)
@@ -182,6 +185,7 @@ public final class Transcriber {
     /** Mirror of {@code JVM.isLinkageOnly}: native methods without any effect a program can observe. */
     public static boolean linkageOnly(String key) {
         return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V")
+            || key.equals("java/lang/ProcessImpl.init:()V") || key.equals("java/lang/ProcessHandleImpl.initNative:()V")
             || key.equals("jdk/internal/misc/VM.initialize:()V")
             || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
             || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
@@ -308,6 +312,26 @@ public final class Transcriber {
         "java/lang/Runtime.version",
         // Clock: the offset used last (a cache of the JVM's clock arithmetic)
         "java/time/Clock.offset",
+        // where the security properties were loaded from: set while java.security.Security is
+        // initialised, by the class that loads them for it
+        "java/security/Security$SecPropLoader.currentPath",
+        // the shutdown hooks of the application: made by the class's initialiser, taken away
+        // when the JVM shuts down
+        "java/lang/ApplicationShutdownHooks.hooks",
+        // how many threads use a provider list of their own (none, unless the program's code does)
+        "sun/security/jca/Providers.threadListsUsed",
+        // the list of security providers: read from the security properties by the class's
+        // initialiser; replaced when a provider is first used (by its loaded form) or when the
+        // program installs or removes one
+        "sun/security/jca/Providers.providerList",
+        // the providers the security properties prefer for some algorithms: parsed with the list
+        "sun/security/jca/ProviderList.preferredPropList",
+        // log events waiting for the logging system to be ready: none once the JVM has started
+        "jdk/internal/logger/BootstrapLogger$BootstrapExecutors.head",
+        "jdk/internal/logger/BootstrapLogger$BootstrapExecutors.tail",
+        "jdk/internal/logger/BootstrapLogger$BootstrapExecutors.executor",
+        // "is the LogManager configured?", found out when first asked
+        "jdk/internal/logger/BootstrapLogger.logManagerConfigured",
         // "this file system cannot copy a file directly": false until a first attempt fails
         "sun/nio/fs/UnixFileSystem.directCopyNotSupported");
 
@@ -572,6 +596,15 @@ public final class Transcriber {
     /** While a method is transcribed: do its string constants count as names of classes it may load? */
     private boolean namesClasses;
 
+    /**
+     * Classes of the JDK whose string constants name the classes that implement a service: the
+     * tables of the security providers (algorithm -> implementation class), from which
+     * {@code Provider.Service.newInstance} loads a class by name when the algorithm is asked for.
+     */
+    private static final Set<String> NAMING = Set.of("sun/security/provider/SunEntries");
+    /** While a method of a class of {@link #NAMING} is transcribed. */
+    private boolean serviceTable;
+
     /** Does the code look classes up by name (Class.forName, a class loader's loadClass)? */
     private static boolean looksUpClasses(CodeModel code) {
         for (CodeElement e : code.elementList()) {
@@ -709,6 +742,16 @@ public final class Transcriber {
             instantiate(c);
             need(init);
         }
+        // an implementation of a security service is made by its public constructor, with or
+        // without the one parameter the service takes
+        if (serviceTable && !c.isInterface && !c.isAbstract) {
+            for (MethodInfo m : c.methods.values()) {
+                if (m.name.equals("<init>") && m.is(java.lang.reflect.AccessFlag.PUBLIC)) {
+                    instantiate(c);
+                    need(m);
+                }
+            }
+        }
     }
 
     // ---- caller-sensitive methods ---------------------------------------------------
@@ -771,7 +814,8 @@ public final class Transcriber {
         currentCaller = caller;
         ClassInfo owner = mi.owner;
         Optional<CodeModel> code = Boot.patch(mi.key()).or(() -> mi.mm.code());
-        namesClasses = !owner.fromJdk || nestLooksUpClasses(owner);
+        namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name);
+        serviceTable = NAMING.contains(owner.name);
         loadsServices = code.isPresent() && createsServiceLoader(code.get());
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
             m.isNative = true;

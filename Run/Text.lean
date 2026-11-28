@@ -284,6 +284,8 @@ structure Settings where
   sandbox : Option String := none
   /-- The size of a page of memory on the harness's machine (line `pagesize <n>`). -/
   pageSize : Option Nat := none
+  /-- The time zone of the harness's machine (line `tz <hex>`). -/
+  timeZone : Option String := none
   /-- Files of the harness JVM's own installation (lines `file <path> <bytes>`): its
       configuration, its time zone data.  Every test environment has them. -/
   files : Std.HashMap String (List Nat) := {}
@@ -368,7 +370,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
        else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
        else BitVec.ofNat 64 ((pos + 1) % ready))
     else
-    if what == "file attributes" && s.known (args.map (·.toNat)) != 0 then
+    -- the system's sources of random bytes are devices
+    if what == "file attributes" && (args.map (·.toNat) == utf16 "/dev/urandom" || args.map (·.toNat) == utf16 "/dev/random") then 1
+    else if what == "file attributes" && s.known (args.map (·.toNat)) != 0 then
       BitVec.ofNat 64 (s.known (args.map (·.toNat)))
     else if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
       BitVec.ofNat 64 (if s.place (args.map (·.toNat)) == 1 then 3 else 0)
@@ -414,6 +418,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
       | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
+      | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777)
+      | "process id" => BitVec.ofNat 64 (4000 * seed + 21)
       | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 3)
       | "maxMemory" => BitVec.ofNat 64 (4294967296 * seed)
       | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
@@ -442,7 +448,15 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
     -- in and above the directory the harness keeps empty: no links (a path is its own
     -- canonical form), no files, no entries
-    if what == "file contents" && s.files.contains (String.ofList (arg.map Char.ofNat)) then
+    -- what a device gives: bytes that depend on the environment and on when they are asked for
+    if what == "device bytes" || (what == "file contents" && (arg == utf16 "/dev/urandom" || arg == utf16 "/dev/random")) then
+      .ok ((List.range 64).map fun i => (mix (UInt64.ofNat (random + 31 * i + seed))).toNat % 256)
+    else
+    -- the machine's time zone, if the harness recorded it
+    if what == "time zone" && s.timeZone.isSome then .ok (utf16 (s.timeZone.getD "UTC"))
+    else if what == "time zone" || what == "GMT offset" then
+      (if seed == 1 then .ok (utf16 (if what == "time zone" then "UTC" else "GMT")) else .error [])
+    else if what == "file contents" && s.files.contains (String.ofList (arg.map Char.ofNat)) then
       .ok ((s.files.get? (String.ofList (arg.map Char.ofNat))).getD [])
     else if (s.place arg != 0 || s.known arg != 0) && what == "canonical path" then .ok arg
     else if s.place arg == 2 && what == "file contents" then .error (utf16 "No such file or directory")
@@ -668,6 +682,7 @@ def parseSettings (text : String) : Except String Settings := do
       | some d => out := { out with cwd := d }
       | none => throw s!"bad line: {line}"
     | ["pagesize", v] => out := { out with pageSize := v.toNat? }
+    | ["tz", v] => out := { out with timeZone := unhex v }
     | ["file", n, d] =>
       match unhex n, unhexBytes (if d == "-" then "" else d) with
       | some n, some bs => out := { out with files := out.files.insert n bs }

@@ -1629,6 +1629,8 @@ public final class Harness {
                 // not readable: not recorded
             }
         }
+        // the time zone of this machine
+        sb.append("tz ").append(Ir.hex(java.util.TimeZone.getDefault().getID())).append('\n');
         // the size of a page of memory on this machine
         try {
             Class<?> u = Class.forName("sun.misc.Unsafe");
