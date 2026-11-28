@@ -95,9 +95,11 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
 mainly: virtual threads, method handles other than `VarHandle`s, classes defined at run
-time, writing files and `java.nio` file access, stack traces, and locale data other than
-English. Programs with several threads run on a second machine (`JVM/Threads.lean`) that is
-tested against the JVM like the first, but the theorems are about one thread.
+time, writing files and `java.nio` file access, `StackWalker`, and locale data other than
+English. Programs with several threads, and programs that look at a stack trace, run on a
+second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that
+is tested against the JVM like the first and proved to agree with it on one thread; the
+theorems about the subject are about one thread.
 `REPORT.md` lists what the test suites ran into.
 
 ## Running it

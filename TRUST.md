@@ -162,7 +162,8 @@ specification or, where that is silent, from what HotSpot does.
   of `JVM.run`). On one thread the two agree: `JVM.runThreads_one` (`JVM/ThreadsOne.lean`)
   proves that a run of `JVM.run` in which none of the native methods the machine carries
   out itself is called (`isThreadNative`: `start0`, `wait0`, `notify`, `park`, `sleepNanos0`,
-  …) is a run of the machine with the same outcome, whatever the environment answers; for
+  …) and no stack trace is turned into `StackTraceElement`s is a run of the machine with
+  the same outcome, whatever the environment answers; for
   runs that do call them (`Thread.sleep` on the only thread, say) the agreement is tested —
   the bytecode suite gives the same output on both. Each thread has its own stack; one step of the machine is one
   step of one thread, and **the environment chooses the thread** — so the machine has every
@@ -178,6 +179,33 @@ specification or, where that is silent, from what HotSpot does.
   The differential tests run a program with threads under three schedules (the running
   thread as long as it can run; a switch after every step; arbitrary) and report it as
   environment-dependent when the outcomes differ.
+
+- **Stack traces.** `Throwable.fillInStackTrace` makes a JVM record its stack. `JVM.run`
+  keeps no stack: the record it stores is an object of which only the identity is known,
+  and a run that turns one into `StackTraceElement`s (`getStackTrace`, `printStackTrace`)
+  is unsupported there. The machine with threads knows the frames of each thread (the
+  method and instruction of every pending call) and keeps the records, by throwable:
+  - what is recorded is what HotSpot records (`fill_in_stack_trace`): not the frames of
+    `fillInStackTrace` and of the throwable's constructors on top, not the frames of
+    classes generated at run time (lambdas) or of methods marked `@Hidden`, at most 1024
+    frames; an element gets the class, the method, the `SourceFile`, the line by the
+    `LineNumberTable` (translated to the model's instruction indices), the module with its
+    version, and the loader's name;
+  - the JVM's fields `backtrace` and `depth` of the throwable are not the JVM's: the
+    machine keeps the record outside the heap (so that the heap is the one `JVM.run`
+    has) and tells `StackTraceElement.of` how many frames there are;
+  - **the frames below the program's entry point are the environment's** (`Env.callers`):
+    a trace taken on the first thread ends with them. The test harness records the frames
+    below the methods it calls and gives them to the model's test environments;
+  - where the model has its own implementation of a JDK method, the frames are those of
+    that implementation. For reflection it is the JVM's own (`NativeAccessor.invoke0`),
+    which HotSpot uses when started with `-Djdk.reflect.useNativeAccessorOnly=true`: the
+    differential tests start it so;
+  - the harness loads the classes under test with a loader of its own, so the loader's
+    name in an element of such a class is `null` there and `app` in the model (as for a
+    class on the class path);
+  - `StackWalker`, and the stack trace of another thread (`Thread.getStackTrace`,
+    `getAllStackTraces`), are unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. The detail message is exact where the differential tests pin it
