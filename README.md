@@ -32,11 +32,12 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
    `System.out.println`, `BigInteger.multiply`: the model runs the bytecode of `java.base`
    from the pinned JDK. Only native methods are written by hand, each from its specification.
    Before a program runs, the model replays the JVM's own start-up (`tools/.../Boot.java`):
-   thread groups, the main thread, `System.initPhase1`.
+   thread groups, the main thread, system properties and standard streams, the module
+   system, the class loaders.
 3. **The environment is a parameter.** The clock, identity hash codes, the last bits of
-   `Math.sin`, the system properties: a program's run depends on them, the specifications do
-   not fix them. The model takes them from `JVM.Env`, about which nothing is assumed, and
-   theorems are stated for every `env`.
+   `Math.sin`, the system properties, standard input, the file system: a program's run
+   depends on them, the specifications do not fix them. The model takes them from
+   `JVM.Env`, about which nothing is assumed, and theorems are stated for every `env`.
 4. **Transcribe** (`tools/`): each JVM opcode maps to one constructor, or to `unsupported`
    with a reason. Linking (JVMS §5.4) is done here. `invokedynamic` call sites of javac's
    four bootstrap methods (string concatenation, lambdas, records, pattern `switch`) become
@@ -93,10 +94,9 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
-mainly: method handles other than `VarHandle`s, classes defined at run time, threads,
-reading files and standard input, stack traces, and whatever needs the JDK's module system
-at run time (`String.format` and other locale-sensitive formatting). `REPORT.md` lists what
-the test suites ran into.
+mainly: threads, method handles other than `VarHandle`s, classes defined at run time,
+writing files and `java.nio` file access, stack traces, and locale data other than English.
+`REPORT.md` lists what the test suites ran into.
 
 ## Running it
 

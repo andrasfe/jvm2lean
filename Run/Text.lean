@@ -696,6 +696,17 @@ def showOutcome (P : Program) (arrs : Array (Nat × Nat)) (skip : Nat) : Option 
       | some (.ref (.addr a)) => "ret " ++ showAt P h 2 a
       | some .top => "ret top") ++ showArrays P h arrs ++ showOut h skip
 
+/-! A count of the instructions the interpreter executes, for `JVMRUN_SHOWSTEPS` (how long a run
+is decides whether the Lean kernel can replay it: `scripts/tests2lean.py`).  The counter is a
+side effect the pure code does not see: `tick x` is `x`. -/
+
+initialize stepCounter : IO.Ref Nat ← IO.mkRef 0
+
+@[never_extract, noinline] unsafe def tickImpl {α : Type} (x : α) : α :=
+  unsafeBaseIO (do stepCounter.modify (· + 1); pure x)
+
+@[implemented_by tickImpl, noinline] def tick {α : Type} (x : α) : α := x
+
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
     allocates far more has left the JVM's path (its environment answered differently) and
@@ -705,7 +716,7 @@ def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
   | 0, _ => none
   | n+1, .exec m fr h =>
     if h.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
-    else execFast P (runBounded P maxObjs n) m fr h
+    else execFast P (runBounded P maxObjs n) m (tick fr) h
   | n+1, .invoke t args h => invokeStep P (runBounded P maxObjs n) t args h
   | n+1, .init c h => initStep P (runBounded P maxObjs n) c h
   | n+1, .sys e msg h => sysStep P (runBounded P maxObjs n) e msg h

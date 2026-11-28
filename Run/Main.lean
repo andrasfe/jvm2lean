@@ -42,8 +42,15 @@ def main (args : List String) : IO UInt32 := do
             | .error e => IO.eprintln e; return 3
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout
+      let showSteps := (← IO.getEnv "JVMRUN_SHOWSTEPS").isSome
       for c in cases do
-        out.putStrLn (runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome)
+        stepCounter.set 0
+        let line := runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome
+        if showSteps then
+          -- the instructions executed for this case, in all its environments together
+          out.putStr line
+          out.putStrLn s!" | steps {← stepCounter.get}"
+        else out.putStrLn line
       return 0
     | .error e, _, _ => IO.eprintln s!"program: {e}"; return 2
     | _, .error e, _ => IO.eprintln s!"cases: {e}"; return 2
