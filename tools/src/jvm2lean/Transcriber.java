@@ -858,8 +858,110 @@ public final class Transcriber {
      * tables of the security providers (algorithm -> implementation class), from which
      * {@code Provider.Service.newInstance} loads a class by name when the algorithm is asked for.
      */
-    private static final Set<String> NAMING = Set.of("sun/security/provider/SunEntries", "com/sun/crypto/provider/SunJCE",
+    private static final Set<String> NAMING = Set.of();
+
+    /** The tables of the security providers: their string constants are all the algorithms there are. */
+    private static final Set<String> PROVIDER_TABLES = Set.of("sun/security/provider/SunEntries", "com/sun/crypto/provider/SunJCE",
         "sun/security/rsa/SunRsaSignEntries", "sun/security/ec/SunEC", "sun/security/ssl/SunJSSE");
+
+    private Map<String, List<String>> servicesByName;
+    private final Set<String> algorithmsSeen = new java.util.HashSet<>();
+
+    /**
+     * A string constant that names an algorithm of a security provider of this JDK
+     * ({@code MessageDigest.getInstance("SHA-256")}, {@code Cipher.getInstance("AES/CBC/PKCS5Padding")}):
+     * the provider finds the implementation in its table of names, by the class's name
+     * ({@code Provider.Service.newInstance}).  The classes that implement an algorithm of that
+     * name (in any provider, under the name or an alias) become part of the program, with their
+     * public constructors.  The providers' own tables do not count: they name every algorithm.
+     * An algorithm whose name the program computes is reported by the model as a class that is
+     * not part of the translated program.
+     */
+    private void algorithmNamedBy(String s, ClassInfo owner) {
+        if (s.isEmpty() || s.length() > 60 || PROVIDER_TABLES.contains(owner.name) || !algorithmsSeen.add(s)) return;
+        if (servicesByName == null) {
+            servicesByName = new HashMap<>();
+            for (java.security.Provider p : java.security.Security.getProviders()) {
+                for (java.security.Provider.Service sv : p.getServices()) {
+                    servicesByName.computeIfAbsent(sv.getAlgorithm().toUpperCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(sv.getClassName());
+                    // (the aliases are entries "Alg.Alias.<type>.<alias>" of the provider)
+                    for (Map.Entry<Object, Object> e : p.entrySet()) {
+                        String key = String.valueOf(e.getKey());
+                        String prefix = "Alg.Alias." + sv.getType() + ".";
+                        if (key.startsWith(prefix) && String.valueOf(e.getValue()).equalsIgnoreCase(sv.getAlgorithm())) {
+                            servicesByName.computeIfAbsent(key.substring(prefix.length()).toUpperCase(java.util.Locale.ROOT), k -> new ArrayList<>())
+                                .add(sv.getClassName());
+                        }
+                    }
+                }
+            }
+        }
+        // (a transformation names the algorithm first: AES/CBC/PKCS5Padding)
+        String alg = s.indexOf('/') > 0 ? s.substring(0, s.indexOf('/')) : s;
+        for (String name : new String[] {s, alg}) {
+            List<String> impls = servicesByName.get(name.toUpperCase(java.util.Locale.ROOT));
+            if (impls == null) continue;
+            for (String cn : impls) {
+                ClassInfo c = classes.get(cn.replace('.', '/'));
+                if (c == null || c.hidden || c.isInterface || c.isAbstract) continue;
+                useClass(c.name);
+                needInit(c);
+                for (MethodInfo m : c.methods.values()) {
+                    if (m.name.equals("<init>") && m.is(AccessFlag.PUBLIC)) {
+                        instantiate(c);
+                        need(m);
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean implicitAlgorithmsDone;
+
+    /**
+     * The algorithms a program gets without naming them: the JDK reads their names from the
+     * security properties of its installation (conf/security/java.security: the default type
+     * of key store, the algorithms of the trust and key managers, the strong random number
+     * generators), and {@code new SecureRandom()} takes the first generator the providers have.
+     */
+    private void implicitAlgorithms(ClassInfo security) {
+        if (implicitAlgorithmsDone) return;
+        implicitAlgorithmsDone = true;
+        for (java.security.Provider p : java.security.Security.getProviders()) {
+            for (java.security.Provider.Service sv : p.getServices()) {
+                if (sv.getType().equals("SecureRandom")) algorithmNamedBy(sv.getAlgorithm(), security);
+            }
+        }
+        java.nio.file.Path conf = java.nio.file.Path.of(System.getProperty("java.home"), "conf", "security", "java.security");
+        try {
+            java.util.Properties props = new java.util.Properties();
+            try (java.io.Reader r = java.nio.file.Files.newBufferedReader(conf)) {
+                props.load(r);
+            }
+            for (String key : new java.util.TreeSet<>(props.stringPropertyNames())) {
+                if (key.startsWith("security.provider.") || key.startsWith("jdk.") || key.startsWith("package.")) continue;
+                for (String token : props.getProperty(key).split("[,:\\s]+")) algorithmNamedBy(token, security);
+            }
+        } catch (java.io.IOException e) {
+            // no such file: nothing is named
+        }
+    }
+
+    /** The protocols of the URLs the subject writes as constants ("https://..."): their handlers are part of the program. */
+    private final Set<String> protocolsNamed = new java.util.TreeSet<>(List.of("file", "jar", "jrt"));
+    private boolean urlHandlers;
+
+    private void protocolNamedBy(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(https?|ftp|mailto|jmod):").matcher(s);
+        if (m.find() && protocolsNamed.add(m.group(1)) && urlHandlers) urlHandlerClasses();
+    }
+
+    private void urlHandlerClasses() {
+        boolean was = namesClasses;
+        namesClasses = true;
+        for (String protocol : protocolsNamed) classNamedBy("sun.net.www.protocol." + protocol + ".Handler");
+        namesClasses = was;
+    }
 
     /**
      * Packages of the JDK whose classes find their implementations by name wherever they are
@@ -1000,7 +1102,6 @@ public final class Transcriber {
      */
     private void classNamedBy(String s) {
         if (!namesClasses) return;
-        charsetNamedBy(s);
         if (!s.matches("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+")) return;
         ClassInfo c = classes.get(s.replace('.', '/'));
         if (c == null || c.hidden) return;
@@ -1123,14 +1224,12 @@ public final class Transcriber {
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name) || namingPackage(owner.name);
         // URL's default factory makes the name of a protocol's handler from the protocol
-        // ("sun.net.www.protocol." + protocol + ".Handler"): the JDK's handlers
+        // ("sun.net.www.protocol." + protocol + ".Handler")
+        if (owner.name.equals("java/security/Security") || owner.name.equals("java/security/SecureRandom")) implicitAlgorithms(owner);
         if (mi.key().startsWith("java/net/URL$DefaultFactory.createURLStreamHandler:")) {
-            boolean was = namesClasses;
-            namesClasses = true;
-            for (String protocol : new String[] {"file", "jar", "jrt", "http", "https", "ftp", "mailto", "jmod"}) {
-                classNamedBy("sun.net.www.protocol." + protocol + ".Handler");
-            }
-            namesClasses = was;
+            // (those of the JDK's own URLs, and of the protocols the subject's URL constants name)
+            urlHandlers = true;
+            urlHandlerClasses();
         }
         serviceTable = NAMING.contains(owner.name);
         loadsServices = code.isPresent() && createsServiceLoader(code.get());
@@ -1416,6 +1515,11 @@ public final class Transcriber {
                     Ins o = Ins.of(Op.ldc_str);
                     o.s = s;
                     classNamedBy(s);
+                    algorithmNamedBy(s, current);
+                    if (!current.fromJdk) {
+                        charsetNamedBy(s);
+                        protocolNamedBy(s);
+                    }
                     return o;
                 }
                 if (v instanceof ClassDesc cd) {
