@@ -10248,6 +10248,7 @@ C	sun/util/resources/cldr/LocaleNames_en	9327
 C	sun/util/resources/cldr/TimeZoneNames	9328
 C	sun/util/resources/cldr/TimeZoneNames_en	9329
 C	sun/util/resources/cldr/provider/CLDRLocaleDataMetaInfo	9330
+C	sun/util/resources/provider/LocaleDataProvider	10251
 C	sun/util/resources/provider/NonBaseLocaleDataMetaInfo	9331
 C	sun/util/spi/CalendarProvider	6744
 M	apple/security/AppleProvider$ProviderService.<init>:(Ljava/security/Provider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V	36237
@@ -21117,6 +21118,7 @@ M	java/lang/Class.newInstance$from$sun_security_util_KeyStoreDelegator:()Ljava/l
 M	java/lang/Class.newInstance$from$sun_security_x509_X509Key:()Ljava/lang/Object;	36344
 M	java/lang/Class.newInstance$from$sun_util_calendar_CalendarSystem:()Ljava/lang/Object;	36345
 M	java/lang/Class.newInstance$from$sun_util_locale_provider_SPILocaleProviderAdapter:()Ljava/lang/Object;	40294
+M	java/lang/Class.newInstance$from$sun_util_resources_provider_LocaleDataProvider:()Ljava/lang/Object;	56051
 M	java/lang/Class.newInstance:()Ljava/lang/Object;	8809
 M	java/lang/Class.newReflectionData:(Ljava/lang/ref/SoftReference;I)Ljava/lang/Class$ReflectionData;	8810
 M	java/lang/Class.privateGetDeclaredConstructors:(Z)[Ljava/lang/reflect/Constructor;	8811
@@ -66211,6 +66213,10 @@ M	sun/util/resources/CalendarData.<init>:()V	47633
 M	sun/util/resources/CalendarData.getContents:()[[Ljava/lang/Object;	47634
 M	sun/util/resources/CurrencyNames.<init>:()V	47635
 M	sun/util/resources/CurrencyNames.getContents:()[[Ljava/lang/Object;	47636
+M	sun/util/resources/LocaleData$CommonResourceBundleProvider.<init>:()V	56052
+M	sun/util/resources/LocaleData$LocaleDataResourceBundleProvider.<init>:()V	56053
+M	sun/util/resources/LocaleData$LocaleDataResourceBundleProvider.toBundleName:(Ljava/lang/String;Ljava/util/Locale;)Ljava/lang/String;	56054
+M	sun/util/resources/LocaleData$LocaleDataResourceBundleProvider.toOtherBundleName:(Ljava/lang/String;Ljava/lang/String;Ljava/util/Locale;)Ljava/lang/String;	56055
 M	sun/util/resources/LocaleData$LocaleDataStrategy.<clinit>:()V	47637
 M	sun/util/resources/LocaleData$LocaleDataStrategy.<init>:()V	47638
 M	sun/util/resources/LocaleData$LocaleDataStrategy.getCandidateLocales:(Ljava/lang/String;Ljava/util/Locale;)Ljava/util/List;	47639
@@ -66294,6 +66300,9 @@ M	sun/util/resources/cldr/TimeZoneNames_en.getContents:()[[Ljava/lang/Object;	47
 M	sun/util/resources/cldr/provider/CLDRLocaleDataMetaInfo.<init>:()V	47717
 M	sun/util/resources/cldr/provider/CLDRLocaleDataMetaInfo.availableLanguageTags:(Ljava/lang/String;)Ljava/lang/String;	47718
 M	sun/util/resources/cldr/provider/CLDRLocaleDataMetaInfo.getType:()Lsun/util/locale/provider/LocaleProviderAdapter$Type;	47719
+M	sun/util/resources/provider/LocaleDataProvider.<init>:()V	56056
+M	sun/util/resources/provider/LocaleDataProvider.getBundle:(Ljava/lang/String;Ljava/util/Locale;)Ljava/util/ResourceBundle;	56057
+M	sun/util/resources/provider/LocaleDataProvider.loadResourceBundle:(Ljava/lang/String;)Ljava/util/ResourceBundle;	56058
 M	sun/util/resources/provider/NonBaseLocaleDataMetaInfo.<clinit>:()V	47720
 M	sun/util/resources/provider/NonBaseLocaleDataMetaInfo.<init>:()V	47721
 M	sun/util/resources/provider/NonBaseLocaleDataMetaInfo.availableLanguageTags:(Ljava/lang/String;)Ljava/lang/String;	47722
