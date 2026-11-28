@@ -473,10 +473,21 @@ public final class Transcriber {
     // ---- the closure ----------------------------------------------------------------
 
     /** Make sure the class has an entry in the class table; null if it cannot be found. */
+    private boolean whyShown;
+    /** The method being transcribed (for diagnosis). */
+    private String transcribing = "-";
+
     public ClassInfo useClass(String internalName) {
         ClassInfo c = classes.get(internalName);
         if (c == null) return null;
         if (programClasses.add(internalName)) {
+            // -Djvm2lean.why=<prefix>: say what makes the first class with this prefix part of the program
+            String why = System.getProperty("jvm2lean.why");
+            if (why != null && internalName.startsWith(why) && !whyShown) {
+                whyShown = true;
+                System.err.println("jvm2lean: " + internalName + " becomes part of the program while transcribing " + transcribing);
+                new Throwable().printStackTrace();
+            }
             for (String s : c.supers()) {
                 if (classes.get(s) != null) programClasses.add(s);
             }
@@ -868,7 +879,8 @@ public final class Transcriber {
     private final Set<String> algorithmsSeen = new java.util.HashSet<>();
 
     /**
-     * A string constant that names an algorithm of a security provider of this JDK
+     * A string constant given to a {@code getInstance} that names an algorithm of a security
+     * provider of this JDK
      * ({@code MessageDigest.getInstance("SHA-256")}, {@code Cipher.getInstance("AES/CBC/PKCS5Padding")}):
      * the provider finds the implementation in its table of names, by the class's name
      * ({@code Provider.Service.newInstance}).  The classes that implement an algorithm of that
@@ -939,9 +951,9 @@ public final class Transcriber {
             try (java.io.Reader r = java.nio.file.Files.newBufferedReader(conf)) {
                 props.load(r);
             }
-            for (String key : new java.util.TreeSet<>(props.stringPropertyNames())) {
-                if (key.startsWith("security.provider.") || key.startsWith("jdk.") || key.startsWith("package.")) continue;
-                for (String token : props.getProperty(key).split("[,:\\s]+")) algorithmNamedBy(token, security);
+            for (String key : new String[] {"keystore.type", "ssl.KeyManagerFactory.algorithm", "ssl.TrustManagerFactory.algorithm",
+                                            "securerandom.strongAlgorithms"}) {
+                for (String token : props.getProperty(key, "").split("[,:\\s]+")) algorithmNamedBy(token, security);
             }
         } catch (java.io.IOException e) {
             // no such file: nothing is named
@@ -1222,6 +1234,7 @@ public final class Transcriber {
                 if (ic != null) serialHooks(ic);
             }
         }
+        transcribing = mi.key();
         if (code.isPresent()) proxySites(code.get(), owner);
         if (code.isPresent()) namedMembers(code.get());
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
@@ -1523,9 +1536,9 @@ public final class Transcriber {
                     Ins o = Ins.of(Op.ldc_str);
                     o.s = s;
                     classNamedBy(s);
-                    // (in the JDK's own code only where it is given to a getInstance: its classes
-                    // are full of algorithm names in tables)
-                    if (!current.fromJdk || constantForGetInstance) algorithmNamedBy(s, current);
+                    // (where it is given to a getInstance: algorithms have names like "Default",
+                    // "Collection", "DOM", which are also just words)
+                    if (constantForGetInstance) algorithmNamedBy(s, current);
                     if (!current.fromJdk) {
                         charsetNamedBy(s);
                         protocolNamedBy(s);
