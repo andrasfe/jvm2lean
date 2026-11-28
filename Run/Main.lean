@@ -45,13 +45,12 @@ def main (args : List String) : IO UInt32 := do
       let out ← IO.getStdout
       let showSteps := (← IO.getEnv "JVMRUN_SHOWSTEPS").isSome
       for c in cases do
-        stepCounter.set 0
-        let line := runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome
-          ((← IO.getEnv "JVMRUN_MACHINE") == some "threads")
+        let (line, steps) := runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome
+          ((← IO.getEnv "JVMRUN_MACHINE") == some "threads") showSteps
         if showSteps then
           -- the instructions executed for this case, in all its environments together
           out.putStr line
-          out.putStrLn s!" | steps {← stepCounter.get}"
+          out.putStrLn s!" | steps {steps}"
         else out.putStrLn line
       return 0
     | .error e, _, _ => IO.eprintln s!"program: {e}"; return 2

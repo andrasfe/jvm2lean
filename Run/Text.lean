@@ -736,17 +736,6 @@ def showOutcome (P : Program) (arrs : Array (Nat × Nat)) (skip : Nat) : Option 
       | some (.ref (.addr a)) => "ret " ++ showAt P h 2 a
       | some .top => "ret top") ++ showArrays P h arrs ++ showOut h skip
 
-/-! A count of the instructions the interpreter executes, for `JVMRUN_SHOWSTEPS` (how long a run
-is decides whether the Lean kernel can replay it: `scripts/tests2lean.py`).  The counter is a
-side effect the pure code does not see: `tick x` is `x`. -/
-
-initialize stepCounter : IO.Ref Nat ← IO.mkRef 0
-
-@[never_extract, noinline] unsafe def tickImpl {α : Type} (x : α) : α :=
-  unsafeBaseIO (do stepCounter.modify (· + 1); pure x)
-
-@[implemented_by tickImpl, noinline] def tick {α : Type} (x : α) : α := x
-
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
     allocates far more has left the JVM's path (its environment answered differently) and
@@ -756,10 +745,32 @@ def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
   | 0, _ => none
   | n+1, .exec m fr h =>
     if h.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
-    else execFast P (runBounded P maxObjs n) m (tick fr) h
+    else execFast P (runBounded P maxObjs n) m fr h
   | n+1, .invoke t args h => invokeStep P (runBounded P maxObjs n) t args h
   | n+1, .init c h => initStep P (runBounded P maxObjs n) c h
   | n+1, .sys e msg h => sysStep P (runBounded P maxObjs n) e msg h
+
+/-- `Next.interp` with a count of the instructions executed. -/
+def interpCount (k : Req → Option Outcome × Nat) : Next → Option Outcome × Nat
+  | .done o => (some o, 0)
+  | .sub r f =>
+    match k r with
+    | (none, c) => (none, c)
+    | (some o, c) =>
+      match interpCount k (f o) with
+      | (o', c') => (o', c + c')
+
+/-- `runBounded` with a count of the instructions executed, for `JVMRUN_SHOWSTEPS` (how long a
+    run is decides whether the Lean kernel can replay it: `scripts/tests2lean.py`).  The same
+    run, one step at a time (`JVM.run_succ`, `JVM.stepNextFast_eq`). -/
+def runCounted (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome × Nat
+  | 0, _ => (none, 0)
+  | n+1, .exec m fr h =>
+    if h.objs.size > maxObjs then (some (.unsupported "resource limit of the test interpreter"), 0)
+    else
+      match interpCount (runCounted P maxObjs n) (stepNextFast P (.exec m fr h)) with
+      | (o, c) => (o, c + 1)
+  | n+1, r => interpCount (runCounted P maxObjs n) (stepNextFast P r)
 
 /-- `JVM.run`, printing each method entry and each exception the JVM raises on standard error
     (a debugging aid: it is the same function, built from the same steps). -/
@@ -786,19 +797,23 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
 
 /-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
     `JVM.stepNextFast_eq`), with the same bound on the number of objects as `runBounded`. -/
-def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (trace : Bool) :
-    Nat → Config → Option Outcome
-  | 0, _ => none
+def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (trace : Bool) (steps : Nat) :
+    Nat → Config → Option Outcome × Nat
+  | 0, _ => (none, steps)
   | n+1, cfg =>
-    if cfg.heap.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
+    if cfg.heap.objs.size > maxObjs then (some (.unsupported "resource limit of the test interpreter"), steps)
     else
       match cfg.pick env P with
-      | none => if trace then dbgTrace "no thread can run" fun _ => none else none
+      | none => if trace then dbgTrace "no thread can run" fun _ => (none, steps) else (none, steps)
       | some cfg1 =>
+        -- (the count is of the instructions executed)
+        let isExec := match cfg1.threads[cfg1.cur]? with
+          | some t => (match t.pending with | Pending.req (Req.exec _ _ _) => true | _ => false)
+          | none => false
         let go := fun (_ : Unit) =>
-          match (tick cfg1).step env refl P (stepNextFast P) with
-          | .error o => some o
-          | .ok cfg2 => runThreadsBounded env refl P maxObjs trace n cfg2
+          match cfg1.step env refl P (stepNextFast P) with
+          | .error o => (some o, steps + (bif isExec then 1 else 0))
+          | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
         if trace then
           match cfg1.threads[cfg1.cur]? with
           | some t =>
@@ -829,14 +844,24 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
         | some (.returned _ h') => .ok h'
         | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P #[] 0 o)) (.ok h)
 
+/-- Do the environments `es` give the outcome `s` too?  With the instructions they executed
+    until the answer was known. -/
+def agreeAll (one : TestEnv → String × Bool × Nat) (s : String) : List TestEnv → Bool × Nat
+  | [] => (true, 0)
+  | e :: es =>
+    match one e with
+    | (s', _, n) =>
+      if s' == s then (match agreeAll one s es with | (b, m) => (b, n + m)) else (false, n)
+
 /-- Run a case in every test environment (each with its own start-up, which already asks
     the environment for a few things).  Different outcomes mean the result depends on
     something the JVM specification leaves open: `envdep`, with the first outcome for
-    information. -/
+    information.  With `count`, the second component is the number of instructions executed,
+    in all the environments together. -/
 def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked : Bool := false)
-    (threads : Bool := false) : String :=
+    (threads : Bool := false) (count : Bool := false) : String × Nat :=
   match envs with
-  | [] => c.id ++ " stuck"
+  | [] => (c.id ++ " stuck", 0)
   | e₁ :: rest =>
     let one := fun (e : TestEnv) =>
       let P := e.P
@@ -845,17 +870,21 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
       let r : Req := .invoke (.static c.cls c.method) vs h
       -- `threads` (JVMRUN_MACHINE=threads): everything on the machine with threads, to compare it
       -- with `JVM.run` on programs with one thread
-      let o1 : Option Outcome := if threads then some (Outcome.unsupported "thread operation (asked for)")
-                else if trace then runTraced P c.fuel r else runBounded P (h0.objs.size + 3000000) c.fuel r
+      let o1 : Option Outcome × Nat :=
+        if threads then (some (Outcome.unsupported "thread operation (asked for)"), 0)
+        else if trace then (runTraced P c.fuel r, 0)
+        else if count then runCounted P (h0.objs.size + 3000000) c.fuel r
+        else (runBounded P (h0.objs.size + 3000000) c.fuel r, 0)
       -- a run that needs another thread: the machine with threads takes over from the start
-      let o := match o1 with
+      let o2 : Option Outcome × Nat := match o1.1 with
         | some (.unsupported w) =>
           if w.startsWith "thread operation " then
             (match Config.start r with
-             | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) trace c.fuel cfg
+             | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) trace 0 c.fuel cfg
              | none => o1)
           else o1
         | _ => o1
+      let o := o2.1
       -- with `showAsked`: how many questions the run put to its environment (none: its outcome
       -- is the same in every environment)
       let asked : Nat := match o with
@@ -863,10 +892,13 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
         | some (.threw _ h') => h'.asked - h0.asked
         | _ => 0
       (showOutcome P arrs h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
-       match o with | some (.unsupported _) => true | none => true | _ => false)
-    let (s₁, final) := one e₁
-    if final then c.id ++ " " ++ s₁
-    else if rest.all (fun e => (one e).1 == s₁) then c.id ++ " " ++ s₁
-    else c.id ++ " envdep " ++ s₁
+       (match o with | some (.unsupported _) => true | none => true | _ => false), o2.2)
+    match one e₁ with
+    | (s₁, final, n₁) =>
+      if final then (c.id ++ " " ++ s₁, n₁)
+      else
+        match agreeAll one s₁ rest with
+        | (true, n) => (c.id ++ " " ++ s₁, n₁ + n)
+        | (false, n) => (c.id ++ " envdep " ++ s₁, n₁ + n)
 
 end JVM.Text
