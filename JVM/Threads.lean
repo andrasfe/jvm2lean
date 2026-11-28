@@ -425,103 +425,117 @@ def Config.resume (cfg : Config) (P : Program) : Config :=
   | some t => bif decide (t.status = .runnable) then cfg else cfg.setStatus P cfg.cur .runnable
   | none => cfg
 
-/-- One step of the running thread.  `sn` is the step of a request: `stepNext P`, or something
-    proved equal to it. -/
+/-- Take the step of request `r` in the heap as it is now.  `sn` is the step of a request:
+    `stepNext P`, or something proved equal to it. -/
+def Config.run1 (sn : Req → Next) (c : Config) (r : Req) : Stepped := c.after (sn (r.setHeap c.heap))
+
+/-- The running thread (`self`) hands the outcome `o` to the frame on top of its stack. -/
+def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec) (o : Outcome) : Stepped :=
+  match o with
+  | .unsupported w => .error (.unsupported w)
+  | .stuck => .error .stuck
+  | _ =>
+    match self.stack with
+    | [] =>
+      -- the first thread's work is done: the outcome of the program
+      bif decide (cfg.cur = 0) then .error o else .error .stuck
+    | .fn k :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o)
+    | .endInit c :: rest =>
+      .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
+             initing := cfg.initing.erase (c, cfg.cur) })
+    | .endRun :: _ =>
+      (match refl.classNamed "java/lang/Thread" with
+       | some tc =>
+         (match o with
+          | .threw a h' =>
+            (match methodNamed refl tc "dispatchUncaughtException" 1 with
+             | some g =>
+               .ok (cfg.modifyThread cfg.cur fun t =>
+                 { t with stack := [.endUncaught],
+                          pending := .req (.invoke (.special g) [.ref (.addr self.obj), .ref (.addr a)] h') })
+             | none => .error (.unsupported "an uncaught exception in a thread: Thread.dispatchUncaughtException is not part of the program"))
+          | _ =>
+            (match methodNamed refl tc "exit" 0 with
+             | some g =>
+               .ok (cfg.modifyThread cfg.cur fun t =>
+                 { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] cfg.heap) })
+             | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program")))
+       | none => .error .stuck)
+    | .endUncaught :: _ =>
+      -- whatever the handler did (HotSpot ignores an exception it throws), the thread exits
+      (match (refl.classNamed "java/lang/Thread").bind fun tc => methodNamed refl tc "exit" 0 with
+       | some g =>
+         .ok (cfg.modifyThread cfg.cur fun t =>
+           { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] cfg.heap) })
+       | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program"))
+    | .endExit :: _ =>
+      -- the JVM ends the thread holding the monitor of its `Thread` object (HotSpot's
+      -- `ensure_join`): a thread that is between `isAlive()` and `wait()` in `join`
+      -- cannot miss the wake-up
+      bif cfg.heldByOther cfg.cur self.obj then .ok (cfg.setStatus P cfg.cur (.blocked self.obj))
+      else .ok (cfg.endThread P cfg.cur)
+
+/-- The running thread's request is the initialisation of class `c`: it waits while another
+    thread initialises the class; if it starts the initialisation itself, a frame marks the
+    end of it. -/
+def Config.stepInit (P : Program) (sn : Req → Next) (cfg : Config) (c : Nat) : Stepped :=
+  let r := Req.init c cfg.heap
+  bif cfg.heap.started c then
+    (match cfg.initing.lookup c with
+     | some j =>
+       bif decide (j = cfg.cur) then (cfg.resume P).run1 sn r
+       else .ok (cfg.setStatus P cfg.cur (.blockedInit c))
+     | none => (cfg.resume P).run1 sn r)
+  else
+    (match P.classes c with
+     | some C =>
+       bif C.hasState then
+         Config.run1 sn { (cfg.resume P).modifyThread cfg.cur (fun t => { t with stack := .endInit c :: t.stack }) with
+                          initing := (c, cfg.cur) :: cfg.initing } r
+       else cfg.run1 sn r
+     | none => cfg.run1 sn r)
+
+/-- The running thread's request is an instruction: before `monitorenter` it waits while
+    another thread holds the monitor. -/
+def Config.stepExec (P : Program) (sn : Req → Next) (cfg : Config) (m : Method) (fr : Frame) : Stepped :=
+  let r := Req.exec m fr cfg.heap
+  match m.code[fr.pc]?, fr.stack with
+  | some .monitorenter, .ref (.addr a) :: _ =>
+    bif cfg.heldByOther cfg.cur a then .ok (cfg.setStatus P cfg.cur (.blocked a))
+    else (cfg.resume P).run1 sn r
+  | _, _ => cfg.run1 sn r
+
+/-- The running thread's request is a call: the machine carries out the native methods of the
+    list `isThreadNative` itself (a static method's class is initialised by the call: the
+    machine takes over when that has happened). -/
+def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg : Config)
+    (t : Target) (args : List Value) : Stepped :=
+  let r := Req.invoke t args cfg.heap
+  match resolve P t args cfg.heap with
+  | .ok ci g =>
+    (match P.methods g with
+     | some gm =>
+       bif gm.native && isThreadNative gm.name &&
+           (match ci with | some c => cfg.heap.started c | none => true) then
+         threadNative env refl P cfg gm.name args
+       else cfg.run1 sn r
+     | none => cfg.run1 sn r)
+  | _ => cfg.run1 sn r
+
+/-- One step of the running thread: it hands an outcome to the frame on top of its stack, or
+    takes the step of its request in the heap as it is now (a thread woken from wait, sleep
+    or park, or a blocked thread whose turn has come, takes its native method or instruction
+    up again). -/
 def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg : Config) : Stepped :=
   match cfg.threads[cfg.cur]? with
   | none => .error .stuck
   | some self =>
-    let h := cfg.heap
     match self.pending with
-    | .out o0 =>
-      let o := o0.setHeap h
-      (match o with
-       | .unsupported w => .error (.unsupported w)
-       | .stuck => .error .stuck
-       | _ =>
-         match self.stack with
-         | [] =>
-           -- the first thread's work is done: the outcome of the program
-           bif decide (cfg.cur = 0) then .error o else .error .stuck
-         | .fn k :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o)
-         | .endInit c :: rest =>
-           .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
-                  initing := cfg.initing.erase (c, cfg.cur) })
-         | .endRun :: _ =>
-           (match refl.classNamed "java/lang/Thread" with
-            | some tc =>
-              (match o with
-               | .threw a h' =>
-                 (match methodNamed refl tc "dispatchUncaughtException" 1 with
-                  | some g =>
-                    .ok (cfg.modifyThread cfg.cur fun t =>
-                      { t with stack := [.endUncaught],
-                               pending := .req (.invoke (.special g) [.ref (.addr self.obj), .ref (.addr a)] h') })
-                  | none => .error (.unsupported "an uncaught exception in a thread: Thread.dispatchUncaughtException is not part of the program"))
-               | _ =>
-                 (match methodNamed refl tc "exit" 0 with
-                  | some g =>
-                    .ok (cfg.modifyThread cfg.cur fun t =>
-                      { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] h) })
-                  | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program")))
-            | none => .error .stuck)
-         | .endUncaught :: _ =>
-           -- whatever the handler did (HotSpot ignores an exception it throws), the thread exits
-           (match (refl.classNamed "java/lang/Thread").bind fun tc => methodNamed refl tc "exit" 0 with
-            | some g =>
-              .ok (cfg.modifyThread cfg.cur fun t =>
-                { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] h) })
-            | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program"))
-         | .endExit :: _ =>
-           -- the JVM ends the thread holding the monitor of its `Thread` object (HotSpot's
-           -- `ensure_join`): a thread that is between `isAlive()` and `wait()` in `join`
-           -- cannot miss the wake-up
-           bif cfg.heldByOther cfg.cur self.obj then .ok (cfg.setStatus P cfg.cur (.blocked self.obj))
-           else .ok (cfg.endThread P cfg.cur))
-    | .req r0 =>
-      let r := r0.setHeap h
-      -- woken from wait, sleep or park, or a blocked thread whose turn has come: the native
-      -- method (or the instruction) is taken up again
-      (match r with
-       | .init c _ =>
-         bif h.started c then
-           (match cfg.initing.lookup c with
-            | some j =>
-              bif decide (j = cfg.cur) then run1 (cfg.resume P) r
-              else .ok (cfg.setStatus P cfg.cur (.blockedInit c))
-            | none => run1 (cfg.resume P) r)
-         else
-           -- this thread initialises the class; the frame below marks the end of it
-           (match P.classes c with
-            | some C =>
-              bif C.hasState then
-                run1 { (cfg.resume P).modifyThread cfg.cur (fun t => { t with stack := .endInit c :: t.stack }) with
-                       initing := (c, cfg.cur) :: cfg.initing } r
-              else run1 cfg r
-            | none => run1 cfg r)
-       | .exec m fr _ =>
-         (match m.code[fr.pc]?, fr.stack with
-          | some .monitorenter, .ref (.addr a) :: _ =>
-            bif cfg.heldByOther cfg.cur a then .ok (cfg.setStatus P cfg.cur (.blocked a))
-            else run1 (cfg.resume P) r
-          | _, _ => run1 cfg r)
-       | .invoke t args _ =>
-         (match resolve P t args h with
-          | .ok ci g =>
-            (match P.methods g with
-             | some gm =>
-               -- (a static method's class is initialised by the call: the machine takes over
-               -- when that has happened)
-               bif gm.native && isThreadNative gm.name &&
-                   (match ci with | some c => h.started c | none => true) then
-                 threadNative env refl P cfg gm.name args
-               else run1 cfg r
-             | none => run1 cfg r)
-          | _ => run1 cfg r)
-       | .sys _ _ _ => run1 cfg r)
-where
-  /-- Take the step of request `r` in the heap as it is now. -/
-  run1 (c : Config) (r : Req) : Stepped := c.after (sn (r.setHeap c.heap))
+    | .out o => cfg.stepOut refl P self (o.setHeap cfg.heap)
+    | .req (.init c _) => cfg.stepInit P sn c
+    | .req (.exec m fr _) => cfg.stepExec P sn m fr
+    | .req (.invoke t args _) => cfg.stepInvoke env refl P sn t args
+    | .req (.sys e msg _) => cfg.run1 sn (.sys e msg cfg.heap)
 
 /-- Run the machine: `n` steps at most. -/
 def runThreadsWith (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) : Nat → Config → Option Outcome

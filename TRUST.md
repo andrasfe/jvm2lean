@@ -159,8 +159,12 @@ specification or, where that is silent, from what HotSpot does.
   one thread: `Thread.start`, `Object.wait`, `LockSupport.park` end a run of it as
   unsupported. `JVM/Threads.lean` is a second machine for programs with several threads,
   built from the same steps (`JVM/Steps.lean` proves that the steps it takes are the steps
-  of `JVM.run`; that the whole machine agrees with `JVM.run` on a program with one thread is
-  tested, not yet proved). Each thread has its own stack; one step of the machine is one
+  of `JVM.run`). On one thread the two agree: `JVM.runThreads_one` (`JVM/ThreadsOne.lean`)
+  proves that a run of `JVM.run` in which none of the native methods the machine carries
+  out itself is called (`isThreadNative`: `start0`, `wait0`, `notify`, `park`, `sleepNanos0`,
+  …) is a run of the machine with the same outcome, whatever the environment answers; for
+  runs that do call them (`Thread.sleep` on the only thread, say) the agreement is tested —
+  the bytecode suite gives the same output on both. Each thread has its own stack; one step of the machine is one
   step of one thread, and **the environment chooses the thread** — so the machine has every
   interleaving of the threads' steps, and nothing else:
   - a program with a data race can behave on a real JVM in ways no interleaving explains
