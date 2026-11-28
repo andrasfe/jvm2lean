@@ -296,8 +296,12 @@ specification or, where that is silent, from what HotSpot does.
   (`ThreadBuilders.BoundVirtualThread`, the JDK's implementation for JVMs without
   continuations), so a virtual thread is a thread like any other to the scheduler, which
   the environment is.
-  Otherwise the assumptions hold for a default `java` command:
-  - no garbage collector: a `Reference` is never cleared, a finalizer or cleaner never runs;
+  Beyond that the model assumes:
+  - no garbage collection: a `Reference` is never cleared, a finalizer or cleaner never
+    runs, `System.gc()` does nothing. That is one of the behaviours the specification
+    allows a JVM (it need never collect), not the one HotSpot usually shows: a program
+    that waits for a reference to be cleared does not get there in the model, and a result
+    that depends on whether one has been cleared is the model's "not cleared";
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
   - no class-data archive (the JDK computes at start-up what an archive would hold; by the
@@ -307,8 +311,7 @@ specification or, where that is silent, from what HotSpot does.
     with another width than the field's reads and writes the bytes of its slot, and access
     outside an object is unsupported;
   - writing to standard output and standard error succeeds. What is written is part of the
-    outcome and is compared byte for byte;
-  - method handles other than `VarHandle`s are unsupported.
+    outcome and is compared byte for byte.
 
 - **Threads.** `JVM.run`, which the theorems of this project are about, is the semantics of
   one thread: `Thread.start`, `Object.wait`, `LockSupport.park` end a run of it as
