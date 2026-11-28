@@ -90,6 +90,8 @@ public final class Transcriber {
         "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;",
         "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;",
         "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
+        "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z",
+        "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;",
         "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/reflect/Array.getLength:(Ljava/lang/Object;)I",
@@ -216,6 +218,7 @@ public final class Transcriber {
     public static boolean linkageOnly(String key) {
         return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V")
             || key.equals("java/lang/ProcessImpl.init:()V") || key.equals("java/lang/ProcessHandleImpl.initNative:()V")
+            || key.equals("java/io/ObjectStreamClass.initNative:()V")
             || key.equals("jdk/internal/misc/VM.initialize:()V")
             || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
             || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
@@ -346,6 +349,10 @@ public final class Transcriber {
         "java/net/ServerSocket.factory", "java/net/URL.factory", "java/net/Socket.factory",
         // Runtime.version(): parsed from the JDK's version properties when first asked for
         "java/lang/Runtime.version",
+        // the filter and the filter factory of deserialization: set by the class's initialiser
+        // from the properties jdk.serialFilter and jdk.serialFilterFactory, changed only by
+        // ObjectInputFilter.Config.setSerialFilter / setSerialFilterFactory
+        "java/io/ObjectInputFilter$Config.serialFilter", "java/io/ObjectInputFilter$Config.serialFilterFactory",
         // Clock: the offset used last (a cache of the JVM's clock arithmetic)
         "java/time/Clock.offset",
         // where the security properties were loaded from: set while java.security.Security is

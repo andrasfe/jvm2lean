@@ -458,6 +458,26 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid
+  -- VM.latestUserDefinedLoader0 (`JVM_LatestUserDefinedLoader`): the loader of the innermost
+  -- frame whose class neither the boot loader nor the platform loader defined.  The program's
+  -- classes that qualify are the application's; then come the frames of the program's caller.
+  | "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;", [] =>
+    bif (cfg.sites me).any (fun s =>
+          match refl.classNamed (keyOwner s.1) with
+          | some c => decide (P.classes.loaderOf (.cls c) = 2)
+          | none => false) then
+      (match h.named.lookup "class loader 2" with
+       | some a => cfg.finish (.returned (some (.ref (.addr a))) h)
+       | none => .error (.unsupported "the application class loader before the JVM has made it"))
+    else
+      (match env.callers.find? (fun f => f.classLoaderName.isSome && f.classLoaderName != some "platform") with
+       | some f =>
+         bif f.classLoaderName == some "app" then
+           (match h.named.lookup "class loader 2" with
+            | some a => cfg.finish (.returned (some (.ref (.addr a))) h)
+            | none => .error (.unsupported "the application class loader before the JVM has made it"))
+         else .error (.unsupported "a class loader of the program's caller")
+       | none => cfg.finish (.returned (some (.ref .null)) h))
   -- StackTraceElement.initStackTraceElements(elements, backtrace, depth): the elements of the
   -- record that belongs to `backtrace`, then those of the program's callers
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",

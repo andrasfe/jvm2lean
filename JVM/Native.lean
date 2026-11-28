@@ -363,6 +363,7 @@ def nanBits (answer : BitVec 64) (w m : Nat) : Nat :=
 def isLinkageOnly (key : String) : Bool :=
   key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V" ||
   key == "java/lang/ProcessImpl.init:()V" || key == "java/lang/ProcessHandleImpl.initNative:()V" ||
+  key == "java/io/ObjectStreamClass.initNative:()V" ||
   key == "jdk/internal/misc/VM.initialize:()V" ||
   -- tells the JVM which Module object stands for the boot loader's unnamed module
   key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V" ||
@@ -2882,7 +2883,8 @@ def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
   key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
   -- (the stack is the machine's)
-  key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V"
+  key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V" ||
+  key == "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;"
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
@@ -3556,6 +3558,15 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- the JVM's record of a stack as `StackTraceElement`s: `JVM.run` keeps no stack
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V", _ =>
     .fail (.unsupported "a stack trace (needs the machine with threads)")
+  | "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;", _ =>
+    .fail (.unsupported "the class loaders on the stack (needs the machine with threads)")
+  -- ObjectStreamClass.hasStaticInitializer (the JDK's ObjectStreamClass.c): does the class
+  -- itself declare a static initialiser?
+  | "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (boolVal ((refl.execs c).any fun e => e.name == "<clinit>")) h
+     | some _ => .ret (boolVal false) h
+     | none => .fail .stuck)
   | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
   | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
   | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"
