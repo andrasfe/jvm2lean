@@ -66,7 +66,9 @@ specification or, where that is silent, from what HotSpot does.
   it, and in each of them the wall clock is one clock (`System.currentTimeMillis` and the
   JVM's high-resolution time read the same, advancing): with two unrelated clocks the
   JDK's `Clock.currentInstant` ends in `InternalError`, which every run that creates a
-  timestamp would then have as one of its outcomes.
+  timestamp would then have as one of its outcomes. In each of them, too, the program may
+  read, write and execute every file that exists (the tests run as the owner of their
+  files); in the model whether it may is the environment's answer (`access`).
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -184,8 +186,15 @@ specification or, where that is silent, from what HotSpot does.
   in the differential tests such a run is *environment-dependent* unless its outcome does
   not depend on the answers. The tests run in a directory the harness empties before every
   run (so every test environment knows it is empty) and compare what is in it afterwards.
+  What the program sets with `chmod` is what `stat` reports afterwards; whether the program
+  may read, write or execute something (`access`) stays the environment's answer (the
+  model has no users). A file can be mapped into memory (`FileChannel.map`): a shared
+  mapping *is* the contents of the file — one block of bytes in the model, so writes
+  through the mapping are in the file and the other way round — and a private mapping is a
+  copy.
   The resources of the run-time image are not environment: the translator records their
-  names, and for `java.base` their bytes. Nor is which files the installation has: the
+  names, and for `java.base` (and `java.xml`, for a program that has classes of it) their
+  bytes; a `jrt:` URL reads them from the same tables. Nor is which files the installation has: the
   harness records the files in the JDK's `conf` and `lib` directories (and the contents of
   its configuration), and every test environment has exactly those — so the optional
   files the JDK looks for (`lib/currency.properties`, ...) are absent in the model as they

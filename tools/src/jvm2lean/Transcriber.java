@@ -83,7 +83,7 @@ public final class Transcriber {
         "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D",
         "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
         "java/lang/Shutdown.halt0:(I)V", "java/lang/Shutdown.beforeHalt:()V",
-        "java/lang/ProcessHandleImpl.parent0:(JJ)J",
+        "java/lang/ProcessHandleImpl.parent0:(JJ)J", "java/io/Console.istty:()Z",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",
@@ -165,6 +165,7 @@ public final class Transcriber {
         "sun/nio/fs/UnixNativeDispatcher.getcwd:()[B", "sun/nio/fs/UnixNativeDispatcher.strerror:(I)[B",
         "sun/nio/fs/UnixNativeDispatcher.stat0:(JLsun/nio/fs/UnixFileAttributes;)I", "sun/nio/fs/UnixNativeDispatcher.lstat0:(JLsun/nio/fs/UnixFileAttributes;)V",
         "sun/nio/fs/UnixNativeDispatcher.fstat0:(ILsun/nio/fs/UnixFileAttributes;)V", "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I",
+        "sun/nio/fs/UnixNativeDispatcher.chmod0:(JI)V",
         "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", "sun/nio/fs/UnixNativeDispatcher.close0:(I)V",
         "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", "sun/nio/fs/UnixNativeDispatcher.dup:(I)I",
         "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
@@ -2044,7 +2045,9 @@ public final class Transcriber {
                 || n.equals("getFields") || n.equals("getDeclaredFields"));
             // (the start-up initialises classes by name: Boot.init; so does Unsafe.ensureClassInitialized)
             boolean initCall = (owner.equals(Boot.CLASS) && n.equals("init"))
-                || (owner.equals("jdk/internal/misc/Unsafe") && n.equals("ensureClassInitialized"));
+                || (owner.equals("jdk/internal/misc/Unsafe") && n.equals("ensureClassInitialized"))
+                || (owner.equals("jdk/internal/access/SharedSecrets") && n.equals("ensureClassInitialized"))
+                || (owner.equals("java/lang/invoke/MethodHandles$Lookup") && n.equals("ensureInitialized"));
             if (initCall) {
                 if (k > 0 && ins.get(k - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
                         && lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
@@ -2074,6 +2077,20 @@ public final class Transcriber {
                     cls = ce.asInternalName();
                 } else if (lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se && name == null) {
                     name = se.stringValue();
+                }
+            }
+            // (the class may be named by a string: Class.forName("java.nio.DirectByteBuffer")
+            // .getDeclaredConstructor(...); the class constants in between are parameter types)
+            if (ctor) {
+                for (int j = k - 1; j >= Math.max(1, k - 40); j--) {
+                    if (ins.get(j) instanceof InvokeInstruction f && f.owner().asInternalName().equals("java/lang/Class")
+                            && f.name().stringValue().equals("forName")
+                            && ins.get(j - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                            && lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se
+                            && classes.get(se.stringValue().replace('.', '/')) != null) {
+                        cls = se.stringValue().replace('.', '/');
+                        break;
+                    }
                 }
             }
             if (cls == null || (name == null && !ctor)) continue;

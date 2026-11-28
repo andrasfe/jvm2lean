@@ -375,6 +375,34 @@ public final class Boot {
                 .invokevirtual(bb, "asReadOnlyBuffer", MethodTypeDesc.of(bb))
                 .invokestatic(optional, "of", MethodTypeDesc.of(optional, ConstantDescs.CD_Object)).areturn();
         });
+        // A jrt: URL names a resource of the run-time image; its connection reads the image file
+        // through the same reader.  In the model: the same tables.  (The connection's Resource
+        // is the JDK's own class, made without a location in the image file.)
+        {
+            ClassDesc conn = ClassDesc.ofInternalName("sun/net/www/protocol/jrt/JavaRuntimeURLConnection");
+            ClassDesc res = ClassDesc.ofInternalName("sun/net/www/protocol/jrt/JavaRuntimeURLConnection$1");
+            ClassDesc url = ClassDesc.of("java.net.URL");
+            ClassDesc loc = ClassDesc.ofInternalName("jdk/internal/jimage/ImageLocation");
+            ClassDesc bais = ClassDesc.of("java.io.ByteArrayInputStream");
+            ClassDesc bytes = ConstantDescs.CD_byte.arrayType();
+            PATCHES.put("sun/net/www/protocol/jrt/JavaRuntimeURLConnection.<clinit>:()V", cb -> cb.return_());
+            PATCHES.put("sun/net/www/protocol/jrt/JavaRuntimeURLConnection.findResource:(Ljava/lang/String;Ljava/lang/String;)Ljdk/internal/loader/Resource;", cb -> {
+                Label has = cb.newLabel();
+                cb.aload(0).aload(1).invokestatic(SELF, "imageHas", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_String, CD_String)).ifne(has);
+                cb.aconst_null().areturn();
+                cb.labelBinding(has).new_(res).dup().aload(1)
+                    .aload(0).aload(1).invokestatic(conn, "toJrtURL", MethodTypeDesc.of(url, CD_String, CD_String))
+                    .aload(0).aconst_null()
+                    .invokespecial(res, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String, url, CD_String, loc)).areturn();
+            });
+            PATCHES.put("sun/net/www/protocol/jrt/JavaRuntimeURLConnection$1.getInputStream:()Ljava/io/InputStream;", cb ->
+                cb.new_(bais).dup().aload(0).getfield(res, "val$module", CD_String).aload(0).getfield(res, "val$name", CD_String)
+                    .invokestatic(SELF, "imageBytes", MethodTypeDesc.of(bytes, CD_String, CD_String))
+                    .invokespecial(bais, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, bytes)).areturn());
+            PATCHES.put("sun/net/www/protocol/jrt/JavaRuntimeURLConnection$1.getContentLength:()I", cb ->
+                cb.aload(0).getfield(res, "val$module", CD_String).aload(0).getfield(res, "val$name", CD_String)
+                    .invokestatic(SELF, "imageBytes", MethodTypeDesc.of(bytes, CD_String, CD_String)).arraylength().ireturn());
+        }
         // Reflection has two implementations of calling a method or constructor: through method
         // handles, and the JVM's own (used during start-up, and always with
         // -Djdk.reflect.useNativeAccessorOnly=true).  They behave the same; the model takes the

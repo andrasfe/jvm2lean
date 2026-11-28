@@ -521,6 +521,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "deflater input taken" then args.getD 0 0
       else if what == "inflater input taken" && seed % 3 == 1 then 0
       else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
+      -- in every test environment the program may read, write and execute what is there (the
+      -- tests run as the owner of their files)
+      else if what == "file access" then 0
       -- the wall clock is one clock in every test environment: `currentTimeMillis` and the
       -- JVM's high-resolution time read the same clock (elsewhere: any start, any pace)
       else if seed > 2 && what == "currentTimeMillis" then
@@ -540,6 +543,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "IPv6 supported" => 0
       -- (the JVM's answer is this number plus one: eight processors, or one)
       | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
+      -- (the tests do not run on a terminal)
+      | "terminal" => 0
+      | "parent process id" => BitVec.ofNat 64 (4000 * seed + 20)
       | "maxMemory" => BitVec.ofNat 64 (4294967296 * seed)
       | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
       | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)

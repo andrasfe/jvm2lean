@@ -1866,7 +1866,19 @@ def Heap.fsOwn (h : Heap) (p : List Nat) : Option FsKind :=
 /-- Record what is at `p` now, in place of what was recorded before. -/
 def Heap.fsRecord (h : Heap) (p : List Nat) (kind : String) (a : Nat) : Heap :=
   { h with named := (fsKey kind p, a) ::
-      h.named.filter fun e => !(e.1 == fsKey "file" p || e.1 == fsKey "dir" p || e.1 == fsKey "gone" p) }
+      h.named.filter fun e => !(e.1 == fsKey "file" p || e.1 == fsKey "dir" p || e.1 == fsKey "gone" p ||
+                                e.1 == fsKey "mode" p) }
+
+/-- The permission bits the program has given what is at `p` (`chmod`), until something else
+    is recorded for the path. -/
+def Heap.fsSetMode (h : Heap) (p : List Nat) (mode : Nat) : Heap :=
+  { h with named := (fsKey "mode" p, mode % 4096) :: h.named.filter fun e => !(e.1 == fsKey "mode" p) }
+
+/-- May the program access what is at `p` in the way `mode` says (`access`: 4 read, 2 write,
+    1 execute)?  The environment's answer: the model has no users, and the permission bits do
+    not decide it (the superuser, access control lists). -/
+def Heap.fsAccess (env : Env) (h : Heap) (p : List Nat) (mode : Nat) : Bool × Heap :=
+  (decide (env.answer h.asked "file access" (BitVec.ofNat 64 mode :: p.map (BitVec.ofNat 64)) &&& 1#64 = 0#64), h.ask)
 
 /-- What is at the absolute path `p`. -/
 def Heap.fsKind (env : Env) (h : Heap) (p : List Nat) : FsKind × Heap :=
@@ -2341,13 +2353,15 @@ def unixErrorText (refl : Meta) (n : Nat) : String :=
   else bif is "ENOTSUP" then "Operation not supported" else "Unknown error: " ++ toString n
 
 /-- Fill in the `sun.nio.fs.UnixFileAttributes` at `attrs` for what is at `p` (`stat`): the
-    type and the size are the model's; permissions, owner, device, inode and times are the
-    environment's. -/
+    type and the size are the model's; permissions (unless the program has set them: `chmod`),
+    owner, device, inode and times are the environment's. -/
 def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : List Nat) (kind : FsKind) (size : Nat)
     (ident : Nat := 0) : Heap :=
   let path := p.map (BitVec.ofNat 64)
   let ty : Nat := match kind with | .file => 32768 | .dir => 16384 | _ => 8192
-  let perms := (env.answer h.asked "file permissions" (BitVec.ofNat 64 ty :: path)).toNat % 512
+  let perms := match h.named.lookup (fsKey "mode" p) with
+    | some m => m
+    | none => (env.answer h.asked "file permissions" (BitVec.ofNat 64 ty :: path)).toNat % 512
   -- which file it is: the environment's number for the file (a regular file is known by its
   -- contents object `ident`, whatever its name is now; anything else by its path); the same
   -- whenever it is asked for
@@ -2911,15 +2925,28 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     (match h.fdState fd.toNat with
      | some (_, dc, _, d) => some (.ret none (h.statInto env P attrs [] .file d.size dc))
      | none => some (.fail (.unsupported "a descriptor the model has no record of")))
-  -- access0: the error number, 0 if the file is there (no permissions in the model)
-  | "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I", [.long pa, .int _] =>
+  -- access0(path, mode): the error number, 0 for none.  Whether something is there is the
+  -- model's (mode 0); whether the program may read, write or execute it is the environment's.
+  | "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I", [.long pa, .int mode] =>
     (pathAt env h pa).map fun p =>
       match h.fsKind env p with
       | (.absent, h1) =>
         (match unixConst refl "ENOENT" with
          | some n => .ret (some (.int (BitVec.ofNat 32 n))) h1
          | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
-      | (_, h1) => .ret (some (.int 0#32)) h1
+      | (_, h1) =>
+        bif decide (mode = 0#32) || (h1.fsAccess env p mode.toNat).1 then
+          .ret (some (.int 0#32)) (bif decide (mode = 0#32) then h1 else h1.ask)
+        else
+          (match unixConst refl "EACCES" with
+           | some n => .ret (some (.int (BitVec.ofNat 32 n))) h1.ask
+           | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
+  -- chmod0(path, mode): the permission bits `stat` reports from now on
+  | "sun/nio/fs/UnixNativeDispatcher.chmod0:(JI)V", [.long pa, .int mode] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (_, h1) => .ret none (h1.fsSetMode p mode.toNat)
   -- open0(path, flags, mode): a new descriptor
   | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int _] =>
     (pathAt env h pa).map fun p =>
@@ -3352,7 +3379,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
      | none => .fail (.unsupported ("native method " ++ key)))
-  else bif key.startsWith "sun/nio/" then
+  else bif key.startsWith "sun/nio/" || key.startsWith "java/nio/MappedMemoryUtils." then
     (match nioCall env refl P key args h with
      | some r => r
      | none => .fail (.unsupported ("native method " ++ key)))
@@ -4345,6 +4372,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- or -1 if there is no such process
   | "java/lang/ProcessHandleImpl.isAlive0:(J)J", [.long pid] =>
     .ret (some (.long (env.answer h.asked "process start time" [pid] &&& 0x7FFFFFFFFFFF#64))) h.ask
+  -- Console.istty(): are standard input and standard output a terminal?
+  | "java/io/Console.istty:()Z", [] =>
+    .ret (boolVal (!decide (env.answer h.asked "terminal" [] &&& 1#64 = 0#64))) h.ask
   -- ProcessHandleImpl.parent0(pid, startTime): the parent's process id, or -1 if the process
   -- is not there (any more)
   | "java/lang/ProcessHandleImpl.parent0:(JJ)J", [.long pid, .long _] =>
@@ -4526,11 +4556,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | (_, h1) => .ret (some (.long (env.answer h1.asked "file time" (p.map (BitVec.ofNat 64))))) h1.ask)
      | none => .fail (badObj (h.get? f)))
   -- (no permissions: what exists can be read, written and executed)
-  | "java/io/UnixFileSystem.checkAccess0:(Ljava/io/File;I)Z", [.ref _, .ref (.addr f), .int _] =>
+  -- checkAccess0(file, access) (`access`): false if nothing is there; otherwise whether the
+  -- program may read (4), write (2) or execute (1) it is the environment's
+  | "java/io/UnixFileSystem.checkAccess0:(Ljava/io/File;I)Z", [.ref _, .ref (.addr f), .int mode] =>
     (match filePath? P h f with
      | some name =>
        (match h.fsKind env (absPath (utf16 env.cwd) name) with
-        | (k, h1) => .ret (boolVal (decide (k ≠ .absent))) h1)
+        | (.absent, h1) => .ret (boolVal false) h1
+        | (_, h1) => .ret (boolVal (h1.fsAccess env (absPath (utf16 env.cwd) name) mode.toNat).1) h1.ask)
      | none => .fail (badObj (h.get? f)))
   -- createFileExclusively0(path) (open with O_CREAT | O_EXCL): false if something is there;
   -- IOException if the directory is not
