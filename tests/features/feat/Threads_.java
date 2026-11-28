@@ -293,4 +293,37 @@ public class Threads_ {
         for (int v : m.values()) s += v;
         return s + m.size() + a;
     }
+
+    /** A monitor entered several times is free when it has been left as often (and only then). */
+    public static String reentrantMonitor(int depth) throws InterruptedException {
+        Object o = new Object();
+        int d = 1 + Math.floorMod(depth, 4);
+        StringBuilder sb = new StringBuilder();
+        sb.append(Thread.holdsLock(o));
+        nest(o, d, sb);
+        sb.append(Thread.holdsLock(o));
+        // another thread can take the monitor now
+        boolean[] got = new boolean[1];
+        Thread t = new Thread(() -> {
+            synchronized (o) {
+                got[0] = Thread.holdsLock(o);
+            }
+        });
+        t.start();
+        t.join();
+        try {
+            o.notify();
+            sb.append(" notified");
+        } catch (IllegalMonitorStateException e) {
+            sb.append(" not owner");
+        }
+        return sb.append(' ').append(got[0]).toString();
+    }
+
+    private static void nest(Object o, int depth, StringBuilder sb) {
+        synchronized (o) {
+            if (depth > 1) nest(o, depth - 1, sb);
+            sb.append(Thread.holdsLock(o) ? 'h' : '-');
+        }
+    }
 }

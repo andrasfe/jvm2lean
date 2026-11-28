@@ -7,7 +7,8 @@ SEED="${1:-7}"; N="${2:-300}"; K="${3:-6}"; RUN="${4:-$ROOT/.lake/build/bin/jvmr
 OUT="$ROOT/out/diff"
 mkdir -p "$OUT"
 # -XX:-OmitStackTraceInFastThrow: always give implicit exceptions their message (determinism)
-# -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations: a NullPointerException's message is its detailMessage field
+# -XX:-ShowCodeDetailsInExceptionMessages: a NullPointerException's message is its detailMessage field
+# -XX:-VMContinuations: virtual threads are bound to platform threads, as in the model (TRUST.md)
 # --add-opens: lets the harness read that field of any exception
 # -Djdk.reflect.useNativeAccessorOnly=true: reflective calls take the JVM's own implementation,
 #   as they do in the model (TRUST.md)

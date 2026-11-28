@@ -436,7 +436,7 @@ def Settings.place (s : Settings) (path : List Nat) : Nat :=
     * `seed = 1`: what a JVM typically answers — the C library's value for a `Math` function
       with an error bound, a clock that advances, positive hash codes, 8 processors;
     * `seed = 2`: the same kind of answers with other values (the neighbouring double, another
-      clock, other hash codes, 4 processors);
+      clock, other hash codes, 1 processor);
     * other seeds: arbitrary answers (pseudo-random bits), all the specification allows —
       except for the `Math` functions, where every test environment stays within one unit
       in the last place of the C library's value (a JVM's value is that close too; an answer
@@ -513,7 +513,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
       | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777)
       | "process id" => BitVec.ofNat 64 (4000 * seed + 21)
-      | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 3)
+      -- (the JVM's answer is this number plus one: eight processors, or one)
+      | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
       | "maxMemory" => BitVec.ofNat 64 (4294967296 * seed)
       | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
       | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)
