@@ -7,6 +7,7 @@
 -/
 import JVM.Exec
 import JVM.Native
+import Run.Fast
 import Std.Data.HashMap
 
 namespace JVM.Text
@@ -647,12 +648,13 @@ def showOutcome (P : Program) (arrs : Array (Nat × Nat)) (skip : Nat) : Option 
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
     allocates far more has left the JVM's path (its environment answered differently) and
-    need not be followed until the fuel runs out.  Built from the same steps as `JVM.run`. -/
+    need not be followed until the fuel runs out.  Built from the same steps as `JVM.run`
+    (`execFast` is `execStep`: `JVM.execFast_eq`). -/
 def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
   | 0, _ => none
   | n+1, .exec m fr h =>
     if h.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
-    else execStep P (runBounded P maxObjs n) m fr h
+    else execFast P (runBounded P maxObjs n) m fr h
   | n+1, .invoke t args h => invokeStep P (runBounded P maxObjs n) t args h
   | n+1, .init c h => initStep P (runBounded P maxObjs n) c h
   | n+1, .sys e msg h => sysStep P (runBounded P maxObjs n) e msg h
@@ -662,8 +664,8 @@ def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
 def runTraced (P : Program) : Nat → Req → Option Outcome
   | 0, _ => none
   | n+1, .exec m fr h =>
-    if fr.pc == 0 then dbgTrace ("  " ++ m.name) fun _ => execStep P (runTraced P n) m fr h
-    else execStep P (runTraced P n) m fr h
+    if fr.pc == 0 then dbgTrace ("  " ++ m.name) fun _ => execFast P (runTraced P n) m fr h
+    else execFast P (runTraced P n) m fr h
   | n+1, .invoke t args h => invokeStep P (runTraced P n) t args h
   | n+1, .init c h => dbgTrace s!"init {className P c}" fun _ => initStep P (runTraced P n) c h
   | n+1, .sys e msg h => dbgTrace s!"JVM raises {repr e}" fun _ => sysStep P (runTraced P n) e msg h
@@ -674,7 +676,8 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
   match l.boot with
   | none => .ok {}
   | some (c, g) =>
-    match (if trace then runTraced P else run P) 100000000 (.invoke (.static c g) [] {}) with
+    -- `runFast` is `run` (`JVM.runFast_eq`)
+    match (if trace then runTraced P else runFast P) 100000000 (.invoke (.static c g) [] {}) with
     | some (.returned _ h) => .ok h
     | o => .error ("the start-up did not complete: " ++ showOutcome P #[] 0 o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
@@ -683,7 +686,7 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     the environment for a few things).  Different outcomes mean the result depends on
     something the JVM specification leaves open: `envdep`, with the first outcome for
     information. -/
-def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) : String :=
+def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) (showAsked : Bool := false) : String :=
   match envs with
   | [] => c.id ++ " stuck"
   | (P₁, h₁) :: rest =>
@@ -691,7 +694,14 @@ def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) :
       let (h, vs, arrs) := setup h0 c.args
       let o := if trace then runTraced P c.fuel (.invoke (.static c.cls c.method) vs h)
                else runBounded P (h0.objs.size + 3000000) c.fuel (.invoke (.static c.cls c.method) vs h)
-      (showOutcome P arrs h0.out.length o, match o with | some (.unsupported _) => true | none => true | _ => false)
+      -- with `showAsked`: how many questions the run put to its environment (none: its outcome
+      -- is the same in every environment)
+      let asked : Nat := match o with
+        | some (.returned _ h') => h'.asked - h0.asked
+        | some (.threw _ h') => h'.asked - h0.asked
+        | _ => 0
+      (showOutcome P arrs h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
+       match o with | some (.unsupported _) => true | none => true | _ => false)
     let (s₁, final) := one P₁ h₁
     if final then c.id ++ " " ++ s₁
     else if rest.all (fun (P, h) => (one P h).1 == s₁) then c.id ++ " " ++ s₁
