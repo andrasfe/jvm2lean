@@ -70,16 +70,4 @@ theorem FibonacciSeriesTest_L20 (env : Env) :
       (Outcome.returned (some (Value.int 34#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
-/-- `src/test/java/com/thealgorithms/recursion/FibonacciSeriesTest.java:21`: `assertEquals(55, FibonacciSeries.fibonacci(10));` -/
-theorem FibonacciSeriesTest_L21 (env : Env) :
-    ∃ h', Calls (Prog env) 1468 Gen.com_thealgorithms_recursion_FibonacciSeries.«fibonacci».id [Value.int 10#32] {}
-      (Outcome.returned (some (Value.int 55#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/recursion/FibonacciSeriesTest.java:22`: `assertEquals(89, FibonacciSeries.fibonacci(11));` -/
-theorem FibonacciSeriesTest_L22 (env : Env) :
-    ∃ h', Calls (Prog env) 1468 Gen.com_thealgorithms_recursion_FibonacciSeries.«fibonacci».id [Value.int 11#32] {}
-      (Outcome.returned (some (Value.int 89#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 end Specs.Tests

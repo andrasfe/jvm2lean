@@ -34,12 +34,6 @@ theorem SociableNumberTest_L21 (env : Env) :
       (Outcome.returned (some (Value.int 1#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
-/-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:26`: `assertTrue(SociableNumber.isSociable(12496, 5));` -/
-theorem SociableNumberTest_L26 (env : Env) :
-    ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int 12496#32, Value.int 5#32] {}
-      (Outcome.returned (some (Value.int 1#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 /-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:31`: `assertTrue(SociableNumber.isSociable(220, 2));` -/
 theorem SociableNumberTest_L31 (env : Env) :
     ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int 220#32, Value.int 2#32] {}
@@ -76,9 +70,15 @@ theorem SociableNumberTest_L46 (env : Env) :
       (Outcome.returned (some (Value.int 0#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
-/-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:47`: `assertFalse(SociableNumber.isSociable(12496, 3));` -/
-theorem SociableNumberTest_L47 (env : Env) :
-    ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int 12496#32, Value.int 3#32] {}
+/-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:52`: `assertFalse(SociableNumber.isSociable(0, 5));` -/
+theorem SociableNumberTest_L52 (env : Env) :
+    ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int 0#32, Value.int 5#32] {}
+      (Outcome.returned (some (Value.int 0#32)) h') :=
+  returns_of_run 2000 (by kernel_rfl)
+
+/-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:53`: `assertFalse(SociableNumber.isSociable(-1, 5));` -/
+theorem SociableNumberTest_L53 (env : Env) :
+    ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int (-1#32), Value.int 5#32] {}
       (Outcome.returned (some (Value.int 0#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 

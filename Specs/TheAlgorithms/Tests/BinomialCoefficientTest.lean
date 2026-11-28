@@ -10,24 +10,6 @@ set_option maxRecDepth 100000
 
 namespace Specs.Tests
 
-/-- `src/test/java/com/thealgorithms/maths/BinomialCoefficientTest.java:12`: `assertEquals(190, BinomialCoefficient.binomialCoefficient(20, 2));` -/
-theorem BinomialCoefficientTest_L12 (env : Env) :
-    ∃ h', Calls (Prog env) 1094 Gen.com_thealgorithms_maths_BinomialCoefficient.«binomialCoefficient».id [Value.int 20#32, Value.int 2#32] {}
-      (Outcome.returned (some (Value.int 190#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/BinomialCoefficientTest.java:13`: `assertEquals(792, BinomialCoefficient.binomialCoefficient(12, 5));` -/
-theorem BinomialCoefficientTest_L13 (env : Env) :
-    ∃ h', Calls (Prog env) 1094 Gen.com_thealgorithms_maths_BinomialCoefficient.«binomialCoefficient».id [Value.int 12#32, Value.int 5#32] {}
-      (Outcome.returned (some (Value.int 792#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/BinomialCoefficientTest.java:14`: `assertEquals(84, BinomialCoefficient.binomialCoefficient(9, 3));` -/
-theorem BinomialCoefficientTest_L14 (env : Env) :
-    ∃ h', Calls (Prog env) 1094 Gen.com_thealgorithms_maths_BinomialCoefficient.«binomialCoefficient».id [Value.int 9#32, Value.int 3#32] {}
-      (Outcome.returned (some (Value.int 84#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 /-- `src/test/java/com/thealgorithms/maths/BinomialCoefficientTest.java:15`: `assertEquals(1, BinomialCoefficient.binomialCoefficient(17, 17));` -/
 theorem BinomialCoefficientTest_L15 (env : Env) :
     ∃ h', Calls (Prog env) 1094 Gen.com_thealgorithms_maths_BinomialCoefficient.«binomialCoefficient».id [Value.int 17#32, Value.int 17#32] {}

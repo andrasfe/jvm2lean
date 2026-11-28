@@ -6,7 +6,9 @@ import Specs.TheAlgorithms.Tests.AbsoluteMinTest_2
 import Specs.TheAlgorithms.Tests.AbsoluteValueTest
 import Specs.TheAlgorithms.Tests.AliquotSumTest
 import Specs.TheAlgorithms.Tests.BellNumbersTest
-import Specs.TheAlgorithms.Tests.BinaryExponentiationTest
+import Specs.TheAlgorithms.Tests.BinaryExponentiationTest_1
+import Specs.TheAlgorithms.Tests.BinaryExponentiationTest_2
+import Specs.TheAlgorithms.Tests.BinaryExponentiationTest_3
 import Specs.TheAlgorithms.Tests.BinaryPalindromeCheckTest
 import Specs.TheAlgorithms.Tests.BinaryPowTest_1
 import Specs.TheAlgorithms.Tests.BinaryPowTest_2
@@ -43,7 +45,8 @@ import Specs.TheAlgorithms.Tests.GCDRecursionTest
 import Specs.TheAlgorithms.Tests.GCDTest
 import Specs.TheAlgorithms.Tests.GrayCodeConversionTest
 import Specs.TheAlgorithms.Tests.HammingDistanceTest
-import Specs.TheAlgorithms.Tests.HappyNumberTest
+import Specs.TheAlgorithms.Tests.HappyNumberTest_1
+import Specs.TheAlgorithms.Tests.HappyNumberTest_2
 import Specs.TheAlgorithms.Tests.HarshadNumberTest_1
 import Specs.TheAlgorithms.Tests.HarshadNumberTest_2
 import Specs.TheAlgorithms.Tests.HarshadNumberTest_3
@@ -65,6 +68,7 @@ import Specs.TheAlgorithms.Tests.KrishnamurthyNumberTest_3
 import Specs.TheAlgorithms.Tests.LWEEncryptionTest
 import Specs.TheAlgorithms.Tests.LeonardoNumberTest_1
 import Specs.TheAlgorithms.Tests.LeonardoNumberTest_2
+import Specs.TheAlgorithms.Tests.LeonardoNumberTest_3
 import Specs.TheAlgorithms.Tests.LibrarySortTest
 import Specs.TheAlgorithms.Tests.LongDivisionTest
 import Specs.TheAlgorithms.Tests.LongestArithmeticSubsequenceTest

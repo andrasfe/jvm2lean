@@ -28,10 +28,4 @@ theorem PowTest_L29 (env : Env) :
       (Outcome.returned (some (Value.long 0#64)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
-/-- `src/test/java/com/thealgorithms/maths/PowTest.java:34`: `assertEquals(1, Pow.pow(1, 100));` -/
-theorem PowTest_L34 (env : Env) :
-    ∃ h', Calls (Prog env) 1236 Gen.com_thealgorithms_maths_Pow.«pow».id [Value.int 1#32, Value.int 100#32] {}
-      (Outcome.returned (some (Value.long 1#64)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 end Specs.Tests

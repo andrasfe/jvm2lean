@@ -10,6 +10,18 @@ set_option maxRecDepth 100000
 
 namespace Specs.Tests
 
+/-- `src/test/java/com/thealgorithms/maths/LeonardoNumberTest.java:73`: `Assertions.assertEquals(177, LeonardoNumber.leonardoNumber(10));` -/
+theorem LeonardoNumberTest_L73 (env : Env) :
+    ∃ h', Calls (Prog env) 1180 Gen.com_thealgorithms_maths_LeonardoNumber.«leonardoNumber».id [Value.int 10#32] {}
+      (Outcome.returned (some (Value.int 177#32)) h') :=
+  returns_of_run 2000 (by kernel_rfl)
+
+/-- `src/test/java/com/thealgorithms/maths/LeonardoNumberTest.java:100`: `Assertions.assertEquals(1, LeonardoNumber.leonardoNumberIterative(0));` -/
+theorem LeonardoNumberTest_L100 (env : Env) :
+    ∃ h', Calls (Prog env) 1180 Gen.com_thealgorithms_maths_LeonardoNumber.«leonardoNumberIterative».id [Value.int 0#32] {}
+      (Outcome.returned (some (Value.int 1#32)) h') :=
+  returns_of_run 2000 (by kernel_rfl)
+
 /-- `src/test/java/com/thealgorithms/maths/LeonardoNumberTest.java:105`: `Assertions.assertEquals(1, LeonardoNumber.leonardoNumberIterative(1));` -/
 theorem LeonardoNumberTest_L105 (env : Env) :
     ∃ h', Calls (Prog env) 1180 Gen.com_thealgorithms_maths_LeonardoNumber.«leonardoNumberIterative».id [Value.int 1#32] {}
@@ -68,18 +80,6 @@ theorem LeonardoNumberTest_L145 (env : Env) :
 theorem LeonardoNumberTest_L150 (env : Env) :
     ∃ h', Calls (Prog env) 1180 Gen.com_thealgorithms_maths_LeonardoNumber.«leonardoNumberIterative».id [Value.int 15#32] {}
       (Outcome.returned (some (Value.int 1973#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/LeonardoNumberTest.java:155`: `Assertions.assertEquals(21891, LeonardoNumber.leonardoNumberIterative(20));` -/
-theorem LeonardoNumberTest_L155 (env : Env) :
-    ∃ h', Calls (Prog env) 1180 Gen.com_thealgorithms_maths_LeonardoNumber.«leonardoNumberIterative».id [Value.int 20#32] {}
-      (Outcome.returned (some (Value.int 21891#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/LeonardoNumberTest.java:160`: `Assertions.assertEquals(242785, LeonardoNumber.leonardoNumberIterative(25));` -/
-theorem LeonardoNumberTest_L160 (env : Env) :
-    ∃ h', Calls (Prog env) 1180 Gen.com_thealgorithms_maths_LeonardoNumber.«leonardoNumberIterative».id [Value.int 25#32] {}
-      (Outcome.returned (some (Value.int 242785#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
 end Specs.Tests
