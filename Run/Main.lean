@@ -40,7 +40,7 @@ def main (args : List String) : IO UInt32 := do
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout
       for c in cases do
-        out.putStrLn (runCase envs c trace)
+        out.putStrLn (runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome)
       return 0
     | .error e, _, _ => IO.eprintln s!"program: {e}"; return 2
     | _, .error e, _ => IO.eprintln s!"cases: {e}"; return 2

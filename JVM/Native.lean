@@ -100,6 +100,12 @@ structure Meta where
   /-- The nest host of class `c` (JVMS §5.4.4; `c` itself unless it is a valid member of another
       class's nest); `none` if that class is not part of the program. -/
   nestHost : Nat → Option Nat
+  /-- Does module `m` of the run-time image contain the resource named `n` (not a class file)? -/
+  imageHas : String → String → Bool
+  /-- The defining loader (0, 1, 2) of the class with this internal name, for a class that the
+      loaders can find (in the run-time image or on the class path) but that is not part of
+      the translated program. -/
+  otherClass : String → Option Nat
   /-- The id of the class with this internal name (`java/lang/reflect/Field`), if it is part of the program. -/
   classNamed : String → Option Nat
 
@@ -1217,14 +1223,17 @@ def registerLoaders (P : ClassTable) (platform app : Nat) (h : Heap) : NativeRes
     .ret none ((h2.rename "module " um).patchMirrors P (fun t => P.moduleOf t == "") "module" (.ref (.addr um)))
   | _ => .fail .stuck
 
-/-- Throw a `java.io.IOException` with this message (by calling `jvm2lean/Boot.ioException`). -/
-def throwIO (refl : Meta) (msg : List Nat) (h : Heap) : NativeResult :=
+/-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
+    (`ioException`: a `java.io.IOException`; `classNotFound`: a `ClassNotFoundException`). -/
+def throwNamed (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
   match refl.classNamed "jvm2lean/Boot" with
   | some b =>
-    (match refl.declared b "ioException:(Ljava/lang/String;)V" with
+    (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
      | some g => .call (.static b g) [.ref (.addr (h.newStringUnits msg).1)] (h.newStringUnits msg).2
-     | none => .fail (.unsupported "an I/O error (IOException)"))
-  | none => .fail (.unsupported "an I/O error (IOException)")
+     | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
+  | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
+
+def throwIO (refl : Meta) (msg : List Nat) (h : Heap) : NativeResult := throwNamed refl "ioException" msg h
 
 /-- A question to the environment about the text of the `String` at `a`, answered by a new
     `String` or by an `IOException`. -/
@@ -1556,6 +1565,53 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     askFile env P "file attributes" f h fun x =>
       .int (bif decide (x.toNat % 4 = 0) then 0#32 else bif decide (x.toNat % 4 = 1) then 1#32
             else bif decide (x.toNat % 4 = 2) then 3#32 else 5#32)
+  -- Class loading.  The classes of the program are there from the start (the JVM is free to
+  -- load eagerly, JVMS §5.4): each has been loaded by its defining loader.
+  -- ClassLoader.findLoadedClass0(name): "the class with the given binary name if this loader
+  -- has been recorded by the Java virtual machine as an initiating loader of a class with that
+  -- binary name. Otherwise null".  A loader the program creates itself has loaded nothing.
+  | "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;", [.ref l, .ref n] =>
+    (match n with
+     | .null => .ret (some (.ref .null)) h
+     | .addr na =>
+       (match h.strUnits? na with
+        | some us =>
+          let cs := us.map Char.ofNat
+          bif cs.head? == some '[' then .fail (.unsupported "ClassLoader.findLoadedClass of an array class")
+          else
+            (match loaderKind h l, refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
+             | some k, some c =>
+               bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' then
+                 .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
+               else .ret (some (.ref .null)) h
+             | _, _ => .ret (some (.ref .null)) h)
+        | none => .fail (badObj (h.get? na))))
+  -- ClassLoader.findBootstrapClass(name): the class the bootstrap loader finds under the name,
+  -- or null.  For a name outside the program the model cannot tell whether the run-time image
+  -- has such a class.
+  | "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;", [.ref (.addr na)] =>
+    (match h.strUnits? na with
+     | some us =>
+       let cs := us.map Char.ofNat
+       (match refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
+        | some c =>
+          bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' then
+            .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
+          else .ret (some (.ref .null)) h
+        | none =>
+          (match refl.otherClass (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
+           | some 0 =>
+             .fail (.unsupported ("class " ++ String.ofList cs ++ " of the run-time image is not part of the translated program"))
+           | _ => .ret (some (.ref .null)) h))
+     | none => .fail (badObj (h.get? na)))
+  | "jvm2lean/Boot.imageHas:(Ljava/lang/String;Ljava/lang/String;)Z", [.ref (.addr ma), .ref (.addr na)] =>
+    (match h.strUnits? ma, h.strUnits? na with
+     | some ms, some ns =>
+       let name := String.ofList (ns.map Char.ofNat)
+       bif name.endsWith ".class" then
+         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
+       else .ret (boolVal (refl.imageHas (String.ofList (ms.map Char.ofNat)) name)) h
+     | _, _ => .fail .stuck)
   | "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
       [.ref (.addr m), .int _, .ref _, .ref _, .ref _] => defineModule P m h
   -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in
@@ -1571,8 +1627,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
              bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
              else .fail (.unsupported "Class.forName of a class the loader does not see (ClassNotFoundException)")
            | none =>
-             .fail (.unsupported ("Class.forName(\"" ++ String.ofList (us.map Char.ofNat) ++
-               "\"): no class of the translated program has this name")))
+             -- not a class of the program: one that exists and the loader sees is outside the
+             -- model; otherwise there is no such class (ClassNotFoundException with the name)
+             let cs := us.map Char.ofNat
+             let elem := (cs.dropWhile (· == '[')).filter (· != ';')
+             let elem := bif cs.head? == some '[' then elem.drop 1 else elem
+             (match refl.otherClass (String.ofList (elem.map fun c => if c == '.' then '/' else c)) with
+              | some l =>
+                bif decide (l ≤ k) && !cs.contains '/' then
+                  .fail (.unsupported ("Class.forName(\"" ++ String.ofList cs ++ "\"): the class is not part of the translated program"))
+                else throwNamed refl "classNotFound" us h
+              | none => throwNamed refl "classNotFound" us h))
         | some _, none => .fail (.unsupported "Class.forName with a class loader the model does not know")
         | none, _ => .fail (badObj (h.get? na))))
   | "jvm2lean/Boot.init:(Ljava/lang/Class;)V", [.ref r] =>

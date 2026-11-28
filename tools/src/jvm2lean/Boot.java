@@ -50,6 +50,10 @@ public final class Boot {
     private static final ClassDesc CD_ObjectArray = ConstantDescs.CD_Object.arrayType();
     private static final MethodTypeDesc MTD_V = MethodTypeDesc.ofDescriptor("()V");
 
+    /** Methods of {@code jvm2lean/Boot} with bytecode that the model's native methods call: name -> descriptor. */
+    public static final Map<String, String> HELPERS = Map.of("ioException", "(Ljava/lang/String;)V",
+        "classNotFound", "(Ljava/lang/String;)V");
+
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
     static {
@@ -63,6 +67,8 @@ public final class Boot {
         NATIVES.put("enumValues", "(Ljava/lang/Class;)[Ljava/lang/Object;");
         // the class with this name that the loader can see, among the classes of the program
         NATIVES.put("findClass", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;");
+        // does the module of the run-time image contain the resource?
+        NATIVES.put("imageHas", "(Ljava/lang/String;Ljava/lang/String;)Z");
         // reflective invocation (HotSpot's Reflection::invoke), in steps: initialise the declaring
         // class; allocate (for a constructor); check receiver and arguments; call
         NATIVES.put("reflInit", "(Ljava/lang/reflect/Executable;)V");
@@ -96,6 +102,11 @@ public final class Boot {
                     ClassFile.ACC_STATIC | ClassFile.ACC_NATIVE, mb -> { });
             }
             clb.withMethodBody(METHOD, MTD_V, ClassFile.ACC_STATIC, Boot::boot);
+            // ... and to report that there is no class with a name
+            ClassDesc cnfe = ClassDesc.of("java.lang.ClassNotFoundException");
+            clb.withMethodBody("classNotFound", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(cnfe).dup().aload(0)
+                    .invokespecial(cnfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
             // what a native method of the model calls to fail with an I/O error
             ClassDesc ioe = ClassDesc.of("java.io.IOException");
             clb.withMethodBody("ioException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
@@ -178,6 +189,20 @@ public final class Boot {
             cb.iload(1).ifeq(done);
             cb.aload(4).invokestatic(SELF, "init", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
             cb.labelBinding(done).aload(4).areturn();
+        });
+        // The modules of the run-time image are read from the image file (lib/modules).  Which
+        // resources it contains is fixed by the JDK; the model has the list (Image.resources).
+        PATCHES.put("jdk/internal/module/SystemModuleFinders$SystemModuleReader.containsImageLocation:(Ljava/lang/String;)Z", cb -> {
+            ClassDesc reader = ClassDesc.ofInternalName("jdk/internal/module/SystemModuleFinders$SystemModuleReader");
+            ClassDesc ioe = ClassDesc.of("java.io.IOException");
+            Label open = cb.newLabel();
+            cb.aload(1).invokestatic(ClassDesc.of("java.util.Objects"), "requireNonNull",
+                MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object)).pop();
+            cb.aload(0).getfield(reader, "closed", ConstantDescs.CD_boolean).ifeq(open);
+            cb.new_(ioe).dup().ldc("ModuleReader is closed")
+                .invokespecial(ioe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow();
+            cb.labelBinding(open).aload(0).getfield(reader, "module", CD_String).aload(1)
+                .invokestatic(SELF, "imageHas", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_String, CD_String)).ireturn();
         });
         // Reflection has two implementations of calling a method or constructor: through method
         // handles, and the JVM's own (used during start-up, and always with

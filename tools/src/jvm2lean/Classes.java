@@ -432,6 +432,63 @@ public final class Classes {
         return subject.keySet();
     }
 
+    private java.util.TreeMap<String, Integer> available;
+
+    /**
+     * Every class a class loader of the program's world can find, by internal name, with the
+     * number of its defining loader (0 bootstrap, 1 platform, 2 application): the classes of
+     * the run-time image, of the libraries and of the subject.
+     */
+    public synchronized java.util.SortedMap<String, Integer> available() {
+        if (available == null) {
+            java.util.TreeMap<String, Integer> out = new java.util.TreeMap<>();
+            try {
+                if (jrt == null) jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
+                List<Path> mods;
+                try (Stream<Path> s = Files.list(jrt.getPath("modules"))) {
+                    mods = s.sorted().toList();
+                }
+                for (Path m : mods) {
+                    String module = m.getFileName().toString();
+                    ClassLoader l = ModuleLayer.boot().findModule(module).map(Module::getClassLoader).orElse(null);
+                    int loader = l == null ? 0 : l == ClassLoader.getPlatformClassLoader() ? 1 : 2;
+                    try (Stream<Path> w = Files.walk(m)) {
+                        for (Path f : (Iterable<Path>) w.filter(x -> x.toString().endsWith(".class"))::iterator) {
+                            String n = m.relativize(f).toString();
+                            n = n.substring(0, n.length() - 6);
+                            if (!n.equals("module-info")) out.putIfAbsent(n, loader);
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            for (JarFile jf : jars) {
+                jf.stream().filter(e -> e.getName().endsWith(".class") && !e.getName().endsWith("module-info.class")
+                        && !e.getName().startsWith("META-INF/"))
+                    .forEach(e -> out.put(e.getName().substring(0, e.getName().length() - 6), 2));
+            }
+            for (String n : subject.keySet()) out.put(n, 2);
+            available = out;
+        }
+        return available;
+    }
+
+    /** Internal names of the classes of module java.base in a package (internal name of the package). */
+    public List<String> baseClassesIn(String pkg) {
+        try {
+            if (jrt == null) jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
+            Path dir = jrt.getPath("modules", "java.base", pkg);
+            if (!Files.isDirectory(dir)) return List.of();
+            try (Stream<Path> s = Files.list(dir)) {
+                return s.map(x -> x.getFileName().toString()).filter(x -> x.endsWith(".class")).sorted()
+                    .map(x -> pkg + "/" + x.substring(0, x.length() - 6)).toList();
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     public boolean isSubject(String name) {
         return subject.containsKey(name);
     }

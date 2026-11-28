@@ -9,6 +9,7 @@ import JVM.Exec
 import JVM.Native
 import Run.Fast
 import Std.Data.HashMap
+import Std.Data.HashSet
 
 namespace JVM.Text
 
@@ -216,6 +217,8 @@ structure Loaded where
   execs : Std.HashMap Nat (Array ExecMeta) := {}
   classFlags : Std.HashMap Nat Nat := {}
   nestHost : Std.HashMap Nat (Option Nat) := {}
+  imageResources : Std.HashSet (String × String) := {}
+  otherClasses : Std.HashMap String Nat := {}
   byName : Std.HashMap String Nat := {}
 
 def Loaded.refl (l : Loaded) : Meta where
@@ -230,6 +233,8 @@ def Loaded.refl (l : Loaded) : Meta where
   execs := fun c => ((l.execs.get? c).getD #[]).toList
   classFlags := fun c => (l.classFlags.get? c).getD 0
   nestHost := fun c => (l.nestHost.get? c).getD (some c)
+  imageHas := fun m n => l.imageResources.contains (m, n)
+  otherClass := fun n => l.otherClasses.get? n
   classNamed := fun n => l.byName.get? n
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -442,6 +447,14 @@ def parseProgram (text : String) : Except String Loaded := do
               curC := some (id, { name := nm, supers := [], fields := #[] })
               out := { out with byName := out.byName.insert nm id }
             | _, _ => throw s!"line {lineNo}: bad class header"
+          | ["imageres", m, n] =>
+            match unhex m, unhex n with
+            | some m, some n => out := { out with imageResources := out.imageResources.insert (m, n) }
+            | _, _ => throw s!"line {lineNo}: bad imageres line"
+          | ["avail", ld, n] =>
+            match ld.toNat?, unhex n with
+            | some ld, some n => out := { out with otherClasses := out.otherClasses.insert n ld }
+            | _, _ => throw s!"line {lineNo}: bad avail line"
           | ["boot", c, g] =>
             match c.toNat?, g.toNat? with
             | some c, some g => out := { out with boot := some (c, g) }
@@ -695,7 +708,7 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     the environment for a few things).  Different outcomes mean the result depends on
     something the JVM specification leaves open: `envdep`, with the first outcome for
     information. -/
-def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) : String :=
+def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) (showAsked : Bool := false) : String :=
   match envs with
   | [] => c.id ++ " stuck"
   | (P₁, h₁) :: rest =>
@@ -703,7 +716,14 @@ def runCase (envs : List (Program × Heap)) (c : Case) (trace : Bool := false) :
       let (h, vs, arrs) := setup h0 c.args
       let o := if trace then runTraced P c.fuel (.invoke (.static c.cls c.method) vs h)
                else runBounded P (h0.objs.size + 3000000) c.fuel (.invoke (.static c.cls c.method) vs h)
-      (showOutcome P arrs h0.out.length o, match o with | some (.unsupported _) => true | none => true | _ => false)
+      -- with `showAsked`: how many questions the run put to its environment (none: its outcome
+      -- is the same in every environment)
+      let asked : Nat := match o with
+        | some (.returned _ h') => h'.asked - h0.asked
+        | some (.threw _ h') => h'.asked - h0.asked
+        | _ => 0
+      (showOutcome P arrs h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
+       match o with | some (.unsupported _) => true | none => true | _ => false)
     let (s₁, final) := one P₁ h₁
     if final then c.id ++ " " ++ s₁
     else if rest.all (fun (P, h) => (one P h).1 == s₁) then c.id ++ " " ++ s₁

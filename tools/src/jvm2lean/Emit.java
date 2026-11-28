@@ -346,6 +346,13 @@ public final class Emit {
             MethodIr m = an.methods.get(v.key());
             if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(cn)), "values:()[L" + cn + ";", String.valueOf(m.id)});
         }
+        // the methods of the start-up class that the model's native methods call
+        for (Map.Entry<String, String> hm : Boot.HELPERS.entrySet()) {
+            MethodIr m = an.methods.get(Boot.CLASS + "." + hm.getKey() + ":" + hm.getValue());
+            if (m != null && m.inProgram) {
+                out.add(new String[] {String.valueOf(an.cls(Boot.CLASS)), hm.getKey() + ":" + hm.getValue(), String.valueOf(m.id)});
+            }
+        }
         return out;
     }
 
@@ -705,6 +712,14 @@ public final class Emit {
         List<String> cnames = new ArrayList<>();
         for (String cn : an.classOrder) if (cn != null) cnames.add("(" + Ir.leanString(cn) + ", " + an.cls(cn) + ")");
         table(p, "classNamesTable", "String × Nat", cnames);
+        List<String> avail = new ArrayList<>();
+        for (Map.Entry<String, Integer> av : t.classes.available().entrySet()) {
+            if (!t.programClasses.contains(av.getKey())) avail.add("(" + Ir.leanString(av.getKey()) + ", " + av.getValue() + ")");
+        }
+        table(p, "otherClassesTable", "String × Nat", avail);
+        List<String> ires = new ArrayList<>();
+        for (String[] r : Image.resources()) ires.add("(" + Ir.leanString(r[0]) + ", " + Ir.leanString(r[1]) + ")");
+        table(p, "imageResourcesTable", "String × String", ires);
         p.append("/-- Reflective data about the classes (`JVM.Meta`): the `values()` method of each enum class,\n");
         p.append("    and what the class files say about nesting. -/\n");
         p.append("def refl : JVM.Meta where\n");
@@ -716,7 +731,9 @@ public final class Emit {
         p.append("  fields := fun c => (fieldsTable.lookup c).getD []\n");
         p.append("  execs := fun c => (execsTable.lookup c).getD []\n");
         p.append("  classFlags := fun c => (classFlagsTable.lookup c).getD 0\n");
-        p.append("  classNamed := fun n => classNamesTable.lookup n\n\n");
+        p.append("  classNamed := fun n => classNamesTable.lookup n\n");
+        p.append("  imageHas := fun m n => imageResourcesTable.any fun r => r.1 == m && r.2 == n\n");
+        p.append("  otherClass := fun n => otherClassesTable.lookup n\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
         p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");
@@ -855,6 +872,13 @@ public final class Emit {
         }
         MethodIr boot = an.methods.get(Boot.KEY);
         if (boot != null) ir.append("boot ").append(an.cls(Boot.CLASS)).append(' ').append(boot.id).append('\n');
+        for (String[] r : Image.resources()) ir.append("imageres ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append('\n');
+        // every class a loader can find that is not part of the program: <loader> <name>
+        for (Map.Entry<String, Integer> av : an.t.classes.available().entrySet()) {
+            if (!an.t.programClasses.contains(av.getKey())) {
+                ir.append("avail ").append(av.getValue()).append(' ').append(Ir.hex(av.getKey())).append('\n');
+            }
+        }
         for (MethodIr m : an.program) if (m != null && m.inProgram) ir.append(m.text(an));
         return ir.toString();
     }

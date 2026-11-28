@@ -98,6 +98,8 @@ public final class Transcriber {
         "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I",
         "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
         "java/io/UnixFileSystem.canonicalize0:(Ljava/lang/String;)Ljava/lang/String;",
+        "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
+        "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
         "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
         "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
@@ -301,6 +303,7 @@ public final class Transcriber {
             for (String s : c.supers()) {
                 if (classes.get(s) != null) programClasses.add(s);
             }
+            if (internalName.equals("sun/util/resources/Bundles")) pendingFamilies.add("locale data");
             // the classes its Class object can name: Class.getDeclaringClass, getEnclosingMethod
             if (!c.hidden) {
                 try {
@@ -421,7 +424,7 @@ public final class Transcriber {
         boot.hidden = false;
         useClass(boot.name);
         need(boot.declared(Boot.METHOD, "()V"));
-        need(boot.declared("ioException", "(Ljava/lang/String;)V"));
+        for (Map.Entry<String, String> hm : Boot.HELPERS.entrySet()) need(boot.declared(hm.getKey(), hm.getValue()));
         // arrays dispatch through Object; strings and class objects are created by the JVM
         instantiate(classes.get(Classes.OBJECT));
         instantiate(str);
@@ -444,9 +447,11 @@ public final class Transcriber {
             if (!c.isInterface && !c.isAbstract) instantiate(c);
             for (MethodInfo m : c.methods.values()) need(m);
         }
-        while (!pending.isEmpty() || !pendingSpecs.isEmpty()) {
+        while (!pending.isEmpty() || !pendingSpecs.isEmpty() || !pendingFamilies.isEmpty()) {
             if (!pending.isEmpty()) {
                 transcribe(pending.poll());
+            } else if (!pendingFamilies.isEmpty()) {
+                families();
             } else {
                 MethodIr sm = pendingSpecs.poll();
                 Object[] spec = specs.get(sm.key());
@@ -492,14 +497,117 @@ public final class Transcriber {
         return false;
     }
 
+    /** While a method is transcribed: does it create a ServiceLoader? */
+    private boolean loadsServices;
+
+    private static boolean createsServiceLoader(CodeModel code) {
+        for (CodeElement e : code.elementList()) {
+            if (e instanceof InvokeInstruction x && x.owner().asInternalName().equals("java/util/ServiceLoader")
+                    && x.name().stringValue().startsWith("load")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A class constant in a method that creates a ServiceLoader may be the service it asks
+     * for.  The classes that the modules of the run-time image provide for that service are
+     * then loaded by name and instantiated reflectively (through their public no-argument
+     * constructor, or their static method {@code provider()}): they are part of the program.
+     */
+    private void serviceNamedBy(String internalName) {
+        List<String> impls = Image.providers().get(internalName.replace('/', '.'));
+        if (impls == null) return;
+        for (String impl : impls) {
+            ClassInfo c = classes.get(impl);
+            if (c == null || c.hidden) continue;
+            useClass(c.name);
+            needInit(c);
+            MethodInfo provider = null;
+            for (MethodInfo m : c.methods.values()) {
+                if (m.name.equals("provider") && m.isStatic() && m.desc.startsWith("()")) provider = m;
+            }
+            if (provider != null) {
+                need(provider);
+            } else {
+                MethodInfo init = c.declared("<init>", "()V");
+                if (init != null && !c.isInterface && !c.isAbstract) {
+                    instantiate(c);
+                    need(init);
+                }
+            }
+        }
+    }
+
+    /** Families of classes loaded by computed names that became loadable (see {@link #families}). */
+    private final Deque<String> pendingFamilies = new ArrayDeque<>();
+
+    /**
+     * Classes the JDK loads under names it computes.  sun.util.resources.Bundles loads the
+     * locale data of the JDK: resource bundle classes named after a base name and a locale
+     * (sun.text.resources.cldr.FormatData_en).  Those in module java.base (the root locale
+     * and English) become part of the program with their no-argument constructors, which is
+     * how Bundles instantiates them; the bundles of other locales (module jdk.localedata) do
+     * not, and a run that needs one is unsupported.
+     */
+    private void families() {
+        while (!pendingFamilies.isEmpty()) {
+            String f = pendingFamilies.poll();
+            if (f.equals("locale data")) {
+                for (String pkg : new String[] {"sun/text/resources", "sun/text/resources/cldr", "sun/util/resources",
+                                                "sun/util/resources/cldr"}) {
+                    for (String cn : classes.baseClassesIn(pkg)) {
+                        ClassInfo c = classes.get(cn);
+                        if (c == null || c.isInterface || c.isAbstract || !c.isSubOf("java/util/ResourceBundle")) continue;
+                        MethodInfo init = c.declared("<init>", "()V");
+                        if (init == null) continue;
+                        useClass(c.name);
+                        needInit(c);
+                        instantiate(c);
+                        need(init);
+                    }
+                }
+            }
+        }
+    }
+
+    private final Map<String, Boolean> nestLooksUp = new HashMap<>();
+
+    /** Does a method of the class, or of a class of the same nest (JVMS 5.4.4), look classes up by name? */
+    private boolean nestLooksUpClasses(ClassInfo c) {
+        String hostName = c.hidden ? c.host().name : c.nestHost();
+        ClassInfo host = hostName == null ? c : classes.get(hostName);
+        if (host == null) host = c;
+        final ClassInfo h = host;
+        return nestLooksUp.computeIfAbsent(h.name, k -> {
+            List<ClassInfo> nest = new ArrayList<>();
+            nest.add(h);
+            h.cm.findAttribute(java.lang.classfile.Attributes.nestMembers()).ifPresent(a -> {
+                for (var m : a.nestMembers()) {
+                    ClassInfo mc = classes.get(m.asInternalName());
+                    if (mc != null) nest.add(mc);
+                }
+            });
+            for (ClassInfo n : nest) {
+                for (MethodInfo m : n.methods.values()) {
+                    Optional<CodeModel> code = m.mm.code();
+                    if (code.isPresent() && looksUpClasses(code.get())) return true;
+                }
+            }
+            return false;
+        });
+    }
+
     /**
      * A string constant that is the name of a class is how code names a class it loads with
      * Class.forName: the class becomes part of the program, with its no-argument constructor
      * (what newInstance() calls).  Other names passed to Class.forName are unsupported.
      *
-     * This holds for every string constant of the subject, and in the JDK for those of methods
-     * that themselves look a class up by name (the JDK is full of class names in strings that
-     * are only loaded on paths the subject does not take: look-and-feels, security providers).
+     * This holds for every string constant of the subject, and in the JDK for those of classes
+     * in whose nest (the class and its member classes) a method looks a class up by name (the
+     * JDK is full of class names in strings that are only loaded on paths the subject does not
+     * take: look-and-feels, security providers).
      */
     private void classNamedBy(String s) {
         if (!namesClasses) return;
@@ -575,7 +683,8 @@ public final class Transcriber {
         currentCaller = caller;
         ClassInfo owner = mi.owner;
         Optional<CodeModel> code = Boot.patch(mi.key()).or(() -> mi.mm.code());
-        namesClasses = !owner.fromJdk || (code.isPresent() && looksUpClasses(code.get()));
+        namesClasses = !owner.fromJdk || nestLooksUpClasses(owner);
+        loadsServices = code.isPresent() && createsServiceLoader(code.get());
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
             m.isNative = true;
             m.isModelled = true;
@@ -820,7 +929,12 @@ public final class Transcriber {
                     classNamedBy(s);
                     return o;
                 }
-                if (v instanceof ClassDesc cd) return typed(Op.ldc_class, cd.descriptorString(), mn);
+                if (v instanceof ClassDesc cd) {
+                    if (loadsServices && cd.descriptorString().startsWith("L")) {
+                        serviceNamedBy(cd.descriptorString().substring(1, cd.descriptorString().length() - 1));
+                    }
+                    return typed(Op.ldc_class, cd.descriptorString(), mn);
+                }
                 return Ins.unsupported(mn + " of a method handle, method type or dynamic constant", "indy:constant");
             }
             case LoadInstruction x:
