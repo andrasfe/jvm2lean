@@ -601,8 +601,7 @@ public final class Emit {
         for (int i = 0; i < c.ownStatic.size(); i++) {
             if (c.ownStatic.get(i).constant instanceof String s && Ir.wellFormed(s)) sb.append(' ').append(i).append(':').append(Ir.hex(s));
             if (c.ownStatic.get(i).constant instanceof String s && !Ir.wellFormed(s)) {
-                sb.append(' ').append(i).append('=');
-                for (int k = 0; k < s.length(); k++) sb.append(k == 0 ? "" : ".").append((int) s.charAt(k));
+                sb.append(' ').append(i).append('=').append(Ir.hexUnits(s));
             }
         }
         sb.append("\ninitfirst");

@@ -153,11 +153,7 @@ public final class Ir {
                 case lconst: case dconst: return c + " " + imm;
                 case fconst: return c + " " + (int) imm;
                 case ldc_str: return c + " " + hex(s);
-                case ldc_units: {
-                    StringBuilder sb = new StringBuilder(c);
-                    for (int k = 0; k < s.length(); k++) sb.append(' ').append((int) s.charAt(k));
-                    return sb.toString();
-                }
+                case ldc_units: return c + " " + hexUnits(s);
                 case ldc_class: case anewarray: case checkcast: case instanceof_: return c + " " + textTy(ty, ids);
                 case multianewarray: return c + " " + textTy(ty, ids) + " " + n;
                 case iload: case lload: case fload: case dload: case aload:
@@ -439,11 +435,19 @@ public final class Ir {
         return true;
     }
 
-    /** The UTF-16 code units of {@code s} as a Lean list of numbers. */
+    /** The UTF-16 code units of {@code s}, four hexadecimal digits each. */
+    public static String hexUnits(String s) {
+        StringBuilder sb = new StringBuilder(4 * s.length());
+        for (int k = 0; k < s.length(); k++) sb.append(String.format("%04x", (int) s.charAt(k)));
+        return sb.toString();
+    }
+
+    /**
+     * The UTF-16 code units of {@code s} as a Lean list of numbers: read from a string literal
+     * (a list literal of thousands of numbers is a term too deep for Lean to elaborate).
+     */
     public static String leanUnits(String s) {
-        StringBuilder sb = new StringBuilder("[");
-        for (int k = 0; k < s.length(); k++) sb.append(k == 0 ? "" : ", ").append((int) s.charAt(k));
-        return sb.append("]").toString();
+        return "(JVM.unitsOfHex \"" + hexUnits(s) + "\".toList)";
     }
 
     /** A Lean string literal denoting exactly {@code s}. */
