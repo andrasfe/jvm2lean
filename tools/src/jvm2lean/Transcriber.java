@@ -886,26 +886,27 @@ public final class Transcriber {
      * ({@code MessageDigest.getInstance("SHA-256")}, {@code Cipher.getInstance("AES/CBC/PKCS5Padding")}):
      * the provider finds the implementation in its table of names, by the class's name
      * ({@code Provider.Service.newInstance}).  The classes that implement an algorithm of that
-     * name (in any provider, under the name or an alias) become part of the program, with their
-     * public constructors.  The providers' own tables do not count: they name every algorithm.
+     * name for that kind of service (the class whose {@code getInstance} it is: in any provider,
+     * under the name or an alias) become part of the program, with their public constructors.  The providers' own tables do not count: they name every algorithm.
      * An algorithm whose name the program computes is reported by the model as a class that is
      * not part of the translated program.
      */
-    private void algorithmNamedBy(String s, ClassInfo owner) {
-        if (s.isEmpty() || s.length() > 60 || PROVIDER_TABLES.contains(owner.name) || !algorithmsSeen.add(s)) return;
+    private void algorithmNamedBy(String s, String type, ClassInfo owner) {
+        if (s.isEmpty() || s.length() > 60 || PROVIDER_TABLES.contains(owner.name) || !algorithmsSeen.add(type + " " + s)) return;
         if (servicesByName == null) {
             servicesByName = new HashMap<>();
             for (java.security.Provider p : java.security.Security.getProviders()) {
                 for (java.security.Provider.Service sv : p.getServices()) {
                     providerOfImpl.put(sv.getClassName(), p.getClass().getName().replace('.', '/'));
-                    servicesByName.computeIfAbsent(sv.getAlgorithm().toUpperCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(sv.getClassName());
+                    servicesByName.computeIfAbsent(sv.getType() + " " + sv.getAlgorithm().toUpperCase(java.util.Locale.ROOT), k -> new ArrayList<>())
+                        .add(sv.getClassName());
                     // (the aliases are entries "Alg.Alias.<type>.<alias>" of the provider)
                     for (Map.Entry<Object, Object> e : p.entrySet()) {
                         String key = String.valueOf(e.getKey());
                         String prefix = "Alg.Alias." + sv.getType() + ".";
                         if (key.startsWith(prefix) && String.valueOf(e.getValue()).equalsIgnoreCase(sv.getAlgorithm())) {
-                            servicesByName.computeIfAbsent(key.substring(prefix.length()).toUpperCase(java.util.Locale.ROOT), k -> new ArrayList<>())
-                                .add(sv.getClassName());
+                            servicesByName.computeIfAbsent(sv.getType() + " " + key.substring(prefix.length()).toUpperCase(java.util.Locale.ROOT),
+                                k -> new ArrayList<>()).add(sv.getClassName());
                         }
                     }
                 }
@@ -914,7 +915,7 @@ public final class Transcriber {
         // (a transformation names the algorithm first: AES/CBC/PKCS5Padding)
         String alg = s.indexOf('/') > 0 ? s.substring(0, s.indexOf('/')) : s;
         for (String name : new String[] {s, alg}) {
-            List<String> impls = servicesByName.get(name.toUpperCase(java.util.Locale.ROOT));
+            List<String> impls = servicesByName.get(type + " " + name.toUpperCase(java.util.Locale.ROOT));
             if (impls == null) continue;
             for (String cn : impls) {
                 ClassInfo c = classes.get(cn.replace('.', '/'));
@@ -934,21 +935,32 @@ public final class Transcriber {
         }
     }
 
-    private boolean constantForGetInstance;
-    private boolean implicitAlgorithmsDone;
+    /** While a string constant is transcribed: the class whose getInstance it is given to (its simple name), or null. */
+    private String constantForGetInstance;
+    private final Set<String> implicitDone = new java.util.HashSet<>();
 
     /**
-     * The algorithms a program gets without naming them: the JDK reads their names from the
-     * security properties of its installation (conf/security/java.security: the default type
-     * of key store, the algorithms of the trust and key managers, the strong random number
-     * generators), and {@code new SecureRandom()} takes the first generator the providers have.
+     * The algorithms a program gets without naming them, when it uses the class that hands them
+     * out: {@code new SecureRandom()} takes the first generator the providers have, or those of
+     * the security property securerandom.strongAlgorithms; {@code KeyStore.getDefaultType},
+     * {@code KeyManagerFactory.getDefaultAlgorithm} and {@code TrustManagerFactory.getDefaultAlgorithm}
+     * read theirs from the security properties of the installation (conf/security/java.security).
      */
-    private void implicitAlgorithms(ClassInfo security) {
-        if (implicitAlgorithmsDone) return;
-        implicitAlgorithmsDone = true;
-        for (java.security.Provider p : java.security.Security.getProviders()) {
-            for (java.security.Provider.Service sv : p.getServices()) {
-                if (sv.getType().equals("SecureRandom")) algorithmNamedBy(sv.getAlgorithm(), security);
+    private void implicitAlgorithms(ClassInfo engine) {
+        String type = engine.name.substring(engine.name.lastIndexOf('/') + 1);
+        String key = switch (type) {
+            case "SecureRandom" -> "securerandom.strongAlgorithms";
+            case "KeyStore" -> "keystore.type";
+            case "KeyManagerFactory" -> "ssl.KeyManagerFactory.algorithm";
+            case "TrustManagerFactory" -> "ssl.TrustManagerFactory.algorithm";
+            default -> null;
+        };
+        if (key == null || !implicitDone.add(type)) return;
+        if (type.equals("SecureRandom")) {
+            for (java.security.Provider p : java.security.Security.getProviders()) {
+                for (java.security.Provider.Service sv : p.getServices()) {
+                    if (sv.getType().equals("SecureRandom")) algorithmNamedBy(sv.getAlgorithm(), type, engine);
+                }
             }
         }
         java.nio.file.Path conf = java.nio.file.Path.of(System.getProperty("java.home"), "conf", "security", "java.security");
@@ -957,10 +969,7 @@ public final class Transcriber {
             try (java.io.Reader r = java.nio.file.Files.newBufferedReader(conf)) {
                 props.load(r);
             }
-            for (String key : new String[] {"keystore.type", "ssl.KeyManagerFactory.algorithm", "ssl.TrustManagerFactory.algorithm",
-                                            "securerandom.strongAlgorithms"}) {
-                for (String token : props.getProperty(key, "").split("[,:\\s]+")) algorithmNamedBy(token, security);
-            }
+            for (String token : props.getProperty(key, "").split("[,:\\s]+")) algorithmNamedBy(token, type, engine);
         } catch (java.io.IOException e) {
             // no such file: nothing is named
         }
@@ -1254,7 +1263,10 @@ public final class Transcriber {
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name) || namingPackage(owner.name);
         // URL's default factory makes the name of a protocol's handler from the protocol
         // ("sun.net.www.protocol." + protocol + ".Handler")
-        if (owner.name.equals("java/security/Security") || owner.name.equals("java/security/SecureRandom")) implicitAlgorithms(owner);
+        if (owner.name.equals("java/security/SecureRandom") || owner.name.equals("java/security/KeyStore")
+            || owner.name.equals("javax/net/ssl/KeyManagerFactory") || owner.name.equals("javax/net/ssl/TrustManagerFactory")) {
+            implicitAlgorithms(owner);
+        }
         if (mi.key().startsWith("java/net/URL$DefaultFactory.createURLStreamHandler:")) {
             // (those of the JDK's own URLs, and of the protocols the subject's URL constants name)
             urlHandlers = true;
@@ -1380,9 +1392,12 @@ public final class Transcriber {
         for (int idx = 0; idx < instrs.size(); idx++) {
             Ins out;
             // (is a string constant here the name given to a getInstance of the security API?)
-            constantForGetInstance = false;
+            constantForGetInstance = null;
             for (int j = idx + 1; j < Math.min(instrs.size(), idx + 4); j++) {
-                if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) constantForGetInstance = true;
+                if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) {
+                    String on = x.owner().asInternalName();
+                    constantForGetInstance = on.substring(on.lastIndexOf('/') + 1);
+                }
             }
             try {
                 out = convert(instrs.get(idx), labelIdx, m, owner);
@@ -1551,7 +1566,7 @@ public final class Transcriber {
                     classNamedBy(s);
                     // (where it is given to a getInstance: algorithms have names like "Default",
                     // "Collection", "DOM", which are also just words)
-                    if (constantForGetInstance) algorithmNamedBy(s, current);
+                    if (constantForGetInstance != null) algorithmNamedBy(s, constantForGetInstance, current);
                     if (!current.fromJdk) {
                         charsetNamedBy(s);
                         protocolNamedBy(s);
