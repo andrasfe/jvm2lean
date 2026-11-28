@@ -1539,6 +1539,15 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some (.ref x) => .ret (boolVal (decide (x = o))) h
         | _ => .fail .stuck)
      | other => .fail (badObj other))
+  -- Reference.clear0: the reference no longer refers to anything
+  | "java/lang/ref/Reference.clear0:()V", [.ref (.addr a)] =>
+    (match h.get? a with
+     | some (.obj c fs) => .ret none (h.put a (.obj c (P.setField c fs "referent" (.ref .null))))
+     | other => .fail (badObj other))
+  | "java/lang/ref/PhantomReference.clear0:()V", [.ref (.addr a)] =>
+    (match h.get? a with
+     | some (.obj c fs) => .ret none (h.put a (.obj c (P.setField c fs "referent" (.ref .null))))
+     | other => .fail (badObj other))
   | "java/lang/ref/PhantomReference.refersTo0:(Ljava/lang/Object;)Z", [.ref (.addr a), .ref o] =>
     (match h.get? a with
      | some (.obj c fs) =>

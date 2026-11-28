@@ -115,6 +115,7 @@ public final class Transcriber {
         "java/lang/invoke/MethodHandleNatives.staticFieldOffset:(Ljava/lang/invoke/MemberName;)J",
         "java/lang/invoke/MethodHandleNatives.staticFieldBase:(Ljava/lang/invoke/MemberName;)Ljava/lang/Object;",
         "java/lang/ref/Reference.refersTo0:(Ljava/lang/Object;)Z",
+        "java/lang/ref/Reference.clear0:()V", "java/lang/ref/PhantomReference.clear0:()V",
         "java/lang/ref/PhantomReference.refersTo0:(Ljava/lang/Object;)Z",
         "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;",
         "java/lang/Class.getDeclaredMethods0:(Z)[Ljava/lang/reflect/Method;",

@@ -171,19 +171,32 @@ def setStatus (cfg : Config) (P : Program) (i : Nat) (s : ThreadStatus) : Config
     { cfg.setThread i { t with status := s } with heap := cfg.heap.setThreadStatus P.classes t.obj s }
   | none => cfg
 
-/-- Can thread `i` take a step?  `spurious`: only by a wake-up without a reason. -/
-def readiness (cfg : Config) (P : Program) (i : Nat) : Option Bool :=
+/-- Why a thread can take a step. -/
+inductive Ready where
+  /-- It is runnable, or what it was blocked on is free. -/
+  | now
+  /-- It sleeps, or waits or is parked with a time-out: it goes on when the time is up. -/
+  | timed
+  /-- It waits or is parked without a time-out: it can only wake up without a reason. -/
+  | spurious
+deriving DecidableEq
+
+/-- Can thread `i` take a step, and why? -/
+def readiness (cfg : Config) (P : Program) (i : Nat) : Option Ready :=
   match cfg.threads[i]? with
   | none => none
   | some t =>
     match t.status with
-    | .runnable => some false
-    | .sleeping => some false
-    | .blocked a => bif cfg.heldByOther i a then none else some false
-    | .blockedInit c => bif (cfg.initing.lookup c).isSome then none else some false
-    | .waiting _ _ timed => some (!timed && !cfg.heap.interrupted P.classes t.obj)
-    | .waking a _ _ => bif cfg.heldByOther i a then none else some false
-    | .parked timed => some (!timed && !t.permit && !cfg.heap.interrupted P.classes t.obj)
+    | .runnable => some .now
+    | .sleeping => bif cfg.heap.interrupted P.classes t.obj then some .now else some .timed
+    | .blocked a => bif cfg.heldByOther i a then none else some .now
+    | .blockedInit c => bif (cfg.initing.lookup c).isSome then none else some .now
+    | .waiting _ _ timed =>
+      bif cfg.heap.interrupted P.classes t.obj then some .now else bif timed then some .timed else some .spurious
+    | .waking a _ _ => bif cfg.heldByOther i a then none else some .now
+    | .parked timed =>
+      bif t.permit || cfg.heap.interrupted P.classes t.obj then some .now
+      else bif timed then some .timed else some .spurious
     | .terminated => none
 
 end Config
@@ -203,29 +216,27 @@ def Config.switchTo (cfg : Config) (j : Nat) : Config :=
                   heap := { cfg1.heap with locks := t.locks,
                                            named := ("thread", t.obj) :: cfg1.heap.named.filter fun p => p.1 != "thread" } }
 
-/-- The threads that can take a step: first those that are ready, then those that could only
-    wake up without a reason.  The environment picks one by its position in this list; with
-    one ready thread and no other candidate there is nothing to ask.  `none`: no thread is
-    ready — the program is stuck for good, unless the environment wakes a thread that waits
-    or is parked. -/
+/-- The threads that can take a step: those that are ready, then those whose time-out may be
+    up, then those that could only wake up without a reason.  The environment picks one by
+    its position in this list (it is told how many there are of each kind, and where the
+    running thread is among the ready ones); with one ready thread and no other candidate
+    there is nothing to ask.  `none`: no thread is ready — the program is stuck for good,
+    unless the environment lets a time-out pass or wakes a thread that waits or is parked. -/
 def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   let all := List.range cfg.threads.size
-  let ready := all.filter fun i => cfg.readiness P i == some false
-  let spurious := all.filter fun i => cfg.readiness P i == some true
-  let cands := ready ++ spurious
-  match cands with
-  | [] => none
-  | [i] => bif ready.isEmpty then
-             -- a single thread, asleep in wait or park: only the environment can wake it
-             (bif decide ((env.answer cfg.heap.asked "schedule" [0#64, 1#64, 0#64]).toNat % 2 = 1) then
-                some ({ cfg with heap := cfg.heap.ask }.switchTo i)
-              else none)
-           else some (cfg.switchTo i)
-  | _ =>
+  let ready := all.filter fun i => cfg.readiness P i == some .now
+  let timed := all.filter fun i => cfg.readiness P i == some .timed
+  let spurious := all.filter fun i => cfg.readiness P i == some .spurious
+  let cands := ready ++ timed ++ spurious
+  match ready, timed, spurious with
+  | [], [], [] => none
+  | [i], [], [] => some (cfg.switchTo i)
+  | _, _, _ =>
     let pos := (ready.idxOf? cfg.cur).getD ready.length
     let a := (env.answer cfg.heap.asked "schedule"
-      [BitVec.ofNat 64 ready.length, BitVec.ofNat 64 spurious.length, BitVec.ofNat 64 pos]).toNat
-    match cands[a % cands.length]? with
+      [BitVec.ofNat 64 ready.length, BitVec.ofNat 64 timed.length, BitVec.ofNat 64 spurious.length, BitVec.ofNat 64 pos]).toNat
+    -- with a ready thread some thread runs; without one the environment may also let nothing happen
+    match cands[a % (cands.length + (bif ready.isEmpty then 1 else 0))]? with
     | some i => some ({ cfg with heap := cfg.heap.ask }.switchTo i)
     | none => none
 
@@ -275,13 +286,17 @@ def Config.raiseInterrupted (cfg : Config) (refl : Meta) (msg : Option String) :
   | some r => cfg.continueWith r
   | none => .error (.unsupported "InterruptedException: its class is not part of the program")
 
-/-- Wake the threads in the wait set of the object at `a`: all of them, or the one at position
-    `which` among them. -/
-def Config.wake (cfg : Config) (P : Program) (a : Nat) (which : Option Nat) : Config :=
-  let waiters := (List.range cfg.threads.size).filter fun i =>
+/-- The threads in the wait set of the object at `a`. -/
+def Config.waiters (cfg : Config) (a : Nat) : List Nat :=
+  (List.range cfg.threads.size).filter fun i =>
     match cfg.threads[i]? with
     | some t => (match t.status with | .waiting b _ _ => decide (b = a) | _ => false)
     | none => false
+
+/-- Wake the threads in the wait set of the object at `a`: all of them, or the one at position
+    `which` among them. -/
+def Config.wake (cfg : Config) (P : Program) (a : Nat) (which : Option Nat) : Config :=
+  let waiters := cfg.waiters a
   let chosen := match which with
     | none => waiters
     | some k => (waiters[k % max waiters.length 1]?).toList
@@ -345,9 +360,10 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
          .ok ({ cfg with heap := { h with locks := h.locks.filter fun p => !decide (p.1 = a) } }.setStatus P me
                (.waiting a (h.lockCount a) (decide (timeout ≠ 0#64)))))
   -- Object.notify / notifyAll: the caller must own the monitor; which waiting thread notify
-  -- wakes is not specified
+  -- wakes is not specified (the environment is asked when there is a choice)
   | "java/lang/Object.notify:()V", [.ref (.addr a)] =>
     bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+    else bif decide ((cfg.waiters a).length ≤ 1) then (cfg.wake P a (some 0)).returnVoid
     else ({ cfg with heap := h.ask }.wake P a (some (env.answer h.asked "notify" []).toNat)).returnVoid
   | "java/lang/Object.notifyAll:()V", [.ref (.addr a)] =>
     bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
@@ -394,8 +410,8 @@ def Config.after (cfg : Config) (nx : Next) : Stepped :=
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
   | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r, stack := .fn k :: t.stack }) with heap := r.heap })
 
-/-- The JVM's end of a thread: terminated, no longer alive, and the threads waiting on its
-    `Thread` object are woken (`Thread.join`). -/
+/-- The JVM's end of a thread (with the monitor of the `Thread` object): terminated, no longer
+    alive, and the threads waiting on the object are woken (`Thread.join`). -/
 def Config.endThread (cfg : Config) (P : Program) (i : Nat) : Config :=
   match cfg.threads[i]? with
   | some t =>
@@ -457,7 +473,12 @@ def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg
               .ok (cfg.modifyThread cfg.cur fun t =>
                 { t with stack := [.endExit], pending := .req (.invoke (.special g) [.ref (.addr self.obj)] h) })
             | none => .error (.unsupported "the end of a thread: Thread.exit is not part of the program"))
-         | .endExit :: _ => .ok (cfg.endThread P cfg.cur))
+         | .endExit :: _ =>
+           -- the JVM ends the thread holding the monitor of its `Thread` object (HotSpot's
+           -- `ensure_join`): a thread that is between `isAlive()` and `wait()` in `join`
+           -- cannot miss the wake-up
+           bif cfg.heldByOther cfg.cur self.obj then .ok (cfg.setStatus P cfg.cur (.blocked self.obj))
+           else .ok (cfg.endThread P cfg.cur))
     | .req r0 =>
       let r := r0.setHeap h
       -- woken from wait, sleep or park, or a blocked thread whose turn has come: the native

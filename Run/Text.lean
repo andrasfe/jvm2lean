@@ -313,14 +313,18 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       BitVec.ofNat 64 (if b % 2 ^ 52 < 4 || 2 ^ 52 - 4 < b % 2 ^ 52 || (b / 2 ^ 52) % 2048 == 2047 then b
                        else (b + off).toNat)
     | none =>
-      -- threads: which of the ready ones runs (`args`: how many are ready, how many could wake
-      -- up without a reason, the position of the running one among the ready, or their number
-      -- if it is not ready).  Seed 1: the running thread as long as it can; seed 2: the next
-      -- one after every step; other seeds: any, also a wake-up without a reason.
+      -- threads: which thread runs (`args`: how many are ready, how many wait for a time-out,
+      -- how many could wake up without a reason, and the position of the running one among the
+      -- ready, or their number if it is not ready; the answer is a position in that order).
+      -- Seed 1: the running thread as long as it can run; seed 2: the next ready one after
+      -- every step; both let a time-out pass only when no thread is ready, and never wake a
+      -- thread without a reason.  Other seeds: any thread that can go on.
       if what == "schedule" && seed ≤ 2 then
         (let ready := (args.getD 0 0).toNat
-         let pos := (args.getD 2 0).toNat
-         if ready == 0 then 0
+         let timed := (args.getD 1 0).toNat
+         let spurious := (args.getD 2 0).toNat
+         let pos := (args.getD 3 0).toNat
+         if ready == 0 then BitVec.ofNat 64 (if timed == 0 then timed + spurious else 0)
          else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
          else BitVec.ofNat 64 ((pos + 1) % ready))
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
@@ -781,17 +785,28 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
 
 /-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
     `JVM.stepNextFast_eq`), with the same bound on the number of objects as `runBounded`. -/
-def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) : Nat → Config → Option Outcome
+def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (trace : Bool) :
+    Nat → Config → Option Outcome
   | 0, _ => none
   | n+1, cfg =>
     if cfg.heap.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
     else
       match cfg.pick env P with
-      | none => none
+      | none => if trace then dbgTrace "no thread can run" fun _ => none else none
       | some cfg1 =>
-        match (tick cfg1).step env refl P (stepNextFast P) with
-        | .error o => some o
-        | .ok cfg2 => runThreadsBounded env refl P maxObjs n cfg2
+        let go := fun (_ : Unit) =>
+          match (tick cfg1).step env refl P (stepNextFast P) with
+          | .error o => some o
+          | .ok cfg2 => runThreadsBounded env refl P maxObjs trace n cfg2
+        if trace then
+          match cfg1.threads[cfg1.cur]? with
+          | some t =>
+            (match t.pending with
+             | Pending.req (Req.exec m fr _) => if fr.pc == 0 then dbgTrace s!"T{cfg1.cur}   {m.name}" go else go ()
+             | Pending.req (Req.init c _) => dbgTrace s!"T{cfg1.cur} init {className P c}" go
+             | _ => go ())
+          | none => go ()
+        else go ()
 
 /-- A test environment: the environment, the program in it, and the heap its cases start in. -/
 structure TestEnv where
@@ -829,14 +844,14 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
       let r : Req := .invoke (.static c.cls c.method) vs h
       -- `threads` (JVMRUN_MACHINE=threads): everything on the machine with threads, to compare it
       -- with `JVM.run` on programs with one thread
-      let o1 := if threads then some (.unsupported "thread operation (asked for)")
+      let o1 : Option Outcome := if threads then some (Outcome.unsupported "thread operation (asked for)")
                 else if trace then runTraced P c.fuel r else runBounded P (h0.objs.size + 3000000) c.fuel r
       -- a run that needs another thread: the machine with threads takes over from the start
       let o := match o1 with
         | some (.unsupported w) =>
           if w.startsWith "thread operation " then
             (match Config.start r with
-             | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) c.fuel cfg
+             | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) trace c.fuel cfg
              | none => o1)
           else o1
         | _ => o1
