@@ -274,6 +274,15 @@ public final class RandJava {
         line("", "class E1 extends RuntimeException {");
         line("    ", "E1(String m) { super(m); }");
         line("", "}");
+        // an interface method implemented by a method inherited from a class that does not
+        // implement the interface; a record; a sealed hierarchy of records
+        line("", "interface I2 { int im2(int x); }");
+        line("", "class B0 { final int q; B0(int q) { this.q = q; } public " + pick("final ", "") + "int im2(int x) { return x * q + " + k() + "; } }");
+        line("", "class B1 extends B0 implements I2 { B1(int q) { super(q + " + k() + "); } }");
+        line("", "record R0(int x, String s, long y) { R0 { if (x == " + k() + ") x = 0; } int sum() { return x + s.length() + (int) y; } }");
+        line("", "sealed interface Sh permits Ci, Sq { }");
+        line("", "record Ci(int r) implements Sh { }");
+        line("", "record Sq(int w, int h) implements Sh { }");
         // an enum
         line("", "enum Mode {");
         line("    ", "LOW(" + k() + "), MID(" + k() + "), HIGH(" + k() + ");");
@@ -422,7 +431,7 @@ public final class RandJava {
             int snippets = 2 + r.nextInt(3);
             List<Integer> chosen = new ArrayList<>();
             while (chosen.size() < snippets) {
-                int w = r.nextInt(12);
+                int w = r.nextInt(18);
                 if (!chosen.contains(w)) chosen.add(w);
             }
             for (int w : chosen) {
@@ -499,6 +508,33 @@ public final class RandJava {
             case 10:          // exception rethrown and caught by a superclass handler, custom runtime exception
                 line(ind, "try { try { if ((a & 1) == 1) throw new E1(\"" + word() + "\"); acc += st(a); } finally { acc += 2; } }");
                 line(ind, "catch (RuntimeException ex) { acc += ex instanceof E1 ? ex.getMessage().length() : 40; }");
+                break;
+            case 12:          // an interface method implemented by an inherited method
+                line(ind, "I2 i2 = new B1(a & 15); acc += i2.im2(b & 255) + new B0(3).im2(a & 7);");
+                break;
+            case 13:          // records: generated equals, hashCode, toString
+                line(ind, "R0 r0 = new R0(a, o.s0, b); R0 r1 = new R0(a, o.s0, b);");
+                line(ind, "acc += r0.hashCode() + r0.toString().length() + (r0.equals(r1) ? 1 : 0) + (r0.equals(new R0(a, null, b)) ? 2 : 0) + r0.sum() + r0.x();");
+                break;
+            case 14:          // pattern switch over a sealed hierarchy, record patterns, guards
+                line(ind, "Sh sh = (a & 1) == 0 ? new Ci(b & 7) : new Sq(a & 3, b & 3);");
+                line(ind, "acc += switch (sh) { case Ci c when c.r() > 3 -> c.r(); case Ci c -> -1; case Sq(int w, int hh) -> w * hh + 2; };");
+                line(ind, "Object any = (a & 2) == 0 ? (Object) sh : (Object) o.s0; if (any instanceof Sq(int w, var hh) && w > hh) acc += 9; else if (any instanceof String str) acc += str.length();");
+                break;
+            case 15:          // reflection: fields, methods, invocation, Class.forName
+                line(ind, "try {");
+                line(ind, "    java.lang.reflect.Method rm = I0.class.getDeclaredMethod(\"is0\", int.class);");
+                line(ind, "    acc += (Integer) rm.invoke(null, a & 255) + Mode.class.getDeclaredFields().length + rm.getParameterCount();");
+                line(ind, "    Class<?> k = Class.forName(\"" + "rj" + unit + ".Mode\"); acc += k == Mode.class ? 3 : 5;");
+                line(ind, "    Object made = Ci.class.getDeclaredConstructor(int.class).newInstance(b & 7); acc += ((Ci) made).r();");
+                line(ind, "} catch (ReflectiveOperationException ex) { acc += 1000; }");
+                break;
+            case 16:          // standard output
+                line(ind, "System.out.println(\"v\" + (acc & 1023) + o.s0); System.out.print((char) ('a' + (a & 15))); System.out.print(b & 7); System.out.println();");
+                break;
+            case 17:          // switch on strings and on enums as expressions
+                line(ind, "acc += switch (o.s0.length() % 3 == 0 ? \"abc\" : o.s0) { case \"abc\" -> 1; case \"" + word() + "\" -> 2; default -> o.s0.length(); };");
+                line(ind, "acc += switch (Mode.values()[(b & 0x7fffffff) % 3]) { case LOW -> a; case MID -> { int tmp = a * 2; yield tmp + 1; } case HIGH -> -a; };");
                 break;
             default:          // identity, equality, hashing of objects with their own equals/hashCode
                 line(ind, "java.util.HashSet<A0> set = new java.util.HashSet<>(); set.add(o); set.add(p); set.add(o);");
