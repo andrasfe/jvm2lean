@@ -88,6 +88,9 @@ inductive ThreadStatus where
   | blocked (a : Nat)
   /-- Wants class `c`, which another thread is initialising. -/
   | blockedInit (c : Nat)
+  /-- In `accept`, `read` or `poll` on socket `n`, which has nothing for it yet; `timed`: `poll`
+      with a time-out. -/
+  | blockedFd (n : Nat) (timed : Bool)
   /-- In `Object.wait` on the object at `a`, having given up `count` entries of its monitor. -/
   | waiting (a count : Nat) (timed : Bool)
   /-- Left the wait set of `a` (`notified`: by `notify`; otherwise by an interrupt, the
@@ -128,6 +131,8 @@ def ThreadStatus.code : ThreadStatus → Nat
   | .runnable => 5
   | .blocked _ => 1025
   | .blockedInit _ => 401
+  -- (a thread in a system call is RUNNABLE to Java)
+  | .blockedFd _ _ => 5
   | .waiting _ _ false => 401
   | .waiting _ _ true => 417
   | .waking _ _ _ => 1025
@@ -202,6 +207,7 @@ def readiness (cfg : Config) (P : Program) (i : Nat) : Option Ready :=
     | .sleeping => bif cfg.heap.interrupted P.classes t.obj then some .now else some .timed
     | .blocked a => bif cfg.heldByOther i a then none else some .now
     | .blockedInit c => bif (cfg.initing.lookup c).isSome then none else some .now
+    | .blockedFd n timed => bif cfg.heap.sockReady n then some .now else bif timed then some .timed else none
     | .waiting _ _ timed =>
       bif cfg.heap.interrupted P.classes t.obj then some .now else bif timed then some .timed else some .spurious
     | .waking a _ _ => bif cfg.heldByOther i a then none else some .now
@@ -294,6 +300,15 @@ def Config.continueWith (cfg : Config) (r : Req) : Stepped :=
   .ok { cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap }
 
 def Config.returnVoid (cfg : Config) : Stepped := cfg.finish (.returned none cfg.heap)
+
+/-- The running thread's native method has done its work: this is the result. -/
+def Config.afterNative (cfg : Config) (r : NativeResult) : Stepped :=
+  match r with
+  | .ret v h => { cfg with heap := h }.finish (.returned v h)
+  | .sys e msg h => { cfg with heap := h }.continueWith (.sys e msg h)
+  | .call t args h => { cfg with heap := h }.continueWith (.invoke t args h)
+  | .init c h => { cfg with heap := h }.continueWith (.init c h)
+  | .fail o => .error o
 
 def Config.raiseSys (cfg : Config) (e : SysExn) (msg : SysMsg) : Stepped :=
   cfg.continueWith (.sys e msg cfg.heap)
@@ -578,6 +593,38 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
            | _ => cfg.returnVoid)
         | none => cfg.returnVoid)
      | none => cfg.returnVoid)
+  -- Sockets.  `accept` and `read` on a socket that blocks wait until the socket has something
+  -- for them (a connection, bytes, the end of the stream) or is closed under them; `poll`
+  -- waits for that or for its time-out.  On a socket that does not block they answer at once.
+  | "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I", [.ref fd, .ref (.addr newfd)] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       bif h.sockReady n || (h.sget n "nonblocking").isSome then
+         (cfg.setStatus P me .runnable).afterNative (sockAccept P.classes (cfg.setStatus P me .runnable).heap n newfd)
+       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  | "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", [.ref fd, .long addr, .int len] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       bif h.sockReady n || (h.sget n "nonblocking").isSome then
+         (cfg.setStatus P me .runnable).afterNative (sockRead env (cfg.setStatus P me .runnable).heap n addr.toNat len.toNat)
+       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  -- Net.poll(fd, events, timeout): the events that have come (0: the time-out passed);
+  -- timeout 0 does not wait, a negative one waits without limit
+  | "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I", [.ref fd, .int events, .long timeout] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       let now := sockEvents h n events.toNat
+       let answer := (cfg.setStatus P me .runnable).finish
+         (.returned (some (.int (BitVec.ofNat 32 now))) (cfg.setStatus P me .runnable).heap)
+       bif !decide (now = 0) || decide (timeout = 0#64) then answer
+       else
+         (match self.status with
+          -- (woken with nothing there: the time-out)
+          | .blockedFd _ true => answer
+          | _ => .ok (cfg.setStatus P me (.blockedFd n (!timeout.slt 0#64))))
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid

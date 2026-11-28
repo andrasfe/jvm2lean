@@ -211,6 +211,26 @@ specification or, where that is silent, from what HotSpot does.
   does not depend on it. Listing processes and their details (`ProcessHandle.children`,
   `info()`) is unsupported.
 
+- **Sockets: the loopback inside the model, everything else the environment's.** A stream
+  socket is a descriptor with a record in the heap (its state, the addresses and ports of
+  its ends, the bytes that have arrived). A connection to the loopback address on a port
+  on which a socket of the program listens is made inside the model: what one end writes
+  is what the other reads, in order; how many bytes one `read` delivers is the
+  environment's choice. `accept`, `read` and `poll` wait, on the machine with threads,
+  until another thread has connected, written, shut down or closed. Any other connection
+  goes to the environment: whether it is made (`Connection refused`) and what comes back
+  through it are `JVM.Env`'s answers, as are the port the system picks, what a host name
+  resolves to (the message of an `UnknownHostException` is the resolver's own text: an
+  object of which the model knows only the identity) and the name of the machine. The
+  natives that hand Java objects to the JDK (`Net.accept`, `Net.localInetAddress`,
+  `lookupAllHostAddr`) are Java code of the model (`java.net.ModelNet`, `tools/rt`) that
+  makes the objects libnet makes. Simplifications to know: buffers have no limit (a write
+  never waits); a socket option reads back as it was set; and what depends on timing or
+  on the system is explicit — a connection reset by closing with unread data, a write to
+  a connection whose other end is closed, datagram sockets, binding to an address other
+  than the wildcard and the loopback address, and failures of `connect` other than a
+  refusal are unsupported.
+
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
   `Terminator.setup` (signal handlers), `Reference$1.startThreads` (the reference-handler

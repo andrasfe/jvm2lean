@@ -375,6 +375,29 @@ public final class Boot {
                 .invokevirtual(bb, "asReadOnlyBuffer", MethodTypeDesc.of(bb))
                 .invokestatic(optional, "of", MethodTypeDesc.of(optional, ConstantDescs.CD_Object)).areturn();
         });
+        // The natives of the networking code that make Java objects: Java code of the model
+        // (java.net.ModelNet, tools/rt), over natives of the model that give numbers and bytes.
+        {
+            ClassDesc net = ClassDesc.ofInternalName("java/net/ModelNet");
+            ClassDesc ia = ClassDesc.of("java.net.InetAddress");
+            ClassDesc fd = ClassDesc.of("java.io.FileDescriptor");
+            ClassDesc isa = ClassDesc.of("java.net.InetSocketAddress");
+            MethodTypeDesc lookup = MethodTypeDesc.of(ia.arrayType(), CD_String, ConstantDescs.CD_int);
+            PATCHES.put("java/net/Inet6AddressImpl.lookupAllHostAddr:(Ljava/lang/String;I)[Ljava/net/InetAddress;",
+                cb -> cb.aload(1).iload(2).invokestatic(net, "lookup", lookup).areturn());
+            // (the IPv4 implementation looks up IPv4 addresses: LookupPolicy.IPV4)
+            PATCHES.put("java/net/Inet4AddressImpl.lookupAllHostAddr:(Ljava/lang/String;)[Ljava/net/InetAddress;",
+                cb -> cb.aload(1).iconst_1().invokestatic(net, "lookup", lookup).areturn());
+            PATCHES.put("java/net/NetworkInterface.getAll:()[Ljava/net/NetworkInterface;",
+                cb -> cb.invokestatic(net, "allInterfaces", MethodTypeDesc.of(ClassDesc.of("java.net.NetworkInterface").arrayType())).areturn());
+            PATCHES.put("sun/nio/ch/Net.localInetAddress:(Ljava/io/FileDescriptor;)Ljava/net/InetAddress;",
+                cb -> cb.aload(0).invokestatic(net, "localInetAddress", MethodTypeDesc.of(ia, fd)).areturn());
+            PATCHES.put("sun/nio/ch/Net.remoteInetAddress:(Ljava/io/FileDescriptor;)Ljava/net/InetAddress;",
+                cb -> cb.aload(0).invokestatic(net, "remoteInetAddress", MethodTypeDesc.of(ia, fd)).areturn());
+            PATCHES.put("sun/nio/ch/Net.accept:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;[Ljava/net/InetSocketAddress;)I",
+                cb -> cb.aload(0).aload(1).aload(2)
+                    .invokestatic(net, "accept", MethodTypeDesc.of(ConstantDescs.CD_int, fd, fd, isa.arrayType())).ireturn());
+        }
         // A jrt: URL names a resource of the run-time image; its connection reads the image file
         // through the same reader.  In the model: the same tables.  (The connection's Resource
         // is the JDK's own class, made without a location in the image file.)

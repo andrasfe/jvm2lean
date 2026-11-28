@@ -86,6 +86,31 @@ public final class Transcriber {
         "java/lang/ProcessHandleImpl.parent0:(JJ)J", "java/io/Console.istty:()Z",
         "java/lang/ProcessImpl.forkAndExec:(I[B[B[BI[BI[B[IZ)I", "java/lang/ProcessHandleImpl.waitForProcessExit0:(JZ)I",
         "java/lang/ProcessHandleImpl.destroy0:(JJZ)Z",
+        // sockets (JVM/Native.lean: netCall; JVM/Threads.lean for those that may wait)
+        "sun/nio/ch/Net.socket0:(ZZZZ)I", "sun/nio/ch/Net.bind0:(Ljava/io/FileDescriptor;ZZLjava/net/InetAddress;I)V",
+        "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.connect0:(ZLjava/io/FileDescriptor;Ljava/net/InetAddress;I)I",
+        "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.localPort:(Ljava/io/FileDescriptor;)I",
+        "sun/nio/ch/Net.remotePort:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.setIntOption0:(Ljava/io/FileDescriptor;ZIIIZ)V",
+        "sun/nio/ch/Net.getIntOption0:(Ljava/io/FileDescriptor;ZII)I", "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z",
+        "sun/nio/ch/Net.available:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I",
+        "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I",
+        "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V",
+        "sun/nio/ch/Net.pollinValue:()S", "sun/nio/ch/Net.polloutValue:()S", "sun/nio/ch/Net.pollerrValue:()S",
+        "sun/nio/ch/Net.pollhupValue:()S", "sun/nio/ch/Net.pollnvalValue:()S", "sun/nio/ch/Net.pollconnValue:()S",
+        "sun/nio/ch/Net.isIPv6Available0:()Z", "sun/nio/ch/Net.isReusePortAvailable0:()Z", "sun/nio/ch/Net.isExclusiveBindAvailable:()I",
+        "sun/nio/ch/Net.shouldShutdownWriteBeforeClose0:()Z", "sun/nio/ch/Net.shouldSetBothIPv4AndIPv6Options0:()Z",
+        "sun/nio/ch/Net.canIPv6SocketJoinIPv4Group0:()Z", "sun/nio/ch/Net.canJoin6WithIPv4Group0:()Z",
+        "sun/nio/ch/Net.canUseIPv6OptionsWithIPv4LocalAddress0:()Z",
+        "jdk/internal/loader/NativeLibraries.findBuiltinLib:(Ljava/lang/String;)Ljava/lang/String;",
+        "jdk/internal/loader/NativeLibraries.load:(Ljdk/internal/loader/NativeLibraries$NativeLibraryImpl;Ljava/lang/String;ZZ)Z",
+        "jdk/net/MacOSXSocketOptions.keepAliveOptionsSupported0:()Z", "jdk/net/MacOSXSocketOptions.ipDontFragmentSupported0:()Z",
+        "jdk/net/LinuxSocketOptions.keepAliveOptionsSupported0:()Z", "jdk/net/LinuxSocketOptions.quickAckSupported0:()Z",
+        "jdk/net/LinuxSocketOptions.incomingNapiIdSupported0:()Z",
+        "java/net/NetworkInterface.boundInetAddress0:(Ljava/net/InetAddress;)Z", "java/net/NetworkInterface.isUp0:(Ljava/lang/String;I)Z",
+        "java/net/NetworkInterface.isLoopback0:(Ljava/lang/String;I)Z", "java/net/NetworkInterface.supportsMulticast0:(Ljava/lang/String;I)Z",
+        "java/net/NetworkInterface.isP2P0:(Ljava/lang/String;I)Z",
+        "java/net/Inet6AddressImpl.getLocalHostName:()Ljava/lang/String;", "java/net/Inet4AddressImpl.getLocalHostName:()Ljava/lang/String;",
+        "java/net/Inet6AddressImpl.getHostByAddr:([B)Ljava/lang/String;", "java/net/Inet4AddressImpl.getHostByAddr:([B)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",
@@ -239,6 +264,7 @@ public final class Transcriber {
             || key.equals("java/io/ObjectStreamClass.initNative:()V")
             || key.equals("java/net/InetAddress.init:()V") || key.equals("java/net/Inet4Address.init:()V")
             || key.equals("java/net/Inet6Address.init:()V") || key.equals("java/net/NetworkInterface.init:()V")
+            || key.equals("sun/nio/ch/UnixDispatcher.init:()V")
             || key.equals("jdk/internal/misc/VM.initialize:()V")
             || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
             || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
@@ -265,6 +291,7 @@ public final class Transcriber {
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
             || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
+            || key.startsWith(MODEL_NET + ".")
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -707,6 +734,7 @@ public final class Transcriber {
             }
             // the classes annotations name, until no class is new
             more = readsAnnotations && annotationClasses();
+            more |= netModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
             for (String cn : classes.subjectClassNames()) {
@@ -1929,6 +1957,18 @@ public final class Transcriber {
     /** The model's class for calling method handles (tools/rt: java.lang.invoke.ModelHandles). */
     public static final String MODEL_HANDLES = "java/lang/invoke/ModelHandles";
 
+    /** The model's class for the networking natives that make Java objects (tools/rt: java.net.ModelNet). */
+    public static final String MODEL_NET = "java/net/ModelNet";
+    private boolean netDone;
+
+    /** The model's class is there to be used; once it is part of the program, so are the methods the model's natives call. */
+    private boolean netModel() {
+        if (netDone || !programClasses.contains(MODEL_NET)) return false;
+        netDone = true;
+        for (MethodInfo m : classes.get(MODEL_NET).methods.values()) if (!m.name.startsWith("<")) need(m);
+        return true;
+    }
+
     /** The model's class for what the JVM does when a class initialisation fails (tools/rt: java.lang.ModelInit). */
     public static final String MODEL_INIT = "java/lang/ModelInit";
 
@@ -1937,6 +1977,8 @@ public final class Transcriber {
      * initialises a class calls it (JVM/Exec.lean, {@code initStep}; {@code JVM.Program.initFail}).
      */
     private void initFailures() {
+        ClassInfo mn = classes.addSynthetic(modelClass(MODEL_NET), true);
+        mn.module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
         mi.module = "java.base";
         useClass(mi.name);

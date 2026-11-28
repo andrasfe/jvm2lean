@@ -419,6 +419,7 @@ def isLinkageOnly (key : String) : Bool :=
   key == "java/io/ObjectStreamClass.initNative:()V" ||
   key == "java/net/InetAddress.init:()V" || key == "java/net/Inet4Address.init:()V" ||
   key == "java/net/Inet6Address.init:()V" || key == "java/net/NetworkInterface.init:()V" ||
+  key == "sun/nio/ch/UnixDispatcher.init:()V" ||
   key == "jdk/internal/misc/VM.initialize:()V" ||
   -- tells the JVM which Module object stands for the boot loader's unnamed module
   key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V" ||
@@ -2955,6 +2956,472 @@ def zipCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "java/util/zip/Deflater.end:(J)V", [.long _] => some (.ret none h)
   | _, _ => none
 
+/-! ### Sockets
+
+A stream socket is a descriptor with a record in the heap (`Heap.named`, under `socket n ...`):
+its state, the addresses and ports of its two ends, and — as for an open file — the bytes that
+have arrived and how far they have been read.
+
+A connection to the loopback address on which a socket of the program listens is made inside
+the model: what one end writes is what the other reads, at once and in order (how many bytes
+one `read` delivers is the environment's choice, as on a pipe).  Any other connection goes to
+the environment: whether it is made, and what comes back through it, are `Env`'s answers.
+
+What is not here says so: datagram sockets, resets (an end closed with unread data), a write to
+a connection whose other end is closed, and failures other than "address in use" and
+"connection refused" are `unsupported`.  Buffers have no limit: a write never waits. -/
+
+def skey (n : Nat) (what : String) : String := "socket " ++ toString n ++ " " ++ what
+
+def Heap.sget (h : Heap) (n : Nat) (what : String) : Option Nat := h.named.lookup (skey n what)
+
+def Heap.sset (h : Heap) (n : Nat) (what : String) (v : Nat) : Heap :=
+  { h with named := (skey n what, v) :: h.named.filter fun e => !(e.1 == skey n what) }
+
+/-- The state of socket `n`: 1 new, 2 listening, 3 connected to a socket of the program, 4
+    connected to the environment, 5 closed; none if `n` is no socket. -/
+def Heap.sstate (h : Heap) (n : Nat) : Option Nat := h.sget n "state"
+
+/-- The sockets there are (also the closed ones). -/
+def Heap.sockets (h : Heap) : List Nat :=
+  h.named.filterMap fun e =>
+    bif e.1.startsWith "socket " && e.1.endsWith " state" then
+      (String.ofList ((e.1.toList.drop 7).takeWhile fun c => c != ' ')).toNat?
+    else none
+
+/-- A new socket: its descriptor. -/
+def Heap.sockNew (h : Heap) (ipv6 : Bool) : Nat × Heap :=
+  let o := (h.alloc (.iarr .byte #[])).fdOpen h.size false false
+  (o.1, (o.2.sset o.1 "state" 1).sset o.1 "ipv6" (bif ipv6 then 1 else 0))
+
+/-- The bytes of the `java.net.InetAddress` at `r`: 4 (`Inet4Address`) or 16 (`Inet6Address`). -/
+def inetBytes (P : ClassTable) (h : Heap) (r : Ref) : Option (List Nat) :=
+  match r with
+  | .addr a =>
+    (match h.field? P a "holder6" with
+     | some (.ref (.addr h6)) =>
+       (match h.field? P h6 "ipaddress" with
+        | some (.ref (.addr b)) =>
+          (match h.get? b with
+           | some (.iarr .byte d) => some (d.toList.map fun x => x.toNat % 256)
+           | _ => none)
+        | _ => none)
+     | _ =>
+       (match h.field? P a "holder" with
+        | some (.ref (.addr ho)) =>
+          (match h.field? P ho "address" with
+           | some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]
+           | _ => none)
+        | _ => none))
+  | .null => none
+
+/-- An IPv4-mapped IPv6 address as the IPv4 address it stands for. -/
+def canonAddr (b : List Nat) : List Nat :=
+  bif b.length == 16 && b.take 12 == List.replicate 10 0 ++ [255, 255] then b.drop 12 else b
+
+def isAnyAddr (b : List Nat) : Bool := b.all fun x => x == 0
+
+def isLoopbackAddr (b : List Nat) : Bool := b == [127, 0, 0, 1] || b == List.replicate 15 0 ++ [1]
+
+/-- The bytes of the address recorded for socket `n` under `what` (`addr`, `raddr`). -/
+def Heap.saddr (h : Heap) (n : Nat) (what : String) : Option (List Nat) :=
+  (h.sget n what).bind fun a =>
+    match h.get? a with
+    | some (.iarr .byte d) => some (d.toList.map fun x => x.toNat % 256)
+    | _ => none
+
+def Heap.ssetAddr (h : Heap) (n : Nat) (what : String) (b : List Nat) : Heap :=
+  (h.newBytes b).2.sset n what (h.newBytes b).1
+
+/-- The descriptors waiting to be accepted on the listening socket `n`. -/
+def Heap.squeue (h : Heap) (n : Nat) : List Nat :=
+  match (h.sget n "queue").bind h.get? with
+  | some (.iarr .int d) => d.toList.map (·.toNat)
+  | _ => []
+
+def Heap.ssetQueue (h : Heap) (n : Nat) (q : List Nat) : Heap :=
+  (h.alloc (.iarr .int (q.map fun m => BitVec.ofNat 32 m).toArray)).sset n "queue" h.size
+
+/-- Is a port taken by another open socket of the program? -/
+def Heap.portTaken (h : Heap) (n port : Nat) : Bool :=
+  h.sockets.any fun m => m != n && h.sstate m != some 5 && h.sget m "port" == some port
+
+/-- An exception of the networking code (`java.net.ModelNet`, tools/rt), with this message. -/
+def throwNet (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
+  match refl.classNamed "java/net/ModelNet" with
+  | some b =>
+    (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
+     | some g => .call (.static b g) [.ref (.addr (h.newStringUnits msg).1)] (h.newStringUnits msg).2
+     | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
+  | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
+
+/-- Give socket `n` a local port (the system's choice among the free ones) and address, if it
+    has none. -/
+def Heap.sockBound (env : Env) (h : Heap) (n : Nat) (addr : List Nat) : Heap :=
+  bif (h.sget n "port").isSome then h
+  else
+    let first := (env.answer h.asked "ephemeral port" []).toNat % 16384
+    let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)
+    (h.ask.ssetAddr n "addr" addr).sset n "port" port
+
+/-- `Net.bind0`: the address must be the wildcard or the loopback address; port 0 asks for a
+    free port; a port another socket of the program has is in use (BindException, with the
+    system's text for EADDRINUSE), and so, if the environment says so, is any other. -/
+def sockBind (env : Env) (refl : Meta) (h : Heap) (n : Nat) (addr : List Nat) (port : Nat) : NativeResult :=
+  bif !(isAnyAddr addr || isLoopbackAddr (canonAddr addr)) then
+    .fail (.unsupported "binding a socket to an address other than the wildcard and the loopback address")
+  else bif (h.sget n "port").isSome then .fail (.unsupported "binding a socket that is bound")
+  else bif decide (port = 0) then .ret none (h.sockBound env n addr)
+  else bif h.portTaken n port then throwNet refl "bindException" (utf16 "Address already in use") h
+  else bif decide (env.answer h.asked "port in use" [BitVec.ofNat 64 port] &&& 1#64 = 0#64) then
+    .ret none ((h.ask.ssetAddr n "addr" addr).sset n "port" port)
+  else throwNet refl "bindException" (utf16 "Address already in use") h.ask
+
+/-- A connection of socket `n` to the environment: what comes back through it is the
+    environment's, known as a whole when the connection is made (like the output of a
+    process); what is written to it goes nowhere the program can see. -/
+def Heap.sockToEnv (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : Nat) : Heap :=
+  let bytes := match env.text h.asked "peer bytes" (remote ++ [port]) with | .ok bs => bs.map (· % 256) | .error _ => []
+  let h1 := h.ask
+  match h1.fdState n with
+  | some (_, dc, _, _) =>
+    let h2 := h1.put dc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
+    let h3 := { h2 with named := ("descriptor " ++ toString n ++ " pipe", 0) :: h2.named }
+    ((((h3.sset n "state" 4).sset n "eof" 1).ssetAddr n "raddr" remote).sset n "rport" port)
+  | none => h1
+
+/-- `Net.connect0`: 1 (connected), or ConnectException "Connection refused". -/
+def sockConnect (env : Env) (refl : Meta) (h : Heap) (n : Nat) (remote : List Nat) (port : Nat) : NativeResult :=
+  let dst := canonAddr remote
+  match h.sstate n with
+  | some 1 =>
+    bif isLoopbackAddr dst || isAnyAddr dst then
+      -- this machine: a socket of the program that listens on the port, at that address or at
+      -- the wildcard address
+      let target := bif isAnyAddr dst then (bif dst.length == 4 then [127, 0, 0, 1] else List.replicate 15 0 ++ [1]) else dst
+      let listener := h.sockets.find? fun m =>
+        h.sstate m == some 2 && h.sget m "port" == some port &&
+          (match h.saddr m "addr" with
+           | some a => isAnyAddr a || canonAddr a == target
+           | none => false)
+      (match listener with
+       | some l =>
+         let h1 := h.sockBound env n target
+         let o := h1.sockNew (h1.sget l "ipv6" == some 1)
+         let m := o.1
+         let h2 := ((((o.2.sset m "state" 3).sset m "peer" n).ssetAddr m "addr" target).sset m "port" port)
+         let h3 := (h2.ssetAddr m "raddr" ((h1.saddr n "addr").getD target)).sset m "rport" ((h1.sget n "port").getD 0)
+         let h4 := ((((h3.sset n "state" 3).sset n "peer" m).ssetAddr n "raddr" target).sset n "rport" port)
+         .ret (some (.int 1#32)) (h4.ssetQueue l (h4.squeue l ++ [m]))
+       | none =>
+         -- nobody in the program listens there: another process may
+         bif decide (env.answer h.asked "connection" (BitVec.ofNat 64 port :: dst.map (BitVec.ofNat 64)) &&& 1#64 = 0#64) then
+           throwNet refl "connectException" (utf16 "Connection refused") h.ask
+         else .ret (some (.int 1#32)) ((h.ask.sockBound env n target).sockToEnv env n dst port))
+    else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m "port" == some port) then
+      .fail (.unsupported "a connection to another address of a machine on which the program itself listens on that port")
+    else
+      let x := (env.answer h.asked "connection" (BitVec.ofNat 64 port :: dst.map (BitVec.ofNat 64))).toNat % 3
+      bif decide (x = 0) then throwNet refl "connectException" (utf16 "Connection refused") h.ask
+      else bif decide (x = 1) then
+        .ret (some (.int 1#32)) ((h.ask.sockBound env n (bif dst.length == 4 then [0, 0, 0, 0] else List.replicate 16 0)).sockToEnv env n dst port)
+      else .fail (.unsupported "a connection that fails in another way than by being refused")
+  | some _ => .fail (.unsupported "connecting a socket that is not new")
+  | none => .fail (.unsupported "a descriptor that is no socket of the model")
+
+/-- Has socket `n` something for a reader: bytes, the end of the stream, a connection to
+    accept — or has it been closed under the reader? -/
+def Heap.sockReady (h : Heap) (n : Nat) : Bool :=
+  match h.sstate n with
+  | some 2 => !(h.squeue n).isEmpty || (h.sget n "preclosed").isSome
+  | some 3 | some 4 =>
+    (h.sget n "eof").isSome || (h.sget n "preclosed").isSome ||
+      (match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => true)
+  | _ => true
+
+/-- `accept` on the listening socket `n`: 1, and the `FileDescriptor` at `newfd` gets the
+    socket of the connection that waited longest; -2 (`IOStatus.UNAVAILABLE`) if none waits. -/
+def sockAccept (P : ClassTable) (h : Heap) (n newfd : Nat) : NativeResult :=
+  match h.sstate n, h.squeue n with
+  | some 2, m :: rest =>
+    bif (h.sget n "preclosed").isSome then .ret (some (.int (-2#32))) h
+    else .ret (some (.int 1#32)) ((h.ssetQueue n rest).setFd P newfd m none)
+  | some 2, [] => .ret (some (.int (-2#32))) h
+  | _, _ => .fail (.unsupported "accept on a socket that does not listen")
+
+/-- `read` on the connected socket `n` into memory at `addr`: the number of bytes (at least
+    one, at most `len`: the environment's choice), -1 at the end of the stream
+    (`IOStatus.EOF`), -2 if nothing has arrived (`IOStatus.UNAVAILABLE`). -/
+def sockRead (env : Env) (h : Heap) (n addr len : Nat) : NativeResult :=
+  bif (h.sget n "reset").isSome then
+    .fail (.unsupported "a connection whose other end was closed with unread data (it may be reset)")
+  else
+    match h.sstate n, h.fdState n with
+    | some st, some (pc, _, pos, d) =>
+      bif !(decide (st = 3) || decide (st = 4)) then .fail (.unsupported "reading from a socket that is not connected")
+      else
+        let rest := (d.toList.drop pos).map fun b => b.toNat % 256
+        bif rest.isEmpty || decide (len = 0) then
+          .ret (some (.int (bif (h.sget n "eof").isSome || (h.sget n "preclosed").isSome then -1#32 else -2#32))) h
+        else
+          let most := min len rest.length
+          let k := 1 + (env.answer h.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most
+          (match byteLoc h .null addr with
+           | some (a, p) =>
+             (match h.ask.writeBytes a p (rest.take k) with
+              | some h1 => .ret (some (.int (BitVec.ofNat 32 k))) (h1.setPosition pc (pos + k))
+              | none => .fail .stuck)
+           | none => .fail .stuck)
+    | _, _ => .fail (.unsupported "a descriptor that is no socket of the model")
+
+/-- `write` of `len` bytes of memory at `addr` to the connected socket `n`: they arrive at the
+    other end. -/
+def sockWrite (h : Heap) (n addr len : Nat) : NativeResult :=
+  bif (h.sget n "reset").isSome then
+    .fail (.unsupported "a connection whose other end was closed with unread data (it may be reset)")
+  else
+    match h.sstate n, byteLoc h .null addr with
+    | some 4, some _ => .ret (some (.int (BitVec.ofNat 32 len))) h
+    | some 3, some (a, p) =>
+      (match h.readBytes a p len, h.sget n "peer" with
+       | some bytes, some m =>
+         bif h.sstate m == some 5 || (h.sget m "shutrd").isSome then
+           .fail (.unsupported "writing to a connection whose other end is closed (whether the write fails depends on when)")
+         else
+           (match h.fdState m with
+            | some (_, dc, _, d) =>
+              .ret (some (.int (BitVec.ofNat 32 len)))
+                (h.put dc (.iarr .byte (d ++ (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)))
+            | none => .fail .stuck)
+       | _, _ => .fail .stuck)
+    | some _, _ => .fail (.unsupported "writing to a socket that is not connected")
+    | none, _ => .fail (.unsupported "a descriptor that is no socket of the model")
+
+/-- The other end of socket `n` learns that nothing more will come. -/
+def Heap.sockEnd (h : Heap) (n : Nat) : Heap :=
+  match h.sstate n, h.sget n "peer" with
+  | some 3, some m => h.sset m "eof" 1
+  | _, _ => h
+
+/-- `close` of socket `n`.  The other end reads what was sent and then the end of the stream;
+    if this end had not read everything that arrived, the connection may be reset instead. -/
+def Heap.sockClose (h : Heap) (n : Nat) : Heap :=
+  let unreadHere := match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => false
+  let h1 := h.sockEnd n
+  let h2 := match h1.sstate n, h1.sget n "peer" with
+    | some 3, some m => bif unreadHere then h1.sset m "reset" 1 else h1
+    | _, _ => h1
+  -- (connections nobody accepted are closed with their listener)
+  let h3 := (h2.squeue n).foldl (fun acc m => (acc.sockEnd m).sset m "state" 5) h2
+  h3.sset n "state" 5
+
+/-- What `poll` reports for socket `n` of the events asked for: readable 1, writable 4. -/
+def sockEvents (h : Heap) (n : Nat) (events : Nat) : Nat :=
+  let readable := h.sockReady n
+  let writable := h.sstate n == some 3 || h.sstate n == some 4
+  (bif readable && decide (events % 2 = 1) then 1 else 0) + (bif writable && decide (events / 4 % 2 = 1) then 4 else 0)
+
+/-- Is this a description of network interfaces as `java.net.ModelNet.interfaces` reads it: a
+    count; per interface the length of the name and the name, the index, 0 or 1, a count of
+    addresses; per address a length (4 or 16) and as many bytes, a scope, a prefix length, and
+    the length (0 or 4) and the bytes of a broadcast address? -/
+def interfacesOk (d : List Nat) : Bool :=
+  let addr := fun (r : Option (List Nat)) (_ : Nat) =>
+    r.bind fun xs =>
+      match xs with
+      | n :: rest =>
+        bif (decide (n = 4) || decide (n = 16)) && decide (n + 3 ≤ rest.length) then
+          (match (rest.drop n) with
+           | _ :: _ :: b :: more =>
+             bif (decide (b = 0) || decide (b = 4)) && decide (b ≤ more.length) && (rest.take n).all (fun x => decide (x < 256)) &&
+                (more.take b).all (fun x => decide (x < 256)) then some (more.drop b) else none
+           | _ => none)
+        else none
+      | [] => none
+  let iface := fun (r : Option (List Nat)) (_ : Nat) =>
+    r.bind fun xs =>
+      match xs with
+      | n :: rest =>
+        bif decide (n ≤ 16) && decide (n + 3 ≤ rest.length) && (rest.take n).all (fun x => decide (x < 128)) then
+          (match rest.drop n with
+           | _ :: v :: count :: more =>
+             bif decide (v ≤ 1) && decide (count ≤ 8) then (List.range count).foldl addr (some more) else none
+           | _ => none)
+        else none
+      | [] => none
+  match d with
+  | count :: rest => decide (count ≤ 8) && (List.range count).foldl iface (some rest) == some []
+  | [] => false
+
+/-- The socket natives that never wait.  (`accept`, `read` and `poll` may: they belong to the
+    machine with threads, `JVM/Threads.lean`.) -/
+def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
+  let sock := fun (d : Ref) (k : Nat → NativeResult) =>
+    match fdNum P h d with
+    | some n => bif (h.sstate n).isSome then k n else .fail (.unsupported "a descriptor that is no socket of the model")
+    | none => .fail (.unsupported "a socket operation on a closed descriptor")
+  match key, args with
+  | "sun/nio/ch/Net.socket0:(ZZZZ)I", [.int ipv6, .int stream, .int reuse, .int _] =>
+    bif decide (stream = 0#32) then some (.fail (.unsupported "datagram sockets"))
+    else
+      let o := h.sockNew (!decide (ipv6 = 0#32))
+      some (.ret (some (.int (BitVec.ofNat 32 o.1))) (bif decide (reuse = 0#32) then o.2 else o.2.sset o.1 "reuse" 1))
+  | "sun/nio/ch/Net.bind0:(Ljava/io/FileDescriptor;ZZLjava/net/InetAddress;I)V", [.ref d, .int _, .int _, .ref ia, .int port] =>
+    some (sock d fun n =>
+      match inetBytes P h ia with
+      | some addr => sockBind env refl h n addr port.toNat
+      | none => .fail .stuck)
+  | "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V", [.ref d, .int _] =>
+    some (sock d fun n =>
+      bif h.sstate n == some 1 && (h.sget n "port").isSome then .ret none ((h.sset n "state" 2).ssetQueue n [])
+      else .fail (.unsupported "listen on a socket that is not bound, or is connected"))
+  | "sun/nio/ch/Net.connect0:(ZLjava/io/FileDescriptor;Ljava/net/InetAddress;I)I", [.int _, .ref d, .ref ia, .int port] =>
+    some (sock d fun n =>
+      match inetBytes P h ia with
+      | some addr => sockConnect env refl h n addr port.toNat
+      | none => .fail .stuck)
+  | "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V", [.ref d, .int how] =>
+    some (sock d fun n =>
+      let h1 := bif decide (how = 0#32) then h else h.sockEnd n
+      .ret none (bif decide (how = 1#32) then h1 else h1.sset n "shutrd" 1))
+  | "sun/nio/ch/Net.localPort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
+    some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "port").getD 0)))) h)
+  | "sun/nio/ch/Net.remotePort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
+    some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "rport").getD 0)))) h)
+  | "java/net/ModelNet.remotePortOf:(Ljava/io/FileDescriptor;)I", [.ref d] =>
+    some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "rport").getD 0)))) h)
+  -- the address of an end, as bytes: an end without one has the wildcard address of the socket's family
+  | "java/net/ModelNet.addressOf:(Ljava/io/FileDescriptor;Z)[B", [.ref d, .int remote] =>
+    some (sock d fun n =>
+      let any := bif h.sget n "ipv6" == some 1 then List.replicate 16 0 else [0, 0, 0, 0]
+      let b := (h.saddr n (bif decide (remote = 0#32) then "addr" else "raddr")).getD any
+      .ret (some (.ref (.addr (h.newBytes b).1))) (h.newBytes b).2)
+  -- options: what the program has set is what it gets; anything else is the system's
+  | "sun/nio/ch/Net.setIntOption0:(Ljava/io/FileDescriptor;ZIIIZ)V", [.ref d, .int _, .int level, .int opt, .int arg, .int _] =>
+    some (sock d fun n => .ret none (h.sset n ("option " ++ toString level.toNat ++ " " ++ toString opt.toNat) arg.toNat))
+  | "sun/nio/ch/Net.getIntOption0:(Ljava/io/FileDescriptor;ZII)I", [.ref d, .int _, .int level, .int opt] =>
+    some (sock d fun n =>
+      match h.sget n ("option " ++ toString level.toNat ++ " " ++ toString opt.toNat) with
+      | some v => .ret (some (.int (BitVec.ofNat 32 v))) h
+      | none =>
+        .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "socket option" [level.zeroExtend 64, opt.zeroExtend 64]).toNat % 2147483648)))) h.ask)
+  | "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z", [.ref d, .long _] =>
+    some (sock d fun n => .ret (boolVal (h.sstate n == some 3 || h.sstate n == some 4)) h)
+  -- how many bytes can be read now: of those that have arrived, the environment's count
+  | "sun/nio/ch/Net.available:(Ljava/io/FileDescriptor;)I", [.ref d] =>
+    some (sock d fun n =>
+      match h.fdState n with
+      | some (_, _, pos, data) =>
+        .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "bytes available" [BitVec.ofNat 64 (data.size - pos)]).toNat % (data.size - pos + 1))))) h.ask
+      | none => .fail .stuck)
+  -- (accept, read and poll may have to wait for another thread)
+  | "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I", _ =>
+    some (.fail (.unsupported "accept on a socket (needs the machine with threads)"))
+  | "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", _ =>
+    some (.fail (.unsupported "reading from a socket (needs the machine with threads)"))
+  | "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I", _ =>
+    some (.fail (.unsupported "waiting for a socket (needs the machine with threads)"))
+  | "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
+    some (sock d fun n => sockWrite h n addr.toNat len.toNat)
+  | "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", [.ref d] =>
+    some (match fdNum P h d with
+          | some n => .ret none (bif (h.sstate n).isSome then h.sockClose n else h)
+          | none => .ret none h)
+  -- preClose0: threads that wait on the socket give up (the JDK then closes it)
+  | "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V", [.ref d] =>
+    some (match fdNum P h d with
+          | some n => .ret none (bif (h.sstate n).isSome then h.sset n "preclosed" 1 else h)
+          | none => .ret none h)
+  -- the values of poll's events (the same on the systems the JDK runs on)
+  | "sun/nio/ch/Net.pollinValue:()S", [] => some (.ret (some (.int 1#32)) h)
+  | "sun/nio/ch/Net.polloutValue:()S", [] => some (.ret (some (.int 4#32)) h)
+  | "sun/nio/ch/Net.pollerrValue:()S", [] => some (.ret (some (.int 8#32)) h)
+  | "sun/nio/ch/Net.pollhupValue:()S", [] => some (.ret (some (.int 16#32)) h)
+  | "sun/nio/ch/Net.pollnvalValue:()S", [] => some (.ret (some (.int 32#32)) h)
+  | "sun/nio/ch/Net.pollconnValue:()S", [] => some (.ret (some (.int 4#32)) h)
+  -- what the system can do: the environment's
+  | "sun/nio/ch/Net.isIPv6Available0:()Z", [] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "IPv6 supported" [] &&& 1#64 = 1#64))) h.ask)
+  | "sun/nio/ch/Net.isReusePortAvailable0:()Z", [] =>
+    some (.ret (boolVal (decide (env.answer h.asked "reuse port" [] &&& 1#64 = 0#64))) h.ask)
+  | "sun/nio/ch/Net.isExclusiveBindAvailable:()I", [] => some (.ret (some (.int (-1#32))) h)
+  | "sun/nio/ch/Net.shouldShutdownWriteBeforeClose0:()Z", [] => some (.ret (boolVal false) h)
+  | "sun/nio/ch/Net.shouldSetBothIPv4AndIPv6Options0:()Z", [] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "both IP options" [] &&& 1#64 = 0#64))) h.ask)
+  | "sun/nio/ch/Net.canIPv6SocketJoinIPv4Group0:()Z", [] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "IPv6 socket joins IPv4 group" [] &&& 1#64 = 0#64))) h.ask)
+  | "sun/nio/ch/Net.canJoin6WithIPv4Group0:()Z", [] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "IPv6 join with IPv4 group" [] &&& 1#64 = 0#64))) h.ask)
+  | "sun/nio/ch/Net.canUseIPv6OptionsWithIPv4LocalAddress0:()Z", [] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "IPv6 options with IPv4 address" [] &&& 1#64 = 0#64))) h.ask)
+  -- the fields of the objects the networking code makes, by name (JNI), and a new object
+  | "java/net/ModelNet.get:(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;", [.ref (.addr a), .ref (.addr f)] =>
+    (match (h.strUnits? f).bind fun us => h.field? P a (String.ofList (us.map Char.ofNat)) with
+     | some (.ref r) => some (.ret (some (.ref r)) h)
+     | _ => some (.fail .stuck))
+  | "java/net/ModelNet.set:(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Object;)V", [.ref (.addr a), .ref (.addr f), .ref v] =>
+    (match h.strUnits? f with
+     | some us => some (.ret none (h.setFieldOf P a (String.ofList (us.map Char.ofNat)) (.ref v)))
+     | none => some (.fail .stuck))
+  | "java/net/ModelNet.setInt:(Ljava/lang/Object;Ljava/lang/String;I)V", [.ref (.addr a), .ref (.addr f), .int v] =>
+    (match h.strUnits? f with
+     | some us => some (.ret none (h.setFieldOf P a (String.ofList (us.map Char.ofNat)) (.int v)))
+     | none => some (.fail .stuck))
+  | "java/net/ModelNet.allocate:(Ljava/lang/Class;)Ljava/lang/Object;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match P c with
+        | some C => some (.ret (some (.ref (.addr h.size))) (h.alloc (.obj c C.fields)))
+        | none => some (.fail .stuck))
+     | _ => some (.fail .stuck))
+  -- the machine's network interfaces: the environment's description, if it is well formed
+  -- (`ModelNet.interfaces` says how it reads); otherwise none
+  | "java/net/ModelNet.interfaces:()[I", [] =>
+    let d := match env.text h.asked "network interfaces" [] with | .ok ds => ds | .error _ => [0]
+    let d := bif interfacesOk d then d else [0]
+    some (.ret (some (.ref (.addr h.size))) (h.ask.alloc (.iarr .int (d.map fun x => BitVec.ofNat 32 x).toArray)))
+  -- is the address one of an interface of this machine?  is the interface up, the loopback
+  -- interface, one that can send to groups, a point-to-point link?  the environment's
+  | "java/net/NetworkInterface.boundInetAddress0:(Ljava/net/InetAddress;)Z", [.ref ia] =>
+    some (.ret (boolVal (decide (env.answer h.asked "address of an interface"
+      (((inetBytes P h ia).getD []).map (BitVec.ofNat 64)) &&& 1#64 = 0#64))) h.ask)
+  | "java/net/NetworkInterface.isUp0:(Ljava/lang/String;I)Z", [.ref _, .int i] =>
+    some (.ret (boolVal (decide (env.answer h.asked "interface is up" [i.zeroExtend 64] &&& 1#64 = 0#64))) h.ask)
+  | "java/net/NetworkInterface.isLoopback0:(Ljava/lang/String;I)Z", [.ref _, .int i] =>
+    some (.ret (boolVal (decide (env.answer h.asked "interface is loopback" [i.zeroExtend 64] &&& 1#64 = 0#64))) h.ask)
+  | "java/net/NetworkInterface.supportsMulticast0:(Ljava/lang/String;I)Z", [.ref _, .int i] =>
+    some (.ret (boolVal (decide (env.answer h.asked "interface has multicast" [i.zeroExtend 64] &&& 1#64 = 0#64))) h.ask)
+  | "java/net/NetworkInterface.isP2P0:(Ljava/lang/String;I)Z", [.ref _, .int i] =>
+    some (.ret (boolVal (!decide (env.answer h.asked "interface is point to point" [i.zeroExtend 64] &&& 1#64 = 0#64))) h.ask)
+  -- the resolver: the addresses of a host, as the environment gives them (lengths and bytes:
+  -- 4, b, b, b, b, 16, b, ...), of the families the lookup asks for (1 IPv4, 2 IPv6)
+  | "java/net/ModelNet.addressesOf:(Ljava/lang/String;I)[[B", [.ref (.addr host), .int ch] =>
+    (match h.strUnits? host with
+     | some us =>
+       let split := fun (bs : List Nat) =>
+         (List.range 8).foldl (fun (acc : List (List Nat) × List Nat) _ =>
+           match acc.2 with
+           | n :: rest =>
+             bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])
+           | [] => acc) ([], bs)
+       let found := match env.text h.asked "host addresses" us with
+         | .ok bs => ((split (bs.map (· % 256))).1).filter fun (a : List Nat) =>
+             bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)
+         | .error _ => []
+       bif found.isEmpty then
+         -- (the message is the resolver's own text)
+         (match refl.classNamed "java/net/ModelNet" with
+          | some b =>
+            (match refl.declared b "unknownHost:(Ljava/lang/String;)V" with
+             | some g => some (.call (.static b g) [.ref (.addr h.size)] (h.ask.alloc (.opaque "the resolver's message for a host it does not know")))
+             | none => some (.fail (.unsupported "an exception the model cannot throw (unknownHost)")))
+          | none => some (.fail (.unsupported "an exception the model cannot throw (unknownHost)")))
+       else
+         let made := found.foldl (fun (acc : Array Ref × Heap) a => (acc.1.push (.addr (acc.2.newBytes a).1), (acc.2.newBytes a).2)) (#[], h.ask)
+         some (.ret (some (.ref (.addr made.2.size))) (made.2.alloc (.rarr (.arr (.prim .byte)) made.1)))
+     | none => some (.fail .stuck))
+  | _, _ => none
+
 /-- The native methods of `sun.nio.fs` and `sun.nio.ch` for files. -/
 def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
   let cwd := utf16 env.cwd
@@ -3180,7 +3647,14 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/IOUtil.writevMax:()J", [] => some (.ret (some (.long 2147483647#64)) h)
   | "sun/nio/ch/IOUtil.fdLimit:()I", [] =>
     some (.ret (some (.int (BitVec.ofNat 32 (256 + (env.answer h.asked "descriptor limit" []).toNat % 1048576)))) h.ask)
-  | "sun/nio/ch/IOUtil.configureBlocking:(Ljava/io/FileDescriptor;Z)V", [.ref _, .int _] => some (.ret none h)
+  | "sun/nio/ch/IOUtil.configureBlocking:(Ljava/io/FileDescriptor;Z)V", [.ref d, .int blocking] =>
+    some (match fdNum P h d with
+          | some n =>
+            bif (h.sstate n).isSome then
+              .ret none (bif decide (blocking = 0#32) then h.sset n "nonblocking" 1
+                         else { h with named := h.named.filter fun e => !(e.1 == skey n "nonblocking") })
+            else .ret none h
+          | none => .ret none h)
   | "sun/nio/ch/NativeThread.init:()V", [] => some (.ret none h)
   | "sun/nio/ch/NativeThread.supportPendingSignals0:()Z", [] => some (.ret (boolVal false) h)
   | "sun/nio/ch/NativeThread.current0:()J", [] =>
@@ -3371,6 +3845,10 @@ def callStackWalkKey : String :=
 def fetchStackFramesKey : String :=
   "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I"
 
+def acceptKey : String := "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I"
+def socketReadKey : String := "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I"
+def socketPollKey : String := "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I"
+
 def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
   key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
@@ -3382,7 +3860,9 @@ def isThreadNative (key : String) : Bool :=
   -- (the stack is the machine's)
   key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V" ||
   key == "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;" ||
-  key == callStackWalkKey || key == fetchStackFramesKey
+  key == callStackWalkKey || key == fetchStackFramesKey ||
+  -- (socket operations that may have to wait)
+  key == acceptKey || key == socketReadKey || key == socketPollKey
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
@@ -3441,10 +3921,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
      | none => .fail (.unsupported ("native method " ++ key)))
-  else bif key.startsWith "sun/nio/" || key.startsWith "java/nio/MappedMemoryUtils." then
-    (match nioCall env refl P key args h with
+  else bif key.startsWith "sun/nio/" || key.startsWith "java/nio/MappedMemoryUtils." || key.startsWith "java/net/ModelNet." ||
+          key.startsWith "java/net/NetworkInterface." then
+    (match netCall env refl P key args h with
      | some r => r
-     | none => .fail (.unsupported ("native method " ++ key)))
+     | none =>
+       (match nioCall env refl P key args h with
+        | some r => r
+        | none => .fail (.unsupported ("native method " ++ key))))
   else bif key.startsWith "java/util/zip/Inflater." || key.startsWith "java/util/zip/Deflater." then
     (match zipCall env refl P key args h with
      | some r => r
@@ -4445,6 +4929,59 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- destroy0(pid, startTime, forcibly): was the request to end the process delivered?
   | "java/lang/ProcessHandleImpl.destroy0:(JJZ)Z", [.long pid, .long _, .int _] =>
     .ret (boolVal (!decide (env.answer h.asked "process signalled" [pid] &&& 1#64 = 0#64))) h.ask
+  -- the name of this machine (`gethostname`), and the name of an address (a reverse lookup
+  -- that may find none: UnknownHostException without a message): the environment's
+  | "java/net/Inet6AddressImpl.getLocalHostName:()Ljava/lang/String;", [.ref _] =>
+    (match env.text h.asked "host name" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits (utf16 "localhost")).1))) (h.ask.newStringUnits (utf16 "localhost")).2)
+  | "java/net/Inet4AddressImpl.getLocalHostName:()Ljava/lang/String;", [.ref _] =>
+    (match env.text h.asked "host name" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits (utf16 "localhost")).1))) (h.ask.newStringUnits (utf16 "localhost")).2)
+  | "java/net/Inet6AddressImpl.getHostByAddr:([B)Ljava/lang/String;", [.ref _, .ref (.addr b)] =>
+    (match h.get? b with
+     | some (.iarr .byte d) =>
+       (match env.text h.asked "host of address" (d.toList.map fun x => x.toNat % 256) with
+        | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+        | .error _ => throwNet refl "unknownHostBare" [] h.ask)
+     | o => .fail (badObj o))
+  | "java/net/Inet4AddressImpl.getHostByAddr:([B)Ljava/lang/String;", [.ref _, .ref (.addr b)] =>
+    (match h.get? b with
+     | some (.iarr .byte d) =>
+       (match env.text h.asked "host of address" (d.toList.map fun x => x.toNat % 256) with
+        | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+        | .error _ => throwNet refl "unknownHostBare" [] h.ask)
+     | o => .fail (badObj o))
+  -- Native libraries.  findBuiltinLib(name): no library is linked into the JVM itself (a JDK
+  -- that is not built statically).  load(lib, path, isBuiltin, throwExceptionIfFail): the
+  -- model knows the libraries of the JDK whose loading does nothing a program can see (no
+  -- JNI_OnLoad, or one that only keeps what it needs for itself); their native methods are
+  -- the model's.  The handle is the system's (the environment's); a library without
+  -- JNI_OnLoad has JNI version 1.1.
+  | "jdk/internal/loader/NativeLibraries.findBuiltinLib:(Ljava/lang/String;)Ljava/lang/String;", [.ref _] =>
+    .ret (some (.ref .null)) h
+  | "jdk/internal/loader/NativeLibraries.load:(Ljdk/internal/loader/NativeLibraries$NativeLibraryImpl;Ljava/lang/String;ZZ)Z",
+      [.ref (.addr lib), .ref (.addr na), .int _, .int _] =>
+    (match h.strUnits? na with
+     | some us =>
+       let name := String.ofList (us.map Char.ofNat)
+       bif name.endsWith "/libextnet.dylib" || name.endsWith "/libextnet.so" then
+         .ret (boolVal true)
+           ((h.ask.setFieldOf P lib "handle" (.long (env.answer h.asked "library handle" [] ||| 1#64))).setFieldOf P lib "jniVersion" (.int 65537#32))
+       else .fail (.unsupported ("loading the native library " ++ name))
+     | none => .fail .stuck)
+  -- the extended socket options (module jdk.net): what the system has of them is the environment's
+  | "jdk/net/MacOSXSocketOptions.keepAliveOptionsSupported0:()Z", [] =>
+    .ret (boolVal (decide (env.answer h.asked "keep-alive options" [] &&& 1#64 = 0#64))) h.ask
+  | "jdk/net/MacOSXSocketOptions.ipDontFragmentSupported0:()Z", [] =>
+    .ret (boolVal (decide (env.answer h.asked "don't-fragment option" [] &&& 1#64 = 0#64))) h.ask
+  | "jdk/net/LinuxSocketOptions.keepAliveOptionsSupported0:()Z", [] =>
+    .ret (boolVal (decide (env.answer h.asked "keep-alive options" [] &&& 1#64 = 0#64))) h.ask
+  | "jdk/net/LinuxSocketOptions.quickAckSupported0:()Z", [] =>
+    .ret (boolVal (decide (env.answer h.asked "quick-ack option" [] &&& 1#64 = 0#64))) h.ask
+  | "jdk/net/LinuxSocketOptions.incomingNapiIdSupported0:()Z", [] =>
+    .ret (boolVal (decide (env.answer h.asked "NAPI-id option" [] &&& 1#64 = 0#64))) h.ask
   -- Console.istty(): are standard input and standard output a terminal?
   | "java/io/Console.istty:()Z", [] =>
     .ret (boolVal (!decide (env.answer h.asked "terminal" [] &&& 1#64 = 0#64))) h.ask

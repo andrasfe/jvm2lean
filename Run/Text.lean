@@ -543,6 +543,18 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "IPv6 supported" => 0
       -- (the JVM's answer is this number plus one: eight processors, or one)
       | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
+      -- the loopback interface is up, is the loopback, can send to groups, is no point-to-point link
+      | "address of an interface" => 0
+      | "interface is up" => 0
+      | "interface is loopback" => 0
+      | "interface has multicast" => 0
+      | "interface is point to point" => 0
+      -- sockets: a port the program asks for is free; where nobody of the program listens, a
+      -- connection is refused; the reuse-port option exists
+      | "port in use" => 0
+      | "connection" => 0
+      | "reuse port" => 0
+      | "ephemeral port" => BitVec.ofNat 64 (1000 * seed + k % 1000)
       -- a process starts, ends with status 0 and can be told to end
       | "process start" => 0
       | "child process id" => BitVec.ofNat 64 (5000 * seed + 7)
@@ -585,6 +597,22 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- what a device gives: bytes that depend on the environment and on when they are asked for
     if what == "device bytes" || (what == "file contents" && (arg == utf16 "/dev/urandom" || arg == utf16 "/dev/random")) then
       .ok ((List.range 64).map fun i => (mix (UInt64.ofNat (random + 31 * i + seed))).toNat % 256)
+    else
+    -- the machine has its loopback interface (typically), or another one too
+    if what == "network interfaces" then
+      (if seed ≤ 2 then .ok [1, 3, 108, 111, 48, 1, 0, 1, 4, 127, 0, 0, 1, 0, 8, 0]
+       else .ok [2, 3, 108, 111, 48, 1, 0, 1, 4, 127, 0, 0, 1, 0, 8, 0,
+                 3, 101, 110, 48, 4 + random % 4, 0, 1, 4, 10, random % 256, 0, 7, 0, 24, 4, 10, random % 256, 0, 255])
+    else
+    -- the resolver knows localhost; the machine is called localhost
+    if what == "host addresses" && seed ≤ 2 then
+      (if arg == utf16 "localhost" then .ok [4, 127, 0, 0, 1] else .error [])
+    else if what == "host name" && seed ≤ 2 then .ok (utf16 "localhost")
+    else if what == "host of address" && seed ≤ 2 then .error []
+    else if what == "host addresses" then
+      (if random % 3 == 0 then .error [] else .ok ([4] ++ (List.range 4).map fun i => (mix (UInt64.ofNat (random + i))).toNat % 256))
+    else if what == "peer bytes" then
+      (if seed ≤ 2 then .ok [] else .ok ((List.range (random % 40)).map fun i => (mix (UInt64.ofNat (random + 13 * i))).toNat % 256))
     else
     -- a process writes nothing (typically), or anything
     if what == "process output" then

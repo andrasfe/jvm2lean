@@ -422,6 +422,16 @@ public final class Emit {
                 }
             }
         }
+        // the methods of the model's networking class that its natives call
+        ClassInfo net = t.programClasses.contains(Transcriber.MODEL_NET) ? t.classes.get(Transcriber.MODEL_NET) : null;
+        if (net != null) {
+            for (Classes.MethodInfo nm : net.methods.values()) {
+                MethodIr m = an.methods.get(nm.key());
+                if (m != null && m.inProgram && !m.isNative) {
+                    out.add(new String[] {String.valueOf(an.cls(net.name)), nm.name + ":" + nm.desc, String.valueOf(m.id)});
+                }
+            }
+        }
         // the methods of the start-up class that the model's native methods call
         for (Map.Entry<String, String> hm : Boot.HELPERS.entrySet()) {
             MethodIr m = an.methods.get(Boot.CLASS + "." + hm.getKey() + ":" + hm.getValue());
