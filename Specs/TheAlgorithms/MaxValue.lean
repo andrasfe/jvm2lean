@@ -3,7 +3,7 @@
   Evidence ids refer to `Specs/TheAlgorithms/registry.json`.
 -/
 import Specs.Lib
-import Gen.Facts
+import Gen.Facts.com_thealgorithms_maths_MaxValue
 
 open JVM Gen SpecLib
 open Gen.com_thealgorithms_maths_MaxValue
@@ -20,10 +20,10 @@ theorem max_returns_larger (env : Env) (a b : I32) (h : Heap) :
   rw [«max».calls_iff]
   by_cases hab : b.toInt ≤ a.toInt
   · have hs : a.slt b = false := by simp [BitVec.slt]; omega
-    simp only [AReaches, «max».step, «max».step_b0, hs, hab, ↓reduceIte, cond_false]
+    simp only [AReaches, «max».step, «max».step_b0, hs, hab, ↓reduceIte, Bool.cond_false]
     exact .jump (.jump .halt)
   · have hs : a.slt b = true := by simp [BitVec.slt]; omega
-    simp only [AReaches, «max».step, «max».step_b0, hs, hab, ↓reduceIte, cond_true]
+    simp only [AReaches, «max».step, «max».step_b0, hs, hab, ↓reduceIte, Bool.cond_true]
     exact .jump (.jump .halt)
 
 end Specs.MaxValue

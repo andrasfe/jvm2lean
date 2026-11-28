@@ -759,6 +759,8 @@ public final class Harness {
         // file descriptor: what reaches the buffer is what the program wrote to the descriptor
         java.io.ByteArrayOutputStream o1 = new java.io.ByteArrayOutputStream();
         java.io.ByteArrayOutputStream o2 = new java.io.ByteArrayOutputStream();
+        java.io.PrintStream out0 = System.out;
+        java.io.PrintStream err0 = System.err;
         System.setOut(stdStream(o1, System.getProperty("stdout.encoding")));
         System.setErr(stdStream(o2, System.getProperty("stderr.encoding")));
         Thread t = new Thread(null, () -> {
@@ -773,6 +775,8 @@ public final class Harness {
         t.setDaemon(true);
         t.start();
         t.join(MAX_MILLIS);
+        System.setOut(out0);
+        System.setErr(err0);
         if (t.isAlive()) {
             why[0] = "time";
             return null;

@@ -3,7 +3,7 @@
   Evidence ids refer to `Specs/TheAlgorithms/registry.json`.
 -/
 import Specs.Lib
-import Gen.Facts
+import Gen.Facts.com_thealgorithms_maths_AbsoluteValue
 import Specs.JDK
 
 open JVM Gen SpecLib

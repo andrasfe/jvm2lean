@@ -3,7 +3,7 @@
   Evidence ids refer to `Specs/TheAlgorithms/registry.json`.
 -/
 import Specs.Lib
-import Gen.Facts
+import Gen.Facts.com_thealgorithms_maths_ReverseNumber
 
 open JVM Gen SpecLib
 open Gen.com_thealgorithms_maths_ReverseNumber

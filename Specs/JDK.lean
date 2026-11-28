@@ -8,7 +8,7 @@
   (`h.started java_lang_Math.cls`): the call then leaves the heap as it is.
 -/
 import Specs.Lib
-import Gen.Facts
+import Gen.Facts.java_lang_Math
 
 open JVM Gen SpecLib
 

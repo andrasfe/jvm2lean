@@ -5,7 +5,8 @@
   Evidence ids refer to `Specs/TheAlgorithms/registry.json`.
 -/
 import Specs.Lib
-import Gen.Facts
+import Gen.Facts.com_thealgorithms_bitmanipulation_IsPowerTwo
+import Gen.Facts.com_thealgorithms_maths_PowerOfTwoOrNot
 
 open JVM Gen SpecLib
 

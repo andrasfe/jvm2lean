@@ -584,10 +584,10 @@ public final class Emit {
         write(gen.resolve("Program.lean"), p.toString());
 
         // ---- facts about the concrete program
+        // Gen/Base.lean: class ids, and the classes whose initialisation does nothing (no static
+        // state, here and in what is initialised first).  Needs the program, not the lifted code.
         StringBuilder f = new StringBuilder(banner).append("import JVM\nimport Gen.Program\n");
-        for (String mod : liftModules) f.append("import ").append(mod).append("\n");
         f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n");
-        // classes whose initialisation does nothing: no static state, here and in what is initialised first
         Map<String, Boolean> stateless = new HashMap<>();
         List<String> order = new ArrayList<>();
         for (MethodIr m : an.program) {
@@ -612,37 +612,51 @@ public final class Emit {
             first.append("True.intro").append(")".repeat(close));
             f.append("  JVM.init_noop (P := Prog env) (c := ").append(an.cls(cn)).append(") rfl rfl ").append(close == 0 ? "True.intro" : first).append(" h\n");
         }
+        f.append("\nend Gen\n");
+        write(gen.resolve("Base.lean"), f.toString());
+
+        // Gen/Facts/<class>.lean: what a call of each lifted method of the class is.  One module
+        // per class, so that a specification depends only on the lifted code it is about.
+        Map<String, StringBuilder> perClass = new TreeMap<>();
         for (MethodIr m : an.program) {
             if (m == null || !lifters.containsKey(m.key())) continue;
-            String ns = classNs.get(m.owner) + "." + methodNs.get(m.key());
+            String cns = classNs.get(m.owner);
+            StringBuilder c = perClass.computeIfAbsent(cns, k -> new StringBuilder(banner)
+                .append("import Gen.Base\nimport Gen.Lift.").append(k).append("\n")
+                .append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n"));
+            String ns = cns + "." + methodNs.get(m.key());
             Lifter lf = lifters.get(m.key());
-            f.append("\nnamespace ").append(ns).append("\n");
-            f.append("/-- `").append(m.key()).append("` is where its id says. -/\n");
-            f.append("theorem at_prog (env : JVM.Env) : (Prog env).methods id = some method := rfl\n");
+            c.append("\nnamespace ").append(ns).append("\n");
+            c.append("/-- `").append(m.key()).append("` is where its id says. -/\n");
+            c.append("theorem at_prog (env : JVM.Env) : (Prog env).methods id = some method := rfl\n");
             if (m.isStatic) {
                 try {
                     boolean noop = Boolean.TRUE.equals(stateless.get(m.owner));
                     String st = lf.entryState();
-                    f.append(noop ? "/-- Calling the method is running its lifted form. -/\n"
+                    c.append(noop ? "/-- Calling the method is running its lifted form. -/\n"
                         : "/-- Once the class is initialised, calling the method is running its lifted form. -/\n");
-                    f.append("theorem calls_iff (env : JVM.Env)").append(lf.entryBinders()).append(" (h : Heap)");
-                    if (!noop) f.append(" (hs : h.started ").append(an.cls(m.owner)).append(" = true)");
-                    f.append(" (o : Outcome) :\n");
-                    f.append("    Calls (Prog env) ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
-                    f.append("      AReaches (Prog env) (step (Prog env)) ").append(st).append(" h o :=\n");
-                    f.append("  (JVM.calls_iff_terminates (at_prog env) rfl _ ")
-                        .append(noop ? "(" + classNs.get(m.owner) + ".init_noop env h)"
+                    c.append("theorem calls_iff (env : JVM.Env)").append(lf.entryBinders()).append(" (h : Heap)");
+                    if (!noop) c.append(" (hs : h.started ").append(an.cls(m.owner)).append(" = true)");
+                    c.append(" (o : Outcome) :\n");
+                    c.append("    Calls (Prog env) ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
+                    c.append("      AReaches (Prog env) (step (Prog env)) ").append(st).append(" h o :=\n");
+                    c.append("  (JVM.calls_iff_terminates (at_prog env) rfl _ ")
+                        .append(noop ? "(" + cns + ".init_noop env h)"
                             : "(JVM.init_started (P := Prog env) (c := " + an.cls(m.owner) + ") rfl hs)")
                         .append(" o).trans\n");
-                    f.append("    (correct (Prog env)").append(lf.entryNames()).append(" h o)\n");
+                    c.append("    (correct (Prog env)").append(lf.entryNames()).append(" h o)\n");
                 } catch (Lifter.LiftFailure e) {
                     throw new IllegalStateException(e);
                 }
             }
-            f.append("end ").append(ns).append("\n");
+            c.append("end ").append(ns).append("\n");
         }
-        f.append("\nend Gen\n");
-        write(gen.resolve("Facts.lean"), f.toString());
+        StringBuilder all = new StringBuilder(banner).append("import Gen.Base\n");
+        for (Map.Entry<String, StringBuilder> e : perClass.entrySet()) {
+            write(gen.resolve("Facts").resolve(e.getKey() + ".lean"), e.getValue().append("\nend Gen\n").toString());
+            all.append("import Gen.Facts.").append(e.getKey()).append("\n");
+        }
+        write(gen.resolve("Facts.lean"), all.toString());
 
         write(root.resolve("Gen.lean"), banner + "import Gen.Facts\n");
 
