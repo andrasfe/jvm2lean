@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
 # The whole pipeline, in the order CI runs it.  Every step is deterministic; any failure stops it.
-#   scripts/ci.sh            everything, mutation testing on a sample
-#   MUTATION=full scripts/ci.sh   everything, all mutants
-#   MUTATION=skip scripts/ci.sh   everything except mutation testing
+#   scripts/ci.sh                 everything; a sample of the lifting proofs and of the mutants
+#   LIFT=full scripts/ci.sh       check every lifting proof (hours)
+#   MUTATION=full scripts/ci.sh   all mutants
+#   LIFT=skip / MUTATION=skip     leave that part out
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 . scripts/subject.lock
 step() { printf '\n=== %s ===\n' "$1"; }
 
-step "1. no sorry / axiom / native_decide in any Lean source"
-python3 scripts/forbid.py
-
-step "2. toolchain"
+step "1. toolchain"
 GOT_JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.version = //p')"
 if [ "$GOT_JDK" != "$JDK_VERSION" ]; then
   echo "JDK $GOT_JDK found, the lock file pins $JDK_VERSION (generated code would not be reproducible)" >&2
@@ -21,9 +19,12 @@ fi
 ./scripts/build_tools.sh
 ./scripts/fetch_subject.sh
 
-step "3. the committed Lean is exactly what the converter generates"
-java -cp out/tools jvm2lean.Main convert out/subject-classes . "TheAlgorithms/Java@${SUBJECT_COMMIT:0:7}"
-git diff --exit-code --stat -- Gen Gen.lean
+step "2. generate the Lean program; it must be the one recorded in Gen.digest"
+./scripts/convert.sh
+python3 scripts/gendigest.py --check
+
+step "3. no sorry / axiom / native_decide in any Lean source, written or generated"
+python3 scripts/forbid.py
 
 step "4. build the model and the interpreter; regenerate the test-derived theorems"
 ./scripts/lake.sh build JVM jvmrun
@@ -31,11 +32,22 @@ python3 scripts/tests2lean.py "subjects/$SUBJECT_NAME" out/gen/manifest.json .la
   Specs/TheAlgorithms/Tests.lean out/specs/tests.json
 git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean
 
-step "5. check every proof: lifting equivalences, closed forms, specs"
-./scripts/lake.sh build Gen Specs audit
+step "5. check proofs: the program, the specifications, and lifting equivalences"
+./scripts/lake.sh build Gen.Base Specs audit
+SPEC_MODS="$(find Specs -name '*.lean' | LC_ALL=C sort | sed 's/\.lean$//; s#/#.#g' | tr '\n' ' ')"
+case "${LIFT:-sample}" in
+  skip) LIFT_MODS="" ;;
+  full) ./scripts/lake.sh build Gen; LIFT_MODS="Gen" ;;
+  *)    LIFT_MODS="$(python3 scripts/liftsample.py "${LIFT_SAMPLE:-40}" "$(git rev-parse HEAD)" | tr '\n' ' ')"
+        # shellcheck disable=SC2086
+        ./scripts/lake.sh build $LIFT_MODS ;;
+esac
+echo "lifting proofs checked in this run: ${LIFT:-sample} ($(echo $LIFT_MODS | wc -w | tr -d ' ') modules named)"
 
-step "6. kernel-level axiom audit"
-./scripts/audit.sh
+step "6. kernel-level axiom audit of everything built"
+mkdir -p out/audit
+# shellcheck disable=SC2086
+./scripts/lake.sh exe audit out/audit/theorems.txt JVM Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
 # the gate must have teeth: a module with sorry, an axiom and native_decide has to be rejected
 cat > Specs/ZzAuditSelfTest.lean <<'LEAN'
 theorem Specs.selftest_sorry : (1 : Nat) = 2 := by sorry
@@ -58,19 +70,25 @@ cleanup; trap - EXIT
 step "7. the model agrees with the real JVM on random bytecode"
 ./scripts/conformance.sh "$CONFORMANCE_SEED" "$CONFORMANCE_CLASSES" "$CONFORMANCE_INPUTS"
 
-step "8. the model agrees with the real JVM on the subject's methods"
+step "8. ... on random Java programs compiled by javac"
+./scripts/conformance_java.sh "$JAVA_SEED" "$JAVA_PACKAGES" "$JAVA_CASES"
+
+step "9. ... on the feature suite (tests/features)"
+./scripts/features.sh "$FEATURE_CASES"
+
+step "10. ... and on the subject's methods"
 ./scripts/subjecttest.sh "$SUBJECT_SEED" "$SUBJECT_CASES"
 
-step "9. every specification is tied to quoted evidence; counterexamples reproduce on the JVM"
+step "11. every specification is tied to quoted evidence; counterexamples reproduce on the JVM"
 python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/tests.json out/audit/theorems.txt
 
-step "10. mutation testing of the model"
+step "12. mutation testing of the model"
 case "${MUTATION:-sample}" in
   skip) echo "skipped" ;;
   full) python3 scripts/mutate.py ;;
   *)    python3 scripts/mutate.py --limit 30 ;;
 esac
 
-step "11. report"
+step "13. report"
 python3 scripts/report.py
 echo "ALL GATES PASSED"

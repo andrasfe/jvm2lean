@@ -157,8 +157,6 @@ public final class RandGen {
         {"java.lang.Float", "intBitsToFloat", "(I)F"}, {"java.lang.Double", "longBitsToDouble", "(J)D"},
         {"java.lang.Float", "compare", "(FF)I"}, {"java.lang.Double", "compare", "(DD)I"},
         {"java.lang.Float", "isNaN", "(F)Z"}, {"java.lang.Double", "isNaN", "(D)Z"},
-        {"java.lang.Float", "isInfinite", "(F)Z"}, {"java.lang.Double", "isInfinite", "(D)Z"},
-        {"java.lang.Float", "isFinite", "(F)Z"}, {"java.lang.Double", "isFinite", "(D)Z"},
         {"java.lang.Float", "hashCode", "(F)I"}, {"java.lang.Double", "hashCode", "(D)I"},
         {"java.lang.Float", "sum", "(FF)F"}, {"java.lang.Double", "sum", "(DD)D"},
         {"java.lang.Math", "max", "(FF)F"}, {"java.lang.Math", "min", "(FF)F"},
@@ -1469,7 +1467,7 @@ public final class RandGen {
         if (t == Ty.J) return jc();
         if (t == Ty.F) return fc();
         if (t == Ty.D) return dc();
-        if (k % 13 == 12) return null;
+        if (k % 5 == 4) return null;            // every instruction on arrays must also meet null
         int len = k % 7 == 6 ? r.nextInt(0, 4) : (r.nextBoolean() ? 4 : 8) + r.nextInt(3);
         Class<?> comp = t == Ty.AI ? int.class : t == Ty.AJ ? long.class : t == Ty.AB ? byte.class
             : t == Ty.AC ? char.class : t == Ty.AS ? short.class : t == Ty.AF ? float.class

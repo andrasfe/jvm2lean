@@ -1,31 +1,137 @@
 {
  "note": "Mutants of the model that no differential test can kill, each with the reason. A mutant not listed here must be killed, or scripts/mutate.py fails.",
  "equivalent": [
-  {"op": "cmp:slt→ult", "def": "inBounds",
+  {
+   "op": "cmp:slt→ult",
+   "def": "inBounds",
    "src": "def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)",
-   "reason": "`!i.ult 0` is always true, which leaves `i.toNat < n`. A negative index has toNat >= 2^31 and no JVM array is that long (array lengths are non-negative ints), so the sign test is redundant on every heap a JVM can produce."},
-  {"op": "const:0→1 (32)", "def": "arrLoad",
+   "reason": "`!i.ult 0` is always true, which leaves `i.toNat < n`. A negative index has toNat >= 2^31 and no JVM array is that long (array lengths are non-negative ints), so the sign test is redundant on every heap a JVM can produce."
+  },
+  {
+   "op": "const:0→1 (32)",
+   "def": "arrLoad",
    "src": "bif inBounds i data.size then .next (fr.advance (.int (data.getD i.toNat 0#32) :: st)) h",
-   "reason": "The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds."},
-  {"op": "const:0→1 (64)", "def": "stepInstr",
+   "reason": "The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds."
+  },
+  {
+   "op": "const:0→1 (64)",
+   "def": "stepInstr",
    "src": "bif inBounds i data.size then .next (fr.advance (.long (data.getD i.toNat 0#64) :: st)) h",
-   "reason": "Same as above for `laload`: the default of `getD` is unreachable after the bounds check."},
-  {"op": "ext:zero→sign (32)", "def": "stepInstr",
+   "reason": "Same as above for `laload`: the default of `getD` is unreachable after the bounds check."
+  },
+  {
+   "op": "ext:zero→sign (32)",
+   "def": "stepInstr",
    "src": "| .l2i => lun (fun a => .int (a.setWidth 32)) fr h",
-   "reason": "Narrowing a 64-bit value to 32 bits: `setWidth 32` and `signExtend 32` both truncate; they differ only when widening."},
-  {"op": "bool:false→true", "def": "isIntKind", "src": "| _ => false",
-   "reason": "The predicate rejects `iaload`/`iastore` on a non-int array. Bytecode accepted by the JVM verifier never does that (JVMS 4.10.1.9), so the mutant differs only on programs the JVM refuses to load."},
-  {"op": "bool:false→true", "def": "isByteKind", "src": "| _ => false",
-   "reason": "As above for `baload`/`bastore`: the verifier guarantees a byte[] or boolean[]."},
-  {"op": "bool:false→true", "def": "isCharKind", "src": "| _ => false",
-   "reason": "As above for `caload`/`castore`: the verifier guarantees a char[]."},
-  {"op": "bool:false→true", "def": "isShortKind", "src": "| _ => false",
-   "reason": "As above for `saload`/`sastore`: the verifier guarantees a short[]."},
-  {"op": "bool:or→and", "def": "stepInstr",
+   "reason": "Narrowing a 64-bit value to 32 bits: `setWidth 32` and `signExtend 32` both truncate; they differ only when widening."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "isIntKind",
+   "src": "| _ => false",
+   "reason": "The predicate rejects `iaload`/`iastore` on a non-int array. Bytecode accepted by the JVM verifier never does that (JVMS 4.10.1.9), so the mutant differs only on programs the JVM refuses to load."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "isByteKind",
+   "src": "| _ => false",
+   "reason": "As above for `baload`/`bastore`: the verifier guarantees a byte[] or boolean[]."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "isCharKind",
+   "src": "| _ => false",
+   "reason": "As above for `caload`/`castore`: the verifier guarantees a char[]."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "isShortKind",
+   "src": "| _ => false",
+   "reason": "As above for `saload`/`sastore`: the verifier guarantees a short[]."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "stepInstr",
    "src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v1 :: v2 :: v1 :: st)",
-   "reason": "dup_x1: the mutant differs only when exactly one of the two top values is a long, which the verifier rejects (both must be category 1)."},
-  {"op": "bool:or→and", "def": "stepInstr",
+   "reason": "dup_x1: the mutant differs only when exactly one of the two top values is a long, which the verifier rejects (both must be category 1)."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "stepInstr",
    "src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v2 :: v1 :: st)",
-   "reason": "swap: as for dup_x1, the two forms differ only on operand stacks the verifier rejects."}
+   "reason": "swap: as for dup_x1, the two forms differ only on operand stacks the verifier rejects."
+  },
+  {
+   "op": "arith:-→+",
+   "def": "neg",
+   "src": "| _ => if x ≥ f.signBit then x - f.signBit else x + f.signBit",
+   "reason": "The result is used modulo the format's width (BitVec.ofNat, or decode, which reads only the sign, exponent and fraction fields): adding the sign bit to a value that already has it, or to x = signBit exactly, leaves those fields what subtracting it gives."
+  },
+  {
+   "op": "fp:≥→>",
+   "def": "neg",
+   "src": "| _ => if x ≥ f.signBit then x - f.signBit else x + f.signBit",
+   "reason": "The result is used modulo the format's width (BitVec.ofNat, or decode, which reads only the sign, exponent and fraction fields): adding the sign bit to a value that already has it, or to x = signBit exactly, leaves those fields what subtracting it gives."
+  },
+  {
+   "op": "fp:≥→>",
+   "def": "roundPack",
+   "src": "if bits ≥ f.infBits then f.infBits else bits",
+   "reason": "The two forms differ only when bits = infBits, where both branches give infBits."
+  },
+  {
+   "op": "fp:≤→<",
+   "def": "roundPack",
+   "src": "if sh ≤ 0 then m <<< (-sh).toNat",
+   "reason": "For sh = 0 the other branch shifts right by 0 with remainder 0 and no round-up: the same m."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "add",
+   "src": "else signed f (decide (s < 0)) (roundPack f s.natAbs e)",
+   "reason": "This branch is only reached when s is not 0, so s < 0 and s ≤ 0 coincide."
+  },
+  {
+   "op": "fp:≥→>",
+   "def": "toInt",
+   "src": "let mag : Nat := if e ≥ 0 then m <<< e.toNat else m >>> (-e).toNat",
+   "reason": "For e = 0 both shifts are by 0."
+  },
+  {
+   "op": "fp:>→≥",
+   "def": "toInt",
+   "src": "if v < lo then lo else if v > hi then hi else v",
+   "reason": "For v = hi both branches give hi."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "toInt",
+   "src": "if v < lo then lo else if v > hi then hi else v",
+   "reason": "For v = lo both branches give lo."
+  },
+  {
+   "op": "const:0→1 (32)",
+   "def": "stepInstr",
+   "src": "bif inBounds i data.size then .next (fr.advance (.float (data.getD i.toNat 0#32) :: st)) h",
+   "reason": "The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds."
+  },
+  {
+   "op": "const:0→1 (64)",
+   "def": "stepInstr",
+   "src": "bif inBounds i data.size then .next (fr.advance (.double (data.getD i.toNat 0#64) :: st)) h",
+   "reason": "The changed constant is the default of `getD`, which is only used for an out-of-range index; the index was just checked to be in bounds."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "isFloatKind",
+   "src": "| _ => false",
+   "reason": "faload and fastore are only verifiable on a float[]: an array of another kind never reaches them, so accepting every kind changes nothing on bytecode the JVM accepts."
+  },
+  {
+   "op": "array:ignore double flag",
+   "def": "withLArr",
+   "src": "| some (.larr d data) => bif decide (d = dbl) then k a data else onBad",
+   "reason": "laload/lastore are only verifiable on a long[] and daload/dastore on a double[]: the flag always matches on bytecode the JVM accepts."
+  }
  ]
 }

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Regenerate Gen/ (the Lean program, the lifted methods and their proofs) from the pinned subject.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+. scripts/subject.lock
+LIBS=()
+for d in "$DEP_1" "$DEP_2"; do LIBS+=(--lib "subjects/deps/$(basename "$d")"); done
+nice -n 19 java -Xmx6g -cp out/tools jvm2lean.Main convert out/subject-classes . \
+  "TheAlgorithms/Java@${SUBJECT_COMMIT:0:7}" "${LIBS[@]}" --lift-lib "$LIFT_LIB"

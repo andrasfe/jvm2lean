@@ -13,5 +13,5 @@ JAVA=(nice -n 19 java -Xmx4g -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetails
 ( cd "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 jvm2lean.Main harness "$OUT/classes" "$OUT" 7 "$K" )
 "${JAVA[@]}" jvm2lean.Main ir "$OUT/classes" "$OUT/subject.ir"
 ( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" > "$OUT/subject.actual" )
-python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual" || true
+python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual"
 python3 "$ROOT/scripts/featsum.py" "$OUT"

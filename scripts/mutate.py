@@ -2,15 +2,18 @@
 """Mutation testing of the Lean JVM model.
 
 Each mutant is one small textual change to the trusted semantics (JVM/Float.lean,
-JVM/Basic.lean, JVM/Native.lean, JVM/Semantics.lean).  A mutant is KILLED if the differential test suite (random
-conformance programs, then the subject methods) observes a disagreement with the
-real JVM; it SURVIVES if the suite cannot tell it from the real model.  A survivor
-is accepted only if scripts/mutation_equivalent.json documents why no bytecode that
-the JVM accepts can tell it apart; any other survivor fails the run (exit 1).
+JVM/Basic.lean, JVM/Instr.lean, JVM/Semantics.lean, JVM/Exec.lean, JVM/Native.lean).  A
+mutant is KILLED if a differential test suite observes a disagreement with the real JVM —
+a case that agreed before no longer does; it SURVIVES if no suite can tell it from the real
+model.  A survivor is accepted only if scripts/mutation_equivalent.json documents why no
+program can tell it apart; any other survivor fails the run (exit 1).
+
+The suites, in the order they are tried: random bytecode, random Java programs, the feature
+suite, the subject's methods.
 
 Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean]
-Prerequisite: scripts/conformance.sh and the subject harness have produced
-out/diff/conf.{ir,cases,expected} and out/diff/subject.{cases,expected}.
+Prerequisite: the four suites have been run (scripts/conformance.sh, conformance_java.sh,
+features.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
 import json
 import os
@@ -23,7 +26,11 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "out", "mutation", "work")
-FILES = ["JVM/Float.lean", "JVM/Basic.lean", "JVM/Native.lean", "JVM/Semantics.lean"]
+FILES = ["JVM/Float.lean", "JVM/Basic.lean", "JVM/Instr.lean", "JVM/Semantics.lean", "JVM/Exec.lean",
+         "JVM/Native.lean"]
+# (name, directory under out/, file prefix, timeout in seconds for one mutant)
+SUITES = [("bytecode", "diff", "conf", 120), ("java", "rj", "subject", 400), ("features", "feat", "subject", 900),
+          ("subject", "diff", "subject", 1200)]
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
 # (operator name, regex, replacement).  Applied at every match separately.
@@ -148,6 +155,32 @@ OPERATORS = [
     ("array:double flag (deref)", r"withLArr r (true|false) ", lambda m: "withLArr r " + ("false " if m.group(1) == "true" else "true ")),
     ("array:ignore double flag", r"bif decide \(d = dbl\) then", "bif true then"),
     ("call:double takes one slot", r"\.double v :: \.top :: mkLocals n vs", ".double v :: mkLocals (n + 1) vs"),
+    # objects, classes, exceptions as objects
+    ("sys:arithmetic→nullPointer", r"\.sys \.arithmetic\b", ".sys .nullPointer"),
+    ("sys:nullPointer→arrayIndex", r"\.sys \.nullPointer\b", ".sys .arrayIndex"),
+    ("sys:arrayIndex→nullPointer", r"\.sys \.arrayIndex\b", ".sys .nullPointer"),
+    ("sys:negativeArraySize→arrayIndex", r"\.sys \.negativeArraySize\b", ".sys .arrayIndex"),
+    ("sys:classCast→arrayStore", r"\.sys \.classCast\b", ".sys .arrayStore"),
+    ("sys:arrayStore→classCast", r"\.sys \.arrayStore\b", ".sys .classCast"),
+    ("sys:illegalMonitorState→nullPointer", r"\.sys \.illegalMonitorState\b", ".sys .nullPointer"),
+    ("sys:drop message", r"\(\.text ([^()]+)\)", ".none"),
+    ("field:index+1", r"setIfInBounds idx\b", "setIfInBounds (idx + 1)"),
+    ("field:read index+1", r"fs\[idx\]\?", "fs[idx + 1]?"),
+    ("type:subclass test reversed", r"\.isSub c d\b", ".isSub d c"),
+    ("type:subtype test reversed", r"\.subTy s t\b", ".subTy t s"),
+    ("type:array covariance off", r"\| \.arr \(\.cls c\), \.arr \(\.cls d\) => T\.isSub c d", "| .arr (.cls c), .arr (.cls d) => decide (c = d)"),
+    ("dispatch:no selection", r"C\.vtable\.lookup g\b", "some g"),
+    ("init:test reversed", r"bif h\.started c then", "bif !h.started c then"),
+    ("init:skip what comes first", r"C\.initFirst\b", "[]"),
+    ("handler:first row always", r"covering handlers pc\b", "handlers"),
+    ("string:never interned", r"h\.strings\.lookup units\b", "(none : Option Nat)"),
+    ("string:coder", r"strCoder units\b", "(1#32 - strCoder units)"),
+    ("monitor:no entry", r"\(h\.lock a\)", "h"),
+    ("monitor:no exit", r"\(h\.unlock a\)", "h"),
+    ("mirror:new object every time", r"match h\.mirrors\.lookup t with", "match (none : Option Nat) with"),
+    ("heap:put wrong address", r"h\.put a\b", "h.put (a + 1)"),
+    ("env:same answer every time", r"h\.ask\b", "h"),
+    ("out:wrong stream", r"\(n\.toNat, bytes\)", "(n.toNat + 1, bytes)"),
 ]
 
 
@@ -221,18 +254,18 @@ def prepare():
         sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
 
 
-def run_suite(prefix, timeout, cap=True):
-    """True if the suite `prefix` observes a difference (mutant killed)."""
-    d = os.path.join(ROOT, "out", "diff")
-    actual = os.path.join(WORK, prefix + ".actual")
-    # Some mutants make the interpreter allocate without bound (e.g. a shift count that is no
-    # longer masked).  Cap its memory (enforced on Linux; macOS ignores it and relies on the
-    # timeout) so that such a mutant dies quickly instead of exhausting the machine.  The cap
-    # applies to the conformance suite, which runs first and needs little memory; the subject
-    # suite legitimately allocates large arrays and runs uncapped.
+def run_suite(suite, cap=True):
+    """Counts of the comparison of suite `suite` (name, directory, prefix, timeout) for the
+    interpreter built in WORK; None with a reason if it did not finish."""
+    name, sub, prefix, timeout = suite
+    d = os.path.join(ROOT, "out", sub)
+    actual = os.path.join(WORK, name + ".actual")
+    # Some mutants make the interpreter allocate without bound.  Cap its memory (enforced on
+    # Linux; macOS ignores it and relies on the timeout and on the interpreter's own bound on
+    # the number of objects) so that such a mutant dies quickly.
     limit = f"ulimit -v {MEMORY_KB} 2>/dev/null; " if cap else ""
     cmd = (f"ulimit -s 65520 2>/dev/null; {limit}nice -n 19 .lake/build/bin/jvmrun "
-           f"{d}/{prefix}.ir {d}/{prefix}.cases > {actual}")
+           f"{d}/{prefix}.ir {d}/{prefix}.cases {d}/{prefix}.env > {actual}")
     # own process group, so that a mutant that never terminates is really killed on timeout
     proc = subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             start_new_session=True)
@@ -241,13 +274,19 @@ def run_suite(prefix, timeout, cap=True):
     except subprocess.TimeoutExpired:
         os.killpg(proc.pid, signal.SIGKILL)
         proc.wait()
-        return True, "timeout"
+        return None, "timeout"
     if rc != 0:
-        return True, "crash"
-    c = sh([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), f"{d}/{prefix}.expected", actual,
-            "--no-unsupported"])
-    counts = json.loads(c.stdout.strip().split("\n")[-1])
-    bad = counts["mismatch"] + counts["missing"] + counts["inconclusive"]
+        return None, "crash"
+    c = sh([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), f"{d}/{prefix}.expected", actual])
+    return json.loads(c.stdout.strip().split("\n")[-1]), ""
+
+
+def killed_by(suite, base):
+    """Does the suite tell the interpreter in WORK from the model (whose counts are `base`)?"""
+    counts, why = run_suite(suite, cap=suite[0] == "bytecode")
+    if counts is None:
+        return True, why
+    bad = counts["mismatch"] + counts["missing"] + max(0, base["agree"] - counts["agree"])
     return bad > 0, f"{bad} of {counts['cases']} cases differ"
 
 
@@ -275,12 +314,13 @@ def main():
         ms = ms[::step][:limit]
     print(f"{len(ms)} mutants", flush=True)
     prepare()
-    # the subject suite uses the generated program's text form
-    shutil.copy(os.path.join(ROOT, "out", "gen", "program.ir"), os.path.join(ROOT, "out", "diff", "subject.ir"))
-    base_c, why_c = run_suite("conf", 600)
-    base_s, why_s = run_suite("subject", 1200, cap=False)
-    if base_c or base_s:
-        sys.exit(f"baseline does not pass: conf={why_c} subject={why_s}")
+    base = {}
+    for suite in SUITES:
+        counts, why = run_suite((suite[0], suite[1], suite[2], 3 * suite[3]), cap=False)
+        if counts is None or counts["mismatch"] + counts["missing"] > 0:
+            sys.exit(f"baseline does not pass on the {suite[0]} suite: {why or counts}")
+        base[suite[0]] = counts
+        print(f"baseline {suite[0]}: {counts}", flush=True)
     results = []
     t0 = time.time()
     for i, m in enumerate(ms):
@@ -291,12 +331,12 @@ def main():
         if b.returncode != 0:
             status, by, detail = "invalid", None, "does not compile"
         else:
-            killed, detail = run_suite("conf", 60)
-            status, by = ("killed", "conformance") if killed else ("survived", None)
-            if not killed:
-                killed, detail = run_suite("subject", 180, cap=False)
+            status, by, detail = "survived", None, ""
+            for suite in SUITES:
+                killed, detail = killed_by(suite, base[suite[0]])
                 if killed:
-                    status, by = "killed", "subject"
+                    status, by = "killed", suite[0]
+                    break
         open(path, "w", encoding="utf-8").write(orig)
         if status == "survived":
             for e in equivalent:
@@ -313,8 +353,7 @@ def main():
     survived = [r for r in valid if r["status"] == "survived"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
-               "killedByConformance": sum(1 for r in killed if r["killedBy"] == "conformance"),
-               "killedBySubjectOnly": sum(1 for r in killed if r["killedBy"] == "subject"),
+               "killedBy": {su[0]: sum(1 for r in killed if r["killedBy"] == su[0]) for su in SUITES},
                "score": round(len(killed) / len(valid), 4) if valid else None,
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
                "seconds": round(time.time() - t0)}

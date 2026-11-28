@@ -13,6 +13,12 @@ Forbidden in every Lean file of the model, the generated code, the specs and the
   implemented_by, extern, csimp, unsafe, opaque
                           would let the executable model differ from the one theorems are about
 Comments and string literals are ignored.
+
+One use of the word `opaque` is not the forbidden command and is allowed: as the name of a
+constructor, which Lean makes one write right after a `|` (in the inductive type and in a
+`match`) or in French quotes (`«opaque»`).  The model has such constructors
+(`HeapObj.opaque`, `SysMsg.opaque`: objects of which it knows only the identity).  The
+command `opaque` can stand in neither place.
 """
 import os
 import re
@@ -67,10 +73,13 @@ def main():
             continue
         code = strip(open(p, encoding="utf-8").read())
         for ln, line in enumerate(code.split("\n"), 1):
-            m = PATTERN.search(line)
-            if m:
+            for m in PATTERN.finditer(line):
+                before = line[:m.start()]
+                if m.group(1) == "opaque" and (before.rstrip().endswith("|") or before.endswith("«")):
+                    continue               # a constructor name, see the module comment
                 print(f"{os.path.relpath(p, ROOT)}:{ln}: forbidden `{m.group(1)}`: {line.strip()[:100]}")
                 bad += 1
+                break
     print(f"forbid: scanned {len(paths)} Lean files, {bad} violation(s)")
     return 1 if bad else 0
 
