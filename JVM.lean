@@ -6,3 +6,4 @@ import JVM.Native
 import JVM.Exec
 import JVM.Lift
 import JVM.Tactics
+import JVM.Facts

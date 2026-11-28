@@ -124,6 +124,27 @@ public final class Lifter {
     private int tmp;
 
     public Lifter(MethodIr m, Ir.Ids ids) {
+        this(m, ids, 0);
+    }
+
+    /** Instructions that can throw, per straight-line piece, at each splitting level; and plain length. */
+    private static final int[] SPLIT_HEAVY = {10, 4, 1};
+    private static final int[] SPLIT_LEN = {Integer.MAX_VALUE, 40, 10};
+    public static final int LEVELS = SPLIT_HEAVY.length;
+
+    /**
+     * @param level how finely straight-line code is cut into blocks.  A block's proof is one
+     *     simplifier call whose cost grows with the number of nested heap eliminations, and its
+     *     expressions grow with the block (values are not shared): cutting a long run into
+     *     several blocks keeps both bounded.  Level 0 only cuts runs with more than 20
+     *     instructions that can throw; higher levels are for methods whose expressions are
+     *     still too large.
+     */
+    public Lifter(MethodIr m, Ir.Ids ids, int level) {
+        this(m, ids, level, true);
+    }
+
+    private Lifter(MethodIr m, Ir.Ids ids, int level, boolean unused) {
         this.m = m;
         this.ids = ids;
         this.code = m.code;
@@ -138,6 +159,28 @@ public final class Lifter {
                 for (int t : x.targets) leader[t] = true;
             }
             if (endsBlock(i)) leader[i + 1] = true;
+        }
+        // cut long straight-line runs
+        int start = 0;
+        while (start < code.size()) {
+            int end = start + 1;
+            while (end < code.size() && !leader[end]) end++;
+            int heavy = 0;
+            for (int i = start; i < end; i++) if (code.get(i).mayThrow()) heavy++;
+            if (level > 0 || heavy > 2 * SPLIT_HEAVY[0]) {
+                int h = 0;
+                int len = 0;
+                for (int i = start; i < end - 1; i++) {
+                    len++;
+                    if (code.get(i).mayThrow()) h++;
+                    if (h >= SPLIT_HEAVY[level] || len >= SPLIT_LEN[level]) {
+                        leader[i + 1] = true;
+                        h = 0;
+                        len = 0;
+                    }
+                }
+            }
+            start = end;
         }
     }
 

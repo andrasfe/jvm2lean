@@ -1,0 +1,89 @@
+/-
+  JVM/Facts.lean — from "call this method" to "run its body".
+
+  NOT trusted.  `Calls P c g args h o` is what `invokestatic` does: initialise class `c`
+  if necessary, then run method `g`.  The lemmas here split it into those two parts, and
+  show that initialising a class without static state (and whose superclasses have none)
+  does nothing at all.
+-/
+import JVM.Lift
+
+namespace JVM
+
+/-- Every class of the list initialises without changing the heap, whatever the heap. -/
+def InitNoop (P : Program) : List Nat → Prop
+  | [] => True
+  | c :: cs => (∀ h, Runs P (.init c h) (.returned none h)) ∧ InitNoop P cs
+
+theorem initAll_noop {P : Program} : ∀ {cs : List Nat}, InitNoop P cs → ∀ h : Heap,
+    ∃ n, ∀ m, n ≤ m → initAll (fun s h' => run P m (.init s h')) cs h = some (.returned none h) := by
+  intro cs
+  induction cs with
+  | nil => intro _ h; exact ⟨0, fun _ _ => rfl⟩
+  | cons c cs ih =>
+    intro hf h
+    obtain ⟨n1, hn1⟩ := hf.1 h
+    obtain ⟨n2, hn2⟩ := ih hf.2 h
+    refine ⟨max n1 n2, fun m hm => ?_⟩
+    show thenOk (run P m (.init c h)) (initAll (fun s h' => run P m (.init s h')) cs) = _
+    rw [run_mono_le P hn1 (Nat.le_trans (Nat.le_max_left n1 n2) hm)]
+    exact hn2 m (Nat.le_trans (Nat.le_max_right n1 n2) hm)
+
+/-- Initialising a class that has neither a static initialiser nor static fields, and whose
+    predecessors (superclass, superinterfaces with default methods) initialise without effect,
+    leaves the heap as it is. -/
+theorem init_noop {P : Program} {c : Nat} {C : Class} (hc : P.classes c = some C) (hs : C.hasState = false)
+    (hf : InitNoop P C.initFirst) (h : Heap) : Runs P (.init c h) (.returned none h) := by
+  obtain ⟨n, hn⟩ := initAll_noop hf h
+  refine ⟨n + 1, ?_⟩
+  rw [run_init_succ]
+  unfold initStep
+  rw [hc]
+  dsimp only
+  have hcl : C.clinit = none := by
+    cases hcc : C.clinit with
+    | none => rfl
+    | some g => simp [Class.hasState, hcc] at hs
+  cases hst : h.started c with
+  | true => rfl
+  | false =>
+    simp only [hs, hn n (Nat.le_refl n), thenOk, hcl, Bool.cond_false]
+
+/-- A static call is: initialise the class, then run the method. -/
+theorem calls_of_init_exec {P : Program} {c g : Nat} {m : Method} (hm : P.methods g = some m)
+    (hn : m.native = false) {args : List Value} {h h1 : Heap} {rv : Option Value} {o : Outcome}
+    (hi : Runs P (.init c h) (.returned rv h1)) (hx : Terminates P m (entryFrame m args) h1 o) :
+    Calls P c g args h o := by
+  obtain ⟨n1, e1⟩ := hi
+  obtain ⟨n2, e2⟩ := hx
+  refine ⟨max n1 n2 + 1, ?_⟩
+  rw [run_invoke_succ]
+  simp only [invokeStep, resolve, run_mono_le P e1 (Nat.le_max_left n1 n2), thenOk, hm, hn, Bool.cond_false]
+  exact run_mono_le P e2 (Nat.le_max_right n1 n2)
+
+/-- For a method of a class whose initialisation does nothing, calling it is running its body. -/
+theorem calls_iff_terminates {P : Program} {c g : Nat} {m : Method} (hm : P.methods g = some m)
+    (hn : m.native = false) (hi : ∀ h, Runs P (.init c h) (.returned none h))
+    (args : List Value) (h : Heap) (o : Outcome) :
+    Calls P c g args h o ↔ Terminates P m (entryFrame m args) h o := by
+  constructor
+  · rintro ⟨n, e⟩
+    cases n with
+    | zero => rw [run_zero] at e; cases e
+    | succ n =>
+      rw [run_invoke_succ] at e
+      simp only [invokeStep, resolve] at e
+      cases hr : run P n (.init c h) with
+      | none => rw [hr] at e; simp [thenOk] at e
+      | some o1 =>
+        have := Runs.unique ⟨n, hr⟩ (hi h)
+        subst this
+        rw [hr] at e
+        simp only [thenOk, hm, hn, Bool.cond_false] at e
+        exact ⟨n, e⟩
+  · exact fun hx => calls_of_init_exec hm hn (hi h) hx
+
+/-- A terminating run found by evaluation. -/
+theorem Runs.of_run {P : Program} {r : Req} {o : Outcome} (n : Nat) (e : run P n r = some o) : Runs P r o := ⟨n, e⟩
+
+end JVM

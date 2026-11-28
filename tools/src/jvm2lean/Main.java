@@ -47,12 +47,18 @@ public final class Main {
         System.exit(2);
     }
 
+    /** Ids come from the registry named by the system property {@code jvm2lean.ids}, if set. */
     static Analysis analyse(Path classes, List<Path> jars) throws Exception {
+        String ids = System.getProperty("jvm2lean.ids");
+        return analyse(classes, jars, ids == null ? null : Path.of(ids));
+    }
+
+    static Analysis analyse(Path classes, List<Path> jars, Path idRegistry) throws Exception {
         Transcriber t = new Transcriber();
         t.classes.addSubjectDir(classes);
         for (Path j : jars) t.classes.addJar(j);
         t.transcribeAll();
-        return new Analysis(t);
+        return new Analysis(t, idRegistry);
     }
 
     private static List<Path> jars(String[] args, int from) {
@@ -121,11 +127,11 @@ public final class Main {
             else if (args[i].equals("--lift-only")) liftOnly = java.util.regex.Pattern.compile(args[i + 1]);
             else usage();
         }
-        Analysis a = analyse(classes, libs);
+        Analysis a = analyse(classes, libs, root.resolve("Gen/ids.tsv"));
         Emit e = new Emit(a, root, readExclusions(exclude));
         e.liftOnly = liftOnly;
         e.writeAll(label);
-        long defs = a.program.stream().filter(m -> m.inProgram).count();
+        long defs = a.program.stream().filter(m -> m != null && m.inProgram).count();
         System.out.println("program: " + defs + " methods and " + a.classOrder.size() + " classes written under "
             + root.resolve("Gen"));
     }

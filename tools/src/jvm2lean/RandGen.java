@@ -1533,6 +1533,7 @@ public final class RandGen {
              PrintWriter ew = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.expected"), StandardCharsets.UTF_8))) {
             iw.print(Emit.irText(an, "random conformance programs"));
             for (MethodIr m : an.program) {
+                if (m == null) continue;
                 for (Ins x : m.code) {
                     if (!m.fromJdk) opCount.merge(x.op.lname(), 1, Integer::sum);
                 }

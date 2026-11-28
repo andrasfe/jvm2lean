@@ -524,6 +524,7 @@ public final class Harness {
             System.setErr(sink);
             System.setIn(java.io.InputStream.nullInputStream());
             for (MethodIr m : an.program) {
+                if (m == null) continue;
                 String key = m.key();
                 if (!m.inProgram || m.isNative && !m.isModelled) continue;
                 if (!m.isStatic) {

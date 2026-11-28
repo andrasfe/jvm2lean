@@ -57,15 +57,73 @@ public final class Analysis implements Ir.Ids {
     private final Set<String> clean = new HashSet<>();
 
     public Analysis(Transcriber t) {
+        this(t, null);
+    }
+
+    /**
+     * @param registry a file that fixes the ids of methods and classes seen in earlier runs (new
+     *     ones are appended and the file is rewritten), or null to number everything afresh.
+     *     Stable ids keep generated Lean files that did not change byte-identical, so their
+     *     proofs need not be checked again.
+     */
+    public Analysis(Transcriber t, java.nio.file.Path registry) {
         this.t = t;
         this.methods = t.methods;
-        for (String w : Classes.WELL_KNOWN) classOrder.add(w);
-        for (String c : t.programClasses) if (!Classes.WELL_KNOWN.contains(c)) classOrder.add(c);
-        for (int i = 0; i < classOrder.size(); i++) classIds.put(classOrder.get(i), i);
-        int id = 0;
+        Map<String, Integer> oldC = new HashMap<>();
+        Map<String, Integer> oldM = new HashMap<>();
+        int nextC = 0;
+        int nextM = 0;
+        try {
+            if (registry != null && java.nio.file.Files.exists(registry)) {
+                for (String line : java.nio.file.Files.readAllLines(registry)) {
+                    if (line.startsWith("#") || line.isBlank()) continue;
+                    String[] f = line.split("\t");
+                    int id = Integer.parseInt(f[2]);
+                    if (f[0].equals("C")) {
+                        oldC.put(f[1], id);
+                        nextC = Math.max(nextC, id + 1);
+                    } else {
+                        oldM.put(f[1], id);
+                        nextM = Math.max(nextM, id + 1);
+                    }
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        List<String> classes = new ArrayList<>(Classes.WELL_KNOWN);
+        for (String c : t.programClasses) if (!Classes.WELL_KNOWN.contains(c)) classes.add(c);
+        if (oldC.isEmpty()) nextC = 0;
+        for (String c : classes) {
+            Integer id = oldC.get(c);
+            if (id == null) {
+                id = nextC++;
+                oldC.put(c, id);
+            }
+            classIds.put(c, id);
+        }
+        for (int i = 0; i < nextC; i++) classOrder.add(null);
+        for (String c : classes) classOrder.set(classIds.get(c), c);
         for (MethodIr m : methods.values()) {
-            m.id = id++;
-            program.add(m);
+            Integer id = oldM.get(m.key());
+            if (id == null) {
+                id = nextM++;
+                oldM.put(m.key(), id);
+            }
+            m.id = id;
+        }
+        for (int i = 0; i < nextM; i++) program.add(null);
+        for (MethodIr m : methods.values()) program.set(m.id, m);
+        if (registry != null) {
+            StringBuilder sb = new StringBuilder("# jvm2lean id registry: ids are never reused, new methods and classes are appended.\n");
+            new TreeMap<>(oldC).forEach((k, v) -> sb.append("C\t").append(k).append('\t').append(v).append('\n'));
+            new TreeMap<>(oldM).forEach((k, v) -> sb.append("M\t").append(k).append('\t').append(v).append('\n'));
+            try {
+                java.nio.file.Files.createDirectories(registry.getParent());
+                java.nio.file.Files.writeString(registry, sb.toString());
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
         }
         for (Map<String, String> vt : t.vtables.values()) {
             for (Map.Entry<String, String> e : vt.entrySet()) {
