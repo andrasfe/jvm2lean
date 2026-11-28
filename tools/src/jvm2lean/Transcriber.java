@@ -1313,6 +1313,11 @@ public final class Transcriber {
         if (code.isPresent()) proxySites(code.get(), owner);
         if (code.isPresent()) namedMembers(code.get());
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
+        // Charset.availableCharsets(): every charset this JDK has (their classes are found by
+        // name, through the providers' tables)
+        if (mi.key().startsWith("java/nio/charset/Charset.availableCharsets:")) {
+            for (String name : new java.util.TreeSet<>(java.nio.charset.Charset.availableCharsets().keySet())) charsetNamedBy(name);
+        }
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name) || namingPackage(owner.name);
         // URL's default factory makes the name of a protocol's handler from the protocol
         // ("sun.net.www.protocol." + protocol + ".Handler")
