@@ -171,4 +171,34 @@ public class Handles_ {
         return (String) viaMethod.invokeExact("r", n) + " " + (double) viaField.invokeExact(sq) + " " + (double) virt.invokeExact((Shape) sq)
             + " " + L.revealDirect(viaMethod).getName() + " " + L.revealDirect(virt).getReferenceKind() + " " + viaMethod.type();
     }
+
+    static int thrower(int n) {
+        if (n >= 0) throw new IllegalStateException("from the target " + n);
+        return n;
+    }
+
+    /** The frames a JVM records between a method handle's caller and its target: none of the JDK's machinery. */
+    public static String traces(int n) throws Throwable {
+        MethodHandle direct = L.findStatic(Handles_.class, "thrower", MethodType.methodType(int.class, int.class));
+        MethodHandle bound = MethodHandles.insertArguments(direct, 0, n);
+        MethodHandle viaFilter = MethodHandles.filterReturnValue(direct, MethodHandles.identity(int.class));
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < 4; k++) {
+            try {
+                switch (k) {
+                    case 0: sb.append((int) direct.invokeExact(n)); break;
+                    case 1: sb.append((int) bound.invokeExact()); break;
+                    case 2: sb.append((int) viaFilter.invokeExact(n)); break;
+                    default: sb.append(direct.invokeWithArguments(n)); break;
+                }
+            } catch (IllegalStateException e) {
+                StackTraceElement[] st = e.getStackTrace();
+                for (int i = 0; i < Math.min(4, st.length); i++) {
+                    sb.append(st[i].getClassName()).append('.').append(st[i].getMethodName()).append(':').append(st[i].getLineNumber()).append(' ');
+                }
+            }
+            sb.append("| ");
+        }
+        return sb.toString();
+    }
 }

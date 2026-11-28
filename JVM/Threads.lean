@@ -334,8 +334,9 @@ def Config.sites (cfg : Config) (i : Nat) : List Site :=
 /-- The frames the JVM records for the throwable at `a` when the stack is `sites` (HotSpot's
     `java_lang_Throwable::fill_in_stack_trace`): without the frames of `fillInStackTrace` and
     of the constructors of the throwable's classes on top, without hidden frames (of classes
-    the JVM generates at run time, of methods marked `@Hidden`, and of the translator's helper
-    class), and at most 1024 (`MaxJavaStackTraceDepth`). -/
+    the JVM generates at run time, of methods marked `@Hidden`, of the translator's helper
+    classes, and of the JVM's linkers of method handles), and at most 1024
+    (`MaxJavaStackTraceDepth`). -/
 def traceOf (refl : Meta) (P : Program) (h : Heap) (a : Nat) (sites : List Site) : List Site :=
   let isA := fun (key : String) =>
     match refl.classNamed (keyOwner key), h.get? a with
@@ -343,6 +344,8 @@ def traceOf (refl : Meta) (P : Program) (h : Heap) (a : Nat) (sites : List Site)
     | _, _ => false
   let hidden := fun (key : String) =>
     keyOwner key == "jvm2lean/Boot" ||
+    -- (the JVM's linkers of method handles are not methods with frames)
+    (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
     (match refl.classNamed (keyOwner key) with
      | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
      | none => false)
