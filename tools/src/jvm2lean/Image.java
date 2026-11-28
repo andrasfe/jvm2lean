@@ -54,6 +54,30 @@ public final class Image {
         return resources;
     }
 
+    /** Modules whose resources the model has with their contents (those of the others: by name only). */
+    public static final List<String> WITH_CONTENTS = List.of("java.base");
+
+    private static List<String[]> contents;
+
+    /** {module name, resource name, contents in hexadecimal} of the resources of {@link #WITH_CONTENTS}. */
+    public static synchronized List<String[]> contents() {
+        if (contents == null) {
+            List<String[]> out = new ArrayList<>();
+            try {
+                FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
+                for (String[] r : resources()) {
+                    if (!WITH_CONTENTS.contains(r[0])) continue;
+                    byte[] b = Files.readAllBytes(fs.getPath("/modules", r[0], r[1]));
+                    out.add(new String[] {r[0], r[1], java.util.HexFormat.of().formatHex(b)});
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            contents = out;
+        }
+        return contents;
+    }
+
     /** Service (binary name) -> the classes (internal names) the modules of the image provide for it, in a fixed order. */
     public static synchronized Map<String, List<String>> providers() {
         if (providers == null) {

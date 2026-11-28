@@ -13,5 +13,5 @@ JAVA=(nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFas
 # Enum.valueOf goes through reflection (unsupported); javac puts a valueOf into every enum
 ( cd "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 -Djvm2lean.skip='\.valueOf:\(Ljava/lang/String;\)' jvm2lean.Main harness "$OUT/classes" "$OUT" "$SEED" "$K" )
 "${JAVA[@]}" jvm2lean.Main ir "$OUT/classes" "$OUT/subject.ir"
-( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" > "$OUT/subject.actual" )
+python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual"
 python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual" --no-unsupported

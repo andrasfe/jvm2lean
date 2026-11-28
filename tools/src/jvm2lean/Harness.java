@@ -27,11 +27,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import jvm2lean.Analysis.Status;
 import jvm2lean.Ir.MethodIr;
@@ -517,17 +520,49 @@ public final class Harness {
      */
     private String unsafeJdk(MethodIr m) {
         for (String d : WORLD) if (m.key().startsWith(d)) return "is " + d + " API";
-        for (String k : an.closure(m)) {
-            MethodIr x = an.methods.get(k);
-            if (x == null || !x.isNative || x.isModelled) continue;
+        String k = reachesDangerous().get(m.key());
+        return k == null ? null : "can reach " + k.substring(0, k.indexOf(':')) + " (I/O, threads or process state)";
+    }
+
+    private Map<String, String> reachesDangerous;
+
+    /**
+     * Method key -> a native method it can reach that touches the world outside the JVM and
+     * that the model does not implement.  Computed once, backwards from those natives.
+     */
+    private Map<String, String> reachesDangerous() {
+        if (reachesDangerous != null) return reachesDangerous;
+        Map<String, List<String>> callersOf = new HashMap<>();
+        TreeSet<String> seeds = new TreeSet<>();
+        for (MethodIr x : an.program) {
+            if (x == null) continue;
+            for (String s : an.successors(x)) callersOf.computeIfAbsent(s, q -> new ArrayList<>()).add(x.key());
+            if (!x.isNative || x.isModelled) continue;
+            String k = x.key();
             boolean harmless = false;
             for (String h : HARMLESS) if (k.startsWith(h)) harmless = true;
             if (harmless) continue;
             for (String d : DANGEROUS) {
-                if (k.startsWith(d)) return "can reach " + k.substring(0, k.indexOf(':')) + " (I/O, threads or process state)";
+                if (k.startsWith(d)) {
+                    seeds.add(k);
+                    break;
+                }
             }
         }
-        return null;
+        Map<String, String> out = new HashMap<>();
+        java.util.ArrayDeque<String> work = new java.util.ArrayDeque<>();
+        for (String s : seeds) {
+            out.put(s, s);
+            work.add(s);
+        }
+        while (!work.isEmpty()) {
+            String x = work.poll();
+            for (String c : callersOf.getOrDefault(x, List.of())) {
+                if (out.putIfAbsent(c, out.get(x)) == null) work.add(c);
+            }
+        }
+        reachesDangerous = out;
+        return out;
     }
 
     /** Is the class from the JDK's run-time image (not from the subject or a library jar)? */
@@ -652,6 +687,14 @@ public final class Harness {
                         if (preflight == null) {
                             skipped++;
                             skipWhy.merge(why[0], 1, Integer::sum);
+                            // A run that did not finish in time is still running (a thread cannot
+                            // be stopped).  Further cases of the method would likely do the same:
+                            // leave the method.
+                            if ("time".equals(why[0])) {
+                                skipped += total - k - 1;
+                                skipWhy.merge("not run after a run that did not finish", total - k - 1, Integer::sum);
+                                break;
+                            }
                             continue;
                         }
                         Method plainM = m.fromJdk ? probe : find(m, new SubjectLoader(classesDir, depLoader, false));
@@ -664,6 +707,11 @@ public final class Harness {
                     if (outcome == null || !outcome.equals(preflight)) {
                         skipped++;
                         skipWhy.merge(outcome == null ? why[0] : "run differs from the instrumented run", 1, Integer::sum);
+                        if (outcome == null && "time".equals(why[0])) {
+                            skipped += total - k - 1;
+                            skipWhy.merge("not run after a run that did not finish", total - k - 1, Integer::sum);
+                            break;
+                        }
                         continue;
                     }
                     String id = "m" + m.id + "_" + k;
@@ -794,8 +842,12 @@ public final class Harness {
         Method pf = raw.getDeclaredMethod("platformProperties");
         pf.setAccessible(true);
         for (String s : (String[]) pf.invoke(null)) sb.append("platprop ").append(s == null ? "null" : Ir.hex(s)).append('\n');
+        sb.append("stdin ").append(Ir.hex(STDIN)).append('\n');
         return sb.toString();
     }
+
+    /** What every run finds on its standard input (the model's test environments are given the same bytes). */
+    static final String STDIN = "12 7 hello\n3.5 world\n-4 true\nlast line\n";
 
     /** A run that allocates more than this is not compared (the model has no notion of memory). */
     private static final long MAX_ALLOCATION = 32L << 20;
@@ -815,6 +867,10 @@ public final class Harness {
         // file descriptor: what reaches the buffer is what the program wrote to the descriptor
         java.io.ByteArrayOutputStream o1 = new java.io.ByteArrayOutputStream();
         java.io.ByteArrayOutputStream o2 = new java.io.ByteArrayOutputStream();
+        // standard input: as System.initPhase1 creates it (a BufferedInputStream), over the bytes
+        java.io.InputStream in0 = System.in;
+        System.setIn(new java.io.BufferedInputStream(new java.io.ByteArrayInputStream(
+            STDIN.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         java.io.PrintStream out0 = System.out;
         java.io.PrintStream err0 = System.err;
         System.setOut(stdStream(o1, System.getProperty("stdout.encoding")));
@@ -831,6 +887,7 @@ public final class Harness {
         t.setDaemon(true);
         t.start();
         t.join(MAX_MILLIS);
+        System.setIn(in0);
         System.setOut(out0);
         System.setErr(err0);
         if (t.isAlive()) {

@@ -219,6 +219,7 @@ structure Loaded where
   nestHost : Std.HashMap Nat (Option Nat) := {}
   imageResources : Std.HashSet (String × String) := {}
   otherClasses : Std.HashMap String Nat := {}
+  imageData : Std.HashMap (String × String) String := {}
   byName : Std.HashMap String Nat := {}
 
 def Loaded.refl (l : Loaded) : Meta where
@@ -235,6 +236,7 @@ def Loaded.refl (l : Loaded) : Meta where
   nestHost := fun c => (l.nestHost.get? c).getD (some c)
   imageHas := fun m n => l.imageResources.contains (m, n)
   otherClass := fun n => l.otherClasses.get? n
+  imageData := fun m n => l.imageData.get? (m, n)
   classNamed := fun n => l.byName.get? n
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -248,6 +250,8 @@ def Loaded.program (l : Loaded) (env : Env) : Program where
 structure Settings where
   vmProps : Array String := #[]
   platformProps : Array (Option String) := #[]
+  /-- The bytes on standard input (line `stdin <hex>`). -/
+  stdin : List Nat := []
 
 /-- SplitMix64's output function: the pseudo-random answers of the test environments. -/
 def mix (z : UInt64) : UInt64 :=
@@ -293,19 +297,28 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
       | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)
       | "NaN bits" => 0
+      -- a read delivers everything asked for, or one byte
+      | "bytes read" => (if seed == 1 then (args.headD 1) - 1 else 0)
+      | "bytes available" => (if seed == 1 then args.headD 0 else 0)
       | "append mode" => 0
-      -- a directory in one environment, a regular file in the other
-      | "file attributes" => BitVec.ofNat 64 (if seed == 1 then 3 else 2)
+      -- no such file in one environment, a directory in the other
+      | "file attributes" => BitVec.ofNat 64 (if seed == 1 then 0 else 3)
       | _ => BitVec.ofNat 64 random
   hash := fun a =>
     let x := (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 7919 * a + 13)) >>> 16).toNat
     if seed > 2 then BitVec.ofNat 32 x else BitVec.ofNat 32 (x % 2147483647 + 1)
   vmProps := s.vmProps.toList
   platformProps := s.platformProps.toList
+  stdin := s.stdin
   -- text answers: the text itself; with a prefix; or an I/O error / scrambled text
   text := fun k what arg =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
-    if seed == 1 then .ok arg
+    -- no file can be opened in one environment; in the other every file is empty
+    if what == "file contents" then
+      (if seed == 1 then .error (utf16 "No such file or directory")
+       else if seed == 2 then .ok []
+       else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok [random % 256, 10])
+    else if seed == 1 then .ok arg
     else if seed == 2 then .ok (utf16 "/private" ++ arg)
     else if random % 2 == 0 then .error (utf16 "No such file or directory")
     else .ok (arg.reverse ++ utf16 (toString random))
@@ -451,6 +464,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match unhex m, unhex n with
             | some m, some n => out := { out with imageResources := out.imageResources.insert (m, n) }
             | _, _ => throw s!"line {lineNo}: bad imageres line"
+          | ["imagedata", m, n, d] =>
+            match unhex m, unhex n with
+            | some m, some n => out := { out with imageData := out.imageData.insert (m, n) (if d == "-" then "" else d) }
+            | _, _ => throw s!"line {lineNo}: bad imagedata line"
           | ["avail", ld, n] =>
             match ld.toNat?, unhex n with
             | some ld, some n => out := { out with otherClasses := out.otherClasses.insert n ld }
@@ -477,6 +494,11 @@ def parseSettings (text : String) : Except String Settings := do
     | ["vmprop", v] =>
       match unhex v with
       | some s => out := { out with vmProps := out.vmProps.push s }
+      | none => throw s!"bad line: {line}"
+    | ["stdin"] => out := { out with stdin := [] }
+    | ["stdin", v] =>
+      match unhex v with
+      | some s => out := { out with stdin := s.toUTF8.toList.map (·.toNat) }
       | none => throw s!"bad line: {line}"
     | ["platprop", "null"] => out := { out with platformProps := out.platformProps.push none }
     | ["platprop", v] =>

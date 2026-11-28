@@ -269,15 +269,18 @@ public final class Ir {
         public boolean inProgram;
         public int id = -1;
 
+        private final String key;
+
         public MethodIr(String owner, String name, String desc, boolean fromJdk) {
             this.owner = owner;
             this.name = name;
             this.desc = desc;
             this.fromJdk = fromJdk;
+            this.key = owner + "." + name + ":" + desc;
         }
 
         public String key() {
-            return owner + "." + name + ":" + desc;
+            return key;
         }
 
         /** The method in the text format read by {@code Run/Text.lean}. */

@@ -550,13 +550,68 @@ public final class Classes {
             try (Stream<Path> s = Files.walk(jrt.getPath("modules", module))) {
                 files = s.filter(x -> x.toString().endsWith(".class")).sorted().toList();
             }
+            List<ClassModel> models = new ArrayList<>();
             for (Path p : files) {
                 ClassModel cm = ClassFile.of().parse(Files.readAllBytes(p));
-                if (cm.isModuleInfo()) continue;
+                if (!cm.isModuleInfo()) models.add(cm);
+            }
+            // Part of a static initialiser: a private static method that is only called from the
+            // static initialiser of its class, or from other such methods (static { init(); }).
+            // callers: "owner.name:desc" of a private static method -> the methods that call it
+            Map<String, Set<String>> callers = new HashMap<>();
+            Set<String> privateStatic = new java.util.HashSet<>();
+            for (ClassModel cm : models) {
+                String cn = cm.thisClass().asInternalName();
+                for (MethodModel mm : cm.methods()) {
+                    String key = cn + "." + mm.methodName().stringValue() + ":" + mm.methodType().stringValue();
+                    if (mm.flags().has(AccessFlag.PRIVATE) && mm.flags().has(AccessFlag.STATIC)) privateStatic.add(key);
+                    if (mm.code().isEmpty()) continue;
+                    for (var e : mm.code().get().elementList()) {
+                        if (e instanceof java.lang.classfile.instruction.InvokeInstruction x) {
+                            callers.computeIfAbsent(x.owner().asInternalName() + "." + x.name().stringValue() + ":"
+                                + x.type().stringValue(), k -> new java.util.HashSet<>()).add(key);
+                        } else if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction x) {
+                            // a method handed out as a method handle (a lambda's body, a method
+                            // reference) can be called at any time
+                            for (ConstantDesc a : x.bootstrapArgs()) {
+                                if (a instanceof java.lang.constant.DirectMethodHandleDesc mh) {
+                                    callers.computeIfAbsent(mh.owner().descriptorString().substring(1, mh.owner().descriptorString().length() - 1)
+                                        + "." + mh.methodName() + ":" + mh.lookupDescriptor(), k -> new java.util.HashSet<>()).add("(method handle)");
+                                }
+                            }
+                        } else if (e instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                                && lc.constantValue() instanceof java.lang.constant.DirectMethodHandleDesc mh) {
+                            callers.computeIfAbsent(mh.owner().descriptorString().substring(1, mh.owner().descriptorString().length() - 1)
+                                + "." + mh.methodName() + ":" + mh.lookupDescriptor(), k -> new java.util.HashSet<>()).add("(method handle)");
+                        }
+                    }
+                }
+            }
+            Set<String> initOnly = new java.util.HashSet<>();
+            for (String m : privateStatic) {
+                String owner = m.substring(0, m.indexOf('.'));
+                if (callers.containsKey(m)) initOnly.add(m);
+            }
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                for (String m : new ArrayList<>(initOnly)) {
+                    String owner = m.substring(0, m.indexOf('.'));
+                    for (String c : callers.get(m)) {
+                        if (!c.equals(owner + ".<clinit>:()V") && !(initOnly.contains(c) && c.startsWith(owner + "."))) {
+                            initOnly.remove(m);
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            for (ClassModel cm : models) {
                 String writer = cm.thisClass().asInternalName();
                 for (MethodModel mm : cm.methods()) {
                     if (mm.code().isEmpty()) continue;
-                    boolean clinit = mm.methodName().stringValue().equals("<clinit>");
+                    String key = writer + "." + mm.methodName().stringValue() + ":" + mm.methodType().stringValue();
+                    boolean clinit = mm.methodName().stringValue().equals("<clinit>") || initOnly.contains(key);
                     for (var e : mm.code().get().elementList()) {
                         if (!(e instanceof java.lang.classfile.instruction.FieldInstruction fi)) continue;
                         if (fi.opcode() != java.lang.classfile.Opcode.PUTSTATIC) continue;

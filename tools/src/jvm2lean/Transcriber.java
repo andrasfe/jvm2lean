@@ -90,6 +90,7 @@ public final class Transcriber {
         "java/lang/String.intern:()Ljava/lang/String;",
         "java/lang/StringUTF16.isBigEndian:()Z",
         "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
+        "java/lang/Thread.currentCarrierThread:()Ljava/lang/Thread;",
         "jdk/internal/misc/CDS.initializeFromArchive:(Ljava/lang/Class;)V", "jdk/internal/misc/CDS.getCDSConfigStatus:()I",
         "jdk/internal/misc/CDS.getRandomSeedForDumping:()J",
         "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
@@ -98,6 +99,9 @@ public final class Transcriber {
         "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I",
         "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
         "java/io/UnixFileSystem.canonicalize0:(Ljava/lang/String;)Ljava/lang/String;",
+        "java/io/FileInputStream.open0:(Ljava/lang/String;)V", "java/io/FileInputStream.readBytes:([BII)I",
+        "java/io/FileInputStream.read0:()I", "java/io/FileInputStream.available0:()I",
+        "java/io/FileDescriptor.close0:()V",
         "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
@@ -218,6 +222,8 @@ public final class Transcriber {
         // module descriptors of the run-time image: the Version parsed last, kept to share one
         // object among the modules with the same version
         "jdk/internal/module/Builder.cachedVersion",
+        // Scanner: its compiled patterns, made when first needed (never handed out)
+        "java/util/Scanner.boolPattern", "java/util/Scanner.separatorPattern", "java/util/Scanner.linePattern",
         // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
         "java/util/Formatter.DFS",
         // tables of powers that grow on demand; their contents are fixed

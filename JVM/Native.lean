@@ -32,8 +32,11 @@ structure Env where
   platformProps : List (Option String)
   /-- The answer to question number `k` of kind `what` about the text `arg` (UTF-16 code
       units), where the answer is a text: for instance the canonical form of a path name in
-      the file system.  `error msg`: the operation fails with an I/O error with that message. -/
+      the file system, or the bytes of a file.  `error msg`: the operation fails with an I/O
+      error with that message. -/
   text : Nat → String → List Nat → Except (List Nat) (List Nat) := fun _ _ arg => .ok arg
+  /-- The bytes the program can read from its standard input, up to the end of the input. -/
+  stdin : List Nat := []
 
 /-- A field as reflection shows it (`java.lang.reflect.Field`): what the class file says. -/
 structure FieldMeta where
@@ -102,6 +105,9 @@ structure Meta where
   nestHost : Nat → Option Nat
   /-- Does module `m` of the run-time image contain the resource named `n` (not a class file)? -/
   imageHas : String → String → Bool
+  /-- The contents (in hexadecimal) of the resource named `n` of module `m` of the run-time
+      image, for the modules whose resources the translator included. -/
+  imageData : String → String → Option String
   /-- The defining loader (0, 1, 2) of the class with this internal name, for a class that the
       loaders can find (in the run-time image or on the class path) but that is not part of
       the translated program. -/
@@ -1223,6 +1229,17 @@ def registerLoaders (P : ClassTable) (platform app : Nat) (h : Heap) : NativeRes
     .ret none ((h2.rename "module " um).patchMirrors P (fun t => P.moduleOf t == "") "module" (.ref (.addr um)))
   | _ => .fail .stuck
 
+/-- The value of a hexadecimal digit. -/
+def hexDigit (c : Char) : Nat :=
+  bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat
+  else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10
+  else c.toNat - 'A'.toNat + 10
+
+/-- The bytes written as pairs of hexadecimal digits. -/
+def bytesOfHex : List Char → List Nat
+  | a :: b :: rest => (16 * hexDigit a + hexDigit b) :: bytesOfHex rest
+  | _ => []
+
 /-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
     (`ioException`: a `java.io.IOException`; `classNotFound`: a `ClassNotFoundException`). -/
 def throwNamed (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
@@ -1244,6 +1261,47 @@ def askText (env : Env) (refl : Meta) (what : String) (a : Nat) (h : Heap) : Nat
      | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
      | .error msg => throwIO refl msg h.ask)
   | none => .fail (badObj (h.get? a))
+
+/-! ### Reading: standard input and files
+
+What a program reads comes from the environment: the bytes of standard input (`Env.stdin`),
+the bytes of a file at the moment it is opened (`Env.text _ "file contents" path`).  The JVM's
+record of an open descriptor — the bytes and how far they have been read — is kept in the heap
+under the descriptor's number (`Heap.named`): the bytes as a `byte[]`, the position as a
+one-element `long[]`.  A read delivers at least one byte and at most as many as asked for;
+how many is the environment's choice (POSIX `read`).  The model has no read errors. -/
+
+/-- The descriptor number of a stream object: the field `fd` of its `FileDescriptor`. -/
+def streamFd (P : ClassTable) (h : Heap) (stream : Nat) : Option (Nat × I32) :=
+  match h.field? P stream "fd" with
+  | some (.ref (.addr d)) =>
+    (match h.field? P d "fd" with
+     | some (.int n) => some (d, n)
+     | _ => none)
+  | _ => none
+
+/-- The bytes still unread on descriptor `n`, the address of its position cell, the position,
+    and the heap (in which the record of descriptor 0 is made when first asked for). -/
+def unread (env : Env) (h : Heap) (n : Nat) : Option (List Nat × Nat × Nat × Heap) :=
+  let key := "descriptor " ++ toString n
+  match h.named.lookup key, h.named.lookup (key ++ " data") with
+  | some pc, some dc =>
+    (match h.get? pc, h.get? dc with
+     | some (.larr _ p), some (.iarr _ d) =>
+       let pos := (p.getD 0 0#64).toNat
+       some ((d.toList.drop pos).map fun b => b.toNat % 256, pc, pos, h)
+     | _, _ => none)
+  | _, _ =>
+    bif decide (n = 0) then
+      -- standard input: its record is made at the first read
+      let h1 := h.alloc (.larr false #[0#64])
+      let h2 := h1.alloc (.iarr .byte (env.stdin.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
+      some (env.stdin.map (· % 256), h.size,
+            0, { h2 with named := (key, h.size) :: (key ++ " data", h1.size) :: h2.named })
+    else none
+
+/-- Advance the position cell at `pc` to `pos`. -/
+def Heap.setPosition (h : Heap) (pc pos : Nat) : Heap := h.put pc (.larr false #[BitVec.ofNat 64 pos])
 
 /-- The path of the `java.io.File` object at `a`, as UTF-16 code units. -/
 def filePath? (P : ClassTable) (h : Heap) (a : Nat) : Option (List Nat) :=
@@ -1550,6 +1608,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.named.lookup "thread" with
      | some a => .ret (some (.ref (.addr a))) h
      | none => .fail (.unsupported "Thread.currentThread in a state the JVM's start-up has not set up"))
+  -- Thread.currentCarrierThread: the platform thread that runs the current thread: itself
+  -- (there are no virtual threads in the model)
+  | "java/lang/Thread.currentCarrierThread:()Ljava/lang/Thread;", [] =>
+    (match h.named.lookup "thread" with
+     | some a => .ret (some (.ref (.addr a))) h
+     | none => .fail (.unsupported "Thread.currentCarrierThread in a state the JVM's start-up has not set up"))
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
     .ret none { h with named := ("thread", a) :: h.named }
   | "jvm2lean/Boot.registerLoaders:(Ljava/lang/ClassLoader;Ljava/lang/ClassLoader;)V", [.ref (.addr pl), .ref (.addr al)] =>
@@ -1611,6 +1675,23 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        bif name.endsWith ".class" then
          .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
        else .ret (boolVal (refl.imageHas (String.ofList (ms.map Char.ofNat)) name)) h
+     | _, _ => .fail .stuck)
+  | "jvm2lean/Boot.imageBytes:(Ljava/lang/String;Ljava/lang/String;)[B", [.ref (.addr ma), .ref (.addr na)] =>
+    (match h.strUnits? ma, h.strUnits? na with
+     | some ms, some ns =>
+       let m := String.ofList (ms.map Char.ofNat)
+       let name := String.ofList (ns.map Char.ofNat)
+       bif name.endsWith ".class" then
+         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
+       else
+         (match refl.imageData m name with
+          | some hex =>
+            .ret (some (.ref (.addr h.size)))
+              (h.alloc (.iarr .byte ((bytesOfHex hex.toList).map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+          | none =>
+            bif refl.imageHas m name then
+              .fail (.unsupported ("the contents of resource " ++ name ++ " of module " ++ m ++ " of the run-time image"))
+            else .ret (some (.ref .null)) h)
      | _, _ => .fail .stuck)
   | "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
       [.ref (.addr m), .int _, .ref _, .ref _, .ref _] => defineModule P m h
@@ -1691,6 +1772,83 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/io/FileDescriptor.getAppend:(I)Z", [.int _] =>
     .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "append mode" []).toNat % 2)))) h.ask
   -- java.io.FileOutputStream: the bytes written to standard output and standard error
+  -- FileInputStream.open0(name): open the file for reading.  The environment gives its bytes,
+  -- or the reason why it cannot be opened (FileNotFoundException: "name (reason)").
+  -- Descriptors are numbered from 3 in the order they are opened.
+  | "java/io/FileInputStream.open0:(Ljava/lang/String;)V", [.ref (.addr s), .ref (.addr na)] =>
+    (match h.strUnits? na, streamFd P h s with
+     | some path, some (d, _) =>
+       (match env.text h.asked "file contents" path with
+        | .ok bytes =>
+          let n := 3 + (h.named.filter fun p => p.1.startsWith "descriptor " && !p.1.endsWith " data").length
+          let h1 := h.ask.alloc (.larr false #[0#64])
+          let h2 := h1.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
+          let key := "descriptor " ++ toString n
+          (match h2.get? d with
+           | some (.obj dc dfs) =>
+             .ret none ({ h2 with named := (key, h.size) :: (key ++ " data", h1.size) :: h2.named }.put d
+               (.obj dc (P.setField dc dfs "fd" (.int (BitVec.ofNat 32 n)))))
+           | _ => .fail .stuck)
+        | .error msg => throwNamed refl "fileNotFound" (path ++ utf16 " (" ++ msg ++ utf16 ")") h.ask)
+     | _, _ => .fail .stuck)
+  -- FileInputStream.readBytes(b, off, len) (libjava `readBytes`): NullPointerException for a
+  -- null array, IndexOutOfBoundsException for a bad range, 0 for len = 0, IOException
+  -- "Stream Closed" for a closed stream; otherwise the number of bytes read, or -1 at the end
+  | "java/io/FileInputStream.readBytes:([BII)I", [.ref (.addr s), .ref b, .int off, .int len] =>
+    (match b with
+     | .null => .sys .nullPointer .none h
+     | .addr ba =>
+       (match h.get? ba, streamFd P h s with
+        | some (.iarr .byte data), some (_, fd) =>
+          bif off.slt 0#32 || len.slt 0#32 || decide (data.size < off.toNat + len.toNat) then
+            throwNamed refl "indexOutOfBounds" [] h
+          else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
+          else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+          else
+            (match unread env h fd.toNat with
+             | some (rest, pc, pos, h1) =>
+               bif rest.isEmpty then .ret (some (.int (-1#32))) h1
+               else
+                 let most := min len.toNat rest.length
+                 let n := 1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most
+                 let chunk := rest.take n
+                 let data' := (chunk.zipIdx).foldl (fun (acc : Array I32) p =>
+                   acc.setIfInBounds (off.toNat + p.2) ((BitVec.ofNat 8 p.1).signExtend 32)) data
+                 .ret (some (.int (BitVec.ofNat 32 n))) ((h1.ask.put ba (.iarr .byte data')).setPosition pc (pos + n))
+             | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
+        | some (.iarr .byte _), none => .fail .stuck
+        | o, _ => .fail (badObj o)))
+  -- FileInputStream.read0(): one byte (0..255), or -1 at the end
+  | "java/io/FileInputStream.read0:()I", [.ref (.addr s)] =>
+    (match streamFd P h s with
+     | some (_, fd) =>
+       bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+       else
+         (match unread env h fd.toNat with
+          | some (b :: _, pc, pos, h1) => .ret (some (.int (BitVec.ofNat 32 b))) (h1.setPosition pc (pos + 1))
+          | some ([], _, _, h1) => .ret (some (.int (-1#32))) h1
+          | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
+     | none => .fail .stuck)
+  -- FileInputStream.available0(): how many bytes can be read without blocking: for a file
+  -- the model opened, what is left of it; for standard input the environment's answer, at
+  -- most what is left
+  | "java/io/FileInputStream.available0:()I", [.ref (.addr s)] =>
+    (match streamFd P h s with
+     | some (_, fd) =>
+       bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+       else
+         (match unread env h fd.toNat with
+          | some (rest, _, _, h1) =>
+            bif decide (fd = 0#32) then
+              .ret (some (.int (BitVec.ofNat 32 ((env.answer h1.asked "bytes available" [BitVec.ofNat 64 rest.length]).toNat % (rest.length + 1))))) h1.ask
+            else .ret (some (.int (BitVec.ofNat 32 (min rest.length 2147483647)))) h1
+          | none => .fail (.unsupported "a descriptor the model has no record of"))
+     | none => .fail .stuck)
+  -- FileDescriptor.close0() (libjava `fileDescriptorClose`): the field `fd` becomes -1
+  | "java/io/FileDescriptor.close0:()V", [.ref (.addr d)] =>
+    (match h.get? d with
+     | some (.obj dc dfs) => .ret none (h.put d (.obj dc (P.setField dc dfs "fd" (.int (-1#32)))))
+     | o => .fail (badObj o))
   | "java/io/FileOutputStream.writeBytes:([BIIZ)V", [.ref s, .ref (.addr b), .int off, .int len, .int _] =>
     (match h.get? b with
      | some (.iarr .byte d) =>

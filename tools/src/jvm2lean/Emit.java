@@ -697,8 +697,20 @@ public final class Emit {
             em.append("\n\nend Gen\n");
             write(gen.resolve("Meta").resolve("E" + k + ".lean"), em.toString());
         }
+        // contents of resources of the run-time image, in a module of their own
+        StringBuilder rm = new StringBuilder(banner).append("namespace Gen\n\n");
+        List<String[]> rc = Image.contents();
+        for (int k = 0; k < rc.size(); k++) {
+            rm.append("def imageData").append(k).append(" : String × String × String :=\n  (").append(Ir.leanString(rc.get(k)[0]))
+                .append(", ").append(Ir.leanString(rc.get(k)[1])).append(", \"").append(rc.get(k)[2]).append("\")\n");
+        }
+        rm.append("\n/-- Resources of the run-time image with their contents: module, name, bytes in hexadecimal. -/\n");
+        rm.append("def imageDataTable : List (String × String × String) := [");
+        for (int k = 0; k < rc.size(); k++) rm.append(k == 0 ? "" : ", ").append("imageData").append(k);
+        rm.append("]\n\nend Gen\n");
+        write(gen.resolve("Meta").resolve("Res.lean"), rm.toString());
         p.append("def execsTable : List (Nat × List JVM.ExecMeta) := ");
-        StringBuilder execImports = new StringBuilder();
+        StringBuilder execImports = new StringBuilder("import Gen.Meta.Res\n");
         for (int k = 0; k < execMods; k++) {
             p.append(k == 0 ? "" : " ++ ").append("execs").append(k);
             execImports.append("import Gen.Meta.E").append(k).append("\n");
@@ -733,7 +745,8 @@ public final class Emit {
         p.append("  classFlags := fun c => (classFlagsTable.lookup c).getD 0\n");
         p.append("  classNamed := fun n => classNamesTable.lookup n\n");
         p.append("  imageHas := fun m n => imageResourcesTable.any fun r => r.1 == m && r.2 == n\n");
-        p.append("  otherClass := fun n => otherClassesTable.lookup n\n\n");
+        p.append("  otherClass := fun n => otherClassesTable.lookup n\n");
+        p.append("  imageData := fun m n => (imageDataTable.find? fun r => r.1 == m && r.2.1 == n).map fun r => r.2.2\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
         p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");
@@ -873,6 +886,10 @@ public final class Emit {
         MethodIr boot = an.methods.get(Boot.KEY);
         if (boot != null) ir.append("boot ").append(an.cls(Boot.CLASS)).append(' ').append(boot.id).append('\n');
         for (String[] r : Image.resources()) ir.append("imageres ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append('\n');
+        for (String[] r : Image.contents()) {
+            ir.append("imagedata ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append(' ')
+                .append(r[2].isEmpty() ? "-" : r[2]).append('\n');
+        }
         // every class a loader can find that is not part of the program: <loader> <name>
         for (Map.Entry<String, Integer> av : an.t.classes.available().entrySet()) {
             if (!an.t.programClasses.contains(av.getKey())) {
