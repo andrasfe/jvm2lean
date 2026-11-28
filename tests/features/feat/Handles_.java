@@ -201,4 +201,32 @@ public class Handles_ {
         }
         return sb.toString();
     }
+
+    /** Private members of a class that is in the same package but not in the same nest: no access. */
+    public static String privateOfAPeer(int which) {
+        try {
+            switch (Math.floorMod(which, 4)) {
+                case 0: return "" + L.findStatic(HandlesPeer.class, "hidden", MethodType.methodType(int.class, int.class));
+                case 1: return "" + L.findGetter(HandlesPeer.class, "secret", int.class);
+                case 2: return "" + L.findVirtual(HandlesPeer.class, "quiet", MethodType.methodType(void.class));
+                default: return "" + (int) L.findStatic(HandlesPeer.class, "open", MethodType.methodType(int.class, int.class)).invokeExact(which);
+            }
+        } catch (Throwable e) {
+            return e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+}
+
+class HandlesPeer {
+    private int secret = 3;
+
+    private static int hidden(int x) {
+        return x + 1;
+    }
+
+    private void quiet() { }
+
+    static int open(int x) {
+        return hidden(x) * 2;
+    }
 }

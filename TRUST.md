@@ -80,13 +80,23 @@ specification or, where that is silent, from what HotSpot does.
   of two JDK classes with long static initialisers (`BigInteger`, `BigDecimal`: the JVM
   under test has initialised them once, too).
   A real JVM does not start exactly like this (with a class-data archive it restores much
-  of the result instead of computing it). Therefore a static field of the JDK that is
-  written outside its class's static initialiser — a private static method that only the
-  initialiser calls counts as part of it — is *unsupported to read*, unless it is on one of
-  two short lists in `Transcriber.java`, each entry with its reason: fields the replayed
-  start-up sets (`REPRODUCED`), and fields whose value cannot change what a program
-  observes (`transparent`: caches, lazily initialised singletons, the fields of the
-  class-data archive).
+  of the result instead of computing it). Therefore a static field of a JDK class *that a
+  JVM has initialised when it calls a program* and that is written outside its class's
+  static initialiser — a private static method that only the initialiser calls counts as
+  part of it — is *unsupported to read*, unless it is on one of two short lists in
+  `Transcriber.java`, each entry with its reason: fields the replayed start-up sets
+  (`REPRODUCED`), and fields whose value cannot change what a program observes
+  (`transparent`: caches, lazily initialised singletons, the fields of the class-data
+  archive). Which classes a JVM has initialised by then, the translator finds out by
+  starting one — with the options of the model's JVM and without a class-data archive — on
+  a program that does nothing, and reading its log of class initialisation
+  (`Classes.initialisedAtStartup`). A class that is not initialised when the program starts
+  has no state yet (JVMS §5.5: assigning a static field initialises the class).
+
+- **Every class keeps its static initialiser.** The translator includes a static
+  initialiser when it sees what can trigger it; where it sees nothing (a class initialised
+  only through reflection or `Unsafe` with a computed class), the class table still names
+  the initialiser, and initialising the class is unsupported — not without effect.
 
 - **Classes are there from the start.** All classes of the program exist when it starts
   (JVMS §5.4 allows a JVM to load eagerly), each loaded by its defining loader: bootstrap,
