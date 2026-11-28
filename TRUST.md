@@ -99,8 +99,31 @@ specification or, where that is silent, from what HotSpot does.
   `java.base` (root and English; other locales are in `jdk.localedata` and unsupported).
   Looking up any other name gives `ClassNotFoundException` if no class of that name exists
   in the run-time image, the libraries or the subject (the translator records all names),
-  and is unsupported if one exists. Classes defined at run time, and class loaders of the
-  program's own, are unsupported.
+  and is unsupported if one exists. Class loaders of the program's own are unsupported.
+
+- **Classes defined at run time are generated when the program is translated.** The model
+  cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` therefore
+  accepts a class file only if it is, byte for byte, the class file of a class that was
+  translated with the program and marked as defined at run time (`JVM.Class.runtime`,
+  `JVM.Meta.definable`); the class then exists, with the name, the loader, the module (of
+  the name's package: `Module.defineModule0` records the packages of modules defined after
+  start-up) and the protection domain it was defined with. Every other class file is
+  unsupported. The classes generated beforehand are the *dynamic proxies*
+  (`tools/.../Proxies.java`): for each list of interfaces the program is seen to ask
+  `java.lang.reflect.Proxy` for — written out at the call
+  (`new Class<?>[] {A.class, B.class}`), or, if the subject has a call with computed
+  interfaces, each interface of the subject on its own and the interfaces of each of its
+  classes — the JDK's own generator (`java.lang.reflect.ProxyGenerator`, called by the
+  translator) writes the class file. That file depends on the order in which the JVM lists
+  the interfaces' methods, which is not specified. So the model does not run the generator
+  (`Boot.PATCHES`): `generateProxyClass` returns the file made by the translator — the one
+  for the order by name and descriptor, which the translator obtains by sorting the lists
+  the interfaces cache before the generator reads them — with the name the JDK's code chose
+  at run time in place of the one used at translation (the name occurs once in the file, as
+  a constant-pool entry; the translator checks that). What you trust here: that a proxy
+  class does the same whatever the order of its methods in its class file. The differential
+  tests compare the behaviour of the proxies with the JVM's, whose proxy classes are made at
+  run time by the generator in the JVM's order.
 
 - **The file system is the environment's until the program changes it.** Whether a path
   exists and what it is, the canonical form of a path, the bytes of a file when the program
@@ -154,7 +177,14 @@ specification or, where that is silent, from what HotSpot does.
 
 - **Reflection** shows what the class files say (`JVM.Meta`, written by the translator).
   The order in which `getDeclaredMethods` lists methods is unspecified and chosen by the
-  environment. Annotations are objects of which only the identity is known.
+  environment. Annotations are parsed by the JDK's own code (`sun.reflect.annotation`),
+  running in the model, from what the JVM hands it: the bytes of the run-time visible
+  annotation attributes as the class file has them, and the constant-pool entries those
+  bytes refer to (`JVM.Meta.rawAttr`, `cpEntry`); an annotation is an instance of the
+  proxy class of its interface. The classes annotations name (annotation interfaces, enum
+  classes, class literals) are part of the program if the program can read annotations.
+  `java.lang.reflect.Array` is modelled after HotSpot's `Reflection::array_get/array_set`,
+  with its checks in their order and its messages.
 
 - **The model's JVM** — HotSpot started as `java -XX:-ShowCodeDetailsInExceptionMessages
   -XX:-OmitStackTraceInFastThrow` (the differential tests start it that way): a
