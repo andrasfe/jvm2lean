@@ -83,6 +83,33 @@ def setF (i : Nat) (v : Value) : HeapObj → HeapObj
   | .obj c fs => .obj c (fs.setIfInBounds i v)
   | o => o
 
+/-- `Heap.newStringUnits`, reading the sizes before the heap is extended (compiled, the model's
+    definition extends the heap while it still needs the old one, which copies it). -/
+def newStringUnitsFast (h : Heap) (units : List Nat) : Nat × Heap :=
+  let n := h.size
+  let h1 := h.alloc (.iarr .byte (strBytes units))
+  let m := h1.size
+  (m, h1.alloc (.obj Cls.string #[.ref (.addr n), .int (strCoder units), .int 0#32, .int 0#32]))
+
+theorem newStringUnitsFast_eq (h : Heap) (units : List Nat) : newStringUnitsFast h units = h.newStringUnits units := rfl
+
+def internFast (h : Heap) (s : String) : Nat × Heap :=
+  let units := utf16 s
+  match h.strings.lookup units with
+  | some a => (a, h)
+  | none =>
+    let p := newStringUnitsFast h units
+    (p.1, { p.2 with strings := (units, p.1) :: p.2.strings })
+
+theorem internFast_eq (h : Heap) (s : String) : internFast h s = h.intern s := by
+  unfold internFast Heap.intern Heap.internUnits
+  simp only [newStringUnitsFast_eq]
+  first | rfl | (cases List.lookup (utf16 s) h.strings <;> rfl)
+
+/-- Whether the reference may be stored in an array of `e` (the check of `aastore`), as a value. -/
+def storable (h : Heap) (P : Program) (v : Ref) (e : Ty) : Except Outcome Bool :=
+  h.withAssignable P v e true (fun o => .error o) (fun ok => .ok ok)
+
 /-- `arrStore` in place. -/
 def arrStoreFast (ok : ElemKind → Bool) (fr : Frame) (h : Heap) : StepResult :=
   match fr.stack with
@@ -150,11 +177,15 @@ def stepFast (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
         | .bad o => .done o
         | .ok e size =>
           bif inBounds i size then
-            h.withAssignable P v e true (fun o => .done o) fun ok =>
-              bif ok then .next (fr.advance st) (h.modifyObj a (setR i.toNat v))
-              else .sys .arrayStore .opaque h
+            (match storable h P v e with
+             | .error o => .done o
+             | .ok true => .next (fr.advance st) (h.modifyObj a (setR i.toNat v))
+             | .ok false => .sys .arrayStore .opaque h)
           else .sys .arrayIndex (aioobeMsg i size) h)
      | _ => stepInstr P .aastore fr h)
+  | .ldc_str s =>
+    let r := internFast h s
+    .next (fr.advance (.ref (.addr r.1) :: fr.stack)) r.2
   | .putfield idx t =>
     (match fr.stack with
      | v :: .ref (.addr a) :: st =>
@@ -225,7 +256,7 @@ theorem stepFast_eq (P : Program) (i : Instr) (fr : Frame) (h : Heap) : stepFast
         simp only
         cases inBounds i data.size
         · rfl
-        · simp only [Bool.cond_true, Heap.withAssignable]
+        · simp only [Bool.cond_true, Heap.withAssignable, storable]
           cases v with
           | null => simp only; rw [Heap.modifyObj_eq h a _ _ hg]; rfl
           | addr b =>
@@ -234,6 +265,7 @@ theorem stepFast_eq (P : Program) (i : Instr) (fr : Frame) (h : Heap) : stepFast
             | none => rfl
             | some s => simp only; cases P.subTy s e <;> first | rfl | (rw [Heap.modifyObj_eq h a _ _ hg]; rfl)
     · rfl
+  case ldc_str s => simp only [stepFast, stepInstr, internFast_eq]
   case putfield idx t =>
     simp only [stepFast]
     split

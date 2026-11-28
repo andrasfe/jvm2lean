@@ -12,6 +12,9 @@ on:
       mutation:
         description: "mutation testing: sample | full | skip"
         default: sample
+      suites:
+        description: "differential suites: quick | full (the sizes in scripts/subject.lock)"
+        default: quick
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -56,10 +59,15 @@ jobs:
       # a self-test), differential tests against this JVM, evidence check, mutation testing.
       - name: Verify
         env:
-          JVM2LEAN_THREADS: "4"
+          # a hosted runner has 2 cores and 7 GB: one Lean process at a time checks the
+          # kernel-evaluated theorems
+          JVM2LEAN_THREADS: "2"
           LIFT: ${{ github.event.inputs.lift || 'sample' }}
+          LIFT_SAMPLE: "20"
           MUTATION: ${{ github.event.inputs.mutation || 'sample' }}
-          MUTATION_SAMPLE: "8"
+          MUTATION_SAMPLE: "2"
+          QUICK_JAVA_PACKAGES: ${{ github.event.inputs.suites == 'full' && '' || '20' }}
+          QUICK_SUBJECT_CASES: ${{ github.event.inputs.suites == 'full' && '' || '4' }}
         run: ./scripts/ci.sh
 
       - name: Upload results

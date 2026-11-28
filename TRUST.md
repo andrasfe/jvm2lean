@@ -14,7 +14,7 @@ not need to be trusted.
 | 2 | The model of the JVM: `JVM/Float.lean` (IEEE 754 arithmetic), `JVM/Basic.lean` (values, heap), `JVM/Instr.lean` (instructions, class table), `JVM/Semantics.lean` (one instruction), `JVM/Exec.lean` (calls, class initialisation, exceptions, handlers), `JVM/Native.lean` (native methods, the environment) | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode, on random Java programs compiled by javac, on a suite of hand-written programs (one per language or library feature, `tests/features`), and on the subject's own methods. **Mutation testing**: single-change mutants of the semantics must be caught by those tests, or be documented as indistinguishable. |
 | 3 | The translation of class files into a program of the model: `Transcriber.java` (instructions), `Classes.java` (the link-time rules of JVMS §5.4: resolution, overriding, selection, layout), `Desugar.java` (`invokedynamic`), `Boot.java` (start-up, replaced method bodies), `Ir.java`/`Emit.java` (writing it down) | `tools/` | The differential tests run the translated program, so a wrong translation shows up as a disagreement with the JVM. |
 | 4 | That each formal claim says what the quoted text says | `Specs/**/*.lean`, `registry.json` | Not mechanisable. What *is* checked: the quote exists at the cited file and line of the pinned sources, the theorem exists, and every counterexample reproduces on the real JVM. |
-| 5 | The Lean compiler and runtime, for the differential tests only | — | Theorems never depend on compiled code (no `native_decide`). |
+| 5 | The Lean compiler and runtime, and the assembly of the test interpreter from the model's steps (`Run/Text.lean`), for the differential tests only | `Run/` | Theorems never depend on compiled code (no `native_decide`). The interpreter's one shortcut — array and field stores that change the object in place — is proved to be the model's instruction semantics (`Run/Fast.lean`, `JVM.stepFast_eq`, audited). |
 | 6 | javac and the JVM used (`JDK_VERSION` in `scripts/subject.lock`) | — | They define the behaviour being modelled. The JDK's library is not modelled: its bytecode is executed. |
 
 ## Not trusted (checked by the kernel instead)
@@ -33,14 +33,16 @@ Every instruction of the JVM except `jsr`/`ret` (not valid in class files since 
 objects, fields, arrays of every kind, all five kinds of invocation with the JVMS rules for
 resolution and selection (default methods, bridge methods, private interface methods);
 static state and class initialisation in the order of JVMS §5.5; exceptions as objects, with
-handlers and `finally`; strings and `Class` objects as real objects; monitors; and
+handlers and `finally`; strings and `Class` objects as real objects; monitors;
 `invokedynamic` for the four bootstrap methods javac uses (string concatenation, lambdas and
-method references, the object methods of records, pattern `switch`).
+method references, the object methods of records, pattern `switch`); reflection on fields,
+methods and constructors, including reflective calls; `Class.forName` among the classes of
+the program; and `VarHandle`s.
 
 The JDK itself is **not** modelled: when a program calls `HashMap.put` or
 `System.out.println`, the model runs the bytecode of `java.base` from the pinned JDK. Only
-native methods are written by hand (`JVM/Native.lean`, about 80 of them), each from its
-specification.
+native methods are written by hand (`JVM/Native.lean`, about 110 of them), each from its
+specification or, where that is silent, from what HotSpot does.
 
 ## Modelling decisions you should know about
 
@@ -66,7 +68,8 @@ specification.
   the main thread, `System.initPhase1` (system properties, `System.in/out/err`) — by
   running the JDK's own code; the system properties come from the environment, as the JVM
   gets them from its launcher. The differential tester starts every case in the state this
-  leaves. **Not replayed**: the module system (phase 2) and the creation of the system
+  leaves, plus the initialisation of two JDK classes with long static initialisers
+  (`BigInteger`, `BigDecimal`: the JVM under test has initialised them once, too). **Not replayed**: the module system (phase 2) and the creation of the system
   class loader (phase 3). Therefore a static field of the JDK that is written outside its
   class's static initialiser is *unsupported to read*, unless it is on one of two short
   lists in `Transcriber.java`, each entry with its reason: fields the replayed start-up
@@ -74,14 +77,35 @@ specification.
   (`transparent`: caches, lazily initialised singletons, the fields of the class-data
   archive).
 
-- **Five method bodies are replaced** (`Boot.PATCHES`, each with its justification):
+- **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
   `Terminator.setup` (signal handlers), `Reference$1.startThreads` (the reference-handler
   and finalizer threads), `Class.getEnumConstantsShared` (calls `values()` directly
-  instead of by reflection).
+  instead of by reflection), `Class.forName0` (the JVM's class lookup, as a lookup among
+  the program's classes), the built-in class loaders' accessors (objects of which the model
+  has only the identity), and the natives behind reflective calls
+  (`DirectMethodHandleAccessor$NativeAccessor.invoke0`, `...newInstance0`): reflection takes
+  the JVM's own implementation, as `-Djdk.reflect.useNativeAccessorOnly=true` does, and the
+  bodies follow HotSpot's `Reflection::invoke` step by step.
 
-- **The model's JVM** — assumptions that hold for a default `java` command and that the
-  differential tests run under:
+- **Calls the JVM links at run time.** A method that asks who called it
+  (`Reflection.getCallerClass()`) is copied per calling class when it is called directly,
+  with the question answered by that class. A call of a signature-polymorphic method of
+  `VarHandle` becomes a generated call site that runs the JDK's own linkage
+  (`MethodHandleNatives.linkMethod`) and then calls the method it returned. The JVM's side
+  of that — resolving a `MemberName`, with the access check of JVMS §5.4.4 — is a native
+  method of the model; where it would need what the model lacks (the exports of a module),
+  the run is unsupported.
+
+- **Reflection** shows what the class files say (`JVM.Meta`, written by the translator).
+  The order in which `getDeclaredMethods` lists methods is unspecified and chosen by the
+  environment. Annotations are objects of which only the identity is known.
+
+- **The model's JVM** — HotSpot started as `java -XX:-ShowCodeDetailsInExceptionMessages
+  -XX:-OmitStackTraceInFastThrow` (the differential tests start it that way): a
+  `NullPointerException` the JVM raises has no detail message (by default HotSpot computes a
+  "helpful" one from the bytecode), and an exception the JVM raises is always a new object.
+  Otherwise the assumptions hold for a default `java` command:
   - one thread. `Thread.start` is unsupported. Monitors keep entry counts, so
     `IllegalMonitorStateException` is modelled; `Object.wait` is unsupported;
   - no garbage collector: a `Reference` is never cleared, a finalizer or cleaner never runs;
@@ -90,11 +114,15 @@ specification.
   - no class-data archive (the JDK computes at start-up what an archive would hold; by the
     design of CDS that is not observable);
   - a 64-bit little-endian platform with compact strings; `Unsafe` addresses memory with
-    the layout of 64-bit HotSpot, and access outside an object is unsupported;
+    a layout in the style of 64-bit HotSpot (each field in a slot of eight bytes), an access
+    with another width than the field's reads and writes the bytes of its slot, and access
+    outside an object is unsupported;
   - writing to standard output and standard error succeeds. What is written is part of the
     outcome and is compared byte for byte;
-  - all classes are known when the program is translated: `Class.forName`, reflection on
-    members, method handles and class loaders are unsupported.
+  - all classes are known when the program is translated: a class is part of the program if
+    code refers to it, or names it in a string constant where classes are looked up by name.
+    `Class.forName` of any other name, classes defined at run time, class loaders of the
+    program's own, and method handles other than `VarHandle`s are unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. The detail message is exact where the differential tests pin it

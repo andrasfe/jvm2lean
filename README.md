@@ -40,7 +40,8 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
 4. **Transcribe** (`tools/`): each JVM opcode maps to one constructor, or to `unsupported`
    with a reason. Linking (JVMS §5.4) is done here. `invokedynamic` call sites of javac's
    four bootstrap methods (string concatenation, lambdas, records, pattern `switch`) become
-   calls to generated classes that do what the bootstrap method's specification says.
+   calls to generated classes that do what the bootstrap method's specification says; a
+   `VarHandle` access is linked the way the JVM links it, by the JDK's own linkage code.
 5. **Lift**: per method, one constructor per basic block carrying the live locals as typed
    Lean variables (with the source's variable names), and a `step` function. Lean proves
    every block by symbolic execution of the real semantics (`jvm_sim`), and the generic
@@ -76,7 +77,7 @@ call is `Math.abs`, the `sys` leaf is the JVM raising `ArithmeticException`):
 
 ```lean
 def step_b12 (P : Program) (num1 num2 : I32) (h : Heap) : AStep St :=
-  AStep.call (Target.static 157 1414) [(Value.int (num1 - num2))] h RetTy.int 1
+  AStep.call (Target.static 2251 9186) [(Value.int (num1 - num2))] h RetTy.int 1
     (fun r1' h2' => AStep.halt (Outcome.returned (some (Value.int r1')) h2'))
     (fun e3' h4' => AStep.halt (Outcome.threw e3' h4'))
 
@@ -92,10 +93,10 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
-mainly: reflection on methods and constructors, `Class.forName` and class loaders, method
-handles, threads, reading files and standard input, stack traces, and whatever needs the
-JDK's module system at run time (`String.format` and other locale-sensitive formatting).
-`REPORT.md` lists what the test suites ran into.
+mainly: method handles other than `VarHandle`s, classes defined at run time, threads,
+reading files and standard input, stack traces, and whatever needs the JDK's module system
+at run time (`String.format` and other locale-sensitive formatting). `REPORT.md` lists what
+the test suites ran into.
 
 ## Running it
 
@@ -139,7 +140,7 @@ the real JVM.
 | `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean` | lifting theory and proof automation (kernel-checked) |
 | `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |
 | `Specs/` | claims with citations, proofs, counterexamples; `Tests.lean` is generated |
-| `Run/`, `Audit/` | interpreter executable for the differential tests; axiom audit |
+| `Run/`, `Audit/` | interpreter executable for the differential tests (`Run/Fast.lean`: its in-place stores are proved to be the model's); axiom audit |
 | `tools/` | the converter and the test harnesses (Java) |
 | `tests/features/` | the feature suite |
 | `scripts/` | pipeline, gates, pinned inputs (`subject.lock`) |

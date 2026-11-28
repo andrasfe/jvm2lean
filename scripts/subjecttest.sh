@@ -8,7 +8,7 @@ OUT="$ROOT/out/diff"
 mkdir -p "$OUT"
 # The harness runs subject code on the real JVM: give it an empty working directory of its own.
 WD="$ROOT/out/harness-cwd"; rm -rf "$WD"; mkdir -p "$WD"
-( cd "$WD" && nice -n 19 java -Xmx4g -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages \
+( cd "$WD" && nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages \
     --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED \
     -Djvm2lean.ids="$ROOT/Gen/ids.tsv" -cp "$ROOT/out/tools" jvm2lean.Main harness \
     "$ROOT/out/subject-classes" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )
@@ -18,6 +18,6 @@ if [ -f "$ROOT/out/gen/program.ir" ] && ! cmp -s <(tail -n +2 "$ROOT/out/gen/pro
   echo "note: out/gen/program.ir is not the program the harness tested (the conversion is older than the tools)"
   if [ "${STRICT_GEN:-0}" = 1 ]; then exit 1; fi
 fi
-( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" > "$OUT/subject.actual" )
+python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual"
 # A run that reaches something outside the model is reported as unverified, never as agreement.
 python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual"
