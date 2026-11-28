@@ -26,7 +26,8 @@ final class Species {
     /**
      * The kinds of values for which a class is generated: every combination of up to three
      * values; four or five values of which at most one is not a reference; six to ten
-     * references.  (L reference, I int, J long, F float, D double.)
+     * references; four to six references and longs, four or five references and ints.
+     * (L reference, I int, J long, F float, D double.)
      */
     static List<String> keys() {
         String kinds = "LIJFD";
@@ -45,6 +46,17 @@ final class Species {
             }
         }
         for (int n = 6; n <= 10; n++) out.add("L".repeat(n));
+        // references with longs (four to six values) or with ints (four or five): the handles
+        // of the foreign memory API bind offsets and indexes
+        for (int n = 4; n <= 6; n++) {
+            for (int bits = 0; bits < (1 << n); bits++) {
+                for (char x : (n <= 5 ? "JI" : "J").toCharArray()) {
+                    StringBuilder key = new StringBuilder();
+                    for (int k = 0; k < n; k++) key.append((bits >> k & 1) == 0 ? 'L' : x);
+                    if (!out.contains(key.toString())) out.add(key.toString());
+                }
+            }
+        }
         return out;
     }
 
