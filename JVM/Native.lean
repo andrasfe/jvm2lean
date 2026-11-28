@@ -971,6 +971,19 @@ def copyChecked (P : ClassTable) (h : Heap) (e2 : Ty) (src : Array Ref) (srcPos 
        | none => none)
     | r => r) (some (dst, true))
 
+/-- The `Class` object of a type; for a type whose class is not part of the translated program,
+    an object of which only the identity is known (the JVM would load the class here; whatever
+    the program does with it is outside the model). -/
+def Heap.mirrorOpt (h : Heap) (P : ClassTable) (t : Option Ty) : Nat × Heap :=
+  match t with
+  | some t => h.mirror P t
+  | none => (h.size, h.alloc (.opaque "a class that is not part of the translated program"))
+
+/-- A new `Class[]` holding the `Class` objects of these types (see `Heap.mirrorOpt`). -/
+def classArrayOpt (P : ClassTable) (h : Heap) (ts : List (Option Ty)) : Nat × Heap :=
+  let r := ts.foldl (fun (acc : Array Ref × Heap) t => (acc.1.push (.addr (acc.2.mirrorOpt P t).1), (acc.2.mirrorOpt P t).2)) (#[], h)
+  (r.2.size, r.2.alloc (.rarr (.cls Cls.class_) r.1))
+
 /-- A new `byte[]` with these bytes, or `null` (HotSpot's `Annotations::make_java_array`). -/
 def optBytes (h : Heap) (bs : Option (List Nat)) : Ref × Heap :=
   match bs with
@@ -982,11 +995,11 @@ def optBytes (h : Heap) (bs : Option (List Nat)) : Ref × Heap :=
     the type, the modifiers, the signature and the annotation bytes. -/
 def newField (P : ClassTable) (raw : String → Option (List Nat)) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap) :
     Option (Nat × Heap) :=
-  match f.ty with
+  match some f.ty with
   | none => none
   | some t =>
     let nm := h.intern f.name
-    let ty := nm.2.mirror P t
+    let ty := nm.2.mirrorOpt P t
     let cl := ty.2.mirror P (.cls c)
     let sg : Ref × Heap :=
       match f.signature with
@@ -1024,11 +1037,11 @@ def optOpaque (h : Heap) (present : Bool) (what : String) : Ref × Heap :=
     `new_method` set. -/
 def newExec (P : ClassTable) (raw : String → Option (List Nat)) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) (h : Heap) :
     Option (Nat × Heap) :=
-  match allSome e.params, allSome e.exceptions, e.ret with
+  match some e.params, some e.exceptions, some e.ret with
   | some ps, some xs, some rt =>
     let cl := h.mirror P (.cls c)
-    let pa := classArray P cl.2 ps
-    let xa := classArray P pa.2 xs
+    let pa := classArrayOpt P cl.2 ps
+    let xa := classArrayOpt P pa.2 xs
     let sg : Ref × Heap :=
       match e.signature with
       | some s => (.addr (xa.2.newString s).1, (xa.2.newString s).2)
@@ -1046,7 +1059,7 @@ def newExec (P : ClassTable) (raw : String → Option (List Nat)) (ec c slot : N
     let fs := P.setField ec fs "parameterAnnotations" (.ref pn.1)
     bif isMethod then
       let nm := pn.2.intern e.name
-      let rm := nm.2.mirror P rt
+      let rm := nm.2.mirrorOpt P rt
       let ad := optBytes rm.2 (raw ("exec " ++ toString slot ++ " default"))
       let fs := P.setField ec fs "name" (.ref (.addr nm.1))
       let fs := P.setField ec fs "returnType" (.ref (.addr rm.1))
@@ -3952,6 +3965,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | _, _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
   | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
     .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
+  -- Finalizer.isFinalizationEnabled (`JVM_IsFinalizationEnabled`): yes, unless the JVM is
+  -- started with --finalization=disabled (the model has no garbage collector: no finalizer runs)
+  | "java/lang/ref/Finalizer.isFinalizationEnabled:()Z", [] => .ret (boolVal true) h
   -- which Internet protocols the machine has: the environment's
   | "java/net/InetAddress.isIPv4Available:()Z", [] =>
     .ret (boolVal (decide ((env.answer h.asked "IPv4 available" []).toNat % 2 = 0))) h.ask

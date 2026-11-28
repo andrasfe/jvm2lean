@@ -92,6 +92,7 @@ public final class Transcriber {
         "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
         "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z",
         "java/lang/StackStreamFactory.checkStackWalkModes:()Z",
+        "java/lang/ref/Finalizer.isFinalizationEnabled:()Z",
         "java/net/InetAddress.isIPv4Available:()Z", "java/net/InetAddress.isIPv6Supported:()Z",
         "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
@@ -684,7 +685,21 @@ public final class Transcriber {
             }
             // the classes annotations name, until no class is new
             more = readsAnnotations && annotationClasses();
+            // every class of the subject can be initialised without an instruction that shows
+            // it (reflection, a class looked up by a computed name)
+            for (String cn : classes.subjectClassNames()) {
+                ClassInfo c = classes.get(cn);
+                if (c != null && programClasses.contains(cn)) needInit(c);
+            }
         } while (more || !pending.isEmpty() || !pendingSpecs.isEmpty() || !pendingFamilies.isEmpty());
+        // A static initialiser that has not become part of the program is still there: the model
+        // must know that the class has one (initialising the class is then outside the model,
+        // not without effect).
+        for (String cn : new ArrayList<>(programClasses)) {
+            ClassInfo c = classes.get(cn);
+            MethodInfo cl = c == null ? null : c.clinit();
+            if (cl != null && !methods.containsKey(cl.key())) ir(cl);
+        }
     }
 
     // ---- reflection -----------------------------------------------------------------
@@ -1707,6 +1722,31 @@ public final class Transcriber {
             boolean lookup = owner.equals("java/lang/invoke/MethodHandles$Lookup") && (n.startsWith("find") || n.equals("bind"));
             boolean reflect = owner.equals("java/lang/Class") && (n.equals("getMethod") || n.equals("getDeclaredMethod")
                 || n.equals("getConstructor") || n.equals("getDeclaredConstructor"));
+            boolean field = owner.equals("java/lang/Class") && (n.equals("getField") || n.equals("getDeclaredField")
+                || n.equals("getFields") || n.equals("getDeclaredFields"));
+            // (the start-up initialises classes by name: Boot.init; so does Unsafe.ensureClassInitialized)
+            boolean initCall = (owner.equals(Boot.CLASS) && n.equals("init"))
+                || (owner.equals("jdk/internal/misc/Unsafe") && n.equals("ensureClassInitialized"));
+            if (initCall) {
+                if (k > 0 && ins.get(k - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                        && lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
+                    ClassInfo ic = useClass(ce.asInternalName());
+                    if (ic != null) needInit(ic);
+                }
+                continue;
+            }
+            if (field) {
+                // (reading or writing a static field through reflection initialises its class)
+                for (int j = k - 1; j >= Math.max(0, k - 24); j--) {
+                    if (ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                            && lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
+                        ClassInfo fc = useClass(ce.asInternalName());
+                        if (fc != null) needInit(fc);
+                        break;
+                    }
+                }
+                continue;
+            }
             if (!lookup && !reflect) continue;
             boolean ctor = n.equals("findConstructor") || n.endsWith("Constructor");
             String cls = null, name = null;
