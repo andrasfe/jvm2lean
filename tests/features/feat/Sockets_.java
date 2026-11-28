@@ -123,6 +123,47 @@ public class Sockets_ {
         }
     }
 
+    /** A read with a time-out on a connection on which nothing comes. */
+    public static String timeout(int a) throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress());
+             Socket c = new Socket(InetAddress.getLoopbackAddress(), server.getLocalPort()); Socket p = server.accept()) {
+            p.setSoTimeout(1);
+            try {
+                return "read " + p.getInputStream().read();
+            } catch (java.net.SocketTimeoutException e) {
+                return e.getMessage() + " " + a + " " + p.isClosed() + c.isConnected();
+            }
+        }
+    }
+
+    /** The JDK's HTTP client for URLs, against a server thread of the program. */
+    public static String http(int a) throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            Thread t = new Thread(() -> {
+                try (Socket s = server.accept()) {
+                    java.io.InputStream in = s.getInputStream();
+                    StringBuilder request = new StringBuilder();
+                    // (to the end of the headers, byte by byte: nothing is left unread)
+                    while (!request.toString().endsWith("\r\n\r\n")) request.append((char) in.read());
+                    byte[] body = ("you asked " + request.substring(0, request.indexOf("\r"))).getBytes();
+                    java.io.OutputStream out = s.getOutputStream();
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n").getBytes());
+                    out.write(body);
+                    out.flush();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            t.start();
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                new java.net.URI("http://127.0.0.1:" + server.getLocalPort() + "/p" + a + "?q=1").toURL().openConnection();
+            int code = c.getResponseCode();
+            String body = new String(c.getInputStream().readAllBytes());
+            t.join();
+            return code + " " + c.getContentType() + " " + c.getContentLength() + " " + body;
+        }
+    }
+
     public static String names(int a) throws Exception {
         InetAddress lit = InetAddress.getByName("10.1.2." + (a & 255));
         InetAddress six = InetAddress.getByName("::1");

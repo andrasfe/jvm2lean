@@ -390,6 +390,13 @@ public final class Boot {
                 cb -> cb.aload(1).iconst_1().invokestatic(net, "lookup", lookup).areturn());
             PATCHES.put("java/net/NetworkInterface.getAll:()[Ljava/net/NetworkInterface;",
                 cb -> cb.invokestatic(net, "allInterfaces", MethodTypeDesc.of(ClassDesc.of("java.net.NetworkInterface").arrayType())).areturn());
+            ClassDesc nif = ClassDesc.of("java.net.NetworkInterface");
+            PATCHES.put("java/net/NetworkInterface.getByName0:(Ljava/lang/String;)Ljava/net/NetworkInterface;",
+                cb -> cb.aload(0).invokestatic(net, "byName", MethodTypeDesc.of(nif, CD_String)).areturn());
+            PATCHES.put("java/net/NetworkInterface.getByIndex0:(I)Ljava/net/NetworkInterface;",
+                cb -> cb.iload(0).invokestatic(net, "byIndex", MethodTypeDesc.of(nif, ConstantDescs.CD_int)).areturn());
+            PATCHES.put("java/net/NetworkInterface.getByInetAddress0:(Ljava/net/InetAddress;)Ljava/net/NetworkInterface;",
+                cb -> cb.aload(0).invokestatic(net, "byAddress", MethodTypeDesc.of(nif, ia)).areturn());
             PATCHES.put("sun/nio/ch/Net.localInetAddress:(Ljava/io/FileDescriptor;)Ljava/net/InetAddress;",
                 cb -> cb.aload(0).invokestatic(net, "localInetAddress", MethodTypeDesc.of(ia, fd)).areturn());
             PATCHES.put("sun/nio/ch/Net.remoteInetAddress:(Ljava/io/FileDescriptor;)Ljava/net/InetAddress;",

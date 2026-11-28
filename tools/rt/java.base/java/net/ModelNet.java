@@ -162,6 +162,34 @@ final class ModelNet {
         return out;
     }
 
+    /** NetworkInterface.getByName0(name): the interface of that name, or null. */
+    static NetworkInterface byName(String name) throws SocketException {
+        for (NetworkInterface ni : allInterfaces()) {
+            if (name.equals(get(ni, "name"))) return ni;
+        }
+        return null;
+    }
+
+    /** NetworkInterface.getByIndex0(index): the interface with that index, or null. */
+    static NetworkInterface byIndex(int index) throws SocketException {
+        if (index <= 0) return null;
+        for (NetworkInterface ni : allInterfaces()) {
+            if (ni.getIndex() == index) return ni;
+        }
+        return null;
+    }
+
+    /** NetworkInterface.getByInetAddress0(addr): the first interface that has the address, or null. */
+    static NetworkInterface byAddress(InetAddress addr) throws SocketException {
+        byte[] wanted = addr.getAddress();
+        for (NetworkInterface ni : allInterfaces()) {
+            for (InetAddress a : (InetAddress[]) get(ni, "addrs")) {
+                if (java.util.Arrays.equals(a.getAddress(), wanted)) return ni;
+            }
+        }
+        return null;
+    }
+
     // what the natives of the model throw (libnet's handleSocketError: the class by the error, the
     // message the system's text for it)
     static void bindException(String message) throws IOException {
