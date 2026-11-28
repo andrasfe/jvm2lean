@@ -7,6 +7,7 @@
 -/
 import JVM.Exec
 import JVM.Native
+import Run.Fast
 import Std.Data.HashMap
 
 namespace JVM.Text
@@ -288,12 +289,21 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)
       | "NaN bits" => 0
       | "append mode" => 0
+      -- a directory in one environment, a regular file in the other
+      | "file attributes" => BitVec.ofNat 64 (if seed == 1 then 3 else 2)
       | _ => BitVec.ofNat 64 random
   hash := fun a =>
     let x := (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 7919 * a + 13)) >>> 16).toNat
     if seed > 2 then BitVec.ofNat 32 x else BitVec.ofNat 32 (x % 2147483647 + 1)
   vmProps := s.vmProps.toList
   platformProps := s.platformProps.toList
+  -- text answers: the text itself; with a prefix; or an I/O error / scrambled text
+  text := fun k what arg =>
+    let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
+    if seed == 1 then .ok arg
+    else if seed == 2 then .ok (utf16 "/private" ++ arg)
+    else if random % 2 == 0 then .error (utf16 "No such file or directory")
+    else .ok (arg.reverse ++ utf16 (toString random))
 
 /-- Parse a program file (see `tools/.../Emit.java` for the format). -/
 def parseProgram (text : String) : Except String Loaded := do
@@ -647,12 +657,13 @@ def showOutcome (P : Program) (arrs : Array (Nat × Nat)) (skip : Nat) : Option 
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
     allocates far more has left the JVM's path (its environment answered differently) and
-    need not be followed until the fuel runs out.  Built from the same steps as `JVM.run`. -/
+    need not be followed until the fuel runs out.  Built from the same steps as `JVM.run`
+    (`execFast` is `execStep`: `JVM.execFast_eq`). -/
 def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
   | 0, _ => none
   | n+1, .exec m fr h =>
     if h.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
-    else execStep P (runBounded P maxObjs n) m fr h
+    else execFast P (runBounded P maxObjs n) m fr h
   | n+1, .invoke t args h => invokeStep P (runBounded P maxObjs n) t args h
   | n+1, .init c h => initStep P (runBounded P maxObjs n) c h
   | n+1, .sys e msg h => sysStep P (runBounded P maxObjs n) e msg h
@@ -662,8 +673,8 @@ def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
 def runTraced (P : Program) : Nat → Req → Option Outcome
   | 0, _ => none
   | n+1, .exec m fr h =>
-    if fr.pc == 0 then dbgTrace ("  " ++ m.name) fun _ => execStep P (runTraced P n) m fr h
-    else execStep P (runTraced P n) m fr h
+    if fr.pc == 0 then dbgTrace ("  " ++ m.name) fun _ => execFast P (runTraced P n) m fr h
+    else execFast P (runTraced P n) m fr h
   | n+1, .invoke t args h => invokeStep P (runTraced P n) t args h
   | n+1, .init c h => dbgTrace s!"init {className P c}" fun _ => initStep P (runTraced P n) c h
   | n+1, .sys e msg h => dbgTrace s!"JVM raises {repr e}" fun _ => sysStep P (runTraced P n) e msg h
@@ -674,7 +685,8 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
   match l.boot with
   | none => .ok {}
   | some (c, g) =>
-    match (if trace then runTraced P else run P) 100000000 (.invoke (.static c g) [] {}) with
+    -- `runFast` is `run` (`JVM.runFast_eq`)
+    match (if trace then runTraced P else runFast P) 100000000 (.invoke (.static c g) [] {}) with
     | some (.returned _ h) => .ok h
     | o => .error ("the start-up did not complete: " ++ showOutcome P #[] 0 o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))

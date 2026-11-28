@@ -56,8 +56,7 @@ public final class Boot {
         // makes the object the one Thread.currentThread() returns
         NATIVES.put("setCurrentThread", "(Ljava/lang/Thread;)V");
         // the application and the platform class loader (objects of which the model has only the identity)
-        NATIVES.put("appLoader", "()Ljava/lang/ClassLoader;");
-        NATIVES.put("platformLoader", "()Ljava/lang/ClassLoader;");
+        NATIVES.put("registerLoaders", "(Ljava/lang/ClassLoader;Ljava/lang/ClassLoader;)V");
         // initialises a class (JVMS 5.5)
         NATIVES.put("init", "(Ljava/lang/Class;)V");
         // calls the static method values() of an enum class
@@ -97,12 +96,16 @@ public final class Boot {
                     ClassFile.ACC_STATIC | ClassFile.ACC_NATIVE, mb -> { });
             }
             clb.withMethodBody(METHOD, MTD_V, ClassFile.ACC_STATIC, Boot::boot);
+            // what a native method of the model calls to fail with an I/O error
+            ClassDesc ioe = ClassDesc.of("java.io.IOException");
+            clb.withMethodBody("ioException", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(ioe).dup().aload(0)
+                    .invokespecial(ioe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
         });
     }
 
     private static void boot(CodeBuilder cb) {
         MethodTypeDesc initLevel = MethodTypeDesc.ofDescriptor("(I)V");
-        MethodTypeDesc appLoader = MethodTypeDesc.of(CD_ClassLoader);
         // --- Threads::initialize_java_lang_classes
         init(cb, CD_String);
         init(cb, CD_System);
@@ -128,13 +131,21 @@ public final class Boot {
         init(cb, ClassDesc.of("java.lang.ref.Finalizer"));
         // --- call_initPhase1
         cb.invokestatic(CD_System, "initPhase1", MTD_V);
-        // --- of phases 2 and 3: the init level; the system class loader and the context class
-        // loader of the main thread are the application class loader
+        // --- call_initPhase2: System.initPhase2 (without its reporting of a failure): the module
+        // system.  ModuleBootstrap.boot creates the built-in class loaders and defines the modules
+        // of the boot layer.
+        ClassDesc layer = ClassDesc.of("java.lang.ModuleLayer");
+        ClassDesc loaders = ClassDesc.of("jdk.internal.loader.ClassLoaders");
+        cb.invokestatic(ClassDesc.of("jdk.internal.module.ModuleBootstrap"), "boot", MethodTypeDesc.of(layer))
+            .putstatic(CD_System, "bootLayer", layer);
         cb.loadConstant(2).invokestatic(CD_VM, "initLevel", initLevel);
-        cb.loadConstant(3).invokestatic(CD_VM, "initLevel", initLevel);
-        cb.invokestatic(SELF, "appLoader", appLoader).putstatic(CD_ClassLoader, "scl", CD_ClassLoader);
-        cb.aload(2).invokestatic(SELF, "appLoader", appLoader).putfield(CD_Thread, "contextClassLoader", CD_ClassLoader);
-        cb.loadConstant(4).invokestatic(CD_VM, "initLevel", initLevel);
+        // --- call_initPhase3: the system class loader, the context class loader of the main thread
+        cb.invokestatic(CD_System, "initPhase3", MTD_V);
+        // --- SystemDictionary::compute_java_loaders: the JVM learns which objects the platform
+        // and the application class loader are
+        cb.invokestatic(loaders, "platformClassLoader", MethodTypeDesc.of(CD_ClassLoader))
+            .invokestatic(loaders, "appClassLoader", MethodTypeDesc.of(CD_ClassLoader))
+            .invokestatic(SELF, "registerLoaders", MethodTypeDesc.of(ConstantDescs.CD_void, CD_ClassLoader, CD_ClassLoader));
         cb.return_();
     }
 
@@ -168,13 +179,6 @@ public final class Boot {
             cb.aload(4).invokestatic(SELF, "init", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
             cb.labelBinding(done).aload(4).areturn();
         });
-        // The built-in class loaders are created in a phase of start-up that the model does not
-        // replay; it has them as objects of which only the identity is known (the same objects
-        // that the Class objects of their classes refer to).
-        PATCHES.put("java/lang/ClassLoader.getBuiltinPlatformClassLoader:()Ljava/lang/ClassLoader;",
-            cb -> cb.invokestatic(SELF, "platformLoader", MethodTypeDesc.of(CD_ClassLoader)).areturn());
-        PATCHES.put("java/lang/ClassLoader.getBuiltinAppClassLoader:()Ljava/lang/ClassLoader;",
-            cb -> cb.invokestatic(SELF, "appLoader", MethodTypeDesc.of(CD_ClassLoader)).areturn());
         // Reflection has two implementations of calling a method or constructor: through method
         // handles, and the JVM's own (used during start-up, and always with
         // -Djdk.reflect.useNativeAccessorOnly=true).  They behave the same; the model takes the
@@ -261,7 +265,7 @@ public final class Boot {
             (ClassBuilder clb) -> clb.withMethodBody(name, MethodTypeDesc.ofDescriptor(desc),
                 key.startsWith("java/lang/System.") || key.startsWith("java/lang/Terminator.")
                     || key.startsWith("java/lang/Class.forName0:") || key.startsWith("jdk/internal/reflect/")
-                    || key.startsWith("java/lang/ClassLoader.getBuiltin")
+
                     ? ClassFile.ACC_STATIC : 0,
                 body::accept));
         for (MethodModel mm : ClassFile.of().parse(bytes).methods()) {

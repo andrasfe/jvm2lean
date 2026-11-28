@@ -96,6 +96,9 @@ public final class Transcriber {
         "java/lang/Class.initClassName:()Ljava/lang/String;",
         "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;",
         "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I",
+        "java/lang/Module.defineModule0:(Ljava/lang/Module;ZLjava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V",
+        "java/io/UnixFileSystem.canonicalize0:(Ljava/lang/String;)Ljava/lang/String;",
+        "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
         "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
         "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
         "java/lang/invoke/MethodHandleNatives.staticFieldOffset:(Ljava/lang/invoke/MemberName;)J",
@@ -122,7 +125,9 @@ public final class Transcriber {
     public static boolean linkageOnly(String key) {
         return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V")
             || key.equals("jdk/internal/misc/VM.initialize:()V")
-            || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V");
+            || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
+            || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
+            || key.startsWith("java/lang/Module.addExportsToAll0:") || key.startsWith("java/lang/Module.addExportsToAllUnnamed0:");
     }
 
     private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
@@ -163,8 +168,9 @@ public final class Transcriber {
         "java/lang/System.err", "java/lang/System.initialIn", "java/lang/System.initialErr",
         "java/lang/System.notSupportedJnuEncoding",
         "jdk/internal/misc/VM.savedProps", "jdk/internal/misc/VM.directMemory", "jdk/internal/misc/VM.pageAlignDirectMemory",
-        // set by Boot.boot in place of phases 2 and 3
-        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl");
+        "jdk/internal/util/SystemProps.customTmpdir",
+        // phases 2 and 3 (Boot.boot)
+        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer");
 
     /**
      * Static fields of the JDK that are written outside a static initialiser but whose value
@@ -207,6 +213,9 @@ public final class Transcriber {
         // behaviour in reflection, the bootstrapping one (without method handles) and the regular
         // one (the model's reflection always takes the first, see Boot.PATCHES)
         "jdk/internal/misc/VM.javaLangInvokeInited",
+        // module descriptors of the run-time image: the Version parsed last, kept to share one
+        // object among the modules with the same version
+        "jdk/internal/module/Builder.cachedVersion",
         // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
         "java/util/Formatter.DFS",
         // tables of powers that grow on demand; their contents are fixed
@@ -412,6 +421,7 @@ public final class Transcriber {
         boot.hidden = false;
         useClass(boot.name);
         need(boot.declared(Boot.METHOD, "()V"));
+        need(boot.declared("ioException", "(Ljava/lang/String;)V"));
         // arrays dispatch through Object; strings and class objects are created by the JVM
         instantiate(classes.get(Classes.OBJECT));
         instantiate(str);
@@ -981,11 +991,6 @@ public final class Transcriber {
             && (name.equals("protectionDomain") || name.equals("signers") || name.equals("classData"))) {
             // set by the class loader that defined the class; the model does not have them
             return Ins.unsupported("getfield java/lang/Class." + name + " (set by the class loader)", "jvm-state");
-        }
-        if (opc == Opcode.GETSTATIC && f.owner.name.equals("jdk/internal/loader/ClassLoaders")) {
-            // the model's class loaders are other objects (see Boot.PATCHES)
-            return Ins.unsupported("getstatic " + f.owner.name + "." + name
-                + " (the built-in class loaders are created in a start-up phase that is not replayed)", "jvm-state");
         }
         if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f) && !REPRODUCED.contains(f.owner.name + "." + name)
             && !transparent(f.owner.name, name)) {

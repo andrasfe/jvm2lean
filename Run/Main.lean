@@ -34,7 +34,8 @@ def main (args : List String) : IO UInt32 := do
           -- cases start in the empty heap (the unit tests turned into theorems are stated for it)
           envs := (P, {}) :: envs
         else
-          match bootHeap prog P false with
+          -- JVMRUN_TRACE=boot traces the start-up as well
+          match bootHeap prog P ((← IO.getEnv "JVMRUN_TRACE") == some "boot") with
           | .ok h => envs := (P, h) :: envs
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout
