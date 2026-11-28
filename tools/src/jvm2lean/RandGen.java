@@ -158,8 +158,6 @@ public final class RandGen {
         {"java.lang.Float", "intBitsToFloat", "(I)F"}, {"java.lang.Double", "longBitsToDouble", "(J)D"},
         {"java.lang.Float", "compare", "(FF)I"}, {"java.lang.Double", "compare", "(DD)I"},
         {"java.lang.Float", "isNaN", "(F)Z"}, {"java.lang.Double", "isNaN", "(D)Z"},
-        {"java.lang.Float", "isInfinite", "(F)Z"}, {"java.lang.Double", "isInfinite", "(D)Z"},
-        {"java.lang.Float", "isFinite", "(F)Z"}, {"java.lang.Double", "isFinite", "(D)Z"},
         {"java.lang.Float", "hashCode", "(F)I"}, {"java.lang.Double", "hashCode", "(D)I"},
         {"java.lang.Float", "sum", "(FF)F"}, {"java.lang.Double", "sum", "(DD)D"},
         {"java.lang.Math", "max", "(FF)F"}, {"java.lang.Math", "min", "(FF)F"},
@@ -1280,6 +1278,120 @@ public final class RandGen {
         return new GenClass(name, bytes, sigs);
     }
 
+    // ---- floating point, exhaustively on boundary values ------------------------------
+
+    /** One method of {@code gen.Fp}: a single floating-point instruction applied to the arguments. */
+    private record FpOp(String name, String desc, Opcode op) {}
+
+    private static final FpOp[] FP_OPS = {
+        new FpOp("fadd", "(FF)F", Opcode.FADD), new FpOp("fsub", "(FF)F", Opcode.FSUB),
+        new FpOp("fmul", "(FF)F", Opcode.FMUL), new FpOp("fdiv", "(FF)F", Opcode.FDIV),
+        new FpOp("frem", "(FF)F", Opcode.FREM), new FpOp("fcmpl", "(FF)I", Opcode.FCMPL),
+        new FpOp("fcmpg", "(FF)I", Opcode.FCMPG),
+        new FpOp("dadd", "(DD)D", Opcode.DADD), new FpOp("dsub", "(DD)D", Opcode.DSUB),
+        new FpOp("dmul", "(DD)D", Opcode.DMUL), new FpOp("ddiv", "(DD)D", Opcode.DDIV),
+        new FpOp("drem", "(DD)D", Opcode.DREM), new FpOp("dcmpl", "(DD)I", Opcode.DCMPL),
+        new FpOp("dcmpg", "(DD)I", Opcode.DCMPG),
+        new FpOp("fneg", "(F)F", Opcode.FNEG), new FpOp("f2i", "(F)I", Opcode.F2I),
+        new FpOp("f2l", "(F)J", Opcode.F2L), new FpOp("f2d", "(F)D", Opcode.F2D),
+        new FpOp("dneg", "(D)D", Opcode.DNEG), new FpOp("d2i", "(D)I", Opcode.D2I),
+        new FpOp("d2l", "(D)J", Opcode.D2L), new FpOp("d2f", "(D)F", Opcode.D2F),
+        new FpOp("i2f", "(I)F", Opcode.I2F), new FpOp("i2d", "(I)D", Opcode.I2D),
+        new FpOp("l2f", "(J)F", Opcode.L2F), new FpOp("l2d", "(J)D", Opcode.L2D),
+    };
+
+    private static byte[] fpClass() {
+        return ClassFile.of().build(ClassDesc.of("gen.Fp"), clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            for (FpOp o : FP_OPS) {
+                MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(o.desc());
+                clb.withMethodBody(o.name(), mt, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cb -> {
+                    int slot = 0;
+                    for (ClassDesc p : mt.parameterList()) {
+                        TypeKind tk = TypeKind.from(p);
+                        cb.loadLocal(tk, slot);
+                        slot += tk.slotSize();
+                    }
+                    cb.with(fpInstr(o.op()));
+                    cb.return_(TypeKind.from(mt.returnType()));
+                });
+            }
+        });
+    }
+
+    private static java.lang.classfile.Instruction fpInstr(Opcode op) {
+        switch (op) {
+            case F2I: case F2L: case F2D: case D2I: case D2L: case D2F: case I2F: case I2D: case L2F: case L2D:
+                return java.lang.classfile.instruction.ConvertInstruction.of(op);
+            default:
+                return java.lang.classfile.instruction.OperatorInstruction.of(op);
+        }
+    }
+
+    /**
+     * Divisions whose correctly rounded result depends on the remainder being non-zero (a tiny
+     * subnormal divided by a large one): found by exhaustive search, they pin down the "sticky"
+     * bit of the model's division.
+     */
+    private static final int[][] FDIV_STICKY = {{1, 3976860}, {2, 5695118}, {1, 7933762}, {1, 6530401}};
+    private static final long[][] DDIV_STICKY = {
+        {1, 3960869208403007L}, {1, 3076987893274439L}, {1, 956295864414139L}, {1, 2878399692685712L},
+        {1, 966901586331293L}, {1, 2273884591659213L}, {1, 2490998779106202L}};
+    private static final long[] L2F = {
+        (1L << 24) + 1, (1L << 24) + 2, (1L << 24) + 3, (1L << 25) + 2, (1L << 25) + 6, (1L << 53) + 1, (1L << 53) + 2,
+        (1L << 53) + 3, (1L << 54) + 2, (1L << 54) + 6, -((1L << 24) + 1), -((1L << 53) + 1), (1L << 62) + (1L << 8),
+        (1L << 62) + (1L << 9), Long.MAX_VALUE - 1, (1L << 40) + (1L << 16), (1L << 40) + (1L << 15), 0x7FFFFF8000000000L,
+        0x7FFFFFC000000000L, 0x7FFFFFFFFFFFFC00L, 0x7FFFFFFFFFFFFE00L};
+
+    /** The argument tuples for one floating-point operation. */
+    private List<Object[]> fpArgs(String desc) {
+        List<Object[]> out = new ArrayList<>();
+        int[] fb = Harness.FBITS;
+        long[] db = Harness.DBITS;
+        switch (desc.substring(0, desc.indexOf(')') + 1)) {
+            case "(FF)":
+                for (int x : fb) for (int y : fb) out.add(new Object[] {Float.intBitsToFloat(x), Float.intBitsToFloat(y)});
+                for (int[] p : FDIV_STICKY) out.add(new Object[] {Float.intBitsToFloat(p[0]), Float.intBitsToFloat(p[1])});
+                for (int i = 0; i < 400; i++) {
+                    // random pairs; a third of them subnormal over subnormal, where rounding is hardest
+                    boolean sub = i % 3 == 0;
+                    int x = sub ? r.nextInt(1, 1 << r.nextInt(1, 12)) : r.nextInt();
+                    int y = sub ? r.nextInt(1 << 17, 1 << 23) : r.nextInt();
+                    out.add(new Object[] {Float.intBitsToFloat(x), Float.intBitsToFloat(y)});
+                }
+                break;
+            case "(DD)":
+                for (long x : db) for (long y : db) out.add(new Object[] {Double.longBitsToDouble(x), Double.longBitsToDouble(y)});
+                for (long[] p : DDIV_STICKY) out.add(new Object[] {Double.longBitsToDouble(p[0]), Double.longBitsToDouble(p[1])});
+                for (int i = 0; i < 400; i++) {
+                    boolean sub = i % 3 == 0;
+                    long x = sub ? r.nextLong(1, 1L << r.nextInt(1, 12)) : r.nextLong();
+                    long y = sub ? r.nextLong(1L << 46, 1L << 52) : r.nextLong();
+                    out.add(new Object[] {Double.longBitsToDouble(x), Double.longBitsToDouble(y)});
+                }
+                break;
+            case "(F)":
+                for (int x : fb) out.add(new Object[] {Float.intBitsToFloat(x)});
+                for (int i = 0; i < 200; i++) out.add(new Object[] {Harness.genFloat(r, 1000)});
+                break;
+            case "(D)":
+                for (long x : db) out.add(new Object[] {Double.longBitsToDouble(x)});
+                for (int i = 0; i < 200; i++) out.add(new Object[] {Harness.genDouble(r, 1000)});
+                break;
+            case "(I)":
+                for (int x : IC) out.add(new Object[] {x});
+                for (long x : L2F) out.add(new Object[] {(int) x});
+                for (int i = 0; i < 100; i++) out.add(new Object[] {r.nextInt()});
+                break;
+            default:
+                for (long x : JC) out.add(new Object[] {x});
+                for (long x : L2F) out.add(new Object[] {x});
+                for (int i = 0; i < 100; i++) out.add(new Object[] {r.nextLong()});
+                break;
+        }
+        return out;
+    }
+
     // ---- driver ---------------------------------------------------------------------
 
     private static final class BytesLoader extends ClassLoader {
@@ -1303,7 +1415,7 @@ public final class RandGen {
         if (t == Ty.J) return jc();
         if (t == Ty.F) return fc();
         if (t == Ty.D) return dc();
-        if (k % 13 == 12) return null;
+        if (k % 5 == 4) return null;            // every instruction on arrays must also meet null
         int len = k % 7 == 6 ? r.nextInt(0, 4) : (r.nextBoolean() ? 4 : 8) + r.nextInt(3);
         Class<?> comp = t == Ty.AI ? int.class : t == Ty.AJ ? long.class : t == Ty.AB ? byte.class
             : t == Ty.AC ? char.class : t == Ty.AS ? short.class : t == Ty.AF ? float.class
@@ -1351,6 +1463,7 @@ public final class RandGen {
             classes.add(g);
             bytes.put(g.name(), g.bytes());
         }
+        bytes.put("gen.Fp", fpClass());
         Transcriber t = new Transcriber();
         for (byte[] b : bytes.values()) t.loadSubjectBytes(b);
         t.transcribeAll();
@@ -1399,6 +1512,29 @@ public final class RandGen {
                         ew.println(id + " " + outcome);
                         cases++;
                     }
+                }
+            }
+        }
+        // the floating-point instructions on all pairs of boundary values
+        try (PrintWriter cw = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.cases"), StandardCharsets.UTF_8,
+                 java.nio.file.StandardOpenOption.APPEND));
+             PrintWriter ew = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.expected"), StandardCharsets.UTF_8,
+                 java.nio.file.StandardOpenOption.APPEND))) {
+            Class<?> k = Class.forName("gen.Fp", true, loader);
+            for (FpOp o : FP_OPS) {
+                MethodIr m = an.methods.get("gen/Fp." + o.name() + ":" + o.desc());
+                Method jm = null;
+                for (Method x : k.getDeclaredMethods()) if (x.getName().equals(o.name())) jm = x;
+                Class<?>[] ps = jm.getParameterTypes();
+                int c = 0;
+                for (Object[] args : fpArgs(o.desc())) {
+                    String[] why = new String[1];
+                    String outcome = Harness.run(jm, args, why);
+                    String id = "fp_" + o.name() + "_" + (c++);
+                    cw.println("case " + id + " " + m.id + " 1000");
+                    for (int i = 0; i < ps.length; i++) cw.println(Harness.showArg(args[i], ps[i]));
+                    ew.println(id + " " + outcome);
+                    cases++;
                 }
             }
         }
