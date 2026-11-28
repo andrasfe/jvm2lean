@@ -18,10 +18,13 @@ inductive Next.Strict : Next → Prop
   | done (o : Outcome) : Strict (.done o)
   | sub (r : Req) (k : Outcome → Next) :
       (∀ o, o.aborts = true → k o = .done o) → (∀ o, Strict (k o)) → Strict (.sub r k)
+  | tail (r : Req) : Strict (.tail r)
 
 namespace Next
 
-theorem strict_req (r : Req) : Strict (req r) :=
+theorem strict_req (r : Req) : Strict (req r) := .tail r
+
+theorem strict_frame (r : Req) : Strict (frame r) :=
   .sub r _ (fun _ _ => rfl) (fun o => .done o)
 
 theorem strict_ok (r : Req) (k : Heap → Next) (hk : ∀ h, Strict (k h)) : Strict (ok r k) := by
@@ -93,7 +96,8 @@ theorem strict_enterNext (P : Program) (g : Nat) (args : List Value) (h : Heap) 
     cases gm.native
     · exact Next.strict_req _
     · simp only [Bool.cond_true]
-      cases P.native P.classes gm.name args h <;> first | exact .done _ | exact Next.strict_req _
+      cases P.native P.classes gm.name args h <;>
+        first | exact .done _ | exact Next.strict_req _ | exact Next.strict_frame _
 
 theorem strict_invokeNext (P : Program) (t : Target) (args : List Value) (h : Heap) : (invokeNext P t args h).Strict := by
   unfold invokeNext
@@ -171,6 +175,7 @@ def Req.quiet (P : Program) : Req → Bool
 def Next.quietWith (f : Req → Option Outcome) (q : Req → Bool) : Next → Bool
   | .done _ => true
   | .sub r k => q r && (match f r with | some o => (k o).quietWith f q | none => true)
+  | .tail r => q r
 
 /-- Every request of `run P n r` is quiet. -/
 def quietRun (P : Program) : Nat → Req → Bool
@@ -234,6 +239,9 @@ theorem after_done (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (i
 theorem after_sub (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (ini : List (Nat × Nat))
     (r : Req) (k : Outcome → Next) :
     (solo (th t0 p ks) h ini).after (.sub r k) = .ok (atReq t0 r (.fn k :: ks) ini) := rfl
+
+theorem after_tail (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (ini : List (Nat × Nat)) (r : Req) :
+    (solo (th t0 p ks) h ini).after (.tail r) = .ok (atReq t0 r ks ini) := rfl
 
 theorem step_out_abort (t0 : ThreadRec) (ks : List Kont) (h : Heap) (ini : List (Nat × Nat)) (o : Outcome)
     (ha : o.aborts = true) : (atOut t0 o h ks ini).step env refl P (stepNext P) = .error o := by
@@ -454,6 +462,12 @@ theorem sim_next (n : Nat)
         simp only [Next.interp, Option.some.injEq] at ho
         subst ho
         exact ⟨h1, after_sub t0 p ks h ini r k, hh1, l1.trans env refl P (leads_abort env refl P t0 o1 h1 _ _ ini ini ha)⟩
+  | tail r =>
+    intro o ho hq t0 p ks h ini hini
+    simp only [Next.interp] at ho
+    simp only [Next.quietWith] at hq
+    obtain ⟨h1, hh1, l1⟩ := ih r o ho hq t0 ks ini hini
+    exact ⟨_, h1, after_tail t0 p ks h ini r, hh1, l1⟩
 
 /-- The machine does what `run` does. -/
 theorem sim_req : ∀ (n : Nat) (r : Req) (o : Outcome), run P n r = some o → quietRun P n r = true →

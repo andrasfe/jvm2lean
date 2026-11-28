@@ -408,6 +408,7 @@ def Config.after (cfg : Config) (nx : Next) : Stepped :=
   match nx with
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
   | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r, stack := .fn k :: t.stack }) with heap := r.heap })
+  | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r }) with heap := r.heap })
 
 /-- The JVM's end of a thread (with the monitor of the `Thread` object): terminated, no longer
     alive, and the threads waiting on the object are woken (`Thread.join`). -/

@@ -759,6 +759,7 @@ def interpCount (k : Req → Option Outcome × Nat) : Next → Option Outcome ×
     | (some o, c) =>
       match interpCount k (f o) with
       | (o', c') => (o', c + c')
+  | .tail r => k r
 
 /-- `runBounded` with a count of the instructions executed, for `JVMRUN_SHOWSTEPS` (how long a
     run is decides whether the Lean kernel can replay it: `scripts/tests2lean.py`).  The same

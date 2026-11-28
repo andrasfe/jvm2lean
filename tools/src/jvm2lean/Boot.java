@@ -51,10 +51,11 @@ public final class Boot {
     private static final MethodTypeDesc MTD_V = MethodTypeDesc.ofDescriptor("()V");
 
     /** Methods of {@code jvm2lean/Boot} with bytecode that the model's native methods call: name -> descriptor. */
-    public static final Map<String, String> HELPERS = Map.of("ioException", "(Ljava/lang/String;)V",
+    public static final Map<String, String> HELPERS = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(Map.of(
+        "ioException", "(Ljava/lang/String;)V",
         "classNotFound", "(Ljava/lang/String;)V", "fileNotFound", "(Ljava/lang/String;)V",
         "indexOutOfBounds", "(Ljava/lang/String;)V", "interruptedException", "(Ljava/lang/String;)V",
-        "interrupted", "(Ljava/lang/String;)V");
+        "interrupted", "(Ljava/lang/String;)V")));   // sorted: what is generated must not depend on the run
 
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();

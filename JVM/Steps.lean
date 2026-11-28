@@ -21,6 +21,9 @@ namespace JVM
 inductive Next where
   | done (o : Outcome)
   | sub (r : Req) (k : Outcome → Next)
+  /-- The outcome of request `r` as it is: nothing is left to do with it (a machine that
+      keeps a stack needs no frame for it). -/
+  | tail (r : Req)
 
 namespace Next
 
@@ -31,9 +34,14 @@ def interp (k : Req → Option Outcome) : Next → Option Outcome
     match k r with
     | none => none
     | some o => (f o).interp k
+  | .tail r => k r
 
 /-- The outcome of request `r`. -/
-def req (r : Req) : Next := .sub r .done
+def req (r : Req) : Next := .tail r
+
+/-- The outcome of request `r`, with a frame of its own on a machine that keeps a stack
+    (a native method that calls back into the program). -/
+def frame (r : Req) : Next := .sub r .done
 
 /-- Continue after a request that answers `returned _ h` (`thenOk`). -/
 def ok (r : Req) (k : Heap → Next) : Next :=
@@ -60,8 +68,10 @@ def threw (r : Req) (kx : Nat → Heap → Next) : Next :=
     | .threw a h => kx a h
     | o => .done o
 
-theorem interp_req (k : Req → Option Outcome) (r : Req) : (req r).interp k = k r := by
-  unfold req
+theorem interp_req (k : Req → Option Outcome) (r : Req) : (req r).interp k = k r := rfl
+
+theorem interp_frame (k : Req → Option Outcome) (r : Req) : (frame r).interp k = k r := by
+  unfold frame
   cases hk : k r <;> simp only [interp, hk]
 
 theorem interp_ok (k : Req → Option Outcome) (r : Req) (g : Heap → Next) :
@@ -130,7 +140,7 @@ def enterNext (P : Program) (g : Nat) (args : List Value) (h1 : Heap) : Next :=
       (match P.native P.classes gm.name args h1 with
        | .ret v h2 => .done (.returned v h2)
        | .sys e msg h2 => .req (.sys e msg h2)
-       | .call t' args' h2 => .req (.invoke t' args' h2)
+       | .call t' args' h2 => .frame (.invoke t' args' h2)
        | .init c h2 => .req (.init c h2)
        | .fail o => .done o)
     else .req (.exec gm (entryFrame gm args) h1)
@@ -267,7 +277,7 @@ theorem interp_enterNext (k : Req → Option Outcome) (P : Program) (g : Nat) (a
     cases gm.native
     · simp only [Bool.cond_false, Next.interp_req]
     · simp only [Bool.cond_true]
-      cases P.native P.classes gm.name args h1 <;> simp only [Next.interp_req] <;> rfl
+      cases P.native P.classes gm.name args h1 <;> simp only [Next.interp_req, Next.interp_frame] <;> rfl
 
 theorem interp_invokeNext (k : Req → Option Outcome) (P : Program) (t : Target) (args : List Value) (h : Heap) :
     (invokeNext P t args h).interp k = invokeStep P k t args h := by
