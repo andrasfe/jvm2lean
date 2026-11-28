@@ -191,6 +191,11 @@ structure Meta where
   /-- The proxy classes among them: the interfaces a class was generated for (in order), its
       access flags, the class. -/
   proxies : List (List Nat × Nat × Nat) := []
+  /-- The modules a package of a module is exported to, as the module's descriptor says
+      (`some []`: to all; `none`: it is not exported). -/
+  exports : String → String → Option (List String) := fun _ _ => none
+  /-- The modules a module reads in the JDK's own module graph. -/
+  reads : String → List String := fun _ => []
   /-- The bytes of the attributes of class `c` that the JVM hands to the library as they are:
       the run-time visible annotations of `class`, `field <n>`, `exec <n>`, `component <n>`
       (members numbered in class-file order), with ` type` appended for the type annotations,
@@ -1298,7 +1303,20 @@ def memberAccess (refl : Meta) (P : ClassTable) (h : Heap) (caller : Ref) (c d m
        let classOk : Option Bool :=
          bif decide (k = c) || samePackage P k c then some true
          else bif decide (refl.classFlags c % 2 = 1) then
-           (bif P.moduleOf (.cls k) == P.moduleOf (.cls c) && decide (P.loaderOf (.cls k) = P.loaderOf (.cls c)) then some true else none)
+           -- (HotSpot: Reflection::verify_class_access)  a public class: of the same module; or
+           -- of a module the caller's module reads, in a package exported to it.  What the
+           -- model knows is what the modules' descriptors say; readability and exports added
+           -- at run time it does not know.
+           let mk := P.moduleOf (.cls k)
+           let mc := P.moduleOf (.cls c)
+           bif mk == mc && (mk != "" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true
+           else bif mc == "" then (bif mk == "" then some true else none)
+           else bif mk == "" || (refl.reads mk).contains mc then
+             (match refl.exports mc ((packageOf (match P c with | some C => C.name | none => "")).replace "/" ".") with
+              | some [] => some true
+              | some ts => bif ts.contains mk then some true else none
+              | none => none)
+           else none
          else some false
        -- the member
        let memberOk : Option Bool :=
@@ -1318,6 +1336,46 @@ def memberAccess (refl : Meta) (P : ClassTable) (h : Heap) (caller : Ref) (c d m
         | _, _ => none)
      | _ => none)
 
+/-- The superinterfaces of `c` (and `c` itself, if it is an interface) that declare a method
+    with this name and type which is neither private nor static; `concrete`: only one with a body. -/
+def interfaceMethods (refl : Meta) (P : ClassTable) (c : Nat) (name : String) (ps : List Ty) (r : Ty) (concrete : Bool) : List Nat :=
+  match P c with
+  | some C =>
+    ((bif C.isInterface then [c] else []) ++ C.supers).filter fun s =>
+      (match P s with | some S => S.isInterface | none => false) &&
+      (refl.execs s).any fun e => e.hasType name ps r && !e.isStatic && !e.isPrivate &&
+        (!concrete || decide ((e.modifiers / 1024) % 2 = 0))
+  | none => []
+
+/-- Method resolution (JVMS §5.4.3.3, §5.4.3.4): the class or interface that declares the
+    method `c.name` refers to, and the method.  First `c` and its superclasses (for an
+    interface: `c`, then `Object`); then the superinterfaces: the one maximally specific
+    method with a body, or else the only one there is.  `.error none`: there is no such
+    method; `.error (some _)`: the JVM chooses among several abstract ones, the model does not. -/
+def resolveMethod (refl : Meta) (P : ClassTable) (c : Nat) (name : String) (ps : List Ty) (r : Ty) :
+    Except (Option String) (Nat × ExecMeta) :=
+  let inIface := fun (i : Nat) => ((refl.execs i).find? fun e => e.hasType name ps r).map fun e => (i, e)
+  let viaInterfaces : Except (Option String) (Nat × ExecMeta) :=
+    let conc := interfaceMethods refl P c name ps r true
+    (match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with
+     | [i] => (match inIface i with | some x => .ok x | none => .error none)
+     | _ =>
+       (match interfaceMethods refl P c name ps r false with
+        | [] => .error none
+        | [i] => (match inIface i with | some x => .ok x | none => .error none)
+        | _ => .error (some "several superinterfaces declare it")))
+  bif (match P c with | some C => C.isInterface | none => false) then
+    (match inIface c with
+     | some x => .ok x
+     | none =>
+       (match (refl.execs Cls.object).find? (fun e => e.hasType name ps r && e.isPublic && !e.isStatic) with
+        | some e => .ok (Cls.object, e)
+        | none => viaInterfaces))
+  else
+    (match lookupExec refl P 1000 c (fun e => e.hasType name ps r) with
+     | some x => .ok x
+     | none => viaInterfaces)
+
 /-- `MethodHandleNatives.resolve(self, caller, lookupMode, speculativeResolve)`: fill in
     `self` with the member it names — its declaring class and its flags (the access flags, the
     kind of member, the kind of reference: `MethodHandles::init_method_MemberName`,
@@ -1328,9 +1386,19 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
     let kind := (flags / 16777216) % 16
     -- no such member, or one the caller may not access: a LinkageError, which a speculative
     -- resolution turns into the answer `null`
+    -- (the error's message is HotSpot's: an object of which only the identity is known)
+    let linkageError := fun (helper : String) =>
+      bif speculative then NativeResult.ret (some (.ref .null)) h
+      else
+        (match refl.classNamed "jvm2lean/Boot" with
+         | some b =>
+           (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
+            | some g => .call (.static b g) [.ref (.addr h.size)] (h.alloc (.opaque "the detail message of an error of resolution"))
+            | none => .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)")))
+         | none => .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)")))
     let notFound : NativeResult :=
-      bif speculative then .ret (some (.ref .null)) h
-      else .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)"))
+      linkageError (bif decide ((flags / 262144) % 2 = 1) then "noSuchFieldError" else "noSuchMethodError")
+    let noAccess : NativeResult := linkageError "illegalAccessError"
     let finish := fun (d flags' : Nat) (withMethod : Bool) =>
       let cl := h.mirror P (.cls d)
       let rm : Ref × Heap :=
@@ -1344,24 +1412,54 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
       let fs := P.setField mc fs "flags" (.int (BitVec.ofNat 32 flags'))
       let fs := P.setField mc fs "method" (.ref rm.1)
       NativeResult.ret (some (.ref (.addr mn))) (rm.2.put mn (.obj mc fs))
-    bif decide ((flags / 65536) % 2 = 1) then           -- IS_METHOD
+    bif decide ((flags / 65536) % 2 = 1) || decide ((flags / 131072) % 2 = 1) then     -- IS_METHOD, IS_CONSTRUCTOR
       (match methodTypeOf P h tr with
        | some (ps, r) =>
-         bif decide (kind = 6) then                     -- REF_invokeStatic
+         let ctor := decide ((flags / 131072) % 2 = 1)
+         -- the JVM's own linkers and invokers (JVMS §2.9.3) have every type
+         bif (match P c with | some C => C.name == "java/lang/invoke/MethodHandle" | none => false) &&
+            (name == "invokeBasic" || name == "linkToStatic" || name == "linkToVirtual" || name == "linkToSpecial" ||
+             name == "linkToInterface" || name == "linkToNative") then
+           -- (native, synthetic, final; the linkers are static: HotSpot's Method::make_method_handle_intrinsic)
+           bif name == "invokeBasic" then finish c (4368 + 65536 + 7 * 16777216) true
+           else finish c (4376 + 65536 + 6 * 16777216) true
+         else bif decide (kind = 6) then                     -- REF_invokeStatic
            (match lookupExec refl P 1000 c (fun e => e.hasType name ps r) with
             | some (d, e) =>
               bif !e.isStatic then
-                .fail (.unsupported ("resolution of " ++ name ++ " as a static method finds an instance method (IncompatibleClassChangeError)"))
+                linkageError "incompatibleClassChange"
               else
                 (match memberAccess refl P h caller c d e.modifiers with
                  | some true =>
                    finish d (e.modifiers % 8192 + 65536 + 6 * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
-                 | some false => notFound
+                 | some false => noAccess
                  | none => .fail (.unsupported ("the access check of the resolution of method " ++ name)))
             | none =>
               bif interfaceDeclares P c (fun s => (refl.execs s).any fun e => e.hasType name ps r) then
                 .fail (.unsupported ("resolution of method " ++ name ++ " through a superinterface"))
               else notFound)
+         else bif decide (kind = 5) || decide (kind = 7) || decide (kind = 8) || decide (kind = 9) then
+           (match resolveMethod refl P c name ps r with
+            | .ok (d, e) =>
+              bif e.isStatic then
+                linkageError "incompatibleClassChange"
+              else
+                (match memberAccess refl P h caller c d e.modifiers with
+                 | some true =>
+                   let dIface := (match P d with | some D => D.isInterface | none => false)
+                   let cIface := (match P c with | some C => C.isInterface | none => false)
+                   -- (HotSpot: MethodHandles::init_method_MemberName)  A method that cannot be
+                   -- overridden — private, final, of a final class — is called directly; one found
+                   -- in an interface, through a class, is a virtual call recorded for that class.
+                   let direct := decide (kind = 7) || decide (kind = 8) || e.isPrivate ||
+                     (!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))
+                   let k' := bif direct then 7 else bif dIface && cIface then 9 else 5
+                   finish (bif dIface && !cIface && !direct then c else d)
+                     (e.modifiers % 8192 + (bif ctor then 131072 else 65536) + k' * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
+                 | some false => noAccess
+                 | none => .fail (.unsupported ("the access check of the resolution of method " ++ name)))
+            | .error none => notFound
+            | .error (some why) => .fail (.unsupported ("resolution of method " ++ name ++ ": " ++ why)))
          else .fail (.unsupported ("MethodHandleNatives.resolve of method " ++ name ++ " (reference kind " ++ toString kind ++ ")"))
        | none => .fail (.unsupported "MethodHandleNatives.resolve of a member whose type is not a MethodType"))
     else bif decide ((flags / 262144) % 2 = 1) then     -- IS_FIELD
@@ -1374,7 +1472,7 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
             else
             (match memberAccess refl P h caller c d f.modifiers with
              | none => .fail (.unsupported ("the access check of the resolution of field " ++ name))
-             | some false => notFound
+             | some false => noAccess
              | some true =>
               let isStatic := decide ((f.modifiers / 8) % 2 = 1)
               let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)
@@ -1549,6 +1647,7 @@ def defineClass (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : R
          let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
          -- (a name in ASCII: its bytes in the class file are its characters)
          let internal := us.map fun u => if u == 46 then 47 else u
+         let us := us.map fun u => if u == 47 then 46 else u
          let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal
          bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
            .fail (.unsupported "ClassLoader.defineClass of a class with a name that is not in ASCII")
@@ -1563,7 +1662,9 @@ def defineClass (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : R
             else
               let dotted := String.ofList (us.map Char.ofNat)
               let pkg := String.ofList ((dotted.toList.reverse.dropWhile (· != '.')).drop 1).reverse
-              (match h.moduleOfPackage k pkg with
+              (match (h.moduleOfPackage k pkg).orElse (fun _ =>
+                        -- (a package of a module of start-up: the module the class table names)
+                        bif P.moduleOf (.cls c) == "" then none else h.named.lookup ("module " ++ P.moduleOf (.cls c))) with
                | some m =>
                  let nm := h.newStringUnits us
                  let h1 := { nm.2 with named := ("defined " ++ toString c, nm.1) :: nm.2.named }
@@ -2237,6 +2338,214 @@ def adler32Update (adler : Nat) (bytes : List Nat) : Nat :=
   let r := bytes.foldl (fun (acc : Nat × Nat) b => ((acc.1 + b) % 65521, (acc.2 + (acc.1 + b) % 65521) % 65521))
     (adler % 65536, (adler / 65536) % 65536)
   r.2 * 65536 + r.1
+
+/-! ### Calling what a member name names
+
+The natives of the model's `java.lang.invoke.ModelHandles` (tools/rt) and the JVM's linkers
+(`MethodHandle.linkToVirtual` and the others).  A `MemberName` says which method by its class,
+its name and its type; how it is called, the caller says: the method itself (static, special),
+or the one the receiver's class selects. -/
+
+/-- The method a resolved `MemberName` names: found again from its class, name and type (JVMS
+    §5.4.3.3), with the class or interface that declares it. -/
+def memberExec (refl : Meta) (P : ClassTable) (h : Heap) (mn : Nat) : Except String (Nat × ExecMeta) :=
+  match memberOf P h mn with
+  | some (c, name, tr, _) =>
+    (match methodTypeOf P h tr with
+     | some (ps, r) =>
+       (match resolveMethod refl P c name ps r with
+        | .ok x => .ok x
+        | .error _ => .error ("call through a MemberName that names no method: " ++ name))
+     | none => .error "call through a MemberName whose type is not a MethodType")
+  | none => .error "call through a MemberName the model cannot read"
+
+/-- From class `k` up its superclasses: the first that declares an instance method with the
+    name and type of `e` that overrides the method `e` of `d` (JVMS §5.4.5: `e` is public or
+    protected, or has package access and the class is in the package of `d`) or is `e` itself. -/
+def selectInClasses (refl : Meta) (P : ClassTable) (d : Nat) (e : ExecMeta) : Nat → Nat → Option (Nat × ExecMeta)
+  | 0, _ => none
+  | n + 1, k =>
+    let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)
+    match (refl.execs k).find? (fun x => x.name == e.name && decide (x.params = e.params) && decide (x.ret = e.ret) &&
+             !x.isStatic && !x.isPrivate && (decide (k = d) || open_ || samePackage P k d)) with
+    | some x => some (k, x)
+    | none =>
+      match (P k).bind (·.super) with
+      | some s => selectInClasses refl P d e n s
+      | none => none
+
+/-- Method selection (JVMS §5.4.6) for a receiver of class `rc`, when the method resolved is
+    `e`, declared by `d`: a private method is selected itself; else the overriding method of
+    `rc` or the nearest superclass that has one; else the one maximally specific method with
+    a body among the superinterfaces of `rc`. -/
+def selectMethod (refl : Meta) (P : ClassTable) (rc d : Nat) (e : ExecMeta) : Except String (Nat × ExecMeta) :=
+  bif e.isPrivate then .ok (d, e)
+  else
+    match selectInClasses refl P d e 1000 rc with
+    | some x => .ok x
+    | none =>
+      (match allSome e.params, e.ret with
+       | some ps, some r =>
+         let conc := interfaceMethods refl P rc e.name ps r true
+         (match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with
+          | [i] =>
+            (match (refl.execs i).find? (fun x => x.hasType e.name ps r) with
+             | some x => .ok (i, x)
+             | none => .error "no method is selected")
+          | [] => .error ("no method with a body is selected for " ++ e.name ++ " (AbstractMethodError)")
+          | _ => .error ("several default methods are selected for " ++ e.name ++ " (IncompatibleClassChangeError)"))
+       | _, _ => .error "a method with a type that is not part of the program")
+
+/-- The call `kind` (6 static, 7 special, 5 virtual, 9 interface: the reference kinds of
+    `java.lang.invoke`) of the method `e` of `d` with these arguments (the receiver first,
+    unless static). -/
+def kindCall (refl : Meta) (P : ClassTable) (h : Heap) (kind : Nat) (d : Nat) (e : ExecMeta) (args : List Value) : NativeResult :=
+  let direct := fun (k : Nat) (x : ExecMeta) (vs : List Value) =>
+    match x.id with
+    | some g =>
+      bif decide ((x.modifiers / 1024) % 2 = 1) then
+        .fail (.unsupported ("call of the abstract method " ++ x.name ++ " (AbstractMethodError)"))
+      else bif x.isStatic then .call (.static k g) vs h else .call (.special g) vs h
+    | none => NativeResult.fail (.unsupported ("call through a MemberName of a method that is not part of the translated program: " ++ x.name))
+  bif decide (kind = 6) then
+    bif e.isStatic then direct d e args else .fail .stuck
+  else
+    match args with
+    | .ref .null :: _ => .sys .nullPointer .none h
+    | .ref (.addr ra) :: _ =>
+      bif e.isStatic then .fail .stuck
+      else bif decide (kind = 5) || decide (kind = 9) then
+        (match h.tyOf? ra with
+         | some t =>
+           (match selectMethod refl P (match t with | .cls k => k | _ => Cls.object) d e with
+            | .ok (k, x) => direct k x args
+            | .error w => .fail (.unsupported w))
+         | none => .fail .stuck)
+      else direct d e args
+    | _ => .fail .stuck
+
+/-- An argument the lambda form interpreter passes, as a value of parameter type `t`: a
+    reference as it is; a primitive value out of its wrapper object (the interpreter keeps
+    every `int`-like value in an `Integer`). -/
+def unboxArg (refl : Meta) (P : ClassTable) (h : Heap) (t : Option Ty) (r : Ref) : Option Value :=
+  match t with
+  | none => none
+  | some t =>
+    (match PKind.ofTy t with
+     | none => some (.ref r)
+     | some d =>
+       (match r with
+        | .null => none
+        | .addr a =>
+          (match unbox? refl P h a, d with
+           | some (_, .long x), .long => some (.long x)
+           | some (_, .float x), .float => some (.float x)
+           | some (_, .double x), .double => some (.double x)
+           | some (_, .int x), .bool => some (.int x) | some (_, .int x), .byte => some (.int x)
+           | some (_, .int x), .char => some (.int x) | some (_, .int x), .short => some (.int x)
+           | some (_, .int x), .int => some (.int x)
+           | _, _ => none)))
+
+/-- `ModelHandles.call*(member, kind, args)`: call the method `member` names with the boxed
+    arguments `args` (the receiver first, unless the call is static). -/
+def handleCall (refl : Meta) (P : ClassTable) (h : Heap) (mn : Ref) (kind : Nat) (args : Ref) : NativeResult :=
+  match mn, args with
+  | .addr m, .addr aa =>
+    (match memberExec refl P h m, h.get? aa with
+     | .ok (d, e), some (.rarr _ objs) =>
+       let recv := bif decide (kind = 6) then [] else (objs.toList.take 1).map Value.ref
+       let rest := bif decide (kind = 6) then objs.toList else objs.toList.drop 1
+       bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck
+       else
+         (match allSome ((rest.zip e.params).map fun p => unboxArg refl P h p.2 p.1) with
+          | some vs => kindCall refl P h kind d e (recv ++ vs)
+          | none => .fail .stuck)
+     | .error w, _ => .fail (.unsupported w)
+     | _, _ => .fail .stuck)
+  | _, _ => .sys .nullPointer .none h
+
+/-- `MethodHandle.linkToVirtual / linkToSpecial / linkToInterface (args..., member)`: the JVM's
+    linkers call what the `MemberName` in the last argument names, with the other arguments. -/
+def linkCall (refl : Meta) (P : ClassTable) (h : Heap) (kind : Nat) (args : List Value) : NativeResult :=
+  match args.getLast? with
+  | some (.ref (.addr mn)) =>
+    (match memberExec refl P h mn with
+     | .ok (d, e) => kindCall refl P h kind d e args.dropLast
+     | .error w => .fail (.unsupported w))
+  | some (.ref .null) => .sys .nullPointer .none h
+  | _ => .fail .stuck
+
+/-- `MethodHandle.invokeBasic(args...)` on the handle in the first argument: the arguments are
+    boxed (primitive values in new wrapper objects) and `ModelHandles.basic<X>` runs the JDK's
+    interpreter on the handle's lambda form (`X`: the kind of the result, from the descriptor
+    in `key`). -/
+def invokeBasic (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+  match args with
+  | .ref (.addr m) :: rest =>
+    let boxed := rest.foldl (fun (acc : Option (Array Ref × Heap)) v =>
+      acc.bind fun p =>
+        match v with
+        | .ref r => some (p.1.push r, p.2)
+        | .int _ => (p.2.box refl P .int v).map fun q => (p.1.push (.addr q.1), q.2)
+        | .long _ => (p.2.box refl P .long v).map fun q => (p.1.push (.addr q.1), q.2)
+        | .float _ => (p.2.box refl P .float v).map fun q => (p.1.push (.addr q.1), q.2)
+        | .double _ => (p.2.box refl P .double v).map fun q => (p.1.push (.addr q.1), q.2)
+        | _ => none) (some (#[], h))
+    let ret := ((key.toList.dropWhile (· != ')')).drop 1).headD 'V'
+    let x := bif ret == 'V' then "V" else bif ret == 'J' then "J" else bif ret == 'F' then "F" else bif ret == 'D' then "D"
+             else bif ret == 'L' || ret == '[' then "L" else "I"
+    let desc := bif x == "L" then "Ljava/lang/Object;" else x
+    (match boxed, refl.classNamed "java/lang/invoke/ModelHandles" with
+     | some (rs, h1), some mc =>
+       (match refl.declared mc ("basic" ++ x ++ ":(Ljava/lang/invoke/MethodHandle;[Ljava/lang/Object;)" ++ desc) with
+        | some g => .call (.static mc g) [.ref (.addr m), .ref (.addr h1.size)] (h1.alloc (.rarr (.cls Cls.object) rs))
+        | none => .fail (.unsupported "a call of a method handle (the model's class for it is not part of the program)"))
+     | _, _ => .fail (.unsupported "a call of a method handle (the model's class for it is not part of the program)"))
+  | .ref .null :: _ => .sys .nullPointer .none h
+  | _ => .fail .stuck
+
+/-- `MethodHandleNatives.init(self, ref)` (HotSpot: `MethodHandles::init_MemberName`): make
+    `self` the name of what the `Field`, `Method` or `Constructor` object `ref` reflects — its
+    class and its flags (the access flags, the kind of member, how it is called).  A method that
+    cannot be overridden — private, final, of a final class — is called directly (special);
+    one of an interface through the interface; any other is a virtual call. -/
+def initMember (refl : Meta) (P : ClassTable) (h : Heap) (mn : Nat) (ref : Ref) : NativeResult :=
+  match h.get? mn, memberSlot? P h ref, ref with
+  | some (.obj mc fs), some (c, n), .addr ra =>
+    let refCls := match h.get? ra with | some (.obj rc _) => some rc | _ => none
+    let finish := fun (flags' : Nat) (withMethod : Bool) =>
+      let cl := h.mirror P (.cls c)
+      let rm : Ref × Heap :=
+        bif withMethod then
+          (match refl.classNamed "java/lang/invoke/ResolvedMethodName" with
+           | some rc =>
+             (.addr cl.2.size, cl.2.alloc (.obj rc (P.setField rc (P.fieldsOf rc) "vmholder" (.ref (.addr cl.1)))))
+           | none => (.null, cl.2))
+        else (.null, cl.2)
+      let fs := P.setField mc fs "clazz" (.ref (.addr cl.1))
+      let fs := P.setField mc fs "flags" (.int (BitVec.ofNat 32 flags'))
+      let fs := P.setField mc fs "method" (.ref rm.1)
+      NativeResult.ret none (rm.2.put mn (.obj mc fs))
+    bif refCls.isSome && refCls == refl.classNamed "java/lang/reflect/Field" then
+      (match (refl.fields c)[n]? with
+       | some f =>
+         let isStatic := decide ((f.modifiers / 8) % 2 = 1)
+         let mods := f.modifiers % 256 - (bif decide ((f.modifiers / 32) % 2 = 1) then 32 else 0)
+           + (bif decide ((f.modifiers / 4096) % 2 = 1) then 4096 else 0)
+           + (bif decide ((f.modifiers / 16384) % 2 = 1) then 16384 else 0)
+         finish (mods + 262144 + (bif isStatic then 2 else 1) * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false
+       | none => .fail .stuck)
+    else
+      (match (refl.execs c)[n]? with
+       | some e =>
+         let iface := (match P c with | some C => C.isInterface | none => false)
+         bif e.name == "<init>" then finish (e.modifiers % 8192 + 131072 + 7 * 16777216) true
+         else
+           let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))
+           let k := bif e.isStatic then 6 else bif direct then 7 else bif iface then 9 else 5
+           finish (e.modifiers % 8192 + 65536 + k * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
+       | none => .fail .stuck)
+  | _, _, _ => .fail (.unsupported "MethodHandleNatives.init of something that is not a field, method or constructor")
 
 /-! ### java.util.zip: Inflater and Deflater
 
@@ -2929,6 +3238,14 @@ def tidAccess (env : Env) (key : String) (args : List Value) (h : Heap) : Option
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToVirtual:" then linkCall refl P h 5 args else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToSpecial:" then linkCall refl P h 7 args else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToInterface:" then linkCall refl P h 9 args else
+  bif key.startsWith "java/lang/invoke/MethodHandle.invokeBasic:" then invokeBasic refl P key args h else
+  bif key.startsWith "java/lang/invoke/ModelHandles.call" then
+    (match args with
+     | [.ref mn, .int kind, .ref a] => handleCall refl P h mn kind.toNat a
+     | _ => .fail .stuck) else
   bif isLinkedSite key then callMember refl P args true h else
   bif (tidAccess env key args h).isSome then (tidAccess env key args h).getD (.fail .stuck) else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
@@ -3116,6 +3433,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match m with
      | .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h
      | .null => .fail (.unsupported "MethodHandleNatives.resolve(null) (InternalError)"))
+  -- Reflection.areNestMates (`JVM_AreNestMates`): do the two classes have the same nest host?
+  | "jdk/internal/reflect/Reflection.areNestMates:(Ljava/lang/Class;Ljava/lang/Class;)Z", [.ref a, .ref b] =>
+    (match h.mirrorTy? a, h.mirrorTy? b with
+     | some (.cls ca), some (.cls cb) =>
+       (match refl.nestHost ca, refl.nestHost cb with
+        | some x, some y => .ret (boolVal (decide (x = y))) h
+        | _, _ => .fail (.unsupported "the nest host of a class is not part of the translated program"))
+     | some _, some _ => .ret (boolVal false) h
+     | _, _ => .fail .stuck)
+  | "java/lang/invoke/MethodHandleNatives.init:(Ljava/lang/invoke/MemberName;Ljava/lang/Object;)V", [.ref (.addr mn), .ref r] =>
+    initMember refl P h mn r
   | "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J", [.ref (.addr mn)] =>
     (match memberOf P h mn with
      | some (c, name, _, _) =>
@@ -3615,7 +3943,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           else
             (match loaderKind h l, refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
              | some k, some c =>
-               bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' then
+               -- (a class the program defines at run time is there once it has been defined)
+               bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&
+                  (!P.isRuntimeTy (.cls c) || (h.runtimeName? c).isSome) then
                  .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
                else .ret (some (.ref .null)) h
              | _, _ => .ret (some (.ref .null)) h)
@@ -3629,7 +3959,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        let cs := us.map Char.ofNat
        (match refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
         | some c =>
-          bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' then
+          bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&
+             (!P.isRuntimeTy (.cls c) || (h.runtimeName? c).isSome) then
             .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
           else .ret (some (.ref .null)) h
         | none =>
@@ -3696,6 +4027,27 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
            | none => .fail (.unsupported "a proxy class for a type that is not a class of the program"))
         | _, _ => .fail .stuck)
      | _, _ => .sys .nullPointer .none h)
+  -- ClassLoader.defineClass0 (`JVM_LookupDefineClass`): a class defined through a `Lookup`.
+  -- The model has the ones that are ordinary classes (flags without HIDDEN_CLASS = 2) and are
+  -- not to be initialised at once; a hidden class is made of bytes generated for the occasion.
+  | "java/lang/ClassLoader.defineClass0:(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;",
+      [.ref loader, .ref _, .ref name, .ref bytes, .int off, .int len, .ref pd, .int initNow, .int flags, .ref _] =>
+    bif decide ((flags.toNat / 2) % 2 = 1) then
+      .fail (.unsupported "a hidden class defined at run time (MethodHandles.Lookup.defineHiddenClass)")
+    else bif initNow != 0#32 then .fail (.unsupported "a class defined at run time and initialised at once")
+    else defineClass refl P h loader name bytes off len pd
+  -- Boot.allocate (the model's body of Unsafe.allocateInstance): a new object of the class
+  | "jvm2lean/Boot.allocate:(Ljava/lang/Class;)Ljava/lang/Object;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match P c with
+        | some C =>
+          bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then
+            .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
+          else .ret (some (.ref (.addr h.size))) (h.alloc (.obj c C.fields))
+        | none => .fail .stuck)
+     | some _ => .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
+     | none => .sys .nullPointer .none h)
   | "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
       [.ref loader, .ref name, .ref bytes, .int off, .int len, .ref pd, .ref _] => defineClass refl P h loader name bytes off len pd
   -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in

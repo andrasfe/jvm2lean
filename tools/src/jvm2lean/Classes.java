@@ -545,7 +545,12 @@ public final class Classes {
 
     /** A class the program defines at run time, generated beforehand (see {@link Proxies}). */
     public ClassInfo addRuntime(byte[] bytes) {
-        ClassInfo c = make(bytes, false);
+        return addRuntime(bytes, false);
+    }
+
+    /** ... {@code fromJdk}: it is a class of the JDK's own (not one made for the subject). */
+    public ClassInfo addRuntime(byte[] bytes, boolean fromJdk) {
+        ClassInfo c = make(bytes, fromJdk);
         c.runtime = true;
         cache.put(c.name, Optional.of(c));
         return c;

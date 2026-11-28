@@ -192,6 +192,9 @@ public final class Transcriber {
         "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", "java/io/UnixFileSystem.getSpace0:(Ljava/io/File;I)J",
         "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J",
         "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
+        "java/lang/invoke/MethodHandleNatives.init:(Ljava/lang/invoke/MemberName;Ljava/lang/Object;)V",
+        "jdk/internal/reflect/Reflection.areNestMates:(Ljava/lang/Class;Ljava/lang/Class;)Z",
+        "java/lang/ClassLoader.defineClass0:(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;",
         "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
         "java/lang/invoke/MethodHandleNatives.staticFieldOffset:(Ljava/lang/invoke/MemberName;)J",
         "java/lang/invoke/MethodHandleNatives.staticFieldBase:(Ljava/lang/invoke/MemberName;)Ljava/lang/Object;",
@@ -244,7 +247,7 @@ public final class Transcriber {
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
-            || ZIP_MODELLED.matcher(key).matches()
+            || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".")
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -297,6 +300,10 @@ public final class Transcriber {
         // fields a class-data archive (CDS) restores: written only when an archive is dumped;
         // without an archive they are null and the code computes what the archive would hold
         if (field.startsWith("archived") || owner.endsWith("$ArchivedData")) return true;
+        // the species of a bound method handle's class: stored by the JDK when it first uses the
+        // class (ClassSpecializer.linkCodeToSpeciesData), before anything reads it
+        if ((owner.startsWith("java/lang/invoke/BoundMethodHandle$Species_") || owner.equals("java/lang/invoke/SimpleMethodHandle"))
+            && field.equals("BMH_SPECIES")) return true;
         return TRANSPARENT.contains(owner + "." + field);
     }
 
@@ -353,6 +360,10 @@ public final class Transcriber {
         // from the properties jdk.serialFilter and jdk.serialFilterFactory, changed only by
         // ObjectInputFilter.Config.setSerialFilter / setSerialFilterFactory
         "java/io/ObjectInputFilter$Config.serialFilter", "java/io/ObjectInputFilter$Config.serialFilterFactory",
+        // the settings of reflection (from system properties), read when first asked for
+        "jdk/internal/reflect/ReflectionFactory.config",
+        // the method handle that wraps what the default method of a proxy throws: looked up when first needed
+        "java/lang/reflect/Proxy$InvocationException.wrapMethodHandle",
         // Clock: the offset used last (a cache of the JVM's clock arithmetic)
         "java/time/Clock.offset",
         // where the security properties were loaded from: set while java.security.Security is
@@ -552,10 +563,36 @@ public final class Transcriber {
         }
     }
 
+    /** Can the program serialize objects (is java.io.ObjectStreamClass part of it)? */
+    private boolean serialization;
+
+    /**
+     * What serialization calls on an object of a serializable class without an instruction
+     * that names it (java.io.ObjectStreamClass looks these up by name): in the class and each
+     * of its superclasses, the private writeObject, readObject and readObjectNoData, and
+     * writeReplace and readResolve; the constructor without parameters (of the first superclass
+     * that is not serializable, of an Externalizable class).
+     */
+    private void serialHooks(ClassInfo c) {
+        if (c.isInterface || !c.isSubOf("java/io/Serializable")) return;
+        for (ClassInfo k = c; k != null; k = k.superClass()) {
+            for (String[] nd : new String[][] {{"writeObject", "(Ljava/io/ObjectOutputStream;)V"}, {"readObject", "(Ljava/io/ObjectInputStream;)V"},
+                                               {"readObjectNoData", "()V"}, {"writeReplace", "()Ljava/lang/Object;"},
+                                               {"readResolve", "()Ljava/lang/Object;"}, {"<init>", "()V"}}) {
+                MethodInfo m = k.declared(nd[0], nd[1]);
+                if (m == null || m.isStatic() || m.isAbstract()) continue;
+                useClass(k.name);
+                need(m);
+                if (!m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
+            }
+        }
+    }
+
     /** Objects of this class may exist: it serves as a receiver class for every virtual call. */
     private void instantiate(ClassInfo c) {
         useClass(c.name);
         if (!instantiated.add(c.name)) return;
+        if (serialization) serialHooks(c);
         if (linkersDone) linkers();
         for (MethodInfo mR : new ArrayList<>(virtualRoots.values())) {
             if (c.isSubOf(mR.owner.name)) addSelection(c, mR);
@@ -1009,7 +1046,17 @@ public final class Transcriber {
         currentCaller = caller;
         ClassInfo owner = mi.owner;
         Optional<CodeModel> code = Boot.patch(mi.key()).or(() -> mi.mm.code());
+        if (mi.key().startsWith("java/lang/invoke/LambdaForm$NamedFunction.invokeWithArguments:")) handleEngine();
+        if (mi.key().startsWith("java/lang/invoke/ClassSpecializer$Factory.loadSpecies:")) speciesClasses();
+        if (mi.key().startsWith("java/io/ObjectStreamClass.<init>:(Ljava/lang/Class;)V") && !serialization) {
+            serialization = true;
+            for (String cn : new ArrayList<>(instantiated)) {
+                ClassInfo ic = classes.get(cn);
+                if (ic != null) serialHooks(ic);
+            }
+        }
         if (code.isPresent()) proxySites(code.get(), owner);
+        if (code.isPresent()) namedMembers(code.get());
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name);
         // URL's default factory makes the name of a protocol's handler from the protocol
@@ -1054,7 +1101,7 @@ public final class Transcriber {
                         if (f != null) instantiate(f);
                     }
                 }
-                if (m.key().startsWith("java/lang/ClassLoader.defineClass1:")) {
+                if (m.key().startsWith("java/lang/ClassLoader.defineClass1:") || m.key().startsWith("java/lang/ClassLoader.defineClass0:")) {
                     definesClasses = true;
                     proxyClasses();
                 }
@@ -1489,6 +1536,146 @@ public final class Transcriber {
     }
 
     private boolean linkersDone;
+    private boolean handleEngineDone;
+
+    /** The model's class for calling method handles (tools/rt: java.lang.invoke.ModelHandles). */
+    public static final String MODEL_HANDLES = "java/lang/invoke/ModelHandles";
+
+    /**
+     * The program can call a method handle: the model's class that does it becomes part of the
+     * program (its methods are called by the model's natives), with the wrapper classes its
+     * natives box arguments in.
+     */
+    private void handleEngine() {
+        if (handleEngineDone) return;
+        handleEngineDone = true;
+        byte[] bytes;
+        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + MODEL_HANDLES + ".class")) {
+            if (in == null) throw new IllegalStateException("the model's class " + MODEL_HANDLES + " is missing (scripts/build_tools.sh)");
+            bytes = in.readAllBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        ClassInfo mh = classes.addSynthetic(bytes, true);
+        mh.module = "java.base";
+        useClass(mh.name);
+        for (MethodInfo m : mh.methods.values()) if (!m.name.startsWith("<")) need(m);
+        for (String w : new String[] {"java/lang/Integer", "java/lang/Long", "java/lang/Float", "java/lang/Double"}) {
+            ClassInfo wc = useClass(w);
+            if (wc != null) instantiate(wc);
+        }
+        // The functions of the JDK's lambda forms are named by MemberNames the JDK makes from
+        // strings (DirectMethodHandle.getNamedFunction and its like): no instruction calls them.
+        // They are the methods of these classes (and of the classes nested in them).
+        for (String cn : new ArrayList<>(classes.available().keySet())) {
+            if (!cn.startsWith("java/lang/invoke/") && !cn.startsWith("sun/invoke/util/")) continue;
+            String top = cn.indexOf('$') < 0 ? cn : cn.substring(0, cn.indexOf('$'));
+            if (!LAMBDA_FORM_FUNCTIONS.contains(top) || cn.endsWith("$Holder")) continue;
+            ClassInfo c = useClass(cn);
+            if (c == null) continue;
+            for (MethodInfo m : c.methods.values()) {
+                if (m.name.startsWith("<") || m.isAbstract()) continue;
+                if (m.isStatic() || m.isPrivate()) need(m); else virtualSite(m);
+            }
+        }
+        // ... and, for the handles on fields, the accessors of Unsafe
+        ClassInfo unsafe = useClass("jdk/internal/misc/Unsafe");
+        if (unsafe != null) {
+            for (MethodInfo m : unsafe.methods.values()) {
+                if (!m.isStatic() && (m.name.startsWith("get") || m.name.startsWith("put")) && m.desc.startsWith("(Ljava/lang/Object;J")) need(m);
+            }
+        }
+    }
+
+    private boolean speciesDone;
+
+    /**
+     * The classes of bound method handles become part of the program: those of the JDK's image
+     * (found by name when a species is first used) and those generated here (see Species).
+     * Their methods are called through MemberNames only.
+     */
+    private void speciesClasses() {
+        if (speciesDone) return;
+        speciesDone = true;
+        List<ClassInfo> all = new ArrayList<>();
+        for (String cn : new ArrayList<>(classes.available().keySet())) {
+            if (cn.startsWith("java/lang/invoke/BoundMethodHandle$Species_")) all.add(classes.get(cn));
+        }
+        all.addAll(Species.generated(classes, proxies.notes));
+        ClassInfo simple = classes.get("java/lang/invoke/SimpleMethodHandle");
+        if (simple != null) all.add(simple);
+        for (ClassInfo c : all) {
+            if (c == null) continue;
+            useClass(c.name);
+            instantiate(c);
+            needInit(c);
+            for (MethodInfo m : c.methods.values()) {
+                if (m.isAbstract()) continue;
+                need(m);
+                if (!m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
+            }
+        }
+    }
+
+    private static final Set<String> LAMBDA_FORM_FUNCTIONS = Set.of("java/lang/invoke/DirectMethodHandle",
+        "java/lang/invoke/MethodHandleImpl", "java/lang/invoke/Invokers", "sun/invoke/util/ValueConversions",
+        "java/lang/invoke/MethodHandles", "java/lang/invoke/BoundMethodHandle", "java/lang/invoke/MethodHandle",
+        "java/lang/invoke/LambdaForm");
+
+    /**
+     * A member looked up by a name written at the call: {@code lookup.findVirtual(X.class, "name", ...)},
+     * {@code X.class.getMethod("name", ...)} and their like, with the class and the name as
+     * constants shortly before the call.  No instruction calls such a member; the methods of
+     * that name (the constructors, for the lookups of constructors) become part of the program.
+     */
+    private void namedMembers(CodeModel code) {
+        List<java.lang.classfile.Instruction> ins = new ArrayList<>();
+        for (CodeElement e : code.elementList()) if (e instanceof java.lang.classfile.Instruction i) ins.add(i);
+        for (int k = 0; k < ins.size(); k++) {
+            if (!(ins.get(k) instanceof InvokeInstruction x)) continue;
+            String owner = x.owner().asInternalName();
+            String n = x.name().stringValue();
+            boolean lookup = owner.equals("java/lang/invoke/MethodHandles$Lookup") && (n.startsWith("find") || n.equals("bind"));
+            boolean reflect = owner.equals("java/lang/Class") && (n.equals("getMethod") || n.equals("getDeclaredMethod")
+                || n.equals("getConstructor") || n.equals("getDeclaredConstructor"));
+            if (!lookup && !reflect) continue;
+            boolean ctor = n.equals("findConstructor") || n.endsWith("Constructor");
+            String cls = null, name = null;
+            for (int j = k - 1; j >= Math.max(0, k - 24) && (cls == null || (name == null && !ctor)); j--) {
+                if (!(ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc)) continue;
+                if (lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && cls == null && !ce.asSymbol().isArray()) {
+                    cls = ce.asInternalName();
+                } else if (lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se && name == null) {
+                    name = se.stringValue();
+                }
+            }
+            if (cls == null || (name == null && !ctor)) continue;
+            // (the method may be inherited: the class and what it extends and implements)
+            ClassInfo c0 = useClass(cls);
+            if (c0 == null) continue;
+            List<String> where = new ArrayList<>(List.of(cls));
+            where.addAll(c0.supers());
+            for (String cn : where) {
+                ClassInfo c = classes.get(cn);
+                if (c == null) continue;
+                for (MethodInfo m : c.methods.values()) {
+                    if (ctor ? !(m.name.equals("<init>") && cn.equals(cls)) : !m.name.equals(name)) continue;
+                    useClass(cn);
+                    if (m.isAbstract()) {
+                        virtualSite(m);
+                    } else if (m.isStatic() || m.isPrivate() || ctor) {
+                        if (m.isStatic()) needInit(c);
+                        need(m);
+                    } else {
+                        need(m);
+                        virtualSite(m);
+                    }
+                }
+                if (ctor) break;
+            }
+            if (ctor && !c0.isInterface && !c0.isAbstract) instantiate(c0);
+        }
+    }
 
     /**
      * Methods that are only ever called through a MemberName (by MethodHandle.linkToStatic or
@@ -1537,9 +1724,14 @@ public final class Transcriber {
             // and is found by name alone
             for (MethodInfo sp : c.methods.values()) {
                 if (sp.name.equals(name) && sp.is(AccessFlag.NATIVE) && sp.is(AccessFlag.VARARGS)) {
-                    if (name.equals("linkToStatic") && opc == Opcode.INVOKESTATIC) {
-                        // the JVM's own linker: calls what the MemberName in the last argument names
-                        // (the model: JVM.callMember); one native method per descriptor
+                    boolean linker = opc == Opcode.INVOKESTATIC && (name.equals("linkToStatic") || name.equals("linkToVirtual")
+                        || name.equals("linkToSpecial") || name.equals("linkToInterface"));
+                    boolean basic = opc == Opcode.INVOKEVIRTUAL && name.equals("invokeBasic") && c.name.equals("java/lang/invoke/MethodHandle");
+                    if (linker || basic) {
+                        // the JVM's own linkers: they call what the MemberName in the last argument
+                        // names (the model: JVM.callMember); invokeBasic calls the handle it is
+                        // invoked on (the model: ModelHandles.basic*).  One native method per descriptor
+                        // (for invokeBasic with the handle as its first argument).
                         MethodIr lm = methods.computeIfAbsent(ref, k -> {
                             MethodIr r = new MethodIr(c.name, name, desc, true);
                             r.isStatic = true;
@@ -1549,13 +1741,21 @@ public final class Transcriber {
                             return r;
                         });
                         linkers();
+                        if (basic) handleEngine();
                         Ins o = Ins.of(Op.invokestatic);
                         o.cls = c.name;
                         o.callee = lm.key();
                         MethodTypeDesc lt = MethodTypeDesc.ofDescriptor(desc);
-                        o.n = lt.parameterCount();
+                        o.n = lt.parameterCount() + (basic ? 1 : 0);
                         o.ret = Ir.kindOf(lt.returnType().descriptorString());
                         return o;
+                    }
+                    if (c.name.equals("java/lang/invoke/MethodHandle") && opc == Opcode.INVOKEVIRTUAL
+                            && (name.equals("invokeExact") || name.equals("invoke"))) {
+                        int n = indyCount.merge(current.name, 1, Integer::sum);
+                        Desugar.Site site = Desugar.handleInvoke(current.name + "$$Indy$" + n, name, desc);
+                        classes.addSynthetic(site.classBytes(), current.fromJdk);
+                        return invokeRef(Opcode.INVOKESTATIC, site.cls(), site.name(), site.desc(), false, current);
                     }
                     if (c.name.equals("java/lang/invoke/VarHandle") && opc == Opcode.INVOKEVIRTUAL) {
                         // linked the first time it runs, through MethodHandleNatives.linkMethod

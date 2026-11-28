@@ -249,6 +249,8 @@ structure Loaded where
   hiddenFrames : Std.HashSet (Nat × String) := {}
   nativeFrames : Std.HashSet (Nat × String) := {}
   platformConsts : Std.HashMap String Int := {}
+  exports : Std.HashMap (String × String) (List String) := {}
+  reads : Std.HashMap String (List String) := {}
   /-- Line tables by class and `name:descriptor`. -/
   lines : Std.HashMap (Nat × String) (List Nat) := {}
 
@@ -272,6 +274,8 @@ def Loaded.refl (l : Loaded) : Meta where
   hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
   platformConst := fun n => l.platformConsts.get? n
+  exports := fun m p => l.exports.get? (m, p)
+  reads := fun m => (l.reads.get? m).getD []
   interfaces := fun c => (l.interfaces.get? c).getD []
   permitted := fun c => l.permitted.get? c
   recordComponents := fun c => (l.records.get? c).map (·.toList)
@@ -804,6 +808,14 @@ def parseProgram (text : String) : Except String Loaded := do
             match c.toNat?, unhex n with
             | some c, some n => out := { out with sourceFile := out.sourceFile.insert c n }
             | _, _ => throw s!"line {lineNo}: bad srcfile line"
+          | "exports" :: m :: pk :: ts =>
+            match unhex m, unhex pk, ts.mapM unhex with
+            | some m, some pk, some ts => out := { out with exports := out.exports.insert (m, pk) ts }
+            | _, _, _ => throw s!"line {lineNo}: bad exports line"
+          | "reads" :: m :: ts =>
+            match unhex m, ts.mapM unhex with
+            | some m, some ts => out := { out with reads := out.reads.insert m ts }
+            | _, _ => throw s!"line {lineNo}: bad reads line"
           | ["const", n, v] =>
             match unhex n, v.toInt? with
             | some n, some v => out := { out with platformConsts := out.platformConsts.insert n v }

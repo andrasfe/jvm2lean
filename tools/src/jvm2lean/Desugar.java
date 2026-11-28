@@ -158,6 +158,70 @@ public final class Desugar {
         return new Site(synthName, "call", callType.descriptorString(), bytes);
     }
 
+    private static final ClassDesc CD_MethodHandle = ClassDesc.of("java.lang.invoke.MethodHandle");
+    private static final ClassDesc CD_Invokers = ClassDesc.of("java.lang.invoke.Invokers");
+
+    /**
+     * A call {@code invokevirtual MethodHandle.invokeExact:desc} or {@code MethodHandle.invoke:desc}
+     * (JVMS 5.4.3.3, the linking of a signature-polymorphic method; javadoc of
+     * {@code MethodHandle}).  In HotSpot the call is linked to an invoker the JDK makes for the
+     * type of the call site, which does what the generated method does:
+     * <ul>
+     *   <li>the receiver must not be null;
+     *   <li>the {@code MethodType} of the descriptor is made once
+     *       ({@code MethodHandleNatives.findMethodHandleType});
+     *   <li>{@code invokeExact}: the handle's type must be that type
+     *       ({@code Invokers.checkExactType}, which raises the {@code WrongMethodTypeException});
+     *       {@code invoke}: the handle is adapted to it ({@code Invokers.checkGenericType}: {@code asType});
+     *   <li>the handle is called with the arguments as they are ({@code MethodHandle.invokeBasic},
+     *       in the model {@code ModelHandles.basic*}: tools/rt).
+     * </ul>
+     */
+    public static Site handleInvoke(String synthName, String name, String desc) {
+        ClassDesc self = ClassDesc.ofInternalName(synthName);
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(desc);
+        MethodTypeDesc callType = mt.insertParameterTypes(0, CD_MethodHandle);
+        boolean exact = name.equals("invokeExact");
+        byte[] bytes = ClassFile.of().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+            clb.withField("TYPE", ConstantDescs.CD_MethodType, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
+            clb.withMethodBody("call", callType, ClassFile.ACC_STATIC, cb -> {
+                Label have = cb.newLabel();
+                cb.aload(0).invokevirtual(ConstantDescs.CD_Object, "getClass", MethodTypeDesc.of(ConstantDescs.CD_Class)).pop();
+                cb.getstatic(self, "TYPE", ConstantDescs.CD_MethodType).ifnonnull(have);
+                pushClass(cb, mt.returnType());
+                cb.loadConstant(mt.parameterCount()).anewarray(ConstantDescs.CD_Class);
+                for (int i = 0; i < mt.parameterCount(); i++) {
+                    cb.dup().loadConstant(i);
+                    pushClass(cb, mt.parameterType(i));
+                    cb.aastore();
+                }
+                cb.invokestatic(CD_MHN, "findMethodHandleType", MethodTypeDesc.of(ConstantDescs.CD_MethodType,
+                    ConstantDescs.CD_Class, ConstantDescs.CD_Class.arrayType()));
+                cb.putstatic(self, "TYPE", ConstantDescs.CD_MethodType);
+                cb.labelBinding(have);
+                cb.aload(0).getstatic(self, "TYPE", ConstantDescs.CD_MethodType);
+                if (exact) {
+                    cb.invokestatic(CD_Invokers, "checkExactType",
+                        MethodTypeDesc.of(ConstantDescs.CD_void, CD_MethodHandle, ConstantDescs.CD_MethodType));
+                    cb.aload(0);
+                } else {
+                    cb.invokestatic(CD_Invokers, "checkGenericType",
+                        MethodTypeDesc.of(CD_MethodHandle, CD_MethodHandle, ConstantDescs.CD_MethodType));
+                }
+                int slot = 1;
+                for (ClassDesc p : mt.parameterList()) {
+                    TypeKind k = TypeKind.from(p);
+                    cb.loadLocal(k, slot);
+                    slot += k.slotSize();
+                }
+                cb.invokevirtual(CD_MethodHandle, "invokeBasic", mt);
+                cb.return_(TypeKind.from(mt.returnType()));
+            });
+        });
+        return new Site(synthName, "call", callType.descriptorString(), bytes);
+    }
+
     // ---- records: ObjectMethods.bootstrap -------------------------------------------
 
     private static final ClassDesc CD_Objects = ClassDesc.of("java.util.Objects");

@@ -402,6 +402,16 @@ public final class Emit {
             MethodIr m = an.methods.get(v.key());
             if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(cn)), "values:()[L" + cn + ";", String.valueOf(m.id)});
         }
+        // the methods of the model's class for method handles that its natives call
+        ClassInfo handles = t.programClasses.contains(Transcriber.MODEL_HANDLES) ? t.classes.get(Transcriber.MODEL_HANDLES) : null;
+        if (handles != null) {
+            for (Classes.MethodInfo hm : handles.methods.values()) {
+                MethodIr m = an.methods.get(hm.key());
+                if (m != null && m.inProgram && !m.isNative) {
+                    out.add(new String[] {String.valueOf(an.cls(handles.name)), hm.name + ":" + hm.desc, String.valueOf(m.id)});
+                }
+            }
+        }
         // the methods of the start-up class that the model's native methods call
         for (Map.Entry<String, String> hm : Boot.HELPERS.entrySet()) {
             MethodIr m = an.methods.get(Boot.CLASS + "." + hm.getKey() + ":" + hm.getValue());
@@ -461,6 +471,42 @@ public final class Emit {
         String lib = System.mapLibraryName("x");
         out.add(new String[] {"java/lang/System.mapLibraryName", lib.equals("libx.dylib") ? "1" : lib.equals("x.dll") ? "2" : "0"});
         return out;
+    }
+
+    /**
+     * What the modules of the program's classes export, as their descriptors say: {module,
+     * package, the modules it is exported to separated by commas ("" for all)}; and which
+     * modules each reads in the JDK's own module graph: {module, modules separated by commas}.
+     */
+    private List<String[]> moduleExports() {
+        List<String[]> out = new ArrayList<>();
+        for (String mn : programModules()) {
+            ModuleLayer.boot().findModule(mn).ifPresent(m -> {
+                if (m.getDescriptor() == null) return;
+                for (var ex : new java.util.TreeSet<>(m.getDescriptor().exports())) {
+                    out.add(new String[] {mn, ex.source(), String.join(",", new java.util.TreeSet<>(ex.targets()))});
+                }
+            });
+        }
+        return out;
+    }
+
+    private List<String[]> moduleReads() {
+        List<String[]> out = new ArrayList<>();
+        for (String mn : programModules()) {
+            ModuleLayer.boot().configuration().findModule(mn).ifPresent(rm -> {
+                java.util.TreeSet<String> reads = new java.util.TreeSet<>();
+                for (var r : rm.reads()) reads.add(r.name());
+                out.add(new String[] {mn, String.join(",", reads)});
+            });
+        }
+        return out;
+    }
+
+    private java.util.SortedSet<String> programModules() {
+        java.util.TreeSet<String> ms = new java.util.TreeSet<>();
+        for (String cn : an.classOrder) if (cn != null && !t.classes.get(cn).moduleName().isEmpty()) ms.add(t.classes.get(cn).moduleName());
+        return ms;
     }
 
     /** The methods that are native in their class file and have a body in the model (the
@@ -1048,6 +1094,19 @@ public final class Emit {
         List<String> pc = new ArrayList<>();
         for (String[] x : platformConstants()) pc.add("(" + Ir.leanString(x[0]) + ", (" + x[1] + " : Int))");
         table(names, "platformConstTable", "String × Int", pc);
+        List<String> exps = new ArrayList<>(), rds = new ArrayList<>();
+        for (String[] x : moduleExports()) {
+            StringBuilder row = new StringBuilder("((" + Ir.leanString(x[0]) + ", " + Ir.leanString(x[1]) + "), [");
+            if (!x[2].isEmpty()) for (String tm : x[2].split(",")) row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append(Ir.leanString(tm));
+            exps.add(row.append("])").toString());
+        }
+        for (String[] x : moduleReads()) {
+            StringBuilder row = new StringBuilder("(" + Ir.leanString(x[0]) + ", [");
+            if (!x[1].isEmpty()) for (String tm : x[1].split(",")) row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append(Ir.leanString(tm));
+            rds.add(row.append("])").toString());
+        }
+        table(names, "exportsTable", "(String × String) × List String", exps);
+        table(names, "readsTable", "String × List String", rds);
         write(gen.resolve("Meta").resolve("Names.lean"), names.append("end Gen\n").toString());
         metaImports.append("import Gen.Meta.Names\n");
         // line numbers: per class, per method
@@ -1081,6 +1140,8 @@ public final class Emit {
         p.append("  hiddenFrame := fun c s => hiddenFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  platformConst := fun n => platformConstTable.lookup n\n");
+        p.append("  exports := fun m p => exportsTable.lookup (m, p)\n");
+        p.append("  reads := fun m => (readsTable.lookup m).getD []\n");
         p.append("  interfaces := fun c => (interfacesTable.lookup c).getD []\n");
         p.append("  permitted := fun c => permittedTable.lookup c\n");
         p.append("  recordComponents := fun c => recordsTable.lookup c\n");
@@ -1270,6 +1331,16 @@ public final class Emit {
         }
         for (String[] x : e.hiddenFrames()) ir.append("hiddenframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
         for (String[] x : e.platformConstants()) ir.append("const ").append(Ir.hex(x[0])).append(' ').append(x[1]).append('\n');
+        for (String[] x : e.moduleExports()) {
+            ir.append("exports ").append(Ir.hex(x[0])).append(' ').append(Ir.hex(x[1]));
+            if (!x[2].isEmpty()) for (String tm : x[2].split(",")) ir.append(' ').append(Ir.hex(tm));
+            ir.append('\n');
+        }
+        for (String[] x : e.moduleReads()) {
+            ir.append("reads ").append(Ir.hex(x[0]));
+            if (!x[1].isEmpty()) for (String tm : x[1].split(",")) ir.append(' ').append(Ir.hex(tm));
+            ir.append('\n');
+        }
         for (String[] x : e.nativeFrames()) ir.append("nativeframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
         for (Map.Entry<Integer, Map<String, List<Integer>>> ce : e.lineTables().entrySet()) {
             for (Map.Entry<String, List<Integer>> me : ce.getValue().entrySet()) {

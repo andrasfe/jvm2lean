@@ -1,0 +1,174 @@
+package feat;
+
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.WrongMethodTypeException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Method handles (java.lang.invoke): direct handles, their invocation, adaptation, combinators. */
+public class Handles_ {
+    interface Shape { double area(); default String describe() { return "shape of area " + area(); } }
+    static class Square implements Shape {
+        final double side;
+        int hits;
+        static int made;
+        Square(double side) { this.side = side; made++; }
+        public double area() { return side * side; }
+        private String secret(int n) { return "s" + n + side; }
+        static String label(String a, int b) { return a + "#" + b; }
+        @Override public String toString() { return "Square(" + side + ")"; }
+    }
+    static class Big extends Square {
+        Big(double side) { super(side * 2); }
+        @Override public double area() { return -1; }
+    }
+
+    static final MethodHandles.Lookup L = MethodHandles.lookup();
+
+    public static String statics(int a, int b) throws Throwable {
+        MethodHandle max = L.findStatic(Math.class, "max", MethodType.methodType(int.class, int.class, int.class));
+        MethodHandle label = L.findStatic(Square.class, "label", MethodType.methodType(String.class, String.class, int.class));
+        MethodHandle abs = MethodHandles.publicLookup().findStatic(Math.class, "abs", MethodType.methodType(long.class, long.class));
+        return (int) max.invokeExact(a, b) + " " + (String) label.invokeExact("x", a) + " " + (long) abs.invokeExact((long) a - b)
+            + " " + max.type() + " " + max.invoke(a, b);
+    }
+
+    public static String virtuals(String s, double side) throws Throwable {
+        MethodHandle length = L.findVirtual(String.class, "length", MethodType.methodType(int.class));
+        MethodHandle concat = L.findVirtual(String.class, "concat", MethodType.methodType(String.class, String.class));
+        MethodHandle area = L.findVirtual(Shape.class, "area", MethodType.methodType(double.class));
+        MethodHandle sqArea = L.findVirtual(Square.class, "area", MethodType.methodType(double.class));
+        MethodHandle describe = L.findVirtual(Shape.class, "describe", MethodType.methodType(String.class));
+        MethodHandle toStr = L.findVirtual(Object.class, "toString", MethodType.methodType(String.class));
+        Shape sq = new Square(side), big = new Big(side);
+        return (int) length.invokeExact(s) + " " + (String) concat.invokeExact(s, "!") + " " + (double) area.invokeExact(sq) + " "
+            + (double) area.invokeExact(big) + " " + (double) sqArea.invokeExact((Square) big) + " " + (String) describe.invokeExact(sq)
+            + " " + (String) toStr.invokeExact((Object) sq) + " " + (String) toStr.invokeExact((Object) s);
+    }
+
+    public static String specialsAndConstructors(double side, int n) throws Throwable {
+        MethodHandle secret = L.findVirtual(Square.class, "secret", MethodType.methodType(String.class, int.class));
+        MethodHandle superArea = MethodHandles.privateLookupIn(Big.class, L).findSpecial(Square.class, "area", MethodType.methodType(double.class), Big.class);
+        MethodHandle newSquare = L.findConstructor(Square.class, MethodType.methodType(void.class, double.class));
+        MethodHandle newList = L.findConstructor(ArrayList.class, MethodType.methodType(void.class));
+        Square sq = (Square) newSquare.invokeExact(side);
+        ArrayList<?> list = (ArrayList<?>) newList.invokeExact();
+        return (String) secret.invokeExact(sq, n) + " " + (double) superArea.invokeExact(new Big(side)) + " " + sq + " " + list.size();
+    }
+
+    public static String fields(double side, int n) throws Throwable {
+        MethodHandle getSide = L.findGetter(Square.class, "side", double.class);
+        MethodHandle getHits = L.findGetter(Square.class, "hits", int.class);
+        MethodHandle setHits = L.findSetter(Square.class, "hits", int.class);
+        MethodHandle getMade = L.findStaticGetter(Square.class, "made", int.class);
+        MethodHandle setMade = L.findStaticSetter(Square.class, "made", int.class);
+        Square sq = new Square(side);
+        setHits.invokeExact(sq, n);
+        setMade.invokeExact(n * 2);
+        return (double) getSide.invokeExact(sq) + " " + (int) getHits.invokeExact(sq) + " " + (int) getMade.invokeExact();
+    }
+
+    public static String wrongTypes(int which) throws Throwable {
+        MethodHandle max = L.findStatic(Math.class, "max", MethodType.methodType(int.class, int.class, int.class));
+        try {
+            switch (Math.floorMod(which, 5)) {
+                case 0: return "" + (long) max.invokeExact(1, 2);
+                case 1: return "" + (int) max.invokeExact(1L, 2);
+                case 2: return "" + (Object) max.invokeExact(1, 2);
+                case 3: return "" + (long) max.invoke((short) 1, (byte) 2);
+                default: return "" + max.invoke("a", 2);
+            }
+        } catch (WrongMethodTypeException | ClassCastException e) {
+            return e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    public static String missing(int which) {
+        try {
+            switch (Math.floorMod(which, 5)) {
+                case 0: return "" + L.findStatic(Math.class, "nope", MethodType.methodType(int.class));
+                case 1: return "" + L.findVirtual(String.class, "length", MethodType.methodType(long.class));
+                case 2: return "" + L.findStatic(String.class, "length", MethodType.methodType(int.class));
+                case 3: return "" + L.findGetter(Square.class, "nothing", int.class);
+                default: return "" + MethodHandles.publicLookup().findVirtual(Square.class, "secret", MethodType.methodType(String.class, int.class));
+            }
+        } catch (ReflectiveOperationException e) {
+            return e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    public static String adapted(int a, String s) throws Throwable {
+        MethodHandle label = L.findStatic(Square.class, "label", MethodType.methodType(String.class, String.class, int.class));
+        MethodHandle bound = label.bindTo(s);
+        MethodHandle inserted = MethodHandles.insertArguments(label, 1, a);
+        MethodHandle generic = label.asType(MethodType.methodType(Object.class, Object.class, Integer.class));
+        MethodHandle dropped = MethodHandles.dropArguments(label, 1, double.class, long.class);
+        MethodHandle swapped = MethodHandles.permuteArguments(label, MethodType.methodType(String.class, int.class, String.class), 1, 0);
+        return (String) bound.invokeExact(a) + " " + (String) inserted.invokeExact(s) + " " + (Object) generic.invokeExact((Object) s, (Integer) a)
+            + " " + (String) dropped.invokeExact(s, 1.5, 2L, a) + " " + (String) swapped.invokeExact(a, s) + " " + label.invokeWithArguments(s, a)
+            + " " + label.invokeWithArguments(Arrays.asList(s, a));
+    }
+
+    public static String combined(int a, String s) throws Throwable {
+        MethodHandle length = L.findVirtual(String.class, "length", MethodType.methodType(int.class));
+        MethodHandle max = L.findStatic(Math.class, "max", MethodType.methodType(int.class, int.class, int.class));
+        MethodHandle upper = L.findVirtual(String.class, "toUpperCase", MethodType.methodType(String.class));
+        MethodHandle isEmpty = L.findVirtual(String.class, "isEmpty", MethodType.methodType(boolean.class));
+        MethodHandle maxOfLength = MethodHandles.filterArguments(max, 0, length);
+        MethodHandle lengthOfUpper = MethodHandles.filterReturnValue(upper, length);
+        MethodHandle guarded = MethodHandles.guardWithTest(isEmpty, MethodHandles.dropArguments(MethodHandles.constant(String.class, "<empty>"), 0, String.class), upper);
+        MethodHandle folded = MethodHandles.foldArguments(max, MethodHandles.dropArguments(MethodHandles.constant(int.class, 7), 0, int.class));
+        MethodHandle identity = MethodHandles.identity(String.class);
+        return (int) maxOfLength.invokeExact(s, a) + " " + (int) lengthOfUpper.invokeExact(s) + " " + (String) guarded.invokeExact(s) + " "
+            + (String) guarded.invokeExact("") + " " + (int) folded.invokeExact(a) + " " + (String) identity.invokeExact(s);
+    }
+
+    public static String exceptions(int which) throws Throwable {
+        MethodHandle parse = L.findStatic(Integer.class, "parseInt", MethodType.methodType(int.class, String.class));
+        MethodHandle handler = MethodHandles.dropArguments(MethodHandles.constant(int.class, -1), 0, NumberFormatException.class, String.class);
+        MethodHandle safe = MethodHandles.catchException(parse, NumberFormatException.class, handler);
+        MethodHandle thrower = MethodHandles.throwException(int.class, IllegalStateException.class);
+        String[] inputs = {"12", "x", "-7", ""};
+        String s = inputs[Math.floorMod(which, inputs.length)];
+        String r = (int) safe.invokeExact(s) + " ";
+        try {
+            r += (int) parse.invokeExact(s);
+        } catch (NumberFormatException e) {
+            r += "NFE";
+        }
+        try {
+            r += (int) thrower.invokeExact(new IllegalStateException("thrown " + which));
+        } catch (IllegalStateException e) {
+            r += " " + e.getMessage();
+        }
+        return r;
+    }
+
+    public static String arraysAndSpreading(int a, int b) throws Throwable {
+        MethodHandle max = L.findStatic(Math.class, "max", MethodType.methodType(int.class, int.class, int.class));
+        MethodHandle spread = max.asSpreader(int[].class, 2);
+        MethodHandle asList = L.findStatic(Arrays.class, "asList", MethodType.methodType(List.class, Object[].class));
+        MethodHandle collect = asList.asCollector(Object[].class, 3);
+        MethodHandle get = MethodHandles.arrayElementGetter(int[].class);
+        MethodHandle set = MethodHandles.arrayElementSetter(int[].class);
+        MethodHandle len = MethodHandles.arrayLength(int[].class);
+        int[] arr = {a, b, 0};
+        set.invokeExact(arr, 2, a + b);
+        return (int) spread.invokeExact(new int[] {a, b}) + " " + (List<?>) collect.invokeExact((Object) "x", (Object) a, (Object) b) + " "
+            + (int) get.invokeExact(arr, 2) + " " + (int) len.invokeExact(arr) + " " + asList.isVarargsCollector() + " "
+            + asList.invoke("p", "q") + " " + asList.invokeWithArguments(1, 2, 3);
+    }
+
+    public static String reflected(int n) throws Throwable {
+        MethodHandle viaMethod = L.unreflect(Square.class.getDeclaredMethod("label", String.class, int.class));
+        MethodHandle viaCtor = L.unreflectConstructor(Square.class.getDeclaredConstructor(double.class));
+        MethodHandle viaField = L.unreflectGetter(Square.class.getDeclaredField("side"));
+        MethodHandle virt = L.unreflect(Shape.class.getMethod("area"));
+        Square sq = (Square) viaCtor.invokeExact((double) n);
+        return (String) viaMethod.invokeExact("r", n) + " " + (double) viaField.invokeExact(sq) + " " + (double) virt.invokeExact((Shape) sq)
+            + " " + L.revealDirect(viaMethod).getName() + " " + L.revealDirect(virt).getReferenceKind() + " " + viaMethod.type();
+    }
+}

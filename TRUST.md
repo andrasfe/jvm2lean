@@ -172,8 +172,59 @@ specification or, where that is silent, from what HotSpot does.
   `VarHandle` becomes a generated call site that runs the JDK's own linkage
   (`MethodHandleNatives.linkMethod`) and then calls the method it returned. The JVM's side
   of that — resolving a `MemberName`, with the access check of JVMS §5.4.4 — is a native
-  method of the model; where it would need what its own record lacks (which packages a
-  module exports to which), the run is unsupported.
+  method of the model (methods of every kind, constructors, fields; with the modules'
+  exports and the module graph as their descriptors have them); where it would need what
+  its own record lacks (an export or a read edge added at run time), the run is unsupported.
+  An error of resolution is the JVM's `LinkageError` with a detail message of which only
+  the identity is known.
+
+- **Method handles are interpreted.** HotSpot calls a method handle through bytecode the
+  JDK generates at run time from the handle's *lambda form* (`java.lang.invoke.LambdaForm`:
+  a list of calls); the JDK also has an interpreter for lambda forms
+  (`LambdaForm.interpretWithArguments`) and may use either. The model cannot define
+  generated classes, so it always uses the interpreter — the JDK's own code, run like any
+  other:
+  - a call site `mh.invokeExact(...)` / `mh.invoke(...)` becomes a generated method that
+    does what the JDK's invoker for the site's type does: the null check,
+    `Invokers.checkExactType` (the `WrongMethodTypeException`) or `checkGenericType`
+    (`asType`), then `MethodHandle.invokeBasic`;
+  - `invokeBasic` (a native of the JVM) boxes the arguments and runs the interpreter on the
+    handle's lambda form (`tools/rt/.../ModelHandles.java`, a class of the model compiled
+    into `java.lang.invoke`);
+  - the interpreter calls each function of a lambda form through
+    `LambdaForm.NamedFunction.invokeWithArguments`, whose JDK body needs generated code
+    again; its body in the model (`Boot.PATCHES`) calls the method the function names
+    directly, with the arguments unboxed — the method itself, or the one the receiver's
+    class selects (JVMS §5.4.6, computed from the class files' tables) — reads or writes
+    the field it names, or, for the JVM's own linkers (`linkToStatic`, ..., `invokeBasic`),
+    does what the JVM specification says they do;
+  - `LambdaForm.prepare` and `compileToBytecode`, which would generate the bytecode, do
+    nothing.
+  What you trust here: that the JDK's interpreter computes what the bytecode generated from
+  the same lambda form computes. The classes of handles that carry values
+  (`BoundMethodHandle$Species_*`) are defined at run time like proxy classes: generated
+  when the program is translated by the JDK's own generator, for the usual kinds of values
+  (`tools/.../Species.java` lists them); another species is unsupported. Not modelled:
+  hidden classes (`Lookup.defineHiddenClass`, `LambdaMetafactory` called directly,
+  `MethodHandleProxies`), handles on caller-sensitive methods, the foreign function
+  interface.
+  A method reached only through a handle or reflection is part of the program if the class
+  and the name are written at the lookup (`lookup.findVirtual(X.class, "name", ...)`,
+  `X.class.getMethod("name")`), if it belongs to the subject, or if the JDK's lambda forms
+  name it; calling any other is unsupported.
+
+- **Serialization** runs the JDK's own code (`java.io.ObjectOutputStream`,
+  `ObjectStreamClass`); the methods it looks up by name (`writeObject`, `readObject`,
+  `readResolve`, ..., the constructors without parameters) are part of the program for
+  every serializable class the program can instantiate.
+
+- **Compression.** `java.util.zip.Inflater` is a function of the compressed data (RFC 1950,
+  RFC 1951: `JVM/Zip.lean`, with zlib's checks and messages); how far zlib reads ahead when
+  its output buffer is full is the environment's. What a `Deflater` produces is the
+  environment's altogether — any valid compression is a correct answer of zlib, and which
+  one it gives depends on its version — checked by the model wherever the stream must be
+  whole (a flush, the end): it must decompress to the input, else the run is unsupported.
+  The test environments compress with stored blocks and with the fixed Huffman code.
 
 - **Reflection** shows what the class files say (`JVM.Meta`, written by the translator).
   The order in which `getDeclaredMethods` lists methods is unspecified and chosen by the
