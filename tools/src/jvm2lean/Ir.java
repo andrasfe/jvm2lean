@@ -372,6 +372,7 @@ public final class Ir {
         if (c == 'L') return "(.cls " + ids.cls(desc.substring(1, desc.length() - 1)) + ")";
         if (c == 'J') return ".long";
         if (c == 'D') return ".double";
+        if (c == 'V') return ".void";
         return "(.prim ." + elemKind(c) + ")";
     }
 
