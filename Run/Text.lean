@@ -252,6 +252,9 @@ structure Settings where
   platformProps : Array (Option String) := #[]
   /-- The bytes on standard input (line `stdin <hex>`). -/
   stdin : List Nat := []
+  /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
+      JVM that the outcomes are compared with they are initialised once, not in every run. -/
+  warm : Array String := #[]
 
 /-- SplitMix64's output function: the pseudo-random answers of the test environments. -/
 def mix (z : UInt64) : UInt64 :=
@@ -500,6 +503,10 @@ def parseSettings (text : String) : Except String Settings := do
       match unhex v with
       | some s => out := { out with stdin := s.toUTF8.toList.map (·.toNat) }
       | none => throw s!"bad line: {line}"
+    | ["warm", v] =>
+      match unhex v with
+      | some s => out := { out with warm := out.warm.push s }
+      | none => throw s!"bad line: {line}"
     | ["platprop", "null"] => out := { out with platformProps := out.platformProps.push none }
     | ["platprop", v] =>
       match unhex v with
@@ -725,6 +732,19 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     | some (.returned _ h) => .ok h
     | o => .error ("the start-up did not complete: " ++ showOutcome P #[] 0 o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
+
+/-- Initialise the classes named in `names` that are part of the program, in order. -/
+def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
+  names.foldl (fun acc name =>
+    match acc with
+    | .error e => .error e
+    | .ok h =>
+      match l.byName.get? name with
+      | none => .ok h
+      | some c =>
+        match runFast P 100000000 (.init c h) with
+        | some (.returned _ h') => .ok h'
+        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P #[] 0 o)) (.ok h)
 
 /-- Run a case in every test environment (each with its own start-up, which already asks
     the environment for a few things).  Different outcomes mean the result depends on

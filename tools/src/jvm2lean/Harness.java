@@ -843,11 +843,19 @@ public final class Harness {
         pf.setAccessible(true);
         for (String s : (String[]) pf.invoke(null)) sb.append("platprop ").append(s == null ? "null" : Ir.hex(s)).append('\n');
         sb.append("stdin ").append(Ir.hex(STDIN)).append('\n');
+        for (String w : WARM) sb.append("warm ").append(Ir.hex(w)).append('\n');
         return sb.toString();
     }
 
     /** What every run finds on its standard input (the model's test environments are given the same bytes). */
     static final String STDIN = "12 7 hello\n3.5 world\n-4 true\nlast line\n";
+
+    /**
+     * Classes of the JDK with a long static initialiser.  This JVM initialises them once; the
+     * model's interpreter is told to initialise them once as well, before the cases, instead of
+     * in every case.
+     */
+    static final String[] WARM = {"java/math/BigInteger", "java/math/BigDecimal"};
 
     /** A run that allocates more than this is not compared (the model has no notion of memory). */
     private static final long MAX_ALLOCATION = 32L << 20;
