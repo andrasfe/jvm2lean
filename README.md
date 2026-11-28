@@ -24,8 +24,9 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
 
 1. **Model** (`JVM/`): an executable semantics `JVM.run` of the JVM's instruction set —
    objects, fields, arrays, all invocation kinds with the JVMS rules for resolution and
-   selection, static state and class initialisation, exceptions as objects with handlers,
-   monitors, IEEE 754 arithmetic — over a heap. Integers are `BitVec 32/64`; floats are bit
+   selection, static state and class initialisation (also when it fails), exceptions as
+   objects with handlers, monitors, IEEE 754 arithmetic, the end of the JVM
+   (`System.exit`) — over a heap. Integers are `BitVec 32/64`; floats are bit
    patterns with arithmetic written from scratch. What is outside the model is an explicit
    `unsupported`, never an approximation.
 2. **The JDK is not modelled, it is executed.** `HashMap.put`, `StringBuilder.append`,
@@ -94,8 +95,13 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
-mainly: virtual threads, method handles other than `VarHandle`s, classes defined at run
-time, sockets, `StackWalker`, and locale data other than English. Programs with several threads, and programs that look at a stack trace, run on a
+mainly: sockets; classes whose bytes are made at run time (hidden classes,
+`LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
+the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's
+desktop, management and preferences libraries; the stack of the program's caller and of
+other threads; `Thread.getAllStackTraces`; preview features. Files, standard streams and
+processes the program starts are the environment's (`JVM.Env`): a statement holds for
+whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that
 is tested against the JVM like the first and proved to agree with it on one thread; the
 theorems about the subject are about one thread.
