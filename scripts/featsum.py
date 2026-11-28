@@ -17,6 +17,8 @@ for k, e in exp.items():
     p = per[mid]
     if a == e or (e.startswith("threw ") and a.startswith("threw ") and a.split(" ")[1] == e.split(" ")[1] and a.split(" ")[2] == "?"):
         p["agree"] += 1
+    elif a.startswith("envdep "):
+        p["uns"]["(environment-dependent: the two test environments give different outcomes)"] += 1
     elif a.startswith("unsupported "):
         try: r = bytes.fromhex(a.split(' ')[1]).decode()
         except Exception: r = a

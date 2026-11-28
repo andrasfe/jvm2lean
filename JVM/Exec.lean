@@ -115,7 +115,6 @@ def Heap.dispatchClass (h : Heap) (a : Nat) : Except Outcome Nat :=
   | some (.iarr _ _) => .ok Cls.object
   | some (.larr _ _) => .ok Cls.object
   | some (.rarr _ _) => .ok Cls.object
-  | some (.mirror _) => .ok Cls.class_
   | o => .error (badObj o)
 
 def selectFor (P : Program) (c g : Nat) : Resolved :=
@@ -185,6 +184,8 @@ def invokeStep (P : Program) (k : Req → Option Outcome) (t : Target) (args : L
           (match P.native P.classes gm.name args h1 with
            | .ret v h2 => some (.returned v h2)
            | .sys e msg h2 => k (.sys e msg h2)
+           | .call t' args' h2 => k (.invoke t' args' h2)
+           | .init c h2 => k (.init c h2)
            | .fail o => some o)
         else k (.exec gm (entryFrame gm args) h1)
 

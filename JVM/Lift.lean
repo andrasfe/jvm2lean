@@ -197,6 +197,8 @@ theorem invokeStep_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono
           cases P.native P.classes gm.name args h1 with
           | ret v h2 => exact fun hh => hh
           | sys e msg h2 => exact fun hh => hk _ _ hh
+          | call t' args' h2 => exact fun hh => hk _ _ hh
+          | init c h2 => exact fun hh => hk _ _ hh
           | fail o2 => exact fun hh => hh
 
 theorem initStep_mono (P : Program) {k k' : Req → Option Outcome} (hk : Mono k k') (c : Nat) (h : Heap)
@@ -583,6 +585,10 @@ theorem Heap.withRArr_map {β γ : Type} (F : β → γ) (h : Heap) (r : Ref) (x
     | none => rfl
     | some o => cases o <;> rfl
 
+theorem Ref.withAddr_map {β γ : Type} (F : β → γ) (r : Ref) (x : β) (k : Nat → β) :
+    F (r.withAddr x k) = r.withAddr (F x) (fun a => F (k a)) := by
+  cases r <;> rfl
+
 theorem Heap.withArrLen_map {β γ : Type} (F : β → γ) (h : Heap) (r : Ref) (x : β)
     (y : Outcome → β) (k : Nat → β) :
     F (h.withArrLen r x y k) = h.withArrLen r (F x) (fun o => F (y o)) (fun n => F (k n)) := by
@@ -665,6 +671,9 @@ theorem resume_withRArr (x : StepResult) (y : Outcome → StepResult) (k : Nat �
     (h.withRArr r x y k).resume P m fr kk =
       h.withRArr r (x.resume P m fr kk) (fun o => (y o).resume P m fr kk) (fun a e d => (k a e d).resume P m fr kk) :=
   Heap.withRArr_map (fun s => s.resume P m fr kk) h r x y k
+theorem resume_withAddr (x : StepResult) (k : Nat → StepResult) :
+    (r.withAddr x k).resume P m fr kk = r.withAddr (x.resume P m fr kk) (fun a => (k a).resume P m fr kk) :=
+  Ref.withAddr_map (fun s => s.resume P m fr kk) r x k
 theorem resume_withArrLen (x : StepResult) (y : Outcome → StepResult) (k : Nat → StepResult) :
     (h.withArrLen r x y k).resume P m fr kk =
       h.withArrLen r (x.resume P m fr kk) (fun o => (y o).resume P m fr kk) (fun n => (k n).resume P m fr kk) :=
@@ -710,6 +719,9 @@ theorem run_withRArr (x : AStep σ) (y : Outcome → AStep σ) (k : Nat → Ty �
     (h.withRArr r x y k).run P n m conc =
       h.withRArr r (x.run P n m conc) (fun o => (y o).run P n m conc) (fun a e d => (k a e d).run P n m conc) :=
   Heap.withRArr_map (fun s => s.run P n m conc) h r x y k
+theorem run_withAddr (x : AStep σ) (k : Nat → AStep σ) :
+    (r.withAddr x k).run P n m conc = r.withAddr (x.run P n m conc) (fun a => (k a).run P n m conc) :=
+  Ref.withAddr_map (fun s => s.run P n m conc) r x k
 theorem run_withArrLen (x : AStep σ) (y : Outcome → AStep σ) (k : Nat → AStep σ) :
     (h.withArrLen r x y k).run P n m conc =
       h.withArrLen r (x.run P n m conc) (fun o => (y o).run P n m conc) (fun l => (k l).run P n m conc) :=

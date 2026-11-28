@@ -51,6 +51,14 @@ inductive Ty where
   | arr (elem : Ty)
 deriving DecidableEq, Repr, Inhabited
 
+/-- A primitive type or `void` (the types whose `Class` object answers `isPrimitive()`). -/
+def Ty.isPrimitive : Ty → Bool
+  | .prim _ => true
+  | .long => true
+  | .double => true
+  | .void => true
+  | _ => false
+
 /-- A heap object. Primitive arrays store elements already normalised to their storage type
     (a `byte[]` element is sign-extended to `I32`, a `char[]` element zero-extended, a
     `float[]` holds bit patterns; `larr dbl` is a `long[]` or, with `dbl = true`, a `double[]`). -/
@@ -59,10 +67,10 @@ inductive HeapObj where
   | larr (dbl : Bool) (data : Array I64)
   /-- An array of references with component type `elem`. -/
   | rarr (elem : Ty) (data : Array Ref)
-  /-- An instance of class `cls`; `fields` is laid out as the class table says (inherited fields first). -/
+  /-- An instance of class `cls`; `fields` is laid out as the class table says (inherited fields first).
+      A `java.lang.Class` object is such an instance too; the type it stands for is recorded in
+      `Heap.mirrors`. -/
   | obj (cls : Nat) (fields : Array Value)
-  /-- The `java.lang.Class` object of type `t`. Its Java-level fields are not modelled. -/
-  | mirror (t : Ty)
   /-- An object the model knows nothing about except its identity (for example the detail
       message of some exceptions raised by the JVM). Any use of its contents is unsupported. -/
   | opaque (what : String)
@@ -73,13 +81,23 @@ deriving DecidableEq, Repr, Inhabited
     * `statics`: static fields of the classes whose initialisation has started (class id ↦ values).
     * `strings`: interned `String` objects (UTF-16 contents ↦ address), JLS §3.10.5.
     * `mirrors`: `java.lang.Class` objects created so far (type ↦ address).
-    * `thread`: the object `Thread.currentThread()` returns, once it has been asked for. -/
+    * `named`: objects the JVM itself keeps track of (the current thread, class loaders,
+      modules), by a name the model gives them.
+    * `asked`: how many times the program has asked its environment for something the JVM
+      specification leaves open (the time, an identity hash code, ...): each such question
+      gets its own answer (see `Env` in `JVM/Native.lean`).
+    * `out`: what has been written to the standard streams (file descriptor, bytes), newest first.
+    * `locks`: how often the thread has entered each object's monitor without leaving it
+      (address ↦ count; the model has one thread). -/
 structure Heap where
   objs : Array HeapObj := #[]
   statics : List (Nat × Array Value) := []
   strings : List (List Nat × Nat) := []
   mirrors : List (Ty × Nat) := []
-  thread : Option Nat := none
+  named : List (String × Nat) := []
+  asked : Nat := 0
+  out : List (Nat × List Nat) := []
+  locks : List (Nat × Nat) := []
 deriving DecidableEq, Repr, Inhabited
 
 namespace Heap
@@ -98,6 +116,23 @@ def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome
 /-- Replace the static fields of class `c`. -/
 def setStatics (h : Heap) (c : Nat) (vs : Array Value) : Heap :=
   { h with statics := (c, vs) :: h.statics.filter (fun p => !decide (p.1 = c)) }
+/-- How often the thread holds the monitor of the object at `a`. -/
+def lockCount (h : Heap) (a : Nat) : Nat := (h.locks.lookup a).getD 0
+/-- Enter the monitor of the object at `a` (JVMS §6.5 `monitorenter`: the entry count goes up). -/
+def lock (h : Heap) (a : Nat) : Heap :=
+  { h with locks := (a, h.lockCount a + 1) :: h.locks.filter (fun p => !decide (p.1 = a)) }
+/-- Leave it once (`monitorexit`: the entry count goes down; at zero the monitor is free). -/
+def unlock (h : Heap) (a : Nat) : Heap :=
+  { h with locks := bif decide (h.lockCount a ≤ 1) then h.locks.filter (fun p => !decide (p.1 = a))
+                    else (a, h.lockCount a - 1) :: h.locks.filter (fun p => !decide (p.1 = a)) }
+/-- The type the `java.lang.Class` object at address `a` stands for. -/
+def mirrorOf? (h : Heap) (a : Nat) : Option Ty :=
+  (h.mirrors.find? fun p => decide (p.2 = a)).map fun p => p.1
+/-- The object the JVM keeps under `name`; it is created as `o` when first asked for. -/
+def singleton (h : Heap) (name : String) (o : HeapObj) : Nat × Heap :=
+  match h.named.lookup name with
+  | some a => (a, h)
+  | none => (h.size, { h.alloc o with named := (name, h.size) :: h.named })
 end Heap
 
 /-- An activation record of one method. `pc` is an instruction index (not a byte offset). -/

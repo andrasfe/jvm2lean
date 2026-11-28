@@ -12,5 +12,10 @@ rsync -a --delete "$ROOT/JVM/" "$W/JVM/"
 rsync -a --delete "$ROOT/Run/" "$W/Run/"
 cp "$ROOT/JVM.lean" "$W/"
 export PATH="$HOME/.elan/bin:$PATH"
-( cd "$W" && LEAN_NUM_THREADS="${JVM2LEAN_THREADS:-2}" nice -n 19 lake build jvmrun 2>&1 | grep -v "^✔\|^ℹ\|^⚠\|^warning\|^$\|Hint\|apply\]\|Note:" | grep -v "^trace" >&2 || true )
+LOG="$W/build.log"
+if ! ( cd "$W" && LEAN_NUM_THREADS="${JVM2LEAN_THREADS:-2}" nice -n 19 lake build jvmrun > "$LOG" 2>&1 ); then
+  grep -v "^✔\|^ℹ\|^⚠\|^warning\|^$\|Hint\|apply\]\|Note:\|^trace" "$LOG" >&2
+  echo "devwork: BUILD FAILED" >&2
+  exit 1
+fi
 echo "$W/.lake/build/bin/jvmrun"

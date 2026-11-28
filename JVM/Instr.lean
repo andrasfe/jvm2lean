@@ -135,6 +135,16 @@ structure Class where
   /-- What JVMS §5.5 step 7 initialises before this class, in order: the superclass, then the
       superinterfaces that declare a non-abstract, non-static method. -/
   initFirst : List Nat := []
+  /-- Names of the static fields (for native methods that set one, and for rendering states). -/
+  staticNames : List String := []
+  /-- What the JVM stores in the field `modifiers` of the class's `java.lang.Class` object:
+      the access flags of the class (those of its `InnerClasses` entry for a member class). -/
+  modifiers : Nat := 0
+  /-- The defining class loader: 0 the bootstrap loader (`null` in Java), 1 the platform
+      class loader, 2 the application class loader. -/
+  loader : Nat := 0
+  /-- Name of the module of the class; empty for the unnamed module of the application. -/
+  module : String := "java.base"
 deriving Repr, Inhabited
 
 /-- Class, `<init>()V` and `<init>(Ljava/lang/String;)V` of an exception the JVM raises by itself. -/
@@ -147,11 +157,25 @@ deriving Repr, Inhabited
 /-- The classes of a program, by id. -/
 abbrev ClassTable := Nat → Option Class
 
+/-- What an `invoke*` instruction names, after resolution: the class to initialise and the
+    method for `invokestatic`; the method to run for `invokespecial`; the resolved method,
+    from which the receiver's class selects, for `invokevirtual` and `invokeinterface`. -/
+inductive Target where
+  | static (c g : Nat)
+  | special (g : Nat)
+  | virtual (g : Nat)
+  | interface (iface g : Nat)
+deriving DecidableEq, Repr, Inhabited
+
 /-- What a method implemented directly by the model does (see `JVM/Native.lean`). -/
 inductive NativeResult where
   | ret (v : Option Value) (h : Heap)
   /-- It makes the JVM raise an exception. -/
   | sys (e : SysExn) (msg : SysMsg) (h : Heap)
+  /-- It behaves as this call does (and returns what it returns). -/
+  | call (t : Target) (args : List Value) (h : Heap)
+  /-- It initialises class `c` (JVMS §5.5) and returns nothing. -/
+  | init (c : Nat) (h : Heap)
   /-- Outside the model (`unsupported`) or ill-typed (`stuck`). -/
   | fail (o : Outcome)
 
@@ -211,6 +235,44 @@ def subTy (T : ClassTable) : Ty → Ty → Bool
 def select (T : ClassTable) (c g : Nat) : Option Nat :=
   match T c with
   | some C => C.vtable.lookup g
+  | none => none
+
+/-- The field values `fs` of an instance of class `c`, with field `name` set to `v`. -/
+def setField (T : ClassTable) (c : Nat) (fs : Array Value) (name : String) (v : Value) : Array Value :=
+  match (match T c with | some C => C.fieldNames.idxOf? name | none => none) with
+  | some i => fs.setIfInBounds i v
+  | none => fs
+
+/-- What the JVM stores in the field `modifiers` of the `java.lang.Class` object of a type:
+    a class's own modifiers; `public final abstract` for a primitive type; for an array type,
+    `final abstract` with the visibility of its innermost element type. -/
+def modifiersOf (T : ClassTable) : Ty → Nat
+  | .cls c => (match T c with | some C => C.modifiers | none => 0)
+  | .arr e => T.modifiersOf e % 8 + 0x410
+  | _ => 0x411
+
+/-- Number of the defining loader of a type (an array type has the loader of its element type). -/
+def loaderOf (T : ClassTable) : Ty → Nat
+  | .cls c => (match T c with | some C => C.loader | none => 0)
+  | .arr e => T.loaderOf e
+  | _ => 0
+
+/-- Name of the module of a type (an array type is in the module of its element type). -/
+def moduleOf (T : ClassTable) : Ty → String
+  | .cls c => (match T c with | some C => C.module | none => "java.base")
+  | .arr e => T.moduleOf e
+  | _ => "java.base"
+
+/-- Position of the instance field `name` in the layout of class `c`. -/
+def fieldIdx? (T : ClassTable) (c : Nat) (name : String) : Option Nat :=
+  match T c with
+  | some C => C.fieldNames.idxOf? name
+  | none => none
+
+/-- Position of the static field `name` among the static fields class `c` declares. -/
+def staticIdx? (T : ClassTable) (c : Nat) (name : String) : Option Nat :=
+  match T c with
+  | some C => C.staticNames.idxOf? name
   | none => none
 
 end ClassTable

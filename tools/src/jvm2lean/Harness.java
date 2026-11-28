@@ -691,6 +691,42 @@ public final class Harness {
         return x;
     }
 
+    /** Mirror of {@code System.newPrintStream}. */
+    private static java.io.PrintStream stdStream(java.io.OutputStream out, String enc) {
+        if (enc != null) {
+            return new java.io.PrintStream(new java.io.BufferedOutputStream(out, 128), true,
+                java.nio.charset.Charset.forName(enc, StandardCharsets.UTF_8));
+        }
+        return new java.io.PrintStream(new java.io.BufferedOutputStream(out, 128), true);
+    }
+
+    /** Mirror of {@code showOut} in Run/Text.lean. */
+    private static String written(int fd, java.io.ByteArrayOutputStream o) {
+        byte[] b = o.toByteArray();
+        if (b.length == 0) return "";
+        StringBuilder sb = new StringBuilder(" | out" + fd + " ");
+        for (byte x : b) sb.append(Character.forDigit((x >> 4) & 15, 16)).append(Character.forDigit(x & 15, 16));
+        return sb.toString();
+    }
+
+    /**
+     * What this JVM got from its launcher and operating system at start-up: the arrays
+     * {@code SystemProps.Raw.vmProperties()} and {@code platformProperties()}, in the format
+     * Run/Text.lean reads.  The model's start-up builds the system properties from them, as
+     * the JDK does.
+     */
+    public static String settings() throws ReflectiveOperationException {
+        Class<?> raw = Class.forName("jdk.internal.util.SystemProps$Raw");
+        StringBuilder sb = new StringBuilder();
+        Method vm = raw.getDeclaredMethod("vmProperties");
+        vm.setAccessible(true);
+        for (String s : (String[]) vm.invoke(null)) if (s != null) sb.append("vmprop ").append(Ir.hex(s)).append('\n');
+        Method pf = raw.getDeclaredMethod("platformProperties");
+        pf.setAccessible(true);
+        for (String s : (String[]) pf.invoke(null)) sb.append("platprop ").append(s == null ? "null" : Ir.hex(s)).append('\n');
+        return sb.toString();
+    }
+
     /** A run that allocates more than this is not compared (the model has no notion of memory). */
     private static final long MAX_ALLOCATION = 32L << 20;
     /** A run that takes longer than this is not compared. */
@@ -705,6 +741,12 @@ public final class Harness {
         long[] allocated = new long[1];
         com.sun.management.ThreadMXBean mx =
             (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        // the standard streams as System.initPhase1 creates them, over a buffer instead of the
+        // file descriptor: what reaches the buffer is what the program wrote to the descriptor
+        java.io.ByteArrayOutputStream o1 = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream o2 = new java.io.ByteArrayOutputStream();
+        System.setOut(stdStream(o1, System.getProperty("stdout.encoding")));
+        System.setErr(stdStream(o2, System.getProperty("stderr.encoding")));
         Thread t = new Thread(null, () -> {
             long before = mx.getCurrentThreadAllocatedBytes();
             try {
@@ -713,7 +755,7 @@ public final class Harness {
                 why[0] = "resource:" + e.getClass().getSimpleName();
             }
             allocated[0] = mx.getCurrentThreadAllocatedBytes() - before;
-        }, "subject", 512 * 1024);
+        }, "main", 512 * 1024);
         t.setDaemon(true);
         t.start();
         t.join(MAX_MILLIS);
@@ -726,6 +768,8 @@ public final class Harness {
             return null;
         }
         if (out[0] == null && why[0] == null) why[0] = "harness:no result";
-        return out[0];
+        if (out[0] == null) return null;
+        // not flushed: what is still in a stream's own buffer has not been written
+        return out[0] + written(1, o1) + written(2, o2);
     }
 }

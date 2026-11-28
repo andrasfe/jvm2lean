@@ -27,5 +27,9 @@ public final class Patterns {
     record Stop() implements Cmd { }
     public static int enumPattern(int a, int b) { Cmd c = a % 3 == 0 ? new Stop() : new Move(Dir.values()[Math.floorMod(a, 4)], b); return switch (c) { case Move(Dir d, int n) when d == Dir.N -> n; case Move(Dir d, int n) -> -n * d.ordinal(); case Stop s -> 0; }; }
     public static String enumConstSwitch(int a) { Object o = a % 2 == 0 ? Dir.values()[Math.floorMod(a, 4)] : (Object) "x"; return switch (o) { case Dir d when d == Dir.S -> "south"; case Dir d -> d.name(); default -> "none"; }; }
+    public static String enumQualified(int a) { Object o = a % 3 == 0 ? (Object) "x" : Dir.values()[Math.floorMod(a, 4)]; return switch (o) { case Dir.N -> "north"; case Dir.S -> "south"; case Dir d -> d.name(); case String s -> s; default -> "?"; }; }
+    public static int enumSelector(int a) { Dir d = a % 5 == 0 ? null : Dir.values()[Math.floorMod(a, 4)]; try { return switch (d) { case N -> 1; case E -> 2; case Dir x when x.ordinal() > 2 -> 3; case S -> 4; default -> 5; }; } catch (NullPointerException e) { return -1; } }
+    public static int enumGuards(int a, int b) { Dir d = Dir.values()[Math.floorMod(a, 4)]; return switch (d) { case Dir x when x == Dir.N && b > 0 -> 1; case N -> 2; case Dir x when x == Dir.E && b > 5 -> 3; case E, S -> 4; case W -> 5; }; }
+    public static String constants(int a, String s) { Object o = some(a, s); return switch (o) { case Integer i when i == 0 -> "zero"; case Integer i when i > 0 -> "pos"; case Integer i -> "neg"; case String t when t.isEmpty() -> "empty"; case String t when t.length() > 3 -> "long"; case String t -> "short"; case null, default -> "other"; }; }
     public static String primitiveNarrow(int a) { Object o = a; return o instanceof Integer i ? (i instanceof Integer ? "yes" + i : "no") : "never"; }
 }

@@ -91,7 +91,22 @@ public final class Transcriber {
         "java/lang/StringUTF16.isBigEndian:()Z",
         "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
         "jdk/internal/misc/CDS.initializeFromArchive:(Ljava/lang/Class;)V", "jdk/internal/misc/CDS.getCDSConfigStatus:()I",
-        "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V");
+        "jdk/internal/misc/CDS.getRandomSeedForDumping:()J",
+        "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
+        "java/lang/Class.initClassName:()Ljava/lang/String;",
+        "java/lang/Class.getDeclaringClass0:()Ljava/lang/Class;",
+        "java/lang/Class.getSimpleBinaryName0:()Ljava/lang/String;",
+        "java/lang/Class.getEnclosingMethod0:()[Ljava/lang/Object;",
+        "java/lang/Thread.holdsLock:(Ljava/lang/Object;)Z",
+        "java/lang/Object.notify:()V", "java/lang/Object.notifyAll:()V",
+        "java/lang/System.nanoTime:()J", "java/lang/System.currentTimeMillis:()J",
+        "java/lang/Object.hashCode:()I", "java/lang/System.identityHashCode:(Ljava/lang/Object;)I",
+        "java/lang/Runtime.availableProcessors:()I", "java/lang/Runtime.maxMemory:()J",
+        "java/lang/Runtime.totalMemory:()J", "java/lang/Runtime.freeMemory:()J",
+        "jdk/internal/util/SystemProps$Raw.vmProperties:()[Ljava/lang/String;",
+        "jdk/internal/util/SystemProps$Raw.platformProperties:()[Ljava/lang/String;",
+        "java/io/FileDescriptor.getHandle:(I)J", "java/io/FileDescriptor.getAppend:(I)Z",
+        "java/io/FileOutputStream.writeBytes:([BIIZ)V", "java/io/FileOutputStream.write:(IZ)V");
 
     /** Mirror of {@code JVM.isLinkageOnly}: native methods without any effect a program can observe. */
     public static boolean linkageOnly(String key) {
@@ -102,11 +117,13 @@ public final class Transcriber {
     private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
         "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
-        + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*)");
+        + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
+        + "|ensureClassInitialized0:.*)");
 
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
-        return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches();
+        return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
+            || key.startsWith(Boot.CLASS + ".");
     }
 
     /**
@@ -114,9 +131,7 @@ public final class Transcriber {
      * the model also calls the listed static method (as start-up does), so the field named in
      * {@link #REPRODUCED} holds what it holds in a running JVM.
      */
-    public static final Map<String, String[]> START_UP = Map.of(
-        // System.initPhase1 calls setJavaLangAccess(), which stores a stateless object
-        "jdk/internal/access/SharedSecrets", new String[] {"java/lang/System", "setJavaLangAccess", "()V"});
+    public static final Map<String, String[]> START_UP = Map.of();
     /**
      * Constants the JVM injects into static fields at start-up, with the values the model
      * assumes: a 64-bit little-endian platform that allows unaligned access (x86-64, AArch64).
@@ -124,9 +139,56 @@ public final class Transcriber {
     public static final Map<String, Object[][]> INJECTED = Map.of(
         "jdk/internal/misc/UnsafeConstants", new Object[][] {
             {"ADDRESS_SIZE0", "I", 8}, {"BIG_ENDIAN", "Z", 0}, {"UNALIGNED_ACCESS", "Z", 1}});
-    public static final Set<String> REPRODUCED = Set.of("jdk/internal/access/SharedSecrets.javaLangAccess",
+    /**
+     * Static fields of the JDK that are written outside their class's static initialiser and
+     * still have a known value when the program starts, because every write before that
+     * happens in code the model's start-up runs too ({@link Boot}).
+     */
+    public static final Set<String> REPRODUCED = Set.of(
         "jdk/internal/misc/UnsafeConstants.ADDRESS_SIZE0", "jdk/internal/misc/UnsafeConstants.BIG_ENDIAN",
-        "jdk/internal/misc/UnsafeConstants.UNALIGNED_ACCESS");
+        "jdk/internal/misc/UnsafeConstants.UNALIGNED_ACCESS",
+        // System.initPhase1
+        "java/lang/System.props", "java/lang/System.lineSeparator", "java/lang/System.in", "java/lang/System.out",
+        "java/lang/System.err", "java/lang/System.initialIn", "java/lang/System.initialErr",
+        "java/lang/System.notSupportedJnuEncoding",
+        "jdk/internal/misc/VM.savedProps", "jdk/internal/misc/VM.directMemory", "jdk/internal/misc/VM.pageAlignDirectMemory",
+        // set by Boot.boot in place of phases 2 and 3
+        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl");
+
+    /**
+     * Static fields of the JDK that are written outside a static initialiser but whose value
+     * never changes what a program observes, whatever the JVM's start-up left in them:
+     * <ul>
+     *   <li>jdk.internal.access.SharedSecrets.*: each is set once, by the static initialiser of
+     *       the class it gives access to, and its getter triggers that initialiser if it has
+     *       not run;
+     *   <li>the fields of the class-data archive (the model's JVM runs without one);
+     *   <li>caches that are filled with the value a lookup computes, and that a lookup would
+     *       compute again.
+     * </ul>
+     * Reading them is modelled like any field; the model's own start-up leaves them as it
+     * leaves them.
+     */
+    public static boolean transparent(String owner, String field) {
+        if (owner.equals("jdk/internal/access/SharedSecrets")) return true;
+        // fields a class-data archive (CDS) restores: written only when an archive is dumped;
+        // without an archive they are null and the code computes what the archive would hold
+        if (field.startsWith("archived") || owner.endsWith("$ArchivedData")) return true;
+        return TRANSPARENT.contains(owner + "." + field);
+    }
+
+    private static final Set<String> TRANSPARENT = Set.of(
+        // Charset.lookup: the two most recently looked-up charsets (name -> the singleton)
+        "java/nio/charset/Charset.cache1", "java/nio/charset/Charset.cache2",
+        // Locale.getDefault: computed from the system properties when first asked for
+        "java/util/Locale.defaultLocale", "java/util/Locale.defaultDisplayLocale", "java/util/Locale.defaultFormatLocale",
+        // set by the static initialiser of ConstantDescs ("avoid circular initialization"); the
+        // code that reads it runs only after java.lang.constant.ConstantDescs is initialised
+        "jdk/internal/constant/ConstantUtils.CD_Object_array",
+        // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
+        "java/util/Formatter.DFS",
+        // tables of powers that grow on demand; their contents are fixed
+        "java/math/BigDecimal.BIG_TEN_POWERS_TABLE", "java/math/BigInteger.powerCache");
 
     /** class -> key of the synthetic initialiser that stands for its {@code <clinit>} plus start-up actions. */
     public final Map<String, String> clinitOverride = new HashMap<>();
@@ -149,17 +211,13 @@ public final class Transcriber {
         "java/lang/Math.abs:(F)F", "java/lang/Math.abs:(D)D", "java/lang/Class.desiredAssertionStatus:()Z",
         "java/lang/Math.sqrt:(D)D", "java/lang/Math.floor:(D)D", "java/lang/Math.ceil:(D)D", "java/lang/Math.rint:(D)D",
         "java/lang/Math.round:(D)J", "java/lang/Math.round:(F)I", "java/lang/Math.fma:(DDD)D", "java/lang/Math.fma:(FFF)F",
-        "java/lang/Math.pow:(DD)D",
-        "java/lang/Class.isArray:()Z", "java/lang/Class.isPrimitive:()Z", "java/lang/Class.isInterface:()Z",
-        "java/lang/Class.getComponentType:()Ljava/lang/Class;", "java/lang/Class.getName:()Ljava/lang/String;",
-        "java/lang/System.getProperty:(Ljava/lang/String;)Ljava/lang/String;",
-        "java/lang/System.getProperty:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
-        "jdk/internal/misc/VM.getSavedProperty:(Ljava/lang/String;)Ljava/lang/String;");
+        "java/lang/Math.pow:(DD)D");
 
     /**
      * {@code java.lang.Math} methods whose result the JDK specifies only up to an error bound
      * ("within 1 ulp", "within 2 ulps"): HotSpot replaces them by platform intrinsics that need not
-     * agree with the bytecode in {@code java.base}.  They have no exact meaning to model.
+     * agree with the bytecode in {@code java.base}.  The model answers with the cases the Javadoc
+     * fixes exactly and otherwise with a value its environment chooses ({@code JVM.libmExact}).
      * ({@code StrictMath} is exact and is transcribed like any other method.)
      */
     public static final Set<String> INEXACT_MATH = Set.of(
@@ -212,6 +270,17 @@ public final class Transcriber {
             for (String s : c.supers()) {
                 if (classes.get(s) != null) programClasses.add(s);
             }
+            // the classes its Class object can name: Class.getDeclaringClass, getEnclosingMethod
+            if (!c.hidden) {
+                try {
+                    String d = c.declaringClass();
+                    if (d != null) useClass(d);
+                } catch (IllegalStateException e) {
+                    // reported when the class table is written (Emit.nesting)
+                }
+                String[] em = c.enclosingMethod();
+                if (em != null) useClass(em[0]);
+            }
         }
         return c;
     }
@@ -249,6 +318,9 @@ public final class Transcriber {
         useClass(c.name);
         MethodInfo cl = c.clinit();
         if (cl != null) need(cl);
+        // Class.getEnumConstantsShared calls values() of an enum class (see Boot.PATCHES)
+        MethodInfo values = c.declared("values", "()[L" + c.name + ";");
+        if (values != null && values.isStatic() && c.cm.flags().has(AccessFlag.ENUM)) need(values);
         String[] hook = START_UP.get(c.name);
         Object[][] injected = INJECTED.get(c.name);
         if (hook != null || injected != null) {
@@ -312,6 +384,11 @@ public final class Transcriber {
         if (!layout.equals(List.of("value:[B", "coder:B", "hash:I", "hashIsZero:Z"))) {
             throw new IllegalStateException("java.lang.String has an unexpected layout in this JDK: " + layout);
         }
+        // the JVM's start-up
+        ClassInfo boot = classes.addSynthetic(Boot.classBytes(), true);
+        boot.hidden = false;
+        useClass(boot.name);
+        need(boot.declared(Boot.METHOD, "()V"));
         // arrays dispatch through Object; strings and class objects are created by the JVM
         instantiate(classes.get(Classes.OBJECT));
         instantiate(str);
@@ -342,8 +419,8 @@ public final class Transcriber {
     private void transcribe(MethodInfo mi) {
         MethodIr m = ir(mi);
         ClassInfo owner = mi.owner;
-        Optional<CodeModel> code = mi.mm.code();
-        if (INTRINSICS.contains(m.key())) {
+        Optional<CodeModel> code = Boot.patch(m.key()).or(() -> mi.mm.code());
+        if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
             m.isNative = true;
             m.isModelled = true;
             m.inProgram = true;
@@ -405,10 +482,16 @@ public final class Transcriber {
 
         // pass 2
         for (int idx = 0; idx < instrs.size(); idx++) {
-            Ins out = convert(instrs.get(idx), labelIdx, m, owner);
+            Ins out;
+            try {
+                out = convert(instrs.get(idx), labelIdx, m, owner);
+            } catch (RuntimeException e) {
+                throw new IllegalStateException("while transcribing " + m.key() + " instruction " + idx, e);
+            }
             out.line = lines.get(idx);
             m.code.add(out);
         }
+        if (mi.is(AccessFlag.SYNCHRONIZED)) synchronizedBody(m, owner);
         if (badHandler != null) {
             // a handler for a class that cannot be found would silently never catch
             m.handlers.clear();
@@ -417,6 +500,70 @@ public final class Transcriber {
                     "class:unavailable"));
             }
         }
+    }
+
+    /**
+     * JVMS §2.11.10: a synchronized method enters the monitor of its receiver (of the Class
+     * object of its class, if static) when it is invoked and leaves it when it completes,
+     * normally or by an exception.  The model has only the monitor instructions, so the body
+     * is wrapped the way javac compiles a synchronized block: enter; before each return, exit;
+     * and a handler for everything that exits and rethrows.
+     */
+    private void synchronizedBody(MethodIr m, ClassInfo owner) {
+        int lock = m.maxLocals;
+        m.maxLocals++;
+        List<Ins> out = new ArrayList<>();
+        if (m.isStatic) {
+            out.add(typed(Op.ldc_class, "L" + owner.name + ";", "ldc"));
+        } else {
+            Ins a = Ins.of(Op.aload);
+            a.n = 0;
+            out.add(a);
+        }
+        out.add(Ins.of(Op.dup));
+        Ins st = Ins.of(Op.astore);
+        st.n = lock;
+        out.add(st);
+        out.add(Ins.of(Op.monitorenter));
+        int start = out.size();
+        int n = m.code.size();
+        int[] map = new int[n + 1];
+        for (int i = 0; i < n; i++) {
+            map[i] = out.size();
+            Ins x = m.code.get(i);
+            if (x.isReturn()) {
+                Ins ld = Ins.of(Op.aload);
+                ld.n = lock;
+                ld.line = x.line;
+                Ins ex = Ins.of(Op.monitorexit);
+                ex.line = x.line;
+                out.add(ld);
+                out.add(ex);
+            }
+            out.add(x);
+        }
+        map[n] = out.size();
+        int handler = out.size();
+        Ins ld = Ins.of(Op.aload);
+        ld.n = lock;
+        out.add(ld);
+        out.add(Ins.of(Op.monitorexit));
+        out.add(Ins.of(Op.athrow));
+        for (Ins x : m.code) {
+            if (x.isBranch() || x.isSwitch()) x.target = map[x.target];
+            if (x.isSwitch()) for (int i = 0; i < x.targets.length; i++) x.targets[i] = map[x.targets[i]];
+        }
+        List<Ir.HandlerIr> hs = new ArrayList<>();
+        for (Ir.HandlerIr h : m.handlers) hs.add(new Ir.HandlerIr(map[h.start()], map[h.stop()], map[h.target()], h.catchType()));
+        hs.add(new Ir.HandlerIr(start, handler, handler, null));
+        m.handlers.clear();
+        m.handlers.addAll(hs);
+        List<Ir.LocalName> ls = new ArrayList<>();
+        for (Ir.LocalName l : m.localNames) ls.add(new Ir.LocalName(l.slot(), map[l.start()], map[l.end()], l.name()));
+        m.localNames.clear();
+        m.localNames.addAll(ls);
+        m.code.clear();
+        m.code.addAll(out);
     }
 
     // ---- one instruction ------------------------------------------------------------
@@ -602,7 +749,10 @@ public final class Transcriber {
                 try {
                     // the call site becomes a call of a static method of a generated class
                     int n = indyCount.merge(current.name, 1, Integer::sum);
-                    Desugar.Site site = Desugar.site(current.name + "$$Indy$" + n, x);
+                    Desugar.Site site = Desugar.site(current.name + "$$Indy$" + n, x, cn -> {
+                        ClassInfo ci = classes.get(cn);
+                        return ci == null ? null : ci.simpleName();
+                    });
                     classes.addSynthetic(site.classBytes(), current.fromJdk);
                     return invokeRef(Opcode.INVOKESTATIC, site.cls(), site.name(), site.desc(), false, current);
                 } catch (Desugar.Unsupported e) {
@@ -663,7 +813,13 @@ public final class Transcriber {
         FieldInfo f = classes.resolveField(c, name, desc);
         if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
         useClass(f.owner.name);
-        if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f) && !REPRODUCED.contains(f.owner.name + "." + name)) {
+        if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class")
+            && (name.equals("protectionDomain") || name.equals("signers") || name.equals("classData"))) {
+            // set by the class loader that defined the class; the model does not have them
+            return Ins.unsupported("getfield java/lang/Class." + name + " (set by the class loader)", "jvm-state");
+        }
+        if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f) && !REPRODUCED.contains(f.owner.name + "." + name)
+            && !transparent(f.owner.name, name)) {
             return Ins.unsupported("getstatic " + f.owner.name + "." + name
                 + " (its value depends on what the JVM and the library did before the program started)", "jvm-state");
         }
@@ -688,10 +844,6 @@ public final class Transcriber {
     private Ins invokeRef(Opcode opc, String owner, String name, String desc, boolean isInterface, ClassInfo current) {
         String ref = owner + "." + name + ":" + desc;
         String mn = opc.name().toLowerCase();
-        if (INEXACT_MATH.contains(ref)) {
-            return Ins.unsupported(mn + " " + ref + " (the JDK specifies the result only to within 1-2 ulp)",
-                "float:inexact");
-        }
         // an array type as the receiver class: arrays have the methods of Object (JLS 10.7)
         ClassInfo c = useClass(owner.startsWith("[") ? Classes.OBJECT : owner);
         if (c == null) return Ins.unsupported(mn + " " + ref + " (class not available)", "class:unavailable");

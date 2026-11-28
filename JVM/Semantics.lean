@@ -15,18 +15,6 @@ namespace JVM
 
 /-! ### Result of one instruction -/
 
-/-- What a call instruction invokes. -/
-inductive Target where
-  /-- Method `g`; its declaring class `c` is initialised first (JVMS §6.5 `invokestatic`). -/
-  | static (c g : Nat)
-  /-- Method `g` on a non-null receiver, no dispatch (`invokespecial`). -/
-  | special (g : Nat)
-  /-- The method selected for the receiver's class from resolved method `g` (`invokevirtual`). -/
-  | virtual (g : Nat)
-  /-- The same for a method of interface `iface` (`invokeinterface`). -/
-  | interface (iface g : Nat)
-deriving DecidableEq, Repr, Inhabited
-
 inductive StepResult where
   /-- Continue in the same method. -/
   | next (fr : Frame) (h : Heap)
@@ -141,7 +129,6 @@ def RetTy.pushTo : (t : RetTy) → t.Carrier → List Value → List Value
     stuck (ill-typed) otherwise. -/
 def badObj : Option HeapObj → Outcome
   | some (.opaque what) => .unsupported ("use of " ++ what)
-  | some (.mirror _) => .unsupported "access to the fields of a java.lang.Class object"
   | _ => .stuck
 
 /-- UTF-16 code units of a string (Java's `char` sequence). -/
@@ -207,11 +194,38 @@ def strUnits? (h : Heap) (a : Nat) : Option (List Nat) :=
     else none
   | _ => none
 
-/-- The `java.lang.Class` object of type `t`: the same object every time. -/
-def mirror (h : Heap) (t : Ty) : Nat × Heap :=
+/-- The class-loader object of loader number `k`: `null` for the bootstrap loader, otherwise
+    an object of which the model only has the identity. -/
+def loaderObj (h : Heap) (k : Nat) : Ref × Heap :=
+  bif decide (k = 0) then (.null, h)
+  else (.addr (h.singleton ("class loader " ++ toString k) (.opaque "a class loader object")).1,
+        (h.singleton ("class loader " ++ toString k) (.opaque "a class loader object")).2)
+
+/-- The `java.lang.Module` object of the module called `name` (identity only). -/
+def moduleObj (h : Heap) (name : String) : Nat × Heap :=
+  h.singleton ("module " ++ name) (.opaque "a java.lang.Module object")
+
+/-- The `java.lang.Class` object of type `t`: the same object every time.  When the JVM
+    creates it, it sets the fields `componentType`, `modifiers`, `primitive`, `classLoader`
+    and `module` (the constructor of `java.lang.Class` documents this); the other fields
+    start out as in any new object. -/
+def mirror (T : ClassTable) (h : Heap) (t : Ty) : Nat × Heap :=
   match h.mirrors.lookup t with
   | some a => (a, h)
-  | none => (h.size, { h.alloc (.mirror t) with mirrors := (t, h.size) :: h.mirrors })
+  | none =>
+    let comp : Ref × Heap :=
+      match t with
+      | .arr e => (.addr (mirror T h e).1, (mirror T h e).2)
+      | _ => (.null, h)
+    let ldr := comp.2.loaderObj (T.loaderOf t)
+    let mdl := ldr.2.moduleObj (T.moduleOf t)
+    let fs := T.fieldsOf Cls.class_
+    let fs := T.setField Cls.class_ fs "componentType" (.ref comp.1)
+    let fs := T.setField Cls.class_ fs "modifiers" (.int (BitVec.ofNat 32 (T.modifiersOf t)))
+    let fs := T.setField Cls.class_ fs "primitive" (.int (bif t.isPrimitive then 1#32 else 0#32))
+    let fs := T.setField Cls.class_ fs "classLoader" (.ref ldr.1)
+    let fs := T.setField Cls.class_ fs "module" (.ref (.addr mdl.1))
+    (mdl.2.size, { mdl.2.alloc (.obj Cls.class_ fs) with mirrors := (t, mdl.2.size) :: mdl.2.mirrors })
 
 /-- Run-time type of the object at `a`, if the model knows it. -/
 def tyOf? (h : Heap) (a : Nat) : Option Ty :=
@@ -221,8 +235,17 @@ def tyOf? (h : Heap) (a : Nat) : Option Ty :=
   | some (.larr true _) => some (.arr .double)
   | some (.rarr e _) => some (.arr e)
   | some (.obj c _) => some (.cls c)
-  | some (.mirror _) => some (.cls Cls.class_)
   | _ => none
+
+end Heap
+
+/-- Case distinction on a reference: `null`, or the address of an object. -/
+def Ref.withAddr {β : Type} (r : Ref) (onNull : β) (k : Nat → β) : β :=
+  match r with
+  | .null => onNull
+  | .addr a => k a
+
+namespace Heap
 
 /-- Dereference `r` as an array with 32-bit storage whose kind satisfies `ok`. -/
 def withIArr {β : Type} (h : Heap) (r : Ref) (ok : ElemKind → Bool) (onNull : β) (onBad : Outcome → β)
@@ -453,7 +476,7 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
   | .fconst v => .next (fr.advance (.float v :: fr.stack)) h
   | .dconst v => .next (fr.advance (.double v :: fr.stack)) h
   | .ldc_str s => .next (fr.advance (.ref (.addr (h.intern s).1) :: fr.stack)) (h.intern s).2
-  | .ldc_class t => .next (fr.advance (.ref (.addr (h.mirror t).1) :: fr.stack)) (h.mirror t).2
+  | .ldc_class t => .next (fr.advance (.ref (.addr (h.mirror P.classes t).1) :: fr.stack)) (h.mirror P.classes t).2
   -- locals
   | .iload n =>
     match getLocal fr.locals n with
@@ -773,16 +796,19 @@ def stepInstr (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
     | .ref r :: _ =>
       h.withObj r (.sys .nullPointer .none h) (fun o => .done o) fun a _ _ => .raise a h
     | _ => .done .stuck
-  -- Monitors. With a single thread, entering and leaving a monitor changes nothing that a
-  -- program can observe, PROVIDED the method obeys structured locking (JVMS §2.11.10), as all
-  -- code compiled from Java does; only the null check remains.
+  -- Monitors (JVMS §6.5).  The model has one thread, so entering never blocks; the entry
+  -- count is kept because leaving a monitor the thread does not own is an error, as are
+  -- `Object.wait` and `Object.notify` then.
   | .monitorenter =>
     match fr.stack with
-    | .ref r :: st => bif decide (r = .null) then .sys .nullPointer .none h else .next (fr.advance st) h
+    | .ref r :: st => r.withAddr (.sys .nullPointer .none h) fun a => .next (fr.advance st) (h.lock a)
     | _ => .done .stuck
   | .monitorexit =>
     match fr.stack with
-    | .ref r :: st => bif decide (r = .null) then .sys .nullPointer .none h else .next (fr.advance st) h
+    | .ref r :: st =>
+      r.withAddr (.sys .nullPointer .none h) fun a =>
+        bif decide (h.lockCount a = 0) then .sys .illegalMonitorState .none h
+        else .next (fr.advance st) (h.unlock a)
     | _ => .done .stuck
   -- arrays
   | .newarray k =>

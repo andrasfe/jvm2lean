@@ -245,7 +245,62 @@ public final class Emit {
             }
             sb.append("]");
         }
+        if (!c.ownStatic.isEmpty()) {
+            sb.append(", staticNames := [");
+            first = true;
+            for (FieldInfo f : c.ownStatic) {
+                sb.append(first ? "" : ", ").append(Ir.leanString(f.name));
+                first = false;
+            }
+            sb.append("]");
+        }
+        sb.append(", modifiers := ").append(c.modifiers());
+        if (c.loader() != 0) sb.append(", loader := ").append(c.loader());
+        if (!c.moduleName().equals("java.base")) sb.append(", module := ").append(Ir.leanString(c.moduleName()));
         return sb.append(" }").toString();
+    }
+
+    /**
+     * What the class file says about the nesting of a class ({@code JVM.Meta}): {id of the
+     * declaring class, simple name, id of the class of the EnclosingMethod attribute, name and
+     * descriptor of that method}; each null if absent.  Classes generated for invokedynamic
+     * call sites have none (a JVM hidden class has no such attributes).
+     */
+    private String[] nesting(ClassInfo c) {
+        String[] out = new String[5];
+        if (c.hidden) return out;
+        String[] e = c.innerEntry();
+        try {
+            String d = c.declaringClass();
+            if (d != null && t.programClasses.contains(d)) out[0] = String.valueOf(an.cls(d));
+        } catch (IllegalStateException ex) {
+            // Class.getDeclaringClass would throw IncompatibleClassChangeError: no entry, and the
+            // natives that would consult it are unsupported for this class... which the model
+            // cannot express per class; such class files do not come from javac
+            throw new IllegalStateException("class file with inconsistent InnerClasses attributes: " + ex.getMessage());
+        }
+        if (e != null && e[1] != null) out[1] = e[1];
+        String[] em = c.enclosingMethod();
+        if (em != null && t.programClasses.contains(em[0])) {
+            out[2] = String.valueOf(an.cls(em[0]));
+            out[3] = em[1];
+            out[4] = em[2];
+        }
+        return out;
+    }
+
+    /** (class, "values:()[L...;", method) for every enum class of the program: {@code JVM.Meta.declared}. */
+    private List<String[]> enumValues() {
+        List<String[]> out = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            ClassInfo c = t.classes.get(cn);
+            Classes.MethodInfo v = c.declared("values", "()[L" + cn + ";");
+            if (v == null || !v.isStatic()) continue;
+            MethodIr m = an.methods.get(v.key());
+            if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(cn)), "values:()[L" + cn + ";", String.valueOf(m.id)});
+        }
+        return out;
     }
 
     private List<String> initFirst(ClassInfo c) {
@@ -284,6 +339,15 @@ public final class Emit {
         }
         sb.append("\ninitfirst");
         for (String s : initFirst(c)) sb.append(' ').append(an.cls(s));
+        sb.append("\nstaticnames");
+        for (FieldInfo f : c.ownStatic) sb.append(' ').append(Ir.hex(f.name));
+        sb.append("\nmodifiers ").append(c.modifiers());
+        sb.append("\nloader ").append(c.loader());
+        sb.append("\nmodule ").append(Ir.hex(c.moduleName()));
+        String[] n = nesting(c);
+        if (n[0] != null) sb.append("\ndeclaring ").append(n[0]);
+        if (n[1] != null) sb.append("\nsimplename ").append(Ir.hex(n[1]));
+        if (n[2] != null) sb.append("\nenclosing ").append(n[2]).append(n[3] == null ? "" : " " + Ir.hex(n[3]) + " " + Ir.hex(n[4]));
         return sb.append("\nendclass\n").toString();
     }
 
@@ -473,9 +537,34 @@ public final class Emit {
         p.append("]\n\n/-- All classes, by class id, in rows of ").append(ROW).append(". -/\n");
         p.append("def classTable : Array (Array (Option JVM.Class)) := #[");
         for (int r = 0; r < classRows; r++) p.append(r == 0 ? "" : ", ").append("classRow").append(r);
-        p.append("]\n\n/-- The program every statement about the subject refers to. -/\n");
-        p.append("def Prog : JVM.Program where\n  methods := JVM.tableGet methodTable\n  classes := JVM.tableGet classTable\n");
-        p.append("  native := JVM.nativeCall\n");
+        p.append("]\n\n");
+        p.append("/-- Reflective data natives use: the `values()` method of each enum class. -/\n");
+        p.append("def refl : JVM.Meta where\n  declared := fun c s =>\n    match c, s with\n");
+        for (String[] ev : enumValues()) {
+            p.append("    | ").append(ev[0]).append(", ").append(Ir.leanString(ev[1])).append(" => some ").append(ev[2]).append("\n");
+        }
+        p.append("    | _, _ => none\n");
+        StringBuilder dc = new StringBuilder("  declaring := fun c =>\n    match c with\n");
+        StringBuilder sn = new StringBuilder("  simpleName := fun c =>\n    match c with\n");
+        StringBuilder en = new StringBuilder("  enclosing := fun c =>\n    match c with\n");
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            String[] n = nesting(t.classes.get(cn));
+            int id = an.cls(cn);
+            if (n[0] != null) dc.append("    | ").append(id).append(" => some ").append(n[0]).append("\n");
+            if (n[1] != null) sn.append("    | ").append(id).append(" => some ").append(Ir.leanString(n[1])).append("\n");
+            if (n[2] != null) {
+                en.append("    | ").append(id).append(" => some (").append(n[2]).append(", ")
+                    .append(n[3] == null ? "none" : "some (" + Ir.leanString(n[3]) + ", " + Ir.leanString(n[4]) + ")").append(")\n");
+            }
+        }
+        p.append(dc).append("    | _ => none\n").append(sn).append("    | _ => none\n").append(en).append("    | _ => none\n\n");
+        MethodIr boot = an.methods.get(Boot.KEY);
+        p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
+        p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");
+        p.append("/-- The program every statement about the subject refers to, in an environment. -/\n");
+        p.append("def Prog (env : JVM.Env) : JVM.Program where\n  methods := JVM.tableGet methodTable\n  classes := JVM.tableGet classTable\n");
+        p.append("  native := JVM.nativeCall env refl\n");
         p.append("  sys := fun e =>\n    match e with\n");
         for (Map.Entry<String, String> e : Transcriber.SYS_EXN.entrySet()) {
             p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
@@ -492,7 +581,7 @@ public final class Emit {
             String ns = classNs.get(m.owner) + "." + methodNs.get(m.key());
             f.append("\nnamespace ").append(ns).append("\n");
             f.append("/-- `").append(m.key()).append("` is where its id says. -/\n");
-            f.append("theorem at_prog : Prog.methods id = some method := rfl\n");
+            f.append("theorem at_prog (env : JVM.Env) : (Prog env).methods id = some method := rfl\n");
             f.append("end ").append(ns).append("\n");
         }
         f.append("\nend Gen\n");
@@ -520,6 +609,8 @@ public final class Emit {
         for (Map.Entry<String, String> s : Transcriber.SYS_EXN.entrySet()) {
             ir.append("sys ").append(s.getKey()).append(' ').append(e.sysInfo(s.getValue(), true)).append('\n');
         }
+        MethodIr boot = an.methods.get(Boot.KEY);
+        if (boot != null) ir.append("boot ").append(an.cls(Boot.CLASS)).append(' ').append(boot.id).append('\n');
         for (MethodIr m : an.program) if (m != null && m.inProgram) ir.append(m.text(an));
         return ir.toString();
     }

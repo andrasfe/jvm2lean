@@ -321,8 +321,8 @@ public final class Lifter {
                 }
                 case ldc_class: {
                     String t = leanTyTerm(x.ty);
-                    st.push(T.R, "(Ref.addr (Heap.mirror " + st.heap + " " + t + ").1)");
-                    st.setHeap("(Heap.mirror " + st.heap + " " + t + ").2");
+                    st.push(T.R, "(Ref.addr (Heap.mirror P.classes " + st.heap + " " + t + ").1)");
+                    st.setHeap("(Heap.mirror P.classes " + st.heap + " " + t + ").2");
                     break;
                 }
                 case iload: st.push(local(st, x.n, T.I)); break;
@@ -659,11 +659,24 @@ public final class Lifter {
                     return new Elim("Heap.withObj " + st.heap + " " + r.e,
                         List.of(new Arm(null, npe(st)), BAD, new Arm(a + " _ _", dispatch(st, a, st.heap))));
                 }
-                case monitorenter: case monitorexit: {
+                case monitorenter: {
                     SV r = st.pop(T.R);
                     Node exn = npe(st);
+                    String a = fresh("a");
+                    st.setHeap("(Heap.lock " + st.heap + " " + a + ")");
                     st.pc++;
-                    return new Cond("decide (" + r.e + " = Ref.null)", exn, exec(st));
+                    return new Elim("Ref.withAddr " + r.e, List.of(new Arm(null, exn), new Arm(a, exec(st))));
+                }
+                case monitorexit: {
+                    SV r = st.pop(T.R);
+                    Node exn = npe(st);
+                    Node imse = sys(st, "illegalMonitorState", "SysMsg.none");
+                    String a = fresh("a");
+                    String before = st.heap;
+                    st.setHeap("(Heap.unlock " + before + " " + a + ")");
+                    st.pc++;
+                    return new Elim("Ref.withAddr " + r.e, List.of(new Arm(null, exn),
+                        new Arm(a, new Cond("decide (Heap.lockCount " + before + " " + a + " = 0)", imse, exec(st)))));
                 }
                 case newarray: case newarray_long: case newarray_double: case anewarray: {
                     SV n = st.pop(T.I);
@@ -982,7 +995,14 @@ public final class Lifter {
         "print", "check", "eval", "reduce", "exit", "stop", "init_quot", "run_elab", "run_meta",
         "inBounds", "storeNorm", "lcmpVal", "isIntKind", "isByteKind", "isCharKind", "isShortKind", "isFloatKind",
         "decide", "some", "none", "correct", "not", "and", "or", "xor", "Program", "Target", "Ty", "RetTy",
-        "Outcome", "AStep", "HeapObj", "SysExn", "SysMsg", "nasMsg", "aioobeMsg", "divZeroMsg", "handlers", "hnd");
+        "Outcome", "AStep", "HeapObj", "SysExn", "SysMsg", "nasMsg", "aioobeMsg", "divZeroMsg", "handlers", "hnd",
+        // every other name defined directly in the namespace JVM (generated text refers to them unqualified)
+        "arrLoad", "arrStore", "badObj", "boolVal", "branch", "callStep", "catchAt", "clinitDone", "copyInRange",
+        "copyWithin", "covering", "dbin", "dispatch", "dun", "entryFrame", "execStep", "fbin", "getLocal", "ibin",
+        "initAll", "initStep", "intsOf", "invokeStep", "isLinkageOnly", "iun", "lbin", "lshift", "lun", "mkLocals",
+        "nativeCall", "negOr", "newArrayOf", "pairUnits", "primNamed", "propertyOf", "resolve", "run", "selectFor",
+        "setLocal", "splitArgs", "stackOp", "stepInstr", "strBytes", "strCoder", "switchStep", "sysStep", "tableGet",
+        "thenCall", "thenOk", "thenThrew", "utf16", "env", "boot");
 
     private String localName(int slot, int pc) {
         for (Ir.LocalName ln : m.localNames) {

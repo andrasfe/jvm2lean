@@ -34,8 +34,12 @@ public final class Main {
                 java.nio.file.Files.writeString(Path.of(args[2] + ".names"), names.toString());
                 break;
             }
+            case "settings":
+                java.nio.file.Files.writeString(Path.of(args[1]), Harness.settings());
+                break;
             case "randgen":
                 new RandGen(Long.parseLong(args[2])).run(Path.of(args[1]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
+                java.nio.file.Files.writeString(Path.of(args[1]).resolve("conf.env"), Harness.settings());
                 break;
             default: usage();
         }
@@ -115,6 +119,7 @@ public final class Main {
         List<Path> deps = jars(args, 5);
         java.nio.file.Files.createDirectories(out);
         Analysis a = analyse(classes, deps);
+        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings());
         new Harness(classes, a, seed, per, deps).run(out.resolve("subject.cases"), out.resolve("subject.expected"),
             out.resolve("subject.summary.tsv"));
     }

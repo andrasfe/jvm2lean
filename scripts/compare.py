@@ -10,6 +10,11 @@ Rules:
                             a reason listed in DATA_DEPENDENT is always "unverified": the method is
                             modelled, but this particular input makes it ask for something unspecified
   * model `outoffuel`    -> inconclusive
+  * model `envdep ...`   -> "envdep": the outcome depends on something the JVM specification leaves
+                            open (the clock, an identity hash code, the last bit of Math.sin, ...):
+                            the model's two test environments gave different outcomes, so there is
+                            no single outcome to compare with this JVM's
+  * model reached the test interpreter's resource limit -> inconclusive
   * `threw C m`: classes must agree; messages must agree unless the model says `?`
     (exceptions raised by the JVM itself: the JVMS does not specify their message)
   * anything else must be identical, including the final contents of array arguments.
@@ -62,15 +67,19 @@ def main():
     strict = "--no-unsupported" in sys.argv
     exp = load(args[0])
     act = load(args[1])
-    counts = {"cases": len(exp), "agree": 0, "inconclusive": 0, "unverified": 0, "mismatch": 0, "missing": 0}
+    counts = {"cases": len(exp), "agree": 0, "inconclusive": 0, "unverified": 0, "envdep": 0, "mismatch": 0,
+              "missing": 0}
+    resource = "unsupported " + "resource limit of the test interpreter".encode().hex()
     bad = []
     for cid, e in exp.items():
         a = act.get(cid)
         if a is None:
             counts["missing"] += 1
             bad.append((cid, e, "<no output>"))
-        elif a == "outoffuel":
+        elif a == "outoffuel" or a == resource:
             counts["inconclusive"] += 1
+        elif a.startswith("envdep "):
+            counts["envdep"] += 1
         elif a.startswith("unsupported") and (not strict or data_dependent(a)):
             counts["unverified"] += 1
         elif a.startswith("ret opaque") and not strict:

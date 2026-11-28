@@ -32,6 +32,13 @@ import java.util.List;
  *       conversions the Javadoc of {@code LambdaMetafactory} prescribes.  This mirrors the
  *       class {@code InnerClassLambdaMetafactory} generates.  As in HotSpot, a lambda that
  *       captures nothing is created once per call site.
+ *   <li>{@code ObjectMethods.bootstrap} (the {@code toString}, {@code hashCode} and
+ *       {@code equals} of a record): what the method handles built by
+ *       {@code java.lang.runtime.ObjectMethods} compute, in the same order of evaluation;
+ *   <li>{@code SwitchBootstraps.typeSwitch / enumSwitch} (pattern {@code switch}): the JDK
+ *       itself generates bytecode for these call sites
+ *       ({@code SwitchBootstraps.generateTypeSwitchSkeleton}); the same bytecode is generated
+ *       here, with the lazily resolved enum constants resolved in line.
  * </ul>
  *
  * Call sites of other bootstrap methods stay unsupported.
@@ -51,21 +58,335 @@ public final class Desugar {
     private static final ClassDesc CD_SB = ClassDesc.of("java.lang.StringBuilder");
     private static final String LMF = "Ljava/lang/invoke/LambdaMetafactory;";
     private static final String SCF = "Ljava/lang/invoke/StringConcatFactory;";
+    private static final String OM = "Ljava/lang/runtime/ObjectMethods;";
+    private static final String SWB = "Ljava/lang/runtime/SwitchBootstraps;";
 
     private Desugar() {}
 
     public static boolean handles(InvokeDynamicInstruction x) {
         String owner = x.bootstrapMethod().owner().descriptorString();
-        return owner.equals(LMF) || owner.equals(SCF);
+        return owner.equals(LMF) || owner.equals(SCF) || owner.equals(OM) || owner.equals(SWB);
     }
 
-    /** @param synthName internal name for the generated class */
-    public static Site site(String synthName, InvokeDynamicInstruction x) throws Unsupported {
+    /**
+     * @param synthName internal name for the generated class
+     * @param simpleName what {@code Class.getSimpleName()} returns for a class (by internal name)
+     */
+    public static Site site(String synthName, InvokeDynamicInstruction x,
+                            java.util.function.Function<String, String> simpleName) throws Unsupported {
         String owner = x.bootstrapMethod().owner().descriptorString();
         String bsm = x.bootstrapMethod().methodName();
         if (owner.equals(SCF)) return concat(synthName, x, bsm);
         if (owner.equals(LMF)) return lambda(synthName, x, bsm);
+        if (owner.equals(OM)) return objectMethods(synthName, x, bsm, simpleName);
+        if (owner.equals(SWB)) return switchSite(synthName, x, bsm);
         throw new Unsupported("bootstrap method " + bsm);
+    }
+
+    // ---- records: ObjectMethods.bootstrap -------------------------------------------
+
+    private static final ClassDesc CD_Objects = ClassDesc.of("java.util.Objects");
+
+    /** The static method {@code hashCode(T)} the JDK uses for a component of this type (ObjectMethods.hasher). */
+    private static void hashOf(CodeBuilder cb, ClassDesc t) {
+        String d = t.descriptorString();
+        if (d.length() == 1) {
+            ClassDesc w = ClassDesc.ofInternalName(wrapperOf(d.charAt(0)));
+            cb.invokestatic(w, "hashCode", MethodTypeDesc.of(ConstantDescs.CD_int, t));
+        } else {
+            cb.invokestatic(CD_Objects, "hashCode", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_Object));
+        }
+    }
+
+    private static Site objectMethods(String synthName, InvokeDynamicInstruction x, String bsm,
+                                      java.util.function.Function<String, String> simpleName) throws Unsupported {
+        if (!bsm.equals("bootstrap")) throw new Unsupported("bootstrap method " + bsm);
+        List<ConstantDesc> args = x.bootstrapArgs();
+        if (args.size() < 2 || !(args.get(0) instanceof ClassDesc rec) || !(args.get(1) instanceof String names)) {
+            throw new Unsupported("record method with unexpected bootstrap arguments");
+        }
+        List<DirectMethodHandleDesc> getters = new ArrayList<>();
+        for (int i = 2; i < args.size(); i++) {
+            if (!(args.get(i) instanceof DirectMethodHandleDesc g) || g.kind() != DirectMethodHandleDesc.Kind.GETTER
+                || !g.owner().equals(rec)) {
+                throw new Unsupported("record method whose component accessor is not a field of the record");
+            }
+            getters.add(g);
+        }
+        String method = x.name().stringValue();
+        MethodTypeDesc type = x.typeSymbol();
+        ClassDesc self = ClassDesc.ofInternalName(synthName);
+        ClassDesc CD_boolean = ConstantDescs.CD_boolean;
+        switch (method) {
+            case "equals": {
+                if (!type.equals(MethodTypeDesc.of(CD_boolean, rec, ConstantDescs.CD_Object))) throw new Unsupported("record equals of an unexpected type");
+                // ObjectMethods.makeEquals: this == o, or o is an instance of the record class and
+                // the components are equal, compared from the last one to the first
+                byte[] bytes = ClassFile.of().build(self, clb -> {
+                    clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+                    clb.withMethodBody("equals", type, ClassFile.ACC_STATIC, cb -> {
+                        Label notSame = cb.newLabel();
+                        Label isInst = cb.newLabel();
+                        cb.aload(0).aload(1).if_acmpne(notSame).iconst_1().ireturn();
+                        cb.labelBinding(notSame).aload(1).instanceOf(rec).ifne(isInst).iconst_0().ireturn();
+                        cb.labelBinding(isInst).aload(1).checkcast(rec).astore(2);
+                        for (int i = getters.size() - 1; i >= 0; i--) {
+                            DirectMethodHandleDesc g = getters.get(i);
+                            ClassDesc ft = ClassDesc.ofDescriptor(g.lookupDescriptor());
+                            Label equal = cb.newLabel();
+                            cb.aload(0).getfield(rec, g.methodName(), ft).aload(2).getfield(rec, g.methodName(), ft);
+                            switch (ft.descriptorString()) {
+                                case "Z": case "B": case "S": case "C": case "I": cb.if_icmpeq(equal); break;
+                                case "J": cb.lcmp().ifeq(equal); break;
+                                case "F":
+                                    cb.invokestatic(ClassDesc.of("java.lang.Float"), "compare", MethodTypeDesc.ofDescriptor("(FF)I")).ifeq(equal);
+                                    break;
+                                case "D":
+                                    cb.invokestatic(ClassDesc.of("java.lang.Double"), "compare", MethodTypeDesc.ofDescriptor("(DD)I")).ifeq(equal);
+                                    break;
+                                default:
+                                    cb.invokestatic(CD_Objects, "equals", MethodTypeDesc.of(CD_boolean, ConstantDescs.CD_Object,
+                                        ConstantDescs.CD_Object)).ifne(equal);
+                                    break;
+                            }
+                            cb.iconst_0().ireturn().labelBinding(equal);
+                        }
+                        cb.iconst_1().ireturn();
+                    });
+                });
+                return new Site(synthName, "equals", type.descriptorString(), bytes);
+            }
+            case "hashCode": {
+                if (!type.equals(MethodTypeDesc.of(ConstantDescs.CD_int, rec))) throw new Unsupported("record hashCode of an unexpected type");
+                // ObjectMethods.makeHashCode: 0, then for each component in order: 31 * result + hash
+                byte[] bytes = ClassFile.of().build(self, clb -> {
+                    clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+                    clb.withMethodBody("hashCode", type, ClassFile.ACC_STATIC, cb -> {
+                        cb.iconst_0();
+                        for (DirectMethodHandleDesc g : getters) {
+                            ClassDesc ft = ClassDesc.ofDescriptor(g.lookupDescriptor());
+                            cb.bipush(31).imul().aload(0).getfield(rec, g.methodName(), ft);
+                            hashOf(cb, ft);
+                            cb.iadd();
+                        }
+                        cb.ireturn();
+                    });
+                });
+                return new Site(synthName, "hashCode", type.descriptorString(), bytes);
+            }
+            case "toString": {
+                if (!type.equals(MethodTypeDesc.of(ConstantDescs.CD_String, rec))) throw new Unsupported("record toString of an unexpected type");
+                String[] nameList = names.isEmpty() ? new String[0] : names.split(";");
+                if (nameList.length != getters.size()) throw new Unsupported("record toString: name list and accessor list do not match");
+                String simple = simpleName.apply(rec.descriptorString().substring(1, rec.descriptorString().length() - 1));
+                if (simple == null) throw new Unsupported("record class not available");
+                // ObjectMethods.makeToString: the concatenation Simple[name1=v1, name2=v2] by
+                // StringConcatFactory; for a record without components, one string made at link time
+                StringBuilder recipe = new StringBuilder(simple).append('[');
+                List<ClassDesc> types = new ArrayList<>();
+                for (int i = 0; i < nameList.length; i++) {
+                    recipe.append(nameList[i]).append('=').append('\u0001');
+                    if (i != nameList.length - 1) recipe.append(", ");
+                    types.add(ClassDesc.ofDescriptor(getters.get(i).lookupDescriptor()));
+                }
+                recipe.append(']');
+                final String rcp = recipe.toString();
+                byte[] bytes = ClassFile.of().build(self, clb -> {
+                    clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+                    if (getters.isEmpty()) clb.withField("CONSTANT", ConstantDescs.CD_String, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
+                    clb.withMethodBody("toString", type, ClassFile.ACC_STATIC, cb -> {
+                        if (getters.isEmpty()) {
+                            Label have = cb.newLabel();
+                            cb.getstatic(self, "CONSTANT", ConstantDescs.CD_String).ifnonnull(have);
+                            cb.new_(CD_SB).dup().invokespecial(CD_SB, "<init>", MethodTypeDesc.ofDescriptor("()V"));
+                            cb.ldc(rcp).invokevirtual(CD_SB, "append", MethodTypeDesc.of(CD_SB, ConstantDescs.CD_String));
+                            cb.invokevirtual(CD_SB, "toString", MethodTypeDesc.of(ConstantDescs.CD_String));
+                            cb.putstatic(self, "CONSTANT", ConstantDescs.CD_String);
+                            cb.labelBinding(have).getstatic(self, "CONSTANT", ConstantDescs.CD_String).areturn();
+                        } else {
+                            emitConcat(cb, rcp, List.of(), types,
+                                i -> cb.aload(0).getfield(rec, getters.get(i).methodName(), types.get(i)));
+                            cb.areturn();
+                        }
+                    });
+                });
+                return new Site(synthName, "toString", type.descriptorString(), bytes);
+            }
+            default:
+                throw new Unsupported("record method " + method);
+        }
+    }
+
+    // ---- pattern switch: SwitchBootstraps -------------------------------------------
+
+    /** An enum constant used as a case label: {@code EnumDesc.of(ClassDesc, name)}. */
+    private record EnumLabel(ClassDesc cls, String name) {}
+
+    private static final ClassDesc CD_Enum = ClassDesc.of("java.lang.Enum");
+    private static final ClassDesc CD_Number = ClassDesc.of("java.lang.Number");
+    private static final ClassDesc CD_Character = ClassDesc.of("java.lang.Character");
+
+    /** A dynamic constant {@code ClassDesc.of(name)} / {@code ClassDesc.ofDescriptor(d)} as javac writes it, or null. */
+    private static ClassDesc classDescConstant(ConstantDesc c) {
+        if (c instanceof ClassDesc cd) return cd;
+        if (!(c instanceof java.lang.constant.DynamicConstantDesc<?> d)) return null;
+        if (!d.bootstrapMethod().owner().descriptorString().equals("Ljava/lang/invoke/ConstantBootstraps;")
+            || !d.bootstrapMethod().methodName().equals("invoke")) return null;
+        ConstantDesc[] a = d.bootstrapArgs();
+        if (a.length != 2 || !(a[0] instanceof DirectMethodHandleDesc mh) || !(a[1] instanceof String s)) return null;
+        if (!mh.owner().descriptorString().equals("Ljava/lang/constant/ClassDesc;")) return null;
+        try {
+            if (mh.methodName().equals("of")) return ClassDesc.of(s);
+            if (mh.methodName().equals("ofDescriptor")) return ClassDesc.ofDescriptor(s);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        return null;
+    }
+
+    /** A dynamic constant {@code EnumDesc.of(classDesc, name)} as javac writes it, or null. */
+    private static EnumLabel enumLabel(ConstantDesc c) {
+        if (!(c instanceof java.lang.constant.DynamicConstantDesc<?> d)) return null;
+        if (!d.bootstrapMethod().owner().descriptorString().equals("Ljava/lang/invoke/ConstantBootstraps;")
+            || !d.bootstrapMethod().methodName().equals("invoke")) return null;
+        ConstantDesc[] a = d.bootstrapArgs();
+        if (a.length != 3 || !(a[0] instanceof DirectMethodHandleDesc mh) || !(a[2] instanceof String name)) return null;
+        if (!mh.owner().descriptorString().equals("Ljava/lang/Enum$EnumDesc;") || !mh.methodName().equals("of")) return null;
+        ClassDesc cls = classDescConstant(a[1]);
+        return cls == null || cls.isPrimitive() || cls.isArray() ? null : new EnumLabel(cls, name);
+    }
+
+    private static Site switchSite(String synthName, InvokeDynamicInstruction x, String bsm) throws Unsupported {
+        MethodTypeDesc type = x.typeSymbol();
+        if (type.parameterCount() != 2 || !type.returnType().descriptorString().equals("I")
+            || !type.parameterType(1).descriptorString().equals("I")) {
+            throw new Unsupported("pattern switch with an unexpected call-site type");
+        }
+        ClassDesc selector = type.parameterType(0);
+        if (selector.isPrimitive()) throw new Unsupported("pattern switch on a primitive type (a preview feature)");
+        List<Object> labels = new ArrayList<>();
+        boolean constantsOnly = true;
+        for (ConstantDesc c : x.bootstrapArgs()) {
+            if (bsm.equals("enumSwitch")) {
+                // SwitchBootstraps.convertEnumConstants
+                if (c instanceof ClassDesc cd) {
+                    if (!cd.equals(selector)) throw new Unsupported("enum switch with a class label that is not the enum class");
+                    labels.add(cd);
+                    constantsOnly = false;
+                } else if (c instanceof String s) {
+                    labels.add(new EnumLabel(selector, s));
+                } else {
+                    throw new Unsupported("enum switch with a label that is neither a name nor a class");
+                }
+            } else if (bsm.equals("typeSwitch")) {
+                EnumLabel e = enumLabel(c);
+                if (e != null) {
+                    labels.add(e);
+                } else if (c instanceof ClassDesc cd) {
+                    if (cd.isPrimitive()) throw new Unsupported("pattern switch with a primitive type pattern (a preview feature)");
+                    labels.add(cd);
+                } else if (c instanceof String || c instanceof Integer) {
+                    labels.add(c);
+                } else {
+                    throw new Unsupported("pattern switch with a label of an unexpected kind (a preview feature?)");
+                }
+            } else {
+                throw new Unsupported("bootstrap method " + bsm);
+            }
+        }
+        boolean mapped = bsm.equals("enumSwitch") && !labels.isEmpty() && constantsOnly;
+        ClassDesc self = ClassDesc.ofInternalName(synthName);
+        byte[] bytes = ClassFile.of().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+            clb.withMethodBody("typeSwitch", type, ClassFile.ACC_STATIC, cb -> {
+                if (mapped) {
+                    // SwitchBootstraps.mappedEnumSwitch: null -> -1; from label 0: the first label named
+                    // like the constant at the selector's ordinal; otherwise the general switch
+                    Label nonNull = cb.newLabel();
+                    Label general = cb.newLabel();
+                    cb.aload(0).ifnonnull(nonNull).iconst_m1().ireturn();
+                    cb.labelBinding(nonNull).iload(1).ifne(general);
+                    ClassDesc jla = ClassDesc.of("jdk.internal.access.JavaLangAccess");
+                    cb.invokestatic(ClassDesc.of("jdk.internal.access.SharedSecrets"), "getJavaLangAccess", MethodTypeDesc.of(jla));
+                    cb.ldc(selector).invokeinterface(jla, "getEnumConstantsShared",
+                        MethodTypeDesc.of(CD_Enum.arrayType(), ConstantDescs.CD_Class));
+                    cb.aload(0).invokevirtual(CD_Enum, "ordinal", MethodTypeDesc.of(ConstantDescs.CD_int)).aaload();
+                    cb.invokevirtual(CD_Enum, "name", MethodTypeDesc.of(ConstantDescs.CD_String)).astore(2);
+                    for (int i = 0; i < labels.size(); i++) {
+                        Label next = cb.newLabel();
+                        cb.ldc(((EnumLabel) labels.get(i)).name()).aload(2);
+                        cb.invokestatic(CD_Objects, "equals", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object,
+                            ConstantDescs.CD_Object)).ifeq(next);
+                        cb.loadConstant(i).ireturn().labelBinding(next);
+                    }
+                    cb.loadConstant(labels.size()).ireturn();
+                    cb.labelBinding(general);
+                }
+                typeSwitch(cb, selector, labels);
+            });
+        });
+        return new Site(synthName, "typeSwitch", type.descriptorString(), bytes);
+    }
+
+    /** Mirror of {@code SwitchBootstraps.generateTypeSwitchSkeleton}: locals 0 = selector, 1 = restart index. */
+    private static void typeSwitch(CodeBuilder cb, ClassDesc selector, List<Object> labels) {
+        int n = labels.size();
+        cb.iload(1).loadConstant(n + 1)
+            .invokestatic(CD_Objects, "checkIndex", MethodTypeDesc.ofDescriptor("(II)I")).pop().aload(0);
+        Label nonNull = cb.newLabel();
+        cb.ifnonnull(nonNull).iconst_m1().ireturn().labelBinding(nonNull);
+        if (n == 0) {
+            cb.loadConstant(0).ireturn();
+            return;
+        }
+        cb.iload(1);
+        Label dflt = cb.newLabel();
+        Label[] caseTargets = new Label[n];
+        Label[] caseNext = new Label[n];
+        List<java.lang.classfile.instruction.SwitchCase> cases = new ArrayList<>();
+        Object last = null;
+        for (int idx = n - 1; idx >= 0; idx--) {
+            Object cur = labels.get(idx);
+            caseTargets[idx] = cb.newLabel();
+            // a label equal to the next one fails when that one fails: skip past it
+            caseNext[idx] = last == null ? dflt : last.equals(cur) ? caseNext[idx + 1] : caseTargets[idx + 1];
+            last = cur;
+        }
+        for (int idx = 0; idx < n; idx++) cases.add(java.lang.classfile.instruction.SwitchCase.of(idx, caseTargets[idx]));
+        cb.tableswitch(0, n - 1, dflt, cases);
+        for (int idx = 0; idx < n; idx++) {
+            Label next = caseNext[idx];
+            Object label = labels.get(idx);
+            cb.labelBinding(caseTargets[idx]);
+            if (label instanceof ClassDesc cd) {
+                // a label that is the selector's static type always matches (the selector is not null)
+                if (!cd.equals(selector)) cb.aload(0).instanceOf(cd).ifeq(next);
+            } else if (label instanceof EnumLabel e) {
+                // SwitchBootstraps.ResolvedEnumLabels.test: an enum of the label's class that is the
+                // constant Enum.valueOf finds under the label's name (none: no match)
+                cb.aload(0).instanceOf(CD_Enum).ifeq(next);
+                cb.aload(0).checkcast(CD_Enum).invokevirtual(CD_Enum, "getDeclaringClass", MethodTypeDesc.of(ConstantDescs.CD_Class));
+                cb.ldc(e.cls()).if_acmpne(next);
+                cb.trying(
+                    b -> b.ldc(e.cls()).ldc(e.name()).invokestatic(CD_Enum, "valueOf",
+                        MethodTypeDesc.of(CD_Enum, ConstantDescs.CD_Class, ConstantDescs.CD_String)).astore(2),
+                    c -> c.catching(ClassDesc.of("java.lang.IllegalArgumentException"), h -> h.pop().goto_(next)));
+                cb.aload(2).aload(0).if_acmpne(next);
+            } else if (label instanceof String s) {
+                cb.ldc(s).aload(0).invokevirtual(ConstantDescs.CD_Object, "equals",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object)).ifeq(next);
+            } else {
+                Label compare = cb.newLabel();
+                Label notNumber = cb.newLabel();
+                cb.aload(0).instanceOf(CD_Number).ifeq(notNumber);
+                cb.aload(0).checkcast(CD_Number).invokevirtual(CD_Number, "intValue", MethodTypeDesc.of(ConstantDescs.CD_int)).goto_(compare);
+                cb.labelBinding(notNumber).aload(0).instanceOf(CD_Character).ifeq(next);
+                cb.aload(0).checkcast(CD_Character).invokevirtual(CD_Character, "charValue", MethodTypeDesc.of(ConstantDescs.CD_char));
+                cb.labelBinding(compare).loadConstant((Integer) label).if_icmpne(next);
+            }
+            cb.loadConstant(idx).ireturn();
+        }
+        cb.labelBinding(dflt).loadConstant(n).ireturn();
     }
 
     // ---- string concatenation -------------------------------------------------------
@@ -96,35 +417,45 @@ public final class Desugar {
         byte[] bytes = ClassFile.of().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
             clb.withMethodBody("concat", type, ClassFile.ACC_STATIC, cb -> {
-                cb.new_(CD_SB).dup().invokespecial(CD_SB, "<init>", MethodTypeDesc.ofDescriptor("()V"));
                 int[] slots = new int[type.parameterCount()];
                 int slot = 0;
                 for (int i = 0; i < slots.length; i++) {
                     slots[i] = slot;
                     slot += TypeKind.from(type.parameterType(i)).slotSize();
                 }
-                StringBuilder lit = new StringBuilder();
-                int arg = 0;
-                int con = 0;
-                for (int i = 0; i < rec.length(); i++) {
-                    char ch = rec.charAt(i);
-                    if (ch == '\u0002') {
-                        lit.append(consts.get(con++));
-                    } else if (ch == '\u0001') {
-                        appendLiteral(cb, lit);
-                        ClassDesc p = type.parameterType(arg);
-                        cb.loadLocal(TypeKind.from(p), slots[arg]);
-                        cb.invokevirtual(CD_SB, "append", MethodTypeDesc.of(CD_SB, appendParam(p)));
-                        arg++;
-                    } else {
-                        lit.append(ch);
-                    }
-                }
-                appendLiteral(cb, lit);
-                cb.invokevirtual(CD_SB, "toString", MethodTypeDesc.of(ConstantDescs.CD_String)).areturn();
+                emitConcat(cb, rec, consts, type.parameterList(),
+                    i -> cb.loadLocal(TypeKind.from(type.parameterType(i)), slots[i]));
+                cb.areturn();
             });
         });
         return new Site(synthName, "concat", type.descriptorString(), bytes);
+    }
+
+    /**
+     * Leaves on the stack the string a {@code StringConcatFactory} recipe denotes: \u0001 stands
+     * for the next argument ({@code load} pushes argument {@code i}), \u0002 for the next constant.
+     */
+    private static void emitConcat(CodeBuilder cb, String rec, List<String> consts, List<ClassDesc> types,
+                                   java.util.function.IntConsumer load) {
+        cb.new_(CD_SB).dup().invokespecial(CD_SB, "<init>", MethodTypeDesc.ofDescriptor("()V"));
+        StringBuilder lit = new StringBuilder();
+        int arg = 0;
+        int con = 0;
+        for (int i = 0; i < rec.length(); i++) {
+            char ch = rec.charAt(i);
+            if (ch == '\u0002') {
+                lit.append(consts.get(con++));
+            } else if (ch == '\u0001') {
+                appendLiteral(cb, lit);
+                load.accept(arg);
+                cb.invokevirtual(CD_SB, "append", MethodTypeDesc.of(CD_SB, appendParam(types.get(arg))));
+                arg++;
+            } else {
+                lit.append(ch);
+            }
+        }
+        appendLiteral(cb, lit);
+        cb.invokevirtual(CD_SB, "toString", MethodTypeDesc.of(ConstantDescs.CD_String));
     }
 
     private static void appendLiteral(CodeBuilder cb, StringBuilder lit) {

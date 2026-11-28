@@ -13,6 +13,48 @@ import JVM.Semantics
 
 namespace JVM
 
+/-! ### The environment
+
+What a run depends on although neither the program nor the specifications of the JVM and
+the JDK determine it: the clock, identity hash codes, results the JDK specifies only up to
+an error bound, the bit pattern of a NaN, the settings the launcher passes in.  Nothing is
+assumed about it, so a statement proved for every `Env` holds on every machine.  Each
+question the program asks is counted in `Heap.asked`, and gets its own answer. -/
+structure Env where
+  /-- The answer to question number `k` of kind `what` (`"nanoTime"`, `"Math.sin"`, ...) about
+      `args` (the arguments of a `Math` function, as bit patterns; otherwise empty). -/
+  answer : Nat → String → List (BitVec 64) → BitVec 64
+  /-- The identity hash code of the object at an address. -/
+  hash : Nat → BitVec 32
+  /-- What `jdk.internal.util.SystemProps.Raw.vmProperties()` returns: key, value, key, value, ... -/
+  vmProps : List String
+  /-- What `SystemProps.Raw.platformProperties()` returns, by index (`none` is `null`). -/
+  platformProps : List (Option String)
+
+/-- Reflective data about the classes of the program (beyond what executing bytecode needs). -/
+structure Meta where
+  /-- The method `name:descriptor` that class `c` declares. -/
+  declared : Nat → String → Option Nat
+  /-- The class that declares class `c` as a member (the outer class of `c`'s own entry in its
+      `InnerClasses` attribute, JVMS §4.7.6). -/
+  declaring : Nat → Option Nat
+  /-- The simple name in that entry (absent for an anonymous class). -/
+  simpleName : Nat → Option String
+  /-- The `EnclosingMethod` attribute (JVMS §4.7.7) of a local or anonymous class: the
+      enclosing class, and name and descriptor of the enclosing method if there is one. -/
+  enclosing : Nat → Option (Nat × Option (String × String))
+
+/-- One more question has been asked. -/
+def Heap.ask (h : Heap) : Heap := { h with asked := h.asked + 1 }
+
+/-- A new `String[]` with these elements (`none` is `null`), each a new `String`. -/
+def Heap.newStrings (h : Heap) (xs : List (Option String)) : Nat × Heap :=
+  let r := xs.foldl (fun (acc : Array Ref × Heap) x =>
+    match x with
+    | none => (acc.1.push .null, acc.2)
+    | some s => (acc.1.push (.addr (acc.2.newString s).1), (acc.2.newString s).2)) (#[], h)
+  (r.2.size, r.2.alloc (.rarr (.cls Cls.string) r.1))
+
 /-- `System.arraycopy` on two arrays of the same component type (Javadoc of
     `System.arraycopy`): copies as if through a temporary array. -/
 def copyWithin {α : Type} (src : Array α) (srcPos : Nat) (dst : Array α) (dstPos len : Nat) : Array α :=
@@ -69,7 +111,7 @@ def primNamed (units : List Nat) : Option Ty :=
 /-- The type a `java.lang.Class` object stands for. -/
 def Heap.mirrorTy? (h : Heap) (r : Ref) : Option Ty :=
   match r with
-  | .addr a => (match h.get? a with | some (.mirror t) => some t | _ => none)
+  | .addr a => h.mirrorOf? a
   | .null => none
 
 /-- A new array with component type `e` and `n` elements, each the zero of the type. -/
@@ -81,23 +123,69 @@ def newArrayOf (e : Ty) (n : Nat) : Option HeapObj :=
   | .void => none
   | e => some (.rarr e (Array.replicate n .null))
 
-/-- System properties that only tune the JDK and exist only if the user sets them. The model's
-    JVM runs with default settings, so they are absent; every other property (the platform's
-    `os.name`, `user.dir`, ...) is outside the model. -/
-def unsetProperties : List String :=
-  ["java.lang.Integer.IntegerCache.high", "java.util.Arrays.useLegacyMergeSort", "java.security.debug"]
+/-! ### `java.lang.Math`: functions the JDK specifies only up to an error bound
 
-/-- The value of system property `key` (a `String` object), if the model knows it: `null`. -/
-def propertyOf (h : Heap) (key : Ref) : NativeResult :=
-  match key with
-  | .addr a =>
-    (match h.strUnits? a with
-     | some us =>
-       bif unsetProperties.any (fun k => decide (utf16 k = us)) then .ret (some (.ref .null)) h
-       else .fail (.unsupported ("the system property " ++ String.ofList (us.map Char.ofNat) ++
-         " (it depends on the platform or the user's settings)"))
-     | none => .fail (badObj (h.get? a)))
-  | .null => .fail (.unsupported "a system property lookup with a null key")
+"The computed result must be within 1 ulp of the exact result" (2 ulp for some) leaves
+several doubles to choose from, and JVMs do choose differently.  The model answers with the
+cases the Javadoc fixes exactly, and otherwise with whatever the environment says. -/
+
+def f64NaN : F64 := 0x7FF8000000000000#64
+def f64PosInf : F64 := 0x7FF0000000000000#64
+def f64NegInf : F64 := 0xFFF0000000000000#64
+def f64One : F64 := 0x3FF0000000000000#64
+def f64NegOne : F64 := 0xBFF0000000000000#64
+def F64.isZero (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = 0#64)
+def F64.isInf (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = f64PosInf)
+def F64.isNeg (v : F64) : Bool := v.getLsbD 63
+/-- `v < -1.0`, `v > 1.0` on non-NaN values, via the model's comparison. -/
+def F64.ltD (a b : F64) : Bool := decide (F64.cmpg a b = (-1 : BitVec 32))
+
+/-- The result of a one-argument `Math` function where its Javadoc fixes it exactly. -/
+def libmExact (name : String) (v : F64) : Option F64 :=
+  bif F64.isNaN v then some f64NaN else
+  match name with
+  | "sin" => bif v.isZero then some v else bif v.isInf then some f64NaN else none
+  | "tan" => bif v.isZero then some v else bif v.isInf then some f64NaN else none
+  | "cos" => bif v.isZero then some f64One else bif v.isInf then some f64NaN else none
+  | "asin" => bif v.isZero then some v else bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else none
+  | "acos" => bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else bif decide (v = f64One) then some 0#64 else none
+  | "atan" => bif v.isZero then some v else none
+  | "exp" => bif v.isZero then some f64One else bif v.isInf then some (bif v.isNeg then 0#64 else f64PosInf) else none
+  | "log" =>
+    bif v.isZero then some f64NegInf else bif v.isNeg then some f64NaN
+    else bif v.isInf then some f64PosInf else bif decide (v = f64One) then some 0#64 else none
+  | "log10" =>
+    bif v.isZero then some f64NegInf else bif v.isNeg then some f64NaN
+    else bif v.isInf then some f64PosInf else bif decide (v = f64One) then some 0#64 else none
+  | "cbrt" => bif v.isZero || v.isInf then some v else none
+  | "sinh" => bif v.isZero || v.isInf then some v else none
+  | "cosh" => bif v.isZero then some f64One else bif v.isInf then some f64PosInf else none
+  | "tanh" => bif v.isZero then some v else bif v.isInf then some (bif v.isNeg then f64NegOne else f64One) else none
+  | "expm1" => bif v.isZero then some v else bif v.isInf then some (bif v.isNeg then f64NegOne else f64PosInf) else none
+  | "log1p" =>
+    bif v.isZero then some v else bif decide (v = f64NegOne) then some f64NegInf
+    else bif F64.ltD v f64NegOne then some f64NaN else bif v.isInf then some f64PosInf else none
+  | _ => none
+
+/-- Name of the `java.lang.Math` method a key `java/lang/Math.<name>:(D)D` or `(DD)D` names. -/
+def mathName (key : String) : Option String :=
+  bif key.startsWith "java/lang/Math." then some (String.ofList ((key.toList.drop 15).takeWhile fun c => c != ':'))
+  else none
+
+/-- The `Math` functions with an error bound instead of an exact result. -/
+def inexactMath : List String :=
+  ["sin", "cos", "tan", "asin", "acos", "atan", "exp", "log", "log10", "cbrt", "sinh", "cosh", "tanh",
+   "expm1", "log1p", "atan2", "hypot"]
+
+/-- A double the environment chooses (any bit pattern; a NaN is the model's NaN). -/
+def askDouble (env : Env) (what : String) (args : List (BitVec 64)) (h : Heap) : NativeResult :=
+  .ret (some (.double (F64.canon (env.answer h.asked what args)))) h.ask
+
+/-- A NaN bit pattern of the environment's choice, in a format with `m` mantissa bits. -/
+def nanBits (answer : BitVec 64) (w m : Nat) : Nat :=
+  let payload := answer.toNat % 2 ^ m
+  let sign := (answer.toNat / 2 ^ m) % 2
+  sign * 2 ^ (w - 1) + (2 ^ (w - 1 - m) - 1) * 2 ^ m + (bif decide (payload = 0) then 2 ^ (m - 1) else payload)
 
 /-- Methods named `registerNatives` and `initIDs` (and `VM.initialize`, which does the same for
     `jdk.internal.misc.VM`) only prepare the JVM's own linkage of other native methods: nothing
@@ -288,6 +376,11 @@ def fieldOffset? (P : ClassTable) (c : Nat) (name : String) : Option Nat :=
 /-- The methods of `jdk.internal.misc.Unsafe` the model implements; `name` is the method name. -/
 def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) : Option NativeResult :=
   match name, args with
+  | "ensureClassInitialized0", [_, .ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => some (.init c h)
+     | some _ => some (.ret none h)
+     | none => some (.fail .stuck))
   | "arrayBaseOffset0", [_, .ref r] =>
     (match h.mirrorTy? r with
      | some (.arr _) => some (.ret (some (.int 16#32)) h)
@@ -344,8 +437,54 @@ def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) :
      | none => none)
   | _, _ => none
 
+/-- The output stream number of a `java.io.FileOutputStream`: the field `fd` of its
+    `FileDescriptor`. -/
+def fdOf (P : ClassTable) (h : Heap) (stream : Ref) : Option I32 :=
+  match stream with
+  | .addr a =>
+    (match h.get? a with
+     | some (.obj c fs) =>
+       (match (P.fieldIdx? c "fd").bind fun i => fs[i]? with
+        | some (.ref (.addr d)) =>
+          (match h.get? d with
+           | some (.obj dc dfs) =>
+             (match (P.fieldIdx? dc "fd").bind fun i => dfs[i]? with
+              | some (.int n) => some n
+              | _ => none)
+           | _ => none)
+        | _ => none)
+     | _ => none)
+  | .null => none
+
+/-- Writing `bytes` to the stream: recorded for the standard output and error streams (file
+    descriptors 1 and 2), which the model assumes writable; other files are outside the model. -/
+def writeOut (P : ClassTable) (h : Heap) (stream : Ref) (bytes : List Nat) : NativeResult :=
+  match fdOf P h stream with
+  | some n =>
+    bif decide (n = 1#32) || decide (n = 2#32) then .ret none { h with out := (n.toNat, bytes) :: h.out }
+    else .fail (.unsupported "writing to a file")
+  | none => .fail (.unsupported "writing to a stream without a file descriptor")
+
+/-- `System.arraycopy` between arrays of references when the component types do not make
+    every store legal: elements are copied in order until one is not assignable (Javadoc:
+    "source array components from positions srcPos through srcPos+k-1 will already have been
+    copied"). The result: the destination contents, and whether every element was stored. -/
+def copyChecked (P : ClassTable) (h : Heap) (e2 : Ty) (src : Array Ref) (srcPos : Nat) (dst : Array Ref)
+    (dstPos len : Nat) : Option (Array Ref × Bool) :=
+  (List.range len).foldl (fun acc i =>
+    match acc with
+    | some (d, true) =>
+      (match src[srcPos + i]? with
+       | some .null => some (d.setIfInBounds (dstPos + i) .null, true)
+       | some (.addr a) =>
+         (match h.tyOf? a with
+          | some s => bif P.subTy s e2 then some (d.setIfInBounds (dstPos + i) (.addr a), true) else some (d, false)
+          | none => none)
+       | none => none)
+    | r => r) (some (dst, true))
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
-def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
@@ -354,14 +493,14 @@ def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : 
   else
   match key, args with
   -- java.lang.Float / java.lang.Double: conversions between a value and its bit pattern.
-  -- The bits of a NaN are the hardware's choice (JLS §4.2.3), so asking for them is unsupported;
-  -- in the other direction every NaN pattern denotes the model's single NaN.
+  -- The bits of a NaN are the hardware's choice (JLS §4.2.3): the environment picks a NaN
+  -- pattern; in the other direction every NaN pattern denotes the model's single NaN.
   | "java/lang/Float.floatToRawIntBits:(F)I", [.float v] =>
-    bif F32.isNaN v then .fail (.unsupported "floatToRawIntBits of a NaN (its bit pattern is not specified)")
+    bif F32.isNaN v then .ret (some (.int (BitVec.ofNat 32 (nanBits (env.answer h.asked "NaN bits" []) 32 23)))) h.ask
     else .ret (some (.int v)) h
   | "java/lang/Float.intBitsToFloat:(I)F", [.int v] => .ret (some (.float (F32.canon v))) h
   | "java/lang/Double.doubleToRawLongBits:(D)J", [.double v] =>
-    bif F64.isNaN v then .fail (.unsupported "doubleToRawLongBits of a NaN (its bit pattern is not specified)")
+    bif F64.isNaN v then .ret (some (.long (BitVec.ofNat 64 (nanBits (env.answer h.asked "NaN bits" []) 64 52)))) h.ask
     else .ret (some (.long v)) h
   | "java/lang/Double.longBitsToDouble:(J)D", [.long v] => .ret (some (.double (F64.canon v))) h
   -- Math.abs (intrinsic): "the argument with its sign bit cleared"; a NaN stays the NaN.
@@ -381,14 +520,24 @@ def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : 
   | "java/lang/Math.pow:(DD)D", [.double a, .double b] =>
     (match F64.pow? a b with
      | some r => .ret (some (.double r)) h
-     | none => .fail (.unsupported "Math.pow of these arguments (the JDK specifies the result only to within 1 ulp)"))
-  -- Throwable.fillInStackTrace(int): records the stack trace, which the model does not have
-  -- (reading it back goes through other native methods, all unsupported); returns `this`.
-  | "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;", [.ref r, .int _] => .ret (some (.ref r)) h
+     | none => askDouble env "Math.pow" [a, b] h)
+  -- Throwable.fillInStackTrace(int): the JVM stores its record of the stack in the field
+  -- `backtrace`. The model has no such record: the field gets an object of which only the
+  -- identity is known, and turning it into `StackTraceElement`s is another native method,
+  -- which is unsupported.  Returns `this`.
+  | "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;", [.ref (.addr a), .int _] =>
+    (match h.get? a with
+     | some (.obj c fs) =>
+       (match P.fieldIdx? c "backtrace" with
+        | some i =>
+          .ret (some (.ref (.addr a)))
+            ((h.alloc (.opaque "the JVM's record of a stack trace")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))
+        | none => .fail .stuck)
+     | o => .fail (badObj o))
   -- java.lang.Object
   | "java/lang/Object.getClass:()Ljava/lang/Class;", [.ref (.addr a)] =>
     (match h.tyOf? a with
-     | some t => .ret (some (.ref (.addr (h.mirror t).1))) (h.mirror t).2
+     | some t => .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
      | none => .fail (badObj (h.get? a)))
   | "java/lang/Object.clone:()Ljava/lang/Object;", [.ref (.addr a)] =>
     -- arrays are cloneable; an object only if its class implements Cloneable (a shallow copy)
@@ -406,42 +555,21 @@ def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : 
     .ret (some (.int 0#32)) h
   | "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;", [.ref (.addr a)] =>
     (match (h.strUnits? a).bind primNamed with
-     | some t => .ret (some (.ref (.addr (h.mirror t).1))) (h.mirror t).2
-     | none => .fail .stuck)
-  | "java/lang/Class.isArray:()Z", [.ref r] =>
-    (match h.mirrorTy? r with
-     | some (.arr _) => .ret (boolVal true) h
-     | some _ => .ret (boolVal false) h
-     | none => .fail .stuck)
-  | "java/lang/Class.isPrimitive:()Z", [.ref r] =>
-    (match h.mirrorTy? r with
-     | some (.cls _) => .ret (boolVal false) h
-     | some (.arr _) => .ret (boolVal false) h
-     | some _ => .ret (boolVal true) h
-     | none => .fail .stuck)
-  | "java/lang/Class.isInterface:()Z", [.ref r] =>
-    (match h.mirrorTy? r with
-     | some (.cls c) => .ret (boolVal (match P c with | some C => C.isInterface | none => false)) h
-     | some _ => .ret (boolVal false) h
+     | some t => .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
      | none => .fail .stuck)
   | "java/lang/Class.isHidden:()Z", [.ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h
      | some _ => .ret (boolVal false) h
      | none => .fail .stuck)
-  | "java/lang/Class.getComponentType:()Ljava/lang/Class;", [.ref r] =>
-    (match h.mirrorTy? r with
-     | some (.arr e) => .ret (some (.ref (.addr (h.mirror e).1))) (h.mirror e).2
-     | some _ => .ret (some (.ref .null)) h
-     | none => .fail .stuck)
   | "java/lang/Class.getSuperclass:()Ljava/lang/Class;", [.ref r] =>
     -- null for Object, interfaces, primitive types and void; Object for arrays
     (match h.mirrorTy? r with
      | some (.cls c) =>
        (match (P c).bind (·.super) with
-        | some s => .ret (some (.ref (.addr (h.mirror (.cls s)).1))) (h.mirror (.cls s)).2
+        | some s => .ret (some (.ref (.addr (h.mirror P (.cls s)).1))) (h.mirror P (.cls s)).2
         | none => .ret (some (.ref .null)) h)
-     | some (.arr _) => .ret (some (.ref (.addr (h.mirror (.cls Cls.object)).1))) (h.mirror (.cls Cls.object)).2
+     | some (.arr _) => .ret (some (.ref (.addr (h.mirror P (.cls Cls.object)).1))) (h.mirror P (.cls Cls.object)).2
      | some _ => .ret (some (.ref .null)) h
      | none => .fail .stuck)
   | "java/lang/Class.isInstance:(Ljava/lang/Object;)Z", [.ref r, .ref o] =>
@@ -462,12 +590,53 @@ def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : 
         | some s => .ret (boolVal (P.assignable s t)) h
         | none => .fail .stuck)
      | none, _ => .fail .stuck)
-  | "java/lang/Class.getName:()Ljava/lang/String;", [.ref r] =>
-    -- HotSpot interns the name; the name of a class generated at run time is not specified
+  -- What the class file says about nesting (HotSpot: JVM_GetDeclaringClass,
+  -- JVM_GetSimpleBinaryName, JVM_GetEnclosingMethodInfo); the strings are new objects
+  | "java/lang/Class.getDeclaringClass0:()Ljava/lang/Class;", [.ref r] =>
     (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.declaring c with
+        | some d => .ret (some (.ref (.addr (h.mirror P (.cls d)).1))) (h.mirror P (.cls d)).2
+        | none => .ret (some (.ref .null)) h)
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  | "java/lang/Class.getSimpleBinaryName0:()Ljava/lang/String;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.simpleName c with
+        | some n => .ret (some (.ref (.addr (h.newString n).1))) (h.newString n).2
+        | none => .ret (some (.ref .null)) h)
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  | "java/lang/Class.getEnclosingMethod0:()[Ljava/lang/Object;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match refl.enclosing c with
+        | some (ec, md) =>
+          let m := h.mirror P (.cls ec)
+          let strs : Ref × Ref × Heap :=
+            match md with
+            | some (name, desc) =>
+              (.addr (m.2.newString name).1, .addr ((m.2.newString name).2.newString desc).1, ((m.2.newString name).2.newString desc).2)
+            | none => (.null, .null, m.2)
+          .ret (some (.ref (.addr strs.2.2.size)))
+            (strs.2.2.alloc (.rarr (.cls Cls.object) #[.addr m.1, strs.1, strs.2.1]))
+        | none => .ret (some (.ref .null)) h)
+     | some _ => .ret (some (.ref .null)) h
+     | none => .fail .stuck)
+  | "java/lang/Class.initClassName:()Ljava/lang/String;", [.ref (.addr a)] =>
+    -- the name, interned (as HotSpot does), which the method also stores in the field `name`;
+    -- the name of a class generated at run time is not specified
+    (match h.mirrorOf? a with
      | some t =>
        bif P.isHiddenTy t then .fail (.unsupported "the name of a class the JVM generates at run time (a lambda)")
-       else .ret (some (.ref (.addr (h.intern (P.typeName t)).1))) (h.intern (P.typeName t)).2
+       else
+         (match (h.intern (P.typeName t)).2.get? a with
+          | some (.obj c fs) =>
+            .ret (some (.ref (.addr (h.intern (P.typeName t)).1)))
+              ((h.intern (P.typeName t)).2.put a
+                (.obj c (P.setField Cls.class_ fs "name" (.ref (.addr (h.intern (P.typeName t)).1)))))
+          | _ => .fail .stuck)
      | none => .fail .stuck)
   -- java.lang.reflect.Array.newArray(componentType, length)
   | "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;", [.ref r, .int n] =>
@@ -486,24 +655,82 @@ def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : 
      | none => .fail (badObj (h.get? a)))
   -- StringUTF16.isBigEndian: the byte order of `strBytes`
   | "java/lang/StringUTF16.isBigEndian:()Z", [] => .ret (some (.int 0#32)) h
-  -- Thread.currentThread: one object per run, of which the model knows only the identity
+  -- Thread.currentThread: the object the JVM created for the thread when it started
+  -- (the model's boot method does that; see `tools/src/jvm2lean/Boot.java`)
   | "java/lang/Thread.currentThread:()Ljava/lang/Thread;", [] =>
-    (match h.thread with
+    (match h.named.lookup "thread" with
      | some a => .ret (some (.ref (.addr a))) h
-     | none =>
-       .ret (some (.ref (.addr h.size)))
-         { h.alloc (.opaque "the current java.lang.Thread object") with thread := some h.size })
-  -- CDS.initializeFromArchive: restores static fields from the class-data archive if the JVM
-  -- has one; without it (the model's case) the initialiser computes the same values itself
+     | none => .fail (.unsupported "Thread.currentThread in a state the JVM's start-up has not set up"))
+  | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
+    .ret none { h with named := ("thread", a) :: h.named }
+  | "jvm2lean/Boot.appLoader:()Ljava/lang/ClassLoader;", [] => .ret (some (.ref (h.loaderObj 2).1)) (h.loaderObj 2).2
+  | "jvm2lean/Boot.init:(Ljava/lang/Class;)V", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .init c h
+     | _ => .fail .stuck)
+  | "java/lang/Thread.holdsLock:(Ljava/lang/Object;)Z", [.ref r] =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | .addr a => .ret (boolVal (decide (0 < h.lockCount a))) h)
+  -- Object.notify / notifyAll: no other thread is waiting; the caller must own the monitor
+  | "java/lang/Object.notify:()V", [.ref (.addr a)] =>
+    bif decide (0 < h.lockCount a) then .ret none h else .sys .illegalMonitorState (.text "current thread is not owner") h
+  | "java/lang/Object.notifyAll:()V", [.ref (.addr a)] =>
+    bif decide (0 < h.lockCount a) then .ret none h else .sys .illegalMonitorState (.text "current thread is not owner") h
+  -- CDS: the class-data archive. The model's JVM has none: static initialisers compute the
+  -- values an archive would have restored, and nothing is being dumped.
   | "jdk/internal/misc/CDS.initializeFromArchive:(Ljava/lang/Class;)V", [.ref _] => .ret none h
   | "jdk/internal/misc/CDS.getCDSConfigStatus:()I", [] => .ret (some (.int 0#32)) h
-  -- System properties (intrinsics): see `unsetProperties`
-  | "java/lang/System.getProperty:(Ljava/lang/String;)Ljava/lang/String;", [.ref k] => propertyOf h k
-  | "jdk/internal/misc/VM.getSavedProperty:(Ljava/lang/String;)Ljava/lang/String;", [.ref k] => propertyOf h k
-  | "java/lang/System.getProperty:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", [.ref k, .ref d] =>
-    (match propertyOf h k with
-     | .ret _ h' => .ret (some (.ref d)) h'
-     | r => r)
+  | "jdk/internal/misc/CDS.getRandomSeedForDumping:()J", [] => .ret (some (.long 0#64)) h
+  -- The clock
+  | "java/lang/System.nanoTime:()J", [] => .ret (some (.long (env.answer h.asked "nanoTime" []))) h.ask
+  | "java/lang/System.currentTimeMillis:()J", [] => .ret (some (.long (env.answer h.asked "currentTimeMillis" []))) h.ask
+  -- Identity hash codes: the same for an object every time, otherwise unspecified
+  | "java/lang/Object.hashCode:()I", [.ref (.addr a)] => .ret (some (.int (env.hash a))) h.ask
+  | "java/lang/System.identityHashCode:(Ljava/lang/Object;)I", [.ref r] =>
+    (match r with
+     | .null => .ret (some (.int 0#32)) h
+     | .addr a => .ret (some (.int (env.hash a))) h.ask)
+  -- The machine
+  | "java/lang/Runtime.availableProcessors:()I", [_] =>
+    .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "availableProcessors" []).toNat % 2147483647 + 1)))) h.ask
+  | "java/lang/Runtime.maxMemory:()J", [_] =>
+    .ret (some (.long (env.answer h.asked "maxMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  | "java/lang/Runtime.totalMemory:()J", [_] =>
+    .ret (some (.long (env.answer h.asked "totalMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  | "java/lang/Runtime.freeMemory:()J", [_] =>
+    .ret (some (.long (env.answer h.asked "freeMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  -- System properties as the JVM hands them to the library at start-up
+  | "jdk/internal/util/SystemProps$Raw.vmProperties:()[Ljava/lang/String;", [] =>
+    .ret (some (.ref (.addr (h.newStrings (env.vmProps.map some)).1))) (h.newStrings (env.vmProps.map some)).2
+  | "jdk/internal/util/SystemProps$Raw.platformProperties:()[Ljava/lang/String;", [] =>
+    .ret (some (.ref (.addr (h.newStrings env.platformProps).1))) (h.newStrings env.platformProps).2
+  -- java.io.FileDescriptor (Unix): no handle; whether a standard stream was opened for
+  -- appending is the launcher's business
+  | "java/io/FileDescriptor.getHandle:(I)J", [.int _] => .ret (some (.long (-1 : BitVec 64))) h
+  | "java/io/FileDescriptor.getAppend:(I)Z", [.int _] =>
+    .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "append mode" []).toNat % 2)))) h.ask
+  -- java.io.FileOutputStream: the bytes written to standard output and standard error
+  | "java/io/FileOutputStream.writeBytes:([BIIZ)V", [.ref s, .ref (.addr b), .int off, .int len, .int _] =>
+    (match h.get? b with
+     | some (.iarr .byte d) =>
+       bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then
+         writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256)
+       else .fail (.unsupported "FileOutputStream.writeBytes outside the array")
+     | o => .fail (badObj o))
+  | "java/io/FileOutputStream.write:(IZ)V", [.ref s, .int b, .int _] => writeOut P h s [b.toNat % 256]
+  -- Enum constants (called from the model's version of Class.getEnumConstantsShared, which
+  -- in the JDK finds and calls the method `values()` by reflection)
+  | "jvm2lean/Boot.enumValues:(Ljava/lang/Class;)[Ljava/lang/Object;", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) =>
+       (match P c with
+        | some C =>
+          (match refl.declared c ("values:()[L" ++ C.name ++ ";") with
+           | some g => .call (.static c g) [] h
+           | none => .fail (.unsupported "an enum class without the method values() that javac generates"))
+        | none => .fail .stuck)
+     | _ => .fail .stuck)
   -- System.arraycopy
   | "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
       [.ref src, .int srcPos, .ref dst, .int dstPos, .int len] =>
@@ -528,12 +755,33 @@ def nativeCall (P : ClassTable) (key : String) (args : List Value) (h : Heap) : 
          bif copyInRange srcPos dstPos len a1.size a2.size then
            bif P.subTy e1 e2 then
              .ret none (h.put d (.rarr e2 (copyWithin a1 srcPos.toNat a2 dstPos.toNat len.toNat)))
-           else .fail (.unsupported "System.arraycopy between reference arrays that needs a check per element")
+           else
+             (match copyChecked P h e2 a1 srcPos.toNat a2 dstPos.toNat len.toNat with
+              | some (a2', true) => .ret none (h.put d (.rarr e2 a2'))
+              | some (a2', false) => .sys .arrayStore .opaque (h.put d (.rarr e2 a2'))
+              | none => .fail .stuck)
          else .sys .arrayIndex .opaque h
        | some (.opaque w), _ => .fail (.unsupported ("use of " ++ w))
        | _, some (.opaque w) => .fail (.unsupported ("use of " ++ w))
        | some _, some _ => .sys .arrayStore .opaque h
        | _, _ => .fail .stuck)
+  | _, [.double v] =>
+    (match mathName key with
+     | some name =>
+       bif inexactMath.contains name then
+         (match libmExact name v with
+          | some r => .ret (some (.double r)) h
+          | none => askDouble env ("Math." ++ name) [v] h)
+       else .fail (.unsupported ("native method " ++ key))
+     | none => .fail (.unsupported ("native method " ++ key)))
+  | _, [.double a, .double b] =>
+    (match mathName key with
+     | some name =>
+       bif inexactMath.contains name then
+         bif F64.isNaN a && F64.isNaN b then .ret (some (.double f64NaN)) h
+         else askDouble env ("Math." ++ name) [a, b] h
+       else .fail (.unsupported ("native method " ++ key))
+     | none => .fail (.unsupported ("native method " ++ key)))
   | _, _ => .fail (.unsupported ("native method " ++ key))
 
 end JVM

@@ -7,6 +7,7 @@
 -/
 import JVM.Exec
 import JVM.Native
+import Std.Data.HashMap
 
 namespace JVM.Text
 
@@ -203,12 +204,86 @@ structure Loaded where
   methods : Array (Option Method) := #[]
   classes : Array (Option Class) := #[]
   sys : List (SysExn × SysInfo) := []
+  /-- Class and method that replay the JVM's start-up. -/
+  boot : Option (Nat × Nat) := none
+  /-- Method ids by `owner.name:descriptor`. -/
+  byKey : Std.HashMap String Nat := {}
+  declaring : Std.HashMap Nat Nat := {}
+  simpleName : Std.HashMap Nat String := {}
+  enclosing : Std.HashMap Nat (Nat × Option (String × String)) := {}
 
-def Loaded.program (l : Loaded) : Program where
+def Loaded.refl (l : Loaded) : Meta where
+  declared := fun c s =>
+    match (l.classes[c]?).join with
+    | some C => l.byKey.get? (C.name ++ "." ++ s)
+    | none => none
+  declaring := fun c => l.declaring.get? c
+  simpleName := fun c => l.simpleName.get? c
+  enclosing := fun c => l.enclosing.get? c
+
+def Loaded.program (l : Loaded) (env : Env) : Program where
   methods := fun i => (l.methods[i]?).join
   classes := fun i => (l.classes[i]?).join
   sys := fun e => (l.sys.find? fun p => decide (p.1 = e)).map (·.2)
-  native := nativeCall
+  native := nativeCall env l.refl
+
+/-- The settings a JVM started with, as recorded by the harness: lines `vmprop <hex>` (the
+    array `SystemProps.Raw.vmProperties()` in order) and `platprop <hex>` / `platprop null`. -/
+structure Settings where
+  vmProps : Array String := #[]
+  platformProps : Array (Option String) := #[]
+
+/-- SplitMix64's output function: the pseudo-random answers of the test environments. -/
+def mix (z : UInt64) : UInt64 :=
+  let z := (z ^^^ (z >>> 30)) * 0xBF58476D1CE4E5B9
+  let z := (z ^^^ (z >>> 27)) * 0x94D049BB133111EB
+  z ^^^ (z >>> 31)
+
+/-- The C library's value of a `java.lang.Math` function with an error bound (the model
+    leaves the choice among the permitted results to its environment). -/
+def libm (name : String) (args : List (BitVec 64)) : Option Float :=
+  let f (b : BitVec 64) : Float := Float.ofBits (UInt64.ofNat b.toNat)
+  match name, args with
+  | "Math.sin", [x] => some (f x).sin | "Math.cos", [x] => some (f x).cos | "Math.tan", [x] => some (f x).tan
+  | "Math.asin", [x] => some (f x).asin | "Math.acos", [x] => some (f x).acos | "Math.atan", [x] => some (f x).atan
+  | "Math.exp", [x] => some (f x).exp | "Math.log", [x] => some (f x).log | "Math.log10", [x] => some (f x).log10
+  | "Math.cbrt", [x] => some (f x).cbrt | "Math.sinh", [x] => some (f x).sinh | "Math.cosh", [x] => some (f x).cosh
+  | "Math.tanh", [x] => some (f x).tanh
+  | "Math.atan2", [y, x] => some (Float.atan2 (f y) (f x)) | "Math.pow", [x, y] => some (Float.pow (f x) (f y))
+  | _, _ => none
+
+/-- An environment with the recorded settings.  Three kinds, so that an outcome that
+    depends on the environment shows up as a difference between runs:
+    * `seed = 1`: what a JVM typically answers — the C library's value for a `Math` function
+      with an error bound, a clock that advances, positive hash codes, 8 processors;
+    * `seed = 2`: the same kind of answers with other values (the neighbouring double, another
+      clock, other hash codes, 4 processors);
+    * other seeds: arbitrary answers (pseudo-random bits), all the specification allows. -/
+def Settings.env (s : Settings) (seed : Nat) : Env where
+  answer := fun k what args =>
+    let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
+    if seed > 2 then BitVec.ofNat 64 random else
+    match libm what args with
+    | some r =>
+      let b := r.toBits.toNat
+      -- a neighbouring double, unless the value is special (zero, infinite, NaN) or at an exponent boundary
+      BitVec.ofNat 64 (if b % 2 ^ 52 < 4 || 2 ^ 52 - 4 < b % 2 ^ 52 || (b / 2 ^ 52) % 2048 == 2047 then b else b + seed - 1)
+    | none =>
+      match what with
+      | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
+      | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
+      | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 3)
+      | "maxMemory" => BitVec.ofNat 64 (4294967296 * seed)
+      | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
+      | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)
+      | "NaN bits" => 0
+      | "append mode" => 0
+      | _ => BitVec.ofNat 64 random
+  hash := fun a =>
+    let x := (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 7919 * a + 13)) >>> 16).toNat
+    if seed > 2 then BitVec.ofNat 32 x else BitVec.ofNat 32 (x % 2147483647 + 1)
+  vmProps := s.vmProps.toList
+  platformProps := s.platformProps.toList
 
 /-- Parse a program file (see `tools/.../Emit.java` for the format). -/
 def parseProgram (text : String) : Except String Loaded := do
@@ -265,23 +340,52 @@ def parseProgram (text : String) : Except String Loaded := do
               | _ => none
             curC := some (id, { C with staticStrings := ss })
           | "initfirst" => curC := some (id, { C with initFirst := rest.filterMap (·.toNat?) })
+          | "staticnames" => curC := some (id, { C with staticNames := rest.filterMap unhex })
+          | "modifiers" => curC := some (id, { C with modifiers := ((rest.head?).bind (·.toNat?)).getD 0 })
+          | "loader" => curC := some (id, { C with loader := ((rest.head?).bind (·.toNat?)).getD 0 })
+          | "module" => curC := some (id, { C with module := ((rest.head?).bind unhex).getD "" })
+          | "declaring" =>
+            match (rest.head?).bind (·.toNat?) with
+            | some d => out := { out with declaring := out.declaring.insert id d }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "simplename" =>
+            match (rest.head?).bind unhex with
+            | some n => out := { out with simpleName := out.simpleName.insert id n }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "enclosing" =>
+            match rest with
+            | [c] =>
+              match c.toNat? with
+              | some c => out := { out with enclosing := out.enclosing.insert id (c, none) }
+              | none => throw s!"line {lineNo}: bad class line: {line}"
+            | [c, n, d] =>
+              match c.toNat?, unhex n, unhex d with
+              | some c, some n, some d => out := { out with enclosing := out.enclosing.insert id (c, some (n, d)) }
+              | _, _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
           | _ => throw s!"line {lineNo}: bad class line: {line}"
         | none, none =>
           match toks with
           | ["method", id, ml, nm] =>
             match id.toNat?, ml.toNat?, unhex nm with
-            | some id, some ml, some nm => curM := some (id, ml, nm); code := #[]; handlers := #[]
+            | some id, some ml, some nm =>
+              curM := some (id, ml, nm); code := #[]; handlers := #[]
+              out := { out with byKey := out.byKey.insert nm id }
             | _, _, _ => throw s!"line {lineNo}: bad method header"
           | ["native", id, nm] =>
             match id.toNat?, unhex nm with
             | some id, some nm =>
               let m : Method := { name := nm, maxLocals := 0, code := #[], native := true }
-              out := { out with methods := setAt out.methods id m }
+              out := { out with methods := setAt out.methods id m, byKey := out.byKey.insert nm id }
             | _, _ => throw s!"line {lineNo}: bad native header"
           | ["class", id, nm] =>
             match id.toNat?, unhex nm with
             | some id, some nm => curC := some (id, { name := nm, supers := [], fields := #[] })
             | _, _ => throw s!"line {lineNo}: bad class header"
+          | ["boot", c, g] =>
+            match c.toNat?, g.toNat? with
+            | some c, some g => out := { out with boot := some (c, g) }
+            | _, _ => throw s!"line {lineNo}: bad boot line"
           | ["sys", e, c, g0, g1] =>
             match parseSysExn e, c.toNat?, g0.toNat?, g1.toNat? with
             | some e, some c, some g0, some g1 =>
@@ -290,6 +394,23 @@ def parseProgram (text : String) : Except String Loaded := do
             | _, _, _, _ => throw s!"line {lineNo}: bad sys line"
           | _ => throw s!"line {lineNo}: unexpected line: {line}"
   if curM.isSome || curC.isSome then throw "unterminated method or class"
+  return out
+
+def parseSettings (text : String) : Except String Settings := do
+  let mut out : Settings := {}
+  for line in text.splitOn "\n" do
+    match tokens line with
+    | [] => pure ()
+    | ["vmprop", v] =>
+      match unhex v with
+      | some s => out := { out with vmProps := out.vmProps.push s }
+      | none => throw s!"bad line: {line}"
+    | ["platprop", "null"] => out := { out with platformProps := out.platformProps.push none }
+    | ["platprop", v] =>
+      match unhex v with
+      | some s => out := { out with platformProps := out.platformProps.push (some s) }
+      | none => throw s!"bad line: {line}"
+    | _ => throw s!"bad line: {line}"
   return out
 
 /-! ### Test cases and outcomes -/
@@ -396,7 +517,6 @@ def showAt (P : Program) (h : Heap) : Nat → Nat → String
         | some s => "str " ++ hex s
         | none => "str ?"
       else "obj " ++ className P c
-    | some (.mirror _) => "obj java/lang/Class"
     | some (.opaque _) => "opaque"
     | none => "missing"
 
@@ -416,9 +536,9 @@ def showMsg (P : Program) (h : Heap) (a : Nat) : String :=
     | none => "?"
   | _ => "?"
 
-/-- Build the initial heap (array and string arguments at the first addresses) and the argument values. -/
-def setup (args : Array Arg) : Heap × List Value × Array (Nat × Nat) := Id.run do
-  let mut h : Heap := {}
+/-- Add the array and string arguments to the start heap; the argument values. -/
+def setup (h0 : Heap) (args : Array Arg) : Heap × List Value × Array (Nat × Nat) := Id.run do
+  let mut h : Heap := h0
   let mut vs : Array Value := #[]
   let mut arrs : Array (Nat × Nat) := #[]   -- (argument index, address)
   let mut idx := 0
@@ -442,15 +562,27 @@ def setup (args : Array Arg) : Heap × List Value × Array (Nat × Nat) := Id.ru
 def showArrays (P : Program) (h : Heap) (arrs : Array (Nat × Nat)) : String :=
   arrs.foldl (fun acc (i, a) => acc ++ s!" | a{i} " ++ showAt P h 0 a) ""
 
+def hexBytes (bs : List Nat) : String :=
+  bs.foldl (fun acc b => (acc.push (hexDigit (b / 16))).push (hexDigit (b % 16))) ""
+
+/-- What the run wrote to standard output and standard error, after the first `skip` writes
+    (those of the start-up): ` | out1 <hex>`, ` | out2 <hex>`. -/
+def showOut (h : Heap) (skip : Nat) : String :=
+  let ws := (h.out.reverse.drop skip)
+  let of (fd : Nat) : String :=
+    let bs := (ws.filter fun p => p.1 == fd).flatMap (·.2)
+    if bs.isEmpty then "" else s!" | out{fd} " ++ hexBytes bs
+  of 1 ++ of 2
+
 /-- Canonical one-line rendering of an outcome; the Java harness prints the same format. -/
-def showOutcome (P : Program) (arrs : Array (Nat × Nat)) : Option Outcome → String
+def showOutcome (P : Program) (arrs : Array (Nat × Nat)) (skip : Nat) : Option Outcome → String
   | none => "outoffuel"
   | some .stuck => "stuck"
   | some (.unsupported w) => "unsupported " ++ hex w
   | some (.threw a h) =>
     (match h.get? a with
      | some (.obj c _) => s!"threw {className P c} {showMsg P h a}"
-     | _ => "threw ?") ++ showArrays P h arrs
+     | _ => "threw ?") ++ showArrays P h arrs ++ showOut h skip
   | some (.returned rv h) =>
     (match rv with
       | none => "ret void"
@@ -460,10 +592,58 @@ def showOutcome (P : Program) (arrs : Array (Nat × Nat)) : Option Outcome → S
       | some (.double v) => "ret double " ++ showI64 v
       | some (.ref .null) => "ret null"
       | some (.ref (.addr a)) => "ret " ++ showAt P h 2 a
-      | some .top => "ret top") ++ showArrays P h arrs
+      | some .top => "ret top") ++ showArrays P h arrs ++ showOut h skip
 
-def runCase (P : Program) (c : Case) : String :=
-  let (h, vs, arrs) := setup c.args
-  c.id ++ " " ++ showOutcome P arrs (run P c.fuel (.invoke (.static c.cls c.method) vs h))
+/-- `JVM.run` with a bound on the number of objects: the differential tester only compares
+    runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
+    allocates far more has left the JVM's path (its environment answered differently) and
+    need not be followed until the fuel runs out.  Built from the same steps as `JVM.run`. -/
+def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
+  | 0, _ => none
+  | n+1, .exec m fr h =>
+    if h.objs.size > maxObjs then some (.unsupported "resource limit of the test interpreter")
+    else execStep P (runBounded P maxObjs n) m fr h
+  | n+1, .invoke t args h => invokeStep P (runBounded P maxObjs n) t args h
+  | n+1, .init c h => initStep P (runBounded P maxObjs n) c h
+  | n+1, .sys e msg h => sysStep P (runBounded P maxObjs n) e msg h
+
+/-- `JVM.run`, printing each method entry and each exception the JVM raises on standard error
+    (a debugging aid: it is the same function, built from the same steps). -/
+def runTraced (P : Program) : Nat → Req → Option Outcome
+  | 0, _ => none
+  | n+1, .exec m fr h =>
+    if fr.pc == 0 then dbgTrace ("  " ++ m.name) fun _ => execStep P (runTraced P n) m fr h
+    else execStep P (runTraced P n) m fr h
+  | n+1, .invoke t args h => invokeStep P (runTraced P n) t args h
+  | n+1, .init c h => dbgTrace s!"init {className P c}" fun _ => initStep P (runTraced P n) c h
+  | n+1, .sys e msg h => dbgTrace s!"JVM raises {repr e}" fun _ => sysStep P (runTraced P n) e msg h
+
+/-- The heap after the JVM's start-up: the outcome of the program's boot method on the empty
+    heap (the empty heap itself if the program has none). -/
+def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String Heap :=
+  match l.boot with
+  | none => .ok {}
+  | some (c, g) =>
+    match (if trace then runTraced P else run P) 100000000 (.invoke (.static c g) [] {}) with
+    | some (.returned _ h) => .ok h
+    | o => .error ("the start-up did not complete: " ++ showOutcome P #[] 0 o ++
+        (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
+
+/-- Run a case in every test environment (each with its own start-up, which already asks
+    the environment for a few things).  Different outcomes mean the result depends on
+    something the JVM specification leaves open: `envdep`, with the first outcome for
+    information. -/
+def runCase (envs : List (Program × Heap)) (c : Case) : String :=
+  match envs with
+  | [] => c.id ++ " stuck"
+  | (P₁, h₁) :: rest =>
+    let one := fun (P : Program) (h0 : Heap) =>
+      let (h, vs, arrs) := setup h0 c.args
+      let o := runBounded P (h0.objs.size + 3000000) c.fuel (.invoke (.static c.cls c.method) vs h)
+      (showOutcome P arrs h0.out.length o, match o with | some (.unsupported _) => true | none => true | _ => false)
+    let (s₁, final) := one P₁ h₁
+    if final then c.id ++ " " ++ s₁
+    else if rest.all (fun (P, h) => (one P h).1 == s₁) then c.id ++ " " ++ s₁
+    else c.id ++ " envdep " ++ s₁
 
 end JVM.Text

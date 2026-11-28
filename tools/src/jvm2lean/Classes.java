@@ -148,6 +148,105 @@ public final class Classes {
             return methods.get(name + ":" + desc);
         }
 
+        /**
+         * What HotSpot stores in the field {@code modifiers} of the class's {@code java.lang.Class}
+         * object ({@code InstanceKlass::compute_modifier_flags}): the access flags of the class,
+         * or those of its own entry in its InnerClasses attribute; without ACC_SUPER.
+         */
+        public int modifiers() {
+            int access = cm.flags().flagsMask();
+            var inner = cm.findAttribute(Attributes.innerClasses());
+            if (inner.isPresent()) {
+                for (var ic : inner.get().classes()) {
+                    if (ic.innerClass().asInternalName().equals(name)) {
+                        access = ic.flagsMask();
+                        break;
+                    }
+                }
+            }
+            return access & ~0x20 & 0xFFFF;
+        }
+
+        /**
+         * The class's own entry in its InnerClasses attribute: {outer class or null, simple name
+         * or null}; null if there is none (HotSpot: InstanceKlass::find_inner_classes_attr).
+         */
+        public String[] innerEntry() {
+            var inner = cm.findAttribute(Attributes.innerClasses());
+            if (inner.isEmpty()) return null;
+            for (var ic : inner.get().classes()) {
+                if (ic.innerClass().asInternalName().equals(name)) {
+                    return new String[] {ic.outerClass().map(ClassEntry::asInternalName).orElse(null),
+                        ic.innerName().map(u -> u.stringValue()).orElse(null)};
+                }
+            }
+            return null;
+        }
+
+        /**
+         * The class that declares this one as a member, as Class.getDeclaringClass finds it
+         * (HotSpot: InstanceKlass::compute_enclosing_class with inner_is_member), or null.
+         * @throws IllegalStateException if the outer class does not list this class (the JVM
+         *     throws IncompatibleClassChangeError then)
+         */
+        public String declaringClass() {
+            String[] e = innerEntry();
+            if (e == null || e[0] == null) return null;
+            ClassInfo outer = get(e[0]);
+            if (outer == null) throw new IllegalStateException("outer class not available: " + e[0]);
+            boolean listed = false;
+            var inner = outer.cm.findAttribute(Attributes.innerClasses());
+            if (inner.isPresent()) {
+                for (var ic : inner.get().classes()) {
+                    if (ic.innerClass().asInternalName().equals(name)
+                        && ic.outerClass().map(ClassEntry::asInternalName).orElse("").equals(e[0])) listed = true;
+                }
+            }
+            if (!listed) throw new IllegalStateException(e[0] + " does not declare " + name);
+            return e[0];
+        }
+
+        /** What {@code Class.getSimpleName()} returns for the class (Class.getSimpleName0). */
+        public String simpleName() {
+            boolean topLevel = enclosingMethod() == null && declaringClass() == null;
+            if (topLevel) return name.substring(name.lastIndexOf('/') + 1);
+            String[] e = innerEntry();
+            return e == null || e[1] == null ? "" : e[1];
+        }
+
+        /** The EnclosingMethod attribute: {class, method name or null, descriptor or null}; or null. */
+        public String[] enclosingMethod() {
+            var em = cm.findAttribute(Attributes.enclosingMethod());
+            if (em.isEmpty()) return null;
+            return new String[] {em.get().enclosingClass().asInternalName(),
+                em.get().enclosingMethod().map(nt -> nt.name().stringValue()).orElse(null),
+                em.get().enclosingMethod().map(nt -> nt.type().stringValue()).orElse(null)};
+        }
+
+        /** The class this one was generated for (see {@link Desugar}), or itself. */
+        private ClassInfo host() {
+            int i = name.indexOf("$$Indy$");
+            ClassInfo h = i < 0 ? null : get(name.substring(0, i));
+            return h == null ? this : h;
+        }
+
+        /** Name of the class's module; empty for the unnamed module of the application. */
+        public String moduleName() {
+            ClassInfo h = host();
+            if (h != this) return h.moduleName();
+            if (name.startsWith("jvm2lean/")) return "java.base";
+            return module == null ? "" : module;
+        }
+
+        /** The defining loader: 0 bootstrap, 1 platform, 2 application ({@code JVM.Class.loader}). */
+        public int loader() {
+            String m = moduleName();
+            if (m.isEmpty()) return 2;
+            ClassLoader l = ModuleLayer.boot().findModule(m).map(Module::getClassLoader).orElse(null);
+            if (l == null) return 0;
+            return l == ClassLoader.getPlatformClassLoader() ? 1 : 2;
+        }
+
         public ClassInfo superClass() {
             return superName == null ? null : get(superName);
         }
