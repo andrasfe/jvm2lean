@@ -1769,12 +1769,6 @@ def registerLoaders (P : ClassTable) (platform app : Nat) (h : Heap) : NativeRes
     .ret none ((h2.rename "module " um).patchMirrors P (fun t => P.moduleOf t == "") "module" (.ref (.addr um)))
   | _ => .fail .stuck
 
-/-- The value of a hexadecimal digit. -/
-def hexDigit (c : Char) : Nat :=
-  bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat
-  else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10
-  else c.toNat - 'A'.toNat + 10
-
 /-- The bytes written as pairs of hexadecimal digits. -/
 def bytesOfHex : List Char → List Nat
   | a :: b :: rest => (16 * hexDigit a + hexDigit b) :: bytesOfHex rest

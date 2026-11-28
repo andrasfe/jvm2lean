@@ -25,6 +25,20 @@ import JVM.Basic
 
 namespace JVM
 
+/-- The value of a hexadecimal digit. -/
+def hexDigit (c : Char) : Nat :=
+  bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat
+  else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10
+  else c.toNat - 'A'.toNat + 10
+
+/-- UTF-16 code units written as four hexadecimal digits each.  (Programs write the code units
+    of a constant this way: a string literal, where a list of thousands of numbers would be a
+    term too deep to elaborate.) -/
+def unitsOfHex : List Char → List Nat
+  | a :: b :: c :: d :: rest =>
+    (4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest
+  | _ => []
+
 inductive Instr where
   | nop
   | aconst_null
