@@ -1289,6 +1289,173 @@ public final class RandGen {
         return new GenClass(name, bytes, sigs);
     }
 
+    // ---- objects, by hand: what javac never emits ---------------------------------------
+
+    private static final ClassDesc OBJ = ClassDesc.of("gen.Obj");
+    private static final ClassDesc CD_Obj = java.lang.constant.ConstantDescs.CD_Object;
+    private static final ClassDesc CD_Str = java.lang.constant.ConstantDescs.CD_String;
+    private static final ClassDesc CD_I = java.lang.constant.ConstantDescs.CD_int;
+    private static final MethodTypeDesc MT_V = MethodTypeDesc.ofDescriptor("()V");
+
+    /** Name and descriptor of the methods of {@code gen.Obj}, in order. */
+    private static final List<String[]> OBJ_METHODS = new ArrayList<>();
+
+    private static void objMethod(java.lang.classfile.ClassBuilder clb, String name, String desc,
+                                  java.util.function.Consumer<java.lang.classfile.CodeBuilder> body) {
+        OBJ_METHODS.add(new String[] {name, desc});
+        clb.withMethodBody(name, MethodTypeDesc.ofDescriptor(desc), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, body::accept);
+    }
+
+    /**
+     * {@code gen.Obj}: single instructions of the object model in situations that verify but
+     * that javac does not produce (or produces rarely): stores of out-of-range ints into
+     * narrow fields, unbalanced monitors, null operands, array type tests, the store check,
+     * array dimensions that are zero or negative.
+     */
+    private static byte[] objClass() {
+        OBJ_METHODS.clear();
+        return ClassFile.of().build(OBJ, clb -> {
+            clb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
+            String[][] narrow = {{"z", "Z"}, {"b", "B"}, {"c", "C"}, {"s", "S"}};
+            for (String[] f : narrow) {
+                clb.withField(f[0], ClassDesc.ofDescriptor(f[1]), 0);
+                clb.withField("s" + f[0], ClassDesc.ofDescriptor(f[1]), ClassFile.ACC_STATIC);
+            }
+            clb.withField("i", CD_I, 0);
+            clb.withField("r", CD_Obj, 0);
+            clb.withMethodBody("<init>", MT_V, ClassFile.ACC_PUBLIC, cb -> cb.aload(0).invokespecial(CD_Obj, "<init>", MT_V).return_());
+            for (String[] f : narrow) {
+                ClassDesc ft = ClassDesc.ofDescriptor(f[1]);
+                // the JVM narrows an int stored into a boolean, byte, char or short field
+                objMethod(clb, "put_" + f[0], "(I)I", cb -> cb.new_(OBJ).dup().invokespecial(OBJ, "<init>", MT_V).astore(1)
+                    .aload(1).iload(0).putfield(OBJ, f[0], ft).aload(1).getfield(OBJ, f[0], ft).ireturn());
+                objMethod(clb, "putstatic_" + f[0], "(I)I", cb -> cb.iload(0).putstatic(OBJ, "s" + f[0], ft)
+                    .getstatic(OBJ, "s" + f[0], ft).ireturn());
+            }
+            objMethod(clb, "fieldDefaults", "(I)I", cb -> cb.new_(OBJ).dup().invokespecial(OBJ, "<init>", MT_V).astore(1)
+                .aload(1).getfield(OBJ, "i", CD_I).aload(1).getfield(OBJ, "z", ClassDesc.ofDescriptor("Z")).iadd()
+                .aload(1).iload(0).putfield(OBJ, "i", CD_I).aload(1).getfield(OBJ, "i", CD_I).iadd()
+                .aload(1).getfield(OBJ, "r", CD_Obj).instanceOf(CD_Obj).iadd().ireturn());
+            // monitors
+            objMethod(clb, "monitorExitUnowned", "(I)I", cb -> cb.new_(CD_Obj).dup().invokespecial(CD_Obj, "<init>", MT_V)
+                .monitorexit().iload(0).ireturn());
+            objMethod(clb, "monitorNested", "(I)I", cb -> cb.new_(CD_Obj).dup().invokespecial(CD_Obj, "<init>", MT_V).astore(1)
+                .aload(1).monitorenter().aload(1).monitorenter().aload(1).monitorexit().aload(1).monitorexit().iload(0).ireturn());
+            objMethod(clb, "monitorExitTwice", "(I)I", cb -> cb.new_(CD_Obj).dup().invokespecial(CD_Obj, "<init>", MT_V).astore(1)
+                .aload(1).monitorenter().aload(1).monitorexit().aload(1).monitorexit().iload(0).ireturn());
+            objMethod(clb, "monitorEnterNull", "(I)I", cb -> cb.aconst_null().monitorenter().iload(0).ireturn());
+            objMethod(clb, "monitorExitNull", "(I)I", cb -> cb.aconst_null().monitorexit().iload(0).ireturn());
+            // null operands
+            objMethod(clb, "throwNull", "(I)I", cb -> cb.aconst_null().athrow());
+            objMethod(clb, "castNull", "(I)I", cb -> cb.aconst_null().checkcast(CD_Str).astore(1).iload(0).ireturn());
+            objMethod(clb, "instanceofNull", "(I)I", cb -> cb.aconst_null().instanceOf(CD_Str).ireturn());
+            objMethod(clb, "lengthNull", "(I)I", cb -> cb.aconst_null().checkcast(CD_I.arrayType()).arraylength().ireturn());
+            objMethod(clb, "getfieldNull", "(I)I", cb -> cb.aconst_null().checkcast(OBJ).getfield(OBJ, "i", CD_I).ireturn());
+            objMethod(clb, "putfieldNull", "(I)I", cb -> cb.aconst_null().checkcast(OBJ).iload(0).putfield(OBJ, "i", CD_I).iload(0).ireturn());
+            objMethod(clb, "invokeNull", "(I)I", cb -> cb.aconst_null().invokevirtual(CD_Obj, "hashCode", MethodTypeDesc.ofDescriptor("()I")).ireturn());
+            // checkcast and instanceof on objects and arrays
+            ClassDesc[] tests = {CD_Obj, ClassDesc.of("java.lang.Cloneable"), ClassDesc.of("java.io.Serializable"),
+                CD_Obj.arrayType(), CD_Str.arrayType(), ClassDesc.of("java.lang.CharSequence").arrayType(),
+                ClassDesc.of("java.lang.Comparable").arrayType(), CD_I.arrayType(), CD_I.arrayType().arrayType(),
+                CD_Obj.arrayType().arrayType(), CD_Str, ClassDesc.of("java.lang.Number"), ClassDesc.of("java.lang.Comparable")};
+            // the object under test, by number
+            java.util.function.BiConsumer<java.lang.classfile.CodeBuilder, Integer> subject = (cb, k) -> {
+                switch (k) {
+                    case 0: cb.iconst_1().newarray(TypeKind.INT); break;
+                    case 1: cb.iconst_1().anewarray(CD_Str); break;
+                    case 2: cb.iconst_1().iconst_1().multianewarray(CD_I.arrayType().arrayType(), 2); break;
+                    case 3: cb.iconst_1().anewarray(CD_Obj); break;
+                    case 4: cb.ldc("text"); break;
+                    case 5: cb.iconst_5().invokestatic(ClassDesc.of("java.lang.Integer"), "valueOf",
+                        MethodTypeDesc.ofDescriptor("(I)Ljava/lang/Integer;")); break;
+                    case 6: cb.iconst_1().anewarray(CD_Str.arrayType()); break;
+                    default: cb.new_(OBJ).dup().invokespecial(OBJ, "<init>", MT_V); break;
+                }
+            };
+            for (int k = 0; k < 8; k++) {
+                final int kk = k;
+                objMethod(clb, "instanceof_" + k, "(I)I", cb -> {
+                    cb.iconst_0().istore(1);
+                    for (int t = 0; t < tests.length; t++) {
+                        subject.accept(cb, kk);
+                        cb.instanceOf(tests[t]).loadConstant(1 << t).imul().iload(1).iadd().istore(1);
+                    }
+                    cb.iload(1).ireturn();
+                });
+                // checkcast to the type the argument selects: returns its number or throws
+                objMethod(clb, "checkcast_" + k, "(I)I", cb -> {
+                    java.lang.classfile.Label[] ls = new java.lang.classfile.Label[tests.length];
+                    List<java.lang.classfile.instruction.SwitchCase> cases = new ArrayList<>();
+                    for (int t = 0; t < tests.length; t++) {
+                        ls[t] = cb.newLabel();
+                        cases.add(java.lang.classfile.instruction.SwitchCase.of(t, ls[t]));
+                    }
+                    java.lang.classfile.Label dflt = cb.newLabel();
+                    cb.iload(0).tableswitch(0, tests.length - 1, dflt, cases);
+                    for (int t = 0; t < tests.length; t++) {
+                        cb.labelBinding(ls[t]);
+                        subject.accept(cb, kk);
+                        cb.checkcast(tests[t]).pop().loadConstant(t).ireturn();
+                    }
+                    cb.labelBinding(dflt).iconst_m1().ireturn();
+                });
+            }
+            // the array store check: the array is a String[] seen as an Object[]
+            objMethod(clb, "storeCheck", "(I)I", cb -> {
+                java.lang.classfile.Label str = cb.newLabel();
+                java.lang.classfile.Label nul = cb.newLabel();
+                java.lang.classfile.Label done = cb.newLabel();
+                cb.iconst_2().anewarray(CD_Str).astore(1).aload(1).iconst_0();
+                cb.iload(0).iconst_3().irem().dup().ifeq(str).iconst_1().if_icmpeq(nul);
+                cb.iload(0).invokestatic(ClassDesc.of("java.lang.Integer"), "valueOf", MethodTypeDesc.ofDescriptor("(I)Ljava/lang/Integer;")).goto_(done);
+                cb.labelBinding(str).pop().ldc("s").checkcast(CD_Obj).goto_(done);
+                cb.labelBinding(nul).aconst_null();
+                cb.labelBinding(done).aastore().aload(1).iconst_0().aaload().instanceOf(CD_Obj).iload(0).iadd().ireturn();
+            });
+            objMethod(clb, "storeCheckNested", "(I)I", cb -> cb.iconst_1().anewarray(CD_Obj.arrayType()).astore(1)
+                .aload(1).iconst_0().iconst_1().anewarray(CD_Str).aastore()
+                .aload(1).checkcast(CD_Obj.arrayType()).iconst_0().iload(0).newarray(TypeKind.INT).aastore().iload(0).ireturn());
+            // array sizes
+            objMethod(clb, "multi", "(II)I", cb -> cb.iload(0).iload(1).multianewarray(CD_I.arrayType().arrayType(), 2)
+                .arraylength().ireturn());
+            objMethod(clb, "multiInner", "(II)I", cb -> cb.iload(0).iload(1).multianewarray(CD_Obj.arrayType().arrayType(), 2)
+                .iconst_0().aaload().arraylength().ireturn());
+            objMethod(clb, "multiPartial", "(II)I", cb -> cb.iload(0).iload(1).multianewarray(CD_I.arrayType().arrayType().arrayType(), 2)
+                .iconst_0().aaload().iconst_0().aaload().instanceOf(CD_Obj).ireturn());
+            objMethod(clb, "anewarray", "(I)I", cb -> cb.iload(0).anewarray(CD_Str).arraylength().ireturn());
+            objMethod(clb, "aaload", "(II)I", cb -> {
+                java.lang.classfile.Label nn = cb.newLabel();
+                cb.iload(0).bipush(7).iand().anewarray(CD_Obj).iload(1).aaload().ifnonnull(nn).iconst_1().ireturn();
+                cb.labelBinding(nn).iconst_0().ireturn();
+            });
+            objMethod(clb, "aastore", "(II)I", cb -> cb.iload(0).bipush(7).iand().anewarray(CD_Obj).astore(2)
+                .aload(2).iload(1).aload(2).aastore().aload(2).iload(1).aaload().checkcast(CD_Obj.arrayType()).arraylength().ireturn());
+            // Class objects and arrays as objects
+            objMethod(clb, "classIdentity", "(I)I", cb -> {
+                java.lang.classfile.Label a = cb.newLabel();
+                java.lang.classfile.Label b = cb.newLabel();
+                java.lang.classfile.Label c = cb.newLabel();
+                cb.iconst_0().istore(1);
+                cb.ldc(OBJ).ldc(OBJ).if_acmpne(a).iinc(1, 1).labelBinding(a);
+                cb.ldc(CD_I.arrayType()).iconst_0().newarray(TypeKind.INT).invokevirtual(CD_Obj, "getClass",
+                    MethodTypeDesc.ofDescriptor("()Ljava/lang/Class;")).if_acmpne(b).iinc(1, 2).labelBinding(b);
+                cb.ldc(CD_Str).ldc(CD_Obj).if_acmpeq(c).iinc(1, 4).labelBinding(c);
+                cb.iload(1).ireturn();
+            });
+            objMethod(clb, "arrayClone", "(I)I", cb -> cb.iload(0).bipush(7).iand().newarray(TypeKind.INT).astore(1)
+                .aload(1).invokevirtual(CD_I.arrayType(), "clone", MethodTypeDesc.ofDescriptor("()Ljava/lang/Object;"))
+                .checkcast(CD_I.arrayType()).arraylength().ireturn());
+            objMethod(clb, "acmp", "(I)I", cb -> {
+                java.lang.classfile.Label a = cb.newLabel();
+                java.lang.classfile.Label b = cb.newLabel();
+                cb.new_(CD_Obj).dup().invokespecial(CD_Obj, "<init>", MT_V).astore(1).iconst_0().istore(2);
+                cb.aload(1).aload(1).if_acmpne(a).iinc(2, 1).labelBinding(a);
+                cb.aload(1).new_(CD_Obj).dup().invokespecial(CD_Obj, "<init>", MT_V).if_acmpeq(b).iinc(2, 2).labelBinding(b);
+                cb.iload(2).ireturn();
+            });
+        });
+    }
+
     // ---- floating point, exhaustively on boundary values ------------------------------
 
     /**
@@ -1516,6 +1683,7 @@ public final class RandGen {
             bytes.put(g.name(), g.bytes());
         }
         bytes.put("gen.Fp", fpClass());
+        bytes.put("gen.Obj", objClass());
         Transcriber t = new Transcriber();
         for (byte[] b : bytes.values()) t.classes.addSubjectBytes(b);
         t.transcribeAll();
@@ -1585,6 +1753,38 @@ public final class RandGen {
                     String id = "fp_" + fpName(o) + "_" + (c++);
                     cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " 1000");
                     for (int i = 0; i < ps.length; i++) cw.println(Harness.showArg(args[i], ps[i]));
+                    ew.println(id + " " + outcome);
+                    cases++;
+                }
+            }
+        }
+        // the hand-written object-model methods on a fixed list of arguments
+        try (PrintWriter cw = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.cases"), StandardCharsets.UTF_8,
+                 java.nio.file.StandardOpenOption.APPEND));
+             PrintWriter ew = new PrintWriter(Files.newBufferedWriter(out.resolve("conf.expected"), StandardCharsets.UTF_8,
+                 java.nio.file.StandardOpenOption.APPEND))) {
+            Class<?> k = Class.forName("gen.Obj", true, loader);
+            int[] ints = {-129, -128, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 127, 128, 255, 256, 32767, 32768,
+                65535, 65536, 65537, -32768, -32769, Integer.MAX_VALUE, Integer.MIN_VALUE};
+            int[] dims = {-2, -1, 0, 1, 2, 3, 7, 8};
+            for (String[] om : OBJ_METHODS) {
+                MethodIr m = an.methods.get("gen/Obj." + om[0] + ":" + om[1]);
+                Method jm = null;
+                for (Method x : k.getDeclaredMethods()) if (x.getName().equals(om[0])) jm = x;
+                List<Object[]> argsList = new ArrayList<>();
+                if (om[1].equals("(I)I")) {
+                    for (int v : ints) argsList.add(new Object[] {v});
+                } else {
+                    for (int v : dims) for (int w : dims) argsList.add(new Object[] {v, w});
+                }
+                int c = 0;
+                for (Object[] args : argsList) {
+                    String[] why = new String[1];
+                    String outcome = Harness.run(jm, args, why);
+                    if (outcome == null) continue;
+                    String id = "obj_" + om[0] + "_" + (c++);
+                    cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " 100000");
+                    for (Object a : args) cw.println("int " + a);
                     ew.println(id + " " + outcome);
                     cases++;
                 }
