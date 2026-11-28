@@ -30,7 +30,9 @@ step "4. build the model and the interpreter; regenerate the test-derived theore
 ./scripts/lake.sh build JVM jvmrun
 python3 scripts/tests2lean.py "subjects/$SUBJECT_NAME" out/gen/manifest.json .lake/build/bin/jvmrun \
   Specs/TheAlgorithms/Tests.lean out/specs/tests.json
-git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean
+# the committed theorems are the generated ones
+git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithms/Tests
+test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests)"
 
 step "5. check proofs: the program, the specifications, and lifting equivalences"
 ./scripts/lake.sh build Gen.Base Specs audit
@@ -47,7 +49,7 @@ echo "lifting proofs checked in this run: ${LIFT:-sample} ($(echo $LIFT_MODS | w
 step "6. kernel-level axiom audit of everything built"
 mkdir -p out/audit
 # shellcheck disable=SC2086
-./scripts/lake.sh exe audit out/audit/theorems.txt JVM Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
+./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
 # the gate must have teeth: a module with sorry, an axiom and native_decide has to be rejected
 cat > Specs/ZzAuditSelfTest.lean <<'LEAN'
 theorem Specs.selftest_sorry : (1 : Nat) = 2 := by sorry

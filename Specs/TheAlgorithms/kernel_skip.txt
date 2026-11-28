@@ -1,0 +1,3 @@
+# Test assertions that hold in the compiled interpreter but whose run is too long for the Lean
+# kernel to replay (read by scripts/tests2lean.py, which then does not state them as theorems).
+LeonardoNumberTest_L83   # leonardoNumber(20): naive double recursion, 21891 calls

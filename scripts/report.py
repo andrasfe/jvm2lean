@@ -274,8 +274,10 @@ def main():
         tc = collections.Counter(t["status"] for t in tests)
         w(f"**The subject's own unit tests as theorems.** {len(tests)} assertions of a simple literal form on "
           f"static methods were found: **{tc['established']} are proved** for the Lean model, in every environment, "
-          f"by kernel evaluation (`Specs/TheAlgorithms/Tests.lean`); {tc['interpreter-only']} hold in the compiled "
-          f"interpreter but are too long to replay in the kernel; {tc['environment-dependent']} depend on the "
+          f"by kernel evaluation (`Specs/TheAlgorithms/Tests/`); {tc['interpreter-only']} hold in the compiled "
+          f"interpreter but are too long to replay in the kernel; {tc['environment-consulting']} hold in the "
+          f"three test environments, in runs that ask the environment something (not proved for every "
+          f"environment); {tc['environment-dependent']} depend on the "
           f"environment and {tc['not-evaluated']} reach an unsupported feature (**unverified**); "
           f"**{tc['model-disagrees']} contradict the model**.")
         w("")
