@@ -12,13 +12,16 @@ The suites: random bytecode, random Java programs, the feature suite, the subjec
 They are tried cheapest first: all of the bytecode suite, then the first cases of every method
 of the other three, and only a mutant that is still alive is run on the three complete suites.
 (A sample is a subset, so this decides exactly what running the complete suites would.)
+Before the complete suites, the properties of JVM/Props.lean are checked against the mutant:
+they pin down what the model leaves to the environment (which bit patterns a NaN may have),
+which no run can show; a mutant under which they no longer hold is killed "by properties".
 
 A campaign takes many hours, so it works on copies made when it starts: the model and the
 suites' programs, cases and expected outcomes are copied to out/mutation/, and the campaign
 is not disturbed by later changes to the repository.  Every finished mutant is appended to
 out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
 
-Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean] [--resume]
+Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
 Prerequisite: the four suites have been run (scripts/conformance.sh, conformance_java.sh,
 features.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
@@ -327,7 +330,7 @@ def prepare():
                 if line.split(" ", 1)[0] in ids:
                     f.write(line)
     shutil.copytree(SNAP, WORK)
-    r = lake(["build", "jvmrun"], 3600)
+    r = lake(["build", "jvmrun", "JVM.Props"], 3600)
     if r.returncode != 0:
         sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
 
@@ -393,6 +396,7 @@ def main():
     only = None
     only_file = None
     resume = False
+    only_lines = None
     args = sys.argv[1:]
     while args:
         a = args.pop(0)
@@ -404,6 +408,8 @@ def main():
             only_file = args.pop(0)
         elif a == "--resume":
             resume = True
+        elif a == "--lines":
+            only_lines = {int(x) for x in args.pop(0).split(",")}
     if resume and not (os.path.isdir(SNAP) and os.path.isdir(WORK) and os.path.exists(PROGRESS)):
         sys.exit("nothing to resume: no interrupted campaign in out/mutation/")
     if not resume:
@@ -417,6 +423,8 @@ def main():
     ms = mutants(SNAP)
     if only_file:
         ms = [m for m in ms if m["file"] == only_file]
+    if only_lines:
+        ms = [m for m in ms if m["line"] in only_lines]
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
     if only:
         ms = [m for m in ms if only.search(m["op"])]
@@ -462,6 +470,11 @@ def main():
         else:
             status, by, detail = "survived", None, ""
             for stage in STAGES:
+                if stage[0] == "java":
+                    # the cheap stages are done: the properties, then the complete suites
+                    if lake(["build", "JVM.Props"], 900).returncode != 0:
+                        status, by, detail = "killed", "properties", "a statement of JVM/Props.lean fails"
+                        break
                 killed, detail = killed_by(stage, base[stage[0]], timeouts[stage[0]])
                 if killed:
                     status, by = "killed", stage[0]
@@ -488,7 +501,7 @@ def main():
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
     survived = [r for r in valid if r["status"] == "survived"]
-    names = ["bytecode", "java", "features", "subject"]
+    names = ["bytecode", "java", "features", "subject", "properties"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},
@@ -496,8 +509,8 @@ def main():
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
                "seconds": round(time.time() - t0), "snapshot": snap}
     # only a complete campaign may be reported as the mutation score
-    name = "report.json" if not (limit or only or only_file) else "report.partial.json"
-    summary["complete"] = not (limit or only or only_file)
+    name = "report.json" if not (limit or only or only_file or only_lines) else "report.partial.json"
+    summary["complete"] = not (limit or only or only_file or only_lines)
     json.dump({"summary": summary, "mutants": results},
               open(os.path.join(MUT, name), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))

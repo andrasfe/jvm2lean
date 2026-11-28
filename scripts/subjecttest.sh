@@ -11,7 +11,7 @@ WD="$ROOT/out/harness-cwd"; rm -rf "$WD"; mkdir -p "$WD"
 ( cd "$WD" && nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages \
     --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED \
     -Djvm2lean.ids="$ROOT/Gen/ids.tsv" -cp "$ROOT/out/tools" jvm2lean.Main harness \
-    "$ROOT/out/subject-classes" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )
+    "$(cd "$ROOT/out/subject-classes" && pwd -P)" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )
 # The harness wrote the program its cases refer to.  It must be the program the proofs are
 # about (out/gen/program.ir, written by scripts/convert.sh); STRICT_GEN=1 makes that a gate.
 if [ -f "$ROOT/out/gen/program.ir" ] && ! cmp -s <(tail -n +2 "$ROOT/out/gen/program.ir") <(tail -n +2 "$OUT/subject.ir"); then

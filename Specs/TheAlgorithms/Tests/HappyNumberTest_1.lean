@@ -46,16 +46,4 @@ theorem HappyNumberTest_L23 (env : Env) :
       (Outcome.returned (some (Value.int 0#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
-/-- `src/test/java/com/thealgorithms/maths/HappyNumberTest.java:24`: `assertFalse(HappyNumber.isHappy(20));` -/
-theorem HappyNumberTest_L24 (env : Env) :
-    ∃ h', Calls (Prog env) 1158 Gen.com_thealgorithms_maths_HappyNumber.«isHappy».id [Value.int 20#32] {}
-      (Outcome.returned (some (Value.int 0#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/HappyNumberTest.java:30`: `assertTrue(HappyNumber.isHappy(1000000)); // reduces to 1 eventually` -/
-theorem HappyNumberTest_L30 (env : Env) :
-    ∃ h', Calls (Prog env) 1158 Gen.com_thealgorithms_maths_HappyNumber.«isHappy».id [Value.int 1000000#32] {}
-      (Outcome.returned (some (Value.int 1#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 end Specs.Tests

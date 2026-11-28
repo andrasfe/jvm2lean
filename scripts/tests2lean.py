@@ -41,7 +41,11 @@ ARRAYS = {"int[]": ("int", 32), "long[]": (None, 64), "boolean[]": ("bool", 32),
 FUEL = 100000000
 KERNEL_FUEL = 2000        # longer runs are checked by the compiled interpreter only (the kernel keeps
                           # every intermediate state of an evaluation: memory grows with the run)
-PER_MODULE = 12           # theorems per generated Lean module
+KERNEL_STEPS = 3000       # ... and so are runs of more instructions than this (the fuel bounds the
+                          # depth of a run; a method that calls itself twice gets far in little depth)
+PER_MODULE = 12           # theorems per generated Lean module, at most
+MODULE_STEPS = 4000       # instructions the theorems of one module replay together, at most
+                          # (about 2 GB for loading the program, plus 150 kB per instruction)
 
 
 def split_args(s):
@@ -283,14 +287,14 @@ def main():
     os.makedirs(work, exist_ok=True)
     ir = os.path.join(os.path.dirname(manifest_path), "program.ir")
 
-    def interpret(fuel, tag):
+    def interpret(fuel, tag, extra=""):
         cases = os.path.join(work, f"tests.{tag}.cases")
         with open(cases, "w") as f:
             for i, a in enumerate(found):
                 f.write(f"case t{i} {a['cls']} {a['id']} {fuel}\n")
                 for l in case_lines(a["bound"]):
                     f.write(l + "\n")
-        r = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; JVMRUN_NOBOOT=1 JVMRUN_SHOWASKED=1 {jvmrun} {ir} {cases}"],
+        r = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; JVMRUN_NOBOOT=1 JVMRUN_SHOWASKED=1 {extra} {jvmrun} {ir} {cases}"],
                            capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit("jvmrun failed: " + r.stderr[:500])
@@ -298,6 +302,11 @@ def main():
 
     quick = interpret(KERNEL_FUEL, "kernel")
     actual = interpret(FUEL, "full")
+    # the number of instructions of each run (in one environment)
+    steps = {}
+    for k, v in interpret(KERNEL_FUEL, "steps", "JVMRUN_SEEDS=1 JVMRUN_SHOWSTEPS=1").items():
+        m = re.search(r" \| steps (\d+)$", v)
+        steps[k] = int(m.group(1)) if m else 0
     names = {}
     for l in open(ir + ".names", encoding="utf-8") if os.path.exists(ir + ".names") else []:
         k, i_, n = l.rstrip("\n").split(" ", 2)
@@ -317,6 +326,7 @@ def main():
     # test class -> its theorems (text); one Lean module per test class, or several if it has many
     # (a kernel evaluation of the model keeps memory until its module is done)
     per_class = {}
+    per_class_steps = {}
     # Runs within the fuel that are still too long for the kernel (the fuel bounds the depth of a
     # run, not its length: a method that calls itself twice gets far in little depth).  Found by
     # building the theorems; listed by theorem name next to the output file.
@@ -348,7 +358,7 @@ def main():
         seen_names.add(name)
         if ok and consults:
             status, ok = "environment-consulting", False
-        if ok and (quick.get(f"t{i}", "") != got or name in kernel_skip):
+        if ok and (quick.get(f"t{i}", "") != got or name in kernel_skip or steps.get(f"t{i}", 0) > KERNEL_STEPS):
             # the model agrees with the test, but the run is too long to replay in the kernel
             status, ok = "interpreter-only", False
         if not ok and status == "not-evaluated" and head.startswith("envdep"):
@@ -363,6 +373,7 @@ def main():
         n_ok += 1
         args, heap = lean_args(a["bound"])
         lean = per_class.setdefault(re.sub(r"\W", "_", os.path.basename(a["file"])[:-5]), [])
+        per_class_steps.setdefault(re.sub(r"\W", "_", os.path.basename(a["file"])[:-5]), []).append(steps.get(f"t{i}", 0))
         lean.append(f"/-- `{a['file']}:{a['line']}`: `{a['quote']}` -/")
         if kind == "threw":
             lean[-1] += (f"\ntheorem {name} (env : Env) :\n    ∃ a h', Calls (Prog env) {a['cls']} {a['lean']}.id {args} {heap}\n"
@@ -384,7 +395,13 @@ def main():
     modules = []
     for cls in sorted(per_class):
         thms = per_class[cls]
-        parts = [thms[k:k + PER_MODULE] for k in range(0, len(thms), PER_MODULE)]
+        parts, budget = [[]], 0
+        for thm, n in zip(thms, per_class_steps[cls]):
+            if parts[-1] and (len(parts[-1]) >= PER_MODULE or budget + n > MODULE_STEPS):
+                parts.append([])
+                budget = 0
+            parts[-1].append(thm)
+            budget += n
         for k, part in enumerate(parts):
             mod = cls if len(parts) == 1 else f"{cls}_{k + 1}"
             modules.append(mod)

@@ -10,10 +10,22 @@ set_option maxRecDepth 100000
 
 namespace Specs.Tests
 
-/-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:121`: `assertEquals(322, LucasSeries.lucasSeries(13));` -/
-theorem LucasSeriesTest_L121 (env : Env) :
-    ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeries».id [Value.int 13#32] {}
-      (Outcome.returned (some (Value.int 322#32)) h') :=
+/-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:110`: `assertEquals(123, LucasSeries.lucasSeries(11));` -/
+theorem LucasSeriesTest_L110 (env : Env) :
+    ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeries».id [Value.int 11#32] {}
+      (Outcome.returned (some (Value.int 123#32)) h') :=
+  returns_of_run 2000 (by kernel_rfl)
+
+/-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:111`: `assertEquals(123, LucasSeries.lucasSeriesIteration(11));` -/
+theorem LucasSeriesTest_L111 (env : Env) :
+    ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeriesIteration».id [Value.int 11#32] {}
+      (Outcome.returned (some (Value.int 123#32)) h') :=
+  returns_of_run 2000 (by kernel_rfl)
+
+/-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:120`: `assertEquals(199, LucasSeries.lucasSeriesIteration(12));` -/
+theorem LucasSeriesTest_L120 (env : Env) :
+    ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeriesIteration».id [Value.int 12#32] {}
+      (Outcome.returned (some (Value.int 199#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
 /-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:122`: `assertEquals(322, LucasSeries.lucasSeriesIteration(13));` -/
@@ -22,22 +34,10 @@ theorem LucasSeriesTest_L122 (env : Env) :
       (Outcome.returned (some (Value.int 322#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
-/-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:123`: `assertEquals(521, LucasSeries.lucasSeries(14));` -/
-theorem LucasSeriesTest_L123 (env : Env) :
-    ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeries».id [Value.int 14#32] {}
-      (Outcome.returned (some (Value.int 521#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 /-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:124`: `assertEquals(521, LucasSeries.lucasSeriesIteration(14));` -/
 theorem LucasSeriesTest_L124 (env : Env) :
     ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeriesIteration».id [Value.int 14#32] {}
       (Outcome.returned (some (Value.int 521#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:125`: `assertEquals(843, LucasSeries.lucasSeries(15));` -/
-theorem LucasSeriesTest_L125 (env : Env) :
-    ∃ h', Calls (Prog env) 1193 Gen.com_thealgorithms_maths_LucasSeries.«lucasSeries».id [Value.int 15#32] {}
-      (Outcome.returned (some (Value.int 843#32)) h') :=
   returns_of_run 2000 (by kernel_rfl)
 
 /-- `src/test/java/com/thealgorithms/maths/LucasSeriesTest.java:126`: `assertEquals(843, LucasSeries.lucasSeriesIteration(15));` -/

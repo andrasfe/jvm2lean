@@ -10,18 +10,6 @@ set_option maxRecDepth 100000
 
 namespace Specs.Tests
 
-/-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:52`: `assertFalse(SociableNumber.isSociable(0, 5));` -/
-theorem SociableNumberTest_L52 (env : Env) :
-    ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int 0#32, Value.int 5#32] {}
-      (Outcome.returned (some (Value.int 0#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
-/-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:53`: `assertFalse(SociableNumber.isSociable(-1, 5));` -/
-theorem SociableNumberTest_L53 (env : Env) :
-    ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int (-1#32), Value.int 5#32] {}
-      (Outcome.returned (some (Value.int 0#32)) h') :=
-  returns_of_run 2000 (by kernel_rfl)
-
 /-- `src/test/java/com/thealgorithms/maths/SociableNumberTest.java:54`: `assertFalse(SociableNumber.isSociable(220, 1));` -/
 theorem SociableNumberTest_L54 (env : Env) :
     ∃ h', Calls (Prog env) 1268 Gen.com_thealgorithms_maths_SociableNumber.«isSociable».id [Value.int 220#32, Value.int 1#32] {}

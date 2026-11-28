@@ -132,6 +132,12 @@
    "def": "withLArr",
    "src": "| some (.larr d data) => bif decide (d = dbl) then k a data else onBad",
    "reason": "laload/lastore are only verifiable on a long[] and daload/dastore on a double[]: the flag always matches on bytecode the JVM accepts."
+  },
+  {
+   "op": "fp:>→≥",
+   "def": "pow?",
+   "src": "else if (x % f.signBit > one) != yneg then some f.infBits else some 0",
+   "reason": "The branch before this one returns NaN when |x| = 1 (`x % f.signBit == one`), so here |x| ≠ 1 and `>` and `≥` agree."
   }
  ]
 }

@@ -20,4 +20,12 @@ public final class Boxing {
     public static String unsigned(int a, long b) { return Integer.compareUnsigned(a, 5) + "|" + Integer.remainderUnsigned(a, 7) + "|" + Long.toUnsignedString(b) + "|" + Long.divideUnsigned(b, 10) + "|" + Byte.toUnsignedInt((byte) a) + "|" + Integer.toUnsignedLong(a); }
     public static String characterBoxes(int a) { char c = (char) (a & 0x7f); return Character.valueOf(c).charValue() + 0 + "|" + Character.isLetterOrDigit(c) + Character.digit(c, 16) + Character.forDigit(a & 15, 16) + Character.toChars(0x1F600).length + Character.isSurrogate(c) + Character.getType(c); }
     public static String numberMethods(int a) { Number n = a % 2 == 0 ? Integer.valueOf(a) : Double.valueOf(a + 0.75); return n.intValue() + "|" + n.longValue() + "|" + n.doubleValue() + "|" + n.byteValue() + "|" + n.floatValue() + "|" + n.shortValue(); }
+
+    /** The bits of a NaN are not specified, but they are those of a NaN. */
+    public static String nanBits(int a) {
+        long d = Double.doubleToRawLongBits(a == 0 ? Double.NaN : 0.0 / (a - a));
+        int f = Float.floatToRawIntBits(Float.NaN * a);
+        return ((d & 0x7FF0000000000000L) == 0x7FF0000000000000L) + "/" + ((d & 0xFFFFFFFFFFFFFL) != 0) + "/"
+            + ((f & 0x7F800000) == 0x7F800000) + "/" + ((f & 0x7FFFFF) != 0) + "/" + Double.isNaN(Double.longBitsToDouble(d));
+    }
 }
