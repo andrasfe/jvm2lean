@@ -102,14 +102,34 @@ specification or, where that is silent, from what HotSpot does.
   and is unsupported if one exists. Classes defined at run time, and class loaders of the
   program's own, are unsupported.
 
-- **The file system and standard input are part of the environment.** Whether a file
-  exists, the canonical form of a path, the bytes of a file when it is opened, the bytes on
-  standard input and how many of them one `read` delivers: `JVM.Env` answers, and nothing
-  is assumed. A statement about a run that reads a file therefore holds for every content,
-  and in the differential tests such a run is *environment-dependent* unless its outcome
-  does not depend on the answers. The model has no read errors after a successful open.
+- **The file system is the environment's until the program changes it.** Whether a path
+  exists and what it is, the canonical form of a path, the bytes of a file when the program
+  first looks at it, the entries of a directory and their order, permissions, owners,
+  inode numbers and times, the bytes on standard input and how many of them one `read`
+  delivers: `JVM.Env` answers, and nothing is assumed. What the program itself creates,
+  writes, renames or removes is state of the model (records in the heap, by absolute path):
+  later reads, listings and `stat`s see it, and what a run leaves behind is part of its
+  outcome. `java.io` (`FileInputStream`, `FileOutputStream`, `RandomAccessFile`, `File`) and
+  `java.nio.file` with file channels work on the same records, through the JDK's own code
+  down to its native methods, which the model implements (`JVM/Native.lean`: the file
+  system; `nioCall`). Simplifications:
+  - no permissions (what exists can be read and written), no times the program can set, no
+    links of the model's own (`.` and `..` are resolved in the name; `canonical path` asks
+    the environment about the rest); `chmod`, `chown`, `setLastModified`, extended
+    attributes, file stores, memory-mapped files, renaming a directory with contents and
+    Unicode normalisation of path names (macOS) are unsupported;
+  - a read from a regular file delivers what is asked for (or what is left); only standard
+    input delivers "at least one byte";
+  - the file system changes only through the program: a file the environment described
+    stays as it was described;
+  - memory outside the Java heap (`Unsafe.allocateMemory`, direct buffers) is zero when
+    allocated, and an access outside an allocated block is unsupported.
+  A statement about a run that reads a file it did not write holds for every content, and
+  in the differential tests such a run is *environment-dependent* unless its outcome does
+  not depend on the answers. The tests run in a directory the harness empties before every
+  run (so every test environment knows it is empty) and compare what is in it afterwards.
   The resources of the run-time image are not environment: the translator records their
-  names, and for `java.base` their bytes. Writing files is unsupported.
+  names, and for `java.base` their bytes.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
