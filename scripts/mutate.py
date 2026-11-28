@@ -382,6 +382,37 @@ def run_stage(stage, timeout, cap=True):
     return json.loads(c.stdout.strip().split("\n")[-1]), ""
 
 
+def drop_envdep(stage):
+    """Take out of the stage the cases whose outcome depends on the environment although the
+    model's three standard environments agree on it (by chance: scripts/runcases.py finds
+    out by running such a case in twelve more environments).  The model does not determine
+    the outcome of such a case, so a mutant is not judged on it.  Returns how many."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import runcases
+    from compare import agree, load
+    d, tag, jobs = stage_files(stage)
+    merged = os.path.join(WORK, "actual")
+    exp_path = f"{d}/{tag}.expected"
+    exp, act = load(exp_path), load(merged)
+    suspects = {cid for cid, e in exp.items() if cid in act and not agree(e, act[cid])}
+    cases = []
+    for k in range(jobs):
+        cur = None
+        for line in open(f"{d}/{tag}.{k}.cases", encoding="utf-8"):
+            if line.startswith("case "):
+                cur = [line]
+                cases.append(cur)
+            elif cur is not None:
+                cur.append(line)
+    runcases.recheck(os.path.join(WORK, ".lake/build/bin/jvmrun"), f"{d}/all.ir", cases, f"{d}/all.env", merged, exp_path)
+    now = load(merged)
+    drop = {cid for cid in suspects if now.get(cid, "").startswith("envdep ")}
+    if drop:
+        kept = [l for l in open(exp_path, encoding="utf-8") if l.split(" ", 1)[0] not in drop]
+        open(exp_path, "w", encoding="utf-8").write("".join(kept))
+    return len(drop)
+
+
 def killed_by(stage, base, timeout):
     """Does the stage tell the interpreter in WORK from the model (whose counts are `base`)?"""
     counts, why = run_stage(stage, timeout, cap=stage[1] == "bytecode")
@@ -448,6 +479,11 @@ def main():
     for stage in STAGES:
         t = time.time()
         counts, why = run_stage(stage, 7200, cap=False)
+        if counts is not None and counts["mismatch"] > 0:
+            dropped = drop_envdep(stage)
+            if dropped:
+                print(f"baseline {stage[0]}: {dropped} cases taken out (their outcome depends on the environment)", flush=True)
+                counts, why = run_stage(stage, 7200, cap=False)
         if counts is None or counts["mismatch"] + counts["missing"] > 0:
             sys.exit(f"baseline does not pass on stage {stage[0]}: {why or counts}")
         base[stage[0]] = counts
