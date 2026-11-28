@@ -122,7 +122,7 @@ public final class Main {
         List<Path> deps = jars(args, 5);
         java.nio.file.Files.createDirectories(out);
         Analysis a = analyse(classes, deps);
-        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings());
+        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings(true));
         // the program the cases refer to (the same text `convert` writes as program.ir)
         java.nio.file.Files.writeString(out.resolve("subject.ir"), Emit.irText(a, "subject"));
         new Harness(classes, a, seed, per, deps).run(out.resolve("subject.cases"), out.resolve("subject.expected"),

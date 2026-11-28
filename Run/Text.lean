@@ -222,6 +222,11 @@ structure Loaded where
   otherClasses : Std.HashMap String Nat := {}
   imageData : Std.HashMap (String × String) String := {}
   byName : Std.HashMap String Nat := {}
+  sourceFile : Std.HashMap Nat String := {}
+  hiddenFrames : Std.HashSet (Nat × String) := {}
+  nativeFrames : Std.HashSet (Nat × String) := {}
+  /-- Line tables by class and `name:descriptor`. -/
+  lines : Std.HashMap (Nat × String) (List Nat) := {}
 
 def Loaded.refl (l : Loaded) : Meta where
   declared := fun c s =>
@@ -239,6 +244,10 @@ def Loaded.refl (l : Loaded) : Meta where
   otherClass := fun n => l.otherClasses.get? n
   imageData := fun m n => l.imageData.get? (m, n)
   classNamed := fun n => l.byName.get? n
+  sourceFile := fun c => l.sourceFile.get? c
+  hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
+  nativeFrame := fun c s => l.nativeFrames.contains (c, s)
+  lines := fun c s => (l.lines.get? (c, s)).getD []
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
   methods := fun i => (l.methods[i]?).join
@@ -253,6 +262,8 @@ structure Settings where
   platformProps : Array (Option String) := #[]
   /-- The bytes on standard input (line `stdin <hex>`). -/
   stdin : List Nat := []
+  /-- The frames below the methods the harness runs (lines `caller ...`), innermost first. -/
+  callers : Array CallerFrame := #[]
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
@@ -353,6 +364,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
   vmProps := s.vmProps.toList
   platformProps := s.platformProps.toList
   stdin := s.stdin
+  callers := s.callers.toList
   -- text answers: the text itself; with a prefix; or an I/O error / scrambled text
   text := fun k what arg =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
@@ -511,6 +523,22 @@ def parseProgram (text : String) : Except String Loaded := do
             match unhex m, unhex n with
             | some m, some n => out := { out with imageData := out.imageData.insert (m, n) (if d == "-" then "" else d) }
             | _, _ => throw s!"line {lineNo}: bad imagedata line"
+          | ["srcfile", c, n] =>
+            match c.toNat?, unhex n with
+            | some c, some n => out := { out with sourceFile := out.sourceFile.insert c n }
+            | _, _ => throw s!"line {lineNo}: bad srcfile line"
+          | ["nativeframe", c, n] =>
+            match c.toNat?, unhex n with
+            | some c, some n => out := { out with nativeFrames := out.nativeFrames.insert (c, n) }
+            | _, _ => throw s!"line {lineNo}: bad nativeframe line"
+          | ["hiddenframe", c, n] =>
+            match c.toNat?, unhex n with
+            | some c, some n => out := { out with hiddenFrames := out.hiddenFrames.insert (c, n) }
+            | _, _ => throw s!"line {lineNo}: bad hiddenframe line"
+          | "lines" :: c :: n :: xs =>
+            match c.toNat?, unhex n with
+            | some c, some n => out := { out with lines := out.lines.insert (c, n) (xs.filterMap (·.toNat?)) }
+            | _, _ => throw s!"line {lineNo}: bad lines line"
           | ["avail", ld, n] =>
             match ld.toNat?, unhex n with
             | some ld, some n => out := { out with otherClasses := out.otherClasses.insert n ld }
@@ -538,6 +566,16 @@ def parseSettings (text : String) : Except String Settings := do
       match unhex v with
       | some s => out := { out with vmProps := out.vmProps.push s }
       | none => throw s!"bad line: {line}"
+    | ["caller", c, m, f, ln, ld, md, v, fmt] =>
+      -- an optional string: `-` (none) or `=<hex>`
+      let opt := fun (x : String) => if x == "-" then some none else (unhex (String.ofList (x.toList.drop 1))).map some
+      match unhex c, unhex m, opt f, ln.toInt?, opt ld, opt md, opt v, fmt.toNat? with
+      | some c, some m, some f, some ln, some ld, some md, some v, some fmt =>
+        let frame : CallerFrame :=
+          { declaringClass := c, methodName := m, fileName := f, lineNumber := ln, classLoaderName := ld,
+            moduleName := md, moduleVersion := v, format := fmt }
+        out := { out with callers := out.callers.push frame }
+      | _, _, _, _, _, _, _, _ => throw s!"bad line: {line}"
     | ["stdin"] => out := { out with stdin := [] }
     | ["stdin", v] =>
       match unhex v with
@@ -872,14 +910,15 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
       -- `threads` (JVMRUN_MACHINE=threads): everything on the machine with threads, to compare it
       -- with `JVM.run` on programs with one thread
       let o1 : Option Outcome × Nat :=
-        if threads then (some (Outcome.unsupported "thread operation (asked for)"), 0)
+        if threads then (some (Outcome.unsupported "asked for (needs the machine with threads)"), 0)
         else if trace then (runTraced P c.fuel r, 0)
         else if count then runCounted P (h0.objs.size + 3000000) c.fuel r
         else (runBounded P (h0.objs.size + 3000000) c.fuel r, 0)
-      -- a run that needs another thread: the machine with threads takes over from the start
+      -- a run that needs another thread or the stack: the machine with threads takes over from
+      -- the start
       let o2 : Option Outcome × Nat := match o1.1 with
         | some (.unsupported w) =>
-          if w.startsWith "thread operation " then
+          if w.endsWith "(needs the machine with threads)" then
             (match Config.start r with
              | some cfg => runThreadsBounded e.env e.refl P (h0.objs.size + 3000000) trace 0 c.fuel cfg
              | none => o1)

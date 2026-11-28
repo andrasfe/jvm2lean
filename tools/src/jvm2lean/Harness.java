@@ -834,8 +834,61 @@ public final class Harness {
      * the JDK does.
      */
     public static String settings() throws ReflectiveOperationException {
+        return settings(false);
+    }
+
+    /** Set by {@link #probe}: the frames below a method the harness runs, innermost first. */
+    private static volatile StackTraceElement[] callers;
+
+    /** Called like a method under test, to see what a stack trace taken in one ends with. */
+    public static void probe() {
+        StackTraceElement[] st = new Throwable().getStackTrace();
+        callers = java.util.Arrays.copyOfRange(st, 1, st.length);
+    }
+
+    private static String opt(String s) {
+        return s == null ? "-" : "=" + Ir.hex(s);
+    }
+
+    /**
+     * The frames below a method that {@link #runInThread} runs, as the JVM describes them in
+     * {@code StackTraceElement}s: lines {@code caller <class> <method> <file> <line> <loader>
+     * <module> <version> <format>}.  They are the same for every method (the harness calls
+     * each in the same way), and part of the environment of a run of the model.
+     */
+    private static String callerLines() throws ReflectiveOperationException {
+        callers = null;
+        try {
+            runInThread(Harness.class.getDeclaredMethod("probe"), new Object[0], new String[1]);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        if (callers == null) throw new IllegalStateException("the probe for the harness's stack frames did not run");
+        java.lang.reflect.Field format = null;
+        try {
+            format = StackTraceElement.class.getDeclaredField("format");
+            format.setAccessible(true);
+        } catch (RuntimeException e) {
+            format = null;                          // java.lang is not open to the harness: see below
+        }
+        StringBuilder sb = new StringBuilder();
+        for (StackTraceElement s : callers) {
+            // format: 1 for a class of one of the JDK's loaders (other than the bootstrap
+            // loader), 2 for a module of the JDK that cannot be upgraded
+            int f = format != null ? format.getByte(s)
+                : (s.getClassLoaderName() != null ? 1 : 0) | (s.getModuleName() != null && s.getModuleName().equals("java.base") ? 2 : 0);
+            sb.append("caller ").append(Ir.hex(s.getClassName())).append(' ').append(Ir.hex(s.getMethodName())).append(' ')
+                .append(opt(s.getFileName())).append(' ').append(s.getLineNumber()).append(' ').append(opt(s.getClassLoaderName()))
+                .append(' ').append(opt(s.getModuleName())).append(' ').append(opt(s.getModuleVersion())).append(' ').append(f).append('\n');
+        }
+        return sb.toString();
+    }
+
+    /** {@code withCallers}: for methods run by {@link #runInThread}, with the frames below them. */
+    public static String settings(boolean withCallers) throws ReflectiveOperationException {
         Class<?> raw = Class.forName("jdk.internal.util.SystemProps$Raw");
         StringBuilder sb = new StringBuilder();
+        if (withCallers) sb.append(callerLines());
         Method vm = raw.getDeclaredMethod("vmProperties");
         vm.setAccessible(true);
         for (String s : (String[]) vm.invoke(null)) if (s != null) sb.append("vmprop ").append(Ir.hex(s)).append('\n');

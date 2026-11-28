@@ -140,6 +140,14 @@ public final class Classes {
                 .anyMatch(x -> x.className().stringValue().equals("Ljdk/internal/reflect/CallerSensitive;"))).orElse(false);
         }
 
+        /** A frame HotSpot leaves out of stack traces: {@code @Hidden} in a class of the boot loader. */
+        public boolean hiddenFrameAnnotation() {
+            if (owner.loader() > 0) return false;
+            return mm.findAttribute(Attributes.runtimeVisibleAnnotations()).map(a -> a.annotations().stream()
+                .anyMatch(x -> x.className().stringValue().equals("Ljdk/internal/vm/annotation/Hidden;")
+                    || x.className().stringValue().equals("Ljava/lang/invoke/LambdaForm$Hidden;"))).orElse(false);
+        }
+
         boolean sameSig(MethodInfo o) {
             return name.equals(o.name) && desc.equals(o.desc);
         }
@@ -168,6 +176,11 @@ public final class Classes {
         /** All declared fields, in class-file order (what reflection lists). */
         public final List<FieldInfo> declaredFields = new ArrayList<>();
         public final Map<String, MethodInfo> methods = new LinkedHashMap<>();
+
+        /** The SourceFile attribute, or null. */
+        public String sourceFile() {
+            return cm.findAttribute(Attributes.sourceFile()).map(a -> a.sourceFile().stringValue()).orElse(null);
+        }
         private List<FieldInfo> layout;
         private Set<String> supers;
 

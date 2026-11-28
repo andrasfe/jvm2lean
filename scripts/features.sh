@@ -8,7 +8,7 @@ K="${1:-12}"; RUN="${2:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/feat"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/cwd"
 javac -d "$OUT/classes" "$ROOT"/tests/features/feat/*.java
-JAVA=(nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages
+JAVA=(nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -Djdk.reflect.useNativeAccessorOnly=true
       --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED -cp "$ROOT/out/tools")
 ( cd "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 jvm2lean.Main harness "$OUT/classes" "$OUT" 7 "$K" )
 python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual" --expected "$OUT/subject.expected"

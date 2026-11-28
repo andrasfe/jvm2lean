@@ -20,6 +20,22 @@ the JDK determine it: the clock, identity hash codes, results the JDK specifies 
 an error bound, the bit pattern of a NaN, the settings the launcher passes in.  Nothing is
 assumed about it, so a statement proved for every `Env` holds on every machine.  Each
 question the program asks is counted in `Heap.asked`, and gets its own answer. -/
+/-- A frame of whoever called the program — below its entry point in a stack trace — as the
+    JVM describes it in a `java.lang.StackTraceElement`. -/
+structure CallerFrame where
+  /-- The binary name of the class (`java.lang.Thread`). -/
+  declaringClass : String
+  methodName : String
+  fileName : Option String := none
+  /-- −2 for a native method, −1 if unknown. -/
+  lineNumber : Int := -1
+  classLoaderName : Option String := none
+  moduleName : Option String := none
+  moduleVersion : Option String := none
+  /-- `StackTraceElement.format`: 1 if the class has one of the JDK's class loaders, plus 2 if
+      it is in a module of the JDK that cannot be upgraded. -/
+  format : Nat := 0
+
 structure Env where
   /-- The answer to question number `k` of kind `what` (`"nanoTime"`, `"Math.sin"`, ...) about
       `args` (the arguments of a `Math` function, as bit patterns; otherwise empty). -/
@@ -37,6 +53,9 @@ structure Env where
   text : Nat → String → List Nat → Except (List Nat) (List Nat) := fun _ _ arg => .ok arg
   /-- The bytes the program can read from its standard input, up to the end of the input. -/
   stdin : List Nat := []
+  /-- The frames below the program's entry point, innermost first: a stack trace taken on the
+      first thread ends with them. -/
+  callers : List CallerFrame := []
 
 /-- A field as reflection shows it (`java.lang.reflect.Field`): what the class file says. -/
 structure FieldMeta where
@@ -114,6 +133,18 @@ structure Meta where
   otherClass : String → Option Nat
   /-- The id of the class with this internal name (`java/lang/reflect/Field`), if it is part of the program. -/
   classNamed : String → Option Nat
+  /-- The `SourceFile` attribute of class `c`. -/
+  sourceFile : Nat → Option String := fun _ => none
+  /-- Is the method `name:descriptor` of class `c` one whose frames the JVM leaves out of
+      stack traces (`@Hidden`, in a class of the bootstrap loader)? -/
+  hiddenFrame : Nat → String → Bool := fun _ _ => false
+  /-- Is the method `name:descriptor` of class `c` native in its class file, with a body in
+      the model?  Its frames are those of a native method. -/
+  nativeFrame : Nat → String → Bool := fun _ _ => false
+  /-- The `LineNumberTable` of the method `name:descriptor` of class `c`, for the model's
+      instruction indices: index, line, index, line, ... (each line from its index up to the
+      next index; indices ascending). -/
+  lines : Nat → String → List Nat := fun _ _ => []
 
 /-- One more question has been asked. -/
 def Heap.ask (h : Heap) : Heap := { h with asked := h.asked + 1 }
@@ -1342,6 +1373,99 @@ def Heap.setThreadStatusCode (h : Heap) (P : ClassTable) (t : Nat) (code : Nat) 
   | some (.ref (.addr hd)) => h.setFieldOf P hd "threadStatus" (.int (BitVec.ofNat 32 code))
   | _ => h
 
+/-! #### Stack traces
+
+`Throwable.fillInStackTrace` makes the JVM record the stack; `JVM.run` has none, and the
+record it stores is an object of which only the identity is known.  The machine with threads
+knows the stack of each thread and keeps the record itself; these are the pieces it turns a
+record into `StackTraceElement`s with. -/
+
+/-- The line of the instruction at index `pc`, by a table `index, line, index, line, ...`
+    (−1 without one): that of the last entry at or before `pc`, as HotSpot reads a
+    `LineNumberTable`. -/
+def lineAt : List Nat → Nat → Int
+  | i :: l :: rest, pc => bif decide (i ≤ pc) then (match lineAt rest pc with | -1 => (l : Int) | x => x) else -1
+  | _, _ => -1
+
+/-- The part of a list of characters before the first occurrence of `pat`. -/
+def beforeInfix : List Char → List Char → List Char
+  | [], _ => []
+  | c :: cs, pat => bif pat.isPrefixOf (c :: cs) then [] else c :: beforeInfix cs pat
+
+/-- The class of a method key `owner.name:descriptor`. -/
+def keyOwner (key : String) : String := String.ofList (key.toList.takeWhile (· != '.'))
+
+/-- `name:descriptor` of a method key. -/
+def keyMember (key : String) : String := String.ofList ((key.toList.dropWhile (· != '.')).drop 1)
+
+/-- The method name of a method key, as the class file has it: the translator's copy of a
+    caller-sensitive method for one calling class (`name$from$Caller`) is that method. -/
+def keyName (key : String) : String :=
+  String.ofList (beforeInfix ((keyMember key).toList.takeWhile (· != ':')) "$from$".toList)
+
+/-- The instruction index that stands for "in a native method" in a stack frame. -/
+def nativeSite : Nat := 65536
+
+/-- A new or interned string, or `null`. -/
+def Heap.internOpt (h : Heap) (s : Option String) : Ref × Heap :=
+  match s with
+  | some s => (.addr (h.intern s).1, (h.intern s).2)
+  | none => (.null, h)
+
+/-- The version of the named module `name` as the JVM was told when the module was defined
+    (`Module.defineModule0`): that of its descriptor. -/
+def Heap.moduleVersion? (h : Heap) (P : ClassTable) (name : String) : Option String :=
+  match h.named.lookup ("module " ++ name) with
+  | some m =>
+    (match h.field? P m "descriptor" with
+     | some (.ref (.addr d)) =>
+       (match h.field? P d "version" with
+        | some (.ref (.addr v)) =>
+          (match h.field? P v "version" with
+           | some (.ref (.addr s)) => (h.strUnits? s).map fun u => String.ofList (u.map Char.ofNat)
+           | _ => none)
+        | _ => none)
+     | _ => none)
+  | none => none
+
+/-- Fill in the `StackTraceElement` at `e` (what `java_lang_StackTraceElement::fill_in` of
+    HotSpot sets; the strings are interned). -/
+def Heap.fillElement (h : Heap) (P : ClassTable) (e : Nat) (clsObj : Ref) (loader moduleName version : Option String)
+    (cls method : String) (file : Option String) (line : Int) : Heap :=
+  let l := h.internOpt loader
+  let m := l.2.internOpt moduleName
+  let v := m.2.internOpt version
+  let c := v.2.intern cls
+  let n := c.2.intern method
+  let f := n.2.internOpt file
+  (((((((f.2.setFieldOf P e "declaringClassObject" (.ref clsObj)).setFieldOf P e "classLoaderName" (.ref l.1)).setFieldOf P e
+    "moduleName" (.ref m.1)).setFieldOf P e "moduleVersion" (.ref v.1)).setFieldOf P e "declaringClass" (.ref (.addr c.1))).setFieldOf P e
+    "methodName" (.ref (.addr n.1))).setFieldOf P e "fileName" (.ref f.1)).setFieldOf P e "lineNumber" (.int (BitVec.ofInt 32 line))
+
+/-- Fill in the element at `e` for the frame of method `key` at instruction `pc`.  `none`: the
+    method's class is not part of the program. -/
+def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : String) (pc : Nat) : Option Heap :=
+  match refl.classNamed (keyOwner key) with
+  | some c =>
+    let mir := h.mirror P (.cls c)
+    let moduleName := P.moduleOf (.cls c)
+    some (mir.2.fillElement P e (.addr mir.1)
+      (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app")
+      (bif moduleName == "" then none else some moduleName)
+      (bif moduleName == "" then none else mir.2.moduleVersion? P moduleName)
+      (P.typeName (.cls c)) (keyName key) (refl.sourceFile c)
+      (bif decide (pc = nativeSite) || refl.nativeFrame c (keyMember key) then -2
+       else lineAt (refl.lines c (keyMember key)) pc))
+  | none => none
+
+/-- Fill in the element at `e` for a frame of the program's caller.  The class object the JDK
+    computes `format` from is that of a class with the same answer: `standIn` for a class of
+    the application, `Object` for one of `java.base`. -/
+def Heap.fillCaller (h : Heap) (P : ClassTable) (e : Nat) (f : CallerFrame) (standIn : Nat) : Heap :=
+  let mir := h.mirror P (.cls (bif decide (f.format = 2) then Cls.object else standIn))
+  mir.2.fillElement P e (.addr mir.1) f.classLoaderName f.moduleName f.moduleVersion f.declaringClass f.methodName
+    f.fileName f.lineNumber
+
 /-- The native methods the machine with threads carries out itself (by key). -/
 def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
@@ -1350,7 +1474,9 @@ def isThreadNative (key : String) : Bool :=
   key == "jdk/internal/misc/Unsafe.park:(ZJ)V" || key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" ||
   key == "java/lang/Thread.interrupt0:()V" ||
   key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
-  key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V"
+  key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
+  -- (the stack is the machine's)
+  key == "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V"
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
@@ -1721,6 +1847,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | _, _ => .fail .stuck)
      | none => .fail (.unsupported "Thread.sleep in a state the JVM's start-up has not set up"))
   | "java/lang/Thread.start0:()V", [.ref _] => needsThreads "Thread.start"
+  -- the JVM's record of a stack as `StackTraceElement`s: `JVM.run` keeps no stack
+  | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V", _ =>
+    .fail (.unsupported "a stack trace (needs the machine with threads)")
   | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
   | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
   | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"

@@ -32,10 +32,15 @@ import JVM.Native
 
 namespace JVM
 
+/-- Where a thread is in a method: the method (`owner.name:descriptor`) and the index of the
+    instruction that waits for the work above (`nativeSite` in a native method). -/
+abbrev Site := String × Nat
+
 /-- A frame of a thread's stack: what happens to the outcome of the work above it. -/
 inductive Kont where
-  /-- A continuation of the one-thread semantics. -/
-  | fn (k : Outcome → Next)
+  /-- A continuation of the one-thread semantics; `site`: of the instruction (or native
+      method) that is carried on with. -/
+  | fn (k : Outcome → Next) (site : Option Site)
   /-- The initialisation of class `c` by this thread ends here. -/
   | endInit (c : Nat)
   /-- `run()` of a started thread ends here. -/
@@ -103,6 +108,10 @@ structure Config where
   heap : Heap
   /-- Classes being initialised, with the thread that does it. -/
   initing : List (Nat × Nat) := []
+  /-- The JVM's records of stacks (`Throwable.fillInStackTrace`), by the address of the
+      throwable: the frames, innermost first, and whether the program's callers follow (the
+      record was made on the first thread). -/
+  traces : List (Nat × List Site × Bool) := []
 
 /-- Values of `Thread.FieldHolder.threadStatus` (HotSpot's `JavaThreadStatus`). -/
 def ThreadStatus.code : ThreadStatus → Nat
@@ -306,6 +315,46 @@ def Config.wake (cfg : Config) (P : Program) (a : Nat) (which : Option Nat) : Co
        | _ => c)
     | none => c) cfg
 
+/-- The sites of the frames of thread `i`, innermost first. -/
+def Config.sites (cfg : Config) (i : Nat) : List Site :=
+  match cfg.threads[i]? with
+  | some t => t.stack.filterMap fun k => match k with | .fn _ site => site | _ => none
+  | none => []
+
+/-- The frames the JVM records for the throwable at `a` when the stack is `sites` (HotSpot's
+    `java_lang_Throwable::fill_in_stack_trace`): without the frames of `fillInStackTrace` and
+    of the constructors of the throwable's classes on top, without hidden frames (of classes
+    the JVM generates at run time, of methods marked `@Hidden`, and of the translator's helper
+    class), and at most 1024 (`MaxJavaStackTraceDepth`). -/
+def traceOf (refl : Meta) (P : Program) (h : Heap) (a : Nat) (sites : List Site) : List Site :=
+  let isA := fun (key : String) =>
+    match refl.classNamed (keyOwner key), h.get? a with
+    | some c, some (.obj tc _) => P.isSub tc c
+    | _, _ => false
+  let hidden := fun (key : String) =>
+    keyOwner key == "jvm2lean/Boot" ||
+    (match refl.classNamed (keyOwner key) with
+     | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
+     | none => false)
+  let s1 := sites.dropWhile fun s => keyName s.1 == "fillInStackTrace" && isA s.1
+  let s2 := s1.dropWhile fun s => keyName s.1 == "<init>" && isA s.1
+  (s2.filter fun s => !hidden s.1).take 1024
+
+/-- The record of the stack that belongs to the object the JVM stored in the field
+    `backtrace` of a throwable. -/
+def Config.traceFor (cfg : Config) (P : Program) (b : Nat) : Option (List Site × Bool) :=
+  (cfg.traces.find? fun e =>
+    match cfg.heap.field? P.classes e.1 "backtrace" with
+    | some (.ref (.addr b')) => decide (b' = b)
+    | _ => false).map (·.2)
+
+/-- The frames of the program's callers that a record ends with. -/
+def callersOf (env : Env) (tr : List Site × Bool) : List CallerFrame :=
+  bif tr.2 then env.callers.take (1024 - tr.1.length) else []
+
+def fillInStackTraceKey : String := "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;"
+def elementsOfKey : String := "java/lang/StackTraceElement.of:(Ljava/lang/Object;I)[Ljava/lang/StackTraceElement;"
+
 /-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
 def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
   let h := cfg.heap
@@ -399,15 +448,36 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid
+  -- StackTraceElement.initStackTraceElements(elements, backtrace, depth): the elements of the
+  -- record that belongs to `backtrace`, then those of the program's callers
+  | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
+      [.ref (.addr arr), .ref (.addr b), .int _] =>
+    (match cfg.traceFor P b, h.get? arr with
+     | some tr, some (.rarr _ elems) =>
+       -- (a class of the application, for the callers: that of the outermost frame)
+       let standIn := (tr.1.getLast?.bind fun s => refl.classNamed (keyOwner s.1)).getD Cls.object
+       let filled := (tr.1.zip elems.toList).foldl (fun (acc : Option Heap) p =>
+         match acc, p.2 with
+         | some h', .addr e => h'.fillFrame refl P.classes e p.1.1 p.1.2
+         | _, _ => none) (some h)
+       (match filled with
+        | some h1 =>
+          let h2 := ((callersOf env tr).zip (elems.toList.drop tr.1.length)).foldl (fun (h' : Heap) p =>
+            match p.2 with
+            | .addr e => h'.fillCaller P.classes e p.1 standIn
+            | .null => h') h1
+          { cfg with heap := h2 }.returnVoid
+        | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program"))
+     | _, _ => .error (.unsupported "a stack trace the machine has no record of"))
   | _, _ => .error .stuck
 
 /-! ### One step of the running thread -/
 
-/-- The running thread carries out the step `nx` of its work. -/
-def Config.after (cfg : Config) (nx : Next) : Stepped :=
+/-- The running thread carries out the step `nx` of its work; `site`: where in a method it is. -/
+def Config.after (cfg : Config) (nx : Next) (site : Option Site) : Stepped :=
   match nx with
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .out o }).withHeapOf o)
-  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r, stack := .fn k :: t.stack }) with heap := r.heap })
+  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r, stack := .fn k site :: t.stack }) with heap := r.heap })
   | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .req r }) with heap := r.heap })
 
 /-- The JVM's end of a thread (with the monitor of the `Thread` object): terminated, no longer
@@ -428,7 +498,8 @@ def Config.resume (cfg : Config) (P : Program) : Config :=
 
 /-- Take the step of request `r` in the heap as it is now.  `sn` is the step of a request:
     `stepNext P`, or something proved equal to it. -/
-def Config.run1 (sn : Req → Next) (c : Config) (r : Req) : Stepped := c.after (sn (r.setHeap c.heap))
+def Config.run1 (sn : Req → Next) (c : Config) (r : Req) (site : Option Site) : Stepped :=
+  c.after (sn (r.setHeap c.heap)) site
 
 /-- The running thread (`self`) hands the outcome `o` to the frame on top of its stack. -/
 def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec) (o : Outcome) : Stepped :=
@@ -440,7 +511,7 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
     | [] =>
       -- the first thread's work is done: the outcome of the program
       bif decide (cfg.cur = 0) then .error o else .error .stuck
-    | .fn k :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o)
+    | .fn k site :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o) site
     | .endInit c :: rest =>
       .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
              initing := cfg.initing.erase (c, cfg.cur) })
@@ -484,17 +555,17 @@ def Config.stepInit (P : Program) (sn : Req → Next) (cfg : Config) (c : Nat) :
   bif cfg.heap.started c then
     (match cfg.initing.lookup c with
      | some j =>
-       bif decide (j = cfg.cur) then (cfg.resume P).run1 sn r
+       bif decide (j = cfg.cur) then (cfg.resume P).run1 sn r none
        else .ok (cfg.setStatus P cfg.cur (.blockedInit c))
-     | none => (cfg.resume P).run1 sn r)
+     | none => (cfg.resume P).run1 sn r none)
   else
     (match P.classes c with
      | some C =>
        bif C.hasState then
          Config.run1 sn { (cfg.resume P).modifyThread cfg.cur (fun t => { t with stack := .endInit c :: t.stack }) with
-                          initing := (c, cfg.cur) :: cfg.initing } r
-       else cfg.run1 sn r
-     | none => cfg.run1 sn r)
+                          initing := (c, cfg.cur) :: cfg.initing } r none
+       else cfg.run1 sn r none
+     | none => cfg.run1 sn r none)
 
 /-- The running thread's request is an instruction: before `monitorenter` it waits while
     another thread holds the monitor. -/
@@ -503,12 +574,16 @@ def Config.stepExec (P : Program) (sn : Req → Next) (cfg : Config) (m : Method
   match m.code[fr.pc]?, fr.stack with
   | some .monitorenter, .ref (.addr a) :: _ =>
     bif cfg.heldByOther cfg.cur a then .ok (cfg.setStatus P cfg.cur (.blocked a))
-    else (cfg.resume P).run1 sn r
-  | _, _ => cfg.run1 sn r
+    else (cfg.resume P).run1 sn r (some (m.name, fr.pc))
+  | _, _ => cfg.run1 sn r (some (m.name, fr.pc))
 
-/-- The running thread's request is a call: the machine carries out the native methods of the
-    list `isThreadNative` itself (a static method's class is initialised by the call: the
-    machine takes over when that has happened). -/
+/-- The running thread's request is a call.  The machine carries out the native methods of
+    the list `isThreadNative` itself (a static method's class is initialised by the call:
+    the machine takes over when that has happened).  It keeps the JVM's record of the stack
+    when `Throwable.fillInStackTrace` is called (the native method stores an object of
+    which only the identity is known: `JVM.nativeCall`), and tells `StackTraceElement.of`
+    how many frames a record has (the JVM keeps that number in the field `depth` of the
+    throwable, where the model leaves 0). -/
 def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg : Config)
     (t : Target) (args : List Value) : Stepped :=
   let r := Req.invoke t args cfg.heap
@@ -519,9 +594,26 @@ def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (sn : Req → Next
        bif gm.native && isThreadNative gm.name &&
            (match ci with | some c => cfg.heap.started c | none => true) then
          threadNative env refl P cfg gm.name args
-       else cfg.run1 sn r
-     | none => cfg.run1 sn r)
-  | _ => cfg.run1 sn r
+       else bif gm.name == elementsOfKey then
+         (match args with
+          | [.ref (.addr b), .int _] =>
+            (match cfg.traceFor P b with
+             | some tr =>
+               cfg.run1 sn (.invoke t [.ref (.addr b), .int (BitVec.ofNat 32 (tr.1.length + (callersOf env tr).length))] cfg.heap) none
+             | none => cfg.run1 sn r none)
+          | _ => cfg.run1 sn r none)
+       else bif gm.name == fillInStackTraceKey then
+         (match args with
+          | .ref (.addr a) :: _ =>
+            Config.run1 sn { cfg with traces := (a, traceOf refl P cfg.heap a (cfg.sites cfg.cur), decide (cfg.cur = 0)) ::
+                                               cfg.traces.filter fun e => !decide (e.1 = a) } r none
+          | _ => cfg.run1 sn r none)
+       else
+         -- (a native method that calls back into the program has a frame of its own)
+         cfg.run1 sn r (bif gm.native && (match ci with | some c => cfg.heap.started c | none => true) then
+                          some (gm.name, nativeSite) else none)
+     | none => cfg.run1 sn r none)
+  | _ => cfg.run1 sn r none
 
 /-- One step of the running thread: it hands an outcome to the frame on top of its stack, or
     takes the step of its request in the heap as it is now (a thread woken from wait, sleep
@@ -536,7 +628,7 @@ def Config.step (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) (cfg
     | .req (.init c _) => cfg.stepInit P sn c
     | .req (.exec m fr _) => cfg.stepExec P sn m fr
     | .req (.invoke t args _) => cfg.stepInvoke env refl P sn t args
-    | .req (.sys e msg _) => cfg.run1 sn (.sys e msg cfg.heap)
+    | .req (.sys e msg _) => cfg.run1 sn (.sys e msg cfg.heap) none
 
 /-- Run the machine: `n` steps at most. -/
 def runThreadsWith (env : Env) (refl : Meta) (P : Program) (sn : Req → Next) : Nat → Config → Option Outcome

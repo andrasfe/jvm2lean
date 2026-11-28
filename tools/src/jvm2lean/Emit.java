@@ -356,6 +356,66 @@ public final class Emit {
         return out;
     }
 
+    /** The line number table of a method for the model's instruction indices: index, line,
+     *  index, line, ... (a new pair where the line changes); empty without line numbers. */
+    private static List<Integer> lineTable(MethodIr m) {
+        List<Integer> out = new ArrayList<>();
+        int cur = -1;
+        for (int i = 0; i < m.code.size(); i++) {
+            int l = m.code.get(i).line;
+            if (l != cur && l >= 0) {
+                out.add(i);
+                out.add(l);
+            }
+            if (l >= 0) cur = l;
+        }
+        return out;
+    }
+
+    /** Per class of the program: its id and the line tables of its methods ("name:descriptor" -> table). */
+    private Map<Integer, Map<String, List<Integer>>> lineTables() {
+        Map<Integer, Map<String, List<Integer>>> out = new TreeMap<>();
+        for (MethodIr m : an.program) {
+            if (m == null || !m.inProgram || m.isNative) continue;
+            ClassInfo c = t.classes.get(m.owner);
+            if (c == null || c.hidden) continue;
+            List<Integer> lt = lineTable(m);
+            if (!lt.isEmpty()) out.computeIfAbsent(an.cls(m.owner), k -> new TreeMap<>()).put(m.name + ":" + m.desc, lt);
+        }
+        return out;
+    }
+
+    /** The methods that are native in their class file and have a body in the model (the
+     *  translator's replacement): their frames are those of native methods. */
+    private List<String[]> nativeFrames() {
+        List<String[]> out = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            for (Classes.MethodInfo m : t.classes.get(cn).methods.values()) {
+                MethodIr ir = an.methods.get(m.key());
+                if (ir != null && ir.inProgram && !ir.isNative && m.is(java.lang.reflect.AccessFlag.NATIVE)) {
+                    out.add(new String[] {String.valueOf(an.cls(cn)), m.name + ":" + m.desc});
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The methods of the program whose frames stack traces leave out: {class id, "name:descriptor"}. */
+    private List<String[]> hiddenFrames() {
+        List<String[]> out = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            for (Classes.MethodInfo m : t.classes.get(cn).methods.values()) {
+                MethodIr ir = an.methods.get(m.key());
+                if (ir != null && ir.inProgram && m.hiddenFrameAnnotation()) {
+                    out.add(new String[] {String.valueOf(an.cls(cn)), m.name + ":" + m.desc});
+                }
+            }
+        }
+        return out;
+    }
+
     private List<String> initFirst(ClassInfo c) {
         List<String> out = new ArrayList<>();
         for (String s : c.initFirst()) if (t.programClasses.contains(s)) out.add(s);
@@ -743,8 +803,33 @@ public final class Emit {
         List<String> ires = new ArrayList<>();
         for (String[] r : Image.resources()) ires.add("(" + Ir.leanString(r[0]) + ", " + Ir.leanString(r[1]) + ")");
         table(names, "imageResourcesTable", "String × String", ires);
+        List<String> srcs = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).hidden) continue;
+            String sf = t.classes.get(cn).sourceFile();
+            if (sf != null) srcs.add("(" + an.cls(cn) + ", " + Ir.leanString(sf) + ")");
+        }
+        table(names, "sourceFileTable", "Nat × String", srcs);
+        List<String> hf = new ArrayList<>();
+        for (String[] x : hiddenFrames()) hf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
+        table(names, "hiddenFrameTable", "Nat × String", hf);
+        List<String> nf = new ArrayList<>();
+        for (String[] x : nativeFrames()) nf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
+        table(names, "nativeFrameTable", "Nat × String", nf);
         write(gen.resolve("Meta").resolve("Names.lean"), names.append("end Gen\n").toString());
         metaImports.append("import Gen.Meta.Names\n");
+        // line numbers: per class, per method
+        List<String> lns = new ArrayList<>();
+        for (Map.Entry<Integer, Map<String, List<Integer>>> ce : lineTables().entrySet()) {
+            StringBuilder row = new StringBuilder("(").append(ce.getKey()).append(", [");
+            boolean firstL = true;
+            for (Map.Entry<String, List<Integer>> me : ce.getValue().entrySet()) {
+                row.append(firstL ? "" : ", ").append("(").append(Ir.leanString(me.getKey())).append(", ").append(me.getValue()).append(")");
+                firstL = false;
+            }
+            lns.add(row.append("])").toString());
+        }
+        tableModules(banner, gen, metaImports, p, "Lines", "linesTable", "Nat × List (String × List Nat)", lns, 30);
         p.append("/-- Reflective data about the classes (`JVM.Meta`): the `values()` method of each enum class,\n");
         p.append("    and what the class files say about nesting. -/\n");
         p.append("def refl : JVM.Meta where\n");
@@ -759,7 +844,11 @@ public final class Emit {
         p.append("  classNamed := fun n => classNamesTable.lookup n\n");
         p.append("  imageHas := fun m n => imageResourcesTable.any fun r => r.1 == m && r.2 == n\n");
         p.append("  otherClass := fun n => otherClassesTable.lookup n\n");
-        p.append("  imageData := fun m n => (imageDataTable.find? fun r => r.1 == m && r.2.1 == n).map fun r => r.2.2\n\n");
+        p.append("  imageData := fun m n => (imageDataTable.find? fun r => r.1 == m && r.2.1 == n).map fun r => r.2.2\n");
+        p.append("  sourceFile := fun c => sourceFileTable.lookup c\n");
+        p.append("  hiddenFrame := fun c s => hiddenFrameTable.any fun e => e.1 == c && e.2 == s\n");
+        p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
+        p.append("  lines := fun c s => ((linesTable.lookup c).bind fun ms => ms.lookup s).getD []\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
         p.append("def bootClass : Nat := ").append(an.cls(Boot.CLASS)).append("\ndef bootMethod : Nat := ").append(boot.id).append("\n\n");
@@ -856,7 +945,7 @@ public final class Emit {
 
     /** A list constant, written in pieces of 200 entries. */
     private static void table(StringBuilder p, String name, String type, List<String> rows) {
-        int per = name.startsWith("fieldsTable") ? 40 : 200;
+        int per = name.startsWith("fieldsTable") || name.startsWith("linesTable") ? 40 : 200;
         int parts = Math.max(1, (rows.size() + per - 1) / per);
         for (int k = 0; k < parts; k++) {
             p.append("def ").append(name).append(k).append(" : List (").append(type).append(") := [");
@@ -872,7 +961,7 @@ public final class Emit {
      *  them together. */
     private static void tableModules(String banner, Path gen, StringBuilder imports, StringBuilder p, String file, String name,
                                      String type, List<String> rows, int pieces) throws IOException {
-        int per = name.startsWith("fieldsTable") ? 40 : 200;
+        int per = name.startsWith("fieldsTable") || name.startsWith("linesTable") ? 40 : 200;
         int perModule = per * pieces;
         int mods = Math.max(1, (rows.size() + perModule - 1) / perModule);
         p.append("def ").append(name).append(" : List (").append(type).append(") := ");
@@ -926,6 +1015,20 @@ public final class Emit {
         for (Map.Entry<String, Integer> av : an.t.classes.available().entrySet()) {
             if (!an.t.programClasses.contains(av.getKey())) {
                 ir.append("avail ").append(av.getValue()).append(' ').append(Ir.hex(av.getKey())).append('\n');
+            }
+        }
+        for (String cn : an.classOrder) {
+            if (cn == null || an.t.classes.get(cn).hidden) continue;
+            String sf = an.t.classes.get(cn).sourceFile();
+            if (sf != null) ir.append("srcfile ").append(an.cls(cn)).append(' ').append(Ir.hex(sf)).append('\n');
+        }
+        for (String[] x : e.hiddenFrames()) ir.append("hiddenframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
+        for (String[] x : e.nativeFrames()) ir.append("nativeframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
+        for (Map.Entry<Integer, Map<String, List<Integer>>> ce : e.lineTables().entrySet()) {
+            for (Map.Entry<String, List<Integer>> me : ce.getValue().entrySet()) {
+                ir.append("lines ").append(ce.getKey()).append(' ').append(Ir.hex(me.getKey()));
+                for (int x : me.getValue()) ir.append(' ').append(x);
+                ir.append('\n');
             }
         }
         for (MethodIr m : an.program) if (m != null && m.inProgram) ir.append(m.text(an));

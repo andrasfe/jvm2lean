@@ -8,7 +8,7 @@ OUT="$ROOT/out/diff"
 mkdir -p "$OUT"
 # The harness runs subject code on the real JVM: give it an empty working directory of its own.
 WD="$ROOT/out/harness-cwd"; rm -rf "$WD"; mkdir -p "$WD"
-( cd "$WD" && nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages \
+( cd "$WD" && nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -Djdk.reflect.useNativeAccessorOnly=true \
     --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED \
     -Djvm2lean.ids="$ROOT/Gen/ids.tsv" -cp "$ROOT/out/tools" jvm2lean.Main harness \
     "$(cd "$ROOT/out/subject-classes" && pwd -P)" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )
