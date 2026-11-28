@@ -498,6 +498,15 @@ public final class Harness {
      */
     private static final boolean TRUSTED = System.getProperty("jvm2lean.trusted") != null;
 
+    /** Is the class from the JDK's run-time image (not from a library jar)? */
+    private boolean classesOfJdk(String owner) {
+        var c = an.t.classes.get(owner);
+        return c != null && c.module != null;
+    }
+
+    /** With the system property {@code jvm2lean.progress}, each method is named on stderr before it runs. */
+    private static final boolean PROGRESS = System.getProperty("jvm2lean.progress") != null;
+
     /** Why the method must not be executed on the real JVM by the harness, or null. */
     private String unsafe(MethodIr m) {
         if (TRUSTED) return null;
@@ -541,6 +550,10 @@ public final class Harness {
                 if (m.name.equals("<clinit>")) continue;
                 if (SKIP != null && SKIP.matcher(key).find()) continue;
                 if (m.fromJdk && (SUBJECT_ONLY || !an.locallyClean(m))) continue;
+                // JDK-internal classes are not API: their methods may rely on the caller for memory
+                // safety (jdk.internal.util.DecimalDigits.uncheckedGetCharsUTF16 writes through
+                // Unsafe without a bounds check; random arguments crash the JVM)
+                if (m.fromJdk && classesOfJdk(m.owner) && !m.owner.startsWith("java/") && !m.owner.startsWith("javax/")) continue;
                 String why0 = unsafe(m);
                 if (why0 != null) {
                     notTested.put(key, why0);
@@ -559,6 +572,7 @@ public final class Harness {
                     continue;
                 }
                 Class<?>[] ps = probe.getParameterTypes();
+                if (PROGRESS) realErr.println("harness: " + key);
                 SplittableRandom rnd = new SplittableRandom(seed ^ (0x9E3779B97F4A7C15L * key.hashCode()));
                 int emitted = 0;
                 int skipped = 0;

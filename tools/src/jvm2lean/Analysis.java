@@ -67,6 +67,11 @@ public final class Analysis implements Ir.Ids {
      *     proofs need not be checked again.
      */
     public Analysis(Transcriber t, java.nio.file.Path registry) {
+        this(t, registry, true);
+    }
+
+    /** @param update whether new ids are written back to the registry */
+    public Analysis(Transcriber t, java.nio.file.Path registry, boolean update) {
         this.t = t;
         this.methods = t.methods;
         Map<String, Integer> oldC = new HashMap<>();
@@ -114,7 +119,7 @@ public final class Analysis implements Ir.Ids {
         }
         for (int i = 0; i < nextM; i++) program.add(null);
         for (MethodIr m : methods.values()) program.set(m.id, m);
-        if (registry != null) {
+        if (registry != null && update) {
             StringBuilder sb = new StringBuilder("# jvm2lean id registry: ids are never reused, new methods and classes are appended.\n");
             new TreeMap<>(oldC).forEach((k, v) -> sb.append("C\t").append(k).append('\t').append(v).append('\n'));
             new TreeMap<>(oldM).forEach((k, v) -> sb.append("M\t").append(k).append('\t').append(v).append('\n'));

@@ -67,8 +67,10 @@ def main():
     strict = "--no-unsupported" in sys.argv
     exp = load(args[0])
     act = load(args[1])
-    counts = {"cases": len(exp), "agree": 0, "inconclusive": 0, "unverified": 0, "envdep": 0, "mismatch": 0,
-              "missing": 0}
+    # envdepTypical: of the environment-dependent cases, those in which this JVM's outcome is the
+    # one the model gives in its first (typical) test environment
+    counts = {"cases": len(exp), "agree": 0, "inconclusive": 0, "unverified": 0, "envdep": 0, "envdepTypical": 0,
+              "mismatch": 0, "missing": 0}
     resource = "unsupported " + "resource limit of the test interpreter".encode().hex()
     bad = []
     for cid, e in exp.items():
@@ -80,6 +82,8 @@ def main():
             counts["inconclusive"] += 1
         elif a.startswith("envdep "):
             counts["envdep"] += 1
+            if agree(e, a[len("envdep "):]):
+                counts["envdepTypical"] += 1
         elif a.startswith("unsupported") and (not strict or data_dependent(a)):
             counts["unverified"] += 1
         elif a.startswith("ret opaque") and not strict:

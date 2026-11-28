@@ -8,6 +8,8 @@ c=collections.Counter(); ex={}; uns=collections.Counter()
 for k,e in exp.items():
     a=act.get(k,'<none>')
     if a==e: continue
+    if a.startswith('envdep '):
+        uns['(environment-dependent)' + ('' if a[7:]==e else ' and this JVM differs from the typical environment')]+=1; continue
     if a.startswith('unsupported '):
         try: r=bytes.fromhex(a.split(' ')[1]).decode()
         except Exception: r=a

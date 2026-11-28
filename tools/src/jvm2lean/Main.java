@@ -56,18 +56,21 @@ public final class Main {
         System.exit(2);
     }
 
-    /** Ids come from the registry named by the system property {@code jvm2lean.ids}, if set. */
+    /**
+     * Ids come from the registry named by the system property {@code jvm2lean.ids}, if set (it is
+     * only read: the program must be the one {@code convert} last wrote).
+     */
     static Analysis analyse(Path classes, List<Path> jars) throws Exception {
         String ids = System.getProperty("jvm2lean.ids");
-        return analyse(classes, jars, ids == null ? null : Path.of(ids));
+        return analyse(classes, jars, ids == null ? null : Path.of(ids), false);
     }
 
-    static Analysis analyse(Path classes, List<Path> jars, Path idRegistry) throws Exception {
+    static Analysis analyse(Path classes, List<Path> jars, Path idRegistry, boolean update) throws Exception {
         Transcriber t = new Transcriber();
         t.classes.addSubjectDir(classes);
         for (Path j : jars) t.classes.addJar(j);
         t.transcribeAll();
-        return new Analysis(t, idRegistry);
+        return new Analysis(t, idRegistry, update);
     }
 
     private static List<Path> jars(String[] args, int from) {
@@ -137,7 +140,7 @@ public final class Main {
             else if (args[i].equals("--lift-only")) liftOnly = java.util.regex.Pattern.compile(args[i + 1]);
             else usage();
         }
-        Analysis a = analyse(classes, libs, root.resolve("Gen/ids.tsv"));
+        Analysis a = analyse(classes, libs, root.resolve("Gen/ids.tsv"), true);
         Emit e = new Emit(a, root, readExclusions(exclude));
         e.liftOnly = liftOnly;
         e.writeAll(label);
