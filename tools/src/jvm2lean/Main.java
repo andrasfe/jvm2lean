@@ -27,6 +27,11 @@ public final class Main {
             case "ir": {
                 Analysis a = analyse(Path.of(args[1]), jars(args, 3));
                 java.nio.file.Files.writeString(Path.of(args[2]), Emit.irText(a, args[1]));
+                // ids of every method (also abstract ones) and class, for diagnosis
+                StringBuilder names = new StringBuilder();
+                for (Ir.MethodIr m : a.program) if (m != null) names.append("M ").append(m.id).append(' ').append(m.key()).append('\n');
+                for (int i = 0; i < a.classOrder.size(); i++) if (a.classOrder.get(i) != null) names.append("C ").append(i).append(' ').append(a.classOrder.get(i)).append('\n');
+                java.nio.file.Files.writeString(Path.of(args[2] + ".names"), names.toString());
                 break;
             }
             case "randgen":

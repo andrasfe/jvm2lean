@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The Java feature suite (tests/features): hand-written programs, one per language or library
+# feature, run on the real JVM and on the Lean model.
+#   scripts/features.sh [cases-per-method] [jvmrun-binary]
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+K="${1:-12}"; RUN="${2:-$ROOT/.lake/build/bin/jvmrun}"
+OUT="$ROOT/out/feat"
+rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/cwd"
+javac -d "$OUT/classes" "$ROOT"/tests/features/feat/*.java
+JAVA=(nice -n 19 java -Xmx4g -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages
+      --add-opens java.base/java.lang=ALL-UNNAMED -cp "$ROOT/out/tools")
+( cd "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 jvm2lean.Main harness "$OUT/classes" "$OUT" 7 "$K" )
+"${JAVA[@]}" jvm2lean.Main ir "$OUT/classes" "$OUT/subject.ir"
+( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" > "$OUT/subject.actual" )
+python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual" || true
+python3 "$ROOT/scripts/featsum.py" "$OUT"

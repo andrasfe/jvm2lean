@@ -486,14 +486,21 @@ public final class Harness {
         "java/lang/Shutdown", "java/lang/Runtime.", "java/lang/Thread.start0", "java/lang/Thread.sleep",
         "java/awt/", "javax/", "com/sun/", "jdk/internal/io/", "jdk/internal/misc/Signal", "java/util/prefs/",
         "jdk/internal/loader/", "java/lang/ClassLoader.", "java/lang/ref/", "jdk/internal/misc/VM.",
-        "java/lang/System.", "java/util/TimeZone", "java/lang/Thread.setPriority", "java/lang/Thread.interrupt",
-        "jdk/internal/misc/Unsafe.park", "java/lang/Object.wait"};
+        "java/lang/System.", "java/util/TimeZone", "java/lang/Thread.setPriority", "java/lang/Thread.interrupt"};
     private static final String[] HARMLESS = {
         "java/lang/System.arraycopy", "java/lang/System.identityHashCode", "java/lang/System.nanoTime",
         "java/lang/System.currentTimeMillis"};
 
+    /**
+     * With the system property {@code jvm2lean.trusted}, the code under test is known not to
+     * touch files, the network or processes (the generated and hand-written test suites), and
+     * every method is run.
+     */
+    private static final boolean TRUSTED = System.getProperty("jvm2lean.trusted") != null;
+
     /** Why the method must not be executed on the real JVM by the harness, or null. */
     private String unsafe(MethodIr m) {
+        if (TRUSTED) return null;
         for (String k : an.closure(m)) {
             MethodIr x = an.methods.get(k);
             if (x == null || !x.isNative || x.isModelled) continue;

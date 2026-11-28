@@ -473,7 +473,8 @@ public final class Classes {
     public boolean canOverride(MethodInfo mC, MethodInfo mA) {
         if (!mC.sameSig(mA) || mC.isPrivate() || mC.isStatic() || mA.isStatic()) return false;
         if (mC == mA) return true;
-        if (!mC.owner.supers().contains(mA.owner.name)) return false;
+        // No subclass condition: a method a class inherits from its superclass implements an
+        // interface method although the superclass does not implement the interface.
         String key = mC.key() + ">" + mA.key();
         Boolean memo = overrideMemo.get(key);
         if (memo != null) return memo;
@@ -488,7 +489,8 @@ public final class Classes {
             // "there exists a method mB declared in a class B such that C is a subclass of B and B is a
             // subclass of A and mC can override mB and mB can override mA"
             r = false;
-            for (ClassInfo b = mC.owner.superClass(); b != null && b != mA.owner; b = b.superClass()) {
+            boolean below = !mA.owner.isInterface && mC.owner.supers().contains(mA.owner.name);
+            for (ClassInfo b = mC.owner.superClass(); below && b != null && b != mA.owner; b = b.superClass()) {
                 MethodInfo mB = b.declared(mA.name, mA.desc);
                 if (mB != null && !mB.isStatic() && canOverride(mC, mB) && canOverride(mB, mA)) {
                     r = true;
