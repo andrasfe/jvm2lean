@@ -3114,10 +3114,12 @@ def sockConnect (env : Env) (refl : Meta) (h : Heap) (n : Nat) (remote : List Na
          let h4 := ((((h3.sset n "state" 3).sset n "peer" m).ssetAddr n "raddr" target).sset n "rport" port)
          .ret (some (.int 1#32)) (h4.ssetQueue l (h4.squeue l ++ [m]))
        | none =>
-         -- nobody in the program listens there: another process may
-         bif decide (env.answer h.asked "connection" (BitVec.ofNat 64 port :: dst.map (BitVec.ofNat 64)) &&& 1#64 = 0#64) then
-           throwNet refl "connectException" (utf16 "Connection refused") h.ask
-         else .ret (some (.int 1#32)) ((h.ask.sockBound env n target).sockToEnv env n dst port))
+         -- nobody in the program listens there: another process may; or the connection is
+         -- refused; or it fails in a way of the system's own (port 0, for one)
+         let x := (env.answer h.asked "connection" (BitVec.ofNat 64 port :: dst.map (BitVec.ofNat 64))).toNat % 3
+         bif decide (x = 0) then throwNet refl "connectException" (utf16 "Connection refused") h.ask
+         else bif decide (x = 1) then .ret (some (.int 1#32)) ((h.ask.sockBound env n target).sockToEnv env n dst port)
+         else .fail (.unsupported "a connection that fails in another way than by being refused"))
     else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m "port" == some port) then
       .fail (.unsupported "a connection to another address of a machine on which the program itself listens on that port")
     else
@@ -3253,6 +3255,29 @@ def interfacesOk (d : List Nat) : Bool :=
   | count :: rest => decide (count ≤ 8) && (List.range count).foldl iface (some rest) == some []
   | [] => false
 
+/-- The array of `numfds` records `struct pollfd` (descriptor: 4 bytes; events asked for: 2
+    bytes; events found: 2 bytes; the low byte first) in memory at `addr`: descriptors and
+    events asked for. -/
+def pollFds (h : Heap) (addr numfds : Nat) : Option (List (Nat × Nat)) :=
+  match byteLoc h .null addr with
+  | some (a, p) =>
+    (List.range numfds).foldr (fun i acc =>
+      match h.readBytes a (p + 8 * i) 6, acc with
+      | some [b0, b1, b2, b3, e0, e1], some r => some ((b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1) :: r)
+      | _, _ => none) (some [])
+  | none => none
+
+/-- Write the events found (`sockEvents`) into the records; how many records have some. -/
+def pollAnswer (h : Heap) (addr : Nat) (fds : List (Nat × Nat)) : Option (Nat × Heap) :=
+  match byteLoc h .null addr with
+  | some (a, p) =>
+    (fds.zipIdx).foldl (fun (acc : Option (Nat × Heap)) x =>
+      acc.bind fun (count, h') =>
+        let ev := sockEvents h x.1.1 x.1.2
+        (h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))
+      (some (0, h))
+  | none => none
+
 /-- The socket natives that never wait.  (`accept`, `read` and `poll` may: they belong to the
     machine with threads, `JVM/Threads.lean`.) -/
 def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
@@ -3314,6 +3339,34 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       | some (_, _, pos, data) =>
         .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "bytes available" [BitVec.ofNat 64 (data.size - pos)]).toNat % (data.size - pos + 1))))) h.ask
       | none => .fail .stuck)
+  -- IOUtil.makePipe(blocking): a pipe; the descriptor to read from in the upper half of the
+  -- result, the one to write to in the lower.  (In the model: two ends as of a connection.)
+  | "sun/nio/ch/IOUtil.makePipe:(Z)J", [.int blocking] =>
+    let r := h.sockNew false
+    let w := r.2.sockNew false
+    let h1 := ((((w.2.sset r.1 "state" 3).sset r.1 "peer" w.1).sset w.1 "state" 3).sset w.1 "peer" r.1)
+    let h2 := bif decide (blocking = 0#32) then (h1.sset r.1 "nonblocking" 1).sset w.1 "nonblocking" 1 else h1
+    some (.ret (some (.long (BitVec.ofNat 64 (r.1 * 4294967296 + w.1)))) h2)
+  -- write1(fd, b): one byte into the pipe
+  | "sun/nio/ch/IOUtil.write1:(IB)I", [.int fd, .int b] =>
+    (match h.sget fd.toNat "peer" with
+     | some m =>
+       (match h.fdState m with
+        | some (_, dc, _, d) => some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))
+        | none => some (.fail .stuck))
+     | none => some (.fail (.unsupported "a descriptor that is no socket of the model")))
+  -- drain(fd): everything that is in the pipe is read and thrown away; was there anything?
+  | "sun/nio/ch/IOUtil.drain:(I)Z", [.int fd] =>
+    (match h.fdState fd.toNat with
+     | some (pc, _, pos, d) => some (.ret (boolVal (decide (pos < d.size))) (h.setPosition pc d.size))
+     | none => some (.fail (.unsupported "a descriptor that is no socket of the model")))
+  | "sun/nio/ch/IOUtil.drain1:(I)I", [.int fd] =>
+    (match h.fdState fd.toNat with
+     | some (pc, _, pos, d) =>
+       bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)
+     | none => some (.fail (.unsupported "a descriptor that is no socket of the model")))
+  | "sun/nio/ch/PollSelectorImpl.poll:(JII)I", _ =>
+    some (.fail (.unsupported "waiting for sockets (needs the machine with threads)"))
   -- (accept, read and poll may have to wait for another thread)
   | "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I", _ =>
     some (.fail (.unsupported "accept on a socket (needs the machine with threads)"))
@@ -3848,6 +3901,7 @@ def fetchStackFramesKey : String :=
 def acceptKey : String := "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I"
 def socketReadKey : String := "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I"
 def socketPollKey : String := "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I"
+def selectorPollKey : String := "sun/nio/ch/PollSelectorImpl.poll:(JII)I"
 
 def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
@@ -3862,7 +3916,7 @@ def isThreadNative (key : String) : Bool :=
   key == "jdk/internal/misc/VM.latestUserDefinedLoader0:()Ljava/lang/ClassLoader;" ||
   key == callStackWalkKey || key == fetchStackFramesKey ||
   -- (socket operations that may have to wait)
-  key == acceptKey || key == socketReadKey || key == socketPollKey
+  key == acceptKey || key == socketReadKey || key == socketPollKey || key == selectorPollKey
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=

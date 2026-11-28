@@ -164,6 +164,71 @@ public class Sockets_ {
         }
     }
 
+    /** A server on a selector (channels that do not block), a client thread on a channel that does. */
+    public static String selector(int a) throws Exception {
+        try (java.nio.channels.ServerSocketChannel server = java.nio.channels.ServerSocketChannel.open(); java.nio.channels.Selector sel = java.nio.channels.Selector.open()) {
+            server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            server.configureBlocking(false);
+            server.register(sel, java.nio.channels.SelectionKey.OP_ACCEPT);
+            int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
+            StringBuilder log = new StringBuilder();
+            Thread client = new Thread(() -> {
+                try (java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open(new InetSocketAddress(InetAddress.getLoopbackAddress(), port))) {
+                    c.write(java.nio.ByteBuffer.wrap(("ping" + a).getBytes()));
+                    c.shutdownOutput();
+                    java.nio.ByteBuffer back = java.nio.ByteBuffer.allocate(64);
+                    while (c.read(back) >= 0) { }
+                    synchronized (log) { log.append("client got ").append(new String(back.array(), 0, back.position())); }
+                } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            });
+            client.start();
+            boolean done = false;
+            StringBuilder got = new StringBuilder();
+            while (!done) {
+                sel.select();
+                for (java.nio.channels.SelectionKey k : sel.selectedKeys()) {
+                    if (k.isAcceptable()) {
+                        java.nio.channels.SocketChannel ch = server.accept();
+                        ch.configureBlocking(false);
+                        ch.register(sel, java.nio.channels.SelectionKey.OP_READ);
+                    } else if (k.isReadable()) {
+                        java.nio.channels.SocketChannel ch = (java.nio.channels.SocketChannel) k.channel();
+                        java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(64);
+                        int n = ch.read(buf);
+                        if (n < 0) {
+                            ch.write(java.nio.ByteBuffer.wrap(got.toString().toUpperCase().getBytes()));
+                            ch.close();
+                            done = true;
+                        } else {
+                            got.append(new String(buf.array(), 0, n));
+                        }
+                    }
+                }
+                sel.selectedKeys().clear();
+            }
+            client.join();
+            return got + " / " + log + " " + sel.provider().getClass().getSimpleName();
+        }
+    }
+
+    /** The JDK's HTTP server (selector and worker threads) and its HTTP client for URLs. */
+    public static String httpServer(int a) throws Exception {
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/hello", ex -> {
+            byte[] body = ("hi " + ex.getRequestMethod() + " " + ex.getRequestURI()).getBytes();
+            ex.sendResponseHeaders(200, body.length);
+            try (var os = ex.getResponseBody()) { os.write(body); }
+        });
+        server.start();
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                new java.net.URI("http://127.0.0.1:" + server.getAddress().getPort() + "/hello?x=" + a).toURL().openConnection();
+            return c.getResponseCode() + " " + new String(c.getInputStream().readAllBytes());
+        } finally {
+            server.stop(0);
+        }
+    }
+
     public static String names(int a) throws Exception {
         InetAddress lit = InetAddress.getByName("10.1.2." + (a & 255));
         InetAddress six = InetAddress.getByName("::1");

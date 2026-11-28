@@ -217,7 +217,13 @@ specification or, where that is silent, from what HotSpot does.
   on which a socket of the program listens is made inside the model: what one end writes
   is what the other reads, in order; how many bytes one `read` delivers is the
   environment's choice. `accept`, `read` and `poll` wait, on the machine with threads,
-  until another thread has connected, written, shut down or closed. Any other connection
+  until another thread has connected, written, shut down or closed. Selectors work with
+  the JDK's portable provider (`-Djava.nio.channels.spi.SelectorProvider=
+  sun.nio.ch.PollSelectorProvider`, as the differential tests start the JVM): its one
+  native method, `poll` over the registered sockets and the pipe that wakes it, is the
+  model's; the system's own providers (kqueue, epoll) are native code and unsupported.
+  That is enough for the JDK's `HttpServer` and `HttpURLConnection` over the loopback.
+  Any other connection
   goes to the environment: whether it is made (`Connection refused`) and what comes back
   through it are `JVM.Env`'s answers, as are the port the system picks, what a host name
   resolves to (the message of an `UnknownHostException` is the resolver's own text: an

@@ -91,6 +91,8 @@ inductive ThreadStatus where
   /-- In `accept`, `read` or `poll` on socket `n`, which has nothing for it yet; `timed`: `poll`
       with a time-out. -/
   | blockedFd (n : Nat) (timed : Bool)
+  /-- In a selector's `poll` on these sockets, none of which has anything yet. -/
+  | blockedFds (ns : List Nat) (timed : Bool)
   /-- In `Object.wait` on the object at `a`, having given up `count` entries of its monitor. -/
   | waiting (a count : Nat) (timed : Bool)
   /-- Left the wait set of `a` (`notified`: by `notify`; otherwise by an interrupt, the
@@ -133,6 +135,7 @@ def ThreadStatus.code : ThreadStatus → Nat
   | .blockedInit _ => 401
   -- (a thread in a system call is RUNNABLE to Java)
   | .blockedFd _ _ => 5
+  | .blockedFds _ _ => 5
   | .waiting _ _ false => 401
   | .waiting _ _ true => 417
   | .waking _ _ _ => 1025
@@ -208,6 +211,8 @@ def readiness (cfg : Config) (P : Program) (i : Nat) : Option Ready :=
     | .blocked a => bif cfg.heldByOther i a then none else some .now
     | .blockedInit c => bif (cfg.initing.lookup c).isSome then none else some .now
     | .blockedFd n timed => bif cfg.heap.sockReady n then some .now else bif timed then some .timed else none
+    | .blockedFds ns timed =>
+      bif ns.any fun n => cfg.heap.sockReady n then some .now else bif timed then some .timed else none
     | .waiting _ _ timed =>
       bif cfg.heap.interrupted P.classes t.obj then some .now else bif timed then some .timed else some .spurious
     | .waking a _ _ => bif cfg.heldByOther i a then none else some .now
@@ -625,6 +630,23 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
           | .blockedFd _ true => answer
           | _ => .ok (cfg.setStatus P me (.blockedFd n (!timeout.slt 0#64))))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  -- PollSelectorImpl.poll(address, numfds, timeout): `poll(2)` over the selector's sockets (the
+  -- first is the pipe that wakes it): how many have events, which are written into the
+  -- records; 0 after the time-out (0: no waiting; negative: no limit)
+  | "sun/nio/ch/PollSelectorImpl.poll:(JII)I", [.long addr, .int numfds, .int timeout] =>
+    (match pollFds h addr.toNat numfds.toNat with
+     | some fds =>
+       let cfg1 := cfg.setStatus P me .runnable
+       (match pollAnswer cfg1.heap addr.toNat fds with
+        | some (count, h1) =>
+          let answer := { cfg1 with heap := h1 }.finish (.returned (some (.int (BitVec.ofNat 32 count))) h1)
+          bif !decide (count = 0) || decide (timeout = 0#32) then answer
+          else
+            (match self.status with
+             | .blockedFds _ true => answer
+             | _ => .ok (cfg.setStatus P me (.blockedFds (fds.map (·.1)) (!timeout.slt 0#32))))
+        | none => .error .stuck)
+     | none => .error .stuck)
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid

@@ -95,6 +95,8 @@ public final class Transcriber {
         "sun/nio/ch/Net.available:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I",
         "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I",
         "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V",
+        "sun/nio/ch/IOUtil.makePipe:(Z)J", "sun/nio/ch/IOUtil.write1:(IB)I", "sun/nio/ch/IOUtil.drain:(I)Z", "sun/nio/ch/IOUtil.drain1:(I)I",
+        "sun/nio/ch/PollSelectorImpl.poll:(JII)I",
         "sun/nio/ch/Net.pollinValue:()S", "sun/nio/ch/Net.polloutValue:()S", "sun/nio/ch/Net.pollerrValue:()S",
         "sun/nio/ch/Net.pollhupValue:()S", "sun/nio/ch/Net.pollnvalValue:()S", "sun/nio/ch/Net.pollconnValue:()S",
         "sun/nio/ch/Net.isIPv6Available0:()Z", "sun/nio/ch/Net.isReusePortAvailable0:()Z", "sun/nio/ch/Net.isExclusiveBindAvailable:()I",
@@ -1372,6 +1374,15 @@ public final class Transcriber {
         if (code.isPresent()) proxySites(code.get(), owner);
         if (code.isPresent()) namedMembers(code.get());
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
+        // The selector provider a program names with the system property
+        // java.nio.channels.spi.SelectorProvider is found by its name: the model has the JDK's
+        // portable one (poll(2)); the system's own (kqueue, epoll) are native code.
+        if (mi.key().startsWith("java/nio/channels/spi/SelectorProvider$Holder.")) {
+            boolean was = namesClasses;
+            namesClasses = true;
+            classNamedBy("sun.nio.ch.PollSelectorProvider");
+            namesClasses = was;
+        }
         // Charset.availableCharsets(): every charset this JDK has (their classes are found by
         // name, through the providers' tables)
         // (the XML serializer checks every encoding of its table of encodings, a resource)
