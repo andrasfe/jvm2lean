@@ -8,13 +8,21 @@ a case that agreed before no longer does; it SURVIVES if no suite can tell it fr
 model.  A survivor is accepted only if scripts/mutation_equivalent.json documents why no
 program can tell it apart; any other survivor fails the run (exit 1).
 
-The suites, in the order they are tried: random bytecode, random Java programs, the feature
-suite, the subject's methods.
+The suites: random bytecode, random Java programs, the feature suite, the subject's methods.
+They are tried cheapest first: all of the bytecode suite, then the first cases of every method
+of the other three, and only a mutant that is still alive is run on the three complete suites.
+(A sample is a subset, so this decides exactly what running the complete suites would.)
 
-Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean]
+A campaign takes many hours, so it works on copies made when it starts: the model and the
+suites' programs, cases and expected outcomes are copied to out/mutation/, and the campaign
+is not disturbed by later changes to the repository.  Every finished mutant is appended to
+out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
+
+Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean] [--resume]
 Prerequisite: the four suites have been run (scripts/conformance.sh, conformance_java.sh,
 features.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
+import hashlib
 import json
 import os
 import re
@@ -25,12 +33,21 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK = os.path.join(ROOT, "out", "mutation", "work")
+MUT = os.path.join(ROOT, "out", "mutation")
+WORK = os.path.join(MUT, "work")
+SNAP = os.path.join(MUT, "snap")        # the model as it was when the campaign started
+SUITEDIR = os.path.join(MUT, "suites")  # the suites' inputs as they were then
+PROGRESS = os.path.join(MUT, "progress.jsonl")
 FILES = ["JVM/Float.lean", "JVM/Basic.lean", "JVM/Instr.lean", "JVM/Semantics.lean", "JVM/Exec.lean",
          "JVM/Native.lean"]
-# (name, directory under out/, file prefix, timeout in seconds for one mutant)
-SUITES = [("bytecode", "diff", "conf", 120), ("java", "rj", "subject", 400), ("features", "feat", "subject", 900),
-          ("subject", "diff", "subject", 1200)]
+# (name, directory under out/, file prefix)
+SOURCES = [("bytecode", "diff", "conf"), ("java", "rj", "subject"), ("features", "feat", "subject"),
+           ("subject", "diff", "subject")]
+# The order in which a mutant meets the suites: (stage name, suite, cases per method or None for all).
+STAGES = [("bytecode", "bytecode", None), ("java (sample)", "java", 3), ("features (sample)", "features", 2),
+          ("subject (sample)", "subject", 2), ("java", "java", None), ("features", "features", None),
+          ("subject", "subject", None)]
+JOBS = int(os.environ.get("MUTATION_JOBS", "2"))   # interpreter processes per suite run
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
 # (operator name, regex, replacement).  Applied at every match separately.
@@ -209,10 +226,11 @@ def code_spans(text):
     return out
 
 
-def mutants():
+def mutants(base=None):
+    base = base or ROOT
     ms = []
     for f in FILES:
-        text = open(os.path.join(ROOT, f), encoding="utf-8").read()
+        text = open(os.path.join(base, f), encoding="utf-8").read()
         spans = code_spans(text)
         for name, pat, rep in OPERATORS:
             for m in re.finditer(pat, text):
@@ -242,48 +260,128 @@ def lake(args, timeout):
     return sh(["nice", "-n", "19", "lake"] + args, cwd=WORK, timeout=timeout, env=env)
 
 
+def read_cases(path):
+    """The cases of a case file: (id, text of the case)."""
+    out, cur = [], None
+    for line in open(path, encoding="utf-8"):
+        if line.startswith("case "):
+            cur = [line.split(" ", 2)[1], [line]]
+            out.append(cur)
+        elif cur is not None:
+            cur[1].append(line)
+    return [(i, "".join(ls)) for i, ls in out]
+
+
+def digest_of(paths):
+    h = hashlib.sha256()
+    for p in sorted(paths):
+        h.update(os.path.relpath(p, MUT).encode())
+        h.update(open(p, "rb").read())
+    return h.hexdigest()
+
+
+def snapshot_digest():
+    paths = []
+    for base in (SNAP, SUITEDIR):
+        for d, _, fs in os.walk(base):
+            paths += [os.path.join(d, f) for f in fs]
+    return digest_of(paths)
+
+
 def prepare():
-    shutil.rmtree(WORK, ignore_errors=True)
-    os.makedirs(WORK)
+    """Copy the model and the suites, and build the interpreter of the unchanged model."""
+    for d in (WORK, SNAP, SUITEDIR):
+        shutil.rmtree(d, ignore_errors=True)
+    if os.path.exists(PROGRESS):
+        os.remove(PROGRESS)
+    os.makedirs(SNAP)
     for f in ["lakefile.toml", "lean-toolchain", "lake-manifest.json"]:
-        shutil.copy(os.path.join(ROOT, f), WORK)
+        shutil.copy(os.path.join(ROOT, f), SNAP)
     for d in ["JVM", "Run"]:
-        shutil.copytree(os.path.join(ROOT, d), os.path.join(WORK, d))
-    r = lake(["build", "jvmrun"], 1800)
+        shutil.copytree(os.path.join(ROOT, d), os.path.join(SNAP, d))
+    for name, sub, prefix in SOURCES:
+        d = os.path.join(SUITEDIR, name)
+        os.makedirs(d)
+        for ext in ("ir", "cases", "env", "expected"):
+            shutil.copy(os.path.join(ROOT, "out", sub, prefix + "." + ext), os.path.join(d, "all." + ext))
+    # the stages' case files, split over the interpreter processes
+    for stage, name, per in STAGES:
+        d = os.path.join(SUITEDIR, name)
+        cases = read_cases(os.path.join(d, "all.cases"))
+        if per is not None:
+            seen, keep = {}, []
+            for cid, text in cases:
+                method = cid.rsplit("_", 1)[0]
+                seen[method] = seen.get(method, 0) + 1
+                if seen[method] <= per:
+                    keep.append((cid, text))
+            cases = keep
+        tag = "sample" if per is not None else "full"
+        jobs = 1 if name == "bytecode" else JOBS
+        for k in range(jobs):
+            with open(os.path.join(d, f"{tag}.{k}.cases"), "w", encoding="utf-8") as f:
+                f.write("".join(text for _, text in cases[k::jobs]))
+        ids = {cid for cid, _ in cases}
+        with open(os.path.join(d, f"{tag}.expected"), "w", encoding="utf-8") as f:
+            for line in open(os.path.join(d, "all.expected"), encoding="utf-8"):
+                if line.split(" ", 1)[0] in ids:
+                    f.write(line)
+    shutil.copytree(SNAP, WORK)
+    r = lake(["build", "jvmrun"], 3600)
     if r.returncode != 0:
         sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
 
 
-def run_suite(suite, cap=True):
-    """Counts of the comparison of suite `suite` (name, directory, prefix, timeout) for the
-    interpreter built in WORK; None with a reason if it did not finish."""
-    name, sub, prefix, timeout = suite
-    d = os.path.join(ROOT, "out", sub)
-    actual = os.path.join(WORK, name + ".actual")
+def stage_files(stage):
+    _, name, per = stage
+    d = os.path.join(SUITEDIR, name)
+    tag = "sample" if per is not None else "full"
+    jobs = 1 if name == "bytecode" else JOBS
+    return d, tag, jobs
+
+
+def run_stage(stage, timeout, cap=True):
+    """Counts of the comparison of one stage for the interpreter built in WORK; None with a
+    reason if it did not finish."""
+    d, tag, jobs = stage_files(stage)
     # Some mutants make the interpreter allocate without bound.  Cap its memory (enforced on
     # Linux; macOS ignores it and relies on the timeout and on the interpreter's own bound on
     # the number of objects) so that such a mutant dies quickly.
     limit = f"ulimit -v {MEMORY_KB} 2>/dev/null; " if cap else ""
-    cmd = (f"ulimit -s 65520 2>/dev/null; {limit}nice -n 19 .lake/build/bin/jvmrun "
-           f"{d}/{prefix}.ir {d}/{prefix}.cases {d}/{prefix}.env > {actual}")
-    # own process group, so that a mutant that never terminates is really killed on timeout
-    proc = subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            start_new_session=True)
-    try:
-        rc = proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait()
-        return None, "timeout"
-    if rc != 0:
-        return None, "crash"
-    c = sh([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), f"{d}/{prefix}.expected", actual])
+    procs = []
+    for k in range(jobs):
+        actual = os.path.join(WORK, f"actual.{k}")
+        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}nice -n 19 .lake/build/bin/jvmrun "
+               f"{d}/all.ir {d}/{tag}.{k}.cases {d}/all.env > {actual}")
+        # own process group, so that a mutant that never terminates is really killed on timeout
+        procs.append(subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL, start_new_session=True))
+    deadline = time.time() + timeout
+    why = ""
+    for p in procs:
+        try:
+            rc = p.wait(timeout=max(0.1, deadline - time.time()))
+            if rc != 0:
+                why = why or "crash"
+        except subprocess.TimeoutExpired:
+            why = "timeout"
+    for p in procs:
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+    if why:
+        return None, why
+    merged = os.path.join(WORK, "actual")
+    with open(merged, "w", encoding="utf-8") as f:
+        for k in range(jobs):
+            f.write(open(os.path.join(WORK, f"actual.{k}"), encoding="utf-8").read())
+    c = sh([sys.executable, os.path.join(ROOT, "scripts", "compare.py"), f"{d}/{tag}.expected", merged])
     return json.loads(c.stdout.strip().split("\n")[-1]), ""
 
 
-def killed_by(suite, base):
-    """Does the suite tell the interpreter in WORK from the model (whose counts are `base`)?"""
-    counts, why = run_suite(suite, cap=suite[0] == "bytecode")
+def killed_by(stage, base, timeout):
+    """Does the stage tell the interpreter in WORK from the model (whose counts are `base`)?"""
+    counts, why = run_stage(stage, timeout, cap=stage[1] == "bytecode")
     if counts is None:
         return True, why
     bad = counts["mismatch"] + counts["missing"] + max(0, base["agree"] - counts["agree"])
@@ -294,6 +392,7 @@ def main():
     limit = None
     only = None
     only_file = None
+    resume = False
     args = sys.argv[1:]
     while args:
         a = args.pop(0)
@@ -303,7 +402,19 @@ def main():
             only = re.compile(args.pop(0))
         elif a == "--file":
             only_file = args.pop(0)
-    ms = mutants()
+        elif a == "--resume":
+            resume = True
+    if resume and not (os.path.isdir(SNAP) and os.path.isdir(WORK) and os.path.exists(PROGRESS)):
+        sys.exit("nothing to resume: no interrupted campaign in out/mutation/")
+    if not resume:
+        prepare()
+    else:
+        for f in FILES:                    # a mutant may have been left in place
+            shutil.copy(os.path.join(SNAP, f), os.path.join(WORK, f))
+        r = lake(["build", "jvmrun"], 3600)
+        if r.returncode != 0:
+            sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
+    ms = mutants(SNAP)
     if only_file:
         ms = [m for m in ms if m["file"] == only_file]
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
@@ -313,56 +424,82 @@ def main():
         step = max(1, len(ms) // limit)     # deterministic, evenly spread sample
         ms = ms[::step][:limit]
     print(f"{len(ms)} mutants", flush=True)
-    prepare()
-    base = {}
-    for suite in SUITES:
-        counts, why = run_suite((suite[0], suite[1], suite[2], 3 * suite[3]), cap=False)
+    snap = snapshot_digest()
+    done = {}
+    if resume:
+        lines = [json.loads(x) for x in open(PROGRESS, encoding="utf-8") if x.strip()]
+        if not lines or lines[0].get("snapshot") != snap:
+            sys.exit("cannot resume: out/mutation/ is not the snapshot the interrupted campaign worked on")
+        for r in lines[1:]:
+            done[(r["file"], r["start"], r["end"], r["to"])] = r
+        print(f"resuming: {len(done)} mutants already decided", flush=True)
+    else:
+        with open(PROGRESS, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"snapshot": snap}) + "\n")
+    base, timeouts = {}, {}
+    for stage in STAGES:
+        t = time.time()
+        counts, why = run_stage(stage, 7200, cap=False)
         if counts is None or counts["mismatch"] + counts["missing"] > 0:
-            sys.exit(f"baseline does not pass on the {suite[0]} suite: {why or counts}")
-        base[suite[0]] = counts
-        print(f"baseline {suite[0]}: {counts}", flush=True)
+            sys.exit(f"baseline does not pass on stage {stage[0]}: {why or counts}")
+        base[stage[0]] = counts
+        # a mutant that makes programs loop runs every case to the end of its fuel
+        timeouts[stage[0]] = 3 * (time.time() - t) + 60
+        print(f"baseline {stage[0]}: {counts}  ({time.time() - t:.0f} s)", flush=True)
     results = []
     t0 = time.time()
     for i, m in enumerate(ms):
+        key = (m["file"], m["start"], m["end"], m["to"])
+        if key in done:
+            results.append(done[key])
+            continue
         path = os.path.join(WORK, m["file"])
-        orig = open(os.path.join(ROOT, m["file"]), encoding="utf-8").read()
+        orig = open(os.path.join(SNAP, m["file"]), encoding="utf-8").read()
         open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
-        b = lake(["build", "jvmrun"], 900)
+        b = lake(["build", "jvmrun"], 1800)
         if b.returncode != 0:
             status, by, detail = "invalid", None, "does not compile"
         else:
             status, by, detail = "survived", None, ""
-            for suite in SUITES:
-                killed, detail = killed_by(suite, base[suite[0]])
+            for stage in STAGES:
+                killed, detail = killed_by(stage, base[stage[0]], timeouts[stage[0]])
                 if killed:
-                    status, by = "killed", suite[0]
+                    status, by = "killed", stage[0]
                     break
         open(path, "w", encoding="utf-8").write(orig)
         if status == "survived":
             for e in equivalent:
                 if e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]:
                     status, detail = "equivalent", e["reason"]
-        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src")}
+        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end")}
         m2.update(status=status, killedBy=by, detail=detail)
         results.append(m2)
-        print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({detail})", flush=True)
-    lake(["build", "jvmrun"], 900)
+        with open(PROGRESS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(m2, ensure_ascii=False) + "\n")
+        print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({by or ''}: {detail})", flush=True)
+    lake(["build", "jvmrun"], 1800)
+    # survivors recorded earlier may have been documented as equivalent since
+    for r in results:
+        if r["status"] == "survived":
+            for e in equivalent:
+                if e["op"] == r["op"] and e["def"] == r["def"] and e["src"] == r["src"]:
+                    r["status"], r["detail"] = "equivalent", e["reason"]
     valid = [r for r in results if r["status"] != "invalid"]
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
     survived = [r for r in valid if r["status"] == "survived"]
+    names = ["bytecode", "java", "features", "subject"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
-               "killedBy": {su[0]: sum(1 for r in killed if r["killedBy"] == su[0]) for su in SUITES},
+               "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},
                "score": round(len(killed) / len(valid), 4) if valid else None,
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
-               "seconds": round(time.time() - t0)}
-    os.makedirs(os.path.join(ROOT, "out", "mutation"), exist_ok=True)
+               "seconds": round(time.time() - t0), "snapshot": snap}
     # only a complete campaign may be reported as the mutation score
     name = "report.json" if not (limit or only or only_file) else "report.partial.json"
     summary["complete"] = not (limit or only or only_file)
     json.dump({"summary": summary, "mutants": results},
-              open(os.path.join(ROOT, "out", "mutation", name), "w"), indent=1, ensure_ascii=False)
+              open(os.path.join(MUT, name), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))
     for r in survived:
         print(f"SURVIVED {r['file']}:{r['line']} [{r['op']}] {r['from']!r} -> {r['to']!r}\n    {r['src']}")

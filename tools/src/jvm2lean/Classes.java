@@ -122,11 +122,22 @@ public final class Classes {
             return out;
         }
 
-        /** Three characters 0/1: has RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault. */
+        /**
+         * Four characters 0/1: has RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations,
+         * AnnotationDefault; is {@code @CallerSensitive} to the JVM.
+         */
         public String annotationFlags() {
             return (mm.findAttribute(Attributes.runtimeVisibleAnnotations()).isPresent() ? "1" : "0")
                 + (mm.findAttribute(Attributes.runtimeVisibleParameterAnnotations()).isPresent() ? "1" : "0")
-                + (mm.findAttribute(Attributes.annotationDefault()).isPresent() ? "1" : "0");
+                + (mm.findAttribute(Attributes.annotationDefault()).isPresent() ? "1" : "0")
+                + (callerSensitiveAnnotation() ? "1" : "0");
+        }
+
+        /** HotSpot honours {@code @CallerSensitive} in classes of the boot and the platform loader. */
+        public boolean callerSensitiveAnnotation() {
+            if (owner.loader() > 1) return false;
+            return mm.findAttribute(Attributes.runtimeVisibleAnnotations()).map(a -> a.annotations().stream()
+                .anyMatch(x -> x.className().stringValue().equals("Ljdk/internal/reflect/CallerSensitive;"))).orElse(false);
         }
 
         boolean sameSig(MethodInfo o) {
@@ -200,6 +211,23 @@ public final class Classes {
                 }
             }
             return access & ~0x20 & 0xFFFF;
+        }
+
+        /**
+         * The nest host (JVMS 5.4.4): the class named by the NestHost attribute if that class
+         * is in the same run-time package and lists this class among its NestMembers;
+         * otherwise the class itself.  Null if the named class is not available.
+         */
+        public String nestHost() {
+            var nh = cm.findAttribute(Attributes.nestHost());
+            if (nh.isEmpty()) return name;
+            ClassInfo h = get(nh.get().nestHost().asInternalName());
+            if (h == null) return null;
+            if (!h.pkg().equals(pkg()) || h.loader() != loader()) return name;
+            var nm = h.cm.findAttribute(Attributes.nestMembers());
+            if (nm.isEmpty()) return name;
+            for (var m : nm.get().nestMembers()) if (m.asInternalName().equals(name)) return h.name;
+            return name;
         }
 
         /**

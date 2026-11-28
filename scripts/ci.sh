@@ -77,7 +77,7 @@ step "9. ... on the feature suite (tests/features)"
 ./scripts/features.sh "$FEATURE_CASES"
 
 step "10. ... and on the subject's methods"
-./scripts/subjecttest.sh "$SUBJECT_SEED" "$SUBJECT_CASES"
+STRICT_GEN=1 ./scripts/subjecttest.sh "$SUBJECT_SEED" "$SUBJECT_CASES"
 
 step "11. every specification is tied to quoted evidence; counterexamples reproduce on the JVM"
 python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/tests.json out/audit/theorems.txt

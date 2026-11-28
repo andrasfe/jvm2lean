@@ -297,6 +297,16 @@ public final class Emit {
     }
 
     /**
+     * The nest host of a class that is not its own nest host: its class id, or {@code -} if it
+     * is not part of the program.  Null for a class that is its own host.
+     */
+    private String nestHostOf(ClassInfo c) {
+        String h = c.hidden ? c.host().name : c.nestHost();
+        if (h != null && h.equals(c.name)) return null;
+        return h != null && t.programClasses.contains(h) ? String.valueOf(an.cls(h)) : "-";
+    }
+
+    /**
      * What the class file says about the nesting of a class ({@code JVM.Meta}): {id of the
      * declaring class, simple name, id of the class of the EnclosingMethod attribute, name and
      * descriptor of that method}; each null if absent.  Classes generated for invokedynamic
@@ -397,6 +407,8 @@ public final class Emit {
                 sb.append(m.signature() == null ? "null" : Ir.hex(m.signature())).append(' ').append(m.annotationFlags());
             }
         }
+        String nh = nestHostOf(c);
+        if (nh != null) sb.append("\nnesthost ").append(nh);
         String[] n = nesting(c);
         if (n[0] != null) sb.append("\ndeclaring ").append(n[0]);
         if (n[1] != null) sb.append("\nsimplename ").append(Ir.hex(n[1]));
@@ -610,6 +622,13 @@ public final class Emit {
                     + (n[3] == null ? "none" : "some (" + Ir.leanString(n[3]) + ", " + Ir.leanString(n[4]) + ")") + ")");
             }
         }
+        List<String> nhs = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            String nh = nestHostOf(t.classes.get(cn));
+            if (nh != null) nhs.add("(" + an.cls(cn) + ", " + (nh.equals("-") ? "none" : "some " + nh) + ")");
+        }
+        table(p, "nestHostTable", "Nat × Option Nat", nhs);
         table(p, "enumValuesTable", "Nat × String × Nat", ev);
         table(p, "declaringTable", "Nat × Nat", dc);
         table(p, "simpleNameTable", "Nat × String", sn);
@@ -651,7 +670,8 @@ public final class Emit {
                     .append(", modifiers := ").append(m.reflectedModifiers())
                     .append(", signature := ").append(m.signature() == null ? "none" : "some " + Ir.leanString(m.signature()))
                     .append(", annotated := ").append(fl3.charAt(0) == '1').append(", paramAnnotated := ").append(fl3.charAt(1) == '1')
-                    .append(", hasDefault := ").append(fl3.charAt(2) == '1').append(" }");
+                    .append(", hasDefault := ").append(fl3.charAt(2) == '1')
+                    .append(fl3.charAt(3) == '1' ? ", callerSensitive := true" : "").append(" }");
                 firstM = false;
             }
             ex.add(row.append("])").toString());
@@ -690,6 +710,7 @@ public final class Emit {
         p.append("def refl : JVM.Meta where\n");
         p.append("  declared := fun c s => (enumValuesTable.find? fun e => e.1 == c && e.2.1 == s).map fun e => e.2.2\n");
         p.append("  declaring := fun c => declaringTable.lookup c\n");
+        p.append("  nestHost := fun c => (nestHostTable.lookup c).getD (some c)\n");
         p.append("  simpleName := fun c => simpleNameTable.lookup c\n");
         p.append("  enclosing := fun c => enclosingTable.lookup c\n");
         p.append("  fields := fun c => (fieldsTable.lookup c).getD []\n");

@@ -214,6 +214,7 @@ structure Loaded where
   fields : Std.HashMap Nat (Array FieldMeta) := {}
   execs : Std.HashMap Nat (Array ExecMeta) := {}
   classFlags : Std.HashMap Nat Nat := {}
+  nestHost : Std.HashMap Nat (Option Nat) := {}
   byName : Std.HashMap String Nat := {}
 
 def Loaded.refl (l : Loaded) : Meta where
@@ -227,6 +228,7 @@ def Loaded.refl (l : Loaded) : Meta where
   fields := fun c => ((l.fields.get? c).getD #[]).toList
   execs := fun c => ((l.execs.get? c).getD #[]).toList
   classFlags := fun c => (l.classFlags.get? c).getD 0
+  nestHost := fun c => (l.nestHost.get? c).getD (some c)
   classNamed := fun n => l.byName.get? n
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -370,7 +372,7 @@ def parseProgram (text : String) : Except String Loaded := do
             | none => throw s!"line {lineNo}: bad class line: {line}"
           | "exec" =>
             -- exec <name> <method id|-> <modifiers> <return type|-> <parameter types> <exception types>
-            --      <signature|null> <three flags: annotations, parameter annotations, default>
+            --      <signature|null> <four flags: annotations, parameter annotations, default, @CallerSensitive>
             -- type lists are comma-separated, `.` if empty, `-` for a type outside the program
             match rest with
             | [n, mid, mods, rt, ps, xs, sg, fl] =>
@@ -381,9 +383,14 @@ def parseProgram (text : String) : Except String Loaded := do
                                         ret := if rt == "-" then none else parseTy rt, params := tys ps, exceptions := tys xs,
                                         signature := if sg == "null" then none else unhex sg,
                                         annotated := fl.toList.getD 0 '0' == '1', paramAnnotated := fl.toList.getD 1 '0' == '1',
-                                        hasDefault := fl.toList.getD 2 '0' == '1' }
+                                        hasDefault := fl.toList.getD 2 '0' == '1',
+                                        callerSensitive := fl.toList.getD 3 '0' == '1' }
                 out := { out with execs := out.execs.insert id (((out.execs.get? id).getD #[]).push em) }
               | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "nesthost" =>
+            match rest with
+            | [x] => out := { out with nestHost := out.nestHost.insert id x.toNat? }
             | _ => throw s!"line {lineNo}: bad class line: {line}"
           | "declaring" =>
             match (rest.head?).bind (·.toNat?) with

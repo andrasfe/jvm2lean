@@ -96,6 +96,10 @@ public final class Transcriber {
         "java/lang/Class.initClassName:()Ljava/lang/String;",
         "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;",
         "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I",
+        "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
+        "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
+        "java/lang/invoke/MethodHandleNatives.staticFieldOffset:(Ljava/lang/invoke/MemberName;)J",
+        "java/lang/invoke/MethodHandleNatives.staticFieldBase:(Ljava/lang/invoke/MemberName;)Ljava/lang/Object;",
         "java/lang/ref/Reference.refersTo0:(Ljava/lang/Object;)Z",
         "java/lang/ref/PhantomReference.refersTo0:(Ljava/lang/Object;)Z",
         "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;",
@@ -125,12 +129,12 @@ public final class Transcriber {
         "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
         + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
-        + "|ensureClassInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*)");
+        + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*)");
 
     /** True if {@code JVM.nativeCall} implements the native method with this key. */
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
-            || key.startsWith(Boot.CLASS + ".");
+            || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
     /**
@@ -201,7 +205,7 @@ public final class Transcriber {
         "java/lang/Class.reflectionFactory",
         // "java.lang.invoke is initialised": chooses between two implementations of the same
         // behaviour in reflection, the bootstrapping one (without method handles) and the regular
-        // one; in the model java.lang.invoke is never initialised
+        // one (the model's reflection always takes the first, see Boot.PATCHES)
         "jdk/internal/misc/VM.javaLangInvokeInited",
         // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
         "java/util/Formatter.DFS",
@@ -370,6 +374,7 @@ public final class Transcriber {
     private void instantiate(ClassInfo c) {
         useClass(c.name);
         if (!instantiated.add(c.name)) return;
+        if (linkersDone) linkers();
         for (MethodInfo mR : new ArrayList<>(virtualRoots.values())) {
             if (c.isSubOf(mR.owner.name)) addSelection(c, mR);
         }
@@ -461,12 +466,33 @@ public final class Transcriber {
         }
     }
 
+    /** While a method is transcribed: do its string constants count as names of classes it may load? */
+    private boolean namesClasses;
+
+    /** Does the code look classes up by name (Class.forName, a class loader's loadClass)? */
+    private static boolean looksUpClasses(CodeModel code) {
+        for (CodeElement e : code.elementList()) {
+            if (e instanceof InvokeInstruction x) {
+                String owner = x.owner().asInternalName();
+                String name = x.name().stringValue();
+                if (owner.equals("java/lang/Class") && name.startsWith("forName")) return true;
+                if (name.equals("loadClass") || name.equals("loadClassOrNull") || name.equals("findBootstrapClassOrNull")) return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * A string constant that is the name of a class is how code names a class it loads with
      * Class.forName: the class becomes part of the program, with its no-argument constructor
      * (what newInstance() calls).  Other names passed to Class.forName are unsupported.
+     *
+     * This holds for every string constant of the subject, and in the JDK for those of methods
+     * that themselves look a class up by name (the JDK is full of class names in strings that
+     * are only loaded on paths the subject does not take: look-and-feels, security providers).
      */
     private void classNamedBy(String s) {
+        if (!namesClasses) return;
         if (!s.matches("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+")) return;
         ClassInfo c = classes.get(s.replace('.', '/'));
         if (c == null || c.hidden) return;
@@ -539,6 +565,7 @@ public final class Transcriber {
         currentCaller = caller;
         ClassInfo owner = mi.owner;
         Optional<CodeModel> code = Boot.patch(mi.key()).or(() -> mi.mm.code());
+        namesClasses = !owner.fromJdk || (code.isPresent() && looksUpClasses(code.get()));
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
             m.isNative = true;
             m.isModelled = true;
@@ -979,6 +1006,40 @@ public final class Transcriber {
         return o;
     }
 
+    private boolean linkersDone;
+
+    /**
+     * Methods that are only ever called through a MemberName (by MethodHandle.linkToStatic or
+     * from a linked call site) are not found by following call instructions.  Those the JDK
+     * calls this way for VarHandles: the guards of VarHandleGuards, and the static methods of
+     * the VarHandle implementation classes (one per access mode).
+     */
+    private void linkers() {
+        if (!linkersDone) {
+            linkersDone = true;
+            ClassInfo g = useClass("java/lang/invoke/VarHandleGuards");
+            if (g != null) {
+                for (MethodInfo m : g.methods.values()) if (m.isStatic() && m.name.startsWith("guard_")) need(m);
+            }
+            ClassInfo r = useClass("java/lang/invoke/ResolvedMethodName");
+            if (r != null) instantiate(r);
+        }
+        ClassInfo vh = classes.get("java/lang/invoke/VarHandle");
+        for (String cn : new ArrayList<>(instantiated)) {
+            if (!varHandleImpls.add(cn)) continue;
+            ClassInfo c = classes.get(cn);
+            if (vh == null || c == null || !c.isSubOf(vh.name)) continue;
+            for (MethodInfo m : c.methods.values()) {
+                if (m.isStatic() && !m.name.startsWith("<") && !m.isPrivate()
+                        && m.desc.startsWith("(Ljava/lang/invoke/VarHandle;")) {
+                    need(m);
+                }
+            }
+        }
+    }
+
+    private final Set<String> varHandleImpls = new java.util.HashSet<>();
+
     /** invokedynamic call sites seen per class (numbers the generated classes). */
     private final Map<String, Integer> indyCount = new HashMap<>();
 
@@ -994,6 +1055,34 @@ public final class Transcriber {
             // and is found by name alone
             for (MethodInfo sp : c.methods.values()) {
                 if (sp.name.equals(name) && sp.is(AccessFlag.NATIVE) && sp.is(AccessFlag.VARARGS)) {
+                    if (name.equals("linkToStatic") && opc == Opcode.INVOKESTATIC) {
+                        // the JVM's own linker: calls what the MemberName in the last argument names
+                        // (the model: JVM.callMember); one native method per descriptor
+                        MethodIr lm = methods.computeIfAbsent(ref, k -> {
+                            MethodIr r = new MethodIr(c.name, name, desc, true);
+                            r.isStatic = true;
+                            r.isNative = true;
+                            r.isModelled = true;
+                            r.inProgram = true;
+                            return r;
+                        });
+                        linkers();
+                        Ins o = Ins.of(Op.invokestatic);
+                        o.cls = c.name;
+                        o.callee = lm.key();
+                        MethodTypeDesc lt = MethodTypeDesc.ofDescriptor(desc);
+                        o.n = lt.parameterCount();
+                        o.ret = Ir.kindOf(lt.returnType().descriptorString());
+                        return o;
+                    }
+                    if (c.name.equals("java/lang/invoke/VarHandle") && opc == Opcode.INVOKEVIRTUAL) {
+                        // linked the first time it runs, through MethodHandleNatives.linkMethod
+                        int n = indyCount.merge(current.name, 1, Integer::sum);
+                        Desugar.Site site = Desugar.polymorphic(current.name + "$$Indy$" + n, current.host().name, c.name, name, desc);
+                        classes.addSynthetic(site.classBytes(), current.fromJdk);
+                        linkers();
+                        return invokeRef(Opcode.INVOKESTATIC, site.cls(), site.name(), site.desc(), false, current);
+                    }
                     return Ins.unsupported(mn + " " + ref + " (signature-polymorphic method)", "indy:methodhandle");
                 }
             }

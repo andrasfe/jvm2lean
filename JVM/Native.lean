@@ -66,6 +66,8 @@ structure ExecMeta where
   annotated : Bool
   paramAnnotated : Bool
   hasDefault : Bool
+  /-- Is it annotated `@CallerSensitive` (in a class of the boot or platform loader)? -/
+  callerSensitive : Bool := false
 deriving Inhabited
 
 def ExecMeta.isStatic (e : ExecMeta) : Bool := decide ((e.modifiers / 8) % 2 = 1)
@@ -91,6 +93,9 @@ structure Meta where
   execs : Nat → List ExecMeta
   /-- The access flags in the class file of class `c` (not those of its `InnerClasses` entry). -/
   classFlags : Nat → Nat
+  /-- The nest host of class `c` (JVMS §5.4.4; `c` itself unless it is a valid member of another
+      class's nest); `none` if that class is not part of the program. -/
+  nestHost : Nat → Option Nat
   /-- The id of the class with this internal name (`java/lang/reflect/Field`), if it is part of the program. -/
   classNamed : String → Option Nat
 
@@ -347,24 +352,102 @@ def UKind.fits : UKind → Value → Bool
 
 def unsafeOut : NativeResult := .fail (.unsupported "Unsafe access outside an object, or with another type than the field's")
 
+/-- The kind of a field declared with type `t`. -/
+def UKind.ofTy : Ty → Option UKind
+  | .prim .bool => some .bool | .prim .byte => some .byte | .prim .char => some .char | .prim .short => some .short
+  | .prim .int => some .int | .prim .float => some .float | .long => some .long | .double => some .double
+  | .cls _ => some .ref | .arr _ => some .ref
+  | .void => none
+
+/-- The kind of the field that holds `v`: the value tells, except among the types the JVM
+    computes with as `int`, where it is the declared type (`declared`). -/
+def fieldKind (declared : Option Ty) (v : Value) : Option UKind :=
+  match v with
+  | .long _ => some .long
+  | .float _ => some .float
+  | .double _ => some .double
+  | .ref _ => some .ref
+  | .int _ =>
+    (match declared.bind UKind.ofTy with
+     | some .bool => some .bool | some .byte => some .byte | some .char => some .char
+     | some .short => some .short | some .int => some .int
+     | _ => none)
+  | _ => none
+
+/-- The declared type of the instance field at position `i` of the layout of class `c`
+    (inherited fields first, then the declared instance fields in class-file order). -/
+def fieldTyAt (refl : Meta) (P : ClassTable) : Nat → Nat → Nat → Option Ty
+  | 0, _, _ => none
+  | n+1, c, i =>
+    match P c with
+    | some C =>
+      let inherited := match C.super.bind P with | some S => S.fields.size | none => 0
+      bif decide (i < inherited) then
+        (match C.super with | some s => fieldTyAt refl P n s i | none => none)
+      else
+        (((refl.fields c).filter fun f => decide ((f.modifiers / 8) % 2 = 0))[i - inherited]?).bind (·.ty)
+    | none => none
+
+/-- The declared type of the static field at position `i` among those class `c` declares. -/
+def staticTyAt (refl : Meta) (c i : Nat) : Option Ty :=
+  (((refl.fields c).filter fun f => decide ((f.modifiers / 8) % 2 = 1))[i]?).bind (·.ty)
+
+/-- The bits of a value of kind `k`; none for a NaN, whose bits the model does not fix. -/
+def UKind.bitsOf (k : UKind) (v : Value) : Option Nat :=
+  match k, v with
+  | .float, .float x => bif x.isNaN then none else some x.toNat
+  | .double, .double x => bif x.isNaN then none else some x.toNat
+  | k, v => k.toBits v
+
+/-! A field occupies a slot of eight bytes: its value in the first bytes (little-endian), then
+bytes that are always zero.  An accessor of another primitive kind than the field's reads and
+writes the first bytes of the slot.  (The JDK does this: `Unsafe.compareAndExchangeByte`
+works on the `int` at the field's offset, `compareAndSetFloat` on the `float`'s bits as an
+`int`.)  A write that would make one of the zero bytes non-zero is outside the model. -/
+
+/-- What an accessor of kind `k` reads from a slot of kind `fk` holding `v`. -/
+def slotGet (fk k : UKind) (v : Value) : Option Value :=
+  bif decide (fk = k) then some v
+  else bif decide (fk = .ref) || decide (k = .ref) then none
+  else (fk.bitsOf v).map fun bits => k.ofBits (bits % 256 ^ k.bytes)
+
+/-- What the slot of kind `fk` holding `old` holds after an accessor of kind `k` wrote `v`. -/
+def slotPut (fk k : UKind) (old v : Value) : Option Value :=
+  bif decide (fk = k) then (bif k.fits v then some v else none)
+  else bif decide (fk = .ref) || decide (k = .ref) then none
+  else
+    (match fk.bitsOf old, k.bitsOf v with
+     | some ob, some nb =>
+       let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb
+       bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)
+       else none
+     | _, _ => none)
+
 /-- `Unsafe.get<K>(o, offset)`. -/
-def unsafeGet (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult Value :=
+def unsafeGet (refl : Meta) (P : ClassTable) (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult Value :=
   match o with
   | .null => .error (.fail (.unsupported "Unsafe access to memory outside the Java heap"))
   | .addr a =>
     match h.get? a with
-    | some (.obj _ fs) =>
+    | some (.obj c fs) =>
       bif decide (staticBase ≤ off.toNat) then
         -- a static field of the class this `Class` object stands for
-        (match (h.mirrorOf? a).bind fun t => match t with | .cls c => h.staticsOf? c | _ => none with
-         | some vs =>
-           (match vs[(off.toNat - staticBase) / 8]? with
-            | some v => bif decide (off.toNat % 8 = 0) && k.fits v then .ok v else .error unsafeOut
+        (match (h.mirrorOf? a).bind fun t => match t with | .cls sc => (h.staticsOf? sc).map fun vs => (sc, vs) | _ => none with
+         | some (sc, vs) =>
+           let i := (off.toNat - staticBase) / 8
+           (match vs[i]? with
+            | some v =>
+              (match (fieldKind (staticTyAt refl sc i) v).bind fun fk => slotGet fk k v with
+               | some r => bif decide (off.toNat % 8 = 0) then .ok r else .error unsafeOut
+               | none => .error unsafeOut)
             | none => .error unsafeOut)
          | none => .error unsafeOut)
       else
       (match fs[off.toNat / 8 - 2]? with
-       | some v => bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) && k.fits v then .ok v else .error unsafeOut
+       | some v =>
+         (match (fieldKind (fieldTyAt refl P 1000 c (off.toNat / 8 - 2)) v).bind fun fk => slotGet fk k v with
+          | some r => bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) then .ok r else .error unsafeOut
+          | none => .error unsafeOut)
        | none => .error unsafeOut)
     | some (.rarr _ d) =>
       (match d[(off.toNat - unsafeBase) / 4]? with
@@ -383,7 +466,7 @@ def unsafeGet (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult
     | none => .error (.fail .stuck)
 
 /-- `Unsafe.put<K>(o, offset, v)`. -/
-def unsafePut (h : Heap) (k : UKind) (o : Ref) (off : I64) (v : Value) : Except NativeResult Heap :=
+def unsafePut (refl : Meta) (P : ClassTable) (h : Heap) (k : UKind) (o : Ref) (off : I64) (v : Value) : Except NativeResult Heap :=
   match o with
   | .null => .error (.fail (.unsupported "Unsafe access to memory outside the Java heap"))
   | .addr a =>
@@ -392,19 +475,23 @@ def unsafePut (h : Heap) (k : UKind) (o : Ref) (off : I64) (v : Value) : Except 
       bif decide (staticBase ≤ off.toNat) then
         (match (h.mirrorOf? a).bind fun t => match t with | .cls sc => (h.staticsOf? sc).map fun vs => (sc, vs) | _ => none with
          | some (sc, vs) =>
-           (match vs[(off.toNat - staticBase) / 8]? with
+           let i := (off.toNat - staticBase) / 8
+           (match vs[i]? with
             | some old =>
-              bif decide (off.toNat % 8 = 0) && k.fits old && k.fits v then
-                .ok (h.setStatics sc (vs.setIfInBounds ((off.toNat - staticBase) / 8) v))
-              else .error unsafeOut
+              (match (fieldKind (staticTyAt refl sc i) old).bind fun fk => slotPut fk k old v with
+               | some new => bif decide (off.toNat % 8 = 0) then .ok (h.setStatics sc (vs.setIfInBounds i new)) else .error unsafeOut
+               | none => .error unsafeOut)
             | none => .error unsafeOut)
          | none => .error unsafeOut)
       else
       (match fs[off.toNat / 8 - 2]? with
        | some old =>
-         bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) && k.fits old && k.fits v then
-           .ok (h.put a (.obj c (fs.setIfInBounds (off.toNat / 8 - 2) v)))
-         else .error unsafeOut
+         (match (fieldKind (fieldTyAt refl P 1000 c (off.toNat / 8 - 2)) old).bind fun fk => slotPut fk k old v with
+          | some new =>
+            bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) then
+              .ok (h.put a (.obj c (fs.setIfInBounds (off.toNat / 8 - 2) new)))
+            else .error unsafeOut
+          | none => .error unsafeOut)
        | none => .error unsafeOut)
     | some (.rarr e d) =>
       (match v with
@@ -466,12 +553,22 @@ def fieldOf (P : ClassTable) (h : Heap) (f : Ref) : Option (Nat × String) :=
   | .null => none
 
 /-- The methods of `jdk.internal.misc.Unsafe` the model implements; `name` is the method name. -/
-def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) : Option NativeResult :=
+def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value) (h : Heap) : Option NativeResult :=
   match name, args with
   | "ensureClassInitialized0", [_, .ref r] =>
     (match h.mirrorTy? r with
      | some (.cls c) => some (.init c h)
      | some _ => some (.ret none h)
+     | none => some (.fail .stuck))
+  -- Unsafe.shouldBeInitialized: "Detects if the given class may need to be initialized. [...]
+  -- @return false only if a call to ensureClassInitialized would have no effect".  In the
+  -- model that call has no effect on a class whose initialisation has started (for a class
+  -- without static state the model keeps no record: the answer is the permitted `true`).
+  -- HotSpot answers `true` also while the class's own initialiser is running.
+  | "shouldBeInitialized0", [_, .ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => some (.ret (boolVal (!h.started c)) h)
+     | some _ => some (.ret (boolVal false) h)
      | none => some (.fail .stuck))
   | "arrayBaseOffset0", [_, .ref r] =>
     (match h.mirrorTy? r with
@@ -522,24 +619,24 @@ def unsafeCall (P : ClassTable) (name : String) (args : List Value) (h : Heap) :
   | _, [_, .ref o, .long off] =>
     (match unsafeAccessor name with
      | some (false, k) =>
-       (match unsafeGet h k o off with
+       (match unsafeGet refl P h k o off with
         | .ok v => some (.ret (some v) h)
         | .error e => some e)
      | _ => none)
   | _, [_, .ref o, .long off, v] =>
     (match unsafeAccessor name with
      | some (true, k) =>
-       (match unsafePut h k o off v with
+       (match unsafePut refl P h k o off v with
         | .ok h' => some (.ret none h')
         | .error e => some e)
      | _ => none)
   | _, [_, .ref o, .long off, expected, v] =>
     (match unsafeCas name with
      | some (exchange, k) =>
-       (match unsafeGet h k o off with
+       (match unsafeGet refl P h k o off with
         | .ok cur =>
           bif decide (cur = expected) then
-            (match unsafePut h k o off v with
+            (match unsafePut refl P h k o off v with
              | .ok h' => some (.ret (bif exchange then some cur else boolVal true) h')
              | .error e => some e)
           else some (.ret (bif exchange then some cur else boolVal false) h)
@@ -825,11 +922,252 @@ def loaderKind (h : Heap) (r : Ref) : Option Nat :=
     else bif h.named.lookup "class loader 2" == some a then some 2
     else none
 
+/-! ### Method handles: member names
+
+`java.lang.invoke.MemberName` is the JDK's symbolic reference to a field or method; the JVM
+resolves it (`MethodHandleNatives.resolve`, HotSpot's `MethodHandles::resolve_MemberName`)
+and calls what it names (`MethodHandle.linkToStatic` and the other linker intrinsics).
+The JVM keeps the result of resolution in fields that Java code cannot see; the model finds
+the member again from the fields it can see (the declaring class, the name, the type). -/
+
+/-- Descriptor of a type as in a method descriptor (`Ljava/lang/String;`, `[I`). -/
+def ClassTable.descOf (P : ClassTable) : Ty → String
+  | .prim .bool => "Z" | .prim .byte => "B" | .prim .char => "C" | .prim .short => "S"
+  | .prim .int => "I" | .prim .float => "F" | .long => "J" | .double => "D" | .void => "V"
+  | .cls c => "L" ++ (match P c with | some C => C.name | none => "?") ++ ";"
+  | .arr e => "[" ++ P.descOf e
+
+/-- The value of field `name` of the object at `a`. -/
+def Heap.field? (h : Heap) (P : ClassTable) (a : Nat) (name : String) : Option Value :=
+  match h.get? a with
+  | some (.obj c fs) => (P.fieldIdx? c name).bind fun i => fs[i]?
+  | _ => none
+
+/-- Parameter and return types of a `java.lang.invoke.MethodType` object. -/
+def methodTypeOf (P : ClassTable) (h : Heap) (t : Ref) : Option (List Ty × Ty) :=
+  match t with
+  | .addr a =>
+    (match h.field? P a "rtype", h.field? P a "ptypes" with
+     | some (.ref r), some (.ref (.addr pa)) =>
+       (match h.mirrorTy? r, h.get? pa with
+        | some rt, some (.rarr _ ps) => (allSome (ps.toList.map fun p => h.mirrorTy? p)).map fun ts => (ts, rt)
+        | _, _ => none)
+     | _, _ => none)
+  | .null => none
+
+/-- What the Java-visible fields of a `MemberName` say: the class, the name, the type, the flags. -/
+def memberOf (P : ClassTable) (h : Heap) (mn : Nat) : Option (Nat × String × Ref × Nat) :=
+  match h.field? P mn "clazz", h.field? P mn "name", h.field? P mn "type", h.field? P mn "flags" with
+  | some (.ref cr), some (.ref (.addr na)), some (.ref tr), some (.int flags) =>
+    (match h.mirrorTy? cr, h.strUnits? na with
+     | some (.cls c), some us => some (c, String.ofList (us.map Char.ofNat), tr, flags.toNat)
+     | _, _ => none)
+  | _, _, _, _ => none
+
+def ExecMeta.hasType (e : ExecMeta) (name : String) (ps : List Ty) (r : Ty) : Bool :=
+  e.name == name && decide (e.params = ps.map some) && decide (e.ret = some r)
+
+/-- The first class from `c` up its superclasses that declares a method satisfying `p`
+    (JVMS §5.4.3.3, the steps that look at classes). -/
+def lookupExec (refl : Meta) (P : ClassTable) : Nat → Nat → (ExecMeta → Bool) → Option (Nat × ExecMeta)
+  | 0, _, _ => none
+  | n+1, c, p =>
+    match (refl.execs c).find? p with
+    | some e => some (c, e)
+    | none =>
+      match (P c).bind (·.super) with
+      | some s => lookupExec refl P n s p
+      | none => none
+
+/-- The same for a field with this name and type (JVMS §5.4.3.2, without the superinterfaces). -/
+def lookupField (refl : Meta) (P : ClassTable) : Nat → Nat → String → Ty → Option (Nat × FieldMeta)
+  | 0, _, _, _ => none
+  | n+1, c, name, t =>
+    match (refl.fields c).find? (fun f => f.name == name && decide (f.ty = some t)) with
+    | some f => some (c, f)
+    | none =>
+      match (P c).bind (·.super) with
+      | some s => lookupField refl P n s name t
+      | none => none
+
+/-- Does a superinterface of `c` declare a member that `p` accepts?  (Resolution would have
+    to weigh it against what the superclasses declare; the model then gives up.) -/
+def interfaceDeclares (P : ClassTable) (c : Nat) (p : Nat → Bool) : Bool :=
+  match P c with
+  | some C => C.supers.any fun s => (match P s with | some S => S.isInterface | none => false) && p s
+  | none => false
+
+/-- The package part of an internal class name (`java/lang` for `java/lang/String`). -/
+def packageOf (name : String) : String :=
+  String.ofList ((name.toList.reverse.dropWhile (· != '/')).drop 1).reverse
+
+/-- Are classes `k` and `d` in the same run-time package (same package name, same defining loader)? -/
+def samePackage (P : ClassTable) (k d : Nat) : Bool :=
+  match P k, P d with
+  | some K, some D => packageOf K.name == packageOf D.name && decide (K.loader = D.loader)
+  | _, _ => false
+
+/-- The access check of resolution (JVMS §5.4.4; HotSpot: `Reflection::verify_class_access` and
+    `verify_member_access`): may class `caller` (none: no check) refer through class `c` to a
+    member with access flags `modifiers` that class `d` declares?  `none` where the answer needs
+    what the model does not have (which packages a module exports, a nest host outside the
+    program). -/
+def memberAccess (refl : Meta) (P : ClassTable) (h : Heap) (caller : Ref) (c d modifiers : Nat) : Option Bool :=
+  match caller with
+  | .null => some true
+  | r =>
+    (match h.mirrorTy? r with
+     | some (.cls k) =>
+       let isPublic := decide (modifiers % 2 = 1)
+       let isPrivate := decide ((modifiers / 2) % 2 = 1)
+       let isProtected := decide ((modifiers / 4) % 2 = 1)
+       let isStatic := decide ((modifiers / 8) % 2 = 1)
+       -- the class named by the reference
+       let classOk : Option Bool :=
+         bif decide (k = c) || samePackage P k c then some true
+         else bif decide (refl.classFlags c % 2 = 1) then
+           (bif P.moduleOf (.cls k) == P.moduleOf (.cls c) && decide (P.loaderOf (.cls k) = P.loaderOf (.cls c)) then some true else none)
+         else some false
+       -- the member
+       let memberOk : Option Bool :=
+         bif decide (k = d) || isPublic then some true
+         else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&
+                 (isStatic || decide (k = c) || decide (d = c) || P.isSub k c || P.isSub c k) then some true
+         else bif !isPrivate && samePackage P k d then some true
+         else bif isPrivate then
+           (match refl.nestHost k, refl.nestHost d with
+            | some a, some b => some (decide (a = b))
+            | _, _ => none)
+         else some false
+       (match classOk, memberOk with
+        | some true, some true => some true
+        | some false, _ => some false
+        | some true, some false => some false
+        | _, _ => none)
+     | _ => none)
+
+/-- `MethodHandleNatives.resolve(self, caller, lookupMode, speculativeResolve)`: fill in
+    `self` with the member it names — its declaring class and its flags (the access flags, the
+    kind of member, the kind of reference: `MethodHandles::init_method_MemberName`,
+    `init_field_MemberName`) — and return it.  Supported: static methods and fields. -/
+def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (speculative : Bool) (h : Heap) : NativeResult :=
+  match h.get? mn, memberOf P h mn with
+  | some (.obj mc fs), some (c, name, tr, flags) =>
+    let kind := (flags / 16777216) % 16
+    -- no such member, or one the caller may not access: a LinkageError, which a speculative
+    -- resolution turns into the answer `null`
+    let notFound : NativeResult :=
+      bif speculative then .ret (some (.ref .null)) h
+      else .fail (.unsupported ("resolution of " ++ name ++ " fails (a LinkageError)"))
+    let finish := fun (d flags' : Nat) (withMethod : Bool) =>
+      let cl := h.mirror P (.cls d)
+      let rm : Ref × Heap :=
+        bif withMethod then
+          (match refl.classNamed "java/lang/invoke/ResolvedMethodName" with
+           | some rc =>
+             (.addr cl.2.size, cl.2.alloc (.obj rc (P.setField rc (P.fieldsOf rc) "vmholder" (.ref (.addr cl.1)))))
+           | none => (.null, cl.2))
+        else (.null, cl.2)
+      let fs := P.setField mc fs "clazz" (.ref (.addr cl.1))
+      let fs := P.setField mc fs "flags" (.int (BitVec.ofNat 32 flags'))
+      let fs := P.setField mc fs "method" (.ref rm.1)
+      NativeResult.ret (some (.ref (.addr mn))) (rm.2.put mn (.obj mc fs))
+    bif decide ((flags / 65536) % 2 = 1) then           -- IS_METHOD
+      (match methodTypeOf P h tr with
+       | some (ps, r) =>
+         bif decide (kind = 6) then                     -- REF_invokeStatic
+           (match lookupExec refl P 1000 c (fun e => e.hasType name ps r) with
+            | some (d, e) =>
+              bif !e.isStatic then
+                .fail (.unsupported ("resolution of " ++ name ++ " as a static method finds an instance method (IncompatibleClassChangeError)"))
+              else
+                (match memberAccess refl P h caller c d e.modifiers with
+                 | some true =>
+                   finish d (e.modifiers % 8192 + 65536 + 6 * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true
+                 | some false => notFound
+                 | none => .fail (.unsupported ("the access check of the resolution of method " ++ name)))
+            | none =>
+              bif interfaceDeclares P c (fun s => (refl.execs s).any fun e => e.hasType name ps r) then
+                .fail (.unsupported ("resolution of method " ++ name ++ " through a superinterface"))
+              else notFound)
+         else .fail (.unsupported ("MethodHandleNatives.resolve of method " ++ name ++ " (reference kind " ++ toString kind ++ ")"))
+       | none => .fail (.unsupported "MethodHandleNatives.resolve of a member whose type is not a MethodType"))
+    else bif decide ((flags / 262144) % 2 = 1) then     -- IS_FIELD
+      (match h.mirrorTy? tr with
+       | some t =>
+         (match lookupField refl P 1000 c name t with
+          | some (d, f) =>
+            bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then
+              .fail (.unsupported ("resolution of field " ++ name ++ " with a superinterface that declares one of that name"))
+            else
+            (match memberAccess refl P h caller c d f.modifiers with
+             | none => .fail (.unsupported ("the access check of the resolution of field " ++ name))
+             | some false => notFound
+             | some true =>
+              let isStatic := decide ((f.modifiers / 8) % 2 = 1)
+              let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)
+              -- the flags reflection reports for a field (JVM_RECOGNIZED_FIELD_MODIFIERS = 0x50DF)
+              let mods := f.modifiers % 256 - (bif decide ((f.modifiers / 32) % 2 = 1) then 32 else 0)
+                + (bif decide ((f.modifiers / 4096) % 2 = 1) then 4096 else 0)
+                + (bif decide ((f.modifiers / 16384) % 2 = 1) then 16384 else 0)
+              finish d (mods + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)
+          | none =>
+            bif interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then
+              .fail (.unsupported ("resolution of field " ++ name ++ " through a superinterface"))
+            else notFound)
+       | none => .fail (.unsupported "MethodHandleNatives.resolve of a field whose type is not a Class"))
+    else .fail (.unsupported ("MethodHandleNatives.resolve of " ++ name ++ " (not a method or field)"))
+  | some _, none => .fail (.unsupported "MethodHandleNatives.resolve of a MemberName the model cannot read")
+  | o, _ => .fail (badObj o)
+
+/-- The static method a resolved `MemberName` names. -/
+def memberTarget (refl : Meta) (P : ClassTable) (h : Heap) (mn : Nat) : Except String Target :=
+  match memberOf P h mn with
+  | some (c, name, tr, flags) =>
+    bif decide ((flags / 65536) % 2 = 1) && decide ((flags / 16777216) % 16 = 6) then
+      (match methodTypeOf P h tr with
+       | some (ps, r) =>
+         (match (refl.execs c).find? (fun e => e.hasType name ps r) with
+          | some e =>
+            (match e.id with
+             | some g => bif e.isStatic then .ok (.static c g) else .error ("call of " ++ name ++ " through a MemberName that is not static")
+             | none => .error ("call through a MemberName of a method that is not part of the translated program: " ++ name))
+          | none => .error ("call through a MemberName that names no method: " ++ name))
+       | none => .error "call through a MemberName whose type is not a MethodType")
+    else .error ("call through a MemberName that is not a static method: " ++ name)
+  | none => .error "call through a MemberName the model cannot read"
+
+/-- Call the static method that the `MemberName` at the end of `args` names, with the other
+    arguments (`MethodHandle.linkToStatic`); with `appendix`, the argument before it is passed
+    last unless it is null (how the JVM calls the method a signature-polymorphic call site is
+    linked to, JVMS §5.4.3.3 and `MethodHandleNatives.linkMethod`). -/
+def callMember (refl : Meta) (P : ClassTable) (args : List Value) (appendix : Bool) (h : Heap) : NativeResult :=
+  match args.getLast? with
+  | some (.ref (.addr mn)) =>
+    (match memberTarget refl P h mn with
+     | .ok t =>
+       let rest := args.dropLast
+       bif appendix then
+         (match rest.getLast? with
+          | some (.ref .null) => .call t rest.dropLast h
+          | some _ => .call t rest h
+          | none => .fail .stuck)
+       else .call t rest h
+     | .error why => .fail (.unsupported why))
+  | some (.ref .null) => .sys .nullPointer .none h
+  | _ => .fail .stuck
+
+/-- The key of the native method that stands for a linked signature-polymorphic call site
+    (generated by the transcriber, one per call site). -/
+def isLinkedSite (key : String) : Bool := (key.splitOn ".$linked:").length == 2
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif isLinkageOnly key then .ret none h else
+  bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
+  bif isLinkedSite key then callMember refl P args true h else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
-    (match unsafeCall P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
+    (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
      | none => .fail (.unsupported ("native method " ++ key)))
   else
@@ -990,6 +1328,30 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some (.ref x) => .ret (boolVal (decide (x = o))) h
         | _ => .fail .stuck)
      | other => .fail (badObj other))
+  -- Method handles
+  | "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
+      [.ref m, .ref caller, .int _, .int speculative] =>
+    (match m with
+     | .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h
+     | .null => .fail (.unsupported "MethodHandleNatives.resolve(null) (InternalError)"))
+  | "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J", [.ref (.addr mn)] =>
+    (match memberOf P h mn with
+     | some (c, name, _, _) =>
+       (match fieldOffset? P c name with
+        | some off => .ret (some (.long (BitVec.ofNat 64 off))) h
+        | none => .fail (.unsupported "MethodHandleNatives.objectFieldOffset of a member that is not an instance field (InternalError)"))
+     | none => .fail .stuck)
+  | "java/lang/invoke/MethodHandleNatives.staticFieldOffset:(Ljava/lang/invoke/MemberName;)J", [.ref (.addr mn)] =>
+    (match memberOf P h mn with
+     | some (c, name, _, _) =>
+       (match P.staticIdx? c name with
+        | some i => .ret (some (.long (BitVec.ofNat 64 (staticBase + 8 * i)))) h
+        | none => .fail (.unsupported "MethodHandleNatives.staticFieldOffset of a member that is not a static field (InternalError)"))
+     | none => .fail .stuck)
+  | "java/lang/invoke/MethodHandleNatives.staticFieldBase:(Ljava/lang/invoke/MemberName;)Ljava/lang/Object;", [.ref (.addr mn)] =>
+    (match memberOf P h mn with
+     | some (c, _, _, _) => .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
+     | none => .fail .stuck)
   -- Reflection on constructors and methods
   | "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Constructor", h.mirrorTy? r with

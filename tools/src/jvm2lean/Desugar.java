@@ -83,6 +83,81 @@ public final class Desugar {
         throw new Unsupported("bootstrap method " + bsm);
     }
 
+    // ---- signature-polymorphic methods ---------------------------------------------
+
+    private static final ClassDesc CD_MemberName = ClassDesc.of("java.lang.invoke.MemberName");
+    private static final ClassDesc CD_MHN = ClassDesc.of("java.lang.invoke.MethodHandleNatives");
+
+    /** Push the Class object of a type ({@code ldc} cannot name a primitive type). */
+    private static void pushClass(CodeBuilder cb, ClassDesc t) {
+        if (t.isPrimitive()) {
+            String d = t.descriptorString();
+            String w = d.equals("V") ? "java/lang/Void" : wrapperOf(d.charAt(0));
+            cb.getstatic(ClassDesc.ofInternalName(w), "TYPE", ConstantDescs.CD_Class);
+        } else {
+            cb.ldc(t);
+        }
+    }
+
+    /**
+     * A call {@code invokevirtual owner.name:desc} of a signature-polymorphic method (JVMS
+     * 2.9.3) of {@code VarHandle} or {@code MethodHandle}.  The JVM links such a call the
+     * first time it runs (JVMS 5.4.3.3; HotSpot: {@code SystemDictionary::find_method_handle_invoker}):
+     * it makes the {@code MethodType} of the descriptor ({@code MethodHandleNatives.findMethodHandleType}),
+     * asks {@code MethodHandleNatives.linkMethod} for the method to call instead (a static
+     * method, as a {@code MemberName}) and an extra last argument for it (the appendix), and
+     * from then on calls that method with the receiver, the arguments and the appendix.
+     * The generated class does the same; the call itself is the native method {@code $linked}
+     * (the model: {@code JVM.callMember}).
+     */
+    public static Site polymorphic(String synthName, String callerClass, String owner, String name, String desc) {
+        ClassDesc self = ClassDesc.ofInternalName(synthName);
+        ClassDesc recv = ClassDesc.ofInternalName(owner);
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(desc);
+        MethodTypeDesc callType = mt.insertParameterTypes(0, recv);
+        MethodTypeDesc linkedType = callType.insertParameterTypes(callType.parameterCount(), ConstantDescs.CD_Object, CD_MemberName);
+        byte[] bytes = ClassFile.of().build(self, clb -> {
+            clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
+            clb.withField("LINKER", CD_MemberName, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
+            clb.withField("APPENDIX", ConstantDescs.CD_Object, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
+            clb.withMethod("$linked", linkedType, ClassFile.ACC_STATIC | ClassFile.ACC_NATIVE, mb -> { });
+            clb.withMethodBody("call", callType, ClassFile.ACC_STATIC, cb -> {
+                int tmp = 0;
+                for (ClassDesc p : callType.parameterList()) tmp += TypeKind.from(p).slotSize();
+                Label have = cb.newLabel();
+                cb.getstatic(self, "LINKER", CD_MemberName).ifnonnull(have);
+                cb.iconst_1().anewarray(ConstantDescs.CD_Object).astore(tmp);
+                cb.ldc(ClassDesc.ofInternalName(callerClass)).iconst_5().ldc(recv).ldc(name);
+                pushClass(cb, mt.returnType());
+                cb.loadConstant(mt.parameterCount()).anewarray(ConstantDescs.CD_Class);
+                for (int i = 0; i < mt.parameterCount(); i++) {
+                    cb.dup().loadConstant(i);
+                    pushClass(cb, mt.parameterType(i));
+                    cb.aastore();
+                }
+                cb.invokestatic(CD_MHN, "findMethodHandleType", MethodTypeDesc.of(ConstantDescs.CD_MethodType,
+                    ConstantDescs.CD_Class, ConstantDescs.CD_Class.arrayType()));
+                cb.aload(tmp);
+                cb.invokestatic(CD_MHN, "linkMethod", MethodTypeDesc.of(CD_MemberName, ConstantDescs.CD_Class,
+                    ConstantDescs.CD_int, ConstantDescs.CD_Class, ConstantDescs.CD_String, ConstantDescs.CD_Object,
+                    ConstantDescs.CD_Object.arrayType()));
+                cb.putstatic(self, "LINKER", CD_MemberName);
+                cb.aload(tmp).iconst_0().aaload().putstatic(self, "APPENDIX", ConstantDescs.CD_Object);
+                cb.labelBinding(have);
+                int slot = 0;
+                for (ClassDesc p : callType.parameterList()) {
+                    TypeKind k = TypeKind.from(p);
+                    cb.loadLocal(k, slot);
+                    slot += k.slotSize();
+                }
+                cb.getstatic(self, "APPENDIX", ConstantDescs.CD_Object).getstatic(self, "LINKER", CD_MemberName);
+                cb.invokestatic(self, "$linked", linkedType);
+                cb.return_(TypeKind.from(mt.returnType()));
+            });
+        });
+        return new Site(synthName, "call", callType.descriptorString(), bytes);
+    }
+
     // ---- records: ObjectMethods.bootstrap -------------------------------------------
 
     private static final ClassDesc CD_Objects = ClassDesc.of("java.util.Objects");
