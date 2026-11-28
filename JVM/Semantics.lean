@@ -320,13 +320,13 @@ def withStatic {β : Type} (h : Heap) (c idx : Nat) (t : RetTy) (onBad : Outcome
     | none => onBad .stuck
 
 /-- The detail message of the `ClassCastException` for casting the object `r` refers to to `t`. -/
-def castMsgAt (P : Program) (h : Heap) (r : Ref) (t : Ty) : SysMsg :=
+def castMsgAt (h : Heap) (P : Program) (r : Ref) (t : Ty) : SysMsg :=
   match r with
   | .addr a => (match h.tyOf? a with | some s => P.classes.castMsg s t | none => .opaque)
   | .null => .opaque
 
 /-- The detail message of the `ArrayStoreException` for storing the object `r` refers to. -/
-def storeMsgAt (P : Program) (h : Heap) (r : Ref) : SysMsg :=
+def storeMsgAt (h : Heap) (P : Program) (r : Ref) : SysMsg :=
   match r with
   | .addr a => (match h.tyOf? a with | some s => P.classes.storeMsg s | none => .opaque)
   | .null => .opaque
