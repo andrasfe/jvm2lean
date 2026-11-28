@@ -1629,15 +1629,18 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
            | none =>
              -- not a class of the program: one that exists and the loader sees is outside the
              -- model; otherwise there is no such class (ClassNotFoundException with the name)
+             -- (for an array type `[Lp.C;` the class looked up, and named by the exception, is `p.C`)
              let cs := us.map Char.ofNat
-             let elem := (cs.dropWhile (· == '[')).filter (· != ';')
-             let elem := bif cs.head? == some '[' then elem.drop 1 else elem
+             let body := cs.dropWhile (· == '[')
+             let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'
+             let elem := bif isArr then (body.drop 1).dropLast else cs
+             let missing := elem.map Char.toNat
              (match refl.otherClass (String.ofList (elem.map fun c => if c == '.' then '/' else c)) with
               | some l =>
                 bif decide (l ≤ k) && !cs.contains '/' then
                   .fail (.unsupported ("Class.forName(\"" ++ String.ofList cs ++ "\"): the class is not part of the translated program"))
-                else throwNamed refl "classNotFound" us h
-              | none => throwNamed refl "classNotFound" us h))
+                else throwNamed refl "classNotFound" missing h
+              | none => throwNamed refl "classNotFound" missing h))
         | some _, none => .fail (.unsupported "Class.forName with a class loader the model does not know")
         | none, _ => .fail (badObj (h.get? na))))
   | "jvm2lean/Boot.init:(Ljava/lang/Class;)V", [.ref r] =>

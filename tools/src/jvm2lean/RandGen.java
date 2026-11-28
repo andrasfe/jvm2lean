@@ -1430,6 +1430,23 @@ public final class RandGen {
             });
             objMethod(clb, "aastore", "(II)I", cb -> cb.iload(0).bipush(7).iand().anewarray(CD_Obj).astore(2)
                 .aload(2).iload(1).aload(2).aastore().aload(2).iload(1).aaload().checkcast(CD_Obj.arrayType()).arraylength().ireturn());
+            // invokeinterface: an implementing class, a method of Object through an interface, a null
+            // receiver, a receiver whose class does not implement the interface (the verifier
+            // accepts any reference where an interface type is expected)
+            ClassDesc cs = ClassDesc.of("java.lang.CharSequence");
+            ClassDesc cmp = ClassDesc.of("java.lang.Comparable");
+            MethodTypeDesc mtI = MethodTypeDesc.ofDescriptor("()I");
+            MethodTypeDesc valueOf = MethodTypeDesc.ofDescriptor("(I)Ljava/lang/Integer;");
+            objMethod(clb, "ifaceLength", "(I)I", cb -> cb.ldc("text").invokeinterface(cs, "length", mtI).iload(0).iadd().ireturn());
+            objMethod(clb, "ifaceCompare", "(I)I", cb -> cb.iload(0).invokestatic(ClassDesc.of("java.lang.Integer"), "valueOf", valueOf)
+                .iconst_5().invokestatic(ClassDesc.of("java.lang.Integer"), "valueOf", valueOf)
+                .invokeinterface(cmp, "compareTo", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)I")).ireturn());
+            objMethod(clb, "ifaceObjectMethod", "(I)I", cb -> cb.ldc("text").invokeinterface(cs, "hashCode", mtI).ireturn());
+            objMethod(clb, "ifaceNull", "(I)I", cb -> cb.aconst_null().invokeinterface(cs, "length", mtI).ireturn());
+            objMethod(clb, "ifaceWrongClass", "(I)I", cb -> cb.new_(CD_Obj).dup().invokespecial(CD_Obj, "<init>", MT_V)
+                .invokeinterface(cs, "length", mtI).ireturn());
+            objMethod(clb, "ifaceWrongArg", "(I)I", cb -> cb.iload(0).invokestatic(ClassDesc.of("java.lang.Integer"), "valueOf", valueOf)
+                .ldc("text").invokeinterface(cmp, "compareTo", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)I")).ireturn());
             // Class objects and arrays as objects
             objMethod(clb, "classIdentity", "(I)I", cb -> {
                 java.lang.classfile.Label a = cb.newLabel();

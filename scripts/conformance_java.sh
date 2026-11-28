@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${1:-11}"; N="${2:-40}"; K="${3:-24}"; RUN="${4:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/rj"
 rm -rf "$OUT"; mkdir -p "$OUT/cwd"
-JAVA=(nice -n 19 java -Xmx4g -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages
+JAVA=(nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages
       --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED -cp "$ROOT/out/tools")
 "${JAVA[@]}" jvm2lean.Main randjava "$OUT/src" "$OUT/classes" "$SEED" "$N"
 # Enum.valueOf goes through reflection (unsupported); javac puts a valueOf into every enum
