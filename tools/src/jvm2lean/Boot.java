@@ -55,14 +55,27 @@ public final class Boot {
     static {
         // makes the object the one Thread.currentThread() returns
         NATIVES.put("setCurrentThread", "(Ljava/lang/Thread;)V");
-        // the application class loader (an object of which the model has only the identity)
+        // the application and the platform class loader (objects of which the model has only the identity)
         NATIVES.put("appLoader", "()Ljava/lang/ClassLoader;");
+        NATIVES.put("platformLoader", "()Ljava/lang/ClassLoader;");
         // initialises a class (JVMS 5.5)
         NATIVES.put("init", "(Ljava/lang/Class;)V");
         // calls the static method values() of an enum class
         NATIVES.put("enumValues", "(Ljava/lang/Class;)[Ljava/lang/Object;");
         // the class with this name that the loader can see, among the classes of the program
         NATIVES.put("findClass", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;");
+        // reflective invocation (HotSpot's Reflection::invoke), in steps: initialise the declaring
+        // class; allocate (for a constructor); check receiver and arguments; call
+        NATIVES.put("reflInit", "(Ljava/lang/reflect/Executable;)V");
+        NATIVES.put("reflAllocate", "(Ljava/lang/reflect/Constructor;)Ljava/lang/Object;");
+        NATIVES.put("reflCheck", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)V");
+        NATIVES.put("reflReturnKind", "(Ljava/lang/reflect/Method;)I");
+        NATIVES.put("reflCallV", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)V");
+        NATIVES.put("reflCallI", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)I");
+        NATIVES.put("reflCallJ", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)J");
+        NATIVES.put("reflCallF", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)F");
+        NATIVES.put("reflCallD", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)D");
+        NATIVES.put("reflCallA", "(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;");
     }
 
     private Boot() {}
@@ -155,6 +168,68 @@ public final class Boot {
             cb.aload(4).invokestatic(SELF, "init", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
             cb.labelBinding(done).aload(4).areturn();
         });
+        // The built-in class loaders are created in a phase of start-up that the model does not
+        // replay; it has them as objects of which only the identity is known (the same objects
+        // that the Class objects of their classes refer to).
+        PATCHES.put("java/lang/ClassLoader.getBuiltinPlatformClassLoader:()Ljava/lang/ClassLoader;",
+            cb -> cb.invokestatic(SELF, "platformLoader", MethodTypeDesc.of(CD_ClassLoader)).areturn());
+        PATCHES.put("java/lang/ClassLoader.getBuiltinAppClassLoader:()Ljava/lang/ClassLoader;",
+            cb -> cb.invokestatic(SELF, "appLoader", MethodTypeDesc.of(CD_ClassLoader)).areturn());
+        // Reflection has two implementations of calling a method or constructor: through method
+        // handles, and the JVM's own (used during start-up, and always with
+        // -Djdk.reflect.useNativeAccessorOnly=true).  They behave the same; the model takes the
+        // JVM's own, because it has no method handles.
+        PATCHES.put("jdk/internal/reflect/MethodHandleAccessorFactory.useNativeAccessor:(Ljava/lang/reflect/Executable;)Z",
+            cb -> cb.iconst_1().ireturn());
+        // ... which is native (HotSpot: Reflection::invoke_constructor): initialise the class,
+        // allocate, check the arguments, run the constructor; what the constructor throws is
+        // wrapped in an InvocationTargetException.
+        ClassDesc exec = ClassDesc.of("java.lang.reflect.Executable");
+        ClassDesc ctor = ClassDesc.of("java.lang.reflect.Constructor");
+        ClassDesc meth = ClassDesc.of("java.lang.reflect.Method");
+        ClassDesc ite = ClassDesc.of("java.lang.reflect.InvocationTargetException");
+        ClassDesc obj = ConstantDescs.CD_Object;
+        MethodTypeDesc callSig = MethodTypeDesc.of(ConstantDescs.CD_void, exec, obj, CD_ObjectArray);
+        PATCHES.put("jdk/internal/reflect/DirectConstructorHandleAccessor$NativeAccessor.newInstance0:(Ljava/lang/reflect/Constructor;[Ljava/lang/Object;)Ljava/lang/Object;", cb -> {
+            cb.aload(0).invokestatic(SELF, "reflInit", MethodTypeDesc.of(ConstantDescs.CD_void, exec));
+            cb.aload(0).invokestatic(SELF, "reflAllocate", MethodTypeDesc.of(obj, ctor)).astore(2);
+            cb.aload(0).aload(2).aload(1).invokestatic(SELF, "reflCheck", callSig);
+            cb.trying(
+                b -> b.aload(0).aload(2).aload(1).invokestatic(SELF, "reflCallV", callSig),
+                c -> c.catchingAll(h -> h.astore(3).new_(ite).dup().aload(3)
+                    .invokespecial(ite, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Throwable)).athrow()));
+            cb.aload(2).areturn();
+        });
+        // ... and for methods (Reflection::invoke_method): the result is boxed in a new object
+        PATCHES.put("jdk/internal/reflect/DirectMethodHandleAccessor$NativeAccessor.invoke0:(Ljava/lang/reflect/Method;Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;", cb -> {
+            cb.aload(0).invokestatic(SELF, "reflInit", MethodTypeDesc.of(ConstantDescs.CD_void, exec));
+            cb.aload(0).aload(1).aload(2).invokestatic(SELF, "reflCheck", callSig);
+            cb.aload(0).invokestatic(SELF, "reflReturnKind", MethodTypeDesc.of(ConstantDescs.CD_int, meth)).istore(3);
+            cb.trying(b -> {
+                // 0 void, 1 boolean, 2 byte, 3 char, 4 short, 5 int, 6 long, 7 float, 8 double, 9 reference
+                String[] wrapper = {null, "Boolean", "Byte", "Character", "Short", "Integer", "Long", "Float", "Double"};
+                String[] prim = {null, "Z", "B", "C", "S", "I", "J", "F", "D"};
+                String[] call = {"reflCallV", "reflCallI", "reflCallI", "reflCallI", "reflCallI", "reflCallI", "reflCallJ", "reflCallF", "reflCallD"};
+                for (int k = 0; k <= 8; k++) {
+                    Label next = b.newLabel();
+                    b.iload(3).loadConstant(k).if_icmpne(next);
+                    if (k == 0) {
+                        b.aload(0).aload(1).aload(2).invokestatic(SELF, "reflCallV", callSig).aconst_null().areturn();
+                    } else {
+                        ClassDesc w = ClassDesc.of("java.lang." + wrapper[k]);
+                        ClassDesc ret = ClassDesc.ofDescriptor(k <= 5 ? "I" : prim[k]);
+                        b.new_(w).dup().aload(0).aload(1).aload(2)
+                            .invokestatic(SELF, call[k], MethodTypeDesc.of(ret, exec, obj, CD_ObjectArray));
+                        b.invokespecial(w, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.ofDescriptor(prim[k]))).areturn();
+                    }
+                    b.labelBinding(next);
+                }
+                b.aload(0).aload(1).aload(2).invokestatic(SELF, "reflCallA", MethodTypeDesc.of(obj, exec, obj, CD_ObjectArray)).areturn();
+            }, c -> c.catchingAll(h -> h.astore(4).new_(ite).dup().aload(4)
+                .invokespecial(ite, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Throwable)).athrow()));
+            // not reached: every branch of the try block returns
+            cb.aconst_null().areturn();
+        });
         // Class.getEnumConstantsShared finds the method values() by reflection, calls it and keeps
         // the result in the field enumConstants; if anything goes wrong the result is null.
         // Here values() is called directly (through Boot.enumValues).
@@ -185,7 +260,9 @@ public final class Boot {
         byte[] bytes = ClassFile.of().build(ClassDesc.ofInternalName(owner),
             (ClassBuilder clb) -> clb.withMethodBody(name, MethodTypeDesc.ofDescriptor(desc),
                 key.startsWith("java/lang/System.") || key.startsWith("java/lang/Terminator.")
-                    || key.startsWith("java/lang/Class.forName0:") ? ClassFile.ACC_STATIC : 0,
+                    || key.startsWith("java/lang/Class.forName0:") || key.startsWith("jdk/internal/reflect/")
+                    || key.startsWith("java/lang/ClassLoader.getBuiltin")
+                    ? ClassFile.ACC_STATIC : 0,
                 body::accept));
         for (MethodModel mm : ClassFile.of().parse(bytes).methods()) {
             if (mm.methodName().stringValue().equals(name)) return mm.code();

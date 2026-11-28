@@ -270,6 +270,25 @@ public final class Emit {
         return text ? Ir.textTy(f.desc, an) : "some (" + Ir.leanTy(f.desc, an) + ")";
     }
 
+    /** A type descriptor as a {@code JVM.Ty} (text or Lean), or "-" / "none" if its class is not in the program. */
+    private String descTy(String desc, boolean text) {
+        String base = Ir.baseClass(desc);
+        if (base != null && !t.programClasses.contains(base)) return text ? "-" : "none";
+        return text ? Ir.textTy(desc, an) : "some (" + Ir.leanTy(desc, an) + ")";
+    }
+
+    private String tyList(List<String> descs, boolean text) {
+        if (text) {
+            if (descs.isEmpty()) return ".";
+            StringBuilder sb = new StringBuilder();
+            for (String d : descs) sb.append(sb.length() == 0 ? "" : ",").append(descTy(d, true));
+            return sb.toString();
+        }
+        StringBuilder sb = new StringBuilder("[");
+        for (String d : descs) sb.append(sb.length() == 1 ? "" : ", ").append(descTy(d, false));
+        return sb.append("]").toString();
+    }
+
     /** HotSpot's fieldDescriptor::is_trusted_final: a final field that is static or of a record or hidden class. */
     private static boolean trustedFinal(ClassInfo c, FieldInfo f) {
         boolean isFinal = (f.flags & 0x10) != 0;
@@ -361,10 +380,22 @@ public final class Emit {
         sb.append("\nmodifiers ").append(c.modifiers());
         sb.append("\nloader ").append(c.loader());
         sb.append("\nmodule ").append(Ir.hex(c.moduleName()));
+        sb.append("\nclassflags ").append(c.cm.flags().flagsMask() & 0xFFFF);
         for (FieldInfo f : c.declaredFields) {
             sb.append("\nfield ").append(Ir.hex(f.name)).append(' ').append(fieldTy(f, true)).append(' ')
                 .append(f.flags & 0xFFFF).append(' ').append(trustedFinal(c, f) ? 1 : 0).append(' ')
                 .append(f.signature == null ? "null" : Ir.hex(f.signature)).append(' ').append(f.annotated ? 1 : 0);
+        }
+        if (!c.hidden) {
+            for (Classes.MethodInfo m : c.methods.values()) {
+                MethodIr ir = an.methods.get(m.key());
+                java.lang.constant.MethodTypeDesc mt = java.lang.constant.MethodTypeDesc.ofDescriptor(m.desc);
+                sb.append("\nexec ").append(Ir.hex(m.name)).append(' ').append(ir != null && ir.inProgram ? String.valueOf(ir.id) : "-")
+                    .append(' ').append(m.reflectedModifiers()).append(' ').append(descTy(mt.returnType().descriptorString(), true)).append(' ');
+                sb.append(tyList(mt.parameterList().stream().map(d -> d.descriptorString()).toList(), true)).append(' ');
+                sb.append(tyList(m.exceptions(), true)).append(' ');
+                sb.append(m.signature() == null ? "null" : Ir.hex(m.signature())).append(' ').append(m.annotationFlags());
+            }
         }
         String[] n = nesting(c);
         if (n[0] != null) sb.append("\ndeclaring ").append(n[0]);
@@ -541,6 +572,7 @@ public final class Emit {
         StringBuilder p = new StringBuilder(banner).append("import JVM.Native\n");
         for (String mod : codeModules) p.append("import ").append(mod).append("\n");
         for (int r = 0; r < classRows; r++) p.append("import Gen.Classes.C").append(r).append("\n");
+        p.append("%%EXEC_IMPORTS%%");
         p.append("\nnamespace Gen\n\n");
         int nMethods = an.program.size();
         int methodRows = (nMethods + ROW - 1) / ROW;
@@ -599,6 +631,57 @@ public final class Emit {
             fl.add(row.append("])").toString());
         }
         table(p, "fieldsTable", "Nat × List JVM.FieldMeta", fl);
+        // methods and constructors as reflection lists them: one module per 150 classes
+        List<String> ex = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            ClassInfo c = t.classes.get(cn);
+            if (c.methods.isEmpty() || c.hidden) continue;
+            StringBuilder row = new StringBuilder("(").append(an.cls(cn)).append(", [");
+            boolean firstM = true;
+            for (Classes.MethodInfo m : c.methods.values()) {
+                MethodIr ir = an.methods.get(m.key());
+                java.lang.constant.MethodTypeDesc mt = java.lang.constant.MethodTypeDesc.ofDescriptor(m.desc);
+                String fl3 = m.annotationFlags();
+                row.append(firstM ? "" : ", ").append("{ name := ").append(Ir.leanString(m.name))
+                    .append(", id := ").append(ir != null && ir.inProgram ? "some " + ir.id : "none")
+                    .append(", params := ").append(tyList(mt.parameterList().stream().map(d -> d.descriptorString()).toList(), false))
+                    .append(", ret := ").append(descTy(mt.returnType().descriptorString(), false))
+                    .append(", exceptions := ").append(tyList(m.exceptions(), false))
+                    .append(", modifiers := ").append(m.reflectedModifiers())
+                    .append(", signature := ").append(m.signature() == null ? "none" : "some " + Ir.leanString(m.signature()))
+                    .append(", annotated := ").append(fl3.charAt(0) == '1').append(", paramAnnotated := ").append(fl3.charAt(1) == '1')
+                    .append(", hasDefault := ").append(fl3.charAt(2) == '1').append(" }");
+                firstM = false;
+            }
+            ex.add(row.append("])").toString());
+        }
+        int execMods = Math.max(1, (ex.size() + 149) / 150);
+        for (int k = 0; k < execMods; k++) {
+            StringBuilder em = new StringBuilder(banner).append("import JVM.Native\n\nnamespace Gen\n\n");
+            List<String> part = ex.subList(k * 150, Math.min(ex.size(), (k + 1) * 150));
+            for (int q = 0; q * 15 < part.size(); q++) {
+                em.append("def execs").append(k).append("_").append(q).append(" : List (Nat × List JVM.ExecMeta) := [")
+                    .append(String.join(", ", part.subList(q * 15, Math.min(part.size(), (q + 1) * 15)))).append("]\n");
+            }
+            em.append("def execs").append(k).append(" : List (Nat × List JVM.ExecMeta) := ");
+            for (int q = 0; q * 15 < part.size(); q++) em.append(q == 0 ? "" : " ++ ").append("execs").append(k).append("_").append(q);
+            if (part.isEmpty()) em.append("[]");
+            em.append("\n\nend Gen\n");
+            write(gen.resolve("Meta").resolve("E" + k + ".lean"), em.toString());
+        }
+        p.append("def execsTable : List (Nat × List JVM.ExecMeta) := ");
+        StringBuilder execImports = new StringBuilder();
+        for (int k = 0; k < execMods; k++) {
+            p.append(k == 0 ? "" : " ++ ").append("execs").append(k);
+            execImports.append("import Gen.Meta.E").append(k).append("\n");
+        }
+        p.append("\n\n");
+        List<String> cflags = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn != null) cflags.add("(" + an.cls(cn) + ", " + (t.classes.get(cn).cm.flags().flagsMask() & 0xFFFF) + ")");
+        }
+        table(p, "classFlagsTable", "Nat × Nat", cflags);
         List<String> cnames = new ArrayList<>();
         for (String cn : an.classOrder) if (cn != null) cnames.add("(" + Ir.leanString(cn) + ", " + an.cls(cn) + ")");
         table(p, "classNamesTable", "String × Nat", cnames);
@@ -610,6 +693,8 @@ public final class Emit {
         p.append("  simpleName := fun c => simpleNameTable.lookup c\n");
         p.append("  enclosing := fun c => enclosingTable.lookup c\n");
         p.append("  fields := fun c => (fieldsTable.lookup c).getD []\n");
+        p.append("  execs := fun c => (execsTable.lookup c).getD []\n");
+        p.append("  classFlags := fun c => (classFlagsTable.lookup c).getD 0\n");
         p.append("  classNamed := fun n => classNamesTable.lookup n\n\n");
         MethodIr boot = an.methods.get(Boot.KEY);
         p.append("/-- Class and method that replay the JVM's start-up (`tools/src/jvm2lean/Boot.java`). -/\n");
@@ -622,7 +707,7 @@ public final class Emit {
             p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
         }
         p.append("\nend Gen\n");
-        write(gen.resolve("Program.lean"), p.toString());
+        write(gen.resolve("Program.lean"), p.toString().replace("%%EXEC_IMPORTS%%", execImports.toString()));
 
         // ---- facts about the concrete program
         // Gen/Base.lean: class ids, and the classes whose initialisation does nothing (no static

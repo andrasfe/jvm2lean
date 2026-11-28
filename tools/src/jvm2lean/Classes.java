@@ -104,6 +104,31 @@ public final class Classes {
             return is(AccessFlag.ABSTRACT);
         }
 
+        /** The access flags reflection reports (HotSpot: JVM_RECOGNIZED_METHOD_MODIFIERS). */
+        public int reflectedModifiers() {
+            return mm.flags().flagsMask() & 0x1DFF;
+        }
+
+        public String signature() {
+            return mm.findAttribute(Attributes.signature()).map(a -> a.signature().stringValue()).orElse(null);
+        }
+
+        /** Descriptors of the classes in the Exceptions attribute. */
+        public List<String> exceptions() {
+            List<String> out = new ArrayList<>();
+            mm.findAttribute(Attributes.exceptions()).ifPresent(a -> {
+                for (ClassEntry e : a.exceptions()) out.add("L" + e.asInternalName() + ";");
+            });
+            return out;
+        }
+
+        /** Three characters 0/1: has RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault. */
+        public String annotationFlags() {
+            return (mm.findAttribute(Attributes.runtimeVisibleAnnotations()).isPresent() ? "1" : "0")
+                + (mm.findAttribute(Attributes.runtimeVisibleParameterAnnotations()).isPresent() ? "1" : "0")
+                + (mm.findAttribute(Attributes.annotationDefault()).isPresent() ? "1" : "0");
+        }
+
         boolean sameSig(MethodInfo o) {
             return name.equals(o.name) && desc.equals(o.desc);
         }

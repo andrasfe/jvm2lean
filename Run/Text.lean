@@ -212,6 +212,8 @@ structure Loaded where
   simpleName : Std.HashMap Nat String := {}
   enclosing : Std.HashMap Nat (Nat × Option (String × String)) := {}
   fields : Std.HashMap Nat (Array FieldMeta) := {}
+  execs : Std.HashMap Nat (Array ExecMeta) := {}
+  classFlags : Std.HashMap Nat Nat := {}
   byName : Std.HashMap String Nat := {}
 
 def Loaded.refl (l : Loaded) : Meta where
@@ -223,6 +225,8 @@ def Loaded.refl (l : Loaded) : Meta where
   simpleName := fun c => l.simpleName.get? c
   enclosing := fun c => l.enclosing.get? c
   fields := fun c => ((l.fields.get? c).getD #[]).toList
+  execs := fun c => ((l.execs.get? c).getD #[]).toList
+  classFlags := fun c => (l.classFlags.get? c).getD 0
   classNamed := fun n => l.byName.get? n
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
@@ -358,6 +362,27 @@ def parseProgram (text : String) : Except String Loaded := do
                                          trustedFinal := tr == "1", signature := if sg == "null" then none else unhex sg,
                                          annotated := an == "1" }
                 out := { out with fields := out.fields.insert id (((out.fields.get? id).getD #[]).push fm) }
+              | _, _ => throw s!"line {lineNo}: bad class line: {line}"
+            | _ => throw s!"line {lineNo}: bad class line: {line}"
+          | "classflags" =>
+            match (rest.head?).bind (·.toNat?) with
+            | some f => out := { out with classFlags := out.classFlags.insert id f }
+            | none => throw s!"line {lineNo}: bad class line: {line}"
+          | "exec" =>
+            -- exec <name> <method id|-> <modifiers> <return type|-> <parameter types> <exception types>
+            --      <signature|null> <three flags: annotations, parameter annotations, default>
+            -- type lists are comma-separated, `.` if empty, `-` for a type outside the program
+            match rest with
+            | [n, mid, mods, rt, ps, xs, sg, fl] =>
+              let tys := fun (t : String) => if t == "." then [] else (t.splitOn ",").map fun x => if x == "-" then none else parseTy x
+              match unhex n, mods.toNat? with
+              | some n, some mods =>
+                let em : ExecMeta := { name := n, id := mid.toNat?, modifiers := mods,
+                                        ret := if rt == "-" then none else parseTy rt, params := tys ps, exceptions := tys xs,
+                                        signature := if sg == "null" then none else unhex sg,
+                                        annotated := fl.toList.getD 0 '0' == '1', paramAnnotated := fl.toList.getD 1 '0' == '1',
+                                        hasDefault := fl.toList.getD 2 '0' == '1' }
+                out := { out with execs := out.execs.insert id (((out.execs.get? id).getD #[]).push em) }
               | _, _ => throw s!"line {lineNo}: bad class line: {line}"
             | _ => throw s!"line {lineNo}: bad class line: {line}"
           | "declaring" =>

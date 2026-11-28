@@ -95,6 +95,11 @@ public final class Transcriber {
         "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V",
         "java/lang/Class.initClassName:()Ljava/lang/String;",
         "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;",
+        "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I",
+        "java/lang/ref/Reference.refersTo0:(Ljava/lang/Object;)Z",
+        "java/lang/ref/PhantomReference.refersTo0:(Ljava/lang/Object;)Z",
+        "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;",
+        "java/lang/Class.getDeclaredMethods0:(Z)[Ljava/lang/reflect/Method;",
         "java/lang/Class.getDeclaringClass0:()Ljava/lang/Class;",
         "java/lang/Class.getSimpleBinaryName0:()Ljava/lang/String;",
         "java/lang/Class.getEnclosingMethod0:()[Ljava/lang/Object;",
@@ -194,6 +199,10 @@ public final class Transcriber {
         "jdk/internal/reflect/Reflection.fieldFilterMap", "jdk/internal/reflect/Reflection.methodFilterMap",
         // Class.getReflectionFactory(): the one ReflectionFactory, remembered when first asked for
         "java/lang/Class.reflectionFactory",
+        // "java.lang.invoke is initialised": chooses between two implementations of the same
+        // behaviour in reflection, the bootstrapping one (without method handles) and the regular
+        // one; in the model java.lang.invoke is never initialised
+        "jdk/internal/misc/VM.javaLangInvokeInited",
         // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
         "java/util/Formatter.DFS",
         // tables of powers that grow on demand; their contents are fixed
@@ -431,6 +440,45 @@ public final class Transcriber {
         }
     }
 
+    // ---- reflection -----------------------------------------------------------------
+
+    /** The program can list the methods of a class and call them reflectively. */
+    private boolean reflection;
+    private final Set<String> reflectiveDone = new java.util.HashSet<>();
+
+    /**
+     * What a reflective call can reach is not visible in the code.  The model lets reflection
+     * call the methods the program contains; so that this covers the subject, every method of a
+     * subject class is a possible target of a virtual call (they are in the program already).
+     */
+    private void reflectiveRoots() {
+        for (String cn : classes.subjectClassNames()) {
+            if (!reflectiveDone.add(cn)) continue;
+            ClassInfo c = classes.get(cn);
+            for (MethodInfo m : c.methods.values()) {
+                if (!m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
+            }
+        }
+    }
+
+    /**
+     * A string constant that is the name of a class is how code names a class it loads with
+     * Class.forName: the class becomes part of the program, with its no-argument constructor
+     * (what newInstance() calls).  Other names passed to Class.forName are unsupported.
+     */
+    private void classNamedBy(String s) {
+        if (!s.matches("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+")) return;
+        ClassInfo c = classes.get(s.replace('.', '/'));
+        if (c == null || c.hidden) return;
+        useClass(c.name);
+        needInit(c);
+        MethodInfo init = c.declared("<init>", "()V");
+        if (init != null && !c.isInterface && !c.isAbstract) {
+            instantiate(c);
+            need(init);
+        }
+    }
+
     // ---- caller-sensitive methods ---------------------------------------------------
 
     private static final String GET_CALLER = "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;";
@@ -503,9 +551,18 @@ public final class Transcriber {
                 m.isModelled = modelledNative(m.key());
                 m.inProgram = true;
                 // objects the model's native creates
-                if (m.key().startsWith("java/lang/Class.getDeclaredFields0:")) {
-                    ClassInfo f = useClass("java/lang/reflect/Field");
-                    if (f != null) instantiate(f);
+                for (String[] made : new String[][] {
+                        {"java/lang/Class.getDeclaredFields0:", "java/lang/reflect/Field"},
+                        {"java/lang/Class.getDeclaredConstructors0:", "java/lang/reflect/Constructor"},
+                        {"java/lang/Class.getDeclaredMethods0:", "java/lang/reflect/Method"}}) {
+                    if (m.key().startsWith(made[0])) {
+                        ClassInfo f = useClass(made[1]);
+                        if (f != null) instantiate(f);
+                    }
+                }
+                if (m.key().startsWith("java/lang/Class.getDeclaredMethods0:") || m.key().startsWith("java/lang/Class.getDeclaredConstructors0:")) {
+                    reflection = true;
+                    reflectiveRoots();
                 }
             }
             return;                                  // abstract: no definition
@@ -723,6 +780,7 @@ public final class Transcriber {
                     if (!Ir.wellFormed(s)) return Ins.unsupported("ldc of a string with an unpaired surrogate", "string");
                     Ins o = Ins.of(Op.ldc_str);
                     o.s = s;
+                    classNamedBy(s);
                     return o;
                 }
                 if (v instanceof ClassDesc cd) return typed(Op.ldc_class, cd.descriptorString(), mn);
@@ -896,6 +954,11 @@ public final class Transcriber {
             && (name.equals("protectionDomain") || name.equals("signers") || name.equals("classData"))) {
             // set by the class loader that defined the class; the model does not have them
             return Ins.unsupported("getfield java/lang/Class." + name + " (set by the class loader)", "jvm-state");
+        }
+        if (opc == Opcode.GETSTATIC && f.owner.name.equals("jdk/internal/loader/ClassLoaders")) {
+            // the model's class loaders are other objects (see Boot.PATCHES)
+            return Ins.unsupported("getstatic " + f.owner.name + "." + name
+                + " (the built-in class loaders are created in a start-up phase that is not replayed)", "jvm-state");
         }
         if (opc == Opcode.GETSTATIC && classes.setBeforeProgram(f) && !REPRODUCED.contains(f.owner.name + "." + name)
             && !transparent(f.owner.name, name)) {

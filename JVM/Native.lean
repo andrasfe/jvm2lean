@@ -48,6 +48,30 @@ structure FieldMeta where
   annotated : Bool
 deriving Inhabited
 
+/-- A method or constructor as reflection shows it: what the class file says. -/
+structure ExecMeta where
+  /-- `<init>` for a constructor, `<clinit>` for the static initialiser. -/
+  name : String
+  /-- The method's id in the program, if the program contains it. -/
+  id : Option Nat
+  /-- Parameter, return (`void` included) and declared exception types; `none` where the
+      type's class is not part of the program. -/
+  params : List (Option Ty)
+  ret : Option Ty
+  exceptions : List (Option Ty)
+  /-- The access flags. -/
+  modifiers : Nat
+  signature : Option String
+  /-- Does it have `RuntimeVisibleAnnotations`, `RuntimeVisibleParameterAnnotations`, `AnnotationDefault`? -/
+  annotated : Bool
+  paramAnnotated : Bool
+  hasDefault : Bool
+deriving Inhabited
+
+def ExecMeta.isStatic (e : ExecMeta) : Bool := decide ((e.modifiers / 8) % 2 = 1)
+def ExecMeta.isPrivate (e : ExecMeta) : Bool := decide ((e.modifiers / 2) % 2 = 1)
+def ExecMeta.isPublic (e : ExecMeta) : Bool := decide (e.modifiers % 2 = 1)
+
 /-- Reflective data about the classes of the program (beyond what executing bytecode needs). -/
 structure Meta where
   /-- The method `name:descriptor` that class `c` declares. -/
@@ -62,6 +86,11 @@ structure Meta where
   enclosing : Nat → Option (Nat × Option (String × String))
   /-- The fields class `c` declares, in class-file order. -/
   fields : Nat → List FieldMeta
+  /-- The methods and constructors class `c` declares, in class-file order (the position is
+      the `slot` of the `Method` / `Constructor` object). -/
+  execs : Nat → List ExecMeta
+  /-- The access flags in the class file of class `c` (not those of its `InnerClasses` entry). -/
+  classFlags : Nat → Nat
   /-- The id of the class with this internal name (`java/lang/reflect/Field`), if it is part of the program. -/
   classNamed : String → Option Nat
 
@@ -592,6 +621,170 @@ def newField (P : ClassTable) (fieldCls c slot : Nat) (f : FieldMeta) (h : Heap)
     let fs := P.setField fieldCls fs "annotations" (.ref an.1)
     some (an.2.size, an.2.alloc (.obj fieldCls fs))
 
+/-- `some` of all the elements, if none is missing. -/
+def allSome {α : Type} : List (Option α) → Option (List α)
+  | [] => some []
+  | none :: _ => none
+  | some x :: xs => (allSome xs).map fun r => x :: r
+
+/-- A new `Class[]` holding the `Class` objects of these types. -/
+def classArray (P : ClassTable) (h : Heap) (ts : List Ty) : Nat × Heap :=
+  let r := ts.foldl (fun (acc : Array Ref × Heap) t => (acc.1.push (.addr (acc.2.mirror P t).1), (acc.2.mirror P t).2)) (#[], h)
+  (r.2.size, r.2.alloc (.rarr (.cls Cls.class_) r.1))
+
+/-- An object of which only the identity is known, if `present`; else `null`. -/
+def optOpaque (h : Heap) (present : Bool) (what : String) : Ref × Heap :=
+  bif present then (.addr h.size, h.alloc (.opaque what)) else (.null, h)
+
+/-- A new `java.lang.reflect.Constructor` (class id `cc`) or `Method` (class id `mc`) for entry
+    `slot` of class `c`, with the fields HotSpot's `Reflection::new_constructor` /
+    `new_method` set. -/
+def newExec (P : ClassTable) (ec c slot : Nat) (e : ExecMeta) (isMethod : Bool) (h : Heap) : Option (Nat × Heap) :=
+  match allSome e.params, allSome e.exceptions, e.ret with
+  | some ps, some xs, some rt =>
+    let cl := h.mirror P (.cls c)
+    let pa := classArray P cl.2 ps
+    let xa := classArray P pa.2 xs
+    let sg : Ref × Heap :=
+      match e.signature with
+      | some s => (.addr (xa.2.newString s).1, (xa.2.newString s).2)
+      | none => (.null, xa.2)
+    let an := optOpaque sg.2 e.annotated "the annotations of a method (they refer to the class file's constant pool)"
+    let pn := optOpaque an.2 e.paramAnnotated "the parameter annotations of a method"
+    let fs := P.fieldsOf ec
+    let fs := P.setField ec fs "clazz" (.ref (.addr cl.1))
+    let fs := P.setField ec fs "slot" (.int (BitVec.ofNat 32 slot))
+    let fs := P.setField ec fs "parameterTypes" (.ref (.addr pa.1))
+    let fs := P.setField ec fs "exceptionTypes" (.ref (.addr xa.1))
+    let fs := P.setField ec fs "modifiers" (.int (BitVec.ofNat 32 e.modifiers))
+    let fs := P.setField ec fs "signature" (.ref sg.1)
+    let fs := P.setField ec fs "annotations" (.ref an.1)
+    let fs := P.setField ec fs "parameterAnnotations" (.ref pn.1)
+    bif isMethod then
+      let nm := pn.2.intern e.name
+      let rm := nm.2.mirror P rt
+      let ad := optOpaque rm.2 e.hasDefault "the default value of an annotation method"
+      let fs := P.setField ec fs "name" (.ref (.addr nm.1))
+      let fs := P.setField ec fs "returnType" (.ref (.addr rm.1))
+      let fs := P.setField ec fs "annotationDefault" (.ref ad.1)
+      some (ad.2.size, ad.2.alloc (.obj ec fs))
+    else some (pn.2.size, pn.2.alloc (.obj ec fs))
+  | _, _, _ => none
+
+/-- The order in which the JVM lists the methods of a class is not specified (HotSpot keeps
+    them sorted by the addresses of their names): the environment chooses it.  Every order
+    is possible (a Fisher–Yates shuffle with the answers to one question). -/
+def envOrder {α : Type} (env : Env) (k : Nat) (xs : Array α) : Array α :=
+  (List.range xs.size).foldl (fun acc t =>
+    let i := xs.size - 1 - t
+    acc.swapIfInBounds i ((env.answer k ("order " ++ toString t) []).toNat % (i + 1))) xs
+
+/-- `Class.getDeclaredConstructors0` / `getDeclaredMethods0`: a new array with a new object
+    per declared constructor (method), in an order the environment chooses. -/
+def declaredExecs (env : Env) (P : ClassTable) (ec c : Nat) (execs : List ExecMeta) (isMethod publicOnly : Bool)
+    (h : Heap) : Option (Nat × Heap) :=
+  let sel := (execs.zipIdx.filter fun p =>
+    (bif isMethod then p.1.name != "<init>" && p.1.name != "<clinit>" else p.1.name == "<init>") &&
+    (!publicOnly || p.1.isPublic)).toArray
+  let r := (envOrder env h.asked sel).foldl (fun (acc : Option (Array Ref × Heap)) (p : ExecMeta × Nat) =>
+    match acc with
+    | some (refs, h') => (newExec P ec c p.2 p.1 isMethod h').map fun q => (refs.push (.addr q.1), q.2)
+    | none => none) (some (#[], h.ask))
+  r.map fun q => (q.2.size, q.2.alloc (.rarr (.cls ec) q.1))
+
+/-- The class and the entry a `java.lang.reflect.Method` or `Constructor` object stands for. -/
+def execOf (refl : Meta) (P : ClassTable) (h : Heap) (e : Ref) : Option (Nat × ExecMeta) :=
+  match e with
+  | .addr a =>
+    (match h.get? a with
+     | some (.obj ec fs) =>
+       (match (P.fieldIdx? ec "clazz").bind (fun i => fs[i]?), (P.fieldIdx? ec "slot").bind (fun i => fs[i]?) with
+        | some (.ref cr), some (.int slot) =>
+          (match h.mirrorTy? cr with
+           | some (.cls c) => ((refl.execs c)[slot.toNat]?).map fun m => (c, m)
+           | _ => none)
+        | _, _ => none)
+     | _ => none)
+  | .null => none
+
+/-- Kinds of primitive values in reflection's argument conversion. -/
+inductive PKind where
+  | bool | byte | char | short | int | long | float | double
+deriving DecidableEq
+
+def PKind.ofTy : Ty → Option PKind
+  | .prim .bool => some .bool | .prim .byte => some .byte | .prim .char => some .char
+  | .prim .short => some .short | .prim .int => some .int | .prim .float => some .float
+  | .long => some .long | .double => some .double
+  | _ => none
+
+/-- The primitive kind a wrapper class (`java.lang.Integer`, ...) boxes. -/
+def wrapperKind (refl : Meta) (c : Nat) : Option PKind :=
+  [("java/lang/Boolean", PKind.bool), ("java/lang/Byte", .byte), ("java/lang/Character", .char),
+   ("java/lang/Short", .short), ("java/lang/Integer", .int), ("java/lang/Long", .long),
+   ("java/lang/Float", .float), ("java/lang/Double", .double)].findSome? fun p =>
+    bif refl.classNamed p.1 == some c then some p.2 else none
+
+/-- Widening of a primitive value from kind `s` to kind `d`, where reflection allows it
+    (JLS §5.1.2; `boolean` only to itself). -/
+def widenTo (s d : PKind) (v : Value) : Option Value :=
+  match s, d, v with
+  | .bool, .bool, .int x => some (.int x)
+  | .byte, .byte, .int x => some (.int x) | .byte, .short, .int x => some (.int x)
+  | .char, .char, .int x => some (.int x) | .short, .short, .int x => some (.int x)
+  | .byte, .int, .int x => some (.int x) | .char, .int, .int x => some (.int x)
+  | .short, .int, .int x => some (.int x) | .int, .int, .int x => some (.int x)
+  | .byte, .long, .int x => some (.long (x.signExtend 64)) | .char, .long, .int x => some (.long (x.signExtend 64))
+  | .short, .long, .int x => some (.long (x.signExtend 64)) | .int, .long, .int x => some (.long (x.signExtend 64))
+  | .long, .long, .long x => some (.long x)
+  | .byte, .float, .int x => some (.float (F32.ofI32 x)) | .char, .float, .int x => some (.float (F32.ofI32 x))
+  | .short, .float, .int x => some (.float (F32.ofI32 x)) | .int, .float, .int x => some (.float (F32.ofI32 x))
+  | .long, .float, .long x => some (.float (F32.ofI64 x)) | .float, .float, .float x => some (.float x)
+  | .byte, .double, .int x => some (.double (F64.ofI32 x)) | .char, .double, .int x => some (.double (F64.ofI32 x))
+  | .short, .double, .int x => some (.double (F64.ofI32 x)) | .int, .double, .int x => some (.double (F64.ofI32 x))
+  | .long, .double, .long x => some (.double (F64.ofI64 x)) | .float, .double, .float x => some (.double (F32.toF64 x))
+  | .double, .double, .double x => some (.double x)
+  | _, _, _ => none
+
+/-- A reflective argument as a value of parameter type `t`: a reference must be assignable;
+    for a primitive parameter the argument is a wrapper object, unboxed and widened
+    (`Reflection::invoke` in HotSpot).  `none`: `IllegalArgumentException`. -/
+def reflArg (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) (t : Ty) : Option Value :=
+  match PKind.ofTy t with
+  | some d =>
+    (match r with
+     | .addr a =>
+       (match h.get? a with
+        | some (.obj wc fs) =>
+          (match wrapperKind refl wc, (P.fieldIdx? wc "value").bind fun i => fs[i]? with
+           | some s, some v => widenTo s d v
+           | _, _ => none)
+        | _ => none)
+     | .null => none)
+  | none =>
+    (match r with
+     | .null => some (.ref .null)
+     | .addr a => (h.tyOf? a).bind fun s => bif P.subTy s t then some (.ref (.addr a)) else none)
+
+/-- The argument values of a reflective call (`args` is the `Object[]`, or `null` for none). -/
+def reflArgs (refl : Meta) (P : ClassTable) (h : Heap) (args : Ref) (e : ExecMeta) : Option (List Value) :=
+  let elems : Option (List Ref) :=
+    match args with
+    | .null => some []
+    | .addr a => (match h.get? a with | some (.rarr _ d) => some d.toList | _ => none)
+  match elems, allSome e.params with
+  | some rs, some ts =>
+    bif decide (rs.length = ts.length) then allSome ((rs.zip ts).map fun p => reflArg refl P h p.1 p.2) else none
+  | _, _ => none
+
+/-- What a reflective call calls (`Reflection::invoke`): the method itself if it is static,
+    private or a constructor; otherwise the method the receiver's class selects. -/
+def reflTarget (P : ClassTable) (c : Nat) (e : ExecMeta) (g : Nat) : Target :=
+  bif e.isStatic then .static c g
+  else bif e.isPrivate || e.name == "<init>" then .special g
+  else bif (match P c with | some C => C.isInterface | none => false) then .interface c g
+  else .virtual g
+
 /-- `Class.getDeclaredFields0(publicOnly)`: a new `Field[]` with a new `Field` per declared
     field, in class-file order (HotSpot's `JVM_GetClassDeclaredFields`). -/
 def declaredFields (P : ClassTable) (fieldCls c : Nat) (fields : List FieldMeta) (publicOnly : Bool) (h : Heap) :
@@ -773,7 +966,86 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | none => .ret (some (.ref .null)) h)
      | some _ => .ret (some (.ref .null)) h
      | none => .fail .stuck)
-  -- Reflection on fields
+  -- Reflection.getClassAccessFlags: the access flags as written in the class file
+  -- (HotSpot: JVM_GetClassAccessFlags; `public final abstract` for a primitive type)
+  | "jdk/internal/reflect/Reflection.getClassAccessFlags:(Ljava/lang/Class;)I", [.ref r] =>
+    (match h.mirrorTy? r with
+     | some (.cls c) => .ret (some (.int (BitVec.ofNat 32 (refl.classFlags c)))) h
+     | some (.arr _) => .fail (.unsupported "Reflection.getClassAccessFlags of an array class")
+     | some _ => .ret (some (.int 0x411#32)) h
+     | none => .fail .stuck)
+  -- Reference.refersTo0: is this the referent? (the model has no garbage collector: a
+  -- reference keeps its referent until the program clears it)
+  | "java/lang/ref/Reference.refersTo0:(Ljava/lang/Object;)Z", [.ref (.addr a), .ref o] =>
+    (match h.get? a with
+     | some (.obj c fs) =>
+       (match (P.fieldIdx? c "referent").bind fun i => fs[i]? with
+        | some (.ref x) => .ret (boolVal (decide (x = o))) h
+        | _ => .fail .stuck)
+     | other => .fail (badObj other))
+  | "java/lang/ref/PhantomReference.refersTo0:(Ljava/lang/Object;)Z", [.ref (.addr a), .ref o] =>
+    (match h.get? a with
+     | some (.obj c fs) =>
+       (match (P.fieldIdx? c "referent").bind fun i => fs[i]? with
+        | some (.ref x) => .ret (boolVal (decide (x = o))) h
+        | _ => .fail .stuck)
+     | other => .fail (badObj other))
+  -- Reflection on constructors and methods
+  | "java/lang/Class.getDeclaredConstructors0:(Z)[Ljava/lang/reflect/Constructor;", [.ref r, .int publicOnly] =>
+    (match refl.classNamed "java/lang/reflect/Constructor", h.mirrorTy? r with
+     | some ec, some (.cls c) =>
+       (match declaredExecs env P ec c (refl.execs c) false (!decide (publicOnly = 0#32)) h with
+        | some q => .ret (some (.ref (.addr q.1))) q.2
+        | none => .fail (.unsupported "reflection on a constructor with a type that is not part of the program"))
+     | some ec, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls ec) #[]))
+     | none, _ => .fail (.unsupported "reflection (java.lang.reflect.Constructor is not part of the program)")
+     | _, none => .fail .stuck)
+  | "java/lang/Class.getDeclaredMethods0:(Z)[Ljava/lang/reflect/Method;", [.ref r, .int publicOnly] =>
+    (match refl.classNamed "java/lang/reflect/Method", h.mirrorTy? r with
+     | some ec, some (.cls c) =>
+       (match declaredExecs env P ec c (refl.execs c) true (!decide (publicOnly = 0#32)) h with
+        | some q => .ret (some (.ref (.addr q.1))) q.2
+        | none => .fail (.unsupported "reflection on a method with a type that is not part of the program"))
+     | some ec, some _ => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr (.cls ec) #[]))
+     | none, _ => .fail (.unsupported "reflection (java.lang.reflect.Method is not part of the program)")
+     | _, none => .fail .stuck)
+  -- Reflective invocation, as the model's bodies of NativeAccessor.invoke0 / newInstance0 use
+  -- it (Boot.java): initialise the declaring class; check receiver and arguments; call.
+  | "jvm2lean/Boot.reflInit:(Ljava/lang/reflect/Executable;)V", [.ref e] =>
+    (match execOf refl P h e with
+     | some (c, _) => .init c h
+     | none => .fail .stuck)
+  | "jvm2lean/Boot.reflAllocate:(Ljava/lang/reflect/Constructor;)Ljava/lang/Object;", [.ref e] =>
+    (match execOf refl P h e with
+     | some (c, _) =>
+       (match P c with
+        | some C =>
+          bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then
+            .fail (.unsupported "reflective instantiation of an abstract class (InstantiationException)")
+          else .ret (some (.ref (.addr h.size))) (h.alloc (.obj c C.fields))
+        | none => .fail .stuck)
+     | none => .fail .stuck)
+  | "jvm2lean/Boot.reflCheck:(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)V", [.ref e, .ref obj, .ref args] =>
+    (match execOf refl P h e with
+     | some (c, m) =>
+       bif !m.isStatic && decide (obj = .null) then .sys .nullPointer .none h
+       else bif !m.isStatic && !(match obj with
+                                  | .addr a => (match h.tyOf? a with | some s => P.subTy s (.cls c) | none => false)
+                                  | .null => false) then
+         .fail (.unsupported "reflective call on an object that is not an instance of the declaring class (IllegalArgumentException)")
+       else
+         (match reflArgs refl P h args m with
+          | some _ => .ret none h
+          | none => .fail (.unsupported "reflective call with arguments that do not fit the parameters (IllegalArgumentException), or with a type that is not part of the program"))
+     | none => .fail .stuck)
+  | "jvm2lean/Boot.reflReturnKind:(Ljava/lang/reflect/Method;)I", [.ref e] =>
+    (match execOf refl P h e with
+     | some (_, m) =>
+       .ret (some (.int (match m.ret with
+         | some .void => 0#32 | some (.prim .bool) => 1#32 | some (.prim .byte) => 2#32 | some (.prim .char) => 3#32
+         | some (.prim .short) => 4#32 | some (.prim .int) => 5#32 | some .long => 6#32 | some (.prim .float) => 7#32
+         | some .double => 8#32 | _ => 9#32))) h
+     | none => .fail .stuck)
   | "java/lang/Class.getDeclaredFields0:(Z)[Ljava/lang/reflect/Field;", [.ref r, .int publicOnly] =>
     (match refl.classNamed "java/lang/reflect/Field", h.mirrorTy? r with
      | some fc, some (.cls c) =>
@@ -823,6 +1095,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
     .ret none { h with named := ("thread", a) :: h.named }
   | "jvm2lean/Boot.appLoader:()Ljava/lang/ClassLoader;", [] => .ret (some (.ref (h.loaderObj 2).1)) (h.loaderObj 2).2
+  | "jvm2lean/Boot.platformLoader:()Ljava/lang/ClassLoader;", [] => .ret (some (.ref (h.loaderObj 1).1)) (h.loaderObj 1).2
   -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in
   -- loaders delegate upwards: a loader sees the classes of the loaders before it.
   | "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;", [.ref n, .ref l] =>
@@ -942,6 +1215,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        | _, some (.opaque w) => .fail (.unsupported ("use of " ++ w))
        | some _, some _ => .sys .arrayStore .opaque h
        | _, _ => .fail .stuck)
+  | _, [.ref e, .ref obj, .ref args] =>
+    -- Boot.reflCallV / I / J / F / D / A: the call itself (after Boot.reflCheck)
+    bif key.startsWith "jvm2lean/Boot.reflCall" then
+      (match execOf refl P h e with
+       | some (c, m) =>
+         (match m.id, reflArgs refl P h args m with
+          | some g, some vs => .call (reflTarget P c m g) (bif m.isStatic then vs else .ref obj :: vs) h
+          | none, _ => .fail (.unsupported ("reflective call of a method that is not part of the translated program: " ++ m.name))
+          | _, none => .fail .stuck)
+       | none => .fail .stuck)
+    else .fail (.unsupported ("native method " ++ key))
   | _, [.double v] =>
     (match mathName key with
      | some name =>
