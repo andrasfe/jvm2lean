@@ -503,6 +503,18 @@ public final class Emit {
         return out;
     }
 
+    /** The packages (with dots) of the program's classes that the boot loader defines, each with its module. */
+    private java.util.SortedMap<String, String> bootPackages() {
+        java.util.TreeMap<String, String> out = new java.util.TreeMap<>();
+        for (String cn : an.classOrder) {
+            if (cn == null) continue;
+            ClassInfo c = t.classes.get(cn);
+            if (c.hidden || c.runtime || c.loader() != 0 || c.moduleName().isEmpty() || cn.indexOf('/') < 0) continue;
+            out.put(cn.substring(0, cn.lastIndexOf('/')).replace('/', '.'), c.moduleName());
+        }
+        return out;
+    }
+
     private java.util.SortedSet<String> programModules() {
         java.util.TreeSet<String> ms = new java.util.TreeSet<>();
         for (String cn : an.classOrder) if (cn != null && !t.classes.get(cn).moduleName().isEmpty()) ms.add(t.classes.get(cn).moduleName());
@@ -1105,6 +1117,9 @@ public final class Emit {
             if (!x[1].isEmpty()) for (String tm : x[1].split(",")) row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append(Ir.leanString(tm));
             rds.add(row.append("])").toString());
         }
+        List<String> bps = new ArrayList<>();
+        for (Map.Entry<String, String> x : bootPackages().entrySet()) bps.add("(" + Ir.leanString(x.getKey()) + ", " + Ir.leanString(x.getValue()) + ")");
+        table(names, "bootPackagesTable", "String × String", bps);
         table(names, "exportsTable", "(String × String) × List String", exps);
         table(names, "readsTable", "String × List String", rds);
         write(gen.resolve("Meta").resolve("Names.lean"), names.append("end Gen\n").toString());
@@ -1141,6 +1156,7 @@ public final class Emit {
         p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  platformConst := fun n => platformConstTable.lookup n\n");
         p.append("  exports := fun m p => exportsTable.lookup (m, p)\n");
+        p.append("  bootPackage := fun p => bootPackagesTable.lookup p\n");
         p.append("  reads := fun m => (readsTable.lookup m).getD []\n");
         p.append("  interfaces := fun c => (interfacesTable.lookup c).getD []\n");
         p.append("  permitted := fun c => permittedTable.lookup c\n");
@@ -1335,6 +1351,9 @@ public final class Emit {
             ir.append("exports ").append(Ir.hex(x[0])).append(' ').append(Ir.hex(x[1]));
             if (!x[2].isEmpty()) for (String tm : x[2].split(",")) ir.append(' ').append(Ir.hex(tm));
             ir.append('\n');
+        }
+        for (Map.Entry<String, String> x : e.bootPackages().entrySet()) {
+            ir.append("bootpackage ").append(Ir.hex(x.getKey())).append(' ').append(Ir.hex(x.getValue())).append('\n');
         }
         for (String[] x : e.moduleReads()) {
             ir.append("reads ").append(Ir.hex(x[0]));

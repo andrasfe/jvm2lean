@@ -782,11 +782,45 @@ public final class Classes {
         return out;
     }
 
+    private Set<String> startup;
+
+    /**
+     * The classes a JVM of this JDK has initialised when it calls the main method of a program
+     * (internal names), found by starting one on a program that does nothing, with the options
+     * of the model's JVM (TRUST.md) and without a class-data archive, and reading its log of
+     * class initialisation.  Null if that cannot be done.
+     */
+    public synchronized Set<String> initialisedAtStartup() {
+        if (startup != null) return startup.isEmpty() ? null : startup;
+        startup = new java.util.TreeSet<>();
+        try {
+            Process p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xshare:off", "-XX:-ShowCodeDetailsInExceptionMessages", "-XX:-OmitStackTraceInFastThrow",
+                "-XX:+UnlockExperimentalVMOptions", "-XX:-VMContinuations", "-Xlog:class+init=info:stdout",
+                "-cp", System.getProperty("java.class.path"), "jvm2lean.Nop").redirectErrorStream(true).start();
+            java.util.regex.Pattern init = java.util.regex.Pattern.compile("Initializing '([^']+)'");
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
+                    java.nio.charset.StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) {
+                    java.util.regex.Matcher m = init.matcher(line);
+                    if (m.find()) startup.add(m.group(1));
+                }
+            }
+            if (p.waitFor() != 0 || !startup.contains("java/lang/Object")) startup.clear();
+        } catch (IOException | InterruptedException e) {
+            startup.clear();
+        }
+        return startup.isEmpty() ? null : startup;
+    }
+
     /**
      * True if the value of this static field of a JDK class may have been set by the time a
-     * program starts: some code other than the declaring class's static initialiser assigns it
-     * (JVM start-up runs a good part of java.base), or the JVM itself injects it.  The model
-     * starts with nothing initialised, so it cannot know such a value.
+     * program starts in a way the model does not know: the JVM itself sets it; or the class is
+     * initialised when a JVM calls a program ({@link #initialisedAtStartup}) and code other than
+     * its static initialiser assigns the field (JVM start-up runs a good part of java.base, and
+     * the model's replay of it may not have taken every path the JVM's took).  A class that is
+     * not initialised when the program starts has no state yet: assigning a static field
+     * initialises its class (JVMS 5.5).
      */
     public boolean setBeforeProgram(FieldInfo f) {
         if (f.owner.module == null || !f.isStatic) return false;
@@ -795,6 +829,8 @@ public final class Classes {
             return true;                              // assigned by native code during start-up
         }
         if (f.owner.name.equals("jdk/internal/misc/UnsafeConstants")) return true;   // injected by the JVM
+        Set<String> atStartup = initialisedAtStartup();
+        if (atStartup != null && !atStartup.contains(f.owner.name)) return false;
         return writtenOutsideClinit.computeIfAbsent(f.owner.module, this::scanModule).contains(key);
     }
 

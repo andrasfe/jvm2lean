@@ -250,6 +250,7 @@ structure Loaded where
   nativeFrames : Std.HashSet (Nat × String) := {}
   platformConsts : Std.HashMap String Int := {}
   exports : Std.HashMap (String × String) (List String) := {}
+  bootPackages : Std.HashMap String String := {}
   reads : Std.HashMap String (List String) := {}
   /-- Line tables by class and `name:descriptor`. -/
   lines : Std.HashMap (Nat × String) (List Nat) := {}
@@ -275,6 +276,7 @@ def Loaded.refl (l : Loaded) : Meta where
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
   platformConst := fun n => l.platformConsts.get? n
   exports := fun m p => l.exports.get? (m, p)
+  bootPackage := fun p => l.bootPackages.get? p
   reads := fun m => (l.reads.get? m).getD []
   interfaces := fun c => (l.interfaces.get? c).getD []
   permitted := fun c => l.permitted.get? c
@@ -415,6 +417,15 @@ def Settings.known (s : Settings) (path : List Nat) : Nat :=
   else if s.files.any (fun f _ => f.startsWith (p ++ "/")) || s.have_.any (fun f => f.startsWith (p ++ "/")) || s.closed.contains p then 3
   else 0
 
+/-- The names in a directory of which the harness recorded files: those of its recorded files
+    and of the directories they are in. -/
+def Settings.entries (s : Settings) (path : List Nat) : List String :=
+  let p := String.ofList (path.map Char.ofNat) ++ "/"
+  let under := (s.files.fold (fun acc f _ => if f.startsWith p then f :: acc else acc) []) ++
+               (s.have_.fold (fun acc f => if f.startsWith p then f :: acc else acc) [])
+  let names := under.map fun f => String.ofList (((f.toList.drop p.length).takeWhile (· != '/')))
+  (names.foldl (fun acc n => if acc.contains n then acc else acc ++ [n]) []).mergeSort (fun a b => a ≤ b)
+
 /-- Is the path inside a directory of which every file is recorded? -/
 def Settings.inClosed (s : Settings) (path : List Nat) : Bool :=
   let p := String.ofList (path.map Char.ofNat)
@@ -513,6 +524,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
       | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777)
       | "process id" => BitVec.ofNat 64 (4000 * seed + 21)
+      -- (both protocols, as on the machines the tests run on)
+      | "IPv4 available" => 0
+      | "IPv6 supported" => 0
       -- (the JVM's answer is this number plus one: eight processors, or one)
       | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
       | "maxMemory" => BitVec.ofNat 64 (4294967296 * seed)
@@ -561,6 +575,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       .error (utf16 "No such file or directory")
     else if what == "directory entries" then
       (if s.place arg == 2 || s.sandbox == some (String.ofList (arg.map Char.ofNat)) then .ok []
+       -- (a directory with recorded files: those)
+       else if s.known arg == 3 then .ok (utf16 (String.intercalate "/" (s.entries arg)))
        else if seed == 1 then .ok []
        else if seed == 2 then .ok (utf16 "a/b")
        else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok (utf16 (toString (random % 100))))
@@ -813,6 +829,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match unhex m, unhex pk, ts.mapM unhex with
             | some m, some pk, some ts => out := { out with exports := out.exports.insert (m, pk) ts }
             | _, _, _ => throw s!"line {lineNo}: bad exports line"
+          | ["bootpackage", pk, m] =>
+            match unhex pk, unhex m with
+            | some pk, some m => out := { out with bootPackages := out.bootPackages.insert pk m }
+            | _, _ => throw s!"line {lineNo}: bad bootpackage line"
           | "reads" :: m :: ts =>
             match unhex m, ts.mapM unhex with
             | some m, some ts => out := { out with reads := out.reads.insert m ts }

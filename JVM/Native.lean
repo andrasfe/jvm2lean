@@ -191,6 +191,9 @@ structure Meta where
   /-- The proxy classes among them: the interfaces a class was generated for (in order), its
       access flags, the class. -/
   proxies : List (List Nat × Nat × Nat) := []
+  /-- The module of the classes of a package that the boot loader defines (packages with a
+      class in the program; the name with dots). -/
+  bootPackage : String → Option String := fun _ => none
   /-- The modules a package of a module is exported to, as the module's descriptor says
       (`some []`: to all; `none`: it is not exported). -/
   exports : String → String → Option (List String) := fun _ _ => none
@@ -377,6 +380,8 @@ def isLinkageOnly (key : String) : Bool :=
   key.endsWith ".registerNatives:()V" || key.endsWith ".initIDs:()V" ||
   key == "java/lang/ProcessImpl.init:()V" || key == "java/lang/ProcessHandleImpl.initNative:()V" ||
   key == "java/io/ObjectStreamClass.initNative:()V" ||
+  key == "java/net/InetAddress.init:()V" || key == "java/net/Inet4Address.init:()V" ||
+  key == "java/net/Inet6Address.init:()V" || key == "java/net/NetworkInterface.init:()V" ||
   key == "jdk/internal/misc/VM.initialize:()V" ||
   -- tells the JVM which Module object stands for the boot loader's unnamed module
   key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V" ||
@@ -843,6 +848,18 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
        (match (h.readBytes sa sp n.toNat).bind fun bs => h.writeBytes da dp bs with
         | some h' => some (.ret none h')
         | none => some unsafeOutside)
+     | _, _ => some unsafeOutside)
+  -- copySwapMemory0(src, srcOffset, dst, dstOffset, bytes, elemSize): a copy with the bytes of
+  -- each element of `elemSize` bytes in reverse order
+  | "copySwapMemory0", [_, .ref src, .long so, .ref dst, .long dof, .long n, .long size] =>
+    (match byteLoc h src so.toNat, byteLoc h dst dof.toNat with
+     | some (sa, sp), some (da, dp) =>
+       bif decide (size.toNat = 0) then some (.fail .stuck)
+       else
+         (match (h.readBytes sa sp n.toNat).bind fun bs =>
+                  h.writeBytes da dp (((List.range (n.toNat / size.toNat)).map fun i => ((bs.drop (i * size.toNat)).take size.toNat).reverse).flatten) with
+          | some h' => some (.ret none h')
+          | none => some unsafeOutside)
      | _, _ => some unsafeOutside)
   | "addressSize0", [_] => some (.ret (some (.int 8#32)) h)
   | "isBigEndian0", [_] => some (.ret (some (.int 0#32)) h)
@@ -3935,6 +3952,22 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | _, _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
   | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
     .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
+  -- which Internet protocols the machine has: the environment's
+  | "java/net/InetAddress.isIPv4Available:()Z", [] =>
+    .ret (boolVal (decide ((env.answer h.asked "IPv4 available" []).toNat % 2 = 0))) h.ask
+  | "java/net/InetAddress.isIPv6Supported:()Z", [] =>
+    .ret (boolVal (decide ((env.answer h.asked "IPv6 supported" []).toNat % 2 = 0))) h.ask
+  -- BootLoader.getSystemPackageLocation(name) (`JVM_GetSystemPackage`): where the boot loader
+  -- has the package from — `jrt:/<module>` — or null if it has loaded no class of it.  The
+  -- program's classes are loaded from the start (TRUST.md); a package the program has no
+  -- class of is not loaded.
+  | "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;", [.ref (.addr na)] =>
+    (match h.strUnits? na with
+     | some us =>
+       (match refl.bootPackage (String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) with
+        | some m => .ret (some (.ref (.addr (h.newString ("jrt:/" ++ m)).1))) (h.newString ("jrt:/" ++ m)).2
+        | none => .ret (some (.ref .null)) h)
+     | none => .fail (badObj (h.get? na)))
   -- ObjectStreamClass.hasStaticInitializer (the JDK's ObjectStreamClass.c): does the class
   -- itself declare a static initialiser?
   | "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z", [.ref r] =>
@@ -4083,6 +4116,23 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
       .fail (.unsupported "a hidden class defined at run time (MethodHandles.Lookup.defineHiddenClass)")
     else bif initNow != 0#32 then .fail (.unsupported "a class defined at run time and initialised at once")
     else defineClass refl P h loader name bytes off len pd
+  -- Boot.protectionDomain (what the model reads for the field `protectionDomain` of a `Class`
+  -- object): the JVM sets the field when a class loader defines the class.  The boot loader
+  -- gives none; a class the program defines at run time has the one it was defined with; for
+  -- any other class it says where the class was loaded from, which the model does not know.
+  | "jvm2lean/Boot.protectionDomain:(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", [.ref r] =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | .addr a =>
+       (match h.mirrorOf? a with
+        | some t =>
+          bif P.isRuntimeTy t then
+            (match h.field? P a "protectionDomain" with
+             | some v => .ret (some v) h
+             | none => .fail .stuck)
+          else bif decide (P.loaderOf t = 0) then .ret (some (.ref .null)) h
+          else .fail (.unsupported "the protection domain of a class a class loader has loaded (where the class comes from)")
+        | none => .fail (h.notMirror r)))
   -- Boot.allocate (the model's body of Unsafe.allocateInstance): a new object of the class
   | "jvm2lean/Boot.allocate:(Ljava/lang/Class;)Ljava/lang/Object;", [.ref r] =>
     (match h.mirrorTy? r with

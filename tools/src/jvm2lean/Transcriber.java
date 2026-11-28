@@ -92,6 +92,8 @@ public final class Transcriber {
         "java/lang/NullPointerException.getExtendedNPEMessage:()Ljava/lang/String;",
         "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z",
         "java/lang/StackStreamFactory.checkStackWalkModes:()Z",
+        "java/net/InetAddress.isIPv4Available:()Z", "java/net/InetAddress.isIPv6Supported:()Z",
+        "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
         "java/lang/StackStreamFactory$AbstractStackWalker.callStackWalk:(IILjdk/internal/vm/ContinuationScope;Ljdk/internal/vm/Continuation;II[Ljava/lang/Object;)Ljava/lang/Object;",
         "java/lang/StackStreamFactory$AbstractStackWalker.fetchStackFrames:(IJIII[Ljava/lang/Object;)I",
@@ -226,6 +228,8 @@ public final class Transcriber {
         return key.endsWith(".registerNatives:()V") || key.endsWith(".initIDs:()V")
             || key.equals("java/lang/ProcessImpl.init:()V") || key.equals("java/lang/ProcessHandleImpl.initNative:()V")
             || key.equals("java/io/ObjectStreamClass.initNative:()V")
+            || key.equals("java/net/InetAddress.init:()V") || key.equals("java/net/Inet4Address.init:()V")
+            || key.equals("java/net/Inet6Address.init:()V") || key.equals("java/net/NetworkInterface.init:()V")
             || key.equals("jdk/internal/misc/VM.initialize:()V")
             || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
             || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
@@ -241,7 +245,7 @@ public final class Transcriber {
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
         + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
         + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*"
-        + "|allocateMemory0:.*|freeMemory0:.*|reallocateMemory0:.*|setMemory0:.*|copyMemory0:.*)");
+        + "|allocateMemory0:.*|freeMemory0:.*|reallocateMemory0:.*|setMemory0:.*|copyMemory0:.*|copySwapMemory0:.*)");
 
     /** The natives of java.util.zip.Inflater and Deflater (JVM/Native.lean: zipCall). */
     private static final java.util.regex.Pattern ZIP_MODELLED = java.util.regex.Pattern.compile(
@@ -364,6 +368,8 @@ public final class Transcriber {
         // from the properties jdk.serialFilter and jdk.serialFilterFactory, changed only by
         // ObjectInputFilter.Config.setSerialFilter / setSerialFilterFactory
         "java/io/ObjectInputFilter$Config.serialFilter", "java/io/ObjectInputFilter$Config.serialFilterFactory",
+        // the layer on top of the boot layer: there is none unless the program makes one
+        "jdk/internal/module/Modules.topLayer",
         // the settings of reflection (from system properties), read when first asked for
         "jdk/internal/reflect/ReflectionFactory.config",
         // the method handle that wraps what the default method of a proxy throws: looked up when first needed
@@ -837,7 +843,18 @@ public final class Transcriber {
      * tables of the security providers (algorithm -> implementation class), from which
      * {@code Provider.Service.newInstance} loads a class by name when the algorithm is asked for.
      */
-    private static final Set<String> NAMING = Set.of("sun/security/provider/SunEntries");
+    private static final Set<String> NAMING = Set.of("sun/security/provider/SunEntries", "com/sun/crypto/provider/SunJCE",
+        "sun/security/rsa/SunRsaSignEntries", "sun/security/ec/SunEC", "sun/security/ssl/SunJSSE");
+
+    /**
+     * Packages of the JDK whose classes find their implementations by name wherever they are
+     * (the XML APIs: javax.xml.parsers.FactoryFinder and its like get the name from another
+     * class): a string constant of such a class that names a class counts as one.
+     */
+    private static boolean namingPackage(String owner) {
+        return owner.startsWith("javax/xml/") || owner.startsWith("com/sun/org/apache/") || owner.startsWith("jdk/xml/internal/")
+            || owner.startsWith("org/xml/sax/") || owner.startsWith("org/w3c/dom/");
+    }
     /** While a method of a class of {@link #NAMING} is transcribed. */
     private boolean serviceTable;
 
@@ -968,6 +985,7 @@ public final class Transcriber {
      */
     private void classNamedBy(String s) {
         if (!namesClasses) return;
+        charsetNamedBy(s);
         if (!s.matches("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+")) return;
         ClassInfo c = classes.get(s.replace('.', '/'));
         if (c == null || c.hidden) return;
@@ -987,6 +1005,32 @@ public final class Transcriber {
                     need(m);
                 }
             }
+        }
+    }
+
+    private final Set<String> charsetsSeen = new java.util.HashSet<>();
+
+    /**
+     * A string constant that names a charset this JDK has ({@code Charset.forName("windows-1252")}):
+     * the JDK finds the charset's class through a table of names, by the class's name.  The
+     * class becomes part of the program, with its constructor without parameters.
+     */
+    private void charsetNamedBy(String s) {
+        if (s.length() < 2 || s.length() > 40 || !s.matches("[A-Za-z0-9][A-Za-z0-9._:+-]*") || !charsetsSeen.add(s)) return;
+        java.nio.charset.Charset cs;
+        try {
+            if (!java.nio.charset.Charset.isSupported(s)) return;
+            cs = java.nio.charset.Charset.forName(s);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        ClassInfo c = useClass(cs.getClass().getName().replace('.', '/'));
+        if (c == null || !c.fromJdk) return;
+        needInit(c);
+        MethodInfo init = c.declared("<init>", "()V");
+        if (init != null && !c.isAbstract) {
+            instantiate(c);
+            need(init);
         }
     }
 
@@ -1062,7 +1106,7 @@ public final class Transcriber {
         if (code.isPresent()) proxySites(code.get(), owner);
         if (code.isPresent()) namedMembers(code.get());
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
-        namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name);
+        namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name) || namingPackage(owner.name);
         // URL's default factory makes the name of a protocol's handler from the protocol
         // ("sun.net.www.protocol." + protocol + ".Handler"): the JDK's handlers
         if (mi.key().startsWith("java/net/URL$DefaultFactory.createURLStreamHandler:")) {
@@ -1531,8 +1575,13 @@ public final class Transcriber {
         FieldInfo f = classes.resolveField(c, name, desc);
         if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
         useClass(f.owner.name);
+        if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class") && name.equals("protectionDomain")) {
+            // set by the class loader that defined the class: the model knows it for the classes
+            // of the boot loader (none) and for those the program defines itself (JVM/Native.lean)
+            return invokeRef(Opcode.INVOKESTATIC, Boot.CLASS, "protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", false, f.owner);
+        }
         if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class")
-            && (name.equals("protectionDomain") || name.equals("signers") || name.equals("classData"))) {
+            && (name.equals("signers") || name.equals("classData"))) {
             // set by the class loader that defined the class; the model does not have them
             return Ins.unsupported("getfield java/lang/Class." + name + " (set by the class loader)", "jvm-state");
         }
