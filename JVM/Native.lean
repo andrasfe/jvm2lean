@@ -239,34 +239,63 @@ def copyInRange (srcPos dstPos len : I32) (srcLen dstLen : Nat) : Bool :=
   !srcPos.slt 0#32 && !dstPos.slt 0#32 && !len.slt 0#32 &&
   decide (srcPos.toNat + len.toNat ≤ srcLen) && decide (dstPos.toNat + len.toNat ≤ dstLen)
 
+/-! The detail messages of the exceptions of `System.arraycopy` (HotSpot:
+`TypeArrayKlass::copy_array`, `ObjArrayKlass::copy_array`, `ObjArrayKlass::do_copy`,
+`Klass::copy_array`).  Not specified; what the reference JVM produces. -/
+
+/-- The message for indexes out of range: `what1` and `what2` name the arrays' element types
+    ("int", "object array"). -/
+def arraycopyRangeMsg (srcPos dstPos len : I32) (srcLen dstLen : Nat) (what1 what2 : String) : SysMsg :=
+  .text (
+    bif srcPos.slt 0#32 then
+      "arraycopy: source index " ++ toString srcPos.toInt ++ " out of bounds for " ++ what1 ++ "[" ++ toString srcLen ++ "]"
+    else bif dstPos.slt 0#32 then
+      "arraycopy: destination index " ++ toString dstPos.toInt ++ " out of bounds for " ++ what2 ++ "[" ++ toString dstLen ++ "]"
+    else bif len.slt 0#32 then "arraycopy: length " ++ toString len.toInt ++ " is negative"
+    else bif decide (srcLen < srcPos.toNat + len.toNat) then
+      "arraycopy: last source index " ++ toString (srcPos.toNat + len.toNat) ++ " out of bounds for " ++ what1 ++
+        "[" ++ toString srcLen ++ "]"
+    else
+      "arraycopy: last destination index " ++ toString (dstPos.toNat + len.toNat) ++ " out of bounds for " ++ what2 ++
+        "[" ++ toString dstLen ++ "]")
+
+/-- HotSpot's name of the element type of an array of primitives. -/
+def primArrayName? : HeapObj → Option String
+  | .iarr .bool _ => some "boolean" | .iarr .byte _ => some "byte" | .iarr .char _ => some "char"
+  | .iarr .short _ => some "short" | .iarr .int _ => some "int" | .iarr .float _ => some "float"
+  | .larr false _ => some "long" | .larr true _ => some "double"
+  | _ => none
+
+/-- The message when source and destination are not arrays of one kind. -/
+def arraycopyKindMsg (P : ClassTable) (h : Heap) (s d : Nat) : SysMsg :=
+  let named := fun (a : Nat) (pre : String) =>
+    match h.tyOf? a with
+    | some t => bif P.isHiddenTy t || P.isRuntimeTy t then SysMsg.opaque else .text (pre ++ P.typeName t ++ " is not an array")
+    | none => SysMsg.opaque
+  match h.get? s, h.get? d with
+  | some so, some dobj =>
+    (match primArrayName? so, primArrayName? dobj, so, dobj with
+     | some a, some b, _, _ => .text ("arraycopy: type mismatch: can not copy " ++ a ++ "[] into " ++ b ++ "[]")
+     | some a, none, _, .rarr _ _ => .text ("arraycopy: type mismatch: can not copy " ++ a ++ "[] into object array[]")
+     | some _, none, _, _ => named d "arraycopy: destination type "
+     | none, some b, .rarr _ _, _ => .text ("arraycopy: type mismatch: can not copy object array[] into " ++ b ++ "[]")
+     | none, none, .rarr _ _, _ => named d "arraycopy: destination type "
+     | none, _, _, _ => named s "arraycopy: source type ")
+  | _, _ => .opaque
+
+/-- The message when an element of an array with elements of type `e1` cannot be stored in an
+    array with elements of type `e2`. -/
+def arraycopyElemMsg (P : ClassTable) (e1 e2 : Ty) : SysMsg :=
+  bif P.isHiddenTy e1 || P.isRuntimeTy e1 || P.isHiddenTy e2 || P.isRuntimeTy e2 then .opaque
+  else bif !P.subTy e2 e1 then
+    .text ("arraycopy: type mismatch: can not copy " ++ P.typeName e1 ++ "[] into " ++ P.typeName e2 ++ "[]")
+  else
+    .text ("arraycopy: element type mismatch: can not cast one of the elements of " ++ P.typeName e1 ++
+      "[] to the type of the destination array, " ++ P.typeName e2)
+
 def boolVal (b : Bool) : Option Value := some (.int (bif b then 1#32 else 0#32))
 
 namespace ClassTable
-
-/-- Name of a type as `Class.getName` gives it (JLS §13.1 binary name; arrays as descriptors). -/
-def elemDesc (P : ClassTable) : Ty → String
-  | .prim .bool => "Z" | .prim .byte => "B" | .prim .char => "C" | .prim .short => "S"
-  | .prim .int => "I" | .prim .float => "F" | .long => "J" | .double => "D" | .void => "V"
-  | .cls c => "L" ++ (match P c with | some C => C.name.replace "/" "." | none => "?") ++ ";"
-  | .arr e => "[" ++ P.elemDesc e
-
-def typeName (P : ClassTable) : Ty → String
-  | .prim .bool => "boolean" | .prim .byte => "byte" | .prim .char => "char" | .prim .short => "short"
-  | .prim .int => "int" | .prim .float => "float" | .long => "long" | .double => "double" | .void => "void"
-  | .cls c => (match P c with | some C => C.name.replace "/" "." | none => "?")
-  | .arr e => "[" ++ P.elemDesc e
-
-/-- Is `t` (or its innermost element type) a class generated at run time? -/
-def isHiddenTy (P : ClassTable) : Ty → Bool
-  | .cls c => (match P c with | some C => C.hidden | none => false)
-  | .arr e => P.isHiddenTy e
-  | _ => false
-
-/-- Is `t` (or its innermost element type) a class the program defines at run time? -/
-def isRuntimeTy (P : ClassTable) : Ty → Bool
-  | .cls c => (match P c with | some C => C.runtime | none => false)
-  | .arr e => P.isRuntimeTy e
-  | _ => false
 
 /-- `Class.isAssignableFrom`: identical types, or reference types related by subtyping. -/
 def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t
@@ -3369,7 +3398,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.rarr e d) => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr e d))
      | some (.obj c fs) =>
        bif P.isSub c Cls.cloneable then .ret (some (.ref (.addr h.size))) (h.alloc (.obj c fs))
-       else .sys .cloneNotSupported .opaque h
+       -- (HotSpot, JVM_Clone: the message is the name of the object's class)
+       else .sys .cloneNotSupported (P.storeMsg (.cls c)) h
      | o => .fail (badObj o))
   -- java.lang.Class (natives, and intrinsics for what the JDK reads from fields of the object)
   | "java/lang/Class.desiredAssertionStatus:()Z", [.ref (.addr _)] =>
@@ -4545,15 +4575,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | .addr s, .addr d =>
        match h.get? s, h.get? d with
        | some (.iarr k1 a1), some (.iarr k2 a2) =>
-         bif !decide (k1 = k2) then .sys .arrayStore .opaque h
+         bif !decide (k1 = k2) then .sys .arrayStore (arraycopyKindMsg P h s d) h
          else bif copyInRange srcPos dstPos len a1.size a2.size then
            .ret none (h.put d (.iarr k2 (copyWithin a1 srcPos.toNat a2 dstPos.toNat len.toNat)))
-         else .sys .arrayIndex .opaque h
+         else .sys .arrayIndex (arraycopyRangeMsg srcPos dstPos len a1.size a2.size
+                ((primArrayName? (.iarr k1 a1)).getD "") ((primArrayName? (.iarr k2 a2)).getD "")) h
        | some (.larr b1 a1), some (.larr b2 a2) =>
-         bif !decide (b1 = b2) then .sys .arrayStore .opaque h
+         bif !decide (b1 = b2) then .sys .arrayStore (arraycopyKindMsg P h s d) h
          else bif copyInRange srcPos dstPos len a1.size a2.size then
            .ret none (h.put d (.larr b2 (copyWithin a1 srcPos.toNat a2 dstPos.toNat len.toNat)))
-         else .sys .arrayIndex .opaque h
+         else .sys .arrayIndex (arraycopyRangeMsg srcPos dstPos len a1.size a2.size
+                ((primArrayName? (.larr b1 a1)).getD "") ((primArrayName? (.larr b2 a2)).getD "")) h
        | some (.rarr e1 a1), some (.rarr e2 a2) =>
          -- only the case that needs no check per element: every element of the source is
          -- assignable to the destination's component type
@@ -4563,12 +4595,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
            else
              (match copyChecked P h e2 a1 srcPos.toNat a2 dstPos.toNat len.toNat with
               | some (a2', true) => .ret none (h.put d (.rarr e2 a2'))
-              | some (a2', false) => .sys .arrayStore .opaque (h.put d (.rarr e2 a2'))
+              | some (a2', false) => .sys .arrayStore (arraycopyElemMsg P e1 e2) (h.put d (.rarr e2 a2'))
               | none => .fail .stuck)
-         else .sys .arrayIndex .opaque h
+         else .sys .arrayIndex (arraycopyRangeMsg srcPos dstPos len a1.size a2.size "object array" "object array") h
        | some (.opaque w), _ => .fail (.unsupported ("use of " ++ w))
        | _, some (.opaque w) => .fail (.unsupported ("use of " ++ w))
-       | some _, some _ => .sys .arrayStore .opaque h
+       | some _, some _ => .sys .arrayStore (arraycopyKindMsg P h s d) h
        | _, _ => .fail .stuck)
   | _, [.ref e, .ref obj, .ref args] =>
     -- Boot.reflCallV / I / J / F / D / A: the call itself (after Boot.reflCheck)

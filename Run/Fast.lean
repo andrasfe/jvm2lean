@@ -182,7 +182,7 @@ def stepFast (P : Program) (i : Instr) (fr : Frame) (h : Heap) : StepResult :=
             (match storable h P v e with
              | .error o => .done o
              | .ok true => .next (fr.advance st) (h.modifyObj a (setR i.toNat v))
-             | .ok false => .sys .arrayStore .opaque h)
+             | .ok false => .sys .arrayStore (h.storeMsgAt P v) h)
           else .sys .arrayIndex (aioobeMsg i size) h)
      | _ => stepInstr P .aastore fr h)
   | .ldc_str s =>

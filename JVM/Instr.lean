@@ -279,6 +279,73 @@ def staticIdx? (T : ClassTable) (c : Nat) (name : String) : Option Nat :=
   | some C => C.staticNames.idxOf? name
   | none => none
 
+/-- Name of a type as `Class.getName` gives it (JLS §13.1 binary name; arrays as descriptors). -/
+def elemDesc (P : ClassTable) : Ty → String
+  | .prim .bool => "Z" | .prim .byte => "B" | .prim .char => "C" | .prim .short => "S"
+  | .prim .int => "I" | .prim .float => "F" | .long => "J" | .double => "D" | .void => "V"
+  | .cls c => "L" ++ (match P c with | some C => C.name.replace "/" "." | none => "?") ++ ";"
+  | .arr e => "[" ++ P.elemDesc e
+
+def typeName (P : ClassTable) : Ty → String
+  | .prim .bool => "boolean" | .prim .byte => "byte" | .prim .char => "char" | .prim .short => "short"
+  | .prim .int => "int" | .prim .float => "float" | .long => "long" | .double => "double" | .void => "void"
+  | .cls c => (match P c with | some C => C.name.replace "/" "." | none => "?")
+  | .arr e => "[" ++ P.elemDesc e
+
+/-- Is `t` (or its innermost element type) a class generated at run time? -/
+def isHiddenTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.hidden | none => false)
+  | .arr e => P.isHiddenTy e
+  | _ => false
+
+/-- Is `t` (or its innermost element type) a class the program defines at run time? -/
+def isRuntimeTy (P : ClassTable) : Ty → Bool
+  | .cls c => (match P c with | some C => C.runtime | none => false)
+  | .arr e => P.isRuntimeTy e
+  | _ => false
+
+/-! ### The texts HotSpot puts in the exceptions it raises for a failed cast or store
+
+`SharedRuntime::generate_class_cast_message`, `Klass::class_in_module_of_loader`,
+`InterpreterRuntime::create_klass_exception`.  They are not specified; they are what the
+reference JVM of the differential tests produces, and the tests compare them. -/
+
+/-- The module and the defining loader of the classes of type `t` (for an array: of its
+    innermost element type; arrays of primitives are in `java.base`).  None for a class whose
+    name or module is only known at run time. -/
+def placeOf (P : ClassTable) : Ty → Option (String × Nat)
+  | .cls c => (P c).bind fun C => bif C.hidden || C.runtime then none else some (C.module, C.loader)
+  | .arr e => P.placeOf e
+  | .void => none
+  | _ => some ("java.base", 0)
+
+/-- "module java.base of loader 'bootstrap'", "unnamed module of loader 'app'": a module of
+    the run-time image (HotSpot shows no version for those) with its built-in loader, or the
+    unnamed module of the application loader.  None for anything else. -/
+def placeText (w : String × Nat) : Option String :=
+  let loader := bif w.2 == 0 then "'bootstrap'" else bif w.2 == 1 then "'platform'" else "'app'"
+  bif w.1.isEmpty then (bif w.2 == 2 then some "unnamed module of loader 'app'" else none)
+  else bif (w.1.startsWith "java." && decide (w.2 ≤ 1)) || (w.1.startsWith "jdk." && decide (w.2 ≤ 2)) then
+    some ("module " ++ w.1 ++ " of loader " ++ loader)
+  else none
+
+/-- The detail message of the `ClassCastException` for an object of type `s` cast to `t`. -/
+def castMsg (P : ClassTable) (s t : Ty) : SysMsg :=
+  match P.placeOf s, P.placeOf t with
+  | some ws, some wt =>
+    (match placeText ws, placeText wt with
+     | some ds, some dt =>
+       .text ("class " ++ P.typeName s ++ " cannot be cast to class " ++ P.typeName t ++ " (" ++
+         (bif ws == wt then P.typeName s ++ " and " ++ P.typeName t ++ " are in " ++ dt
+          else P.typeName s ++ " is in " ++ ds ++ "; " ++ P.typeName t ++ " is in " ++ dt) ++ ")")
+     | _, _ => .opaque)
+  | _, _ => .opaque
+
+/-- The detail message of the `ArrayStoreException` for storing an object of type `s`: the
+    name of its class. -/
+def storeMsg (P : ClassTable) (s : Ty) : SysMsg :=
+  bif P.isHiddenTy s || P.isRuntimeTy s then .opaque else .text (P.typeName s)
+
 end ClassTable
 
 namespace Program

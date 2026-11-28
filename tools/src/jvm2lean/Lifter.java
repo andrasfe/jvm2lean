@@ -636,8 +636,8 @@ public final class Lifter {
                     SV r = st.peek(0);
                     if (r.t != T.R) throw new LiftFailure("checkcast of a non-reference at " + st.pc);
                     String ok = fresh("ok");
-                    Node cce = sys(st, "classCast", "SysMsg.opaque");
                     String h0 = st.heap;
+                    Node cce = sys(st, "classCast", "(Heap.castMsgAt " + h0 + " P " + r.e + " " + leanTyTerm(x.ty) + ")");
                     st.pc++;
                     Node rest = exec(st);
                     return new Elim("Heap.withAssignable " + h0 + " P " + r.e + " " + leanTyTerm(x.ty) + " true",
@@ -813,8 +813,8 @@ public final class Lifter {
                     String ok = fresh("ok");
                     Node onNull = npe(st);
                     Node oob = sys(st, "arrayIndex", "(aioobeMsg " + i.e + " (Array.size " + d + "))");
-                    Node ase = sys(st, "arrayStore", "SysMsg.opaque");
                     String h0 = st.heap;
+                    Node ase = sys(st, "arrayStore", "(Heap.storeMsgAt " + h0 + " P " + v.e + ")");
                     st.setHeap("(Heap.put " + h0 + " " + a + " (HeapObj.rarr " + el + " (Array.setIfInBounds " + d
                         + " (BitVec.toNat " + i.e + ") " + v.e + ")))");
                     st.pc++;
