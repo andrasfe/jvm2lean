@@ -105,11 +105,25 @@ specification or, where that is silent, from what HotSpot does.
   class of the program before a lazy JVM would have loaded it. A class is part of the
   program if code refers to it; if a string constant names it in a place where classes are
   looked up by name; if a module of the run-time image provides it for a service the
-  program loads (`provides ... with ...`); or if it belongs to the JDK's locale data in
-  `java.base` (root and English; other locales are in `jdk.localedata` and unsupported).
-  Looking up any other name gives `ClassNotFoundException` if no class of that name exists
-  in the run-time image, the libraries or the subject (the translator records all names),
-  and is unsupported if one exists. Class loaders of the program's own are unsupported.
+  program loads (`provides ... with ...`); or if it belongs to the JDK's locale data: that
+  of `java.base` (root and English), and that of `jdk.localedata` for each language the
+  subject names — by a constant of `java.util.Locale` or by a string constant given to
+  `Locale.of`, `Locale.forLanguageTag`, a constructor of `Locale` or a `Locale.Builder`.
+  The implementations of security algorithms are found by name too
+  (`Provider.Service.newInstance`): a string constant given to a `getInstance` makes the
+  classes that implement an algorithm of that name for that kind of service part of the
+  program, with the provider that has them; `SecureRandom`, `KeyStore`,
+  `KeyManagerFactory` and `TrustManagerFactory` bring the algorithms the installation's
+  `java.security` names as their defaults. (The security providers are *not* included
+  wholesale as services: they implement hundreds of algorithms a program never asks for.)
+  These rules decide only how much of the JDK is translated; they are not trusted.
+  Looking up a name that is not part of the program gives `ClassNotFoundException` — or,
+  where the JDK's loaders read the class file from the image, "no such resource" — if no
+  class of that name exists in the run-time image, the libraries or the subject (the
+  translator records all names), and is unsupported if one exists. So a language whose
+  name the program computes, or an algorithm whose name it reads from a file, is reported
+  as unsupported, never answered as if the class did not exist. Class loaders of the
+  program's own are unsupported.
 
 - **Classes defined at run time are generated when the program is translated.** The model
   cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` therefore
@@ -162,7 +176,11 @@ specification or, where that is silent, from what HotSpot does.
   not depend on the answers. The tests run in a directory the harness empties before every
   run (so every test environment knows it is empty) and compare what is in it afterwards.
   The resources of the run-time image are not environment: the translator records their
-  names, and for `java.base` their bytes.
+  names, and for `java.base` their bytes. Nor is which files the installation has: the
+  harness records the files in the JDK's `conf` and `lib` directories (and the contents of
+  its configuration), and every test environment has exactly those — so the optional
+  files the JDK looks for (`lib/currency.properties`, ...) are absent in the model as they
+  are in the installation the tests ran on.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
