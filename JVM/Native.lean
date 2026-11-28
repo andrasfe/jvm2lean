@@ -56,6 +56,8 @@ structure Env where
   /-- The frames below the program's entry point, innermost first: a stack trace taken on the
       first thread ends with them. -/
   callers : List CallerFrame := []
+  /-- The working directory of the process: what a relative path name is relative to. -/
+  cwd : String := "/"
 
 /-- A field as reflection shows it (`java.lang.reflect.Field`): what the class file says. -/
 structure FieldMeta where
@@ -722,14 +724,40 @@ def fdOf (P : ClassTable) (h : Heap) (stream : Ref) : Option I32 :=
      | _ => none)
   | .null => none
 
-/-- Writing `bytes` to the stream: recorded for the standard output and error streams (file
-    descriptors 1 and 2), which the model assumes writable; other files are outside the model. -/
-def writeOut (P : ClassTable) (h : Heap) (stream : Ref) (bytes : List Nat) : NativeResult :=
+/-- Write `bytes` on the open file with descriptor number `n`: at its position, or at the end
+    if it was opened for appending; the position moves past them.  The record of a descriptor
+    is in the heap under its number (`Heap.named`): `descriptor n`, a one-element `long[]`
+    with the position; `descriptor n data`, the `byte[]` with the contents of the file;
+    `descriptor n append` if it was opened for appending. -/
+def Heap.fdWrite (h : Heap) (n : Nat) (bytes : List Nat) : Option Heap :=
+  let key := "descriptor " ++ toString n
+  match h.named.lookup key, h.named.lookup (key ++ " data") with
+  | some pc, some dc =>
+    (match h.get? pc, h.get? dc with
+     | some (.larr _ p), some (.iarr _ d) =>
+       let pos := bif (h.named.lookup (key ++ " append")).isSome then d.size else (p.getD 0 0#64).toNat
+       let old := d.toList
+       let new := old.take pos ++ List.replicate (pos - old.length) 0#32 ++
+         bytes.map (fun b => (BitVec.ofNat 8 b).signExtend 32) ++ old.drop (pos + bytes.length)
+       some ((h.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))
+     | _, _ => none)
+  | _, _ => none
+
+/-- Writing `bytes` to the stream: to standard output or standard error (file descriptors 1
+    and 2, which the model assumes writable) it is recorded as output; otherwise it goes into
+    the file the descriptor is open on.  `error`: the message of the IOException for a closed
+    stream, or for a file that was opened for reading only (`descriptor n readonly`). -/
+def writeOut (P : ClassTable) (h : Heap) (stream : Ref) (bytes : List Nat) : Except String NativeResult :=
   match fdOf P h stream with
   | some n =>
-    bif decide (n = 1#32) || decide (n = 2#32) then .ret none { h with out := (n.toNat, bytes) :: h.out }
-    else .fail (.unsupported "writing to a file")
-  | none => .fail (.unsupported "writing to a stream without a file descriptor")
+    bif decide (n = 1#32) || decide (n = 2#32) then .ok (.ret none { h with out := (n.toNat, bytes) :: h.out })
+    else bif n.slt 0#32 then .error "Stream Closed"
+    else bif (h.named.lookup ("descriptor " ++ toString n.toNat ++ " readonly")).isSome then .error "Bad file descriptor"
+    else
+      (match h.fdWrite n.toNat bytes with
+       | some h' => .ok (.ret none h')
+       | none => .ok (.fail (.unsupported "writing to a descriptor the model has no record of")))
+  | none => .ok (.fail (.unsupported "writing to a stream without a file descriptor"))
 
 /-- `System.arraycopy` between arrays of references when the component types do not make
     every store legal: elements are copied in order until one is not assignable (Javadoc:
@@ -1301,6 +1329,146 @@ def askText (env : Env) (refl : Meta) (what : String) (a : Nat) (h : Heap) : Nat
      | .error msg => throwIO refl msg h.ask)
   | none => .fail (badObj (h.get? a))
 
+/-- Set field `name` of the object at `a`. -/
+def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
+  match h.get? a with
+  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
+  | _ => h
+
+/-! ### The file system
+
+The file system is the environment's, until the program changes it.  What the program has
+created, written or removed is recorded in the heap under names (`Heap.named`), by absolute
+path: `file <path>` is the `byte[]` with the contents of a regular file; `dir <path>` a
+directory the program made; `gone <path>` something the program removed.  A path without a
+record is what the environment says (`"file attributes"`, `"file contents"`, `"directory
+entries"`) — except under a directory the program made or removed, where there is only what
+the records say.  The model's file system has no permissions, no times and no links of its
+own: every file that exists can be read and written; `.` and `..` are resolved in the
+name. -/
+
+/-- What a path leads to. -/
+inductive FsKind where
+  | absent
+  | file
+  | dir
+  /-- Something else (a device, a socket). -/
+  | other
+deriving DecidableEq
+
+/-- The parts of a path between slashes (`cur`: the part being read, backwards). -/
+def splitSlash : List Nat → List Nat → List (List Nat)
+  | [], cur => [cur.reverse]
+  | c :: cs, cur => bif decide (c = 47) then cur.reverse :: splitSlash cs [] else splitSlash cs (c :: cur)
+
+/-- The path with these components. -/
+def joinSlash (parts : List (List Nat)) : List Nat :=
+  match parts with
+  | [] => [47]
+  | _ => parts.foldr (fun c acc => 47 :: c ++ acc) []
+
+/-- The components of the absolute path that `p` names in the working directory `cwd`,
+    without `.`, `..` and empty components. -/
+def pathParts (cwd p : List Nat) : List (List Nat) :=
+  (splitSlash (bif (match p with | 47 :: _ => true | _ => false) then p else cwd ++ 47 :: p) []).foldl
+    (fun (acc : List (List Nat)) c =>
+      bif c.isEmpty || decide (c = [46]) then acc
+      else bif decide (c = [46, 46]) then acc.dropLast
+      else acc ++ [c]) []
+
+/-- The absolute path that `p` names in the working directory `cwd`. -/
+def absPath (cwd p : List Nat) : List Nat := joinSlash (pathParts cwd p)
+
+/-- The directory an absolute path is in. -/
+def parentPath (p : List Nat) : List Nat := joinSlash (pathParts [] p).dropLast
+
+/-- The directories an absolute path is under, nearest first. -/
+def ancestorPaths (p : List Nat) : List (List Nat) :=
+  let parts := pathParts [] p
+  (List.range parts.length).reverse.map fun n => joinSlash (parts.take n)
+
+def fsKey (kind : String) (p : List Nat) : String := kind ++ " " ++ String.ofList (p.map Char.ofNat)
+
+/-- What the heap records about the path itself. -/
+def Heap.fsOwn (h : Heap) (p : List Nat) : Option FsKind :=
+  bif (h.named.lookup (fsKey "gone" p)).isSome then some .absent
+  else bif (h.named.lookup (fsKey "file" p)).isSome then some .file
+  else bif (h.named.lookup (fsKey "dir" p)).isSome then some .dir
+  else none
+
+/-- Record what is at `p` now, in place of what was recorded before. -/
+def Heap.fsRecord (h : Heap) (p : List Nat) (kind : String) (a : Nat) : Heap :=
+  { h with named := (fsKey kind p, a) ::
+      h.named.filter fun e => !(e.1 == fsKey "file" p || e.1 == fsKey "dir" p || e.1 == fsKey "gone" p) }
+
+/-- What is at the absolute path `p`. -/
+def Heap.fsKind (env : Env) (h : Heap) (p : List Nat) : FsKind × Heap :=
+  match h.fsOwn p with
+  | some k => (k, h)
+  | none =>
+    bif (ancestorPaths p).any fun q => (h.fsOwn q).isSome then (.absent, h)
+    else
+      let x := (env.answer h.asked "file attributes" (p.map (BitVec.ofNat 64))).toNat % 4
+      (bif decide (x = 0) then .absent else bif decide (x = 1) then .other else bif decide (x = 2) then .file else .dir,
+       h.ask)
+
+/-- The `byte[]` with the contents of the regular file at `p`: the one the heap records, or
+    one made from the environment's bytes when the program first looks at the file. -/
+def Heap.fsData (env : Env) (h : Heap) (p : List Nat) : Except (List Nat) (Nat × Heap) :=
+  match h.named.lookup (fsKey "file" p) with
+  | some a => .ok (a, h)
+  | none =>
+    match env.text h.asked "file contents" p with
+    | .ok bytes =>
+      .ok (h.size, (h.ask.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)).fsRecord p "file" h.size)
+    | .error msg => .error msg
+
+/-- A new, empty regular file at `p` (or the file there, emptied). -/
+def Heap.fsCreate (h : Heap) (p : List Nat) : Nat × Heap :=
+  match h.named.lookup (fsKey "file" p) with
+  | some a => (a, h.put a (.iarr .byte #[]))
+  | none => (h.size, (h.alloc (.iarr .byte #[])).fsRecord p "file" h.size)
+
+/-- The names in the directory at `p`: what the environment lists (unless the program made the
+    directory), without what the program removed, and what the program made there. -/
+def Heap.fsEntries (env : Env) (h : Heap) (p : List Nat) : List (List Nat) × Heap :=
+  let pre := fsKey "" (bif decide (p = [47]) then [] else p) ++ "/"
+  -- (records are `<kind> <path>`: those of the children of `p`)
+  let child := fun (kind : String) (key : String) =>
+    bif key.startsWith (kind ++ pre) then
+      let rest := (key.drop (kind ++ pre).length).toString
+      bif rest.isEmpty || rest.contains '/' then none else some (utf16 rest)
+    else none
+  let made := h.named.filterMap fun e => (child "file" e.1).orElse fun _ => child "dir" e.1
+  let gone := h.named.filterMap fun e => child "gone" e.1
+  bif (h.fsOwn p).isSome || (ancestorPaths p).any fun q => (h.fsOwn q).isSome then (made.reverse, h)
+  else
+    match env.text h.asked "directory entries" p with
+    | .ok names =>
+      (((splitSlash names []).filter fun n => !n.isEmpty && !gone.contains n && !made.contains n) ++ made.reverse, h.ask)
+    | .error _ => (made.reverse, h.ask)
+
+/-- A new descriptor on the contents at `data`, positioned at the start: its number. -/
+def Heap.fdOpen (h : Heap) (data : Nat) (append readOnly : Bool) : Nat × Heap :=
+  let n := 3 + (h.named.filter fun p =>
+    p.1.startsWith "descriptor " && !p.1.endsWith " data" && !p.1.endsWith " append" && !p.1.endsWith " readonly").length
+  let key := "descriptor " ++ toString n
+  let h1 := h.alloc (.larr false #[0#64])
+  (n, { h1 with named := (key, h.size) :: (key ++ " data", data) ::
+                         (bif append then [(key ++ " append", 0)] else []) ++
+                         (bif readOnly then [(key ++ " readonly", 0)] else []) ++ h1.named })
+
+/-- The position and the contents of the open file with descriptor number `n`: the addresses
+    of the two records, the position, the bytes. -/
+def Heap.fdState (h : Heap) (n : Nat) : Option (Nat × Nat × Nat × Array I32) :=
+  let key := "descriptor " ++ toString n
+  match h.named.lookup key, h.named.lookup (key ++ " data") with
+  | some pc, some dc =>
+    (match h.get? pc, h.get? dc with
+     | some (.larr _ p), some (.iarr _ d) => some (pc, dc, (p.getD 0 0#64).toNat, d)
+     | _, _ => none)
+  | _, _ => none
+
 /-! ### Reading: standard input and files
 
 What a program reads comes from the environment: the bytes of standard input (`Env.stdin`),
@@ -1354,17 +1522,101 @@ def askFile (env : Env) (P : ClassTable) (what : String) (a : Nat) (h : Heap) (k
   | some us => .ret (some (k (env.answer h.asked what (us.map (BitVec.ofNat 64))))) h.ask
   | none => .fail (badObj (h.get? a))
 
+/-- Set the field `fd` of the `FileDescriptor` at `d` (and, for a file opened for writing, its
+    field `append`, as libjava's `fileOpen` does). -/
+def Heap.setFd (h : Heap) (P : ClassTable) (d : Nat) (n : Nat) (append : Option Bool) : Heap :=
+  let h1 := h.setFieldOf P d "fd" (.int (BitVec.ofNat 32 n))
+  match append with
+  | some a => h1.setFieldOf P d "append" (.int (bif a then 1#32 else 0#32))
+  | none => h1
+
+/-- Open the file `name` on the `FileDescriptor` at `d` (libjava `fileOpen`).  `write`: for
+    writing; `create`: made if it is not there; `truncate`: emptied; `append`: writes go to
+    the end.  FileNotFoundException "name (reason)" if it cannot be opened. -/
+def openFile (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (d : Nat) (name : List Nat)
+    (write create truncate append : Bool) : NativeResult :=
+  let p := absPath (utf16 env.cwd) name
+  let notFound := fun (why : String) (h' : Heap) => throwNamed refl "fileNotFound" (name ++ utf16 (" (" ++ why ++ ")")) h'
+  let opened := fun (data : Nat) (h' : Heap) =>
+    .ret none ((h'.fdOpen data append !write).2.setFd P d (h'.fdOpen data append !write).1 (bif write then some append else none))
+  match h.fsKind env p with
+  | (.dir, h1) => notFound "Is a directory" h1
+  | (.other, _) => .fail (.unsupported "opening something that is neither a file nor a directory")
+  | (.absent, h1) =>
+    bif create then
+      (match h1.fsKind env (parentPath p) with
+       | (.dir, h2) => opened (h2.fsCreate p).1 (h2.fsCreate p).2
+       | (.absent, h2) => notFound "No such file or directory" h2
+       | (_, h2) => notFound "Not a directory" h2)
+    else notFound "No such file or directory" h1
+  | (.file, h1) =>
+    bif truncate then opened (h1.fsCreate p).1 (h1.fsCreate p).2
+    else
+      (match h1.fsData env p with
+       | .ok (a, h2) => opened a h2
+       | .error msg => throwNamed refl "fileNotFound" (name ++ utf16 " (" ++ msg ++ utf16 ")") h1.ask)
+
+/-- `readBytes(b, off, len)` of a stream (libjava `readBytes`): NullPointerException for a null
+    array, IndexOutOfBoundsException for a bad range, 0 for `len = 0`, IOException "Stream
+    Closed" for a closed stream; otherwise the number of bytes read, or -1 at the end.  From a
+    regular file that is `len` bytes or what is left of the file (POSIX `read`; libjava
+    restarts an interrupted call); from standard input at least one byte and at most `len`,
+    and how many is the environment's choice (a pipe or a terminal delivers what it has). -/
+def readInto (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (b : Ref) (off len : I32) : NativeResult :=
+  match b with
+  | .null => .sys .nullPointer .none h
+  | .addr ba =>
+    (match h.get? ba, streamFd P h s with
+     | some (.iarr .byte data), some (_, fd) =>
+       bif off.slt 0#32 || len.slt 0#32 || decide (data.size < off.toNat + len.toNat) then
+         throwNamed refl "indexOutOfBounds" [] h
+       else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
+       else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+       else
+         (match unread env h fd.toNat with
+          | some (rest, pc, pos, h1) =>
+            bif rest.isEmpty then .ret (some (.int (-1#32))) h1
+            else
+              let most := min len.toNat rest.length
+              let n := bif decide (fd = 0#32) then 1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most else most
+              let h2 := bif decide (fd = 0#32) then h1.ask else h1
+              let chunk := rest.take n
+              let data' := (chunk.zipIdx).foldl (fun (acc : Array I32) p =>
+                acc.setIfInBounds (off.toNat + p.2) ((BitVec.ofNat 8 p.1).signExtend 32)) data
+              .ret (some (.int (BitVec.ofNat 32 n))) ((h2.put ba (.iarr .byte data')).setPosition pc (pos + n))
+          | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
+     | some (.iarr .byte _), none => .fail .stuck
+     | o, _ => .fail (badObj o))
+
+/-- `read0()` of a stream: one byte (0..255), or -1 at the end. -/
+def readOne (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) : NativeResult :=
+  match streamFd P h s with
+  | some (_, fd) =>
+    bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+    else
+      (match unread env h fd.toNat with
+       | some (b :: _, pc, pos, h1) => .ret (some (.int (BitVec.ofNat 32 b))) (h1.setPosition pc (pos + 1))
+       | some ([], _, _, h1) => .ret (some (.int (-1#32))) h1
+       | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
+  | none => .fail .stuck
+
+/-- With the open file of the stream at `s`: the addresses of its position and contents, the
+    position, the bytes.  IOException "Stream Closed" for a closed stream. -/
+def withFile (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (k : Nat → Nat → Nat → Array I32 → NativeResult) : NativeResult :=
+  match streamFd P h s with
+  | some (_, fd) =>
+    bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
+    else
+      (match h.fdState fd.toNat with
+       | some (pc, dc, pos, d) => k pc dc pos d
+       | none => .fail (.unsupported "a descriptor the model has no record of"))
+  | none => .fail .stuck
+
 /-! ### Threads
 
 With one thread (`JVM.run`) the operations that need another thread to act are outside the
 model; the machine of `JVM/Threads.lean` carries them out itself, before a native method is
 looked up here. -/
-
-/-- Set field `name` of the object at `a`. -/
-def Heap.setFieldOf (h : Heap) (P : ClassTable) (a : Nat) (name : String) (v : Value) : Heap :=
-  match h.get? a with
-  | some (.obj c fs) => h.put a (.obj c (P.setField c fs name v))
-  | _ => h
 
 /-- Record in the `Thread` object at `t` the JVM's code for its state
     (`Thread.FieldHolder.threadStatus`; HotSpot's `JavaThreadStatus`: 5 is RUNNABLE). -/
@@ -1863,13 +2115,25 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- "the precise definition of canonical form is system-dependent"; it resolves symbolic
   -- links by asking the file system)
   | "java/io/UnixFileSystem.canonicalize0:(Ljava/lang/String;)Ljava/lang/String;", [.ref _, .ref (.addr a)] =>
-    askText env refl "canonical path" a h
+    -- (`.`, `..` and repeated slashes are resolved in the name; what else the canonical form
+    -- of that path is — symbolic links — the environment says)
+    (match h.strUnits? a with
+     | some us =>
+       (match env.text h.asked "canonical path" (absPath (utf16 env.cwd) us) with
+        | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+        | .error msg => throwIO refl msg h.ask)
+     | none => .fail (badObj (h.get? a)))
   -- UnixFileSystem.getBooleanAttributes0 (stat): 0 if there is no such file; otherwise
   -- BA_EXISTS (1), with BA_REGULAR (2) for a regular file or BA_DIRECTORY (4) for a directory
   | "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I", [.ref _, .ref (.addr f)] =>
-    askFile env P "file attributes" f h fun x =>
-      .int (bif decide (x.toNat % 4 = 0) then 0#32 else bif decide (x.toNat % 4 = 1) then 1#32
-            else bif decide (x.toNat % 4 = 2) then 3#32 else 5#32)
+    (match filePath? P h f with
+     | some name =>
+       (match h.fsKind env (absPath (utf16 env.cwd) name) with
+        | (.absent, h1) => .ret (some (.int 0#32)) h1
+        | (.other, h1) => .ret (some (.int 1#32)) h1
+        | (.file, h1) => .ret (some (.int 3#32)) h1
+        | (.dir, h1) => .ret (some (.int 5#32)) h1)
+     | none => .fail (badObj (h.get? f)))
   -- Class loading.  The classes of the program are there from the start (the JVM is free to
   -- load eagerly, JVMS §5.4): each has been loaded by its defining loader.
   -- ClassLoader.findLoadedClass0(name): "the class with the given binary name if this loader
@@ -2018,58 +2282,15 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- Descriptors are numbered from 3 in the order they are opened.
   | "java/io/FileInputStream.open0:(Ljava/lang/String;)V", [.ref (.addr s), .ref (.addr na)] =>
     (match h.strUnits? na, streamFd P h s with
-     | some path, some (d, _) =>
-       (match env.text h.asked "file contents" path with
-        | .ok bytes =>
-          let n := 3 + (h.named.filter fun p => p.1.startsWith "descriptor " && !p.1.endsWith " data").length
-          let h1 := h.ask.alloc (.larr false #[0#64])
-          let h2 := h1.alloc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
-          let key := "descriptor " ++ toString n
-          (match h2.get? d with
-           | some (.obj dc dfs) =>
-             .ret none ({ h2 with named := (key, h.size) :: (key ++ " data", h1.size) :: h2.named }.put d
-               (.obj dc (P.setField dc dfs "fd" (.int (BitVec.ofNat 32 n)))))
-           | _ => .fail .stuck)
-        | .error msg => throwNamed refl "fileNotFound" (path ++ utf16 " (" ++ msg ++ utf16 ")") h.ask)
+     | some name, some (d, _) => openFile env refl P h d name false false false false
      | _, _ => .fail .stuck)
   -- FileInputStream.readBytes(b, off, len) (libjava `readBytes`): NullPointerException for a
   -- null array, IndexOutOfBoundsException for a bad range, 0 for len = 0, IOException
   -- "Stream Closed" for a closed stream; otherwise the number of bytes read, or -1 at the end
   | "java/io/FileInputStream.readBytes:([BII)I", [.ref (.addr s), .ref b, .int off, .int len] =>
-    (match b with
-     | .null => .sys .nullPointer .none h
-     | .addr ba =>
-       (match h.get? ba, streamFd P h s with
-        | some (.iarr .byte data), some (_, fd) =>
-          bif off.slt 0#32 || len.slt 0#32 || decide (data.size < off.toNat + len.toNat) then
-            throwNamed refl "indexOutOfBounds" [] h
-          else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
-          else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
-          else
-            (match unread env h fd.toNat with
-             | some (rest, pc, pos, h1) =>
-               bif rest.isEmpty then .ret (some (.int (-1#32))) h1
-               else
-                 let most := min len.toNat rest.length
-                 let n := 1 + (env.answer h1.asked "bytes read" [BitVec.ofNat 64 most]).toNat % most
-                 let chunk := rest.take n
-                 let data' := (chunk.zipIdx).foldl (fun (acc : Array I32) p =>
-                   acc.setIfInBounds (off.toNat + p.2) ((BitVec.ofNat 8 p.1).signExtend 32)) data
-                 .ret (some (.int (BitVec.ofNat 32 n))) ((h1.ask.put ba (.iarr .byte data')).setPosition pc (pos + n))
-             | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
-        | some (.iarr .byte _), none => .fail .stuck
-        | o, _ => .fail (badObj o)))
+    readInto env refl P h s b off len
   -- FileInputStream.read0(): one byte (0..255), or -1 at the end
-  | "java/io/FileInputStream.read0:()I", [.ref (.addr s)] =>
-    (match streamFd P h s with
-     | some (_, fd) =>
-       bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
-       else
-         (match unread env h fd.toNat with
-          | some (b :: _, pc, pos, h1) => .ret (some (.int (BitVec.ofNat 32 b))) (h1.setPosition pc (pos + 1))
-          | some ([], _, _, h1) => .ret (some (.int (-1#32))) h1
-          | none => .fail (.unsupported "reading from a descriptor the model has no record of"))
-     | none => .fail .stuck)
+  | "java/io/FileInputStream.read0:()I", [.ref (.addr s)] => readOne env refl P h s
   -- FileInputStream.available0(): how many bytes can be read without blocking: for a file
   -- the model opened, what is left of it; for standard input the environment's answer, at
   -- most what is left
@@ -2094,10 +2315,190 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.get? b with
      | some (.iarr .byte d) =>
        bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then
-         writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256)
+         (match writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256) with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
        else .fail (.unsupported "FileOutputStream.writeBytes outside the array")
      | o => .fail (badObj o))
-  | "java/io/FileOutputStream.write:(IZ)V", [.ref s, .int b, .int _] => writeOut P h s [b.toNat % 256]
+  | "java/io/FileOutputStream.write:(IZ)V", [.ref s, .int b, .int _] =>
+    (match writeOut P h s [b.toNat % 256] with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
+  -- FileOutputStream.open0(name, append) (libjava `fileOpen` with O_WRONLY | O_CREAT and
+  -- O_APPEND or O_TRUNC): the file is made if it is not there, and emptied unless it is opened
+  -- for appending.  FileNotFoundException "name (reason)" for a directory, or if the
+  -- directory the file would be in does not exist.
+  | "java/io/FileOutputStream.open0:(Ljava/lang/String;Z)V", [.ref (.addr s), .ref (.addr na), .int append] =>
+    (match h.strUnits? na, streamFd P h s with
+     | some name, some (d, _) => openFile env refl P h d name true true (decide (append = 0#32)) (decide (append ≠ 0#32))
+     | _, _ => .fail .stuck)
+  -- RandomAccessFile.open0(name, mode): mode 1 is read-only (the file must exist), with 2
+  -- (read-write) the file is made if it is not there; it is never emptied
+  | "java/io/RandomAccessFile.open0:(Ljava/lang/String;I)V", [.ref (.addr s), .ref (.addr na), .int mode] =>
+    (match h.strUnits? na, streamFd P h s with
+     | some name, some (d, _) => openFile env refl P h d name (decide ((mode.toNat / 2) % 2 = 1)) (decide ((mode.toNat / 2) % 2 = 1)) false false
+     | _, _ => .fail .stuck)
+  | "java/io/RandomAccessFile.readBytes0:([BII)I", [.ref (.addr s), .ref b, .int off, .int len] =>
+    readInto env refl P h s b off len
+  | "java/io/RandomAccessFile.read0:()I", [.ref (.addr s)] => readOne env refl P h s
+  | "java/io/RandomAccessFile.writeBytes0:([BII)V", [.ref s, .ref (.addr b), .int off, .int len] =>
+    (match h.get? b with
+     | some (.iarr .byte d) =>
+       bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then
+         (match writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256) with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
+       else throwNamed refl "indexOutOfBounds" [] h
+     | o => .fail (badObj o))
+  | "java/io/RandomAccessFile.write0:(I)V", [.ref s, .int b] =>
+    (match writeOut P h s [b.toNat % 256] with
+          | .ok r => r
+          | .error msg => throwNamed refl "ioException" (utf16 msg) h)
+  -- the position of an open file, its length, moving the position, cutting or extending it
+  | "java/io/RandomAccessFile.getFilePointer:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ pos _ => .ret (some (.long (BitVec.ofNat 64 pos))) h
+  | "java/io/FileInputStream.position0:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ pos _ => .ret (some (.long (BitVec.ofNat 64 pos))) h
+  | "java/io/RandomAccessFile.length0:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ _ d => .ret (some (.long (BitVec.ofNat 64 d.size))) h
+  | "java/io/FileInputStream.length0:()J", [.ref (.addr s)] =>
+    withFile refl P h s fun _ _ _ d => .ret (some (.long (BitVec.ofNat 64 d.size))) h
+  | "java/io/RandomAccessFile.seek0:(J)V", [.ref (.addr s), .long pos] =>
+    withFile refl P h s fun pc _ _ _ => .ret none (h.setPosition pc pos.toNat)
+  -- FileInputStream.skip0(n) (lseek SEEK_CUR): the position may go past the end, not before
+  -- the start; the answer is how far it moved
+  | "java/io/FileInputStream.skip0:(J)J", [.ref (.addr s), .long n] =>
+    withFile refl P h s fun pc _ pos _ =>
+      bif (BitVec.ofNat 64 pos + n).slt 0#64 then throwNamed refl "ioException" (utf16 "Invalid argument") h
+      else .ret (some (.long n)) (h.setPosition pc (BitVec.ofNat 64 pos + n).toNat)
+  -- RandomAccessFile.setLength0(n) (ftruncate): cut, or extended with zeros; a position past
+  -- the new end moves to it
+  | "java/io/RandomAccessFile.setLength0:(J)V", [.ref (.addr s), .long n] =>
+    withFile refl P h s fun pc dc pos d =>
+      .ret none (((h.put dc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).setPosition pc
+        (min pos n.toNat)))
+  -- is the descriptor open on a regular file?  One the model opened is; for standard input
+  -- the environment knows
+  | "java/io/FileInputStream.isRegularFile0:(Ljava/io/FileDescriptor;)Z", [.ref _, .ref (.addr d)] =>
+    (match h.field? P d "fd" with
+     | some (.int n) =>
+       bif (h.named.lookup ("descriptor " ++ toString n.toNat ++ " data")).isSome && !decide (n = 0#32) then .ret (boolVal true) h
+       else .ret (boolVal (decide ((env.answer h.asked "regular file" [n.zeroExtend 64]).toNat % 2 = 1))) h.ask
+     | _ => .fail .stuck)
+  | "java/io/FileDescriptor.sync0:()V", [.ref _] => .ret none h
+  -- java.io.File on Unix: questions about a path, and changes to the file system
+  | "java/io/UnixFileSystem.getLength0:(Ljava/io/File;)J", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.file, h1) =>
+          (match h1.fsData env p with
+           | .ok (a, h2) => .ret (some (.long (BitVec.ofNat 64 (match h2.get? a with | some (.iarr _ d) => d.size | _ => 0)))) h2
+           | .error _ => .ret (some (.long 0#64)) h1.ask)
+        | (.absent, h1) => .ret (some (.long 0#64)) h1
+        -- (the size of a directory or a device is the file system's business)
+        | (_, h1) => .ret (some (.long (env.answer h1.asked "file length" (p.map (BitVec.ofNat 64))))) h1.ask)
+     | none => .fail (badObj (h.get? f)))
+  | "java/io/UnixFileSystem.getLastModifiedTime0:(Ljava/io/File;)J", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) => .ret (some (.long 0#64)) h1
+        | (_, h1) => .ret (some (.long (env.answer h1.asked "file time" (p.map (BitVec.ofNat 64))))) h1.ask)
+     | none => .fail (badObj (h.get? f)))
+  -- (no permissions: what exists can be read, written and executed)
+  | "java/io/UnixFileSystem.checkAccess0:(Ljava/io/File;I)Z", [.ref _, .ref (.addr f), .int _] =>
+    (match filePath? P h f with
+     | some name =>
+       (match h.fsKind env (absPath (utf16 env.cwd) name) with
+        | (k, h1) => .ret (boolVal (decide (k ≠ .absent))) h1)
+     | none => .fail (badObj (h.get? f)))
+  -- createFileExclusively0(path) (open with O_CREAT | O_EXCL): false if something is there;
+  -- IOException if the directory is not
+  | "java/io/UnixFileSystem.createFileExclusively0:(Ljava/lang/String;)Z", [.ref _, .ref (.addr na)] =>
+    (match h.strUnits? na with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) =>
+          (match h1.fsKind env (parentPath p) with
+           | (.dir, h2) => .ret (boolVal true) (h2.fsCreate p).2
+           | (.absent, h2) => throwNamed refl "ioException" (utf16 "No such file or directory") h2
+           | (_, h2) => throwNamed refl "ioException" (utf16 "Not a directory") h2)
+        | (_, h1) => .ret (boolVal false) h1)
+     | none => .fail (badObj (h.get? na)))
+  -- delete0 (remove): a file, or a directory with nothing in it
+  | "java/io/UnixFileSystem.delete0:(Ljava/io/File;)Z", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) => .ret (boolVal false) h1
+        | (.dir, h1) =>
+          (match h1.fsEntries env p with
+           | ([], h2) => .ret (boolVal true) (h2.fsRecord p "gone" 0)
+           | (_, h2) => .ret (boolVal false) h2)
+        | (_, h1) => .ret (boolVal true) (h1.fsRecord p "gone" 0))
+     | none => .fail (badObj (h.get? f)))
+  -- createDirectory0 (mkdir): true if the directory was made
+  | "java/io/UnixFileSystem.createDirectory0:(Ljava/io/File;)Z", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.absent, h1) =>
+          (match h1.fsKind env (parentPath p) with
+           | (.dir, h2) => .ret (boolVal true) (h2.fsRecord p "dir" 0)
+           | (_, h2) => .ret (boolVal false) h2)
+        | (_, h1) => .ret (boolVal false) h1)
+     | none => .fail (badObj (h.get? f)))
+  -- list0 (readdir): the names in a directory, `null` if it is not one.  Their order is the
+  -- file system's ("there is no guarantee that the name strings in the resulting array will
+  -- appear in any specific order"): the environment says where the list starts.
+  | "java/io/UnixFileSystem.list0:(Ljava/io/File;)[Ljava/lang/String;", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       (match h.fsKind env p with
+        | (.dir, h1) =>
+          (match h1.fsEntries env p with
+           | (names, h2) =>
+             let k := bif decide (names.length ≤ 1) then 0 else (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length]).toNat % names.length
+             let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
+             let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
+               (acc.1.push (.addr (acc.2.newStringUnits n).1), (acc.2.newStringUnits n).2)) (#[], h3)
+             .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.cls Cls.string) r.1)))
+        | (_, h1) => .ret (some (.ref .null)) h1)
+     | none => .fail (badObj (h.get? f)))
+  -- rename0: a regular file moves (onto another regular file, which it replaces); other
+  -- cases are outside the model
+  | "java/io/UnixFileSystem.rename0:(Ljava/io/File;Ljava/io/File;)Z", [.ref _, .ref (.addr f), .ref (.addr g)] =>
+    (match filePath? P h f, filePath? P h g with
+     | some from_, some to_ =>
+       let p := absPath (utf16 env.cwd) from_
+       let q := absPath (utf16 env.cwd) to_
+       (match h.fsKind env p with
+        | (.absent, h1) => .ret (boolVal false) h1
+        | (.file, h1) =>
+          (match h1.fsKind env q, h1.fsData env p with
+           | (.dir, h2), _ => .ret (boolVal false) h2
+           | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
+           | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+           | (_, _), .ok (a, h3) =>
+             (match h3.fsKind env (parentPath q) with
+              | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+              | (_, h4) => .ret (boolVal false) h4))
+        | (_, _) => .fail (.unsupported "renaming a directory"))
+     | _, _ => .fail .stuck)
+  | "java/io/UnixFileSystem.setLastModifiedTime0:(Ljava/io/File;J)Z", _ => .fail (.unsupported "setting the time of a file")
+  | "java/io/UnixFileSystem.setReadOnly0:(Ljava/io/File;)Z", _ => .fail (.unsupported "file permissions")
+  | "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", _ => .fail (.unsupported "file permissions")
+  | "java/io/UnixFileSystem.getSpace0:(Ljava/io/File;I)J", [.ref _, .ref _, .int t] =>
+    .ret (some (.long (env.answer h.asked "disk space" [t.zeroExtend 64] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  | "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J", [.ref _, .ref _] =>
+    .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "longest file name" []).toNat % 4096)))) h.ask
   -- Enum constants (called from the model's version of Class.getEnumConstantsShared, which
   -- in the JDK finds and calls the method `values()` by reflection)
   | "jvm2lean/Boot.enumValues:(Ljava/lang/Class;)[Ljava/lang/Object;", [.ref r] =>

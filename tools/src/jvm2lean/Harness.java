@@ -1524,11 +1524,89 @@ public final class Harness {
         return sb.toString();
     }
 
+    // ---- the file system -------------------------------------------------------------
+
+    /**
+     * The directory the harness empties before every run and looks into after it: the working
+     * directory, if {@code -Djvm2lean.sandbox} names it, it has no symbolic link in its path
+     * and it was empty when the harness started.  Without the property the harness touches no
+     * file (and what a run leaves in the file system is not part of its outcome).
+     */
+    private static final Path SANDBOX = sandbox();
+
+    private static Path sandbox() {
+        String p = System.getProperty("jvm2lean.sandbox");
+        if (p == null) return null;
+        try {
+            Path s = Path.of(p);
+            if (!s.isAbsolute() || !s.toRealPath().toString().equals(p) || !p.equals(System.getProperty("user.dir"))) {
+                throw new IllegalStateException("jvm2lean.sandbox must be the working directory, by its real path: " + p);
+            }
+            try (java.util.stream.Stream<Path> in = Files.list(s)) {
+                if (in.findAny().isPresent()) throw new IllegalStateException("jvm2lean.sandbox is not empty: " + p);
+            }
+            return s;
+        } catch (IOException e) {
+            throw new IllegalStateException("jvm2lean.sandbox: " + e);
+        }
+    }
+
+    /** Remove everything in the sandbox (links are removed, not followed). */
+    private static void cleanSandbox() {
+        if (SANDBOX == null) return;
+        try {
+            Files.walkFileTree(SANDBOX, new java.nio.file.SimpleFileVisitor<Path>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) throws IOException {
+                    Files.delete(f);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException {
+                    if (!d.equals(SANDBOX)) Files.delete(d);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot empty the sandbox: " + e);
+        }
+    }
+
+    /**
+     * What a run left in the sandbox: {@code | fs} and, by path, {@code F<path>=<bytes>} for a
+     * regular file and {@code D<path>} for a directory (paths relative to the sandbox, in
+     * hexadecimal).  Mirror of {@code showFs} in Run/Text.lean.
+     */
+    private static String fsSnapshot() {
+        if (SANDBOX == null) return "";
+        TreeMap<String, String> entries = new TreeMap<>();
+        try (java.util.stream.Stream<Path> in = Files.walk(SANDBOX)) {
+            for (Path f : (Iterable<Path>) in::iterator) {
+                if (f.equals(SANDBOX)) continue;
+                String rel = SANDBOX.relativize(f).toString();
+                if (Files.isDirectory(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) entries.put(rel, "D" + Ir.hex(rel));
+                else if (Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                    entries.put(rel, "F" + Ir.hex(rel) + "=" + java.util.HexFormat.of().formatHex(Files.readAllBytes(f)));
+                } else entries.put(rel, "O" + Ir.hex(rel));
+            }
+        } catch (IOException | java.io.UncheckedIOException e) {
+            throw new IllegalStateException("cannot read the sandbox: " + e);
+        }
+        if (entries.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(" | fs");
+        for (String e : entries.values()) sb.append(' ').append(e);
+        return sb.toString();
+    }
+
     /** {@code withCallers}: for methods run by {@link #runInThread}, with the frames below them. */
     public static String settings(boolean withCallers) throws ReflectiveOperationException {
         Class<?> raw = Class.forName("jdk.internal.util.SystemProps$Raw");
         StringBuilder sb = new StringBuilder();
         if (withCallers) sb.append(callerLines());
+        // the working directory; and the sandbox, which every run finds empty
+        sb.append("cwd ").append(Ir.hex(System.getProperty("user.dir"))).append('\n');
+        if (SANDBOX != null) sb.append("sandbox ").append(Ir.hex(SANDBOX.toString())).append('\n');
         Method vm = raw.getDeclaredMethod("vmProperties");
         vm.setAccessible(true);
         for (String s : (String[]) vm.invoke(null)) if (s != null) sb.append("vmprop ").append(Ir.hex(s)).append('\n');
@@ -1579,6 +1657,7 @@ public final class Harness {
             STDIN.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         java.io.PrintStream out0 = System.out;
         java.io.PrintStream err0 = System.err;
+        cleanSandbox();
         System.setOut(stdStream(o1, System.getProperty("stdout.encoding")));
         System.setErr(stdStream(o2, System.getProperty("stderr.encoding")));
         Thread t = new Thread(null, () -> {
@@ -1607,6 +1686,6 @@ public final class Harness {
         if (out[0] == null && why[0] == null) why[0] = "harness:no result";
         if (out[0] == null) return null;
         // not flushed: what is still in a stream's own buffer has not been written
-        return out[0] + written(1, o1) + written(2, o2);
+        return out[0] + written(1, o1) + written(2, o2) + fsSnapshot();
     }
 }

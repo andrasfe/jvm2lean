@@ -111,6 +111,22 @@ public final class Transcriber {
         "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
+        // the file system (JVM/Native.lean: files the program creates, writes and removes)
+        "java/io/FileOutputStream.open0:(Ljava/lang/String;Z)V", "java/io/RandomAccessFile.open0:(Ljava/lang/String;I)V",
+        "java/io/RandomAccessFile.readBytes0:([BII)I", "java/io/RandomAccessFile.read0:()I",
+        "java/io/RandomAccessFile.writeBytes0:([BII)V", "java/io/RandomAccessFile.write0:(I)V",
+        "java/io/RandomAccessFile.getFilePointer:()J", "java/io/RandomAccessFile.length0:()J",
+        "java/io/RandomAccessFile.seek0:(J)V", "java/io/RandomAccessFile.setLength0:(J)V",
+        "java/io/FileInputStream.position0:()J", "java/io/FileInputStream.length0:()J", "java/io/FileInputStream.skip0:(J)J",
+        "java/io/FileInputStream.isRegularFile0:(Ljava/io/FileDescriptor;)Z", "java/io/FileDescriptor.sync0:()V",
+        "java/io/UnixFileSystem.getLength0:(Ljava/io/File;)J", "java/io/UnixFileSystem.getLastModifiedTime0:(Ljava/io/File;)J",
+        "java/io/UnixFileSystem.checkAccess0:(Ljava/io/File;I)Z", "java/io/UnixFileSystem.createFileExclusively0:(Ljava/lang/String;)Z",
+        "java/io/UnixFileSystem.delete0:(Ljava/io/File;)Z", "java/io/UnixFileSystem.createDirectory0:(Ljava/io/File;)Z",
+        "java/io/UnixFileSystem.list0:(Ljava/io/File;)[Ljava/lang/String;",
+        "java/io/UnixFileSystem.rename0:(Ljava/io/File;Ljava/io/File;)Z",
+        "java/io/UnixFileSystem.setLastModifiedTime0:(Ljava/io/File;J)Z", "java/io/UnixFileSystem.setReadOnly0:(Ljava/io/File;)Z",
+        "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", "java/io/UnixFileSystem.getSpace0:(Ljava/io/File;I)J",
+        "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J",
         "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
         "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
         "java/lang/invoke/MethodHandleNatives.staticFieldOffset:(Ljava/lang/invoke/MemberName;)J",
@@ -238,7 +254,10 @@ public final class Transcriber {
         // Formatter: the DecimalFormatSymbols of the locale used last (never handed out)
         "java/util/Formatter.DFS",
         // tables of powers that grow on demand; their contents are fixed
-        "java/math/BigDecimal.BIG_TEN_POWERS_TABLE", "java/math/BigInteger.powerCache");
+        "java/math/BigDecimal.BIG_TEN_POWERS_TABLE", "java/math/BigInteger.powerCache",
+        // set by the static initialiser of java.lang.ref.Cleaner; read to get at the
+        // implementation of a Cleaner object, which exists only after that initialiser has run
+        "jdk/internal/ref/CleanerImpl.cleanerImplAccess");
 
     /** class -> key of the synthetic initialiser that stands for its {@code <clinit>} plus start-up actions. */
     public final Map<String, String> clinitOverride = new HashMap<>();

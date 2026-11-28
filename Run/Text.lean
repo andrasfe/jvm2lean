@@ -264,6 +264,11 @@ structure Settings where
   stdin : List Nat := []
   /-- The frames below the methods the harness runs (lines `caller ...`), innermost first. -/
   callers : Array CallerFrame := #[]
+  /-- The working directory of the JVM (line `cwd <hex>`). -/
+  cwd : String := "/"
+  /-- A directory that is empty when a run starts (line `sandbox <hex>`): the harness
+      clears it before every run, so every test environment knows what is in it. -/
+  sandbox : Option String := none
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
@@ -301,6 +306,17 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
     some (if hi == 0.0 || hi.isInf then hi else hi * Float.sqrt (1.0 + (lo / hi) * (lo / hi)))
   | _, _ => none
 
+/-- Where a path is with respect to the directory the harness keeps empty: 0 elsewhere (or
+    there is no such directory), 1 the directory itself or one it is in, 2 inside it. -/
+def Settings.place (s : Settings) (path : List Nat) : Nat :=
+  match s.sandbox with
+  | none => 0
+  | some d =>
+    let sb := utf16 d
+    if path == sb || path == [47] || (path ++ [47]).isPrefixOf sb then 1
+    else if (sb ++ [47]).isPrefixOf path then 2
+    else 0
+
 /-- An environment with the recorded settings.  Three kinds, so that an outcome that
     depends on the environment shows up as a difference between runs:
     * `seed = 1`: what a JVM typically answers — the C library's value for a `Math` function
@@ -314,6 +330,11 @@ def libm (name : String) (args : List (BitVec 64)) : Option Float :=
 def Settings.env (s : Settings) (seed : Nat) : Env where
   answer := fun k what args =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
+    -- the directory the harness keeps empty: it and the directories it is in are directories,
+    -- nothing is in it (in every environment)
+    if what == "file attributes" && s.place (args.map (·.toNat)) != 0 then
+      BitVec.ofNat 64 (if s.place (args.map (·.toNat)) == 1 then 3 else 0)
+    else
     match libm what args with
     | some r =>
       let b := r.toBits.toNat
@@ -365,11 +386,21 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
   platformProps := s.platformProps.toList
   stdin := s.stdin
   callers := s.callers.toList
+  cwd := s.cwd
   -- text answers: the text itself; with a prefix; or an I/O error / scrambled text
   text := fun k what arg =>
     let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
+    -- in and above the directory the harness keeps empty: no links (a path is its own
+    -- canonical form), no files, no entries
+    if s.place arg != 0 && what == "canonical path" then .ok arg
+    else if s.place arg == 2 && what == "file contents" then .error (utf16 "No such file or directory")
+    else if what == "directory entries" then
+      (if s.place arg == 2 || s.sandbox == some (String.ofList (arg.map Char.ofNat)) then .ok []
+       else if seed == 1 then .ok []
+       else if seed == 2 then .ok (utf16 "a/b")
+       else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok (utf16 (toString (random % 100))))
     -- no file can be opened in one environment; in the other every file is empty
-    if what == "file contents" then
+    else if what == "file contents" then
       (if seed == 1 then .error (utf16 "No such file or directory")
        else if seed == 2 then .ok []
        else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok [random % 256, 10])
@@ -576,6 +607,14 @@ def parseSettings (text : String) : Except String Settings := do
             moduleName := md, moduleVersion := v, format := fmt }
         out := { out with callers := out.callers.push frame }
       | _, _, _, _, _, _, _, _ => throw s!"bad line: {line}"
+    | ["cwd", v] =>
+      match unhex v with
+      | some d => out := { out with cwd := d }
+      | none => throw s!"bad line: {line}"
+    | ["sandbox", v] =>
+      match unhex v with
+      | some d => out := { out with sandbox := some d }
+      | none => throw s!"bad line: {line}"
     | ["stdin"] => out := { out with stdin := [] }
     | ["stdin", v] =>
       match unhex v with
@@ -1020,15 +1059,38 @@ def showOut (h : Heap) (skip : Nat) : String :=
     if bs.isEmpty then "" else s!" | out{fd} " ++ hexBytes bs
   of 1 ++ of 2
 
+/-- What the run left in the directory the harness keeps empty: ` | fs` and, by path, `F<path>=<bytes>`
+    for a regular file and `D<path>` for a directory (paths relative to the directory, in
+    hexadecimal).  Mirror of `Harness.fsSnapshot`. -/
+def showFs (sandbox : Option String) (h : Heap) : String :=
+  match sandbox with
+  | none => ""
+  | some d =>
+    let pre := d ++ "/"
+    let entries := h.named.filterMap fun (key, a) =>
+      if key.startsWith ("file " ++ pre) then
+        let rel := (key.drop ("file " ++ pre).length).toString
+        match h.get? a with
+        | some (.iarr _ data) => some (rel, "F" ++ hex rel ++ "=" ++ hexBytes (data.toList.map fun b => b.toNat % 256))
+        | _ => none
+      else if key.startsWith ("dir " ++ pre) then
+        let rel := (key.drop ("dir " ++ pre).length).toString
+        some (rel, "D" ++ hex rel)
+      else none
+    match (entries.toArray.qsort fun x y => x.1 < y.1).toList with
+    | [] => ""
+    | es => " | fs" ++ es.foldl (fun acc e => acc ++ " " ++ e.2) ""
+
 /-- Canonical one-line rendering of an outcome; the Java harness prints the same format. -/
-def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) : Option Outcome → String
+def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) (sandbox : Option String) :
+    Option Outcome → String
   | none => "outoffuel"
   | some .stuck => "stuck"
   | some (.unsupported w) => "unsupported " ++ hex w
   | some (.threw a h) =>
     (match h.get? a with
      | some (.obj c _) => s!"threw {className P c} {showMsg P h a}"
-     | _ => "threw ?") ++ showArgs P refl c h {} ++ showOut h skip
+     | _ => "threw ?") ++ showArgs P refl c h {} ++ showOut h skip ++ showFs sandbox h
   | some (.returned rv h) =>
     let shown : String × DumpSt := match rv with
       | none => ("ret void", {})
@@ -1047,7 +1109,7 @@ def showOutcome (P : Program) (refl : Meta) (c : Case) (skip : Nat) : Option Out
              ("ret obj " ++ st.out, st)
          | _ => ("ret " ++ showAt P h 2 a, {}))
       | some .top => ("ret top", {})
-    shown.1 ++ showArgs P refl c h shown.2 ++ showOut h skip
+    shown.1 ++ showArgs P refl c h shown.2 ++ showOut h skip ++ showFs sandbox h
 
 /-- `JVM.run` with a bound on the number of objects: the differential tester only compares
     runs in which the real JVM allocated little (`Harness.MAX_ALLOCATION`), so a model run that
@@ -1106,7 +1168,7 @@ def bootHeap (l : Loaded) (P : Program) (trace : Bool := false) : Except String 
     -- `runFast` is `run` (`JVM.runFast_eq`)
     match (if trace then runTraced P else runFast P) 100000000 (.invoke (.static c g) [] {}) with
     | some (.returned _ h) => .ok h
-    | o => .error ("the start-up did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 o ++
+    | o => .error ("the start-up did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 none o ++
         (match o with | some (.unsupported w) => " (" ++ w ++ ")" | _ => ""))
 
 /-- The machine with threads (`JVM.runThreadsWith` with the fast steps, which are the model's:
@@ -1124,19 +1186,21 @@ def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (t
         let isExec := match cfg1.threads[cfg1.cur]? with
           | some t => (match t.pending with | Pending.req (Req.exec _ _ _) => true | _ => false)
           | none => false
-        let go := fun (_ : Unit) =>
-          match cfg1.step env refl P (stepNextFast P) with
-          | .error o => (some o, steps + (bif isExec then 1 else 0))
-          | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
-        if trace then
-          match cfg1.threads[cfg1.cur]? with
-          | some t =>
-            (match t.pending with
-             | Pending.req (Req.exec m fr _) => if fr.pc == 0 then dbgTrace s!"T{cfg1.cur}   {m.name}" go else go ()
-             | Pending.req (Req.init c _) => dbgTrace s!"T{cfg1.cur} init {className P c}" go
-             | _ => go ())
-          | none => go ()
-        else go ()
+        -- (with `trace`: each method entry and class initialisation on standard error)
+        let cfg1 := if trace then
+            (match cfg1.threads[cfg1.cur]? with
+             | some t =>
+               (match t.pending with
+                | Pending.req (Req.exec m fr _) =>
+                  if fr.pc == 0 then dbgTrace s!"T{cfg1.cur}   {m.name}" fun _ => cfg1 else cfg1
+                | Pending.req (Req.init c _) => dbgTrace s!"T{cfg1.cur} init {className P c}" fun _ => cfg1
+                | _ => cfg1)
+             | none => cfg1)
+          else cfg1
+        -- (the recursive call is the last thing done: a long run is a loop, not a deep stack)
+        match cfg1.step env refl P (stepNextFast P) with
+        | .error o => (some o, steps + (bif isExec then 1 else 0))
+        | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
 
 /-- A test environment: the environment, the program in it, and the heap its cases start in. -/
 structure TestEnv where
@@ -1144,6 +1208,8 @@ structure TestEnv where
   refl : Meta
   P : Program
   heap : Heap
+  /-- The directory the harness keeps empty (what a run leaves in it is part of its outcome). -/
+  sandbox : Option String := none
 
 /-- Initialise the classes named in `names` that are part of the program, in order. -/
 def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except String Heap :=
@@ -1156,7 +1222,7 @@ def warmUp (l : Loaded) (P : Program) (names : Array String) (h : Heap) : Except
       | some c =>
         match runFast P 100000000 (.init c h) with
         | some (.returned _ h') => .ok h'
-        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 o)) (.ok h)
+        | o => .error ("initialising " ++ name ++ " before the cases did not complete: " ++ showOutcome P l.refl { id := "", cls := 0, method := 0, fuel := 0, args := #[] } 0 none o)) (.ok h)
 
 /-- Do the environments `es` give the outcome `s` too?  With the instructions they executed
     until the answer was known. -/
@@ -1210,7 +1276,7 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
         | some (.returned _ h') => h'.asked - h0.asked
         | some (.threw _ h') => h'.asked - h0.asked
         | _ => 0
-      (showOutcome P e.refl c h0.out.length o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
+      (showOutcome P e.refl c h0.out.length e.sandbox o ++ (if showAsked && asked > 0 then s!" | asked {asked}" else ""),
        (match o with | some (.unsupported _) => true | none => true | _ => false), o2.2)
     match one e₁ with
     | (s₁, final, n₁) =>
