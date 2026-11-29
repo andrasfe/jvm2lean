@@ -3734,6 +3734,8 @@ def Heap.sockToEnv (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : 
 inductive Connecting where
   | made (h : Heap)
   | refused (h : Heap)
+  /-- The system has no address for the attempt (EADDRNOTAVAIL). -/
+  | unassignable (h : Heap)
   | other (r : NativeResult)
 
 /-- The end of the attempt of socket `n` to connect to an address and port. -/
@@ -3742,9 +3744,10 @@ def sockConnecting (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : 
   match h.sstate n with
   | some 1 =>
     bif h.isDgram n then .other (dgramConnect env h n dst port)
-    -- (no socket has port 0: how the attempt fails is the system's — refused on one, "can't
-    -- assign requested address" on another)
-    else bif decide (port = 0) then .other (.fail (.unsupported "a connection to port 0"))
+    -- (no socket has port 0: how the attempt fails is the system's — "can't assign requested
+    -- address" on one, as on macOS, refused on another)
+    else bif decide (port = 0) then
+      (bif agrees (env.answer h.asked "connection to port 0 has no address" []) then .unassignable h.ask else .refused h.ask)
     else bif isLoopbackAddr dst || isAnyAddr dst then
       -- this machine: a socket of the program that listens on the port, at that address or at
       -- the wildcard address
@@ -3804,6 +3807,7 @@ def sockConnect (env : Env) (refl : Meta) (h : Heap) (n : Nat) (remote : List Na
   | .refused h' =>
     bif later then .ret (some (.int (-2#32))) (h'.sset n "connecting" 2)
     else throwNet refl "connectException" (utf16 "Connection refused") h'
+  | .unassignable h' => throwNet refl "bindException" (utf16 "Can't assign requested address") h'
   | .other r => r
 
 /-- The answer to the connection socket `n` is making without blocking (`connecting`: 1 it

@@ -601,6 +601,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- sockets: a port the program asks for is free; where nobody of the program listens, a
       -- connection is refused; the reuse-port option exists
       | "port in use" => 0
+      | "connection to port 0 has no address" => (seed - 1)
       -- (a connection is not reset before the program has read what was sent, and a write to
       -- a connection the other end has closed does not fail yet)
       | "connection reset" => 0
