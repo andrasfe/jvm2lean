@@ -2821,7 +2821,11 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
   -- whenever it is asked for
   let ino := env.answer 0 "file inode" (bif decide (ident = 0) then path else [BitVec.ofNat 64 ident])
   let dev := env.answer 0 "file device" []
-  let owner := env.answer (h.asked + 3) "file owner" path
+  -- (the owner: a user in the low sixteen bits, a group above — the environment's, until the
+  -- program has changed it: `chown`)
+  let owner : I64 := match h.named.lookup (fsAbout "owner" ident p) with
+    | some o => BitVec.ofNat 64 o
+    | none => env.answer (h.asked + 3) "file owner" path
   let time := lowBits 31 (env.answer (h.asked + 4) "file time" path)
   -- (a file has the names the program has given it)
   let links := match kind with
@@ -2840,6 +2844,20 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
    ("st_mtime_sec", .long (sec "mtime")), ("st_mtime_nsec", .long (nsec "mtime")),
    ("st_ctime_sec", .long time), ("st_ctime_nsec", .long 0#64), ("st_birthtime_sec", .long time), ("st_birthtime_nsec", .long 0#64)].foldl
     set (h.asks 6)
+
+/-- `chown(uid, gid)` on what is at `p` (a file: with the contents `ident`); -1 leaves the user
+    or the group as it is.  The owner it has already is no change; whether the system lets the
+    program make another one the owner is the environment's (EPERM if not). -/
+def Heap.fsChown (h : Heap) (env : Env) (refl : Meta) (ident : Nat) (p : List Nat) (uid gid : I32) : NativeResult :=
+  let now := match h.named.lookup (fsAbout "owner" ident p) with
+    | some o => o
+    | none => (env.answer h.asked "file owner" (p.map (BitVec.ofNat 64))).toNat
+  let u := bif decide (uid = -1#32) then now % 65536 else uid.toNat % 65536
+  let g := bif decide (gid = -1#32) then now / 65536 % 65536 else gid.toNat % 65536
+  bif decide (u = now % 65536) && decide (g = now / 65536 % 65536) then .ret none (h.asks 2)
+  else bif agrees (env.answer (h.asked + 1) "change of owner allowed" [BitVec.ofNat 64 u, BitVec.ofNat 64 g]) then
+    .ret none ((h.asks 2).fsKeep (fsAbout "owner" ident p) (u + 65536 * g))
+  else throwUnix refl "EPERM" (h.asks 2)
 
 /-- `chmod` as `java.io.File` does it: the permission bits of what is at `p` become `f` of
     what they are (the program's, or the environment's); false if nothing is there. -/
@@ -4904,6 +4922,29 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
            | .error _ => .fail (.unsupported "a second name for a file the program cannot read"))
         | (_, h1) => .fail (.unsupported "a second name for what is neither a file nor a directory"))
      | _, _ => none)
+  -- chown0(path, uid, gid), lchown0 (the link itself), fchown0(fd, uid, gid)
+  | "sun/nio/fs/UnixNativeDispatcher.chown0:(JII)V", [.long pa, .int uid, .int gid] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (.file, h1) =>
+        (match h1.fsData env p with
+         | .ok (a, h2) => h2.fsChown env refl a p uid gid
+         | .error _ => h1.ask.fsChown env refl 0 p uid gid)
+      | (_, h1) => h1.fsChown env refl 0 p uid gid
+  | "sun/nio/fs/UnixNativeDispatcher.lchown0:(JII)V", [.long pa, .int uid, .int gid] =>
+    (linkPathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (.file, h1) =>
+        (match h1.fsData env p with
+         | .ok (a, h2) => h2.fsChown env refl a p uid gid
+         | .error _ => h1.ask.fsChown env refl 0 p uid gid)
+      | (_, h1) => h1.fsChown env refl 0 p uid gid
+  | "sun/nio/fs/UnixNativeDispatcher.fchown0:(III)V", [.int fd, .int uid, .int gid] =>
+    (match h.fdState fd.toNat with
+     | some (_, dc, _, _) => some (h.fsChown env refl dc [] uid gid)
+     | none => some (.fail (.unsupported "the owner of what is no open file of the program's")))
   -- futimens0(fd, access, modification), utimensat0(dirfd, path, access, modification, flags):
   -- the times of a file, in nanoseconds since 1970, as the JDK gives both
   | "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V", [.int fd, .long access, .long modification] =>

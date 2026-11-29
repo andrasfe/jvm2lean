@@ -632,6 +632,10 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- a collection the program asks for takes what nothing holds but weak and phantom
       -- references; what soft references hold it keeps (HotSpot, while memory is not short)
       | "collector reclaims" => (if args.getD 0 0 == 1 then 1 else 0)
+      -- one user owns what the program sees — an ordinary one, who cannot give a file to
+      -- another, or the administrator, who can
+      | "file owner" => (if seed == 1 then 501 + 65536 * 20 else 0)
+      | "change of owner allowed" => (if seed == 1 then 1 else 0)
       | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>
         (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)

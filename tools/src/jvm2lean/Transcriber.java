@@ -229,6 +229,8 @@ public final class Transcriber {
         "sun/nio/ch/UnixDomainSockets.init:()Z", "sun/nio/ch/UnixDomainSockets.socket0:()I",
         "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I",
         "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B",
+        "sun/nio/fs/UnixNativeDispatcher.chown0:(JII)V", "sun/nio/fs/UnixNativeDispatcher.lchown0:(JII)V",
+        "sun/nio/fs/UnixNativeDispatcher.fchown0:(III)V",
         "sun/nio/fs/UnixNativeDispatcher.link0:(JJ)V", "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V",
         "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V", "sun/nio/fs/UnixNativeDispatcher.fsetxattr0:(IJJI)V",
         "sun/nio/fs/UnixNativeDispatcher.fgetxattr0:(IJJI)I", "sun/nio/fs/UnixNativeDispatcher.fremovexattr0:(IJ)V",

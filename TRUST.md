@@ -225,9 +225,13 @@ specification or, where that is silent, from what HotSpot does.
   `java.nio.file` with file channels work on the same records, through the JDK's own code
   down to its native methods, which the model implements (`JVM/Native.lean`: the file
   system; `nioCall`). Simplifications:
-  - no users: `chown`, renaming a directory with contents and Unicode normalisation of
-    path names (macOS) are unsupported; where a file is kept (its file store: mount point,
-    type, size and free space) and the names of its owner and group are the environment's;
+  - renaming a directory with contents and Unicode normalisation of path names (macOS)
+    are unsupported; where a file is kept (its file store: mount point, type, size and free
+    space) and the names of its owner and group are the environment's. So is the owner
+    itself, a user and a group by number: `chown` to the owner a file has is no change, and
+    whether the system lets the program give it another is the environment's answer (in the
+    typical test environments one user owns everything the program sees — an ordinary one
+    who cannot give files away, or the administrator, who can);
   - a file is its contents, whatever its names: a hard link (`link`) is a second name for
     the same contents, permissions and times, and a file has as many links as the program
     has given it names. The times of the last access and modification that the program
