@@ -420,6 +420,7 @@ def isLinkageOnly (key : String) : Bool :=
   key == "java/net/InetAddress.init:()V" || key == "java/net/Inet4Address.init:()V" ||
   key == "java/net/Inet6Address.init:()V" || key == "java/net/NetworkInterface.init:()V" ||
   key == "sun/nio/ch/UnixDispatcher.init:()V" ||
+  key == "com/sun/management/internal/OperatingSystemImpl.initialize0:()V" ||
   key == "jdk/internal/misc/VM.initialize:()V" ||
   -- tells the JVM which Module object stands for the boot loader's unnamed module
   key == "jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V" ||
@@ -4522,6 +4523,61 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       match env.text h.asked "content type of extension" us with
       | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
       | .error _ => .ret (some (.ref .null)) h.ask
+  -- File stores (BSD, macOS).  getmntonname0(path): where the file system that has the file
+  -- is mounted; getfsstat/fsstatEntry/endfsstat: the mounted file systems, one after the
+  -- other — the model lists those the program has asked about, each with the device, type and
+  -- options the environment gives it; statvfs0: its size.  All of it the environment's.
+  | "sun/nio/fs/BsdNativeDispatcher.getmntonname0:(J)[B", [.long pa] =>
+    (pathAt env h pa).map fun p =>
+      match env.text h.asked "mount point" p with
+      | .ok m =>
+        let h1 := h.ask
+        let h2 := bif (h1.named.lookup (fsKey "mount" m)).isSome then h1 else { h1 with named := h1.named ++ [(fsKey "mount" m, 0)] }
+        .ret (some (.ref (.addr (h2.newBytes (utf8Of m)).1))) (h2.newBytes (utf8Of m)).2
+      | .error _ => throwUnix refl "ENOENT" h.ask
+  | "sun/nio/fs/BsdNativeDispatcher.getfsstat:()J", [] =>
+    some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.alloc (.larr false #[0#64])))
+  | "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I", [.long it, .ref (.addr entry)] =>
+    (match h.get? it.toNat with
+     | some (.larr f d) =>
+       let mounts := h.named.filterMap fun e =>
+         bif e.1.startsWith "mount " then some ((e.1.drop 6).toString.toList.map keyUnit) else none
+       (match mounts[(d.getD 0 0#64).toNat]? with
+        | some m =>
+          let piece := fun (acc : Heap) (x : String × String) =>
+            let bytes := match env.text acc.asked x.2 m with | .ok r => utf8Of r | .error _ => []
+            ((acc.ask.newBytes bytes).2).setFieldOf P entry x.1 (.ref (.addr (acc.ask.newBytes bytes).1))
+          let h1 := [("name", "mounted device"), ("fstype", "file system type"), ("opts", "mount options")].foldl piece h
+          let h2 := ((h1.newBytes (utf8Of m)).2).setFieldOf P entry "dir" (.ref (.addr (h1.newBytes (utf8Of m)).1))
+          let h3 := h2.setFieldOf P entry "dev" (.long (env.answer 0 "file device" [] &&& 0xFFFFFFFF#64))
+          some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))
+        | none => some (.ret (some (.int (-1 : BitVec 32))) h))
+     | _ => some (.fail (.unsupported "a list of mounted file systems the model has no record of")))
+  | "sun/nio/fs/BsdNativeDispatcher.endfsstat:(J)V", [.long _] => some (.ret none h)
+  | "sun/nio/fs/UnixNativeDispatcher.statvfs0:(JLsun/nio/fs/UnixFileStoreAttributes;)V", [.long pa, .ref (.addr attrs)] =>
+    (pathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (_, h1) =>
+        let path := p.map (BitVec.ofNat 64)
+        -- (blocks of some size; of them free, and of the free ones available to the program)
+        let size := 512 * 2 ^ ((env.answer h1.asked "file store block size" path).toNat % 8)
+        let blocks := (env.answer (h1.asked + 1) "file store blocks" path).toNat % 2 ^ 44
+        let free := blocks - (env.answer (h1.asked + 2) "file store blocks in use" path).toNat % (blocks + 1)
+        let avail := free - (env.answer (h1.asked + 3) "file store blocks kept back" path).toNat % (free + 1)
+        .ret none ([("f_frsize", size), ("f_blocks", blocks), ("f_bfree", free), ("f_bavail", avail)].foldl
+          (fun (acc : Heap) (x : String × Nat) => acc.setFieldOf P attrs x.1 (.long (BitVec.ofNat 64 x.2))) { h1 with asked := h1.asked + 4 })
+  -- getpwuid(uid), getgrgid(gid): the name of a user or a group, which the system knows or not
+  | "sun/nio/fs/UnixNativeDispatcher.getpwuid:(I)[B", [.int uid] =>
+    some (match env.text h.asked "user with id" [uid.toNat] with
+          | .ok r => bif r.isEmpty then throwUnix refl "ENOENT" h.ask
+                     else .ret (some (.ref (.addr (h.ask.newBytes (utf8Of r)).1))) (h.ask.newBytes (utf8Of r)).2
+          | .error _ => throwUnix refl "ENOENT" h.ask)
+  | "sun/nio/fs/UnixNativeDispatcher.getgrgid:(I)[B", [.int gid] =>
+    some (match env.text h.asked "group with id" [gid.toNat] with
+          | .ok r => bif r.isEmpty then throwUnix refl "ENOENT" h.ask
+                     else .ret (some (.ref (.addr (h.ask.newBytes (utf8Of r)).1))) (h.ask.newBytes (utf8Of r)).2
+          | .error _ => throwUnix refl "ENOENT" h.ask)
   -- symlink0(target, link): a new symbolic link, which keeps the bytes of `target` as they are
   -- (they are looked at when the link is followed)
   | "sun/nio/fs/UnixNativeDispatcher.symlink0:(JJ)V", [.long ta, .long la] =>
@@ -4929,6 +4985,23 @@ def isThreadNative (key : String) : Bool :=
   key == socketReadvKey || key == dgramReceiveKey || key == dgramReadKey || key == dgramReadvKey ||
   key == socketWriteKey || key == socketWritevKey || key == kqueuePollKey
 
+/-- The numbers of the JVM's account of itself (java.lang.management): the native methods
+    without parameters, of the classes that read the JVM's counters and the system's, which
+    give a number or yes or no. -/
+def isManagementNumber (key : String) : Bool :=
+  (key.startsWith "sun/management/VMManagementImpl." || key.startsWith "sun/management/GarbageCollectorImpl." ||
+   key.startsWith "com/sun/management/internal/OperatingSystemImpl." || key.startsWith "sun/management/HotspotThread.") &&
+  (key.endsWith ":()Z" || key.endsWith ":()I" || key.endsWith ":()J" || key.endsWith ":()D")
+
+/-- Such a number: the environment's — a count or a time is not negative, a share (a load) is
+    a number of type `double`, of which nothing is assumed. -/
+def managementCall (env : Env) (key : String) (h : Heap) : NativeResult :=
+  let a := env.answer h.asked ("management: " ++ (key.takeWhile fun c => c != ':').toString) []
+  bif key.endsWith ":()Z" then .ret (boolVal (decide (a.toNat % 2 = 0))) h.ask
+  else bif key.endsWith ":()I" then .ret (some (.int (BitVec.ofNat 32 (a.toNat % 2147483648)))) h.ask
+  else bif key.endsWith ":()J" then .ret (some (.long (a &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  else .ret (some (.double (F64.canon a))) h.ask
+
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
   .fail (.unsupported ("thread operation " ++ what ++ " (needs the machine with threads)"))
@@ -4982,6 +5055,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | _ => .fail .stuck) else
   bif isLinkedSite key then callMember refl P args true h else
   bif (tidAccess env key args h).isSome then (tidAccess env key args h).getD (.fail .stuck) else
+  bif isManagementNumber key then managementCall env key h else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
@@ -6120,6 +6194,24 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "process id" []).toNat % 4194304)))) h.ask
   -- Runtime.gc(): "a suggestion"; the model has no garbage collector
   | "java/lang/Runtime.gc:()V", [_] => .ret none h
+  -- ModelEnv (tools/rt): the questions that the model's Java code for the system's
+  -- libraries asks the environment — a number about a number, a text about a text (`null`:
+  -- the environment has none)
+  | "jdk/internal/misc/ModelEnv.ask:(Ljava/lang/String;J)J", [.ref (.addr w), .long about] =>
+    (match h.strUnits? w with
+     | some us => .ret (some (.long (env.answer h.asked (String.ofList (us.map Char.ofNat)) [about]))) h.ask
+     | none => .fail .stuck)
+  | "jdk/internal/misc/ModelEnv.text:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", [.ref (.addr w), .ref (.addr about)] =>
+    (match h.strUnits? w, h.strUnits? about with
+     | some us, some arg =>
+       (match env.text h.asked (String.ofList (us.map Char.ofNat)) arg with
+        | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+        | .error _ => .ret (some (.ref .null)) h.ask)
+     | _, _ => .fail .stuck)
+  -- is the process in a session with the window system (macOS)?  If it is not, the JDK is
+  -- headless by default: the environment's
+  | "sun/awt/PlatformGraphicsInfo.isInAquaSession:()Z", [] =>
+    .ret (boolVal (decide ((env.answer h.asked "session with the window system" []).toNat % 2 = 0))) h.ask
   -- the environment variables: name, value, name, value, ... as byte arrays
   | "java/lang/ProcessEnvironment.environ:()[[B", [] =>
     let r := env.environ.foldl (fun (acc : Array Ref × Heap) nv =>

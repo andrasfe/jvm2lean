@@ -101,8 +101,9 @@ kqueue, the JDK's portable selector, asynchronous channels, and the JDK's HTTP a
 on top of them are there);
 classes whose bytes are made at run time (hidden classes,
 `LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
-the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's
-desktop, management and preferences libraries; the frames of the program's caller beyond
+the JDK's own generated classes are there); calls of native code (`Linker`); what the
+JDK's desktop library draws or shows, the JVM's own objects for its threads and collectors
+(`ThreadInfo`, the platform's MBean server); the frames of the program's caller beyond
 their names; the JVM's own threads in a list of all threads. Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a

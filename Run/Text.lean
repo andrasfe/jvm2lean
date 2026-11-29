@@ -533,6 +533,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- (no other processes, no locks of other processes on the program's files)
       -- (a process is the same process whenever it is asked about: it started when it started)
       else if what == "process start time" && seed ≤ 2 then BitVec.ofNat 64 (1700000000000 * seed + (args.getD 0 0).toNat)
+      else if what == "session with the window system" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
       else if what == "processes" && seed ≤ 2 then 0
       else if what == "file lock held elsewhere" && seed ≤ 2 then 0
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
@@ -752,6 +753,17 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
        else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok [random % 256, 10])
     -- (the system has no word on what a file's extension says of its content: the JDK's own table decides)
     else if what == "content type of extension" && seed ≤ 2 then .error []
+    -- (one file system, mounted at the root; users and groups have names; the user's
+    -- preferences have nothing of the program's; the JVM's management interface is version 4)
+    else if what == "mount point" && seed ≤ 2 then .ok [47]
+    else if what == "mounted device" && seed ≤ 2 then .ok (utf16 "/dev/disk1s1")
+    else if what == "file system type" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "apfs" else "hfs"))
+    else if what == "mount options" && seed ≤ 2 then .ok (utf16 "rw")
+    else if what == "user with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))
+    else if what == "group with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "staff" else "wheel"))
+    else if what == "preferences node" && seed ≤ 2 then .error []
+    else if what == "management version" && seed ≤ 2 then .ok (utf16 "4.0")
+    else if what == "arguments of the JVM" && seed ≤ 2 then .ok (if seed == 1 then [] else utf16 "-Xmx1g")
     -- (a process: the program it runs and its user are known in the typical environments)
     else if what == "process command" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "/usr/bin/java" else "/opt/jdk/bin/java"))
     else if what == "process user" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))

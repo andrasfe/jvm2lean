@@ -177,8 +177,10 @@ specification or, where that is silent, from what HotSpot does.
   down to its native methods, which the model implements (`JVM/Native.lean`: the file
   system; `nioCall`). Simplifications:
   - no users and no times the program can set; `chown`, `setLastModified`, extended
-    attributes, file stores, renaming a directory with contents and Unicode normalisation
-    of path names (macOS) are unsupported;
+    attributes, hard links, renaming a directory with contents and Unicode normalisation
+    of path names (macOS) are unsupported; where a file is kept (its file store: mount
+    point, type, size and free space) and the names of its owner and group are the
+    environment's;
   - symbolic links: those the program makes (`symlink`) are followed by the model — in
     every directory of a path, and at its end where the system call follows (`stat`,
     `open`; not `lstat`, `unlink`, `rename`) —, `..` after a link goes to the directory the
@@ -471,6 +473,25 @@ specification or, where that is silent, from what HotSpot does.
   The differential tests run a program with threads under three schedules (the running
   thread as long as it can run, for a slice of 2^20 steps; a switch after every step;
   arbitrary) and report it as environment-dependent when the outcomes differ.
+
+- **The system's libraries beyond the JVM's own.** Some of the JDK's modules reach the
+  system through native libraries of their own. Loading one is nothing a program sees, and
+  the model has these of their native methods — each the environment's answer, about which
+  nothing is assumed; any other is reported by its name:
+  - `java.lang.management`: the JVM's account of itself. Counts, times and sizes
+    (`VMManagementImpl`, the operating system's bean, a collector's counts) are numbers of
+    the environment's; the use of memory is four of them that fit a `MemoryUsage`. The
+    objects a JVM makes itself for its threads, memory pools and collectors (`ThreadInfo`,
+    `getGarbageCollectorMXBeans`), and with them the platform's MBean server, are
+    unsupported.
+  - `java.util.prefs` (macOS: the system's preferences): a file of preferences is the
+    environment's until the program changes it — a node the program has not looked at is
+    asked for once, then the model has it (Java code of the model:
+    `jdk.internal.misc.ModelEnv`, `tools/rt`).
+  - `java.desktop` without a display: geometry, colours, images in memory and beans are
+    the JDK's own code; whether the process is in a session with the window system (and so
+    not headless by default) is the environment's; everything that draws, measures text or
+    talks to the window system is native code the model does not have.
 
 - **Stack traces.** `Throwable.fillInStackTrace` makes a JVM record its stack. `JVM.run`
   keeps no stack: the record it stores is an object of which only the identity is known,

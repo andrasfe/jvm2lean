@@ -507,6 +507,80 @@ public final class Boot {
         });
     }
 
+    /** The replaced methods that are static (the others above are instance methods, or named in {@link #patch}). */
+    private static final java.util.Set<String> STATIC_PATCHES = new java.util.HashSet<>();
+
+    /**
+     * The method with this key is a call of the static method {@code name} of {@code target}
+     * with the method's parameters, whose result it returns.
+     */
+    private static void delegate(String key, boolean isStatic, ClassDesc target) {
+        String name = key.substring(key.indexOf('.') + 1, key.indexOf(':'));
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(key.substring(key.indexOf(':') + 1));
+        if (isStatic) STATIC_PATCHES.add(key);
+        PATCHES.put(key, cb -> {
+            int slot = isStatic ? 0 : 1;
+            for (ClassDesc pd : mt.parameterList()) {
+                java.lang.classfile.TypeKind k = java.lang.classfile.TypeKind.from(pd);
+                cb.loadLocal(k, slot);
+                slot += k.slotSize();
+            }
+            cb.invokestatic(target, name, mt).return_(java.lang.classfile.TypeKind.from(mt.returnType()));
+        });
+    }
+
+    static {
+        // What the system hands a program as Java objects, by native code of libraries other than
+        // the JVM's own: Java code of the model (jdk.internal.misc.ModelEnv, tools/rt) over
+        // questions to the environment.
+        ClassDesc env = ClassDesc.ofInternalName("jdk/internal/misc/ModelEnv");
+        // java.util.prefs on macOS: the system's preferences
+        for (String m : new String[] {
+                "addNode:(Ljava/lang/String;Ljava/lang/String;JJ)Z", "removeNode:(Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "addChildToNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)Z",
+                "removeChildFromNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "addKeyToNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "removeKeyFromNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "getKeyFromNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)Ljava/lang/String;",
+                "getChildrenForNode:(Ljava/lang/String;Ljava/lang/String;JJ)[Ljava/lang/String;",
+                "getKeysForNode:(Ljava/lang/String;Ljava/lang/String;JJ)[Ljava/lang/String;",
+                "synchronize:(Ljava/lang/String;JJ)Z", "currentUser:()J", "anyUser:()J", "currentHost:()J", "anyHost:()J"}) {
+            delegate("java/util/prefs/MacOSXPreferencesFile." + m, true, env);
+        }
+        // java.lang.management: the JVM's account of itself.  The version of the JVM's management
+        // interface, what of it the JVM supports, the arguments it was started with, and the
+        // use of memory (a MemoryUsage, whose constructor checks the numbers) — the numbers
+        // themselves are natives of the model (JVM/Native.lean: managementCall).
+        ClassDesc vm = ClassDesc.ofInternalName("sun/management/VMManagementImpl");
+        STATIC_PATCHES.add("sun/management/VMManagementImpl.getVersion0:()Ljava/lang/String;");
+        PATCHES.put("sun/management/VMManagementImpl.getVersion0:()Ljava/lang/String;", cb -> {
+            cb.loadConstant("management version").loadConstant("");
+            cb.invokestatic(env, "text", MethodTypeDesc.of(CD_String, CD_String, CD_String)).areturn();
+        });
+        STATIC_PATCHES.add("sun/management/VMManagementImpl.initOptionalSupportFields:()V");
+        PATCHES.put("sun/management/VMManagementImpl.initOptionalSupportFields:()V", cb -> {
+            String[] fields = {"compTimeMonitoringSupport", "threadContentionMonitoringSupport", "currentThreadCpuTimeSupport",
+                "otherThreadCpuTimeSupport", "objectMonitorUsageSupport", "synchronizerUsageSupport", "threadAllocatedMemorySupport",
+                "gcNotificationSupport", "remoteDiagnosticCommandsSupport"};
+            for (int i = 0; i < fields.length; i++) {
+                cb.loadConstant("management supports");
+                cb.loadConstant((long) i).invokestatic(env, "flag", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_String, ConstantDescs.CD_long))
+                    .putstatic(vm, fields[i], ConstantDescs.CD_boolean);
+            }
+            cb.return_();
+        });
+        PATCHES.put("sun/management/VMManagementImpl.getVmArguments0:()[Ljava/lang/String;",
+            cb -> cb.invokestatic(env, "vmArguments", MethodTypeDesc.of(CD_String.arrayType())).areturn());
+        ClassDesc usage = ClassDesc.of("java.lang.management.MemoryUsage");
+        PATCHES.put("sun/management/MemoryImpl.getMemoryUsage0:(Z)Ljava/lang/management/MemoryUsage;", cb -> {
+            cb.iload(1).invokestatic(env, "memoryUsage", MethodTypeDesc.of(ConstantDescs.CD_long.arrayType(), ConstantDescs.CD_boolean)).astore(2);
+            cb.new_(usage).dup();
+            for (int i = 0; i < 4; i++) cb.aload(2).loadConstant(i).laload();
+            cb.invokespecial(usage, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long, ConstantDescs.CD_long,
+                ConstantDescs.CD_long, ConstantDescs.CD_long)).areturn();
+        });
+    }
+
     /** The code that replaces the body of the method with this key, if it is replaced. */
     public static Optional<CodeModel> patch(String key) {
         Consumer<CodeBuilder> body = PATCHES.get(key);
@@ -519,6 +593,7 @@ public final class Boot {
             (ClassBuilder clb) -> clb.withMethodBody(name, MethodTypeDesc.ofDescriptor(desc),
                 key.startsWith("java/lang/System.") || key.startsWith("java/lang/Terminator.")
                     || key.startsWith("java/lang/Class.forName0:") || key.startsWith("jdk/internal/reflect/")
+                    || STATIC_PATCHES.contains(key)
 
                     ? ClassFile.ACC_STATIC : 0,
                 body::accept));

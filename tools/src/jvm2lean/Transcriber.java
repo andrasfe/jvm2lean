@@ -228,7 +228,11 @@ public final class Transcriber {
         "sun/nio/ch/UnixFileDispatcherImpl.lock0:(Ljava/io/FileDescriptor;ZJJZ)I",
         "sun/nio/ch/UnixFileDispatcherImpl.release0:(Ljava/io/FileDescriptor;JJ)V",
         "java/lang/ProcessHandleImpl$Info.info0:(J)V", "java/lang/Thread.getThreads:()[Ljava/lang/Thread;",
-        "java/lang/ProcessHandleImpl.getProcessPids0:(J[J[J[J)I",
+        "java/lang/ProcessHandleImpl.getProcessPids0:(J[J[J[J)I", "sun/awt/PlatformGraphicsInfo.isInAquaSession:()Z",
+        "sun/nio/fs/BsdNativeDispatcher.getmntonname0:(J)[B", "sun/nio/fs/BsdNativeDispatcher.getfsstat:()J",
+        "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I", "sun/nio/fs/BsdNativeDispatcher.endfsstat:(J)V",
+        "sun/nio/fs/UnixNativeDispatcher.statvfs0:(JLsun/nio/fs/UnixFileStoreAttributes;)V",
+        "sun/nio/fs/UnixNativeDispatcher.getpwuid:(I)[B", "sun/nio/fs/UnixNativeDispatcher.getgrgid:(I)[B",
         "sun/nio/fs/UTIFileTypeDetector.probe0:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;",
         "sun/nio/fs/UnixNativeDispatcher.realpath0:(J)[B", "sun/nio/fs/UnixNativeDispatcher.opendir0:(J)J",
@@ -325,7 +329,8 @@ public final class Transcriber {
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
             || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
-            || key.startsWith(MODEL_NET + ".")
+            || key.startsWith(MODEL_NET + ".") || key.startsWith(MODEL_ENV + ".")
+            || MANAGEMENT_MODELLED.matcher(key).matches()
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -2111,6 +2116,14 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for questions to the environment (tools/rt: jdk.internal.misc.ModelEnv). */
+    public static final String MODEL_ENV = "jdk/internal/misc/ModelEnv";
+
+    /** The numbers of the JVM's account of itself (JVM/Native.lean: managementCall): methods without parameters. */
+    private static final java.util.regex.Pattern MANAGEMENT_MODELLED = java.util.regex.Pattern.compile(
+        "(sun/management/VMManagementImpl|sun/management/GarbageCollectorImpl|com/sun/management/internal/OperatingSystemImpl"
+        + "|sun/management/HotspotThread)\\.[A-Za-z0-9]+:\\(\\)[ZIJD]|com/sun/management/internal/OperatingSystemImpl\\.initialize0:\\(\\)V");
+
     /** The model's class for what the JVM does when a class initialisation fails (tools/rt: java.lang.ModelInit). */
     public static final String MODEL_INIT = "java/lang/ModelInit";
 
@@ -2121,6 +2134,8 @@ public final class Transcriber {
     private void initFailures() {
         ClassInfo mn = classes.addSynthetic(modelClass(MODEL_NET), true);
         mn.module = "java.base";
+        ClassInfo me = classes.addSynthetic(modelClass(MODEL_ENV), true);
+        me.module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
         mi.module = "java.base";
         useClass(mi.name);
