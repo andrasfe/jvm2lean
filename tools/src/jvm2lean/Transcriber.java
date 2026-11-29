@@ -100,6 +100,7 @@ public final class Transcriber {
         "sun/nio/ch/KQueue.keventSize:()I", "sun/nio/ch/KQueue.identOffset:()I", "sun/nio/ch/KQueue.filterOffset:()I",
         "sun/nio/ch/KQueue.flagsOffset:()I", "sun/nio/ch/KQueue.create:()I", "sun/nio/ch/KQueue.register:(IIII)I",
         "sun/nio/ch/KQueue.poll:(IJIJ)I", "sun/nio/ch/UnixAsynchronousSocketChannelImpl.checkConnect:(I)V",
+        "java/net/Inet4AddressImpl.isReachable0:([BI[BI)Z", "java/net/Inet6AddressImpl.isReachable0:([BII[BII)Z",
         "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
         // datagram sockets
         "sun/nio/ch/NativeSocketAddress.AFINET:()I", "sun/nio/ch/NativeSocketAddress.AFINET6:()I",
@@ -2130,6 +2131,17 @@ public final class Transcriber {
                 || (owner.equals("jdk/internal/misc/Unsafe") && n.equals("ensureClassInitialized"))
                 || (owner.equals("jdk/internal/access/SharedSecrets") && n.equals("ensureClassInitialized"))
                 || (owner.equals("java/lang/invoke/MethodHandles$Lookup") && n.equals("ensureInitialized"));
+            // (the HTTP client makes its filters from their classes: HttpClientImpl.addFilter(X.class)
+            // hands them to FilterFactory, which calls X's constructor without parameters by
+            // reflection)
+            if ((owner.equals("jdk/internal/net/http/FilterFactory") || owner.equals("jdk/internal/net/http/HttpClientImpl"))
+                    && n.equals("addFilter")) {
+                if (k > 0 && ins.get(k - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                        && lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
+                    membersNamed(ce.asInternalName(), null, true);
+                }
+                continue;
+            }
             if (initCall) {
                 if (k > 0 && ins.get(k - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
                         && lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
