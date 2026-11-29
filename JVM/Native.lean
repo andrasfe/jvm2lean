@@ -4072,6 +4072,11 @@ def interfacesOk (d : List Nat) : Bool :=
   | count :: rest => decide (count ≤ 8) && (List.range count).foldl iface (some rest) == some []
   | [] => false
 
+/-- A record `struct pollfd` from its first six bytes: the descriptor (four bytes, the low
+    one first) and the events asked for (two). -/
+def pollRecord (b0 b1 b2 b3 e0 e1 : Nat) : Nat × Nat :=
+  (b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1)
+
 /-- The array of `numfds` records `struct pollfd` (descriptor: 4 bytes; events asked for: 2
     bytes; events found: 2 bytes; the low byte first) in memory at `addr`: descriptors and
     events asked for. -/
@@ -4080,7 +4085,7 @@ def pollFds (h : Heap) (addr numfds : Nat) : Option (List (Nat × Nat)) :=
   | some (a, p) =>
     (List.range numfds).foldr (fun i acc =>
       match h.readBytes a (p + 8 * i) 6, acc with
-      | some [b0, b1, b2, b3, e0, e1], some r => some ((b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1) :: r)
+      | some [b0, b1, b2, b3, e0, e1], some r => some (pollRecord b0 b1 b2 b3 e0 e1 :: r)
       | _, _ => none) (some [])
   | none => none
 

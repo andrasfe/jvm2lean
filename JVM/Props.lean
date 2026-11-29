@@ -83,4 +83,12 @@ theorem sync_after : endsWithSync #[120, 156, 0, 0, 0, 255, 255] = true := by de
 theorem sync_short : endsWithSync #[0, 255, 255] = false := by decide
 theorem sync_other : endsWithSync #[1, 0, 255, 255, 0] = false := by decide
 
+/-! ### A record of `poll` (`pollRecord`)
+
+The JDK asks `poll` for events of the low byte only (readable, writable), and its descriptors
+are small numbers: no run has a second byte that is not zero. -/
+
+theorem pollRecord_bytes : pollRecord 1 2 3 4 5 6 = (1 + 2 * 256 + 3 * 65536 + 4 * 16777216, 5 + 6 * 256) := by decide
+theorem pollRecord_low : pollRecord 7 0 0 0 4 0 = (7, 4) := by decide
+
 end JVM.Props
