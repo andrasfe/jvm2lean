@@ -466,7 +466,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
        let pos := (args.getD 3 0).toNat
        if seed ≤ 2 then
          (if ready == 0 then u64 (if timed == 0 then spurious else 0)
-          else if seed == 1 then u64 (if pos < ready then pos else 0)
+          else if seed == 1 then u64 (if pos < ready then (if k % 1048576 == 0 then (pos + 1) % ready else pos) else 0)
           else u64 ((pos + 1) % ready))
        else
          -- (Elsewhere any thread that can go on may be the next, and at any step time may pass
@@ -511,9 +511,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- threads: which thread runs (`args`: how many are ready, how many wait for a time-out,
       -- how many could wake up without a reason, and the position of the running one among the
       -- ready, or their number if it is not ready; the answer is a position in that order).
-      -- Seed 1: the running thread as long as it can run; seed 2: the next ready one after
-      -- every step; both let a time-out pass only when no thread is ready, and never wake a
-      -- thread without a reason.  Other seeds: any thread that can go on.
+      -- Seed 1: the running thread as long as it can run, for a slice of 2^20 questions (a
+      -- thread that never waits — a task repeated at a rate it cannot keep — does not keep
+      -- the others from running for ever); seed 2: the next ready one after every step; both
+      -- let a time-out pass only when no thread is ready, and never wake a thread without a
+      -- reason.  Other seeds: any thread that can go on.
       if what == "schedule" && seed ≤ 2 then
         (let ready := (args.getD 0 0).toNat
          let timed := (args.getD 1 0).toNat
@@ -522,7 +524,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
          -- no thread is ready: the first that waits for a time-out; if there is none, nothing
          -- happens (the position after the last candidate)
          if ready == 0 then BitVec.ofNat 64 (if timed == 0 then spurious else 0)
-         else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
+         else if seed == 1 then BitVec.ofNat 64 (if pos < ready then (if k % 1048576 == 0 then (pos + 1) % ready else pos) else 0)
          else BitVec.ofNat 64 ((pos + 1) % ready))
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
