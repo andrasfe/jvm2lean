@@ -91,4 +91,33 @@ are small numbers: no run has a second byte that is not zero. -/
 theorem pollRecord_bytes : pollRecord 1 2 3 4 5 6 = (1 + 2 * 256 + 3 * 65536 + 4 * 16777216, 5 + 6 * 256) := by decide
 theorem pollRecord_low : pollRecord 7 0 0 0 4 0 = (7, 4) := by decide
 
+/-! ### The bound of an answer (`lowBits`)
+
+Where the environment's answer must be a number that is not negative, the model keeps its low
+bits.  What is asked for — a time, a size — the test environments answer with small numbers. -/
+
+theorem lowBits_all : lowBits 63 0xFFFFFFFFFFFFFFFF#64 = 0x7FFFFFFFFFFFFFFF#64 := by decide
+theorem lowBits_47 : lowBits 47 0xFFFFFFFFFFFFFFFF#64 = 0x7FFFFFFFFFFF#64 := by decide
+theorem lowBits_32 : lowBits 32 0x100000005#64 = 5#64 := by decide
+theorem lowBits_31 : lowBits 31 0x80000007#64 = 7#64 := by decide
+theorem lowBits_small : lowBits 47 1234#64 = 1234#64 := by decide
+
+/-! ### What the environment says of a file store, and of a path
+
+The test environments give a file store blocks of one size, and say the same of a path
+whenever they are asked: no run shows that the block size is a power of two of the answer's
+choosing, or that every question about a path is a question of its own. -/
+
+theorem storeBlockSize_least : storeBlockSize 0#64 = 512 := by decide
+theorem storeBlockSize_usual : storeBlockSize 3#64 = 4096 := by decide
+theorem storeBlockSize_most : storeBlockSize 15#64 = 65536 := by decide
+
+/-- An environment that answers every question with 2 (of a path: "a file"). -/
+def twoEnv : Env := { answer := fun _ _ _ => 2#64, hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What is at a path the program has not touched is asked of the environment — once: the
+    next question is another. -/
+theorem fsKind_asks : (({} : Heap).fsKind twoEnv [47, 97]).2.asked = 1 := by decide
+theorem fsKind_answer : (({} : Heap).fsKind twoEnv [47, 97]).1 = FsKind.file := by decide
+
 end JVM.Props

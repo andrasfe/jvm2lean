@@ -415,6 +415,14 @@ def inexactMath : List String :=
 def askDouble (env : Env) (what : String) (args : List (BitVec 64)) (h : Heap) : NativeResult :=
   .ret (some (.double (F64.canon (env.answer h.asked what args)))) h.ask
 
+/-- The size of a block of a file store, as the environment's answer says it: 512 bytes or a
+    power of two times as much, up to 65536. -/
+def storeBlockSize (a : I64) : Nat := 512 * 2 ^ (a.toNat % 8)
+
+/-- The low `bits` bits of a number: how an answer of the environment's becomes a number that
+    is not negative and has a bound (a time, a size, an identifier). -/
+def lowBits (bits : Nat) (a : I64) : I64 := a &&& BitVec.ofNat 64 (2 ^ bits - 1)
+
 /-- A NaN bit pattern of the environment's choice, in a format with `m` mantissa bits. -/
 def nanBits (answer : BitVec 64) (w m : Nat) : Nat :=
   let payload := answer.toNat % 2 ^ m
@@ -2657,11 +2665,11 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
   let ino := env.answer 0 "file inode" (bif decide (ident = 0) then path else [BitVec.ofNat 64 ident])
   let dev := env.answer 0 "file device" []
   let owner := env.answer (h.asked + 3) "file owner" path
-  let time := env.answer (h.asked + 4) "file time" path &&& 0x7FFFFFFF#64
+  let time := lowBits 31 (env.answer (h.asked + 4) "file time" path)
   let links := match kind with | .dir => 2 + (env.answer (h.asked + 5) "directory links" path).toNat % 64 | _ => 1
   let set := fun (acc : Heap) (f : String × Value) => acc.setFieldOf P attrs f.1 f.2
-  [("st_mode", Value.int (BitVec.ofNat 32 (ty + perms))), ("st_ino", .long (ino &&& 0x7FFFFFFFFFFFFFFF#64)),
-   ("st_dev", .long (dev &&& 0xFFFFFFFF#64)), ("st_rdev", .long 0#64), ("st_nlink", .int (BitVec.ofNat 32 links)),
+  [("st_mode", Value.int (BitVec.ofNat 32 (ty + perms))), ("st_ino", .long (lowBits 63 ino)),
+   ("st_dev", .long (lowBits 32 dev)), ("st_rdev", .long 0#64), ("st_nlink", .int (BitVec.ofNat 32 links)),
    ("st_uid", .int (BitVec.ofNat 32 (owner.toNat % 65536))), ("st_gid", .int (BitVec.ofNat 32 ((owner.toNat / 65536) % 65536))),
    ("st_size", .long (BitVec.ofNat 64 size)),
    ("st_atime_sec", .long time), ("st_atime_nsec", .long 0#64), ("st_mtime_sec", .long time), ("st_mtime_nsec", .long 0#64),
@@ -4713,7 +4721,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
             ((acc.ask.newBytes bytes).2).setFieldOf P entry x.1 (.ref (.addr (acc.ask.newBytes bytes).1))
           let h1 := [("name", "mounted device"), ("fstype", "file system type"), ("opts", "mount options")].foldl piece h
           let h2 := ((h1.newBytes (utf8Of m)).2).setFieldOf P entry "dir" (.ref (.addr (h1.newBytes (utf8Of m)).1))
-          let h3 := h2.setFieldOf P entry "dev" (.long (env.answer 0 "file device" [] &&& 0xFFFFFFFF#64))
+          let h3 := h2.setFieldOf P entry "dev" (.long (lowBits 32 (env.answer 0 "file device" [])))
           some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))
         | none => some (.ret (some (.int (-1 : BitVec 32))) h))
      | _ => some (.fail (.unsupported "a list of mounted file systems the model has no record of")))
@@ -4725,7 +4733,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       | (_, h1) =>
         let path := p.map (BitVec.ofNat 64)
         -- (blocks of some size; of them free, and of the free ones available to the program)
-        let size := 512 * 2 ^ ((env.answer h1.asked "file store block size" path).toNat % 8)
+        let size := storeBlockSize (env.answer h1.asked "file store block size" path)
         let blocks := (env.answer (h1.asked + 1) "file store blocks" path).toNat % 2 ^ 44
         let free := blocks - (env.answer (h1.asked + 2) "file store blocks in use" path).toNat % (blocks + 1)
         let avail := free - (env.answer (h1.asked + 3) "file store blocks kept back" path).toNat % (free + 1)
@@ -5001,8 +5009,8 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/FileKey.init:(Ljava/io/FileDescriptor;[J)V", [.ref d, .ref (.addr a)] =>
     (match (fdNum P h d).bind h.fdState with
      | some (_, dc, _, _) =>
-       some (.ret none (h.put a (.larr false #[env.answer 0 "file device" [] &&& 0xFFFFFFFF#64,
-                                                env.answer 0 "file inode" [BitVec.ofNat 64 dc] &&& 0x7FFFFFFFFFFFFFFF#64])))
+       some (.ret none (h.put a (.larr false #[lowBits 32 (env.answer 0 "file device" []),
+                                                lowBits 63 (env.answer 0 "file inode" [BitVec.ofNat 64 dc])])))
      | none => some (.fail (.unsupported "a descriptor the model has no record of")))
   | _, _ => none
 
@@ -5163,7 +5171,7 @@ def managementCall (env : Env) (key : String) (h : Heap) : NativeResult :=
   let a := env.answer h.asked ("management: " ++ (key.takeWhile fun c => c != ':').toString) []
   bif key.endsWith ":()Z" then .ret (boolVal (decide (a.toNat % 2 = 0))) h.ask
   else bif key.endsWith ":()I" then .ret (some (.int (BitVec.ofNat 32 (a.toNat % 2147483648)))) h.ask
-  else bif key.endsWith ":()J" then .ret (some (.long (a &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+  else bif key.endsWith ":()J" then .ret (some (.long (lowBits 63 a))) h.ask
   else .ret (some (.double (F64.canon a))) h.ask
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
@@ -6099,8 +6107,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
                    bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
                      .fail (.unsupported "a proxy class with a name that is not in ASCII")
                    else
-                     .ret (some (.ref (.addr h.size)))
-                       (h.alloc (.iarr .byte ((List.intercalate entry pieces).map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray))
+                     .ret (some (.ref (.addr (h.newBytes (List.intercalate entry pieces)).1))) (h.newBytes (List.intercalate entry pieces)).2
                  | none => .fail .stuck)
               | none =>
                 .fail (.unsupported ("a proxy class for interfaces for which none was generated when the program was translated: "
@@ -6284,9 +6291,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Runtime.availableProcessors:()I", [_] =>
     .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "availableProcessors" []).toNat % 2147483647 + 1)))) h.ask
   | "java/lang/Runtime.maxMemory:()J", [_] =>
-    .ret (some (.long (env.answer h.asked "maxMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+    .ret (some (.long (lowBits 63 (env.answer h.asked "maxMemory" [])))) h.ask
   | "java/lang/Runtime.totalMemory:()J", [_] =>
-    .ret (some (.long (env.answer h.asked "totalMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+    .ret (some (.long (lowBits 63 (env.answer h.asked "totalMemory" [])))) h.ask
   -- the time zone of the system, by its identifier (`null`: unknown, the JDK then uses GMT)
   | "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;", [.ref _] =>
     (match env.text h.asked "time zone" [] with
@@ -6306,7 +6313,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- ProcessHandleImpl.isAlive0(pid): when the process started (milliseconds since the epoch),
   -- or -1 if there is no such process
   | "java/lang/ProcessHandleImpl.isAlive0:(J)J", [.long pid] =>
-    .ret (some (.long (env.answer h.asked "process start time" [pid] &&& 0x7FFFFFFFFFFF#64))) h.ask
+    .ret (some (.long (lowBits 47 (env.answer h.asked "process start time" [pid])))) h.ask
   -- processes (see `forkAndExec`)
   | "java/lang/ProcessImpl.forkAndExec:(I[B[B[BI[BI[B[IZ)I",
       [.ref _, .int _, .ref _, .ref prog, .ref _, .int _, .ref _, .int _, .ref _, .ref (.addr fa), .int redirect] =>
@@ -6403,7 +6410,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- runs, who runs it, since when and for how much processor time: the environment's, each
   -- known or not (the arguments of the command the model leaves unknown).
   | "java/lang/ProcessHandleImpl$Info.info0:(J)V", [.ref (.addr info), .long pid] =>
-    let h1 := (h.setFieldOf P info "startTime" (.long ((env.answer h.asked "process start time" [pid]) &&& 0x7FFFFFFFFFFF#64))).ask
+    let h1 := (h.setFieldOf P info "startTime" (.long (lowBits 47 (env.answer h.asked "process start time" [pid])))).ask
     let cpu := env.answer h1.asked "process processor time" [pid]
     let h2 := (h1.setFieldOf P info "totalTime" (.long (bif cpu.slt 0#64 then (-1 : BitVec 64) else cpu))).ask
     let h3 := match env.text h2.asked "process command" [pid.toNat] with
@@ -6430,7 +6437,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
          | .null => h'
        let h1 := fill h (.addr pa) ((col "process listed").map fun v => BitVec.ofNat 64 (1 + v.toNat % 4194304))
        let h2 := fill h1 ppr ((col "parent of process listed").map fun v => BitVec.ofNat 64 (v.toNat % 4194305))
-       let h3 := fill h2 str ((col "start of process listed").map fun v => v &&& 0x7FFFFFFFFFFF#64)
+       let h3 := fill h2 str ((col "start of process listed").map (lowBits 47))
        .ret (some (.int (BitVec.ofNat 32 n))) { h3 with asked := h.asked + 1 + n }
      | o => .fail (badObj o))
   | "java/lang/ProcessHandleImpl.parent0:(JJ)J", [.long pid, .long _] =>
@@ -6486,7 +6493,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some bytes => .ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat bytes)))) h
      | none => unsafeOutside)
   | "java/lang/Runtime.freeMemory:()J", [_] =>
-    .ret (some (.long (env.answer h.asked "freeMemory" [] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+    .ret (some (.long (lowBits 63 (env.answer h.asked "freeMemory" [])))) h.ask
   -- System properties as the JVM hands them to the library at start-up
   | "jdk/internal/util/SystemProps$Raw.vmProperties:()[Ljava/lang/String;", [] =>
     .ret (some (.ref (.addr (h.newStrings (env.vmProps.map some)).1))) (h.newStrings (env.vmProps.map some)).2
@@ -6720,7 +6727,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/io/UnixFileSystem.setReadOnly0:(Ljava/io/File;)Z", _ => .fail (.unsupported "file permissions")
   | "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", _ => .fail (.unsupported "file permissions")
   | "java/io/UnixFileSystem.getSpace0:(Ljava/io/File;I)J", [.ref _, .ref _, .int t] =>
-    .ret (some (.long (env.answer h.asked "disk space" [t.zeroExtend 64] &&& 0x7FFFFFFFFFFFFFFF#64))) h.ask
+    .ret (some (.long (lowBits 63 (env.answer h.asked "disk space" [t.zeroExtend 64])))) h.ask
   | "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J", [.ref _, .ref _] =>
     .ret (some (.long (BitVec.ofNat 64 (1 + (env.answer h.asked "longest file name" []).toNat % 4096)))) h.ask
   -- Enum constants (called from the model's version of Class.getEnumConstantsShared, which
