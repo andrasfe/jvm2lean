@@ -667,6 +667,9 @@ public final class Boot {
                 .invokestatic(ClassDesc.ofInternalName("java/net/ModelNet"), "unixAccept",
                     MethodTypeDesc.of(ConstantDescs.CD_int, fdDesc, fdDesc, ConstantDescs.CD_Object.arrayType())).ireturn());
         }
+        // Unsafe.throwException(e) throws e, checked or not (the JDK uses it where the compiler
+        // would not let it throw: ScopedValue's calls).
+        PATCHES.put("jdk/internal/misc/Unsafe.throwException:(Ljava/lang/Throwable;)V", cb -> cb.aload(1).athrow());
         // Native code (java.lang.foreign.Linker): the model has some functions of the C library,
         // written in Java (jdk.internal.foreign.abi.ModelNative, tools/rt).  A symbol of a
         // library is one of them or outside the model; the code a JVM makes for a call of one

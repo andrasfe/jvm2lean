@@ -438,12 +438,28 @@ specification or, where that is silent, from what HotSpot does.
   when the program is translated by the JDK's own generator, for the usual kinds of values
   (`tools/.../Species.java` lists them); another species is unsupported. Not modelled:
   hidden classes (`Lookup.defineHiddenClass`, `LambdaMetafactory` called directly,
-  `MethodHandleProxies`), handles on caller-sensitive methods, calls of native code
-  (`java.lang.foreign.Linker`).
+  `MethodHandleProxies`), handles on caller-sensitive methods.
   The **foreign memory API** (`java.lang.foreign`: arenas, segments on the heap and off it,
   layouts and their `VarHandle`s, bounds, alignment, read-only and lifetime checks) is the
   JDK's own code over the memory the model has for `Unsafe`; the differential tests compare
   it (`tests/features/feat/Foreign_.java`).
+  **Calls of native code** (`java.lang.foreign.Linker`): the model has no native code. It
+  has some functions of the C library — `strlen`, `strcmp`, `memcpy`, `abs`, `toupper`,
+  `strtol`, `malloc`, `sqrt`, `getpid` and their like, about forty — each written in Java
+  from its definition in the C standard, on the model's memory outside the heap
+  (`tools/rt/java.base/jdk/internal/foreign/abi/ModelNative.java`, a class of the model's:
+  you trust that it says what the standard says). The JDK's own linker does everything up
+  to the call (the lookup of the name, the calling sequence for the function's descriptor,
+  the class it generates for it, the checks of its arguments); the JVM's step into native
+  code, `MethodHandle.linkToNative`, is the call of the model's function at that address.
+  Outside the model, and reported: any other function, when it is looked up; a call the C
+  standard gives no meaning (memory that is not there, overlapping copies, `abs` of the
+  smallest `int`, another number or type of arguments than the function has); what the
+  standard leaves to the locale (characters outside ASCII); a call that returns a
+  structure, keeps `errno`, or is given memory of the heap; native code that calls back
+  (`upcallStub`); a library opened by name. Where the standard leaves a result open, the
+  environment says it: the value of "nonzero", whether a comparison gives the difference
+  of the bytes, where the library is in memory.
   A method reached only through a handle or reflection is part of the program if the class
   and the name are written at the lookup (`lookup.findVirtual(X.class, "name", ...)`,
   `X.class.getMethod("name")`), if it belongs to the subject, or if the JDK's lambda forms

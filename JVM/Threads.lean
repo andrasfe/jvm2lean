@@ -595,7 +595,10 @@ def Config.framesOf (env : Env) (refl : Meta) (P : Program) (cfg : Config) (own 
                let all := callers.foldl (fun (acc : Heap × List Ref) f =>
                  ((acc.1.alloc (.obj ec EC.fields)).fillCaller P.classes acc.1.size f standIn, acc.2 ++ [.addr acc.1.size])) (h1, es)
                .ok (.addr all.1.size, all.1.alloc (.rarr (.cls ec) all.2.toArray))
-             | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program")))
+             | none => .error (.unsupported ("a stack trace with a frame of a class that is not part of the program" ++
+                 (match frames.find? fun s => (refl.classNamed (keyOwner s.1)).isNone with
+                  | some s => ": " ++ keyOwner s.1
+                  | none => ""))))
      | _, _ => .error .stuck)
   -- (a thread that was never started, or the machine has forgotten)
   | none, _ => .ok (.null, h)
@@ -1414,7 +1417,10 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
             | .addr e => h'.fillCaller P.classes e p.1 standIn
             | .null => h') h1
           { cfg with heap := h2 }.returnVoid
-        | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program"))
+        | none => .error (.unsupported ("a stack trace with a frame of a class that is not part of the program" ++
+            (match tr.1.find? fun s => (refl.classNamed (keyOwner s.1)).isNone with
+             | some s => ": " ++ keyOwner s.1
+             | none => "")))
      | _, _ => .error (.unsupported "a stack trace the machine has no record of"))
   | _, _ => .error .stuck
 

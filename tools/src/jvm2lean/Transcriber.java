@@ -294,6 +294,8 @@ public final class Transcriber {
         "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J",
         "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
         "java/lang/invoke/MethodHandleNatives.init:(Ljava/lang/invoke/MemberName;Ljava/lang/Object;)V",
+        "java/lang/invoke/MethodHandleNatives.setCallSiteTargetNormal:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
+        "java/lang/invoke/MethodHandleNatives.setCallSiteTargetVolatile:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
         "jdk/internal/reflect/Reflection.areNestMates:(Ljava/lang/Class;Ljava/lang/Class;)Z",
         "java/lang/ClassLoader.defineClass0:(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;",
         "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
@@ -800,15 +802,20 @@ public final class Transcriber {
      */
     private void remoteCompanions(ClassInfo c) {
         if (c.isInterface || !c.isSubOf("java/rmi/Remote")) return;
-        for (String suffix : new String[] {"_Stub", "_Skel"}) {
-            ClassInfo k = classes.get(c.name + suffix);
-            if (k == null || k.isInterface || k.isAbstract) continue;
-            useClass(k.name);
-            needInit(k);
-            instantiate(k);
-            for (String desc : new String[] {"()V", "(Ljava/rmi/server/RemoteRef;)V"}) {
-                MethodInfo init = k.declared("<init>", desc);
-                if (init != null) need(init);
+        // (the stub is that of the class that implements a remote interface itself, which may
+        // be a superclass: sun.rmi.server.Util.getRemoteClass — the JMX connector server's is
+        // RMIServerImpl_Stub, for its subclass that is made)
+        for (ClassInfo r = c; r != null && r.isSubOf("java/rmi/Remote"); r = r.superName == null ? null : classes.get(r.superName)) {
+            for (String suffix : new String[] {"_Stub", "_Skel"}) {
+                ClassInfo k = classes.get(r.name + suffix);
+                if (k == null || k.isInterface || k.isAbstract) continue;
+                useClass(k.name);
+                needInit(k);
+                instantiate(k);
+                for (String desc : new String[] {"()V", "(Ljava/rmi/server/RemoteRef;)V"}) {
+                    MethodInfo init = k.declared("<init>", desc);
+                    if (init != null) need(init);
+                }
             }
         }
     }
@@ -1904,6 +1911,10 @@ public final class Transcriber {
         }
         serviceTable = NAMING.contains(owner.name);
         loadsServices = code.isPresent() && createsServiceLoader(code.get());
+        // (the sound library asks for its providers — readers and writers of files, converters,
+        // devices — through a method of its own that is given the service's class:
+        // JDK13Services.getProviders)
+        loadsServices |= owner.name.equals("javax/sound/sampled/AudioSystem") || owner.name.equals("javax/sound/midi/MidiSystem");
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
             m.isNative = true;
             m.isModelled = true;
@@ -2037,8 +2048,10 @@ public final class Transcriber {
                     String on = x.owner().asInternalName();
                     constantForGetInstance = on.substring(on.lastIndexOf('/') + 1);
                 }
-                if (instrs.get(j) instanceof InvokeInstruction x && x.owner().asInternalName().equals("java/util/ResourceBundle")
-                        && x.name().stringValue().equals("getBundle")) {
+                // (... or to the security library's own way to it, which keeps the bundles it has asked for)
+                if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getBundle")
+                        && (x.owner().asInternalName().equals("java/util/ResourceBundle")
+                            || x.owner().asInternalName().equals("sun/security/util/ResourcesMgr"))) {
                     constantForBundle = true;
                 }
                 if (instrs.get(j) instanceof InvokeInstruction x && (x.owner().asInternalName().equals("java/util/Locale")

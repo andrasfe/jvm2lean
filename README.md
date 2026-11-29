@@ -104,7 +104,8 @@ with the class-file library, a compiler, an XSLT stylesheet — and defines thro
 `Lookup` or a class loader of its own, or loads from a jar it wrote, is part of the
 program once a run has reported it: `scripts/learn.py`); class files a JVM refuses for
 another reason than that they are cut short, have bytes after their end or another name
-(`VerifyError`, the other `ClassFormatError`s); calls of native code (`Linker`); what the
+(`VerifyError`, the other `ClassFormatError`s); calls of native code (`Linker`) other than
+of the functions of the C library that the model has; what the
 JDK's desktop library draws or shows; a collection the program did not ask for
 (`System.gc()` collects, and finalizers then run: what it finds, is the environment's); the frames of the
 program's caller beyond their names; the JVM's own threads in a list of all threads. Files, standard streams and

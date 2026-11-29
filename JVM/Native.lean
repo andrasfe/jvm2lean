@@ -5473,14 +5473,33 @@ def Heap.fillElement (h : Heap) (P : ClassTable) (e : Nat) (clsObj : Ref) (loade
     "methodName" (.ref (.addr n.1))).setFieldOf P e "fileName" (.ref f.1)).setFieldOf P e "lineNumber" (.int (BitVec.ofInt 32 line))
 
 /-- Fill in the element at `e` for the frame of method `key` at instruction `pc`.  `none`: the
-    method's class is not part of the program. -/
+    method's class is not part of the program, or it is one of several classes of its name
+    that the program has defined at run time (which of them, the frame does not say). -/
 def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : String) (pc : Nat) : Option Heap :=
-  match refl.classNamed (keyOwner key) with
+  let owner := keyOwner key
+  let known := match refl.classNamed owner with
+    | some c => some c
+    | none =>
+      -- (a class the program defined at run time: the one of that name that it has defined,
+      -- if there is one and no other)
+      (match refl.definable.filter fun p =>
+               (match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with
+       | [p] => some p.1
+       | _ => none)
+  match known with
   | some c =>
     let mir := h.mirror P (.cls c)
     let moduleName := P.moduleOf (.cls c)
     some (mir.2.fillElement P e (.addr mir.1)
-      (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app")
+      (bif P.isRuntimeTy (.cls c) then
+         -- (the name of the loader the class was defined with, if that has one)
+         (match h.field? P mir.1 "classLoader" with
+          | some (.ref (.addr l)) =>
+            (match h.field? P l "name" with
+             | some (.ref (.addr n)) => (h.strUnits? n).map fun us => String.ofList (us.map Char.ofNat)
+             | _ => none)
+          | _ => none)
+       else (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app"))
       (bif moduleName == "" then none else some moduleName)
       (bif moduleName == "" then none else mir.2.moduleVersion? P moduleName)
       ((h.typeName? P (.cls c)).getD "?") (keyName key) (refl.sourceFile c)
@@ -5885,6 +5904,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | _ => .fail .stuck)
      | other => .fail (badObj other))
   -- Method handles
+  -- MethodHandleNatives.setCallSiteTargetNormal, setCallSiteTargetVolatile: the JVM gives a
+  -- call site that can change (MutableCallSite, VolatileCallSite) its new target — the field
+  -- `target`, which an invoker of the site reads at every call — and forgets what it had
+  -- compiled for the old one
+  | "java/lang/invoke/MethodHandleNatives.setCallSiteTargetNormal:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
+      [.ref (.addr cs), .ref t] => .ret none (h.setFieldOf P cs "target" (.ref t))
+  | "java/lang/invoke/MethodHandleNatives.setCallSiteTargetVolatile:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
+      [.ref (.addr cs), .ref t] => .ret none (h.setFieldOf P cs "target" (.ref t))
   | "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
       [.ref m, .ref caller, .int _, .int speculative] =>
     (match m with
