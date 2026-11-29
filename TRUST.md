@@ -165,10 +165,19 @@ specification or, where that is silent, from what HotSpot does.
   it is learned too. In such a class an `ldc` of a method type, a method handle or a
   dynamic constant — how a hidden class reads its class data — is written out as the
   calls by which a JVM resolves it (`MethodHandleNatives.linkMethodHandleConstant`,
-  `linkDynamicConstant`), kept per class (`tools/rt`: `ModelConstants`). Classes defined by
-  a class loader of the program's own are not there yet (a JVM asks such a loader for
-  every class the new class names — code of the program, where the converter links
-  ahead of time).
+  `linkDynamicConstant`), kept per class (`tools/rt`: `ModelConstants`).
+  *A class loader of the program's own.* A JVM asks the loader that defined a class for
+  every class the new class names (`loadClass`) — code of the program, where the
+  converter has linked ahead of time. The model accepts such a definition where the two
+  must agree: the loader's class replaces neither `loadClass` nor the lock that takes
+  (`ClassLoader`'s own code then asks the parent first), its parent is one of the JVM's
+  loaders or none, every class the new class names (as a class or in a descriptor:
+  `JVM.Meta.refs`) is found by that parent, and the loader has no class of such a name —
+  nor gets one later. Then no code of the program is asked, and the answer is the class
+  the converter linked. Two such loaders that define one class file have two classes,
+  each with its own static state. A loader that replaces `loadClass` (the XSLT
+  compiler's), classes of one loader that name one another, a second definition of a name
+  (`LinkageError`), a file under another name or a broken file are unsupported.
   The classes generated beforehand by the converter itself are the *dynamic proxies*
   (`tools/.../Proxies.java`): for each list of interfaces the program is seen to ask
   `java.lang.reflect.Proxy` for — written out at the call

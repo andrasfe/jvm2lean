@@ -77,17 +77,31 @@ public class Dynamic_ {
     /** A class loader of the program's: the same bytes twice, in two loaders, are two classes. */
     public static String loaders(int k) throws Throwable {
         byte[] b = bytes("other.pkg.Loaded", k);
-        Class<?> c1 = new Loader().define("other.pkg.Loaded", b);
+        Loader first = new Loader();
+        Class<?> c1 = first.define("other.pkg.Loaded", b);
         Loader second = new Loader();
         Class<?> c2 = second.define("other.pkg.Loaded", b);
+        c2.getField("K").setInt(null, 1000);
+        String byName;
+        try { byName = Class.forName("other.pkg.Loaded").getName(); } catch (ClassNotFoundException e) { byName = "not the application's"; }
+        return (c1 != c2) + " " + c1.getName() + " " + c1.getMethod("f", int.class).invoke(null, 3) + " " + c2.getMethod("f", int.class).invoke(null, 3) + " " + (c1.getClassLoader() == first)
+            + " " + (c2.getClassLoader() == second) + " " + c2.getMethod("name").invoke(null) + " " + c1.getPackage().getName() + " " + (c1.getModule() == first.getUnnamedModule())
+            + " " + (Class.forName("other.pkg.Loaded", true, first) == c1) + " " + (second.loadClass("other.pkg.Loaded") == c2) + " " + byName
+            + " " + (second.loadClass("java.lang.String") == String.class) + " " + c1.getProtectionDomain().getClassLoader().getClass().getSimpleName();
+    }
+
+    /** What a loader refuses: a second class of one name, a file under another name, half a file. */
+    public static String refused(int k) throws Throwable {
+        byte[] b = bytes("other.pkg.Loaded", k);
+        Loader loader = new Loader();
+        loader.define("other.pkg.Loaded", b);
         String again;
-        try { second.define("other.pkg.Loaded", b); again = "defined twice"; } catch (LinkageError e) { again = e.getClass().getSimpleName(); }
+        try { loader.define("other.pkg.Loaded", b); again = "defined twice"; } catch (LinkageError e) { again = e.getClass().getSimpleName(); }
         String wrong;
         try { new Loader().define("other.pkg.Wrong", b); wrong = "defined"; } catch (NoClassDefFoundError e) { wrong = e.getClass().getSimpleName(); }
         String broken;
         try { new Loader().define("other.pkg.Loaded", java.util.Arrays.copyOf(b, b.length / 2)); broken = "defined"; } catch (ClassFormatError e) { broken = e.getClass().getSimpleName(); }
-        return (c1 != c2) + " " + c1.getName() + " " + c1.getMethod("f", int.class).invoke(null, 3) + " " + (c1.getClassLoader() != c2.getClassLoader()) + " " + again + " " + wrong + " " + broken
-            + " " + c2.getMethod("name").invoke(null) + " " + (c1.getPackage().getName());
+        return again + " " + wrong + " " + broken;
     }
 
     static int twice(int x) { return 2 * x; }

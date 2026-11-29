@@ -239,6 +239,7 @@ structure Loaded where
   nestMembers : Std.HashMap Nat (List (Option Nat)) := {}
   classVersion : Std.HashMap Nat Nat := {}
   definable : Array (Nat × List (List Nat)) := #[]
+  refs : Array (Nat × List Nat) := #[]
   proxies : Array (List Nat × Nat × Nat) := #[]
   rawAttr : Std.HashMap (Nat × String) (List Nat) := {}
   cpEntries : Std.HashMap (Nat × Nat) CpEntry := {}
@@ -288,6 +289,7 @@ def Loaded.refl (l : Loaded) : Meta where
   nestMembers := fun c => (l.nestMembers.get? c).getD []
   classVersion := fun c => (l.classVersion.get? c).getD 0
   definable := l.definable.toList
+  refs := l.refs.toList
   proxies := l.proxies.toList
   rawAttr := fun c k => l.rawAttr.get? (c, k)
   cpEntry := fun c i => l.cpEntries.get? (c, i)
@@ -871,6 +873,8 @@ def parseProgram (text : String) : Except String Loaded := do
             match rest.mapM (fun t => if t == "-" then some [] else unhexBytes t) with
             | some ps => out := { out with definable := out.definable.push (id, ps) }
             | none => throw s!"line {lineNo}: bad class line: {line}"
+          -- (the classes of the program that the class file of a class defined at run time names)
+          | "refs" => out := { out with refs := out.refs.push (id, rest.filterMap String.toNat?) }
           | "fields" => curC := some (id, { C with fields := (rest.filterMap zeroOf).toArray })
           | "fieldnames" => curC := some (id, { C with fieldNames := rest.filterMap unhex })
           | "vtable" =>

@@ -99,9 +99,10 @@ mainly: Linux's own selector, epoll (stream and datagram sockets, with what is s
 the loopback delivered inside the model — at a moment the environment chooses —, groups,
 kqueue, the JDK's portable selector, asynchronous channels, and the JDK's HTTP and TLS
 on top of them are there);
-classes defined by a class loader of the program's own (XSLT translets among them —
-classes a program makes at run time and defines through a `Lookup`, hidden or not, are
-part of the program once a run has reported them, and `LambdaMetafactory`,
+classes of a class loader of the program's own that name one another or whose loader
+replaces `loadClass` (XSLT translets among them — a class a program makes at run time and
+defines through a `Lookup`, hidden or not, or with a loader that asks its parent first,
+is part of the program once a run has reported it, and `LambdaMetafactory`,
 `StringConcatFactory` and `MethodHandleProxies` called directly work that way); calls of
 native code (`Linker`); what the
 JDK's desktop library draws or shows, the JVM's own objects for its threads and collectors

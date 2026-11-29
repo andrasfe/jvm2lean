@@ -86,6 +86,8 @@ public final class Boot {
         NATIVES.put("enumValues", "(Ljava/lang/Class;)[Ljava/lang/Object;");
         // the class with this name that the loader can see, among the classes of the program
         NATIVES.put("findClass", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;");
+        // is the loader one of the JVM's own (or none)?
+        NATIVES.put("knownLoader", "(Ljava/lang/ClassLoader;)Z");
         // does the module of the run-time image contain the resource?
         NATIVES.put("imageHas", "(Ljava/lang/String;Ljava/lang/String;)Z");
         // the contents of a resource of a module of the run-time image (a new array), or null
@@ -305,10 +307,21 @@ public final class Boot {
         // Class.forName0 is the JVM's class lookup: find the class the loader sees under the name
         // (the model knows the classes of the translated program; any other name is unsupported),
         // initialise it if asked to, and return it.
+        // A loader that is not one of the JVM's own is asked itself (loadClass), as a JVM asks
+        // it; if it answers with no class, there is none.
         PATCHES.put("java/lang/Class.forName0:(Ljava/lang/String;ZLjava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Class;", cb -> {
             Label done = cb.newLabel();
+            Label known = cb.newLabel();
+            Label found = cb.newLabel();
+            ClassDesc cnfe = ClassDesc.of("java.lang.ClassNotFoundException");
+            cb.aload(2).invokestatic(SELF, "knownLoader", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_ClassLoader)).ifne(known);
+            cb.aload(2).aload(0).invokevirtual(CD_ClassLoader, "loadClass", MethodTypeDesc.of(CD_Class, CD_String)).astore(4);
+            cb.aload(4).ifnonnull(found);
+            cb.new_(cnfe).dup().aload(0).invokespecial(cnfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow();
+            cb.labelBinding(known);
             cb.aload(0).aload(2).invokestatic(SELF, "findClass",
                 MethodTypeDesc.of(CD_Class, CD_String, CD_ClassLoader)).astore(4);
+            cb.labelBinding(found);
             cb.iload(1).ifeq(done);
             cb.aload(4).invokestatic(SELF, "init", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
             cb.labelBinding(done).aload(4).areturn();
