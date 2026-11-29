@@ -1679,7 +1679,11 @@ def defineModule (P : ClassTable) (m : Nat) (pkgs : Ref) (h : Heap) : NativeResu
           | some (.ref l) =>
             (match loaderKind h l with
              | some k => .ret none (h1.recordPackages k m pkgs)
-             | none => .fail (.unsupported "a module defined at run time for a class loader the model does not know"))
+             -- (a loader of the program's: its packages by a number of the loader's own)
+             | none =>
+               (match l with
+                | .addr la => .ret none (h1.recordPackages (1000000 + la) m pkgs)
+                | .null => .fail .stuck))
           | _ => .fail .stuck)
        else .ret none h1
      | none => .fail .stuck)
@@ -1787,7 +1791,7 @@ def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
     marked as defined at run time (`Meta.definable`), with `name` in place of the name it was
     generated with; the class then exists, with a `Class` object that has the loader, the
     module of the name's package and the protection domain. -/
-def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref)
+def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref)
     (hidden : Bool := false) (nest : Option Nat := none) (classData : Ref := .null) (lookup : Ref := .null)
     (early : Bool := false) : NativeResult :=
   match name, bytes with
@@ -1811,6 +1815,9 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
          else
          -- (the first class with this file that the program has not defined yet: two
          -- definitions of one file, by two loaders, are two classes)
+         bif decide (k = 3) && (h.definedBy P loader).any (fun x => x.2 == us) then
+           .fail (.unsupported "a class loader that defines a class under a name it has defined one under (LinkageError)")
+         else
          let group := match loader with
            | .addr la => bif decide (k = 3) then h.named.lookup ("group of loader " ++ toString la) else none
            | .null => none
@@ -1848,8 +1855,6 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
             -- the translated class asks it too (ModelLoading, tools/rt), when a JVM must.
             -- A JVM may also ask earlier: with code of the program's in the loader that could
             -- be seen, and whether it does is the environment's.
-            else bif decide (k = 3) && mine.any (fun x => x.2 == us) then
-              .fail (.unsupported "a class loader that defines a class under a name it has defined one under (LinkageError)")
             else bif decide (k = 3) && early then
               .fail (.unsupported "a JVM that asks a class loader of the program's for classes before the program needs them")
             else
@@ -1866,7 +1871,9 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
                         -- (a loader of the program's defines its classes in its unnamed module)
                         bif decide (k = 3) then
                           (match loader with
-                           | .addr la => (match h.field? P la "unnamedModule" with | some (.ref (.addr m)) => some m | _ => none)
+                           | .addr la =>
+                             (h.moduleOfPackage (1000000 + la) pkg).orElse fun _ =>
+                               (match h.field? P la "unnamedModule" with | some (.ref (.addr m)) => some m | _ => none)
                            | .null => none)
                         else h.moduleOfPackage k pkg).orElse (fun _ =>
                         -- (a package of a module of start-up: the module the class table names)
@@ -1904,6 +1911,31 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
      | some _, some _, none => .fail (.unsupported "ClassLoader.defineClass with a class loader the model does not know")
      | _, _, _ => .fail .stuck)
   | _, _ => .fail (.unsupported "ClassLoader.defineClass without a name or without bytes")
+
+/-- ... A definition without a name (`null`) has the name in the class file: that of the class
+    of the program whose file it is, under its own name — if it is the file of none, the
+    definition is reported like any other of a file that is not part of the program (the
+    name: `?`). -/
+def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref)
+    (hidden : Bool := false) (nest : Option Nat := none) (classData : Ref := .null) (lookup : Ref := .null)
+    (early : Bool := false) : NativeResult :=
+  match name, bytes with
+  | .null, .addr ba =>
+    (match h.get? ba with
+     | some (.iarr .byte d) =>
+       let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
+       let own := refl.definable.findSome? fun p =>
+         match P p.1 with
+         | some C =>
+           let internal := utf16 C.name
+           bif matchPieces (1 :: internal.length / 256 :: internal.length % 256 :: internal) p.2 file then
+             some (internal.map fun u => if u == 47 then 46 else u)
+           else none
+         | none => none
+       let nm := h.newStringUnits (own.getD [63])
+       defineNamed env refl P nm.2 loader (.addr nm.1) bytes off len pd hidden nest classData lookup early
+     | o => .fail (badObj o))
+  | _, _ => defineNamed env refl P h loader name bytes off len pd hidden nest classData lookup early
 
 /-- The JVM's record of the platform and the application class loader, and with the latter
     of its unnamed module (the module of the classes it defines from the class path). -/

@@ -167,17 +167,25 @@ specification or, where that is silent, from what HotSpot does.
   calls by which a JVM resolves it (`MethodHandleNatives.linkMethodHandleConstant`,
   `linkDynamicConstant`), kept per class (`tools/rt`: `ModelConstants`).
   *A class loader of the program's own.* A JVM asks the loader that defined a class for
-  every class the new class names (`loadClass`) — code of the program, where the
-  converter has linked ahead of time. The model accepts such a definition where the two
-  must agree: the loader's class replaces neither `loadClass` nor the lock that takes
-  (`ClassLoader`'s own code then asks the parent first), its parent is one of the JVM's
-  loaders or none, every class the new class names (as a class or in a descriptor:
-  `JVM.Meta.refs`) is found by that parent, and the loader has no class of such a name —
-  nor gets one later. Then no code of the program is asked, and the answer is the class
-  the converter linked. Two such loaders that define one class file have two classes,
-  each with its own static state. A loader that replaces `loadClass` (the XSLT
-  compiler's), classes of one loader that name one another, a second definition of a name
-  (`LinkageError`), a file under another name or a broken file are unsupported.
+  every class the new class names (`loadClass`): for the superclass and the
+  superinterfaces while it defines the class, for any other when an instruction that
+  names it is first executed, once for a loader and a name — code of the program, where
+  the converter has linked ahead of time. So in the classes of such loaders the converter
+  writes that question out before every instruction that names a class
+  (`ModelLoading.resolve`, `tools/rt`; the JVM's record of what a loader has answered is
+  the model's), and the model checks the answer: it must be the class the converter linked
+  (`JVM.Meta.refs`), or the run is unsupported; a loader that has no such class gives
+  `NoClassDefFoundError`, as on a JVM. The classes one loader defines in a run are learned
+  as a group and translated together, so that they name one another; a loader's first
+  class decides the group (the largest that has it). `Class.forName` with such a loader
+  asks the loader. What the model does not follow: a JVM may ask a loader for classes
+  *before* the program needs them (HotSpot's verifier does, to compare types). With the
+  JDK's own code in the loader (`URLClassLoader`, the XSLT compiler's loader) nothing of
+  that is visible; where the loader's class has a `loadClass` or `findClass` of the
+  program's, whether the JVM asks early is the environment's, and a run in which it does
+  is unsupported. Also unsupported: a second definition of a name (`LinkageError`), a
+  file under another name, a broken file (the model does not read class files); and a
+  class that is the first of two groups is the first of one of them only.
   The classes generated beforehand by the converter itself are the *dynamic proxies*
   (`tools/.../Proxies.java`): for each list of interfaces the program is seen to ask
   `java.lang.reflect.Proxy` for — written out at the call

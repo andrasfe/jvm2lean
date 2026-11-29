@@ -49,7 +49,7 @@ def main():
         others = tuple(sorted(k for k in (m.group(6) or "").split() if k != "-"))
         # (one more copy is for a class by itself: in a group a loader has every class once)
         found[key] = (data, found.get(key, (None, False, ""))[1] or (bool(m.group(1)) and not others), how)
-        if others:
+        if others and key not in others:
             groups.add(tuple(sorted(others + (key,))))
     added = False
     os.makedirs(directory, exist_ok=True)
