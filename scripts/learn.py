@@ -10,7 +10,9 @@ This script puts each such class file into the directory, under the hash of its 
 another: these are part of what the class is in the model); the converter, started with -Djvm2lean.defined=<directory>, then makes
 them classes the program may define (Transcriber.definedClasses).  A program that defines
 one file more often than the translated program has it gets one more copy
-(<sha256>.copies).
+(<hash>.copies).  The classes one class loader of the program's defines in a run are a
+group (<hash>.group: the files' names): they are translated together, so that they name
+one another.
 
 Exit status: 0 if the directory already had everything, 3 if something was added — the
 program is to be translated and run again.
@@ -21,12 +23,13 @@ import re
 import sys
 
 MAX_COPIES = 8
-PATTERN = re.compile(r"^a class defined at run time that is not part of the translated program( once more)? \((.*?)\)(, hidden)?(?:, a nestmate of ([^,:]+))?, loader (\d+)(?:, module ([^,:]+))?: ([0-9a-f]*)$")
+PATTERN = re.compile(r"^a class defined at run time that is not part of the translated program( once more)? \((.*?)\)(, hidden)?(?:, a nestmate of ([^,:]+))?, loader (\d+)(?:, with ([^,:]+))?(?:, module ([^,:]+))?: ([0-9a-f]*)$")
 
 
 def main():
     actual, directory = sys.argv[1], sys.argv[2]
-    found = {}   # hash -> (bytes, once_more)
+    found = {}   # hash -> (bytes, once_more, how)
+    groups = set()
     for line in open(actual, encoding="utf-8", errors="replace"):
         fields = line.split()
         if "unsupported" not in fields[1:3]:
@@ -38,11 +41,16 @@ def main():
         m = PATTERN.match(text)
         if not m:
             continue
-        data = bytes.fromhex(m.group(7))
+        data = bytes.fromhex(m.group(8))
         how = " ".join((["hidden"] if m.group(3) else []) + (["nestmate=" + m.group(4).replace(".", "/")] if m.group(4) else [])
-                       + ["loader=" + m.group(5)] + (["module=" + m.group(6)] if m.group(6) else []))
+                       + ["loader=" + m.group(5)] + (["module=" + m.group(7)] if m.group(7) else []))
         key = hashlib.sha256(data + how.encode()).hexdigest()[:24]
-        found[key] = (data, found.get(key, (None, False, ""))[1] or bool(m.group(1)), how)
+        # (the other classes its loader — one of the program's — had defined: with them it is a group)
+        others = tuple(sorted(k for k in (m.group(6) or "").split() if k != "-"))
+        # (one more copy is for a class by itself: in a group a loader has every class once)
+        found[key] = (data, found.get(key, (None, False, ""))[1] or (bool(m.group(1)) and not others), how)
+        if others:
+            groups.add(tuple(sorted(others + (key,))))
     added = False
     os.makedirs(directory, exist_ok=True)
     for key in sorted(found):
@@ -59,6 +67,22 @@ def main():
             if n < MAX_COPIES:
                 open(copies, "w").write(str(n + 1) + "\n")
                 added = True
+    # a group: the files' names; a group that is part of a new one is replaced by it
+    existing = {}
+    for name in os.listdir(directory):
+        if name.endswith(".group"):
+            existing[name] = tuple(open(os.path.join(directory, name)).read().split())
+    for members in sorted(groups):
+        if any(set(members) <= set(old) for old in existing.values()):
+            continue
+        for name, old in list(existing.items()):
+            if set(old) <= set(members):
+                os.remove(os.path.join(directory, name))
+                del existing[name]
+        name = hashlib.sha256(" ".join(members).encode()).hexdigest()[:24] + ".group"
+        open(os.path.join(directory, name), "w").write(" ".join(members) + "\n")
+        existing[name] = members
+        added = True
     return 3 if added else 0
 
 

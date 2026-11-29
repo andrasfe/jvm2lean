@@ -104,7 +104,9 @@ public class Loaders_ {
     }
 
     /** Two classes of one loader, one of which calls the other: the second is found when the
-     *  first needs it. */
+     *  first needs it.  (Both depend on `k`: the classes a loader defines in a run are learned
+     *  together, and a first class that is the same in two runs with different second classes
+     *  is the first class of one of them only.) */
     public static String together(int k) throws Exception {
         Memory loader = new Memory();
         ClassDesc b = ClassDesc.of("mem.B");
@@ -112,7 +114,7 @@ public class Loaders_ {
         loader.files.put("mem.A", ClassFile.of().build(ClassDesc.of("mem.A"), cb -> {
             cb.withFlags(AccessFlag.PUBLIC);
             cb.withMethodBody("g", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
-                c -> c.iload(0).invokestatic(b, "f", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int)).iconst_2().imul().ireturn());
+                c -> c.iload(0).invokestatic(b, "f", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int)).loadConstant(2 + (k & 1023)).imul().ireturn());
         }));
         Class<?> a = loader.loadClass("mem.A");
         int before = loader.asked;

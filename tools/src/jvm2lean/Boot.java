@@ -72,6 +72,8 @@ public final class Boot {
         NATIVES.put("protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;");
         // a new object of the class, its fields zero (no constructor runs)
         NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
+        // ClassLoader.defineClass1 without what a JVM asks the loader for while it defines the class
+        NATIVES.put("define1", "(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;");
         // ClassLoader.defineClass0 without the initialisation it may be asked for
         NATIVES.put("define0", "(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;");
         // the class file of the proxy class for these interfaces and access flags, under this name
@@ -315,9 +317,10 @@ public final class Boot {
             Label found = cb.newLabel();
             ClassDesc cnfe = ClassDesc.of("java.lang.ClassNotFoundException");
             cb.aload(2).invokestatic(SELF, "knownLoader", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_ClassLoader)).ifne(known);
-            cb.aload(2).aload(0).invokevirtual(CD_ClassLoader, "loadClass", MethodTypeDesc.of(CD_Class, CD_String)).astore(4);
-            cb.aload(4).ifnonnull(found);
-            cb.new_(cnfe).dup().aload(0).invokespecial(cnfe, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow();
+            // (from the JVM's records for the loader, or by loadClass: tools/rt, ModelLoading.load)
+            cb.aload(2).aload(0).invokestatic(ClassDesc.ofInternalName("java/lang/ModelLoading"), "load",
+                MethodTypeDesc.of(CD_Class, CD_ClassLoader, CD_String)).astore(4);
+            cb.goto_(found);
             cb.labelBinding(known);
             cb.aload(0).aload(2).invokestatic(SELF, "findClass",
                 MethodTypeDesc.of(CD_Class, CD_String, CD_ClassLoader)).astore(4);
@@ -554,12 +557,22 @@ public final class Boot {
             ClassDesc unsafe = ClassDesc.of("jdk.internal.misc.Unsafe");
             Label done = cb.newLabel();
             cb.aload(0).aload(1).aload(2).aload(3).iload(4).iload(5).aload(6).iload(7).iload(8).aload(9)
-                .invokestatic(SELF, "define0", MethodTypeDesc.ofDescriptor(define0)).astore(10);
+                .invokestatic(SELF, "define0", MethodTypeDesc.ofDescriptor(define0))
+                .invokestatic(ClassDesc.ofInternalName("java/lang/ModelLoading"), "defined", MethodTypeDesc.of(CD_Class, CD_Class)).astore(10);
             cb.iload(7).ifeq(done);
             cb.invokestatic(unsafe, "getUnsafe", MethodTypeDesc.of(unsafe)).aload(10)
                 .invokevirtual(unsafe, "ensureClassInitialized", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
             cb.labelBinding(done).aload(10).areturn();
         });
+        // ClassLoader.defineClass1(loader, name, bytes, off, len, domain, source): the definition
+        // is the model's native; then the loader — if it is one of the program's — is asked for
+        // the superclass and the superinterfaces, as a JVM asks it (tools/rt: ModelLoading).
+        String define1 = "(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;";
+        STATIC_PATCHES.add("java/lang/ClassLoader.defineClass1:" + define1);
+        PATCHES.put("java/lang/ClassLoader.defineClass1:" + define1, cb ->
+            cb.aload(0).aload(1).aload(2).iload(3).iload(4).aload(5).aload(6)
+                .invokestatic(SELF, "define1", MethodTypeDesc.ofDescriptor(define1))
+                .invokestatic(ClassDesc.ofInternalName("java/lang/ModelLoading"), "defined", MethodTypeDesc.of(CD_Class, CD_Class)).areturn());
         // What the system hands a program as Java objects, by native code of libraries other than
         // the JVM's own: Java code of the model (jdk.internal.misc.ModelEnv, tools/rt) over
         // questions to the environment.

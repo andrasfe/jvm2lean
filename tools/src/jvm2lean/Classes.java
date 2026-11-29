@@ -193,6 +193,10 @@ public final class Classes {
         public String definedHost;
         /** ... and by which of the JVM's loaders (0 boot, 1 platform, 2 application); -1: not such a class. */
         public int definedLoader = -1;
+        /** ... with which other classes of one loader of the program's (a number; 0: by itself), and
+         *  under which name the file was learned. */
+        public int definedGroup;
+        public String definedKey;
         /** For a proxy class: the interfaces it was generated for, in order, and its access flags. */
         public List<String> proxyInterfaces;
         public int proxyFlags;

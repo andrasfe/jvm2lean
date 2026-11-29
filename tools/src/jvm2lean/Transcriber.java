@@ -330,6 +330,7 @@ public final class Transcriber {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
             || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
             || key.startsWith(MODEL_NET + ".") || key.startsWith(MODEL_ENV + ".") || key.startsWith(MODEL_DOMAINS + ".")
+            || key.startsWith(MODEL_LOADING + ".")
             || MANAGEMENT_MODELLED.matcher(key).matches()
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
@@ -937,59 +938,126 @@ public final class Transcriber {
         definedDone = true;
         String dir = System.getProperty("jvm2lean.defined");
         if (dir == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of(dir))) return;
-        List<java.nio.file.Path> files = new ArrayList<>();
-        try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
-            st.filter(f -> f.getFileName().toString().endsWith(".class")).forEach(files::add);
-            files.sort(java.util.Comparator.comparing(f -> f.getFileName().toString()));
+        // (a class file is written again with frames for the verifier, for which the library
+        // must know what the classes it names extend)
+        java.lang.classfile.ClassHierarchyResolver known = cd -> {
+            String d = cd.descriptorString();
+            ClassInfo ci = d.startsWith("L") ? classes.get(d.substring(1, d.length() - 1)) : null;
+            if (ci == null) return null;
+            return ci.isInterface ? java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofInterface()
+                : java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
+                    ci.superName == null ? null : java.lang.constant.ClassDesc.ofInternalName(ci.superName));
+        };
+        java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of(
+            java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(
+                known.orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+        try {
+            java.util.TreeMap<String, byte[]> files = new java.util.TreeMap<>();
+            java.util.TreeMap<String, List<String>> groups = new java.util.TreeMap<>();
+            try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
+                for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) st::iterator) {
+                    String n = f.getFileName().toString();
+                    if (n.endsWith(".class")) files.put(n.substring(0, n.length() - 6), java.nio.file.Files.readAllBytes(f));
+                    // (the classes one loader of the program's defined in a run, by the names of their files)
+                    if (n.endsWith(".group")) groups.put(n.substring(0, n.length() - 6), List.of(java.nio.file.Files.readString(f).trim().split("\\s+")));
+                }
+            }
             int index = 0;
-            for (java.nio.file.Path f : files) {
-                byte[] original = java.nio.file.Files.readAllBytes(f);
-                // (a class file is written again with frames for the verifier, for which the
-                // library must know what the classes it names extend)
-                java.lang.classfile.ClassHierarchyResolver known = cd -> {
-                    String d = cd.descriptorString();
-                    ClassInfo ci = d.startsWith("L") ? classes.get(d.substring(1, d.length() - 1)) : null;
-                    if (ci == null) return null;
-                    return ci.isInterface ? java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofInterface()
-                        : java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
-                            ci.superName == null ? null : java.lang.constant.ClassDesc.ofInternalName(ci.superName));
-                };
-                java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of(
-                    java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(
-                        known.orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
-                java.lang.classfile.ClassModel cm = cf.parse(classDataConstants(cf, cf.parse(original)));
-                String name = cm.thisClass().asInternalName();
-                java.nio.file.Path count = f.resolveSibling(f.getFileName().toString().replaceAll("\\.class$", ".copies"));
+            // the groups, the larger first (a loader's first class is taken from the first group that has it)
+            List<String> order = new ArrayList<>(groups.keySet());
+            order.sort(java.util.Comparator.comparing((String g) -> -groups.get(g).size()).thenComparing(g -> g));
+            int number = 0;
+            for (String g : order) {
+                List<String> members = groups.get(g);
+                Map<java.lang.constant.ClassDesc, java.lang.constant.ClassDesc> rename = new HashMap<>();
+                boolean whole = true;
+                for (String key : members) {
+                    if (!files.containsKey(key)) { whole = false; break; }
+                    java.lang.constant.ClassDesc name = cf.parse(files.get(key)).thisClass().asSymbol();
+                    if (rename.containsKey(name)) { whole = false; break; }
+                    rename.put(name, java.lang.constant.ClassDesc.ofDescriptor(
+                        name.descriptorString().replace(";", "$jvm2lean$g" + (number + 1) + ";")));
+                }
+                // (a group with a file that is not there, or with two classes of one name: no loader's)
+                if (!whole) continue;
+                number++;
+                for (String key : members) learned(cf, java.nio.file.Path.of(dir), key, files.get(key), rename, number);
+            }
+            for (Map.Entry<String, byte[]> e : files.entrySet()) {
+                java.nio.file.Path count = java.nio.file.Path.of(dir, e.getKey() + ".copies");
                 int copies = java.nio.file.Files.exists(count) ? Integer.parseInt(java.nio.file.Files.readString(count).trim()) : 1;
-                // (how it was defined: "hidden", "nestmate=<internal name of the lookup class>")
-                java.nio.file.Path howFile = f.resolveSibling(f.getFileName().toString().replaceAll("\\.class$", ".how"));
-                String[] how = java.nio.file.Files.exists(howFile) ? java.nio.file.Files.readString(howFile).trim().split("\\s+") : new String[0];
+                java.lang.constant.ClassDesc name = cf.parse(e.getValue()).thisClass().asSymbol();
                 for (int k = 0; k < copies; k++) {
-                    String alias = name + "$jvm2lean$" + index++;
-                    java.lang.constant.ClassDesc from = java.lang.constant.ClassDesc.ofInternalName(name);
-                    java.lang.constant.ClassDesc to = java.lang.constant.ClassDesc.ofInternalName(alias);
-                    byte[] renamed = jdk.internal.classfile.components.ClassRemapper.of(Map.of(from, to)).remapClass(cf, cm);
-                    ClassInfo c = classes.addRuntime(renamed);
-                    c.definePieces = Proxies.pieces(original, name);
-                    c.definedAs = name;
-                    for (String word : how) {
-                        if (word.equals("hidden")) c.definedHidden = true;
-                        else if (word.startsWith("nestmate=")) c.definedHost = word.substring(9);
-                        else if (word.startsWith("module=")) c.module = word.substring(7);
-                        else if (word.startsWith("loader=")) c.definedLoader = Integer.parseInt(word.substring(7));
-                    }
-                    useClass(c.name);
-                    if (!c.isInterface && !c.isAbstract) instantiate(c);
-                    needInit(c);
-                    for (MethodInfo m : c.methods.values()) {
-                        need(m);
-                        if (!m.isAbstract() && !m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
-                    }
+                    learned(cf, java.nio.file.Path.of(dir), e.getKey(), e.getValue(), Map.of(name, java.lang.constant.ClassDesc.ofDescriptor(
+                        name.descriptorString().replace(";", "$jvm2lean$" + index++ + ";"))), 0);
                 }
             }
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
+    }
+
+    /** One learned class file as a class of the program: with its constants and what it asks its loader for written out, and the classes of {@code rename} under their new names. */
+    private void learned(java.lang.classfile.ClassFile cf, java.nio.file.Path dir, String key, byte[] original,
+                         Map<java.lang.constant.ClassDesc, java.lang.constant.ClassDesc> rename, int group) throws java.io.IOException {
+        // (how it was defined: "hidden", "nestmate=<internal name of the lookup class>", "loader=<n>", "module=<name>")
+        java.nio.file.Path howFile = dir.resolve(key + ".how");
+        String[] how = java.nio.file.Files.exists(howFile) ? java.nio.file.Files.readString(howFile).trim().split("\\s+") : new String[0];
+        boolean ownLoader = java.util.Arrays.asList(how).contains("loader=3");
+        java.lang.classfile.ClassModel cm = cf.parse(classDataConstants(cf, cf.parse(original)));
+        if (ownLoader) cm = cf.parse(loaderAsked(cf, cm));
+        String name = cm.thisClass().asInternalName();
+        byte[] renamed = jdk.internal.classfile.components.ClassRemapper.of(rename).remapClass(cf, cm);
+        ClassInfo c = classes.addRuntime(renamed);
+        c.definePieces = Proxies.pieces(original, name);
+        c.definedAs = name;
+        c.definedGroup = group;
+        c.definedKey = key;
+        for (String word : how) {
+            if (word.equals("hidden")) c.definedHidden = true;
+            else if (word.startsWith("nestmate=")) c.definedHost = word.substring(9);
+            else if (word.startsWith("module=")) c.module = word.substring(7);
+            else if (word.startsWith("loader=")) c.definedLoader = Integer.parseInt(word.substring(7));
+        }
+        useClass(c.name);
+        if (!c.isInterface && !c.isAbstract) instantiate(c);
+        needInit(c);
+        for (MethodInfo m : c.methods.values()) {
+            need(m);
+            if (!m.isAbstract() && !m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
+        }
+    }
+
+    /**
+     * The class file of a class of a loader of the program's, with a call of
+     * {@code ModelLoading.resolve} before every instruction that names another class: a JVM
+     * asks the loader for that class when the instruction is first executed (tools/rt).
+     */
+    private static byte[] loaderAsked(java.lang.classfile.ClassFile cf, java.lang.classfile.ClassModel cm) {
+        java.lang.constant.ClassDesc self = cm.thisClass().asSymbol();
+        java.lang.constant.ClassDesc helper = java.lang.constant.ClassDesc.ofInternalName(MODEL_LOADING);
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            java.lang.constant.ClassDesc named = switch (e) {
+                case java.lang.classfile.instruction.FieldInstruction f -> f.owner().asSymbol();
+                case InvokeInstruction i -> i.owner().asSymbol();
+                case java.lang.classfile.instruction.NewObjectInstruction n -> n.className().asSymbol();
+                case java.lang.classfile.instruction.NewReferenceArrayInstruction a -> a.componentType().asSymbol();
+                case java.lang.classfile.instruction.NewMultiArrayInstruction m -> m.arrayType().asSymbol();
+                case java.lang.classfile.instruction.TypeCheckInstruction t -> t.type().asSymbol();
+                case java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                    when lc.constantValue() instanceof java.lang.constant.ClassDesc cd -> cd;
+                default -> null;
+            };
+            while (named != null && named.isArray()) named = named.componentType();
+            if (named != null && !named.isPrimitive() && !named.equals(self)) {
+                String d = named.descriptorString();
+                cb.ldc(self).ldc(d.substring(1, d.length() - 1).replace('/', '.'))
+                    .invokestatic(helper, "resolve", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void,
+                        java.lang.constant.ConstantDescs.CD_Class, java.lang.constant.ConstantDescs.CD_String));
+            }
+            cb.with(e);
+        };
+        return cf.transformClass(cm, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
     }
 
     /**
@@ -2288,6 +2356,9 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for asking a class loader of the program's (tools/rt: java.lang.ModelLoading). */
+    public static final String MODEL_LOADING = "java/lang/ModelLoading";
+
     /** The model's class for the dynamic constants of a class's data (tools/rt: java.lang.invoke.ModelConstants). */
     public static final String MODEL_CONSTANTS = "java/lang/invoke/ModelConstants";
 
@@ -2317,6 +2388,7 @@ public final class Transcriber {
         ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        for (String name : new String[] {MODEL_LOADING, MODEL_LOADING + "$1"}) classes.addSynthetic(modelClass(name), true).module = "java.base";
         for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";
         for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);

@@ -194,6 +194,11 @@ structure Meta where
       descriptors there.  Such a class was translated for one way of defining it: by one loader,
       hidden or not, in one nest. -/
   refs : List (Nat × List Nat) := []
+  /-- ... the group of classes it was learned with: the classes one class loader of the
+      program's defined in a run, which name one another (0: by itself) ... -/
+  group : List (Nat × Nat) := []
+  /-- ... and the name of the file it was learned as (`scripts/learn.py`). -/
+  learnedKey : List (Nat × String) := []
   /-- The proxy classes among them: the interfaces a class was generated for (in order), its
       access flags, the class. -/
   proxies : List (List Nat × Nat × Nat) := []
@@ -1726,30 +1731,31 @@ def definableMatch (P : ClassTable) (entry internal file : List Nat) (p : Nat ×
   matchPieces entry p.2 file &&
     (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))
 
-/-- A class loader of the program's making that finds classes the way `java.lang.ClassLoader`
-    does — its class replaces neither `loadClass` nor the lock that takes —, with one of the
-    JVM's own loaders, or none, as its parent: the number of the parent.  What a class such a
-    loader defines names is then found by the parent, without any code of the program. -/
-def standardLoader (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) : Option Nat :=
-  match r, refl.classNamed "java/lang/ClassLoader" with
-  | .addr a, some lc =>
+/-- Is the object a class loader that is not one of the JVM's own? -/
+def programLoader (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) : Bool :=
+  match r, refl.classNamed "java/lang/ClassLoader", loaderKind h r with
+  | .addr a, some lc, none => (match h.get? a with | some (.obj c _) => P.isSub c lc | _ => false)
+  | _, _, _ => false
+
+/-- Does such a loader find classes with code of the program's own — does its class, or one it
+    extends, declare a `loadClass` or a `findClass` and is no class of the JDK?  A JVM may ask
+    a loader for classes earlier than the program needs them, to verify the class that names
+    them: with the JDK's code nothing of that is visible; with the program's it could be, and
+    whether a JVM does is the environment's (the same answer whenever it is asked). -/
+def earlyAsked (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) : Bool :=
+  match r with
+  | .addr a =>
     (match h.get? a with
      | some (.obj c _) =>
-       let own := fun (key : String) =>
-         match refl.declared lc key with
-         | some m => (match P c with
-                      | some C => (C.vtable.lookup m).getD m == m
-                      | none => false)
-         | none => true
-       bif P.isSub c lc && own "loadClass:(Ljava/lang/String;)Ljava/lang/Class;" &&
-           own "loadClass:(Ljava/lang/String;Z)Ljava/lang/Class;" &&
-           own "getClassLoadingLock:(Ljava/lang/String;)Ljava/lang/Object;" then
-         (match h.field? P a "parent" with
-          | some (.ref p) => loaderKind h p
-          | _ => none)
-       else none
-     | _ => none)
-  | _, _ => none
+       bif programLoader refl P h r then
+         ((c :: (match P c with | some C => C.supers | none => [])).any fun sc =>
+            P.moduleOf (.cls sc) == "" &&
+            ["loadClass:(Ljava/lang/String;)Ljava/lang/Class;", "loadClass:(Ljava/lang/String;Z)Ljava/lang/Class;",
+             "findClass:(Ljava/lang/String;)Ljava/lang/Class;"].any fun key => (refl.declared sc key).isSome) &&
+         decide ((env.answer 0 "a JVM asks class loaders early" []).toNat % 2 = 1)
+       else false
+     | _ => false)
+  | .null => false
 
 /-- The classes the program has defined at run time with this loader: each with its name (with
     dots; a hidden class's has what the JVM added). -/
@@ -1782,14 +1788,15 @@ def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
     generated with; the class then exists, with a `Class` object that has the loader, the
     module of the name's package and the protection domain. -/
 def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref)
-    (hidden : Bool := false) (nest : Option Nat := none) (classData : Ref := .null) (lookup : Ref := .null) : NativeResult :=
+    (hidden : Bool := false) (nest : Option Nat := none) (classData : Ref := .null) (lookup : Ref := .null)
+    (early : Bool := false) : NativeResult :=
   match name, bytes with
   | .addr na, .addr ba =>
     -- (the loader: one of the JVM's own, by its number; or one of the program's that finds
     -- classes as ClassLoader does — number 3 —, with the number of its parent)
     (match h.strUnits? na, h.get? ba,
-           ((loaderKind h loader).map fun k => (k, k)).orElse fun _ => (standardLoader refl P h loader).map fun kp => (3, kp) with
-     | some us, some (.iarr .byte d), some (k, kp) =>
+           (loaderKind h loader).orElse fun _ => bif programLoader refl P h loader then some 3 else none with
+     | some us, some (.iarr .byte d), some k =>
        -- (a negative offset or length is, as the unsigned number `toNat` gives, beyond any array)
        bif decide (d.size < off.toNat + len.toNat) then
          .fail (.unsupported "ClassLoader.defineClass with a range outside the array")
@@ -1804,6 +1811,9 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
          else
          -- (the first class with this file that the program has not defined yet: two
          -- definitions of one file, by two loaders, are two classes)
+         let group := match loader with
+           | .addr la => bif decide (k = 3) then h.named.lookup ("group of loader " ++ toString la) else none
+           | .null => none
          -- (... defined in the same way: hidden or not, and in the nest of the same class — the
          -- translation of a class was made for one way)
          let fits := fun (p : Nat × List (List Nat)) =>
@@ -1814,27 +1824,34 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
               (P.isHiddenTy (.cls p.1) == hidden) && decide (P.loaderOf (.cls p.1) = k) &&
               (match nest with
                | some host => refl.nestHost p.1 == some host
-               | none => refl.nestHost p.1 == some p.1)
+               | none => refl.nestHost p.1 == some p.1) &&
+              -- (the classes of one loader of the program's are those of one group: the group
+              -- of the first; a class that was learned by itself has none after it)
+              (match group with
+               | some g => !decide (g = 0) && (refl.group.lookup p.1).getD 0 == g
+               | none => true)
             else !hidden && nest.isNone)
-         (match (refl.definable.filter fits).find? fun p =>
-                  !(h.named.lookup ("defined " ++ toString p.1)).isSome with
+         -- (of those the program has not defined yet: for a loader's first class one of a
+         -- group, of the group with the least number — the largest —, before one by itself)
+         let free := (refl.definable.filter fits).filter fun p => !(h.named.lookup ("defined " ++ toString p.1)).isSome
+         let grouped := free.filter fun p => !decide ((refl.group.lookup p.1).getD 0 = 0)
+         let least := grouped.foldl (fun (best : Option (Nat × List (List Nat))) p =>
+           match best with
+           | some b => bif decide ((refl.group.lookup p.1).getD 0 < (refl.group.lookup b.1).getD 0) then some p else some b
+           | none => some p) none
+         (match least.orElse fun _ => free.head? with
           | some (c, _) =>
             let mine := h.definedBy P loader
-            let refs := (refl.refs.lookup c).getD []
             bif (h.named.lookup ("defined " ++ toString c)).isSome then
               .fail (.unsupported "a class defined at run time twice (by two class loaders)")
             -- A loader of the program's.  A JVM asks it for every class the new class names;
-            -- the translated class has them from the translation.  The two agree if the
-            -- loader's parent finds each of them — and the loader itself has no class of that
-            -- name, now or later.
+            -- the translated class asks it too (ModelLoading, tools/rt), when a JVM must.
+            -- A JVM may also ask earlier: with code of the program's in the loader that could
+            -- be seen, and whether it does is the environment's.
             else bif decide (k = 3) && mine.any (fun x => x.2 == us) then
               .fail (.unsupported "a class loader that defines a class under a name it has defined one under (LinkageError)")
-            else bif decide (k = 3) && !(refs.all fun r => decide (r = c) ||
-                      (!P.isRuntimeTy (.cls r) && decide (P.loaderOf (.cls r) ≤ kp) &&
-                       !(mine.any fun x => x.2 == utf16 (P.typeName (.cls r))))) then
-              .fail (.unsupported "a class of a class loader of the program's that names a class the loader's parent does not find for it")
-            else bif decide (k = 3) && mine.any (fun x => ((refl.refs.lookup x.1).getD []).any fun r => utf16 (P.typeName (.cls r)) == us) then
-              .fail (.unsupported "a class loader that defines a class under a name that an earlier class of its names")
+            else bif decide (k = 3) && early then
+              .fail (.unsupported "a JVM that asks a class loader of the program's for classes before the program needs them")
             else
               let dotted := String.ofList (us.map Char.ofNat)
               let pkg := String.ofList ((dotted.toList.reverse.dropWhile (· != '.')).drop 1).reverse
@@ -1856,7 +1873,10 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
                         bif P.moduleOf (.cls c) == "" then none else h.named.lookup ("module " ++ P.moduleOf (.cls c))) with
                | some m =>
                  let nm := h.newStringUnits us
-                 let h1 := { nm.2 with named := ("defined " ++ toString c, nm.1) :: nm.2.named }
+                 let h1 := { nm.2 with named := ("defined " ++ toString c, nm.1) ::
+                   (match loader, group with
+                    | .addr la, none => bif decide (k = 3) then [("group of loader " ++ toString la, (refl.group.lookup c).getD 0)] else []
+                    | _, _ => []) ++ nm.2.named }
                  let mir := h1.mirror P (.cls c)
                  (match mir.2.get? mir.1 with
                   | some (.obj cc fs) =>
@@ -1874,6 +1894,9 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
               ++ " (" ++ String.ofList (us.map Char.ofNat) ++ ")" ++ (bif hidden then ", hidden" else "")
               ++ (match nest with | some host => ", a nestmate of " ++ P.typeName (.cls host) | none => "")
               ++ ", loader " ++ toString k
+              ++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then
+                    ", with " ++ String.intercalate " " ((h.definedBy P loader).map fun x => (refl.learnedKey.lookup x.1).getD "-")
+                  else "")
               ++ (match h.mirrorTy? lookup with
                   | some (.cls lc) => bif P.moduleOf (.cls lc) == "" then "" else ", module " ++ P.moduleOf (.cls lc)
                   | _ => "")
@@ -5961,6 +5984,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           else match (h.definedBy P l).find? fun x => x.2 == us && !P.isHiddenTy (.cls x.1) with
           | some (c, _) => .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
           | none =>
+            -- (... or one a loader of the program's has answered a JVM with before)
+            match (match l with
+                   | .addr la => h.named.lookup ("initiated " ++ toString la ++ " " ++ String.ofList (us.map keyChar))
+                   | .null => none) with
+            | some m => .ret (some (.ref (.addr m))) h
+            | none =>
             (match loaderKind h l, refl.classNamed (String.ofList (cs.map fun c => if c == '.' then '/' else c)) with
              | some k, some c =>
                -- (a class the program defines at run time is there once it has been defined)
@@ -6059,10 +6088,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
       (match h.mirrorTy? lookup with
        | some (.cls lc) =>
          (match refl.nestHost lc with
-          | some host => defineClass env refl P h loader name bytes off len pd hidden (some host) classData lookup
+          | some host => defineClass env refl P h loader name bytes off len pd hidden (some host) classData lookup (earlyAsked env refl P h loader)
           | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
        | _ => .fail .stuck)
-    else defineClass env refl P h loader name bytes off len pd hidden none classData lookup
+    else defineClass env refl P h loader name bytes off len pd hidden none classData lookup (earlyAsked env refl P h loader)
   -- Boot.protectionDomain (what the model reads for the field `protectionDomain` of a `Class`
   -- object): the JVM sets the field when a class loader defines the class.  The boot loader
   -- gives none; a class the program defines at run time has the one it was defined with; for
@@ -6117,8 +6146,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | none => .fail .stuck)
      | some _ => .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
      | none => .sys .nullPointer .none h)
-  | "java/lang/ClassLoader.defineClass1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
-      [.ref loader, .ref name, .ref bytes, .int off, .int len, .ref pd, .ref _] => defineClass env refl P h loader name bytes off len pd
+  | "jvm2lean/Boot.define1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
+      [.ref loader, .ref name, .ref bytes, .int off, .int len, .ref pd, .ref _] =>
+    defineClass env refl P h loader name bytes off len pd false none .null .null (earlyAsked env refl P h loader)
   -- Class lookup by name (see the model's body of Class.forName0 in Boot.java).  The built-in
   -- loaders delegate upwards: a loader sees the classes of the loaders before it.
   | "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;", [.ref n, .ref l] =>
@@ -6153,6 +6183,39 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
               | none => throwNamed refl "classNotFound" missing h))
         | some _, none => .fail (.unsupported "Class.forName with a class loader the model does not know")
         | none, _ => .fail (badObj (h.get? na))))
+  -- ModelLoading (tools/rt): the JVM's records of which class a loader of the program's has
+  -- for a name — one it defined, or one it answered with before —, and the check that the
+  -- loader's answer for a name is the class the translation of a class has under it
+  | "java/lang/ModelLoading.known:(Ljava/lang/ClassLoader;)Z", [.ref l] => .ret (boolVal (loaderKind h l).isSome) h
+  | "java/lang/ModelLoading.initiated:(Ljava/lang/ClassLoader;Ljava/lang/String;)Ljava/lang/Class;", [.ref l, .ref (.addr na)] =>
+    (match h.strUnits? na, l with
+     | some us, .addr la =>
+       (match (h.definedBy P l).find? fun x => x.2 == us && !P.isHiddenTy (.cls x.1) with
+        | some (c, _) => .ret (some (.ref (.addr (h.mirror P (.cls c)).1))) (h.mirror P (.cls c)).2
+        | none =>
+          (match h.named.lookup ("initiated " ++ toString la ++ " " ++ String.ofList (us.map keyChar)) with
+           | some m => .ret (some (.ref (.addr m))) h
+           | none => .ret (some (.ref .null)) h))
+     | _, _ => .fail .stuck)
+  | "java/lang/ModelLoading.record:(Ljava/lang/ClassLoader;Ljava/lang/String;Ljava/lang/Class;)V", [.ref (.addr la), .ref (.addr na), .ref (.addr m)] =>
+    (match h.strUnits? na with
+     | some us => .ret none { h with named := ("initiated " ++ toString la ++ " " ++ String.ofList (us.map keyChar), m) :: h.named }
+     | none => .fail .stuck)
+  | "java/lang/ModelLoading.linked:(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)V", [.ref self, .ref (.addr na), .ref answer] =>
+    (match h.mirrorTy? self, h.strUnits? na with
+     | some (.cls c), some us =>
+       -- (the class of the program that the class file of `self` names by this name)
+       (match ((refl.refs.lookup c).getD []).find? fun r => (h.typeName? P (.cls r)).map utf16 == some us with
+        | some r =>
+          bif h.mirrorTy? answer == some (.cls r) then .ret none h
+          else .fail (.unsupported ("a class loader of the program's whose class for a name (" ++ String.ofList (us.map Char.ofNat)
+                 ++ ") is not the one the program was translated with"))
+        | none => .ret none h)
+     | _, _ => .fail .stuck)
+  | "java/lang/ModelLoading.refuse:(Ljava/lang/String;)V", [.ref (.addr wa)] =>
+    (match h.strUnits? wa with
+     | some us => .fail (.unsupported (String.ofList (us.map Char.ofNat)))
+     | none => .fail .stuck)
   -- is the loader one of the JVM's own (or none)?  For any other, the JVM asks the loader
   -- itself for the class (Boot.java: the body of Class.forName0)
   | "jvm2lean/Boot.knownLoader:(Ljava/lang/ClassLoader;)Z", [.ref l] => .ret (boolVal (loaderKind h l).isSome) h

@@ -240,6 +240,8 @@ structure Loaded where
   classVersion : Std.HashMap Nat Nat := {}
   definable : Array (Nat × List (List Nat)) := #[]
   refs : Array (Nat × List Nat) := #[]
+  group : Array (Nat × Nat) := #[]
+  learnedKey : Array (Nat × String) := #[]
   proxies : Array (List Nat × Nat × Nat) := #[]
   rawAttr : Std.HashMap (Nat × String) (List Nat) := {}
   cpEntries : Std.HashMap (Nat × Nat) CpEntry := {}
@@ -290,6 +292,8 @@ def Loaded.refl (l : Loaded) : Meta where
   classVersion := fun c => (l.classVersion.get? c).getD 0
   definable := l.definable.toList
   refs := l.refs.toList
+  group := l.group.toList
+  learnedKey := l.learnedKey.toList
   proxies := l.proxies.toList
   rawAttr := fun c k => l.rawAttr.get? (c, k)
   cpEntry := fun c i => l.cpEntries.get? (c, i)
@@ -532,6 +536,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- (a list of all threads: in the first environment the program's only; in the second
       -- the JVM's own are among them, which the model does not have)
       else if what == "threads of the JVM's own listed" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      -- (a JVM asks a class loader of the program's for a class when the program needs it: in
+      -- the first environment; in the second also before, which the model does not follow)
+      else if what == "a JVM asks class loaders early" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
       -- (no other processes, no locks of other processes on the program's files)
       -- (a process is the same process whenever it is asked about: it started when it started)
       else if what == "process start time" && seed ≤ 2 then BitVec.ofNat 64 (1700000000000 * seed + (args.getD 0 0).toNat)
@@ -875,6 +882,8 @@ def parseProgram (text : String) : Except String Loaded := do
             | none => throw s!"line {lineNo}: bad class line: {line}"
           -- (the classes of the program that the class file of a class defined at run time names)
           | "refs" => out := { out with refs := out.refs.push (id, rest.filterMap String.toNat?) }
+          | "group" => out := { out with group := out.group.push (id, (rest.head?.bind String.toNat?).getD 0) }
+          | "key" => out := { out with learnedKey := out.learnedKey.push (id, rest.headD "-") }
           | "fields" => curC := some (id, { C with fields := (rest.filterMap zeroOf).toArray })
           | "fieldnames" => curC := some (id, { C with fieldNames := rest.filterMap unhex })
           | "vtable" =>

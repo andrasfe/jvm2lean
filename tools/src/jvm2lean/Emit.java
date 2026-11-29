@@ -622,6 +622,7 @@ public final class Emit {
             if (c.definedAs != null) {
                 sb.append("\nrefs");
                 for (int r : namedClasses(c)) sb.append(' ').append(r);
+                sb.append("\ngroup ").append(c.definedGroup).append("\nkey ").append(c.definedKey);
             }
             if (c.proxyInterfaces != null) sb.append("\nproxy ").append(c.proxyFlags).append(idList(c.proxyInterfaces, true));
         }
@@ -1000,6 +1001,15 @@ public final class Emit {
             refRows.add(row.append("])").toString());
         }
         table(shape, "refsTable", "Nat × List Nat", refRows);
+        List<String> groupRows = new ArrayList<>();
+        List<String> keyRows = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).definedAs == null) continue;
+            groupRows.add("(" + an.cls(cn) + ", " + t.classes.get(cn).definedGroup + ")");
+            keyRows.add("(" + an.cls(cn) + ", " + Ir.leanString(t.classes.get(cn).definedKey) + ")");
+        }
+        table(shape, "groupTable", "Nat × Nat", groupRows);
+        table(shape, "learnedKeyTable", "Nat × String", keyRows);
         List<String> prox = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn == null || t.classes.get(cn).proxyInterfaces == null) continue;
@@ -1237,6 +1247,8 @@ public final class Emit {
         p.append("  classVersion := fun c => (classVersionTable.lookup c).getD commonClassVersion\n");
         p.append("  definable := definableTable\n");
         p.append("  refs := refsTable\n");
+        p.append("  group := groupTable\n");
+        p.append("  learnedKey := learnedKeyTable\n");
         p.append("  proxies := proxiesTable\n");
         p.append("  rawAttr := fun c k => (rawAttrTable.lookup c).bind fun rs => rs.lookup k\n");
         p.append("  cpEntry := fun c i => (cpTable.lookup c).bind fun es => es.lookup i\n");
