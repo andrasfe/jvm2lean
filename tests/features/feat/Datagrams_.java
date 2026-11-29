@@ -218,10 +218,14 @@ public class Datagrams_ {
             ByteBuffer buf = ByteBuffer.allocate(32);
             String none = String.valueOf(two.receive(buf));
             int sent = one.send(ByteBuffer.wrap(bytes("ch " + a)), two.getLocalAddress());
-            // (a datagram takes its time, even to the same machine)
+            // (a datagram takes its time, even to the same machine; and it may never come)
             SocketAddress from;
             int looks = 0;
-            do { from = two.receive(buf); } while (from == null && ++looks < 100_000_000);
+            do {
+                from = two.receive(buf);
+                if (from == null) Thread.sleep(1);
+            } while (from == null && ++looks < 3000);
+            if (from == null) return "lost";
             buf.flip();
             String got = StandardCharsets.UTF_8.decode(buf).toString();
             boolean sender = from.equals(one.getLocalAddress());
@@ -260,6 +264,39 @@ public class Datagrams_ {
             return before.getAddress().isAnyLocalAddress() + " " + during.getAddress().isLoopbackAddress() + " "
                 + (during.getPort() == before.getPort()) + " " + after.equals(before) + " " + one.getOption(StandardSocketOptions.SO_BROADCAST)
                 + " " + StandardCharsets.UTF_8.decode(buf) + " " + (from.getPort() == before.getPort()) + " " + one.isOpen();
+        }
+    }
+
+    /** A group: a datagram sent to it by the loopback interface comes to its members there,
+     *  not to a socket that has left it. */
+    public static String group(int a) throws Exception {
+        java.net.NetworkInterface lo = java.net.NetworkInterface.getByInetAddress(LOOP);
+        InetAddress g = InetAddress.getByName("239.7.7." + (1 + Math.floorMod(a, 200)));
+        try (DatagramChannel rx = DatagramChannel.open(java.net.StandardProtocolFamily.INET);
+             DatagramChannel other = DatagramChannel.open(java.net.StandardProtocolFamily.INET);
+             DatagramChannel tx = DatagramChannel.open(java.net.StandardProtocolFamily.INET)) {
+            rx.bind(new InetSocketAddress(0));
+            other.bind(new InetSocketAddress(0));
+            int port = ((InetSocketAddress) rx.getLocalAddress()).getPort();
+            java.nio.channels.MembershipKey key = rx.join(g, lo);
+            java.nio.channels.MembershipKey gone = other.join(g, lo);
+            gone.drop();
+            tx.setOption(StandardSocketOptions.IP_MULTICAST_IF, lo);
+            tx.send(ByteBuffer.wrap(bytes("to all " + a)), new InetSocketAddress(g, port));
+            DatagramSocket s = rx.socket();
+            s.setSoTimeout(5000);
+            DatagramPacket p = new DatagramPacket(new byte[32], 32);
+            String got;
+            try {
+                s.receive(p);
+                got = text(p) + " from " + p.getAddress();
+            } catch (SocketTimeoutException e) {
+                got = "silence";
+            }
+            boolean member = key.isValid() && key.group().equals(g) && key.networkInterface().equals(lo);
+            key.drop();
+            return lo.isLoopback() + " " + got + " " + member + " " + key.isValid() + " " + gone.isValid() + " "
+                + (tx.getOption(StandardSocketOptions.IP_MULTICAST_IF) != null) + " " + lo.supportsMulticast();
         }
     }
 

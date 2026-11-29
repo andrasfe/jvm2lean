@@ -95,9 +95,9 @@ def step_b17 (P : Program) (num1 num2 : I32) (l2 : Value) (h : Heap) : AStep St 
 
 A run that reaches something outside the model ends as `Outcome.unsupported "<what>"` and
 claims nothing; a result that depends on the environment is reported as such. Today that is
-mainly: datagrams to groups (multicast) and the system's own selectors (stream and datagram
-sockets, with what is sent over the loopback delivered inside the model — at a moment the
-environment chooses — and the JDK's portable selector are there);
+mainly: Linux's own selector, epoll (stream and datagram sockets, with what is sent over
+the loopback delivered inside the model — at a moment the environment chooses —, groups,
+kqueue, the JDK's portable selector and asynchronous channels are there);
 classes whose bytes are made at run time (hidden classes,
 `LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
 the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's

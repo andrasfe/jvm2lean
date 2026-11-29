@@ -97,6 +97,9 @@ public final class Transcriber {
         "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V",
         "sun/nio/ch/IOUtil.makePipe:(Z)J", "sun/nio/ch/IOUtil.write1:(IB)I", "sun/nio/ch/IOUtil.drain:(I)Z", "sun/nio/ch/IOUtil.drain1:(I)I",
         "sun/nio/ch/PollSelectorImpl.poll:(JII)I",
+        "sun/nio/ch/KQueue.keventSize:()I", "sun/nio/ch/KQueue.identOffset:()I", "sun/nio/ch/KQueue.filterOffset:()I",
+        "sun/nio/ch/KQueue.flagsOffset:()I", "sun/nio/ch/KQueue.create:()I", "sun/nio/ch/KQueue.register:(IIII)I",
+        "sun/nio/ch/KQueue.poll:(IJIJ)I", "sun/nio/ch/UnixAsynchronousSocketChannelImpl.checkConnect:(I)V",
         "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
         // datagram sockets
         "sun/nio/ch/NativeSocketAddress.AFINET:()I", "sun/nio/ch/NativeSocketAddress.AFINET6:()I",
@@ -111,6 +114,8 @@ public final class Transcriber {
         "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J",
         "sun/nio/ch/DatagramDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/DatagramDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
         "sun/nio/ch/DatagramDispatcher.dup0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)V",
+        "sun/nio/ch/Net.joinOrDrop4:(ZLjava/io/FileDescriptor;III)I", "sun/nio/ch/Net.blockOrUnblock4:(ZLjava/io/FileDescriptor;III)I",
+        "sun/nio/ch/Net.joinOrDrop6:(ZLjava/io/FileDescriptor;[BI[B)I", "sun/nio/ch/Net.blockOrUnblock6:(ZLjava/io/FileDescriptor;[BI[B)I",
         "sun/nio/ch/Net.setInterface4:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.getInterface4:(Ljava/io/FileDescriptor;)I",
         "sun/nio/ch/Net.setInterface6:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.getInterface6:(Ljava/io/FileDescriptor;)I",
         "jdk/net/MacOSXSocketOptions.setIpDontFragment0:(IZZ)V", "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z",
@@ -1142,9 +1147,12 @@ public final class Transcriber {
      * constructor, or their static method {@code provider()}): they are part of the program.
      */
     private void serviceNamedBy(String internalName) {
-        // (the security providers the JDK loads as services — XML signatures, LDAP, smart cards,
-        // ... — become part of the program with the algorithms that are named: algorithmNamedBy)
-        if (internalName.equals("java/security/Provider")) return;
+        // (The security providers the JDK loads as services — XML signatures, LDAP, smart cards,
+        // ... — are looked through for the one a name of the security properties asks for, and
+        // each is made on the way (ProviderConfig.ProviderLoader.load): a search for an
+        // algorithm that the first providers do not have gets there.  The classes of their
+        // algorithms become part of the program with the algorithms that are named:
+        // algorithmNamedBy.)
         List<String> impls = Image.providers().get(internalName.replace('/', '.'));
         if (impls == null) return;
         serviceClasses(impls);

@@ -1717,7 +1717,8 @@ def defineClass (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : R
   | .addr na, .addr ba =>
     (match h.strUnits? na, h.get? ba, loaderKind h loader with
      | some us, some (.iarr .byte d), some k =>
-       bif off.slt 0#32 || len.slt 0#32 || decide (d.size < off.toNat + len.toNat) then
+       -- (a negative offset or length is, as the unsigned number `toNat` gives, beyond any array)
+       bif decide (d.size < off.toNat + len.toNat) then
          .fail (.unsupported "ClassLoader.defineClass with a range outside the array")
        else
          let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
@@ -2096,7 +2097,8 @@ def readInto (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (s : Nat) (b 
   | .addr ba =>
     (match h.get? ba, streamFd P h s with
      | some (.iarr .byte data), some (_, fd) =>
-       bif off.slt 0#32 || len.slt 0#32 || decide (data.size < off.toNat + len.toNat) then
+       -- (a negative offset or length is, as the unsigned number `toNat` gives, beyond any array)
+       bif decide (data.size < off.toNat + len.toNat) then
          throwNamed refl "indexOutOfBounds" [] h
        else bif decide (len = 0#32) then .ret (some (.int 0#32)) h
        else bif decide (fd = -1#32) then throwNamed refl "ioException" (utf16 "Stream Closed") h
@@ -2216,7 +2218,9 @@ def reflArray (refl : Meta) (h : Heap) (r : Ref) (primOnly : Bool) (k : Nat → 
     kind asked for (`Reflection::array_get`, then `Reflection::widen`). -/
 def reflArrayGet (refl : Meta) (h : Heap) (r : Ref) (i : I32) (want : PKind) : NativeResult :=
   reflArray refl h r true fun _ o n =>
-    bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+    -- (a negative index is, as the unsigned number `toNat` gives, beyond any array: here and
+    -- in the other accesses to arrays by reflection)
+    bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h
     else
       (match primArrayKind? o, primElem? o i.toNat with
        | some k, some v =>
@@ -2230,7 +2234,7 @@ def reflArrayGet (refl : Meta) (h : Heap) (r : Ref) (i : I32) (want : PKind) : N
     to the kind of the elements. -/
 def reflArrayPut (refl : Meta) (h : Heap) (a : Nat) (o : HeapObj) (n : Nat) (i : I32) (src : Option (PKind × Value)) :
     NativeResult :=
-  bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+  bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h
   else
     (match primArrayKind? o, src with
      | some k, some (s, v) =>
@@ -2958,7 +2962,7 @@ def zipCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
 
 /-! ### Sockets
 
-A stream socket is a descriptor with a record in the heap (`Heap.named`, under `socket n ...`):
+A stream socket is a descriptor with a record in the heap (`Heap.socks`):
 its state, the addresses and ports of its two ends, and — as for an open file — the bytes that
 have arrived and how far they have been read.
 
@@ -2986,19 +2990,31 @@ Whether a port can be bound that another socket of the program has depends on th
 of the two sockets and on the system; the model answers where the systems the JDK runs on
 agree, and says `unsupported` where they do not.
 
-What is not here says so: groups of datagram sockets (multicast), and failures other than
-"address in use" and "connection refused", are `unsupported`.  Buffers have no limit: a
-write never waits. -/
+The buffers between the two ends of a connection have an end (`Heap.sockSpace`): how many
+bytes they hold is the environment's word when the connection is made.  On a socket that
+does not block a write takes as many bytes as there is room for, or fewer (the environment's
+choice), and none if there is no room; on one that blocks it takes them all, waiting until
+the other end has read.
 
-def skey (n : Nat) (what : String) : String := "socket " ++ toString n ++ " " ++ what
+A datagram to a group (multicast) comes back to the sockets of the program that are members
+of the group on the interface it leaves by (`dgramSend`); what the rest of the network does
+with it is not the program's to see.
 
-def Heap.sget (h : Heap) (n : Nat) (what : String) : Option Nat := h.named.lookup (skey n what)
+What is not here says so: failures other than "address in use" and "connection refused" are
+`unsupported`. -/
+
+/-- What is noted of socket `n` (`Heap.socks`). -/
+def Heap.srec (h : Heap) (n : Nat) : List (String × Nat) := (h.socks.lookup n).getD []
+
+def Heap.sget (h : Heap) (n : Nat) (what : String) : Option Nat := (h.srec n).lookup what
 
 def Heap.sset (h : Heap) (n : Nat) (what : String) (v : Nat) : Heap :=
-  { h with named := (skey n what, v) :: h.named.filter fun e => !(e.1 == skey n what) }
+  { h with socks := (n, (what, v) :: (h.srec n).filter fun e => !(e.1 == what)) :: h.socks.filter fun e => !decide (e.1 = n) }
 
 def Heap.sdel (h : Heap) (n : Nat) (what : String) : Heap :=
-  { h with named := h.named.filter fun e => !(e.1 == skey n what) }
+  bif (h.sget n what).isSome then
+    { h with socks := (n, (h.srec n).filter fun e => !(e.1 == what)) :: h.socks.filter fun e => !decide (e.1 = n) }
+  else h
 
 /-- Is socket `n` a datagram socket? -/
 def Heap.isDgram (h : Heap) (n : Nat) : Bool := h.sget n "dgram" == some 1
@@ -3010,10 +3026,7 @@ def Heap.sstate (h : Heap) (n : Nat) : Option Nat := h.sget n "state"
 
 /-- The sockets there are (also the closed ones). -/
 def Heap.sockets (h : Heap) : List Nat :=
-  h.named.filterMap fun e =>
-    bif e.1.startsWith "socket " && e.1.endsWith " state" then
-      (String.ofList ((e.1.toList.drop 7).takeWhile fun c => c != ' ')).toNat?
-    else none
+  h.socks.filterMap fun e => bif (e.2.lookup "state").isSome then some e.1 else none
 
 /-- A new socket: its descriptor. -/
 def Heap.sockNew (h : Heap) (ipv6 : Bool) : Nat × Heap :=
@@ -3077,11 +3090,20 @@ def Heap.portTaken (h : Heap) (n port : Nat) : Bool :=
 /-- The options the program has set on socket `n` to something other than 0: level and
     option, in the system's numbering (`Net.setIntOption0`). -/
 def Heap.soptions (h : Heap) (n : Nat) : List (Nat × Nat) :=
-  let pre := skey n "option "
-  h.named.filterMap fun e =>
-    bif e.1.startsWith pre && e.2 != 0 then
-      (match ((String.ofList (e.1.toList.drop pre.length)).splitOn " ").map String.toNat? with
+  (h.srec n).filterMap fun e =>
+    bif e.1.startsWith "option " && e.2 != 0 then
+      (match ((String.ofList (e.1.toList.drop 7)).splitOn " ").map String.toNat? with
        | [some l, some o] => some (l, o)
+       | _ => none)
+    else none
+
+/-- The options the program has set on socket `n`, with their values: level, option (the
+    system's numbering) and value. -/
+def Heap.soptionValues (h : Heap) (n : Nat) : List (Nat × Nat × Nat) :=
+  (h.srec n).filterMap fun e =>
+    bif e.1.startsWith "option " then
+      (match ((String.ofList (e.1.toList.drop 7)).splitOn " ").map String.toNat? with
+       | [some l, some o] => some (l, o, e.2)
        | _ => none)
     else none
 
@@ -3257,9 +3279,13 @@ def dgramConnect (env : Env) (h : Heap) (n : Nat) (dst : List Nat) (port : Nat) 
       else .fail (.unsupported "connecting a datagram socket to an address the environment knows no way to")
     | .error _ => .fail (.unsupported "connecting a datagram socket to an address the environment knows no way to")
 
+/-- The capacity of a connection's buffers in one direction: the environment's word. -/
+def bufferCapacity (env : Env) (h : Heap) : Nat := 1 + (env.answer h.asked "buffer capacity" []).toNat % 2147483647
+
 /-- A connection of socket `n` to the environment: what comes back through it is the
     environment's, known as a whole when the connection is made (like the output of a
-    process); what is written to it goes nowhere the program can see. -/
+    process); what is written to it goes nowhere the program can see, and the other end
+    takes of it as much as the environment says. -/
 def Heap.sockToEnv (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : Nat) : Heap :=
   let bytes := match env.text h.asked "peer bytes" (remote ++ [port]) with | .ok bs => bs.map (· % 256) | .error _ => []
   let h1 := h.ask
@@ -3267,7 +3293,9 @@ def Heap.sockToEnv (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : 
   | some (_, dc, _, _) =>
     let h2 := h1.put dc (.iarr .byte (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)
     let h3 := { h2 with named := ("descriptor " ++ toString n ++ " pipe", 0) :: h2.named }
-    ((((h3.sset n "state" 4).sset n "eof" 1).ssetAddr n "raddr" remote).sset n "rport" port)
+    -- (how many bytes the other end will take of what the program writes)
+    let h4 := h3.ask.sset n "takes" (env.answer h3.asked "peer takes" []).toNat
+    ((((h4.sset n "state" 4).sset n "eof" 1).ssetAddr n "raddr" remote).sset n "rport" port)
   | none => h1
 
 /-- How an attempt to connect ends: the connection is made, it is refused, or something
@@ -3297,13 +3325,24 @@ def sockConnecting (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : 
            | none => false)
       (match listener with
        | some l =>
+         -- as many connections wait to be accepted as the listener asked room for: what the
+         -- system does with one more — takes it, refuses it, lets it wait — is its own
+         let beyond := decide ((h.sget l "backlog").getD 1 ≤ (h.squeue l).length)
+         let x := bif beyond then (env.answer h.asked "connection beyond the backlog" []).toNat % 3 else 0
+         let h := bif beyond then h.ask else h
+         bif decide (x = 1) then .refused h
+         else bif decide (x = 2) then .other (.fail (.unsupported "a connection that waits for room in the queue of a listening socket"))
+         else
          let h1 := h.sockBound env n target
          let o := h1.sockNew (h1.sget l "ipv6" == some 1)
          let m := o.1
          let h2 := ((((o.2.sset m "state" 3).sset m "peer" n).ssetAddr m "addr" target).sset m "port" port)
          let h3 := (h2.ssetAddr m "raddr" ((h1.saddr n "addr").getD target)).sset m "rport" ((h1.sget n "port").getD 0)
          let h4 := ((((h3.sset n "state" 3).sset n "peer" m).ssetAddr n "raddr" target).sset n "rport" port)
-         .made (h4.ssetQueue l (h4.squeue l ++ [m]))
+         -- (the buffers of the two directions)
+         let h5 := h4.ask.sset m "capacity" (bufferCapacity env h4)
+         let h6 := h5.ask.sset n "capacity" (bufferCapacity env h5)
+         .made (h6.ssetQueue l (h6.squeue l ++ [m]))
        | none =>
          -- nobody in the program listens there: another process may; or the connection is
          -- refused; or it fails in a way of the system's own (port 0, for one)
@@ -3353,6 +3392,62 @@ def Heap.connectPending (h : Heap) (n : Nat) : Bool :=
   match h.sget n "connecting" with
   | some k => decide (k ≤ 2)
   | none => false
+
+/-- May something come to socket `n` from outside the program?  It listens; or it is a
+    datagram socket with a port and without a peer. -/
+def Heap.takesForeign (h : Heap) (n : Nat) : Bool :=
+  (h.sget n "port").isSome && !(h.sget n "preclosed").isSome &&
+    (h.sstate n == some 2 || (h.isDgram n && h.sstate n == some 1 && !(h.sget n "rport").isSome))
+
+/-- Is this an address of the loopback network (127.0.0.0/8, ::1)? -/
+def isLoopbackNet (a : List Nat) : Bool :=
+  isLoopbackAddr (canonAddr a) || ((canonAddr a).length == 4 && (canonAddr a).headD 0 == 127)
+
+/-- The world outside the program may connect to a socket of the program that listens, and
+    send datagrams to a datagram socket: whether somebody does, now, is the environment's
+    word, asked when the program looks or waits at a socket to which nothing of its own is on
+    its way.  The environment names the peer (`foreign peer`: the length of an address, the
+    address, a port in two bytes; for a datagram, its bytes after that).  A connection from
+    outside is a connection to the environment (`Heap.sockToEnv`) that waits to be accepted;
+    a socket bound to the loopback address hears only peers on the loopback network. -/
+def Heap.foreignArrival (env : Env) (h : Heap) (n : Nat) : Heap :=
+  bif !h.takesForeign n || !(h.squeue n).isEmpty then h
+  else
+    let port := (h.sget n "port").getD 0
+    bif decide (env.answer h.asked "foreign arrival" [BitVec.ofNat 64 port, bif h.isDgram n then 1#64 else 0#64] &&& 1#64 = 0#64) then h.ask
+    else
+      let h1 := h.ask
+      let own := (h1.saddr n "addr").getD []
+      let v6 := h1.sget n "ipv6" == some 1
+      match env.text h1.asked "foreign peer" [port] with
+      | .ok d =>
+        let h2 := h1.ask
+        let alen := d.headD 0
+        let src := canonAddr ((d.drop 1).take alen)
+        let sport := (d.drop (1 + alen)).headD 0 * 256 + (d.drop (2 + alen)).headD 0
+        let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&
+          !isAnyAddr src && decide (0 < sport) && (isAnyAddr own || isLoopbackNet src)
+        bif !ok then h2
+        else bif h2.isDgram n then
+          let o := h2.newBytes ([src.length] ++ src ++ [sport / 256, sport % 256] ++ d.drop (3 + alen))
+          o.2.ssetQueue n [o.1]
+        else
+          -- (the address of this end: the socket's own; for the wildcard address, the
+          -- loopback address towards a peer on the loopback network, and towards another what
+          -- the environment says)
+          let here : Option (List Nat) :=
+            bif !isAnyAddr own then some own
+            else bif isLoopbackNet src then some (bif decide (src.length = 4) then [127, 0, 0, 1] else List.replicate 15 0 ++ [1])
+            else (match env.text h2.asked "local address towards" src with
+                  | .ok bs => bif decide (bs.length = src.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none
+                  | .error _ => none)
+          (match here with
+           | some a =>
+             let o := h2.ask.sockNew v6
+             let h3 := ((o.2.ssetAddr o.1 "addr" a).sset o.1 "port" port).sockToEnv env o.1 src sport
+             h3.ssetQueue n [o.1]
+           | none => h2.ask)
+      | .error _ => h1.ask
 
 /-- Has socket `n` something for a reader: bytes, the end of the stream, a connection to
     accept — or has it been closed under the reader? -/
@@ -3431,6 +3526,10 @@ def sockReadInto (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bufs : List (Na
         -- (of what was sent, what has arrived: the caller has looked, `Heap.sockArrive`)
         let rest := ((d.toList.take (h.arrived n)).drop pos).map fun b => b.toNat % 256
         bif rest.isEmpty || decide (len = 0) then
+          -- (the other end broke the connection off: where the end of the stream would be, the error)
+          bif h.sget n "reset" == some 2 && decide (d.size < h.arrived n) && !(h.sget n "preclosed").isSome then
+            throwNet refl "connectionReset" (utf16 "Connection reset") h
+          else
           .ret (ioCount long (bif ((h.sget n "eof").isSome && decide (d.size < h.arrived n)) ||
                                    (h.sget n "preclosed").isSome then -1 else -2)) h
         else
@@ -3445,28 +3544,86 @@ def sockReadInto (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bufs : List (Na
 def sockRead (env : Env) (refl : Meta) (h : Heap) (n addr len : Nat) : NativeResult :=
   sockReadInto env refl h n [(addr, len)] false
 
-/-- `write` of `bytes` to the connected socket `n`: they arrive at the other end. -/
-def sockWriteBytes (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bytes : List Nat) (long : Bool) : NativeResult :=
+/-- How many more bytes socket `n` can write now.  The buffers between the two ends of a
+    connection hold so many bytes (`capacity` of the reading end: the system's, so the
+    environment's word when the connection is made); what has been written and not read is
+    in them.  The other end of a connection to the environment takes so many bytes in all
+    (`takes`: the environment's word). -/
+def Heap.sockSpace (h : Heap) (n : Nat) : Nat :=
+  match h.sstate n with
+  | some 3 =>
+    (match h.sget n "peer" with
+     | some m =>
+       (match h.fdState m with
+        | some (_, _, pos, d) => (h.sget m "capacity").getD 0 - (d.size - pos)
+        | none => 0)
+     | none => 0)
+  | some 4 => (h.sget n "takes").getD 0 - (h.sget n "taken").getD 0
+  | _ => 0
+
+/-- Can a writer on socket `n` go on: there is room — or the write does not wait for room (the
+    other end is closed or the connection reset: the bytes are lost; the socket is not
+    connected: the write fails)? -/
+def Heap.sockWritable (h : Heap) (n : Nat) : Bool :=
+  (h.sget n "reset").isSome ||
+    (match h.sstate n with
+     | some 3 =>
+       (match h.sget n "peer" with
+        | some m => h.sstate m == some 5 || (h.sget m "shutrd").isSome || decide (0 < h.sockSpace n)
+        | none => true)
+     | some 4 => decide (0 < h.sockSpace n)
+     | _ => true)
+
+/-- `write` of `bytes` to the connected socket `n`; the result is the number of bytes taken.
+
+    On a socket that does not block: as many as there is room for — or fewer, but one at
+    least: the environment's choice — are on their way to the other end; -2
+    (`IOStatus.UNAVAILABLE`) if there is no room.
+
+    On a socket that blocks (`blocking`) the call takes all of them, waiting for room as
+    long as it must: what there is room for goes on its way, and how far the call has come
+    is recorded (`writing`) — while that record is there the call has not returned: the
+    machine with threads lets the thread wait and takes the call up again.  -2 if the socket
+    is closed under the writer. -/
+def sockWriteBytes (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bytes : List Nat) (long blocking : Bool) : NativeResult :=
   -- What is written to a connection whose other end is closed is lost; whether the write
   -- fails, and how, depends on what the system knows by then: the environment's choice
   -- among success, EPIPE and ECONNRESET (libnio: IOException with the system's text).
   let lost := fun (h' : Heap) =>
     let x := (env.answer h'.asked "write to a closed connection" []).toNat % 3
-    bif decide (x = 0) then NativeResult.ret (ioCount long bytes.length) h'.ask
-    else throwNamed refl "ioException" (utf16 (bif decide (x = 1) then "Broken pipe" else "Connection reset by peer")) h'.ask
+    bif decide (x = 0) then NativeResult.ret (ioCount long bytes.length) (h'.ask.sdel n "writing")
+    else throwNamed refl "ioException" (utf16 (bif decide (x = 1) then "Broken pipe" else "Connection reset by peer"))
+           (h'.ask.sdel n "writing")
+  let done := bif blocking then (h.sget n "writing").getD 0 else 0
+  let rest := bytes.drop done
+  let most := min rest.length (h.sockSpace n)
+  -- (how many bytes go now)
+  let k := bif blocking then most
+           else bif decide (most = 0) then 0 else 1 + (env.answer h.asked "bytes written" [BitVec.ofNat 64 most]).toNat % most
+  let h0 := bif blocking || decide (most = 0) then h else h.ask
+  -- (the call's result, when `k` bytes have gone and the heap is `h'`)
+  let result := fun (h' : Heap) =>
+    bif blocking then
+      bif decide (done + k = bytes.length) then NativeResult.ret (ioCount long bytes.length) (h'.sdel n "writing")
+      else .ret (ioCount long (-2)) (h'.sset n "writing" (done + k))
+    else .ret (ioCount long (bif decide (most = 0) then -2 else k)) h'
   bif (h.sget n "reset").isSome then lost h
+  else bif blocking && (h.sget n "preclosed").isSome then .ret (ioCount long (-2)) (h.sdel n "writing")
   else
     match h.sstate n with
-    | some 4 => .ret (ioCount long bytes.length) h
+    | some 4 =>
+      bif bytes.isEmpty then .ret (ioCount long 0) h
+      else result (h0.sset n "taken" ((h.sget n "taken").getD 0 + k))
     | some 3 =>
       (match h.sget n "peer" with
        | some m =>
          bif h.sstate m == some 5 || (h.sget m "shutrd").isSome then lost h
+         else bif bytes.isEmpty then .ret (ioCount long 0) h
          else
            (match h.fdState m with
             | some (_, dc, _, d) =>
-              .ret (ioCount long bytes.length)
-                (h.put dc (.iarr .byte (d ++ (bytes.map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)))
+              result (bif decide (k = 0) then h0
+                      else h0.put dc (.iarr .byte (d ++ ((rest.take k).map fun b => (BitVec.ofNat 8 b).signExtend 32).toArray)))
             | none => .fail .stuck)
        | none => .fail .stuck)
     | some _ => .fail (.unsupported "writing to a socket that is not connected")
@@ -3475,7 +3632,7 @@ def sockWriteBytes (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bytes : List 
 /-- `write` of the bytes of pieces of memory to the connected socket `n`. -/
 def sockWritev (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bufs : List (Nat × Nat)) (long : Bool) : NativeResult :=
   match h.gather bufs with
-  | some bytes => sockWriteBytes env refl h n bytes long
+  | some bytes => sockWriteBytes env refl h n bytes long (!(h.sget n "nonblocking").isSome)
   | none => .fail .stuck
 
 /-- `write` of `len` bytes of memory at `addr` to the connected socket `n`. -/
@@ -3489,12 +3646,18 @@ def Heap.sockEnd (h : Heap) (n : Nat) : Heap :=
   | _, _ => h
 
 /-- `close` of socket `n`.  The other end reads what was sent and then the end of the stream;
-    if this end had not read everything that arrived, the connection may be reset instead. -/
-def Heap.sockClose (h : Heap) (n : Nat) : Heap :=
+    if this end had not read everything that arrived, the connection may be reset instead —
+    and so it may if the program has set an option that makes `close` break the connection
+    off (`SO_LINGER` with no time: which option and value that is, in the system's numbering,
+    is the environment's to say). -/
+def Heap.sockClose (env : Env) (h : Heap) (n : Nat) : Heap :=
   let unreadHere := match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => false
+  let breaksOff := (h.soptionValues n).any fun o =>
+    !decide (env.answer h.asked "option makes close break off" [BitVec.ofNat 64 o.1, BitVec.ofNat 64 o.2.1, BitVec.ofNat 64 o.2.2] &&& 1#64 = 0#64)
   let h1 := h.sockEnd n
   let h2 := match h1.sstate n, h1.sget n "peer" with
-    | some 3, some m => bif unreadHere then h1.sset m "reset" 1 else h1
+    -- (`reset` 2: no end of the stream will come, but the error)
+    | some 3, some m => bif breaksOff then h1.sset m "reset" 2 else bif unreadHere then h1.sset m "reset" 1 else h1
     | _, _ => h1
   -- (connections nobody accepted are closed with their listener; the datagrams that wait for
   -- a datagram socket are dropped)
@@ -3543,6 +3706,58 @@ def Heap.dgramPush (env : Env) (h : Heap) (m : Nat) (src : List Nat) (sport : Na
     let k := q.length - (x / 2) % (q.length - h.arrived m + 1)
     o.2.ssetQueue m (q.take k ++ [o.1] ++ q.drop k)
 
+/-- Is this the address of a group (224.0.0.0/4, ff00::/8)? -/
+def isGroupAddr (a : List Nat) : Bool :=
+  let c := canonAddr a
+  (c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)
+
+/-- Four bytes, the first the most significant. -/
+def be32 (v : Nat) : List Nat := [v / 16777216 % 256, v / 65536 % 256, v / 256 % 256, v % 256]
+
+/-- A list of numbers kept for socket `n` (as `Heap.squeue` keeps the queue). -/
+def Heap.slist (h : Heap) (n : Nat) (what : String) : List Nat :=
+  match (h.sget n what).bind h.get? with
+  | some (.iarr .int d) => d.toList.map (·.toNat)
+  | _ => []
+
+def Heap.ssetList (h : Heap) (n : Nat) (what : String) (q : List Nat) : Heap :=
+  (h.alloc (.iarr .int (q.map fun m => BitVec.ofNat 32 m).toArray)).sset n what h.size
+
+/-- The bytes of the array of bytes at `a`. -/
+def Heap.bytesAt (h : Heap) (a : Nat) : List Nat :=
+  match h.get? a with
+  | some (.iarr .byte d) => d.toList.map fun x => x.toNat % 256
+  | _ => []
+
+/-- A membership of a group, as the socket's lists `members` and `blocked` keep it: the
+    group; the interface as the program named it — by one of its IPv4 addresses (`kind` 4)
+    or by its index (`kind` 6) —; and a source, if the membership (or the block) is for the
+    datagrams of one sender. -/
+def groupRecord (group : List Nat) (kind iface : Nat) (source : List Nat) : List Nat :=
+  [group.length] ++ group ++ [kind] ++ be32 iface ++ [source.length] ++ source
+
+/-- `Net.joinOrDrop4/6`, `blockOrUnblock4/6`: add a record to a list of socket `n`, or take
+    it away.  Whether the system lets the socket join there is its own: yes (0); not this kind
+    of membership, with a source (-2, `IOStatus.UNAVAILABLE`); or it fails (`unsupported`). -/
+def groupChange (env : Env) (h : Heap) (n : Nat) (add : Bool) (list : String) (group : List Nat) (kind iface : Nat)
+    (source : List Nat) : NativeResult :=
+  let r := groupRecord (canonAddr group) kind iface (canonAddr source)
+  let others := (h.slist n list).filter fun a => !(h.bytesAt a == r)
+  bif add then
+    let x := (env.answer h.asked "group membership" [BitVec.ofNat 64 kind, BitVec.ofNat 64 iface]).toNat % 3
+    bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))
+    else bif decide (x = 1) && !source.isEmpty then .ret (some (.int (-2#32))) h.ask
+    else .fail (.unsupported "a group membership the system refuses")
+  else .ret (some (.int 0#32)) (h.ssetList n list others)
+
+/-- Does socket `m` take the datagrams that `src` sends to `group` out of the interface
+    (`kind`, `iface`): it is a member there (for every sender, or for this one) and has not
+    blocked the sender? -/
+def Heap.takesGroup (h : Heap) (m : Nat) (group : List Nat) (kind iface : Nat) (src : List Nat) : Bool :=
+  ((h.slist m "members").any fun a =>
+     h.bytesAt a == groupRecord group kind iface [] || h.bytesAt a == groupRecord group kind iface src) &&
+    !((h.slist m "blocked").any fun a => h.bytesAt a == groupRecord group kind iface src)
+
 /-- The error a connected datagram socket may have got back for a datagram nobody took (ICMP
     "port unreachable"): whether it has come is the environment's word; if so, the call that
     finds it throws `PortUnreachableException`. -/
@@ -3576,7 +3791,38 @@ def dgramSend (env : Env) (refl : Meta) (h : Heap) (n : Nat) (dst : List Nat) (p
       -- nobody in the program takes it: it goes to the environment, and a connected socket may
       -- hear that nobody took it
       let away := fun (h' : Heap) => done (bif (h'.sget n "rport").isSome then h'.sset n "unreachable" 1 else h')
-      bif isLoopbackAddr dst then
+      bif isGroupAddr dst then
+        -- A datagram to a group leaves by the interface the program has set for such (which
+        -- one the system would take otherwise is its own: `unsupported`), and comes back, on
+        -- that interface, to the sockets of the program that are members of the group there
+        -- and have the port — unless the sender has turned that off (which option does, in
+        -- the system's numbering, is the environment's to say).
+        let out : Option (Nat × Nat) :=
+          bif decide (dst.length = 4) && !v6 n then (h1.sget n "interface4").bind fun a => bif decide (a = 0) then none else some (4, a)
+          else (h1.sget n "interface6").bind fun i => bif decide (i = 0) then none else some (6, i)
+        (match out with
+         | none => .fail (.unsupported "a datagram to a group from a socket without an interface set for groups")
+         | some (kind, iface) =>
+           let noLoop := (h1.soptionValues n).any fun o =>
+             !decide (env.answer h1.asked "option keeps group datagrams from coming back"
+               [BitVec.ofNat 64 o.1, BitVec.ofNat 64 o.2.1, BitVec.ofNat 64 o.2.2] &&& 1#64 = 0#64)
+           -- (the sender's address: its own; of a socket at the wildcard address, the
+           -- interface's — the one the program named, or what the environment says)
+           let src : Option (List Nat) :=
+             bif !isAnyAddr own then some (canonAddr own)
+             else bif decide (kind = 4) then some (be32 iface)
+             else (match env.text h1.asked "address of interface" [iface, dst.length] with
+                   | .ok bs => bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none
+                   | .error _ => none)
+           (match src with
+            | none => .fail (.unsupported "a datagram to a group by an interface of which the environment names no address")
+            | some sa =>
+              let h2 := h1.ask
+              let members := h2.sockets.filter fun m =>
+                h2.isDgram m && h2.sstate m == some 1 && h2.sget m "port" == some port && !(h2.sget m "rport").isSome &&
+                  (match h2.saddr m "addr" with | some a => isAnyAddr a | none => false) && h2.takesGroup m dst kind iface sa
+              done (bif noLoop then h2 else members.foldl (fun (acc : Heap) m => acc.dgramPush env m sa sport bytes) h2)))
+      else bif isLoopbackAddr dst then
         bif !isAnyAddr own && !(canonAddr own == dst) then
           .fail (.unsupported "a datagram from the loopback address of one protocol to that of the other")
         else
@@ -3631,14 +3877,69 @@ def dgramReceive (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bufs : List (Na
        | _ => .fail .stuck)
 
 /-- What `poll` reports for socket `n` of the events asked for: readable 1 (something has
-    arrived: the caller has looked, `Heap.sockArrive`), writable 4. -/
+    arrived: the caller has looked, `Heap.sockArrive`), writable 4 (a write would not wait). -/
 def sockEvents (h : Heap) (n : Nat) (events : Nat) : Nat :=
   let readable := h.sockHas n
   -- (a socket that is connecting: when the answer has come)
   let writable := match h.sget n "connecting" with
     | some k => decide (2 < k)
-    | none => h.sstate n == some 3 || h.sstate n == some 4 || (h.isDgram n && h.sstate n == some 1)
+    | none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)
   (bif readable && decide (events % 2 = 1) then 1 else 0) + (bif writable && decide (events / 4 % 2 = 1) then 4 else 0)
+
+/-- May a thread that waits on socket `n` for these events (1: something to read; 4: room to
+    write, or the answer to a connection) go on?  For a reader: something is there or on its
+    way (`Heap.sockReady`). -/
+def Heap.sockWakes (h : Heap) (n events : Nat) : Bool :=
+  (decide (events % 2 = 1) && h.sockReady n) ||
+    (decide (events / 4 % 2 = 1) && (h.sockWritable n || h.connectPending n || h.isDgram n || (h.sget n "preclosed").isSome))
+
+/-- The look of a `poll` at the sockets `fds` (descriptor and events waited for): what has
+    come from outside the program, the answers to connections being made, what has arrived.
+    A wait without limit (`untimed`) that finds nothing gets something of what is on its way
+    to one of them (which: the environment's choice). -/
+def pollLook (env : Env) (fds : List (Nat × Nat)) (untimed : Bool) (h : Heap) : Heap :=
+  let h1 := fds.foldl (fun (acc : Heap) x => ((acc.foreignArrival env x.1).connectAnswer env x.1 false).sockArrive env x.1 false) h
+  let nothing := fds.all fun x => decide (sockEvents h1 x.1 x.2 = 0)
+  let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1
+  let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x
+  bif nothing && untimed && !pending.isEmpty then
+    (match pending[(env.answer h1.asked "which arrives" [BitVec.ofNat 64 pending.length]).toNat % pending.length]? with
+     | some x => bif connects x then h1.ask.connectAnswer env x.1 true else h1.ask.sockArrive env x.1 true
+     | none => h1)
+  else h1
+
+/-- The registrations of the kqueue `kq` as `poll` looks at them: descriptor and events (1:
+    to read, 4: to write).  A registration is kept as 4 × descriptor, + 2 if it is for one
+    event only, + 1 if it is for writing. -/
+def Heap.kqueueFds (h : Heap) (kq : Nat) : List (Nat × Nat) :=
+  (h.slist kq "registered").map fun k => (k / 4, bif decide (k % 2 = 1) then 4 else 1)
+
+/-- The sockets a thread waits for, with the events: an entry with the event 16 stands for a
+    kqueue, that is, for the registrations the kqueue has now (another thread may register a
+    socket with it while this one waits). -/
+def Heap.waitedFds (h : Heap) (fds : List (Nat × Nat)) : List (Nat × Nat) :=
+  fds.flatMap fun x => bif decide (x.2 / 16 % 2 = 1) then h.kqueueFds x.1 else [x]
+
+/-- Write the events of a kqueue's registrations that have come, `most` at most, as records
+    `struct kevent` into memory at `addr` (32 bytes each: the descriptor in 8 bytes, the low
+    byte first; the filter, -1 to read and -2 to write, in 2 bytes at 8; the rest 0); the
+    registrations for one event only that are answered are gone.  How many were written. -/
+def kqueueAnswer (h : Heap) (kq addr most : Nat) : Option (Nat × Heap) :=
+  let regs := h.slist kq "registered"
+  let come := (regs.filter fun k => !decide (sockEvents h (k / 4) (bif decide (k % 2 = 1) then 4 else 1) = 0)).take most
+  match byteLoc h .null addr with
+  | some (a, p) =>
+    let written := (come.zipIdx).foldl (fun (acc : Option Heap) x =>
+      acc.bind fun h' =>
+        h'.writeBytes a (p + 32 * x.2)
+          (((List.range 8).map fun i => (x.1 / 4) / 256 ^ i % 256) ++ [bif decide (x.1 % 2 = 1) then 254 else 255, 255] ++ List.replicate 22 0))
+      (some h)
+    written.map fun h' =>
+      (come.length,
+       bif come.any (fun k => decide (k / 2 % 2 = 1)) then
+         h'.ssetList kq "registered" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))
+       else h')
+  | none => bif come.isEmpty then some (0, h) else none
 
 /-- Is this a description of network interfaces as `java.net.ModelNet.interfaces` reads it: a
     count; per interface the length of the name and the name, the index, 0 or 1, a count of
@@ -3717,9 +4018,10 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       match inetBytes P h ia with
       | some addr => sockBind env refl h n addr port.toNat
       | none => .fail .stuck)
-  | "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V", [.ref d, .int _] =>
+  | "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V", [.ref d, .int backlog] =>
     some (sock d fun n =>
-      bif h.sstate n == some 1 && (h.sget n "port").isSome && !h.isDgram n then .ret none ((h.sset n "state" 2).ssetQueue n [])
+      bif h.sstate n == some 1 && (h.sget n "port").isSome && !h.isDgram n then
+        .ret none (((h.sset n "state" 2).ssetQueue n []).sset n "backlog" (bif backlog.slt 1#32 then 1 else backlog.toNat))
       else .fail (.unsupported "listen on a socket that is not bound, or is connected"))
   | "sun/nio/ch/Net.connect0:(ZLjava/io/FileDescriptor;Ljava/net/InetAddress;I)I", [.int _, .ref d, .ref ia, .int port] =>
     some (sock d fun n =>
@@ -3757,7 +4059,8 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
         let x := (env.answer h.asked "socket option kept as" [level.zeroExtend 64, opt.zeroExtend 64, BitVec.ofNat 64 v]).toNat % 2147483648
         .ret (some (.int (BitVec.ofNat 32 (bif decide (v = 0) || decide (x = 0) then v else x)))) h.ask
       | none =>
-        .ret (some (.int (BitVec.ofNat 32 ((env.answer h.asked "socket option" [level.zeroExtend 64, opt.zeroExtend 64]).toNat % 2147483648)))) h.ask)
+        -- (any `int`: an option that is off may read as -1)
+        .ret (some (.int ((env.answer h.asked "socket option" [level.zeroExtend 64, opt.zeroExtend 64]).truncate 32))) h.ask)
   -- pollConnect(fd, timeout): has the connection been made (an answer that it was refused:
   -- ConnectException)?  A caller that waits without limit gets the answer; another gets it
   -- if it has come
@@ -3784,13 +4087,17 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     let w := r.2.sockNew false
     let h1 := (((((w.2.sset r.1 "state" 3).sset r.1 "peer" w.1).sset w.1 "state" 3).sset w.1 "peer" r.1).sset r.1 "immediate" 1).sset w.1 "immediate" 1
     let h2 := bif decide (blocking = 0#32) then (h1.sset r.1 "nonblocking" 1).sset w.1 "nonblocking" 1 else h1
-    some (.ret (some (.long (BitVec.ofNat 64 (r.1 * 4294967296 + w.1)))) h2)
-  -- write1(fd, b): one byte into the pipe
+    -- (what the pipe holds: the system's)
+    let h3 := h2.ask.sset r.1 "capacity" (bufferCapacity env h2)
+    some (.ret (some (.long (BitVec.ofNat 64 (r.1 * 4294967296 + w.1)))) h3)
+  -- write1(fd, b): one byte into the pipe (-2, `IOStatus.UNAVAILABLE`, if it is full)
   | "sun/nio/ch/IOUtil.write1:(IB)I", [.int fd, .int b] =>
     (match h.sget fd.toNat "peer" with
      | some m =>
        (match h.fdState m with
-        | some (_, dc, _, d) => some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))
+        | some (_, dc, _, d) =>
+          bif decide (h.sockSpace fd.toNat = 0) then some (.ret (some (.int (-2#32))) h)
+          else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))
         | none => some (.fail .stuck))
      | none => some (.fail (.unsupported "a descriptor that is no socket of the model")))
   -- drain(fd): everything that is in the pipe is read and thrown away; was there anything?
@@ -3805,6 +4112,45 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | none => some (.fail (.unsupported "a descriptor that is no socket of the model")))
   | "sun/nio/ch/PollSelectorImpl.poll:(JII)I", _ =>
     some (.fail (.unsupported "waiting for sockets (needs the machine with threads)"))
+  -- kqueue, the selector of macOS and the BSDs.  How `sun.nio.ch.KQueue` is to read an event
+  -- record (see `kqueueAnswer`):
+  | "sun/nio/ch/KQueue.keventSize:()I", [] => some (.ret (some (.int 32#32)) h)
+  | "sun/nio/ch/KQueue.identOffset:()I", [] => some (.ret (some (.int 0#32)) h)
+  | "sun/nio/ch/KQueue.filterOffset:()I", [] => some (.ret (some (.int 8#32)) h)
+  | "sun/nio/ch/KQueue.flagsOffset:()I", [] => some (.ret (some (.int 10#32)) h)
+  -- create(): a descriptor that is no socket (state 7), with a list of registrations
+  | "sun/nio/ch/KQueue.create:()I", [] =>
+    some (.ret (some (.int (BitVec.ofNat 32 (h.sockNew false).1))) ((h.sockNew false).2.sset (h.sockNew false).1 "state" 7))
+  -- register(kqfd, fd, filter, flags): add (flag 1; with flag 16 for one event only) or
+  -- delete (flag 2) the registration of a descriptor for reading (filter -1) or writing
+  -- (-2); 0, or the system's number for "no such registration" (2)
+  | "sun/nio/ch/KQueue.register:(IIII)I", [.int kq, .int fd, .int filter, .int flags] =>
+    bif !(h.sstate kq.toNat == some 7) then some (.fail (.unsupported "a descriptor that is no kqueue of the model"))
+    else bif !(decide (filter = -1#32) || decide (filter = -2#32)) || !decide (flags.toNat / 32 = 0) then
+      some (.fail (.unsupported "a registration with a kqueue for other events than reading and writing, or with other flags than add, delete and one-shot"))
+    else
+      let w := bif decide (filter = -2#32) then 1 else 0
+      let cur := h.slist kq.toNat "registered"
+      let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))
+      bif decide (flags.toNat % 2 = 1) then
+        some (.ret (some (.int 0#32))
+          (h.ssetList kq.toNat "registered" (others ++ [4 * fd.toNat + (bif decide (flags.toNat / 16 % 2 = 1) then 2 else 0) + w])))
+      else bif decide (flags.toNat / 2 % 2 = 1) then
+        some (.ret (some (.int (bif decide (others.length = cur.length) then 2#32 else 0#32))) (h.ssetList kq.toNat "registered" others))
+      else some (.fail (.unsupported "a registration with a kqueue that neither adds nor deletes"))
+  | "sun/nio/ch/KQueue.poll:(IJIJ)I", _ =>
+    some (.fail (.unsupported "waiting for sockets (needs the machine with threads)"))
+  -- checkConnect(fd) of an asynchronous channel, called when the socket has become writable:
+  -- the answer to the connection it was making (a refusal: ConnectException)
+  | "sun/nio/ch/UnixAsynchronousSocketChannelImpl.checkConnect:(I)V", [.int fd] =>
+    bif !(h.sstate fd.toNat).isSome then some (.fail (.unsupported "a descriptor that is no socket of the model"))
+    else
+      (match (h.connectAnswer env fd.toNat true).sget fd.toNat "connecting" with
+       | some k =>
+         bif decide (k = 4) then
+           some (throwNet refl "connectException" (utf16 "Connection refused") ((h.connectAnswer env fd.toNat true).sdel fd.toNat "connecting"))
+         else some (.ret none ((h.connectAnswer env fd.toNat true).sdel fd.toNat "connecting"))
+       | none => some (.ret none h))
   -- (accept, read and poll may have to wait for another thread)
   | "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I", _ =>
     some (.fail (.unsupported "accept on a socket (needs the machine with threads)"))
@@ -3812,14 +4158,11 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.fail (.unsupported "reading from a socket (needs the machine with threads)"))
   | "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I", _ =>
     some (.fail (.unsupported "waiting for a socket (needs the machine with threads)"))
-  | "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
-    some (sock d fun n => sockWrite env refl h n addr.toNat len.toNat)
-  -- writev0(fd, address, len): the bytes of `len` pieces of memory (records `struct iovec`)
-  | "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J", [.ref d, .long addr, .int len] =>
-    some (sock d fun n =>
-      match iovecs h addr.toNat len.toNat with
-      | some bufs => sockWritev env refl h n bufs true
-      | none => .fail .stuck)
+  -- (a write may have to wait for room, which another thread makes by reading)
+  | "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", _ =>
+    some (.fail (.unsupported "writing to a socket (needs the machine with threads)"))
+  | "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J", _ =>
+    some (.fail (.unsupported "writing to a socket (needs the machine with threads)"))
   | "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", _ =>
     some (.fail (.unsupported "reading from a socket (needs the machine with threads)"))
   -- Datagram sockets.  How `NativeSocketAddress` is to lay out an address in memory (see
@@ -3882,11 +4225,23 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (dgram d1 fun n1 => dgram d2 fun n2 =>
       bif decide (n1 = n2) then .ret none h
       else
-        let pre := fun (n : Nat) => "socket " ++ toString n ++ " "
-        let mine := h.named.filter fun e => e.1.startsWith (pre n1)
-        let others := h.named.filter fun e => !e.1.startsWith (pre n2)
-        let moved := mine.map fun e => (pre n2 ++ String.ofList (e.1.toList.drop (pre n1).length), e.2)
-        .ret none ({ h with named := moved ++ others }.sset n1 "state" 6))
+        .ret none ({ h with socks := (n2, h.srec n1) :: h.socks.filter fun e => !decide (e.1 = n2) }.sset n1 "state" 6))
+  -- groups: joining and leaving, blocking a sender and letting it in again; the interface by
+  -- one of its IPv4 addresses (joinOrDrop4) or by its index (joinOrDrop6)
+  | "sun/nio/ch/Net.joinOrDrop4:(ZLjava/io/FileDescriptor;III)I", [.int join, .ref d, .int group, .int interf, .int source] =>
+    some (dgram d fun n =>
+      groupChange env h n (!decide (join = 0#32)) "members" (be32 group.toNat) 4 interf.toNat
+        (bif decide (source = 0#32) then [] else be32 source.toNat))
+  | "sun/nio/ch/Net.blockOrUnblock4:(ZLjava/io/FileDescriptor;III)I", [.int block, .ref d, .int group, .int interf, .int source] =>
+    some (dgram d fun n =>
+      groupChange env h n (!decide (block = 0#32)) "blocked" (be32 group.toNat) 4 interf.toNat (be32 source.toNat))
+  | "sun/nio/ch/Net.joinOrDrop6:(ZLjava/io/FileDescriptor;[BI[B)I", [.int join, .ref d, .ref (.addr g), .int index, .ref src] =>
+    some (dgram d fun n =>
+      groupChange env h n (!decide (join = 0#32)) "members" (h.bytesAt g) 6 index.toNat
+        (match src with | .addr sa => h.bytesAt sa | .null => []))
+  | "sun/nio/ch/Net.blockOrUnblock6:(ZLjava/io/FileDescriptor;[BI[B)I", [.int block, .ref d, .ref (.addr g), .int index, .ref (.addr sa)] =>
+    some (dgram d fun n =>
+      groupChange env h n (!decide (block = 0#32)) "blocked" (h.bytesAt g) 6 index.toNat (h.bytesAt sa))
   -- the interface for datagrams to groups: what the program has set; 0 (the system's choice)
   -- if it has set none
   | "sun/nio/ch/Net.setInterface4:(Ljava/io/FileDescriptor;I)V", [.ref d, .int v] =>
@@ -3899,7 +4254,7 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (dgram d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "interface6").getD 0)))) h)
   | "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", [.ref d] =>
     some (match fdNum P h d with
-          | some n => .ret none (bif (h.sstate n).isSome then h.sockClose n else h)
+          | some n => .ret none (bif (h.sstate n).isSome then h.sockClose env n else h)
           | none => .ret none h)
   -- preClose0: threads that wait on the socket give up (the JDK then closes it)
   | "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V", [.ref d] =>
@@ -4226,13 +4581,13 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
           | some n =>
             bif (h.sstate n).isSome then
               .ret none (bif decide (blocking = 0#32) then h.sset n "nonblocking" 1
-                         else { h with named := h.named.filter fun e => !(e.1 == skey n "nonblocking") })
+                         else h.sdel n "nonblocking")
             else .ret none h
           | none => .ret none h)
   | "sun/nio/ch/NativeThread.init:()V", [] => some (.ret none h)
   | "sun/nio/ch/NativeThread.supportPendingSignals0:()Z", [] => some (.ret (boolVal false) h)
   | "sun/nio/ch/NativeThread.current0:()J", [] =>
-    some (.ret (some (.long (BitVec.ofNat 64 (1 + (h.named.lookup "thread").getD 0)))) h)
+    some (.ret (some (.long (BitVec.ofNat 64 (1 + h.thread.getD 0)))) h)
   | "sun/nio/ch/NativeThread.signal0:(J)V", [.long _] => some (.ret none h)
   | "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", [] =>
     some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ ((env.answer h.asked "page size" []).toNat % 5))))) h.ask)
@@ -4424,6 +4779,9 @@ def socketReadKey : String := "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileD
 def socketPollKey : String := "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I"
 def selectorPollKey : String := "sun/nio/ch/PollSelectorImpl.poll:(JII)I"
 def socketReadvKey : String := "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J"
+def socketWriteKey : String := "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I"
+def kqueuePollKey : String := "sun/nio/ch/KQueue.poll:(IJIJ)I"
+def socketWritevKey : String := "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J"
 def dgramReceiveKey : String := "sun/nio/ch/DatagramChannelImpl.receive0:(Ljava/io/FileDescriptor;JIJZ)I"
 def dgramReadKey : String := "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I"
 def dgramReadvKey : String := "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J"
@@ -4442,7 +4800,8 @@ def isThreadNative (key : String) : Bool :=
   key == callStackWalkKey || key == fetchStackFramesKey ||
   -- (socket operations that may have to wait)
   key == acceptKey || key == socketReadKey || key == socketPollKey || key == selectorPollKey ||
-  key == socketReadvKey || key == dgramReceiveKey || key == dgramReadKey || key == dgramReadvKey
+  key == socketReadvKey || key == dgramReceiveKey || key == dgramReadKey || key == dgramReadvKey ||
+  key == socketWriteKey || key == socketWritevKey || key == kqueuePollKey
 
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
@@ -4585,14 +4944,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/ModelInit.record:(Ljava/lang/Class;Ljava/lang/Throwable;)V", [.ref (.addr m), .ref saved] =>
     (match h.mirrorOf? m with
      | some (.cls c) =>
-       .ret none { h with named := (Heap.failedKey c, (match saved with | .addr s => s | .null => m)) ::
-                                     h.named.filter (fun p => p.1 != Heap.failedKey c),
+       .ret none { h with failed := (c, (match saved with | .addr s => s | .null => m)) ::
+                                      h.failed.filter (fun p => !decide (p.1 = c)),
                           statics := h.statics.filter (fun p => !decide (p.1 = c)) }
      | _ => .fail .stuck)
   | "java/lang/ModelInit.recorded:(Ljava/lang/Class;)Ljava/lang/Throwable;", [.ref (.addr m)] =>
     (match h.mirrorOf? m with
      | some (.cls c) =>
-       (match h.named.lookup (Heap.failedKey c) with
+       (match h.failed.lookup c with
         | some s => .ret (some (.ref (bif decide (s = m) then .null else .addr s))) h
         | none => .ret (some (.ref .null)) h)
      | _ => .fail .stuck)
@@ -4900,7 +5259,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- Array.get (`JVM_GetArrayElement`): a primitive value comes in a new wrapper object
   | "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;", [.ref r, .int i] =>
     reflArray refl h r false fun _ o n =>
-      bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+      bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h
       else
         (match o with
          | .rarr _ d => .ret (some (.ref (d.getD i.toNat .null))) h
@@ -4926,7 +5285,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     reflArray refl h r false fun a o n =>
       (match o with
        | .rarr e d =>
-         bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h
+         bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h
          else
            (match v with
             | .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))
@@ -5146,13 +5505,13 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- Thread.currentThread: the object the JVM created for the thread when it started
   -- (the model's boot method does that; see `tools/src/jvm2lean/Boot.java`)
   | "java/lang/Thread.currentThread:()Ljava/lang/Thread;", [] =>
-    (match h.named.lookup "thread" with
+    (match h.thread with
      | some a => .ret (some (.ref (.addr a))) h
      | none => .fail (.unsupported "Thread.currentThread in a state the JVM's start-up has not set up"))
   -- Thread.currentCarrierThread: the platform thread that runs the current thread: itself
   -- (there are no virtual threads in the model)
   | "java/lang/Thread.currentCarrierThread:()Ljava/lang/Thread;", [] =>
-    (match h.named.lookup "thread" with
+    (match h.thread with
      | some a => .ret (some (.ref (.addr a))) h
      | none => .fail (.unsupported "Thread.currentCarrierThread in a state the JVM's start-up has not set up"))
   | "java/lang/Thread.getNextThreadIdOffset:()J", [] => .ret (some (.long tidAddress)) h
@@ -5167,7 +5526,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- set (it is cleared); otherwise the time passes (the JVM marks the thread as sleeping
   -- and, when it goes on, as runnable)
   | "java/lang/Thread.sleepNanos0:(J)V", [.long _] =>
-    (match h.named.lookup "thread" with
+    (match h.thread with
      | some t =>
        (match h.field? P t "interrupted", h.get? t with
         | some (.int v), some (.obj c fs) =>
@@ -5247,7 +5606,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => needsThreads "Thread.scopedValueCache"
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref _] => needsThreads "Thread.setScopedValueCache"
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
-    .ret none { h with named := ("thread", a) :: h.named }
+    .ret none { h with thread := some a }
   | "jvm2lean/Boot.registerLoaders:(Ljava/lang/ClassLoader;Ljava/lang/ClassLoader;)V", [.ref (.addr pl), .ref (.addr al)] =>
     registerLoaders P pl al h
   -- UnixFileSystem.canonicalize0: the canonical form of a path name (File.getCanonicalPath:

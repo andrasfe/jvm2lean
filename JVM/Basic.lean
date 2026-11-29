@@ -13,6 +13,14 @@ abbrev I32 := BitVec 32
 /-- Java `long`: 64-bit two's complement. -/
 abbrev I64 := BitVec 64
 
+/-- `BitVec.ofNat 64 n` (by definition), computed with machine arithmetic: `BitVec.ofNat`
+    raises 2 to the 64th power each time it is called, which is slow where it is called at
+    every step (the scheduler's question to the environment). -/
+@[inline] def u64 (n : Nat) : BitVec 64 := (UInt64.ofNat n).toBitVec
+
+theorem u64_eq (n : Nat) : u64 n = BitVec.ofNat 64 n := rfl
+
+
 /-- A reference: `null` or a heap address. -/
 inductive Ref where
   | null
@@ -95,6 +103,15 @@ structure Heap where
   strings : List (List Nat × Nat) := []
   mirrors : List (Ty × Nat) := []
   named : List (String × Nat) := []
+  /-- The object of the JVM's current thread (none before the start-up has made it).  A field
+      of its own: the machine with threads changes it at every switch. -/
+  thread : Option Nat := none
+  /-- The classes whose initialisation has failed (JVMS §5.5: they are in an erroneous
+      state), each with what the JVM keeps of the failure (`java.lang.ModelInit.record`). -/
+  failed : List (Nat × Nat) := []
+  /-- The sockets: by descriptor, what is noted of each, by name (`JVM/Native.lean`,
+      Sockets). -/
+  socks : List (Nat × List (String × Nat)) := []
   asked : Nat := 0
   out : List (Nat × List Nat) := []
   locks : List (Nat × Nat) := []
@@ -113,11 +130,8 @@ def put (h : Heap) (a : Nat) (o : HeapObj) : Heap := { h with objs := h.objs.set
 def staticsOf? (h : Heap) (c : Nat) : Option (Array Value) := h.statics.lookup c
 /-- Has the initialisation of class `c` started (JVMS §5.5)? -/
 def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome
-/-- The name under which the heap keeps the JVM's record of the failed initialisation of class
-    `c` (JVMS §5.5: the class is then in an erroneous state). -/
-def failedKey (c : Nat) : String := "failed initialisation " ++ toString c
 /-- Has the initialisation of class `c` failed? -/
-def initFailed (h : Heap) (c : Nat) : Bool := (h.named.lookup (failedKey c)).isSome
+def initFailed (h : Heap) (c : Nat) : Bool := (h.failed.lookup c).isSome
 /-- Replace the static fields of class `c`. -/
 def setStatics (h : Heap) (c : Nat) (vs : Array Value) : Heap :=
   { h with statics := (c, vs) :: h.statics.filter (fun p => !decide (p.1 = c)) }

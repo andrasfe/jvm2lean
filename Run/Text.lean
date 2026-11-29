@@ -457,19 +457,30 @@ def Settings.place (s : Settings) (path : List Nat) : Nat :=
       far away would only show that the outcome depends on it). -/
 def Settings.env (s : Settings) (seed : Nat) : Env where
   answer := fun k what args =>
-    let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + k)) + UInt64.ofNat (hash what).toNat)).toNat
-    -- the directory the harness keeps empty: it and the directories it is in are directories,
-    -- nothing is in it (in every environment)
-    -- (the scheduler's question comes at every step of a program with several threads: first)
-    if what == "schedule" && seed ≤ 2 then
+    -- (the scheduler's question comes at every step of a program with several threads: first,
+    -- and before anything is computed that it does not need)
+    if what == "schedule" then
       (let ready := (args.getD 0 0).toNat
        let timed := (args.getD 1 0).toNat
        let spurious := (args.getD 2 0).toNat
        let pos := (args.getD 3 0).toNat
-       if ready == 0 then BitVec.ofNat 64 (if timed == 0 then spurious else 0)
-       else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
-       else BitVec.ofNat 64 ((pos + 1) % ready))
+       if seed ≤ 2 then
+         (if ready == 0 then u64 (if timed == 0 then spurious else 0)
+          else if seed == 1 then u64 (if pos < ready then pos else 0)
+          else u64 ((pos + 1) % ready))
+       else
+         -- (Elsewhere any thread that can go on may be the next, and at any step time may pass
+         -- or a wait end without a reason.  Here: fifteen times in sixteen one of the threads
+         -- that are ready, otherwise any of the candidates — so that a program with many
+         -- waiting threads gets somewhere.)
+         let r := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15) + UInt64.ofNat k) + 77)).toNat
+         if ready > 0 && r % 16 != 0 then u64 ((r / 16) % ready) else u64 (r / 16))
     else
+    -- (a number that depends on the environment, on when it is asked, and on the question; in
+    -- 64-bit arithmetic it is `mix (mix (seed * 0x9E3779B97F4A7C15 + k) + hash what)`)
+    let random : Nat := (mix (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15) + UInt64.ofNat k) + UInt64.ofNat (hash what).toNat)).toNat
+    -- the directory the harness keeps empty: it and the directories it is in are directories,
+    -- nothing is in it (in every environment)
     -- the system's sources of random bytes are devices
     if what == "file attributes" && (args.map (·.toNat) == utf16 "/dev/urandom" || args.map (·.toNat) == utf16 "/dev/random") then 1
     else if what == "file attributes" && s.known (args.map (·.toNat)) != 0 then
@@ -532,6 +543,13 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if seed > 2 && what == "nanoseconds since the epoch" then
         BitVec.ofNat 64 ((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
           (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k)
+      -- (elsewhere any number of processors — here up to four, so that the pools of threads
+      -- sized by it stay small)
+      else if seed > 2 && what == "availableProcessors" then BitVec.ofNat 64 (random % 4)
+      -- (elsewhere somebody from outside may come at any time — here once in eight)
+      else if seed > 2 && what == "foreign arrival" then (if random % 8 == 0 then 1 else 0)
+      -- (elsewhere any capacity — here one that a test can fill: at most 256 KiB)
+      else if seed > 2 && what == "buffer capacity" then BitVec.ofNat 64 (random % 262144)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
       | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
@@ -541,6 +559,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- (both protocols, as on the machines the tests run on)
       | "IPv4 available" => 0
       | "IPv6 supported" => 0
+      -- (as on macOS: a socket for IPv6 joins a group of IPv4, by the index of the interface)
+      | "IPv6 socket joins IPv4 group" => 1
+      | "IPv6 join with IPv4 group" => 1
+      | "both IP options" => 0
+      | "IPv6 options with IPv4 address" => 0
       -- (the JVM's answer is this number plus one: eight processors, or one)
       | "availableProcessors" => BitVec.ofNat 64 (if seed == 1 then 7 else 0)
       -- the loopback interface is up, is the loopback, can send to groups, is no point-to-point link
@@ -567,11 +590,30 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "socket option refused" => 0
       | "socket option kept as" => 0
       -- an option the program has not set: 0 — but 1 for the number of hops of datagrams to
-      -- groups and for their coming back to the sender (the numbers of these options on
-      -- macOS and on Linux, for IPv4 and for IPv6)
+      -- groups and for their coming back to the sender, and -1 (off) for SO_LINGER (the
+      -- numbers of these options on macOS and on Linux, for IPv4 and for IPv6)
       | "socket option" =>
         (if args == [0, 10] || args == [0, 11] || args == [41, 10] || args == [41, 11] ||
-            args == [0, 33] || args == [0, 34] || args == [41, 18] || args == [41, 19] then 1 else 0)
+            args == [0, 33] || args == [0, 34] || args == [41, 18] || args == [41, 19] then 1
+         else if args == [0xffff, 0x80] || args == [0xffff, 0x1080] || args == [1, 13] then 0xFFFFFFFF else 0)
+      -- a listening socket takes more connections than it asked room for; SO_LINGER with no
+      -- time (macOS: SO_LINGER_SEC and SO_LINGER; Linux) makes close break the connection off
+      -- groups: a socket may join; datagrams to a group come back unless the sender has set
+      -- IP_MULTICAST_LOOP or IPV6_MULTICAST_LOOP (macOS, Linux) to 0
+      | "group membership" => 0
+      | "option keeps group datagrams from coming back" =>
+        (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)
+      -- nobody outside the program connects to its sockets or sends them datagrams
+      | "foreign arrival" => 0
+      | "connection beyond the backlog" => 0
+      | "option makes close break off" =>
+        (if args == [0xffff, 0x1080, 0] || args == [0xffff, 0x80, 0] || args == [1, 13, 0] then 1 else 0)
+      -- the buffers of a connection hold 64 KiB, or 1 KiB; a write that does not block takes
+      -- all there is room for; the other end of a connection to another machine takes
+      -- whatever is written
+      | "buffer capacity" => (if seed == 1 then 65535 else 1023)
+      | "bytes written" => (args.headD 0) - 1
+      | "peer takes" => 4611686018427387904
       | "arrived" => (args.headD 0) - (args.getD 1 0)
       -- a connection made without blocking is not made at once (so the real JVM, on the
       -- machine the tests run on); the answer is there when the program looks
@@ -602,8 +644,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "totalMemory" => BitVec.ofNat 64 (268435456 * seed)
       | "freeMemory" => BitVec.ofNat 64 (134217728 * seed)
       | "NaN bits" => 0
-      -- a read delivers everything asked for, or one byte
-      | "bytes read" => (if seed == 1 then (args.headD 1) - 1 else 0)
+      -- a read delivers everything asked for, or half of it
+      | "bytes read" => (if seed == 1 then (args.headD 1) - 1 else ((args.headD 1) - 1) / 2)
       | "bytes available" => (if seed == 1 then args.headD 0 else 0)
       | "append mode" => 0
       -- no such file in one environment, a directory in the other
@@ -646,6 +688,13 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else if what == "host of address" && seed ≤ 2 then .error []
     else if what == "host addresses" then
       (if random % 3 == 0 then .error [] else .ok ([4] ++ (List.range 4).map fun i => (mix (UInt64.ofNat (random + i))).toNat % 256))
+    -- the loopback interface (index 1 in the typical description of the interfaces)
+    else if what == "address of interface" then
+      (if arg.headD 0 == 1 || seed > 2 then .ok (if arg.getD 1 4 == 4 then [127, 0, 0, 1] else List.replicate 15 0 ++ [1]) else .error [])
+    -- somebody on this machine, with a few bytes to say
+    else if what == "foreign peer" then
+      (if seed ≤ 2 then .error []
+       else .ok ([4, 127, 0, 0, 1, 128 + random % 100, random % 256] ++ (List.range (random % 24)).map fun i => (mix (UInt64.ofNat (random + 7 * i))).toNat % 256))
     else if what == "local address towards" then
       (if arg.length == 4 then .ok [192, 168, (if seed ≤ 2 then 0 else random % 256), 10 + seed] else .error [])
     else if what == "peer bytes" then
@@ -1672,7 +1721,7 @@ def runCase (envs : List TestEnv) (c : Case) (trace : Bool := false) (showAsked 
       let o2 : Option Outcome × Nat := match o1.1 with
         | some (.unsupported w) =>
           if w.endsWith "(needs the machine with threads)" then
-            (match h0.named.lookup "thread" with
+            (match h0.thread with
              | some t =>
                let base : Config :=
                  { threads := #[{ obj := t, pending := .out (.returned none h0), stack := [] }], heap := h0 }

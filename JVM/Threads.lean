@@ -88,11 +88,12 @@ inductive ThreadStatus where
   | blocked (a : Nat)
   /-- Wants class `c`, which another thread is initialising. -/
   | blockedInit (c : Nat)
-  /-- In `accept`, `read` or `poll` on socket `n`, which has nothing for it yet; `timed`: `poll`
-      with a time-out. -/
-  | blockedFd (n : Nat) (timed : Bool)
-  /-- In a selector's `poll` on these sockets, none of which has anything yet. -/
-  | blockedFds (ns : List Nat) (timed : Bool)
+  /-- In `accept`, `read`, `write` or `poll` on socket `n`, waiting for `events` (1: something
+      to read; 4: room to write); `timed`: `poll` with a time-out. -/
+  | blockedFd (n : Nat) (events : Nat) (timed : Bool)
+  /-- In a selector's `poll` on these sockets, each with the events waited for (16: a kqueue,
+      for whatever is registered with it). -/
+  | blockedFds (fds : List (Nat × Nat)) (timed : Bool)
   /-- In `Object.wait` on the object at `a`, having given up `count` entries of its monitor. -/
   | waiting (a count : Nat) (timed : Bool)
   /-- Left the wait set of `a` (`notified`: by `notify`; otherwise by an interrupt, the
@@ -134,7 +135,7 @@ def ThreadStatus.code : ThreadStatus → Nat
   | .blocked _ => 1025
   | .blockedInit _ => 401
   -- (a thread in a system call is RUNNABLE to Java)
-  | .blockedFd _ _ => 5
+  | .blockedFd _ _ _ => 5
   | .blockedFds _ _ => 5
   | .waiting _ _ false => 401
   | .waiting _ _ true => 417
@@ -210,9 +211,14 @@ def readiness (cfg : Config) (P : Program) (i : Nat) : Option Ready :=
     | .sleeping => bif cfg.heap.interrupted P.classes t.obj then some .now else some .timed
     | .blocked a => bif cfg.heldByOther i a then none else some .now
     | .blockedInit c => bif (cfg.initing.lookup c).isSome then none else some .now
-    | .blockedFd n timed => bif cfg.heap.sockReady n then some .now else bif timed then some .timed else none
-    | .blockedFds ns timed =>
-      bif ns.any fun n => cfg.heap.sockReady n then some .now else bif timed then some .timed else none
+    -- (a reader at a socket to which something may come from outside the program: when the
+    -- environment lets it look again)
+    | .blockedFd n events timed =>
+      bif cfg.heap.sockWakes n events then some .now else bif timed then some .timed
+      else bif decide (events % 2 = 1) && cfg.heap.takesForeign n then some .spurious else none
+    | .blockedFds fds timed =>
+      bif (cfg.heap.waitedFds fds).any fun x => cfg.heap.sockWakes x.1 x.2 then some .now else bif timed then some .timed
+      else bif (cfg.heap.waitedFds fds).any fun x => decide (x.2 % 2 = 1) && cfg.heap.takesForeign x.1 then some .spurious else none
     | .waiting _ _ timed =>
       bif cfg.heap.interrupted P.classes t.obj then some .now else bif timed then some .timed else some .spurious
     | .waking a _ _ => bif cfg.heldByOther i a then none else some .now
@@ -235,8 +241,7 @@ def Config.switchTo (cfg : Config) (j : Nat) : Config :=
     | some t =>
       let cfg1 := cfg.modifyThread cfg.cur fun c => { c with locks := cfg.heap.locks }
       { cfg1 with cur := j,
-                  heap := { cfg1.heap with locks := t.locks,
-                                           named := ("thread", t.obj) :: cfg1.heap.named.filter fun p => p.1 != "thread" } }
+                  heap := { cfg1.heap with locks := t.locks, thread := some t.obj } }
 
 /-- The threads that can take a step: those that are ready, then those whose time-out may be
     up, then those that could only wake up without a reason.  The environment picks one by
@@ -246,10 +251,11 @@ def Config.switchTo (cfg : Config) (j : Nat) : Config :=
     parked without a time-out, it is stuck for good, unless the environment wakes one.
     Where there is no choice the environment is not asked.  `none`: no thread runs. -/
 def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
-  let all := List.range cfg.threads.size
-  let ready := all.filter fun i => cfg.readiness P i == some .now
-  let timed := all.filter fun i => cfg.readiness P i == some .timed
-  let spurious := all.filter fun i => cfg.readiness P i == some .spurious
+  -- (what each thread can do, looked at once)
+  let all := (List.range cfg.threads.size).map fun i => (i, cfg.readiness P i)
+  let ready := (all.filter fun p => p.2 == some .now).map (·.1)
+  let timed := (all.filter fun p => p.2 == some .timed).map (·.1)
+  let spurious := (all.filter fun p => p.2 == some .spurious).map (·.1)
   let cands := ready ++ timed ++ spurious
   -- may the environment let nothing happen?
   let idle := ready.isEmpty && timed.isEmpty
@@ -262,8 +268,7 @@ def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
            else some (cfg.switchTo i)
   | _ =>
     let pos := (ready.idxOf? cfg.cur).getD ready.length
-    let a := (env.answer cfg.heap.asked "schedule"
-      [BitVec.ofNat 64 ready.length, BitVec.ofNat 64 timed.length, BitVec.ofNat 64 spurious.length, BitVec.ofNat 64 pos]).toNat
+    let a := (env.answer cfg.heap.asked "schedule" [u64 ready.length, u64 timed.length, u64 spurious.length, u64 pos]).toNat
     match cands[a % (cands.length + (bif idle then 1 else 0))]? with
     | some i => some ({ cfg with heap := cfg.heap.ask }.switchTo i)
     | none => none
@@ -508,6 +513,18 @@ def fillWalk (refl : Meta) (P : Program) (mode : Nat) (stream : List Site) (call
          | some _, _ => none
          | none, _ => some (h, filled, next))
 
+/-- The call of a reader (`accept`, `read`, `receive`) of thread `me` on socket `n`; `go` is
+    the call in the heap after the look or the wait.  First the world outside the program
+    may have sent something (`Heap.foreignArrival`).  On a socket that does not block the
+    reader looks at what has arrived; on one that blocks it goes on when something is there
+    or on its way, and waits otherwise. -/
+def Config.readerCall (env : Env) (P : Program) (cfg : Config) (me n : Nat) (go : Heap → NativeResult) : Stepped :=
+  let cfgf : Config := { cfg with heap := cfg.heap.foreignArrival env n }
+  let run := cfgf.setStatus P me .runnable
+  bif (cfgf.heap.sget n "nonblocking").isSome then run.afterNative (go (run.heap.sockArrive env n false))
+  else bif cfgf.heap.sockReady n then run.afterNative (go (run.heap.sockAwait env n))
+  else .ok (cfgf.setStatus P me (.blockedFd n 1 false))
+
 /-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
 def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
   let h := cfg.heap
@@ -604,33 +621,41 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   -- not block they answer at once, with what has arrived by then (`Heap.sockArrive`).
   | "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I", [.ref fd, .ref (.addr newfd)] =>
     (match fdNum P.classes h fd with
-     | some n =>
-       let hr := (cfg.setStatus P me .runnable).heap
-       bif (h.sget n "nonblocking").isSome then
-         (cfg.setStatus P me .runnable).afterNative (sockAccept P.classes (hr.sockArrive env n false) n newfd)
-       else bif h.sockReady n then
-         (cfg.setStatus P me .runnable).afterNative (sockAccept P.classes (hr.sockAwait env n) n newfd)
-       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | some n => cfg.readerCall env P me n fun h' => sockAccept P.classes h' n newfd
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", [.ref fd, .long addr, .int len] =>
     (match fdNum P.classes h fd with
-     | some n =>
-       let hr := (cfg.setStatus P me .runnable).heap
-       bif (h.sget n "nonblocking").isSome then
-         (cfg.setStatus P me .runnable).afterNative (sockRead env refl (hr.sockArrive env n false) n addr.toNat len.toNat)
-       else bif h.sockReady n then
-         (cfg.setStatus P me .runnable).afterNative (sockRead env refl (hr.sockAwait env n) n addr.toNat len.toNat)
-       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | some n => cfg.readerCall env P me n fun h' => sockRead env refl h' n addr.toNat len.toNat
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", [.ref fd, .long addr, .int len] =>
     (match fdNum P.classes h fd, iovecs h addr.toNat len.toNat with
+     | some n, some bufs => cfg.readerCall env P me n fun h' => sockReadInto env refl h' n bufs true
+     | some _, none => .error .stuck
+     | none, _ => .error (.unsupported "a socket operation on a closed descriptor"))
+  -- `write` and `writev` on a connection: on a socket that blocks the call takes all the
+  -- bytes, waiting for room as long as it must (`sockWriteBytes`: while the socket's record
+  -- says how far the call has come, it has not returned)
+  | "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", [.ref fd, .long addr, .int len] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       bif h.sstate n == some 6 then .error (.unsupported "a descriptor whose socket was given to another descriptor")
+       else
+         (match sockWrite env refl (cfg.setStatus P me .runnable).heap n addr.toNat len.toNat with
+          | .ret v h' =>
+            bif (h'.sget n "writing").isSome then .ok ({ cfg with heap := h' }.setStatus P me (.blockedFd n 4 false))
+            else (cfg.setStatus P me .runnable).afterNative (.ret v h')
+          | r => (cfg.setStatus P me .runnable).afterNative r)
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  | "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J", [.ref fd, .long addr, .int len] =>
+    (match fdNum P.classes h fd, iovecs h addr.toNat len.toNat with
      | some n, some bufs =>
-       let hr := (cfg.setStatus P me .runnable).heap
-       bif (h.sget n "nonblocking").isSome then
-         (cfg.setStatus P me .runnable).afterNative (sockReadInto env refl (hr.sockArrive env n false) n bufs true)
-       else bif h.sockReady n then
-         (cfg.setStatus P me .runnable).afterNative (sockReadInto env refl (hr.sockAwait env n) n bufs true)
-       else .ok (cfg.setStatus P me (.blockedFd n false))
+       bif h.sstate n == some 6 then .error (.unsupported "a descriptor whose socket was given to another descriptor")
+       else
+         (match sockWritev env refl (cfg.setStatus P me .runnable).heap n bufs true with
+          | .ret v h' =>
+            bif (h'.sget n "writing").isSome then .ok ({ cfg with heap := h' }.setStatus P me (.blockedFd n 4 false))
+            else (cfg.setStatus P me .runnable).afterNative (.ret v h')
+          | r => (cfg.setStatus P me .runnable).afterNative r)
      | some _, none => .error .stuck
      | none, _ => .error (.unsupported "a socket operation on a closed descriptor"))
   -- Datagrams: `receive0`, and `read0` and `readv0` on a connected socket
@@ -638,36 +663,21 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
       [.ref fd, .long addr, .int len, .long sender, .int connected] =>
     (match fdNum P.classes h fd with
      | some n =>
-       let hr := (cfg.setStatus P me .runnable).heap
-       let go := fun (h' : Heap) =>
-         (cfg.setStatus P me .runnable).afterNative
-           (dgramReceive env refl h' n [(addr.toNat, len.toNat)] (some sender.toNat) (!decide (connected = 0#32)) false false)
        bif !h.isDgram n then .error (.unsupported "a datagram operation on a stream socket")
-       else bif (h.sget n "nonblocking").isSome then go (hr.sockArrive env n false)
-       else bif h.sockReady n then go (hr.sockAwait env n)
-       else .ok (cfg.setStatus P me (.blockedFd n false))
+       else cfg.readerCall env P me n fun h' =>
+         dgramReceive env refl h' n [(addr.toNat, len.toNat)] (some sender.toNat) (!decide (connected = 0#32)) false false
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", [.ref fd, .long addr, .int len] =>
     (match fdNum P.classes h fd with
      | some n =>
-       let hr := (cfg.setStatus P me .runnable).heap
-       let go := fun (h' : Heap) =>
-         (cfg.setStatus P me .runnable).afterNative (dgramReceive env refl h' n [(addr.toNat, len.toNat)] none true false true)
        bif !h.isDgram n then .error (.unsupported "a datagram operation on a stream socket")
-       else bif (h.sget n "nonblocking").isSome then go (hr.sockArrive env n false)
-       else bif h.sockReady n then go (hr.sockAwait env n)
-       else .ok (cfg.setStatus P me (.blockedFd n false))
+       else cfg.readerCall env P me n fun h' => dgramReceive env refl h' n [(addr.toNat, len.toNat)] none true false true
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", [.ref fd, .long addr, .int len] =>
     (match fdNum P.classes h fd, iovecs h addr.toNat len.toNat with
      | some n, some bufs =>
-       let hr := (cfg.setStatus P me .runnable).heap
-       let go := fun (h' : Heap) =>
-         (cfg.setStatus P me .runnable).afterNative (dgramReceive env refl h' n bufs none true true true)
        bif !h.isDgram n then .error (.unsupported "a datagram operation on a stream socket")
-       else bif (h.sget n "nonblocking").isSome then go (hr.sockArrive env n false)
-       else bif h.sockReady n then go (hr.sockAwait env n)
-       else .ok (cfg.setStatus P me (.blockedFd n false))
+       else cfg.readerCall env P me n fun h' => dgramReceive env refl h' n bufs none true true true
      | some _, none => .error .stuck
      | none, _ => .error (.unsupported "a socket operation on a closed descriptor"))
   -- Net.poll(fd, events, timeout): the events that have come (0: the time-out passed);
@@ -677,10 +687,11 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
     (match fdNum P.classes h fd with
      | some n =>
        let cfg1 := cfg.setStatus P me .runnable
-       let h1 := (cfg1.heap.connectAnswer env n false).sockArrive env n false
+       let h1 := ((cfg1.heap.foreignArrival env n).connectAnswer env n false).sockArrive env n false
        let h2 := bif decide (sockEvents h1 n events.toNat = 0) && timeout.slt 0#64 then
            (bif h1.connectPending n && decide (events.toNat / 4 % 2 = 1) then h1.connectAnswer env n true
-            else h1.sockArrive env n true)
+            else bif decide (events.toNat % 2 = 1) then h1.sockArrive env n true
+            else h1)
          else h1
        let now := sockEvents h2 n events.toNat
        let answer := { cfg1 with heap := h2 }.finish (.returned (some (.int (BitVec.ofNat 32 now))) h2)
@@ -688,8 +699,8 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
        else
          (match self.status with
           -- (woken with nothing there: the time-out)
-          | .blockedFd _ true => answer
-          | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFd n (!timeout.slt 0#64))))
+          | .blockedFd _ _ true => answer
+          | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFd n events.toNat (!timeout.slt 0#64))))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   -- PollSelectorImpl.poll(address, numfds, timeout): `poll(2)` over the selector's sockets (the
   -- first is the pipe that wakes it): how many have events, which are written into the
@@ -700,15 +711,7 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
     (match pollFds h addr.toNat numfds.toNat with
      | some fds =>
        let cfg1 := cfg.setStatus P me .runnable
-       let h1 := fds.foldl (fun (acc : Heap) x => (acc.connectAnswer env x.1 false).sockArrive env x.1 false) cfg1.heap
-       let nothing := fds.all fun x => decide (sockEvents h1 x.1 x.2 = 0)
-       let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1
-       let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x
-       let h2 := bif nothing && timeout.slt 0#32 && !pending.isEmpty then
-           (match pending[(env.answer h1.asked "which arrives" [BitVec.ofNat 64 pending.length]).toNat % pending.length]? with
-            | some x => bif connects x then h1.ask.connectAnswer env x.1 true else h1.ask.sockArrive env x.1 true
-            | none => h1)
-         else h1
+       let h2 := pollLook env fds (timeout.slt 0#32) cfg1.heap
        (match pollAnswer h2 addr.toNat fds with
         | some (count, h3) =>
           let answer := { cfg1 with heap := h3 }.finish (.returned (some (.int (BitVec.ofNat 32 count))) h3)
@@ -716,9 +719,28 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
           else
             (match self.status with
              | .blockedFds _ true => answer
-             | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFds (fds.map fun (x : Nat × Nat) => x.1) (!timeout.slt 0#32))))
+             | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFds fds (!timeout.slt 0#32))))
         | none => .error .stuck)
      | none => .error .stuck)
+  -- KQueue.poll(kqfd, address, nevents, timeout): the events of the kqueue's registrations
+  -- that have come, as records in memory; 0 after the time-out (0: no waiting; negative: no
+  -- limit).  It looks and waits as `PollSelectorImpl.poll` does.
+  | "sun/nio/ch/KQueue.poll:(IJIJ)I", [.int kq, .long addr, .int nevents, .long timeout] =>
+    bif !(h.sstate kq.toNat == some 7) then .error (.unsupported "a descriptor that is no kqueue of the model")
+    else
+      let cfg1 := cfg.setStatus P me .runnable
+      let fds := cfg1.heap.kqueueFds kq.toNat
+      let h2 := pollLook env fds (timeout.slt 0#64) cfg1.heap
+      (match kqueueAnswer h2 kq.toNat addr.toNat nevents.toNat with
+       | some (count, h3) =>
+         let answer := { cfg1 with heap := h3 }.finish (.returned (some (.int (BitVec.ofNat 32 count))) h3)
+         bif !decide (count = 0) || decide (timeout = 0#64) then answer
+         else
+           (match self.status with
+            | .blockedFds _ true => answer
+            -- (it waits for the registrations the kqueue has then: `Heap.waitedFds`)
+            | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFds [(kq.toNat, 16)] (!timeout.slt 0#64))))
+       | none => .error .stuck)
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid
@@ -1044,7 +1066,7 @@ def runThreads (env : Env) (refl : Meta) (P : Program) : Nat → Config → Opti
 
 /-- The machine at the start of request `r`: one thread, the JVM's current thread. -/
 def Config.start (r : Req) : Option Config :=
-  match r.heap.named.lookup "thread" with
+  match r.heap.thread with
   | some t => some { threads := #[{ obj := t, pending := .ofReq r, stack := [] }], heap := r.heap }
   | none => none
 

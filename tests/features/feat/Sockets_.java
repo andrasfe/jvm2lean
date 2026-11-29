@@ -239,17 +239,19 @@ public class Sockets_ {
             try (java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open(ss.getLocalAddress())) {
                 java.nio.channels.SocketChannel accepted;
                 long spins = 0;
-                while ((accepted = ss.accept()) == null && ++spins < 100_000_000) Thread.onSpinWait();
+                while ((accepted = ss.accept()) == null && ++spins < 200_000) Thread.onSpinWait();
                 try (java.nio.channels.SocketChannel s = accepted) {
                     s.configureBlocking(false);
                     java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(64);
                     int before = s.read(buf);
                     byte[] m = ("nb " + a).getBytes();
                     c.write(java.nio.ByteBuffer.wrap(m));
-                    while (buf.position() < m.length && ++spins < 100_000_000) s.read(buf);
+                    // (until it is all there — or the stream has ended: somebody else's connection)
+                    int got = 0;
+                    while (buf.position() < m.length && got >= 0 && ++spins < 200_000) got = s.read(buf);
                     c.close();
                     int end;
-                    while ((end = s.read(buf)) == 0 && ++spins < 100_000_000) Thread.onSpinWait();
+                    while ((end = s.read(buf)) == 0 && ++spins < 200_000) Thread.onSpinWait();
                     buf.flip();
                     return (none == null) + " " + before + " " + new String(buf.array(), 0, buf.limit()) + " " + end;
                 }
@@ -269,7 +271,7 @@ public class Sockets_ {
             boolean atOnce = c.connect(ss.getLocalAddress());
             boolean pending = c.isConnectionPending();
             long spins = 0;
-            while (!c.finishConnect() && ++spins < 100_000_000) Thread.onSpinWait();
+            while (!c.finishConnect() && ++spins < 200_000) Thread.onSpinWait();
             try (java.nio.channels.SocketChannel s = ss.accept()) {
                 c.configureBlocking(true);
                 c.write(java.nio.ByteBuffer.wrap(("late " + a).getBytes()));
@@ -289,7 +291,7 @@ public class Sockets_ {
                 refused += r.connect(new InetSocketAddress(loop, dead));
                 refused += " finish:";
                 long spins = 0;
-                while (!r.finishConnect() && ++spins < 100_000_000) Thread.onSpinWait();
+                while (!r.finishConnect() && ++spins < 200_000) Thread.onSpinWait();
                 refused += "connected";
             } catch (java.net.ConnectException e) {
                 refused += e.getMessage();
@@ -315,6 +317,128 @@ public class Sockets_ {
             int w = sel.select();
             return atOnce + " " + n + " " + connectable + " " + done + " " + c.isConnected() + " " + w + " " + key.isWritable() + " " + (a & 1);
         }
+    }
+
+    /** The buffers of a connection have an end: a writer that does not block is told when
+     *  nothing more is taken, and can write again when the reader has made room. */
+    public static String backPressure(int a) throws Exception {
+        try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open()) {
+            ss.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            try (java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open(ss.getLocalAddress());
+                 java.nio.channels.SocketChannel s = ss.accept()) {
+                c.configureBlocking(false);
+                s.configureBlocking(false);
+                java.nio.ByteBuffer chunk = java.nio.ByteBuffer.allocate(8192);
+                long written = 0;
+                int n, rounds = 0;
+                do {
+                    chunk.clear();
+                    n = c.write(chunk);
+                    written += n;
+                } while (n > 0 && ++rounds < 100_000);
+                boolean full = n == 0;
+                java.nio.ByteBuffer in = java.nio.ByteBuffer.allocate(65536);
+                long read = 0, spins = 0;
+                while (read < written && ++spins < 200_000) {
+                    in.clear();
+                    int r = s.read(in);
+                    if (r > 0) read += r;
+                    if (r < 0) break;
+                }
+                int again = 0;
+                chunk.clear();
+                chunk.limit(1 + Math.floorMod(a, 100));
+                for (int i = 0; i < 3000 && (again = c.write(chunk)) == 0; i++) Thread.sleep(1);
+                return full + " " + (written > 0) + " " + (read == written) + " " + again;
+            }
+        }
+    }
+
+    /** A writer that blocks waits for the reader: more than the buffers hold through a
+     *  connection, the reader in another thread. */
+    public static String bigTransfer(int a) throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            int size = 100_000 + Math.floorMod(a, 1000);
+            long[] got = new long[2];
+            Thread reader = new Thread(() -> {
+                try (Socket s = server.accept()) {
+                    byte[] buf = new byte[50_000];
+                    java.io.InputStream in = s.getInputStream();
+                    int r;
+                    while ((r = in.read(buf)) >= 0) {
+                        for (int i = 0; i < r; i += 4099) got[1] += buf[i];
+                        got[0] += r;
+                    }
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            reader.start();
+            try (Socket c = new Socket(InetAddress.getLoopbackAddress(), server.getLocalPort())) {
+                byte[] data = new byte[size];
+                for (int i = 0; i < size; i += 997) data[i] = (byte) (i + a);
+                c.getOutputStream().write(data);
+            }
+            reader.join();
+            return got[0] + " " + (got[0] == size);
+        }
+    }
+
+    /** close with SO_LINGER and no time breaks the connection off: the other end reads what
+     *  had been sent, and then no end of the stream but an error. */
+    public static String abort(int a) throws Exception {
+        InetAddress loop = InetAddress.getLoopbackAddress();
+        try (ServerSocket server = new ServerSocket(0, 1, loop); Socket c = new Socket(loop, server.getLocalPort());
+             Socket s = server.accept()) {
+            byte[] m = ("bye " + a).getBytes();
+            c.getOutputStream().write(m);
+            byte[] buf = new byte[m.length];
+            int n = s.getInputStream().readNBytes(buf, 0, m.length);
+            c.setSoLinger(true, 0);
+            int linger = c.getSoLinger();
+            c.close();
+            String end;
+            try {
+                end = "end " + s.getInputStream().read();
+            } catch (SocketException e) {
+                end = e.getMessage();
+            }
+            return new String(buf, 0, n) + " " + linger + " | " + end;
+        }
+    }
+
+    /** Asynchronous channels: accept, connect, write and read as futures; a refused
+     *  connection as the cause of a failed one. */
+    public static String async(int a) throws Exception {
+        InetAddress loop = InetAddress.getLoopbackAddress();
+        String talk;
+        try (java.nio.channels.AsynchronousServerSocketChannel server = java.nio.channels.AsynchronousServerSocketChannel.open()) {
+            server.bind(new InetSocketAddress(loop, 0));
+            java.util.concurrent.Future<java.nio.channels.AsynchronousSocketChannel> accepted = server.accept();
+            try (java.nio.channels.AsynchronousSocketChannel c = java.nio.channels.AsynchronousSocketChannel.open()) {
+                c.connect(server.getLocalAddress()).get();
+                try (java.nio.channels.AsynchronousSocketChannel s = accepted.get()) {
+                    byte[] m = ("async " + a).getBytes();
+                    int w = c.write(java.nio.ByteBuffer.wrap(m)).get();
+                    java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(32);
+                    // (until it is all there — or the stream has ended: somebody else's connection)
+                    while (buf.position() < m.length && s.read(buf).get() >= 0) { }
+                    c.shutdownOutput();
+                    int end = s.read(java.nio.ByteBuffer.allocate(4)).get();
+                    talk = w + " " + new String(buf.array(), 0, buf.position()) + " " + end + " " + c.getRemoteAddress().equals(server.getLocalAddress());
+                }
+            }
+        }
+        int dead;
+        try (ServerSocket gone = new ServerSocket(0, 1, loop)) { dead = gone.getLocalPort(); }
+        String refused;
+        try (java.nio.channels.AsynchronousSocketChannel r = java.nio.channels.AsynchronousSocketChannel.open()) {
+            r.connect(new InetSocketAddress(loop, dead)).get();
+            refused = "connected";
+        } catch (java.util.concurrent.ExecutionException e) {
+            refused = e.getCause().getClass().getSimpleName() + ": " + e.getCause().getMessage();
+        }
+        return talk + " | " + refused;
     }
 
     /** Several buffers in one write, and one read into several. */

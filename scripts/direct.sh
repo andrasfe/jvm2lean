@@ -4,6 +4,9 @@
 # give the same.  The differential harness loads its subject through loaders of its own, and it
 # cannot let the JVM that runs it end; what depends on the identity of the loader, and runs that
 # end the JVM (System.exit, Runtime.halt), are compared here.
+# This JVM is also the one started with the JDK's portable selector provider (poll(2)), which a
+# program chooses with the system property java.nio.channels.spi.SelectorProvider; the other
+# suites run with the system's own.
 #   - a plain call: the string the method returns;
 #   - a call marked "exit": run in a JVM of its own; the exit status and what was written to
 #     standard output and standard error (or, if the method returns, its string and the same).

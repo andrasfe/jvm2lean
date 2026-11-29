@@ -232,12 +232,14 @@ specification or, where that is silent, from what HotSpot does.
   that waits gets something. `accept`, `read`, `receive` and `poll` wait on the machine
   with threads. What is written to a pipe is there at once.
 
-  Selectors work with the JDK's portable provider
-  (`-Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.PollSelectorProvider`, as the
-  differential tests start the JVM): its one native method, `poll` over the registered
-  sockets and the pipe that wakes it, is the model's; the system's own providers (kqueue,
-  epoll) are native code and unsupported. That is enough for the JDK's `HttpServer` and
-  `HttpURLConnection` over the loopback.
+  Selectors: the model has the native side of two providers. The system's own on macOS
+  and the BSDs, kqueue (`KQueue.create`, `register`, `poll`: a descriptor with a list of
+  registrations, and the events that have come written as the records the JDK reads),
+  which also carries the asynchronous channels; and the JDK's portable one, `poll(2)` over
+  the registered sockets (`-Djava.nio.channels.spi.SelectorProvider=
+  sun.nio.ch.PollSelectorProvider`). The differential tests run with the first and, in
+  the suite of direct calls, with the second. Linux's epoll is native code the model does
+  not have: a program for Linux must be run with the portable provider.
 
   Any other connection goes to the environment: whether it is made (`Connection refused`)
   and what comes back through it are `JVM.Env`'s answers, as are the port the system
@@ -249,6 +251,14 @@ specification or, where that is silent, from what HotSpot does.
   model (`java.net.ModelNet`, `tools/rt`) that makes the objects libnet makes; the layout
   of a socket address in memory, which only `sun.nio.ch.NativeSocketAddress` reads, is the
   model's own.
+
+  *The world outside connects, too.* A socket of the program that listens may get a
+  connection, and a datagram socket a datagram, from outside the program: whether somebody
+  comes, who, and with what bytes are the environment's words, asked whenever the program
+  looks or waits at a socket to which nothing of its own is on its way. (A server's
+  behaviour towards clients it does not contain is a statement about every such
+  environment; in the typical test environments nobody comes, and the differential tests,
+  which cannot play the stranger, compare those.)
 
   *Binding a port that a socket of the program has* is decided where Linux, macOS and
   Windows agree — a socket without `SO_REUSEADDR` and `SO_REUSEPORT` cannot; nor can one
@@ -265,13 +275,32 @@ specification or, where that is silent, from what HotSpot does.
   disconnected, what local address it has is the system's way (the environment chooses
   among the three ways known); the JDK looks and repairs the socket, as on a real system.
 
-  Simplifications to know: buffers have no limit (a write never waits, a datagram is
-  never dropped because a buffer is full — though the environment may lose any datagram);
-  after an end is closed with unread data, or while the other end still writes, whether a
+  *Buffers have an end.* How many bytes the buffers between the two ends of a connection
+  (or of a pipe) hold is the environment's word when the connection is made, and so is
+  how many bytes the other end of a connection to another machine takes in all. On a
+  socket that does not block, a write takes as many bytes as there is room for, or fewer
+  (the environment's choice, one at least), and none if there is no room (the channel's
+  `write` returns 0). On a socket that blocks, a write takes them all: it waits, on the
+  machine with threads, for the other end to read — for ever, if nobody does. A datagram is not kept back by a full buffer: the environment may lose
+  any datagram.
+
+  After an end is closed with unread data, or while the other end still writes, whether a
   later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
-  environment's choice. Unsupported: datagrams to groups (multicast: joining a group is a
-  native method the model does not have), binding to an address other than the wildcard
-  and the loopback address, and failures of `connect` other than a refusal.
+  environment's choice. An end closed with `SO_LINGER` and no time breaks the connection
+  off: the other end reads what had arrived and then gets the error, not the end of the
+  stream. When as many connections wait to be accepted as the listening socket asked room
+  for, what happens to one more — it is made, refused, or waits (`unsupported`) — is the
+  environment's choice.
+
+  *Groups (multicast).* A datagram to a group leaves by the interface the program has set
+  for such (without one, which the system would take is its own: `unsupported`) and comes
+  back to the sockets of the program that are members of the group on that interface and
+  have the port — unless the sender has turned that off; which option does, and whether
+  the system lets a socket join, are the environment's words. What other machines do with
+  the datagram is not the program's to see.
+
+  Unsupported: binding to an address other than the wildcard and the loopback address,
+  and failures of `connect` other than a refusal.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
