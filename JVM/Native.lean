@@ -5961,6 +5961,31 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           else bif decide (P.loaderOf t = 0) then .ret (some (.ref .null)) h
           else .fail (.unsupported "the protection domain of a class a class loader has loaded (where the class comes from)")
         | none => .fail (h.notMirror r)))
+  -- ModelDomains (tools/rt): what the JVM has for `Class.getProtectionDomain` — which kind of
+  -- class it is (0: of the boot loader, or no class of a loader's; 1: defined by the program,
+  -- with a domain; 2: loaded by one of the JVM's loaders), and the field of its `Class` object
+  | "java/security/ModelDomains.kind:(Ljava/lang/Class;)I", [.ref r] =>
+    (match r with
+     | .null => .sys .nullPointer .none h
+     | .addr a =>
+       (match h.mirrorOf? a with
+        | some (.cls c) =>
+          .ret (some (.int (bif P.isRuntimeTy (.cls c) then 1#32 else bif decide (P.loaderOf (.cls c) = 0) then 0#32 else 2#32))) h
+        | some _ => .ret (some (.int 0#32)) h
+        | none => .fail (h.notMirror r)))
+  | "java/security/ModelDomains.recorded:(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", [.ref (.addr a)] =>
+    (match h.field? P a "protectionDomain" with
+     | some v => .ret (some v) h
+     | none => .fail .stuck)
+  | "java/security/ModelDomains.defaultOf:(Ljava/lang/ClassLoader;)Ljava/security/ProtectionDomain;", [.ref r] =>
+    (match r with
+     | .null => .ret (some (.ref .null)) h
+     | .addr a =>
+       (match h.field? P a "defaultDomain" with
+        | some v => .ret (some v) h
+        | none => .fail .stuck))
+  | "java/security/ModelDomains.record:(Ljava/lang/Class;Ljava/security/ProtectionDomain;)V", [.ref (.addr a), .ref pd] =>
+    .ret none (h.setFieldOf P a "protectionDomain" (.ref pd))
   -- Boot.allocate (the model's body of Unsafe.allocateInstance): a new object of the class
   | "jvm2lean/Boot.allocate:(Ljava/lang/Class;)Ljava/lang/Object;", [.ref r] =>
     (match h.mirrorTy? r with

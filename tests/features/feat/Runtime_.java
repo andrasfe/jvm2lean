@@ -131,6 +131,19 @@ public class Runtime_ {
         return twice + " " + Runtime.getRuntime().removeShutdownHook(h) + " " + Runtime.getRuntime().removeShutdownHook(h);
     }
 
+    static class Nested { }
+
+    /** Where classes come from: one domain for the classes of one place; none of its own for the JDK's. */
+    public static String domains() {
+        java.security.ProtectionDomain mine = Runtime_.class.getProtectionDomain();
+        java.security.ProtectionDomain jdk = String.class.getProtectionDomain();
+        // (in the tests the program's classes are defined without a domain: the JVM answers with
+        // the one of all permissions, which the JDK's classes have too)
+        return (Nested.class.getProtectionDomain() == mine) + " " + (jdk.getCodeSource() == null) + " " + (jdk.getClassLoader() == null) + " " + (int[].class.getProtectionDomain() == jdk)
+            + " " + (Runtime_[].class.getProtectionDomain() == jdk) + " " + (mine == jdk) + " " + (mine.getClassLoader() == null || mine.getClassLoader() == Runtime_.class.getClassLoader())
+            + " " + (java.sql.Types.class.getProtectionDomain().getClassLoader() == ClassLoader.getPlatformClassLoader());
+    }
+
     /** The logger of the platform (System.Logger). */
     public static String logger(int k) {
         System.Logger l = System.getLogger("feat.runtime");

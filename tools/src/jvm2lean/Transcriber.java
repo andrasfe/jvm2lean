@@ -329,7 +329,7 @@ public final class Transcriber {
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
             || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
-            || key.startsWith(MODEL_NET + ".") || key.startsWith(MODEL_ENV + ".")
+            || key.startsWith(MODEL_NET + ".") || key.startsWith(MODEL_ENV + ".") || key.startsWith(MODEL_DOMAINS + ".")
             || MANAGEMENT_MODELLED.matcher(key).matches()
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
@@ -2070,12 +2070,13 @@ public final class Transcriber {
         if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
         useClass(f.owner.name);
         if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class") && name.equals("protectionDomain")) {
-            // set by the class loader that defined the class: the model knows it for the classes
-            // of the boot loader (none) and for those the program defines itself (JVM/Native.lean)
-            return invokeRef(Opcode.INVOKESTATIC, Boot.CLASS, "protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", false, f.owner);
+            // set by the class loader that defined the class: none for the classes of the boot
+            // loader, the one a class of the program's making was defined with, and for the
+            // others the one the model makes as the JDK's loaders do (tools/rt: ModelDomains)
+            return invokeRef(Opcode.INVOKESTATIC, MODEL_DOMAINS, "of", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", false, f.owner);
         }
-        if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class")
-            && (name.equals("signers") || name.equals("classData"))) {
+        // (classData: what a hidden class was defined with — none for any other class)
+        if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class") && name.equals("signers")) {
             // set by the class loader that defined the class; the model does not have them
             return Ins.unsupported("getfield java/lang/Class." + name + " (set by the class loader)", "jvm-state");
         }
@@ -2116,6 +2117,9 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for the protection domains of classes (tools/rt: java.security.ModelDomains). */
+    public static final String MODEL_DOMAINS = "java/security/ModelDomains";
+
     /** The model's class for questions to the environment (tools/rt: jdk.internal.misc.ModelEnv). */
     public static final String MODEL_ENV = "jdk/internal/misc/ModelEnv";
 
@@ -2136,6 +2140,9 @@ public final class Transcriber {
         mn.module = "java.base";
         ClassInfo me = classes.addSynthetic(modelClass(MODEL_ENV), true);
         me.module = "java.base";
+        ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
+        md.module = "java.base";
+        for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
         mi.module = "java.base";
         useClass(mi.name);

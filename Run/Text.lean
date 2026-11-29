@@ -762,6 +762,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else if what == "user with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))
     else if what == "group with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "staff" else "wheel"))
     else if what == "preferences node" && seed ≤ 2 then .error []
+    -- (the program's classes: defined with their loader's default domain — as the harness of
+    -- the differential tests defines them —, or from a directory)
+    else if what == "code source of class" && seed ≤ 2 then (if seed == 1 then .error [] else .ok (utf16 "file:/opt/app/classes/"))
     else if what == "management version" && seed ≤ 2 then .ok (utf16 "4.0")
     else if what == "arguments of the JVM" && seed ≤ 2 then .ok (if seed == 1 then [] else utf16 "-Xmx1g")
     -- (a process: the program it runs and its user are known in the typical environments)
