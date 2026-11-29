@@ -9,3 +9,5 @@ Scratch/
 # generated Lean code: regenerate with scripts/convert.sh (Gen.digest records what it must be)
 Gen/*
 !Gen/ids.tsv
+# (the classes the feature programs make at run time, as the model reported them: scripts/learn.py)
+!tests/features/defined/*.class
