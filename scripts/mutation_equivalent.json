@@ -144,6 +144,24 @@
    "def": "pow?",
    "src": "| .nan, _ => if y == one then some x else some f.nanBits",
    "reason": "Both branches answer with a NaN: the first argument, which is a NaN here, or the canonical one. The model has exactly one NaN (TRUST.md, floating point): its operations produce the canonical bit pattern, the values the tests put in are canonical (`Double.doubleToLongBits`), and what `doubleToRawLongBits` says about a NaN is the environment's answer, not the stored pattern. So the two branches are the same value; the differential tests compare every NaN as one value."
+  },
+  {
+   "op": "array:double flag",
+   "def": "tidAccess",
+   "src": "some (.ret (some (.long v')) (h.ask.put a (.larr false #[v'])))",
+   "reason": "The object is the cell in which the model keeps the JVM's counter of thread identifiers: no array of the program (only `Heap.named` knows its address, under `next thread id`), and `tidAccess` reads it with a pattern that ignores the flag (`.larr _ d`)."
+  },
+  {
+   "op": "array:double flag",
+   "def": "tidAccess",
+   "src": "let h1 := h.ask.alloc (.larr false #[v])",
+   "reason": "The object is the cell in which the model keeps the JVM's counter of thread identifiers: no array of the program (only `Heap.named` knows its address, under `next thread id`), and `tidAccess` reads it with a pattern that ignores the flag (`.larr _ d`)."
+  },
+  {
+   "op": "array:double flag",
+   "def": "tidAccess",
+   "src": "bif decide (v = expected) then some (.ret (boolVal true) (h.put a (.larr false #[x])))",
+   "reason": "The object is the cell in which the model keeps the JVM's counter of thread identifiers: no array of the program (only `Heap.named` knows its address, under `next thread id`), and `tidAccess` reads it with a pattern that ignores the flag (`.larr _ d`)."
   }
  ]
 }
