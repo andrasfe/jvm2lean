@@ -17,6 +17,7 @@ cd "$ROOT"
 # subject method than the lock file says; the report states the numbers that were run.
 JAVA_PACKAGES="${QUICK_JAVA_PACKAGES:-$JAVA_PACKAGES}"
 SUBJECT_CASES="${QUICK_SUBJECT_CASES:-$SUBJECT_CASES}"
+FEATURE_CASES="${QUICK_FEATURE_CASES:-$FEATURE_CASES}"
 FROM="${FROM:-1}"
 # step <n> <title>: the heading; false if the step is not run again (FROM)
 step() {
