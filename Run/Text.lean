@@ -1651,37 +1651,43 @@ def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (t
              | none => cfg1)
           else cfg1
         -- (the recursive call is the last thing done: a long run is a loop, not a deep stack)
+        -- (with `trace`: where the run is, should it end stuck or unsupported at this step.
+        -- Said before the step is taken, and only then: the configuration must not be kept
+        -- alive across the step — the step updates the heap in place only if nothing else
+        -- refers to it)
+        let at_ : String := if trace then
+            (match cfg1.threads[cfg1.cur]? with
+             | some t =>
+               s!"T{cfg1.cur} ends the run in " ++
+               (match t.pending with
+                | Pending.req (Req.exec m fr _) => s!"{m.name} at {fr.pc}"
+                | Pending.req (Req.invoke tg args _) =>
+                  (match resolve P tg args cfg1.heap with
+                   | .ok _ g => (match P.methods g with | some gm => s!"call of {gm.name} with {args.length} arguments" | none => "a call")
+                   | _ => "a call that does not resolve")
+                | Pending.req (Req.init c _) => s!"initialisation of {className P c}"
+                | Pending.out o' =>
+                  let what := match o' with
+                    | .returned none _ => "a return without a value"
+                    | .returned (some (.int _)) _ => "the return of an int"
+                    | .returned (some (.long _)) _ => "the return of a long"
+                    | .returned (some (.ref _)) _ => "the return of a reference"
+                    | .returned (some _) _ => "the return of a value"
+                    | .threw _ _ => "an exception"
+                    | _ => "an outcome"
+                  let to := match t.stack with
+                    | Kont.fn _ (some site) :: _ => s!"to {site.1} at {site.2}"
+                    | Kont.fn _ none :: _ => "to a frame without a site"
+                    | [] => "to nothing"
+                    | _ => "to the machine"
+                  what ++ " " ++ to
+                | _ => "a request of the machine")
+             | none => "no thread ends the run")
+          else ""
         match cfg1.step env refl P (run1Fast P) with
         | .error o =>
-          -- (with `trace`: where a run that ends stuck or unsupported was)
-          let at_ : String := match cfg1.threads[cfg1.cur]? with
-            | some t =>
-              (match t.pending with
-               | Pending.req (Req.exec m fr _) => s!"{m.name} at {fr.pc}"
-               | Pending.req (Req.invoke tg args _) =>
-                 (match resolve P tg args cfg1.heap with
-                  | .ok _ g => (match P.methods g with | some gm => s!"call of {gm.name} with {args.length} arguments" | none => "a call")
-                  | _ => "a call that does not resolve")
-               | Pending.req (Req.init c _) => s!"initialisation of {className P c}"
-               | Pending.out o' =>
-                 let what := match o' with
-                   | .returned none _ => "a return without a value"
-                   | .returned (some (.int _)) _ => "the return of an int"
-                   | .returned (some (.long _)) _ => "the return of a long"
-                   | .returned (some (.ref _)) _ => "the return of a reference"
-                   | .returned (some _) _ => "the return of a value"
-                   | .threw _ _ => "an exception"
-                   | _ => "an outcome"
-                 let to := match t.stack with
-                   | Kont.fn _ (some site) :: _ => s!"to {site.1} at {site.2}"
-                   | Kont.fn _ none :: _ => "to a frame without a site"
-                   | [] => "to nothing"
-                   | _ => "to the machine"
-                 what ++ " " ++ to
-               | _ => "a request of the machine")
-            | none => "no thread"
           let ended := match o with | .stuck => true | .unsupported _ => true | _ => false
-          if trace && ended then dbgTrace s!"T{cfg1.cur} ends the run in {at_}" fun _ => (some o, steps + (bif isExec then 1 else 0))
+          if trace && ended then dbgTrace at_ fun _ => (some o, steps + (bif isExec then 1 else 0))
           else (some o, steps + (bif isExec then 1 else 0))
         | .ok cfg2 => runThreadsBounded env refl P maxObjs trace (steps + (bif isExec then 1 else 0)) n cfg2
 

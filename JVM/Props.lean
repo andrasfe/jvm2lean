@@ -73,4 +73,14 @@ theorem definable_pieces_anyName : definableMatch oneClass [1, 0, 1, 66] [66] [9
 /-- Other bytes are not the class. -/
 theorem definable_otherBytes : definableMatch oneClass [1, 0, 1, 65] [65] [9, 8, 6] (0, [[9, 8, 7]]) = false := by decide
 
+/-! ### The mark of a flush (`endsWithSync`)
+
+What a deflater has written is the environment's; the test environments never make it exactly
+the four bytes of the mark. -/
+
+theorem sync_exactly : endsWithSync #[0, 0, 255, 255] = true := by decide
+theorem sync_after : endsWithSync #[120, 156, 0, 0, 0, 255, 255] = true := by decide
+theorem sync_short : endsWithSync #[0, 255, 255] = false := by decide
+theorem sync_other : endsWithSync #[1, 0, 255, 255, 0] = false := by decide
+
 end JVM.Props

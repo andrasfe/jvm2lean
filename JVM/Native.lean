@@ -2811,6 +2811,11 @@ def inflateCall (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (this : Re
         (bif decide (kmax ≤ kmin) then h else h.ask)
   | _, _ => .fail .stuck
 
+/-- Does a deflater's output end with the mark of a flush (an empty stored block: its last
+    four bytes are 0, 0, 255, 255)?  The environment is told when it is asked for more output. -/
+def endsWithSync (out : Array Nat) : Bool :=
+  decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])
+
 /-- `Deflater.deflate*` (the JDK's `Deflater.c`, zlib's `deflate`).  Output still waiting goes
     out first; if it fills the buffer, nothing else happens.  Otherwise the environment says
     how much of the input zlib takes and which bytes it produces for it.  Then, as zlib
@@ -2843,7 +2848,7 @@ def deflateCall (env : Env) (h : Heap) (n : Nat) (src : Ref ⊕ Nat) (off len : 
          let f := bif decide (r = inp.length) then flush else 0
          let taken' := taken ++ (inp.take r).toArray
          let covered := (Zip.inflate nowrap dict (2 ^ 62) out).out.size
-         let synced := decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])
+         let synced := endsWithSync out
          let e := match env.text h.asked "deflate"
                      ([bif nowrap then 1 else 0, (c.getD 4 0).toNat, (c.getD 5 0).toNat, f, out.size, bif synced then 1 else 0,
                        Zip.adler32 1 taken', bif dict.isSome then 1 else 0, Zip.adler32 1 (dict.getD #[])]
