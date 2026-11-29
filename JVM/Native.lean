@@ -3405,13 +3405,12 @@ def isLoopbackNet (a : List Nat) : Bool :=
 
 /-- The world outside the program may connect to a socket of the program that listens, and
     send datagrams to a datagram socket: whether somebody does, now, is the environment's
-    word, asked when the program looks or waits at a socket to which nothing of its own is on
-    its way.  The environment names the peer (`foreign peer`: the length of an address, the
+    word, asked whenever the program looks or waits at such a socket.  The environment names the peer (`foreign peer`: the length of an address, the
     address, a port in two bytes; for a datagram, its bytes after that).  A connection from
     outside is a connection to the environment (`Heap.sockToEnv`) that waits to be accepted;
     a socket bound to the loopback address hears only peers on the loopback network. -/
 def Heap.foreignArrival (env : Env) (h : Heap) (n : Nat) : Heap :=
-  bif !h.takesForeign n || !(h.squeue n).isEmpty then h
+  bif !h.takesForeign n then h
   else
     let port := (h.sget n "port").getD 0
     bif decide (env.answer h.asked "foreign arrival" [BitVec.ofNat 64 port, bif h.isDgram n then 1#64 else 0#64] &&& 1#64 = 0#64) then h.ask
@@ -3430,7 +3429,7 @@ def Heap.foreignArrival (env : Env) (h : Heap) (n : Nat) : Heap :=
         bif !ok then h2
         else bif h2.isDgram n then
           let o := h2.newBytes ([src.length] ++ src ++ [sport / 256, sport % 256] ++ d.drop (3 + alen))
-          o.2.ssetQueue n [o.1]
+          (o.2.ssetQueue n (h2.squeue n ++ [o.1])).sset n "arrived" (h2.arrived n)
         else
           -- (the address of this end: the socket's own; for the wildcard address, the
           -- loopback address towards a peer on the loopback network, and towards another what
@@ -3445,7 +3444,7 @@ def Heap.foreignArrival (env : Env) (h : Heap) (n : Nat) : Heap :=
            | some a =>
              let o := h2.ask.sockNew v6
              let h3 := ((o.2.ssetAddr o.1 "addr" a).sset o.1 "port" port).sockToEnv env o.1 src sport
-             h3.ssetQueue n [o.1]
+             (h3.ssetQueue n (h2.squeue n ++ [o.1])).sset n "arrived" (h2.arrived n)
            | none => h2.ask)
       | .error _ => h1.ask
 

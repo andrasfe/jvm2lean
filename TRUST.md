@@ -255,7 +255,7 @@ specification or, where that is silent, from what HotSpot does.
   *The world outside connects, too.* A socket of the program that listens may get a
   connection, and a datagram socket a datagram, from outside the program: whether somebody
   comes, who, and with what bytes are the environment's words, asked whenever the program
-  looks or waits at a socket to which nothing of its own is on its way. (A server's
+  looks or waits at such a socket. (A server's
   behaviour towards clients it does not contain is a statement about every such
   environment; in the typical test environments nobody comes, and the differential tests,
   which cannot play the stranger, compare those.)

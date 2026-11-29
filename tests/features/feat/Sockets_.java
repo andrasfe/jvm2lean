@@ -143,9 +143,12 @@ public class Sockets_ {
                 try (Socket s = server.accept()) {
                     java.io.InputStream in = s.getInputStream();
                     StringBuilder request = new StringBuilder();
-                    // (to the end of the headers, byte by byte: nothing is left unread)
-                    while (!request.toString().endsWith("\r\n\r\n")) request.append((char) in.read());
-                    byte[] body = ("you asked " + request.substring(0, request.indexOf("\r"))).getBytes();
+                    // (to the end of the headers, byte by byte: nothing is left unread; or to the
+                    // end of the stream, if it is somebody else who has connected)
+                    int ch;
+                    while (!request.toString().endsWith("\r\n\r\n") && (ch = in.read()) >= 0) request.append((char) ch);
+                    int line = request.indexOf("\r");
+                    byte[] body = ("you asked " + request.substring(0, line < 0 ? request.length() : line)).getBytes();
                     java.io.OutputStream out = s.getOutputStream();
                     out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n").getBytes());
                     out.write(body);
