@@ -207,6 +207,7 @@ public final class Transcriber {
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
         "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B", "sun/rmi/transport/GC.maxObjectInspectionAge:()J",
+        "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V",
         "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;",
         "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J",
         "java/lang/ProcessHandleImpl.getCurrentPid0:()J", "java/lang/ProcessHandleImpl.isAlive0:(J)J",
@@ -866,6 +867,7 @@ public final class Transcriber {
             more |= netModel();
             more |= loadingModel();
             more |= refsModel();
+            more |= managementModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
             for (String cn : classes.subjectClassNames()) {
@@ -2473,6 +2475,25 @@ public final class Transcriber {
 
     /** The model's class for the JVM's memory pools, managers and collectors (tools/rt: sun.management.ModelManagement). */
     public static final String MODEL_MANAGEMENT = "sun/management/ModelManagement";
+
+    private boolean managementDone;
+
+    /**
+     * A program that can ask for a thread's {@code ThreadInfo} has the method of the model's
+     * class that makes it, and the constructor the JVM makes it with, which that method finds
+     * by reflection.
+     */
+    private boolean managementModel() {
+        if (managementDone || !queued.contains("sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V")) return false;
+        managementDone = true;
+        useClass(MODEL_MANAGEMENT);
+        need(classes.get(MODEL_MANAGEMENT).declared("threadInfos",
+            "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/management/ThreadInfo;)V"));
+        ClassInfo ti = useClass("java/lang/management/ThreadInfo");
+        instantiate(ti);
+        need(ti.declared("<init>", "(Ljava/lang/Thread;ILjava/lang/Object;Ljava/lang/Thread;JJJJ[Ljava/lang/StackTraceElement;)V"));
+        return true;
+    }
 
     /** The model's class for the references a collection has cleared (tools/rt: java.lang.ref.ModelRefs). */
     public static final String MODEL_REFS = "java/lang/ref/ModelRefs";

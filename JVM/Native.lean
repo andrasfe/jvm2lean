@@ -5263,6 +5263,7 @@ def isThreadNative (key : String) : Bool :=
   key == "jdk/internal/misc/Unsafe.park:(ZJ)V" || key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" ||
   key == "java/lang/Thread.interrupt0:()V" || key == "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;" ||
   key == "java/lang/Thread.getThreads:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V" ||
   key == "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;" ||
   key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
   key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
@@ -6029,6 +6030,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Thread.start0:()V", [.ref _] => needsThreads "Thread.start"
   | "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", [.ref _] => needsThreads "Thread.getStackTrace"
   | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "Thread.getThreads"
+  | "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V", [_, _, _] =>
+    needsThreads "ThreadMXBean.getThreadInfo"
   | "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;", [.ref _] => needsThreads "Thread.dumpThreads"
   -- the JVM's record of a stack as `StackTraceElement`s: `JVM.run` keeps no stack
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V", _ =>

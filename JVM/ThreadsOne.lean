@@ -191,16 +191,15 @@ the machine would take over) and no stack trace is turned into `StackTraceElemen
 of the machine with one thread, with the same outcome. -/
 
 /-- The machine does not take the request over: it is not a call of a native method of the
-    list `isThreadNative` (of an initialised class), nor of `StackTraceElement.of`, which the
-    machine tells the depth of its record of the stack. -/
+    list `isThreadNative`, nor of `StackTraceElement.of`, which the machine tells the depth
+    of its record of the stack. -/
 def Req.quiet (P : Program) : Req → Bool
   | .invoke t args h =>
     (match resolve P t args h with
      | .ok ci g =>
        (match P.methods g with
         | some gm =>
-          !(gm.native && isThreadNative gm.name && (match ci with | some c => h.started c | none => true)) &&
-          !(gm.name == elementsOfKey)
+          !(gm.native && isThreadNative gm.name) && !(gm.name == elementsOfKey)
         | none => true)
      | _ => true)
   | _ => true
@@ -344,25 +343,13 @@ theorem step_invoke (t0 : ThreadRec) (t : Target) (args : List Value) (h : Heap)
     split
     · rename_i gm hgm
       simp only [hgm, Bool.and_eq_true, Bool.not_eq_true'] at hq
-      cases ci with
-      | none =>
-        simp only [Bool.and_true] at hq
-        simp only [Bool.and_true, hq.1, hq.2, Bool.cond_false]
-        cases hfill : (gm.name == fillInStackTraceKey)
-        · exact ⟨tr, _, rfl⟩
-        · simp only [Bool.cond_true]
-          split
-          · exact ⟨_, none, rfl⟩
-          · exact ⟨tr, none, rfl⟩
-      | some c =>
-        simp only at hq
-        simp only [hq.1, hq.2, Bool.cond_false]
-        cases hfill : (gm.name == fillInStackTraceKey)
-        · exact ⟨tr, _, rfl⟩
-        · simp only [Bool.cond_true]
-          split
-          · exact ⟨_, none, rfl⟩
-          · exact ⟨tr, none, rfl⟩
+      simp only [hq.1, hq.2, Bool.cond_false]
+      cases hfill : (gm.name == fillInStackTraceKey)
+      · exact ⟨tr, _, rfl⟩
+      · simp only [Bool.cond_true]
+        split
+        · exact ⟨_, none, rfl⟩
+        · exact ⟨tr, none, rfl⟩
     · exact ⟨tr, none, rfl⟩
   · exact ⟨tr, none, rfl⟩
 

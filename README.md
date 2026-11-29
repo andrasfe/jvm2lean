@@ -102,11 +102,12 @@ on top of them are there);
 class files the model has not seen before a run (a class a program makes at run time —
 with the class-file library, a compiler, an XSLT stylesheet — and defines through a
 `Lookup` or a class loader of its own, or loads from a jar it wrote, is part of the
-program once a run has reported it: `scripts/learn.py`); class files a JVM refuses
-(`ClassFormatError`, `VerifyError`); calls of native code (`Linker`); what the
-JDK's desktop library draws or shows, the JVM's own objects for its threads and collectors
-(`ThreadInfo`, the platform's MBean server); the frames of the program's caller beyond
-their names; the JVM's own threads in a list of all threads. Files, standard streams and
+program once a run has reported it: `scripts/learn.py`); class files a JVM refuses for
+another reason than that they are cut short, have bytes after their end or another name
+(`VerifyError`, the other `ClassFormatError`s); calls of native code (`Linker`); what the
+JDK's desktop library draws or shows; a collection the program did not ask for, and
+finalizers (`System.gc()` collects: what, is the environment's); the frames of the
+program's caller beyond their names; the JVM's own threads in a list of all threads. Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that

@@ -460,6 +460,16 @@ public final class Emit {
             MethodIr m = dm == null ? null : an.methods.get(dm.key());
             if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(loading.name)), dm.name + ":" + dm.desc, String.valueOf(m.id)});
         }
+        // ... of its class for the JVM's account of itself
+        ClassInfo management = t.programClasses.contains(Transcriber.MODEL_MANAGEMENT) ? t.classes.get(Transcriber.MODEL_MANAGEMENT) : null;
+        if (management != null) {
+            for (Classes.MethodInfo hm : management.methods.values()) {
+                MethodIr m = an.methods.get(hm.key());
+                if (m != null && m.inProgram && !m.isNative && hm.name.equals("threadInfos")) {
+                    out.add(new String[] {String.valueOf(an.cls(management.name)), hm.name + ":" + hm.desc, String.valueOf(m.id)});
+                }
+            }
+        }
         // ... and of its class for the references a collection has cleared
         ClassInfo refs = t.programClasses.contains(Transcriber.MODEL_REFS) ? t.classes.get(Transcriber.MODEL_REFS) : null;
         if (refs != null) {

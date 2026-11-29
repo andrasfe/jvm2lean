@@ -785,14 +785,18 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- of the tests; and the serial collector)
     else if what == "memory pools of the JVM" && seed ≤ 2 then
       .ok (utf16 (String.intercalate "\x00" ((if seed == 1 then
-        [["CodeHeap 'non-nmethods'", "", "threshold", ""], ["Metaspace", "", "threshold", ""],
-         ["CodeHeap 'profiled nmethods'", "", "threshold", ""], ["Compressed Class Space", "", "threshold", ""],
-         ["G1 Eden Space", "heap", "", "threshold"], ["G1 Old Gen", "heap", "threshold", "threshold"],
-         ["G1 Survivor Space", "heap", "", "threshold"], ["CodeHeap 'non-profiled nmethods'", "", "threshold", ""]]
+        [["CodeHeap 'non-nmethods'", "", "threshold", "", "CodeCacheManager"], ["Metaspace", "", "threshold", "", "Metaspace Manager"],
+         ["CodeHeap 'profiled nmethods'", "", "threshold", "", "CodeCacheManager"],
+         ["Compressed Class Space", "", "threshold", "", "Metaspace Manager"],
+         ["G1 Eden Space", "heap", "", "threshold", "G1 Old Generation", "G1 Young Generation"],
+         ["G1 Old Gen", "heap", "threshold", "threshold", "G1 Old Generation", "G1 Concurrent GC", "G1 Young Generation"],
+         ["G1 Survivor Space", "heap", "", "threshold", "G1 Old Generation", "G1 Young Generation"],
+         ["CodeHeap 'non-profiled nmethods'", "", "threshold", "", "CodeCacheManager"]]
       else
-        [["CodeCache", "", "threshold", ""], ["Metaspace", "", "threshold", ""], ["Compressed Class Space", "", "threshold", ""],
-         ["Eden Space", "heap", "", "threshold"], ["Survivor Space", "heap", "", "threshold"],
-         ["Tenured Gen", "heap", "threshold", "threshold"]]).map (String.intercalate "\x01"))))
+        [["CodeCache", "", "threshold", "", "CodeCacheManager"], ["Metaspace", "", "threshold", "", "Metaspace Manager"],
+         ["Compressed Class Space", "", "threshold", "", "Metaspace Manager"],
+         ["Eden Space", "heap", "", "threshold", "MarkSweepCompact", "Copy"], ["Survivor Space", "heap", "", "threshold", "MarkSweepCompact", "Copy"],
+         ["Tenured Gen", "heap", "threshold", "threshold", "MarkSweepCompact"]]).map (String.intercalate "\x01"))))
     else if what == "memory managers of the JVM" && seed ≤ 2 then
       .ok (utf16 (String.intercalate "\x00" ((if seed == 1 then
         [["CodeCacheManager", "", "CodeHeap 'profiled nmethods'", "CodeHeap 'non-nmethods'", "CodeHeap 'non-profiled nmethods'"],

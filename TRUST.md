@@ -539,10 +539,20 @@ specification or, where that is silent, from what HotSpot does.
   nothing is assumed; any other is reported by its name:
   - `java.lang.management`: the JVM's account of itself. Counts, times and sizes
     (`VMManagementImpl`, the operating system's bean, a collector's counts) are numbers of
-    the environment's; the use of memory is four of them that fit a `MemoryUsage`. The
-    objects a JVM makes itself for its threads, memory pools and collectors (`ThreadInfo`,
-    `getGarbageCollectorMXBeans`), and with them the platform's MBean server, are
-    unsupported.
+    the environment's; the use of memory is four of them that fit a `MemoryUsage`. Which
+    memory pools, memory managers and collectors the JVM has is the environment's
+    description (`sun.management.ModelManagement`, a class of the model's in that package,
+    makes the objects of it the way HotSpot's `MemoryService` does; in the typical test
+    environments the JVM runs G1, as on the machine of the tests, or the serial collector);
+    a threshold on a pool's usage — the JVM's count of crossings and its notifications — is
+    unsupported. A thread's `ThreadInfo` is the machine's account of it
+    (`JVM/Threads.lean`: its state, the monitor it wants or waits on or the object it is
+    parked for and who has that, how often it was blocked and has waited, its frames); the
+    times it was blocked and has waited are not measured (a JVM does not either unless it is
+    told to, which is unsupported), and neither are locked monitors and synchronizers
+    (`dumpAllThreads`). The platform's MBean server registers the beans of all this with the
+    JDK's own code; the JVM's diagnostic commands are the environment's list of names
+    (typical: none), and to describe or run one is unsupported.
   - `java.util.prefs` (macOS: the system's preferences): a file of preferences is the
     environment's until the program changes it — a node the program has not looked at is
     asked for once, then the model has it (Java code of the model:

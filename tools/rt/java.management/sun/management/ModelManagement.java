@@ -23,23 +23,27 @@ final class ModelManagement {
 
     private static MemoryPoolMXBean[] pools;
     private static MemoryManagerMXBean[] managers;
-    /** For each manager, the names of the pools it manages. */
+    /** For each manager, the names of the pools it manages; for each pool, the names of its managers: in the JVM's order. */
     private static String[][] managed;
+    private static String[][] managing;
 
     /**
      * The environment's description, read once (a JVM makes each of the objects once).  A
      * pool: its name, "heap" or nothing, "threshold" or nothing (can a threshold be set on its
-     * usage?), "threshold" or nothing (on its usage after a collection?), separated by U+0001.
-     * A manager: its name, "collector" or nothing, and the names of its pools.
+     * usage?), "threshold" or nothing (on its usage after a collection?), and the names of its
+     * managers, separated by U+0001.  A manager: its name, "collector" or nothing, and the
+     * names of its pools.
      */
     private static synchronized void describe() {
         if (pools != null) return;
         String[] ps = ModelEnv.list("memory pools of the JVM", "");
         MemoryPoolMXBean[] p = new MemoryPoolMXBean[ps.length];
+        String[][] by = new String[ps.length][];
         for (int i = 0; i < ps.length; i++) {
             String[] f = ps[i].split("\u0001", -1);
-            if (f.length != 4 || f[0].isEmpty()) ModelEnv.outside("a description of the JVM's memory pools that the model cannot read");
+            if (f.length < 4 || f[0].isEmpty()) ModelEnv.outside("a description of the JVM's memory pools that the model cannot read");
             p[i] = new MemoryPoolImpl(f[0], f[1].equals("heap"), f[2].isEmpty() ? -1 : 0, f[3].isEmpty() ? -1 : 0);
+            by[i] = Arrays.copyOfRange(f, 4, f.length);
         }
         String[] ms = ModelEnv.list("memory managers of the JVM", "");
         MemoryManagerMXBean[] m = new MemoryManagerMXBean[ms.length];
@@ -53,6 +57,7 @@ final class ModelManagement {
         pools = p;
         managers = m;
         managed = of;
+        managing = by;
     }
 
     /** {@code MemoryImpl.getMemoryPools0()}. */
@@ -67,12 +72,15 @@ final class ModelManagement {
         return managers.clone();
     }
 
-    /** {@code MemoryPoolImpl.getMemoryManagers0()}: the managers that have the pool among theirs. */
+    /** {@code MemoryPoolImpl.getMemoryManagers0()}: its managers, in the order the pool has them. */
     static MemoryManagerMXBean[] managersOf(MemoryPoolMXBean pool) {
         describe();
         ArrayList<MemoryManagerMXBean> out = new ArrayList<>();
-        for (int i = 0; i < managers.length; i++) {
-            if (Arrays.asList(managed[i]).contains(pool.getName())) out.add(managers[i]);
+        for (int i = 0; i < pools.length; i++) {
+            if (pools[i] != pool) continue;
+            for (String name : managing[i]) {
+                for (MemoryManagerMXBean m : managers) if (m.getName().equals(name)) out.add(m);
+            }
         }
         return out.toArray(new MemoryManagerMXBean[0]);
     }
@@ -108,6 +116,24 @@ final class ModelManagement {
      */
     static void threshold(long now) {
         if (now != 0) ModelEnv.outside("a threshold on the usage of a memory pool (the JVM's count of crossings and its notifications)");
+    }
+
+    /**
+     * {@code ThreadImpl.getThreadInfo1}: the model's native method (JVM/Threads.lean) has what
+     * the JVM knows of each thread; here the {@code ThreadInfo} objects are made of it, by
+     * the constructor the JVM calls (HotSpot: Management::create_thread_info_instance).  The
+     * times a thread was blocked and has waited are not measured (-1) unless the program
+     * turns that on, which the model does not have.
+     */
+    static void threadInfos(Object[] threads, int[] states, Object[] locks, Object[] owners, long[] blocked, long[] waited,
+                            Object[] frames, java.lang.management.ThreadInfo[] result) throws ReflectiveOperationException {
+        java.lang.reflect.Constructor<java.lang.management.ThreadInfo> make = java.lang.management.ThreadInfo.class.getDeclaredConstructor(
+            Thread.class, int.class, Object.class, Thread.class, long.class, long.class, long.class, long.class, StackTraceElement[].class);
+        make.setAccessible(true);
+        for (int i = 0; i < threads.length; i++) {
+            result[i] = threads[i] == null ? null
+                : make.newInstance(threads[i], states[i], locks[i], owners[i], blocked[i], -1L, waited[i], -1L, frames[i]);
+        }
     }
 
     /** {@code GarbageCollectorImpl.getCollectionCount()}, {@code getCollectionTime()} (in milliseconds). */
