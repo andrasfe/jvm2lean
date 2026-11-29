@@ -1023,6 +1023,48 @@ public final class Transcriber {
         namesClasses = was;
     }
 
+    private final Map<String, Set<String>> nestEnginesMemo = new HashMap<>();
+
+    /**
+     * The kinds of security services that the methods of a class's nest (the class and its
+     * member classes) ask for by name ({@code X.getInstance}).  A name the subject keeps in a
+     * table, or chooses between constants, is still one of the nest's string constants: each
+     * of them that names an algorithm of such a kind makes its implementations part of the
+     * program.
+     */
+    private Set<String> nestEngines(ClassInfo c) {
+        String hostName = c.hidden ? c.host().name : c.nestHost();
+        ClassInfo host = hostName == null ? c : classes.get(hostName);
+        if (host == null) host = c;
+        final ClassInfo h = host;
+        Set<String> memo = nestEnginesMemo.get(h.name);
+        if (memo != null) return memo;
+        List<ClassInfo> nest = new ArrayList<>();
+        nest.add(h);
+        h.cm.findAttribute(java.lang.classfile.Attributes.nestMembers()).ifPresent(a -> {
+            for (var m : a.nestMembers()) {
+                ClassInfo mc = classes.get(m.asInternalName());
+                if (mc != null) nest.add(mc);
+            }
+        });
+        Set<String> out = new java.util.TreeSet<>();
+        for (ClassInfo n : nest) {
+            for (MethodInfo m : n.methods.values()) {
+                Optional<CodeModel> code = m.mm.code();
+                if (code.isEmpty()) continue;
+                for (CodeElement e : code.get().elementList()) {
+                    if (e instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) {
+                        String on = x.owner().asInternalName();
+                        String simple = on.substring(on.lastIndexOf('/') + 1);
+                        if (ENGINES.contains(simple)) out.add(simple);
+                    }
+                }
+            }
+        }
+        nestEnginesMemo.put(h.name, out);
+        return out;
+    }
+
     /** While a string constant is transcribed: the class whose getInstance it is given to (its simple name), or null. */
     private String constantForGetInstance;
     /** ... and whether it is given to Locale.of, Locale.forLanguageTag or a constructor of Locale. */
@@ -1805,6 +1847,15 @@ public final class Transcriber {
                                  || current.name.startsWith("com/sun/crypto/provider/"))
                              && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
                         for (String type : ENGINES) algorithmNamedBy(s, type, current);
+                    }
+                    // (the subject's own tables of names: for the kinds of services its nest asks for)
+                    else if (!current.fromJdk && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
+                        for (String type : nestEngines(current)) algorithmNamedBy(s, type, current);
+                    }
+                    // (the stylesheet compiler's table of the classes of its syntax tree: simple
+                    // names, to which it adds its package)
+                    if (current.name.equals("com/sun/org/apache/xalan/internal/xsltc/compiler/Parser") && s.matches("[A-Z][A-Za-z0-9]*")) {
+                        classNamedBy("com.sun.org.apache.xalan.internal.xsltc.compiler." + s);
                     }
                     // (the TLS implementation makes the name of a cipher suite's key derivation
                     // function from the name of its hash: "HKDF-" + "SHA384")
