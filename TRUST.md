@@ -141,14 +141,35 @@ specification or, where that is silent, from what HotSpot does.
   as unsupported, never answered as if the class did not exist. Class loaders of the
   program's own are unsupported.
 
-- **Classes defined at run time are generated when the program is translated.** The model
-  cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` therefore
-  accepts a class file only if it is, byte for byte, the class file of a class that was
-  translated with the program and marked as defined at run time (`JVM.Class.runtime`,
-  `JVM.Meta.definable`); the class then exists, with the name, the loader, the module (of
-  the name's package: `Module.defineModule0` records the packages of modules defined after
-  start-up) and the protection domain it was defined with. Every other class file is
-  unsupported. The classes generated beforehand are the *dynamic proxies*
+- **Classes defined at run time are part of the program that was translated.** The model
+  cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` and
+  `defineClass0` (a class defined for a `Lookup`: `Lookup.defineClass`,
+  `defineHiddenClass`, and through them `LambdaMetafactory`, `StringConcatFactory` and
+  `MethodHandleProxies` called as methods) therefore accept a class file only if it is,
+  byte for byte, the class file of a class that was translated with the program and
+  marked as defined at run time (`JVM.Class.runtime`, `JVM.Meta.definable`) — and is
+  defined in the way it was translated for: by the same of the JVM's loaders, hidden or
+  not, in the nest of the same class. The class then exists, with the name (a hidden
+  class's ends in what the environment adds), the loader, the module, the protection
+  domain and the class data it was defined with. Every other class file is unsupported,
+  and the outcome says the bytes.
+  *Learning.* That is how a program's own classes get there: a run that ends on such a
+  class file reports it; `scripts/learn.py` puts it into a directory
+  (`tests/features/defined` for the feature suite), the converter translates the program
+  again with it (`-Djvm2lean.defined`), under a name of the converter's own — two files
+  with one name, or one file defined twice (then the directory says how often), are
+  different classes —, and the run is repeated. The class file is translated by the same
+  converter as every class; what the model then checks is only that the bytes the program
+  made at run time are those bytes. A class that depends on the run (its input, the
+  environment) is learned for the runs that were made; another run is unsupported until
+  it is learned too. In such a class an `ldc` of a method type, a method handle or a
+  dynamic constant — how a hidden class reads its class data — is written out as the
+  calls by which a JVM resolves it (`MethodHandleNatives.linkMethodHandleConstant`,
+  `linkDynamicConstant`), kept per class (`tools/rt`: `ModelConstants`). Classes defined by
+  a class loader of the program's own are not there yet (a JVM asks such a loader for
+  every class the new class names — code of the program, where the converter links
+  ahead of time).
+  The classes generated beforehand by the converter itself are the *dynamic proxies*
   (`tools/.../Proxies.java`): for each list of interfaces the program is seen to ask
   `java.lang.reflect.Proxy` for — written out at the call
   (`new Class<?>[] {A.class, B.class}`), or, if the subject has a call with computed

@@ -99,9 +99,11 @@ mainly: Linux's own selector, epoll (stream and datagram sockets, with what is s
 the loopback delivered inside the model — at a moment the environment chooses —, groups,
 kqueue, the JDK's portable selector, asynchronous channels, and the JDK's HTTP and TLS
 on top of them are there);
-classes whose bytes are made at run time (hidden classes,
-`LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
-the JDK's own generated classes are there); calls of native code (`Linker`); what the
+classes defined by a class loader of the program's own (XSLT translets among them —
+classes a program makes at run time and defines through a `Lookup`, hidden or not, are
+part of the program once a run has reported them, and `LambdaMetafactory`,
+`StringConcatFactory` and `MethodHandleProxies` called directly work that way); calls of
+native code (`Linker`); what the
 JDK's desktop library draws or shows, the JVM's own objects for its threads and collectors
 (`ThreadInfo`, the platform's MBean server); the frames of the program's caller beyond
 their names; the JVM's own threads in a list of all threads. Files, standard streams and
@@ -142,7 +144,8 @@ byte for byte, and `Gen.digest` records what it must be.
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
 
 To point the tool at another codebase: compile it to a directory of class files, run
-`java -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...` and look
+`java <flags> -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...`
+(the flags: those of `scripts/convert.sh`) and look
 at `out/gen/manifest.json`; `Main harness` and `jvmrun` then compare its methods — static
 and instance methods, on objects the harness makes with the classes' constructors — with the
 real JVM, down to the fields of every object involved.

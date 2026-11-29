@@ -72,6 +72,8 @@ public final class Boot {
         NATIVES.put("protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;");
         // a new object of the class, its fields zero (no constructor runs)
         NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
+        // ClassLoader.defineClass0 without the initialisation it may be asked for
+        NATIVES.put("define0", "(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;");
         // the class file of the proxy class for these interfaces and access flags, under this name
         NATIVES.put("proxyClassFile", "(Ljava/lang/String;[Ljava/lang/Object;I)[B");
         // makes the object the one Thread.currentThread() returns
@@ -530,6 +532,21 @@ public final class Boot {
     }
 
     static {
+        // ClassLoader.defineClass0(loader, lookup, name, bytes, off, len, domain, initialize, flags,
+        // classData) defines a class for a Lookup and, if it is asked to, initialises it before
+        // it returns: the definition is the model's native, the initialisation is Unsafe's.
+        String define0 = "(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;";
+        STATIC_PATCHES.add("java/lang/ClassLoader.defineClass0:" + define0);
+        PATCHES.put("java/lang/ClassLoader.defineClass0:" + define0, cb -> {
+            ClassDesc unsafe = ClassDesc.of("jdk.internal.misc.Unsafe");
+            Label done = cb.newLabel();
+            cb.aload(0).aload(1).aload(2).aload(3).iload(4).iload(5).aload(6).iload(7).iload(8).aload(9)
+                .invokestatic(SELF, "define0", MethodTypeDesc.ofDescriptor(define0)).astore(10);
+            cb.iload(7).ifeq(done);
+            cb.invokestatic(unsafe, "getUnsafe", MethodTypeDesc.of(unsafe)).aload(10)
+                .invokevirtual(unsafe, "ensureClassInitialized", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
+            cb.labelBinding(done).aload(10).areturn();
+        });
         // What the system hands a program as Java objects, by native code of libraries other than
         // the JVM's own: Java code of the model (jdk.internal.misc.ModelEnv, tools/rt) over
         // questions to the environment.

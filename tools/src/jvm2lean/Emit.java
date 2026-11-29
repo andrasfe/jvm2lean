@@ -181,12 +181,12 @@ public final class Emit {
 
     private String classLean(String cn) {
         ClassInfo c = t.classes.get(cn);
-        StringBuilder sb = new StringBuilder("{ name := ").append(Ir.leanString(cn));
+        StringBuilder sb = new StringBuilder("{ name := ").append(Ir.leanString(c.definedAs != null ? c.definedAs : cn));
         if (!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)) {
             sb.append(", super := some ").append(an.cls(c.superName));
         }
         if (c.isInterface) sb.append(", isInterface := true");
-        if (c.hidden) sb.append(", hidden := true");
+        if (c.hidden || c.definedHidden) sb.append(", hidden := true");
         if (c.runtime) sb.append(", runtime := true");
         sb.append(", supers := [");
         boolean first = true;
@@ -580,11 +580,11 @@ public final class Emit {
 
     private String classText(String cn) {
         ClassInfo c = t.classes.get(cn);
-        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(cn)).append('\n');
+        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(c.definedAs != null ? c.definedAs : cn)).append('\n');
         sb.append("super ").append(!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)
             ? String.valueOf(an.cls(c.superName)) : "-");
         sb.append("\ninterface ").append(c.isInterface ? 1 : 0);
-        sb.append("\nhidden ").append(c.hidden ? 1 : 0);
+        sb.append("\nhidden ").append(c.hidden || c.definedHidden ? 1 : 0);
         if (c.runtime) {
             sb.append("\nruntime 1\ndefine");
             for (byte[] piece : c.definePieces) sb.append(' ').append(piece.length == 0 ? "-" : java.util.HexFormat.of().formatHex(piece));

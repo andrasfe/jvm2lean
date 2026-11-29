@@ -919,8 +919,179 @@ public final class Transcriber {
         return added;
     }
 
+    private boolean definedDone;
+
+    /**
+     * The classes a run of the program made at run time and the model reported, bytes and all,
+     * as not part of the program (JVM/Native.lean: {@code defineClass}): the class files in the
+     * directory the system property {@code jvm2lean.defined} names, each as often as the file
+     * {@code <name>.copies} beside it says (once without it).  Each becomes a class of the
+     * program that the program may define at run time — with exactly these bytes, under the name
+     * in them — like a proxy class the converter generates itself.  It is translated under a
+     * name of the converter's own (a copy of the file in which the class is renamed): two class
+     * files with one name, and two definitions of one class file by two loaders, are different
+     * classes.
+     */
+    private void definedClasses() {
+        if (definedDone) return;
+        definedDone = true;
+        String dir = System.getProperty("jvm2lean.defined");
+        if (dir == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of(dir))) return;
+        List<java.nio.file.Path> files = new ArrayList<>();
+        try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
+            st.filter(f -> f.getFileName().toString().endsWith(".class")).forEach(files::add);
+            files.sort(java.util.Comparator.comparing(f -> f.getFileName().toString()));
+            int index = 0;
+            for (java.nio.file.Path f : files) {
+                byte[] original = java.nio.file.Files.readAllBytes(f);
+                // (a class file is written again with frames for the verifier, for which the
+                // library must know what the classes it names extend)
+                java.lang.classfile.ClassHierarchyResolver known = cd -> {
+                    String d = cd.descriptorString();
+                    ClassInfo ci = d.startsWith("L") ? classes.get(d.substring(1, d.length() - 1)) : null;
+                    if (ci == null) return null;
+                    return ci.isInterface ? java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofInterface()
+                        : java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
+                            ci.superName == null ? null : java.lang.constant.ClassDesc.ofInternalName(ci.superName));
+                };
+                java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of(
+                    java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(
+                        known.orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+                java.lang.classfile.ClassModel cm = cf.parse(classDataConstants(cf, cf.parse(original)));
+                String name = cm.thisClass().asInternalName();
+                java.nio.file.Path count = f.resolveSibling(f.getFileName().toString().replaceAll("\\.class$", ".copies"));
+                int copies = java.nio.file.Files.exists(count) ? Integer.parseInt(java.nio.file.Files.readString(count).trim()) : 1;
+                // (how it was defined: "hidden", "nestmate=<internal name of the lookup class>")
+                java.nio.file.Path howFile = f.resolveSibling(f.getFileName().toString().replaceAll("\\.class$", ".how"));
+                String[] how = java.nio.file.Files.exists(howFile) ? java.nio.file.Files.readString(howFile).trim().split("\\s+") : new String[0];
+                for (int k = 0; k < copies; k++) {
+                    String alias = name + "$jvm2lean$" + index++;
+                    java.lang.constant.ClassDesc from = java.lang.constant.ClassDesc.ofInternalName(name);
+                    java.lang.constant.ClassDesc to = java.lang.constant.ClassDesc.ofInternalName(alias);
+                    byte[] renamed = jdk.internal.classfile.components.ClassRemapper.of(Map.of(from, to)).remapClass(cf, cm);
+                    ClassInfo c = classes.addRuntime(renamed);
+                    c.definePieces = Proxies.pieces(original, name);
+                    c.definedAs = name;
+                    for (String word : how) {
+                        if (word.equals("hidden")) c.definedHidden = true;
+                        else if (word.startsWith("nestmate=")) c.definedHost = word.substring(9);
+                        else if (word.startsWith("module=")) c.module = word.substring(7);
+                        else if (word.startsWith("loader=")) c.definedLoader = Integer.parseInt(word.substring(7));
+                    }
+                    useClass(c.name);
+                    if (!c.isInterface && !c.isAbstract) instantiate(c);
+                    needInit(c);
+                    for (MethodInfo m : c.methods.values()) {
+                        need(m);
+                        if (!m.isAbstract() && !m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
+                    }
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * The class file with every {@code ldc} of a method type, a method handle or a dynamic
+     * constant written out as the calls by which a JVM resolves it (tools/rt:
+     * java.lang.invoke.ModelConstants).
+     */
+    private static byte[] classDataConstants(java.lang.classfile.ClassFile cf, java.lang.classfile.ClassModel cm) {
+        java.lang.constant.ClassDesc self = cm.thisClass().asSymbol();
+        Map<java.lang.constant.DynamicConstantDesc<?>, Integer> numbers = new HashMap<>();
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                    && (lc.constantValue() instanceof java.lang.constant.DynamicConstantDesc<?>
+                        || lc.constantValue() instanceof java.lang.constant.MethodTypeDesc
+                        || lc.constantValue() instanceof java.lang.constant.DirectMethodHandleDesc)) {
+                constantCode(cb, self, lc.constantValue(), numbers, false);
+                return;
+            }
+            cb.with(e);
+        };
+        return cf.transformClass(cm, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
+    }
+
+    /** Code that leaves the constant on the stack ({@code boxed}: as an object, a number in its wrapper). */
+    private static void constantCode(java.lang.classfile.CodeBuilder cb, java.lang.constant.ClassDesc self, java.lang.constant.ConstantDesc v,
+                                     Map<java.lang.constant.DynamicConstantDesc<?>, Integer> numbers, boolean boxed) {
+        java.lang.constant.ClassDesc helper = java.lang.constant.ClassDesc.ofInternalName(MODEL_CONSTANTS);
+        java.lang.constant.ClassDesc cls = java.lang.constant.ConstantDescs.CD_Class;
+        java.lang.constant.ClassDesc str = java.lang.constant.ConstantDescs.CD_String;
+        java.lang.constant.ClassDesc obj = java.lang.constant.ConstantDescs.CD_Object;
+        java.lang.constant.ClassDesc mh = java.lang.constant.ConstantDescs.CD_MethodHandle;
+        java.lang.constant.ClassDesc mt = java.lang.constant.ConstantDescs.CD_MethodType;
+        java.lang.constant.ClassDesc cdInt = java.lang.constant.ConstantDescs.CD_int;
+        switch (v) {
+            case java.lang.constant.ClassDesc c -> {
+                if (c.isPrimitive()) {
+                    cb.getstatic(wrapper(c), "TYPE", cls);
+                } else {
+                    cb.ldc(c);
+                }
+            }
+            case java.lang.constant.MethodTypeDesc t ->
+                cb.ldc(self).ldc(t.descriptorString()).invokestatic(helper, "methodType", java.lang.constant.MethodTypeDesc.of(mt, cls, str));
+            case java.lang.constant.DirectMethodHandleDesc h -> {
+                cb.ldc(self).loadConstant(h.refKind());
+                constantCode(cb, self, h.owner(), numbers, true);
+                cb.ldc(h.methodName());
+                // (a field's type, or a method's descriptor)
+                String d = h.lookupDescriptor();
+                if (d.startsWith("(")) constantCode(cb, self, java.lang.constant.MethodTypeDesc.ofDescriptor(d), numbers, true);
+                else constantCode(cb, self, java.lang.constant.ClassDesc.ofDescriptor(d), numbers, true);
+                cb.invokestatic(helper, "methodHandle", java.lang.constant.MethodTypeDesc.of(mh, cls, cdInt, cls, str, obj));
+            }
+            case java.lang.constant.DynamicConstantDesc<?> d -> {
+                int index = numbers.computeIfAbsent(d, k -> numbers.size());
+                cb.ldc(self).loadConstant(index);
+                constantCode(cb, self, d.bootstrapMethod(), numbers, true);
+                cb.ldc(d.constantName());
+                constantCode(cb, self, d.constantType(), numbers, true);
+                cb.loadConstant(d.bootstrapArgs().length).anewarray(obj);
+                for (int a = 0; a < d.bootstrapArgs().length; a++) {
+                    cb.dup().loadConstant(a);
+                    constantCode(cb, self, d.bootstrapArgs()[a], numbers, true);
+                    cb.aastore();
+                }
+                cb.invokestatic(helper, "dynamic", java.lang.constant.MethodTypeDesc.of(obj, cls, cdInt, mh, str, cls, obj.arrayType()));
+                java.lang.constant.ClassDesc type = d.constantType();
+                if (!type.isPrimitive()) {
+                    cb.checkcast(type);
+                } else {
+                    // (the wrapper's value; boxed again below if an object is wanted)
+                    java.lang.constant.ClassDesc w = wrapper(type);
+                    cb.checkcast(w);
+                    if (!boxed) {
+                        cb.invokevirtual(w, type.displayName() + "Value", java.lang.constant.MethodTypeDesc.of(type));
+                    }
+                }
+            }
+            case Integer n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_int); }
+            case Long n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_long); }
+            case Float n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_float); }
+            case Double n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_double); }
+            case String t -> cb.ldc(t);
+            default -> throw new IllegalStateException("a constant of an unknown kind: " + v);
+        }
+    }
+
+    private static java.lang.constant.ClassDesc wrapper(java.lang.constant.ClassDesc primitive) {
+        return java.lang.constant.ClassDesc.of("java.lang." + switch (primitive.descriptorString()) {
+            case "I" -> "Integer"; case "J" -> "Long"; case "F" -> "Float"; case "D" -> "Double"; case "Z" -> "Boolean";
+            case "B" -> "Byte"; case "S" -> "Short"; case "C" -> "Character"; default -> "Void";
+        });
+    }
+
+    private static void box(java.lang.classfile.CodeBuilder cb, java.lang.constant.ClassDesc primitive) {
+        java.lang.constant.ClassDesc w = wrapper(primitive);
+        cb.invokestatic(w, "valueOf", java.lang.constant.MethodTypeDesc.of(w, primitive));
+    }
+
     /** Make the proxy classes generated so far part of the program. */
     private void proxyClasses() {
+        definedClasses();
         if (openProxySite && !openProxyDone) {
             openProxyDone = true;
             Set<String> seen = new java.util.LinkedHashSet<>();
@@ -2117,6 +2288,9 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for the dynamic constants of a class's data (tools/rt: java.lang.invoke.ModelConstants). */
+    public static final String MODEL_CONSTANTS = "java/lang/invoke/ModelConstants";
+
     /** The model's class for the protection domains of classes (tools/rt: java.security.ModelDomains). */
     public static final String MODEL_DOMAINS = "java/security/ModelDomains";
 
@@ -2142,6 +2316,8 @@ public final class Transcriber {
         me.module = "java.base";
         ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
         md.module = "java.base";
+        classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";
         for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
         mi.module = "java.base";
