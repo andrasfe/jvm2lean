@@ -41,4 +41,18 @@ public final class ArraysF {
     public static String badIndex(int[] a, int i) { try { return "" + a[i]; } catch (ArrayIndexOutOfBoundsException e) { return e.getMessage(); } }
     public static String negSize(int n) { try { return "" + new int[n].length; } catch (NegativeArraySizeException e) { return "NAS " + e.getMessage(); } }
     public static long stream(int[] a) { return Arrays.stream(a).filter(x -> x % 2 == 0).mapToLong(x -> x).sum(); }
+
+    /** An array of arrays by reflection: the dimensions of the component type and the new
+     *  ones together are 255 at most. */
+    public static String deepDims(int k) throws Exception {
+        int own = 200 + Math.floorMod(k, 50);
+        int more = 255 - own + (k & 1);
+        Class<?> c = Class.forName("[".repeat(own) + "I");
+        try {
+            Object a = java.lang.reflect.Array.newInstance(c, new int[more]);
+            return own + " " + more + " " + a.getClass().getName().length() + " " + java.lang.reflect.Array.getLength(a);
+        } catch (IllegalArgumentException e) {
+            return own + " " + more + " " + e;
+        }
+    }
 }
