@@ -144,6 +144,12 @@
    "def": "pow?",
    "src": "| .nan, _ => if y == one then some x else some f.nanBits",
    "reason": "Both branches answer with a NaN: the first argument, which is a NaN here, or the canonical one. The model has exactly one NaN (TRUST.md, floating point): its operations produce the canonical bit pattern, the values the tests put in are canonical (`Double.doubleToLongBits`), and what `doubleToRawLongBits` says about a NaN is the environment's answer, not the stored pattern. So the two branches are the same value; the differential tests compare every NaN as one value."
+  },
+  {
+   "op": "cmp:slt→ult",
+   "def": "nativeCall",
+   "src": "bif i.slt 0#32 || decide (n ≤ i.toNat) then .sys .arrayIndex .none h",
+   "reason": "`i.ult 0#32` is false for every `i`, so the mutant tests `n ≤ i.toNat` alone. For a negative index `i.toNat` (the unsigned value of the 32 bits) is at least 2^31, and an array has at most 2^31 - 1 elements (its length is a non-negative `int`), so that test alone refuses exactly the indices the two tests refuse together."
   }
  ]
 }
