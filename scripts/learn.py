@@ -12,7 +12,9 @@ them classes the program may define (Transcriber.definedClasses).  A program tha
 one file more often than the translated program has it gets one more copy
 (<hash>.copies).  The classes one class loader of the program's defines in a run are a
 group (<hash>.group: the files' names): they are translated together, so that they name
-one another.
+one another.  A proxy class the program asks for with a list of interfaces for which the
+converter has generated none is reported with the list (<hash>.proxy: the names): the
+converter generates the class for it the next time.
 
 Exit status: 0 if the directory already had everything, 3 if something was added — the
 program is to be translated and run again.
@@ -23,6 +25,7 @@ import re
 import sys
 
 MAX_COPIES = 8
+PROXY = re.compile(r"^a proxy class for interfaces for which none was generated when the program was translated: (.*)$")
 PATTERN = re.compile(r"^a class defined at run time that is not part of the translated program( once more)? \((.*?)\)(, hidden)?(?:, a nestmate of ([^,:]+))?, loader (\d+)(?:, with ([^,:]+))?(?:, module ([^,:]+))?: ([0-9a-f]*)$")
 
 
@@ -30,6 +33,7 @@ def main():
     actual, directory = sys.argv[1], sys.argv[2]
     found = {}   # hash -> (bytes, once_more, how)
     groups = set()
+    proxies = set()
     for line in open(actual, encoding="utf-8", errors="replace"):
         fields = line.split()
         if "unsupported" not in fields[1:3]:
@@ -37,6 +41,10 @@ def main():
         try:
             text = bytes.fromhex(fields[fields.index("unsupported") + 1]).decode("utf-8", errors="replace")
         except ValueError:
+            continue
+        p = PROXY.match(text)
+        if p:
+            proxies.add(tuple(n.strip().replace(".", "/") for n in p.group(1).split(",") if n.strip()))
             continue
         m = PATTERN.match(text)
         if not m:
@@ -67,6 +75,12 @@ def main():
             if n < MAX_COPIES:
                 open(copies, "w").write(str(n + 1) + "\n")
                 added = True
+    # a list of interfaces a proxy class was asked for: their names, one to a line
+    for names in sorted(proxies):
+        path = os.path.join(directory, hashlib.sha256(("proxy " + " ".join(names)).encode()).hexdigest()[:24] + ".proxy")
+        if not os.path.exists(path):
+            open(path, "w").write("".join(n + "\n" for n in names))
+            added = True
     # a group: the files' names; a group that is part of a new one is replaced by it
     existing = {}
     for name in os.listdir(directory):

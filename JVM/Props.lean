@@ -205,4 +205,35 @@ theorem ask_counts : ({ asked := 5 } : Heap).ask.asked = 6 := by decide
 theorem asks_adds : (({ asked := 5 } : Heap).asks 4).asked = 9 := by decide
 theorem asks_none : (({ asked := 5 } : Heap).asks 0).asked = 5 := by decide
 
+/-! ### Class files a JVM refuses (`joinPieces`, `cutShort`, `cutLong`, `wrongName`)
+
+Of a file that is no class of the program's the model says what a JVM says if it is the
+beginning of one, one with more after its end, or one of a class with another name. -/
+
+theorem joinPieces_one : joinPieces [1, 0, 1, 65] [[9, 8, 7]] = [9, 8, 7] := by decide
+theorem joinPieces_two : joinPieces [1, 0, 1, 65] [[9], [8, 7]] = [9, 1, 0, 1, 65, 8, 7] := by decide
+theorem joinPieces_three : joinPieces [1, 0, 1, 65] [[9], [8], [7]] = [9, 1, 0, 1, 65, 8, 1, 0, 1, 65, 7] := by decide
+
+theorem cutShort_beginning : cutShort [[5, 6], [1, 2, 3]] [1, 2] = true := by decide
+theorem cutShort_nothing : cutShort [[1, 2, 3]] [] = true := by decide
+theorem cutShort_whole : cutShort [[1, 2, 3]] [1, 2, 3] = false := by decide
+theorem cutShort_other : cutShort [[1, 2, 3]] [1, 3] = false := by decide
+theorem cutShort_longer : cutShort [[1, 2, 3]] [1, 2, 3, 4] = false := by decide
+
+theorem cutLong_more : cutLong [[5, 6], [1, 2, 3]] [1, 2, 3, 4] = true := by decide
+theorem cutLong_whole : cutLong [[1, 2, 3]] [1, 2, 3] = false := by decide
+theorem cutLong_other : cutLong [[1, 2, 3]] [1, 3, 3, 4] = false := by decide
+theorem cutLong_shorter : cutLong [[1, 2, 3]] [1, 2] = false := by decide
+
+/-- The file of class "A" under the name "B"; under its own; with more at its end. -/
+theorem wrongName_piece : wrongName [(0, [[9, 8, 7]])] oneClass [66] [9, 8, 7] = some [65] := by decide
+theorem wrongName_own : wrongName [(0, [[9, 8, 7]])] oneClass [65] [9, 8, 7] = none := by decide
+theorem wrongName_more : wrongName [(0, [[9, 8, 7]])] oneClass [66] [9, 8, 7, 0] = some [65] := by decide
+theorem wrongName_cut : wrongName [(0, [[9, 8, 7]])] oneClass [66] [9, 8] = none := by decide
+/-- A file in pieces has the name between them: "C" where "B" is asked for. -/
+theorem wrongName_pieces : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 1, 67, 8, 7] = some [67] := by decide
+theorem wrongName_pieces_own : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 1, 66, 8, 7] = none := by decide
+theorem wrongName_pieces_other : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 1, 67, 8, 6] = none := by decide
+theorem wrongName_pieces_short : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 2, 67] = none := by decide
+
 end JVM.Props

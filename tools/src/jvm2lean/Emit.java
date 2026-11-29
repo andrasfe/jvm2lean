@@ -453,6 +453,20 @@ public final class Emit {
                 }
             }
         }
+        // the method of the model's class for class loaders that its natives call
+        ClassInfo loading = t.programClasses.contains(Transcriber.MODEL_LOADING) ? t.classes.get(Transcriber.MODEL_LOADING) : null;
+        if (loading != null) {
+            Classes.MethodInfo dm = loading.declared("duplicate", "(Ljava/lang/ClassLoader;Ljava/lang/String;I)V");
+            MethodIr m = dm == null ? null : an.methods.get(dm.key());
+            if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(loading.name)), dm.name + ":" + dm.desc, String.valueOf(m.id)});
+        }
+        // ... and of its class for the references a collection has cleared
+        ClassInfo refs = t.programClasses.contains(Transcriber.MODEL_REFS) ? t.classes.get(Transcriber.MODEL_REFS) : null;
+        if (refs != null) {
+            Classes.MethodInfo cm = refs.declared("collected", "([Ljava/lang/Object;)V");
+            MethodIr m = cm == null ? null : an.methods.get(cm.key());
+            if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(refs.name)), cm.name + ":" + cm.desc, String.valueOf(m.id)});
+        }
         // the methods of the model's networking class that its natives call
         ClassInfo net = t.programClasses.contains(Transcriber.MODEL_NET) ? t.classes.get(Transcriber.MODEL_NET) : null;
         if (net != null) {
@@ -1411,7 +1425,7 @@ public final class Emit {
 
     /**
      * The resources the model has with their contents: those of java.base, and those of the
-     * other modules of {@link Image#WITH_CONTENTS} that have a class in the program.
+     * other modules that have a class in the program.
      */
     private List<String[]> resourceContents() {
         Set<String> modules = new java.util.HashSet<>(List.of("java.base"));

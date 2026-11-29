@@ -471,11 +471,21 @@ specification or, where that is silent, from what HotSpot does.
   continuations), so a virtual thread is a thread like any other to the scheduler, which
   the environment is.
   Beyond that the model assumes:
-  - no garbage collection: a `Reference` is never cleared, a finalizer or cleaner never
-    runs, `System.gc()` does nothing. That is one of the behaviours the specification
-    allows a JVM (it need never collect), not the one HotSpot usually shows: a program
-    that waits for a reference to be cleared does not get there in the model, and a result
-    that depends on whether one has been cleared is the model's "not cleared";
+  - a collection only when the program asks for one: the model's JVM has all the memory a
+    run asks for, so it never collects on its own (a JVM need not). At `System.gc()`
+    (`JVM/Threads.lean`, `Config.collect`: the machine with threads, which has the frames)
+    what nothing holds — no static field, no frame of a thread, no monitor, no object that
+    something holds — may be reclaimed: whether the collector reclaims an object that only
+    soft, only weak or only phantom references refer to is the environment's, in that order,
+    and what it keeps holds what it refers to. The references to what is reclaimed are
+    cleared together and put in their queues by the thread that asked, before it goes on
+    (HotSpot's own thread for that may be as quick, or slower); cleaners then run on their
+    threads. A frame holds its local variables and operand stack while it is there, as
+    HotSpot's interpreter has it; compiled code may let go of a variable that is not read
+    again, and then a JVM reclaims what the model does not. No finalizer runs (what waits
+    for one stays), and a result that depends on a collection the program did not ask for
+    is the model's "not collected". In the typical test environments the collector takes
+    what weak and phantom references refer to and keeps what soft references do;
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
   - no class-data archive (the JDK computes at start-up what an archive would hold; by the
@@ -656,8 +666,8 @@ specification or, where that is silent, from what HotSpot does.
   call that expects none (`VarHandleGuards.guard_*_V`); the value is dropped, as HotSpot
   leaves it unused (`RetTy.proj`).
 
-- **Not modelled at all:** resource exhaustion (`StackOverflowError`, `OutOfMemoryError`),
-  writing files, the file API of `java.nio`, the network, processes.
+- **Not modelled at all:** resource exhaustion (`StackOverflowError`, `OutOfMemoryError`):
+  the model's JVM has all the memory a run asks for.
 
 - **Fuel.** `JVM.run` takes a budget; `Calls` says "there is a budget for which the run ends
   with `o`". The model is deterministic for a fixed environment (`Runs.unique`), so this

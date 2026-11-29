@@ -206,7 +206,7 @@ public final class Transcriber {
         "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
-        "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B",
+        "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B", "sun/rmi/transport/GC.maxObjectInspectionAge:()J",
         "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;",
         "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J",
         "java/lang/ProcessHandleImpl.getCurrentPid0:()J", "java/lang/ProcessHandleImpl.isAlive0:(J)J",
@@ -696,6 +696,27 @@ public final class Transcriber {
         for (MethodInfo mR : new ArrayList<>(virtualRoots.values())) {
             if (c.isSubOf(mR.owner.name)) addSelection(c, mR);
         }
+        remoteCompanions(c);
+    }
+
+    /**
+     * RMI finds the stub and the skeleton of a remote object's class by name — the class's
+     * with "_Stub" and "_Skel" (sun.rmi.server.Util.createStub, createSkeleton: the JDK's own
+     * registry and its distributed collector have them) — and makes them by reflection.
+     */
+    private void remoteCompanions(ClassInfo c) {
+        if (c.isInterface || !c.isSubOf("java/rmi/Remote")) return;
+        for (String suffix : new String[] {"_Stub", "_Skel"}) {
+            ClassInfo k = classes.get(c.name + suffix);
+            if (k == null || k.isInterface || k.isAbstract) continue;
+            useClass(k.name);
+            needInit(k);
+            instantiate(k);
+            for (String desc : new String[] {"()V", "(Ljava/rmi/server/RemoteRef;)V"}) {
+                MethodInfo init = k.declared("<init>", desc);
+                if (init != null) need(init);
+            }
+        }
     }
 
     /** Is the method one for which every class that may be instantiated has its selection (JVM.Class.vtable)? */
@@ -775,6 +796,8 @@ public final class Transcriber {
             // the classes annotations name, until no class is new
             more = readsAnnotations && annotationClasses();
             more |= netModel();
+            more |= loadingModel();
+            more |= refsModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
             for (String cn : classes.subjectClassNames()) {
@@ -954,14 +977,36 @@ public final class Transcriber {
         try {
             java.util.TreeMap<String, byte[]> files = new java.util.TreeMap<>();
             java.util.TreeMap<String, List<String>> groups = new java.util.TreeMap<>();
+            java.util.TreeMap<String, List<String>> proxyLists = new java.util.TreeMap<>();
             try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
                 for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) st::iterator) {
                     String n = f.getFileName().toString();
                     if (n.endsWith(".class")) files.put(n.substring(0, n.length() - 6), java.nio.file.Files.readAllBytes(f));
+                    // (a list of interfaces the program asked a proxy class for: one name to a line)
+                    if (n.endsWith(".proxy")) {
+                        List<String> names = new ArrayList<>();
+                        for (String line : java.nio.file.Files.readAllLines(f)) if (!line.isBlank()) names.add(line.trim());
+                        proxyLists.put(n, names);
+                    }
                     // (the classes one loader of the program's defined in a run, by the names of their files)
                     if (n.endsWith(".group")) groups.put(n.substring(0, n.length() - 6), List.of(java.nio.file.Files.readString(f).trim().split("\\s+")));
                 }
             }
+            // (in the order of the files' names: what is generated must not depend on the run;
+            // a list with a class that is not the program's is no list of the program's)
+            for (List<String> names : proxyLists.values()) {
+                if (names.stream().allMatch(x -> classes.get(x) != null)) proxies.proxyFor(names);
+            }
+            // (a program may give a loader anything: what is no class file — the class-file library
+            // cannot read it — is no class of the program, and the model keeps saying so)
+            files.values().removeIf(b -> {
+                try {
+                    cf.transformClass(cf.parse(b), java.lang.classfile.ClassTransform.ACCEPT_ALL);
+                    return false;
+                } catch (RuntimeException e) {
+                    return true;
+                }
+            });
             int index = 0;
             // the groups, the larger first (a loader's first class is taken from the first group that has it)
             List<String> order = new ArrayList<>(groups.keySet());
@@ -1428,7 +1473,9 @@ public final class Transcriber {
         // (not the XML signature library and its provider: tables of algorithms again)
         if (owner.startsWith("javax/xml/crypto/") || owner.startsWith("com/sun/org/apache/xml/internal/security/")) return false;
         return owner.startsWith("javax/xml/") || owner.startsWith("com/sun/org/apache/") || owner.startsWith("jdk/xml/internal/")
-            || owner.startsWith("org/xml/sax/") || owner.startsWith("org/w3c/dom/");
+            || owner.startsWith("org/xml/sax/") || owner.startsWith("org/w3c/dom/")
+            // (the factory of MBean servers makes its builder from a class it names: MBeanServerFactory.newBuilder)
+            || owner.startsWith("javax/management/");
     }
     /** While a method of a class of {@link #NAMING} is transcribed. */
     private boolean serviceTable;
@@ -2356,8 +2403,30 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for the references a collection has cleared (tools/rt: java.lang.ref.ModelRefs). */
+    public static final String MODEL_REFS = "java/lang/ref/ModelRefs";
+    private boolean refsDone;
+
+    /** A program that can ask for a collection (Runtime.gc) has the method the model's collection calls. */
+    private boolean refsModel() {
+        if (refsDone || !queued.contains("java/lang/Runtime.gc:()V")) return false;
+        refsDone = true;
+        useClass(MODEL_REFS);
+        need(classes.get(MODEL_REFS).declared("collected", "([Ljava/lang/Object;)V"));
+        return true;
+    }
+
     /** The model's class for asking a class loader of the program's (tools/rt: java.lang.ModelLoading). */
     public static final String MODEL_LOADING = "java/lang/ModelLoading";
+    private boolean loadingDone;
+
+    /** Once that class is part of the program, so is the method of it that the model's natives call. */
+    private boolean loadingModel() {
+        if (loadingDone || !programClasses.contains(MODEL_LOADING)) return false;
+        loadingDone = true;
+        need(classes.get(MODEL_LOADING).declared("duplicate", "(Ljava/lang/ClassLoader;Ljava/lang/String;I)V"));
+        return true;
+    }
 
     /** The model's class for the dynamic constants of a class's data (tools/rt: java.lang.invoke.ModelConstants). */
     public static final String MODEL_CONSTANTS = "java/lang/invoke/ModelConstants";
@@ -2388,6 +2457,7 @@ public final class Transcriber {
         ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        classes.addSynthetic(modelClass(MODEL_REFS), true).module = "java.base";
         for (String name : new String[] {MODEL_LOADING, MODEL_LOADING + "$1"}) classes.addSynthetic(modelClass(name), true).module = "java.base";
         for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";
         for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";

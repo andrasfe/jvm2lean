@@ -40,7 +40,7 @@ abbrev Site := String × Nat
 inductive Kont where
   /-- A continuation of the one-thread semantics; `site`: of the instruction (or native
       method) that is carried on with. -/
-  | fn (k : Outcome → Next) (site : Option Site)
+  | fn (k : Outcome → Next) (site : Option Site) (keeps : List Value)
   /-- The initialisation of class `c` by this thread ends here. -/
   | endInit (c : Nat)
   /-- `run()` of a started thread ends here. -/
@@ -376,7 +376,7 @@ def Config.wake (cfg : Config) (P : Program) (a : Nat) (which : Option Nat) : Co
 /-- The sites of the frames of thread `i`, innermost first. -/
 def Config.sites (cfg : Config) (i : Nat) : List Site :=
   match cfg.threads[i]? with
-  | some t => t.stack.filterMap fun k => match k with | .fn _ site => site | _ => none
+  | some t => t.stack.filterMap fun k => match k with | .fn _ site _ => site | _ => none
   | none => []
 
 /-- The frames the JVM records for the throwable at `a` when the stack is `sites` (HotSpot's
@@ -594,6 +594,119 @@ def Config.framesOf (env : Env) (refl : Meta) (P : Program) (cfg : Config) (own 
   | none, _ => .ok (.null, h)
   | _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement")
 
+/-! ### A collection, when the program asks for one
+
+`Runtime.gc()`.  The model's JVM has all the memory a run asks for and collects only when the
+program asks.  Then what nothing holds — no static field, no frame of a thread, no object
+that something holds — may be reclaimed, and the references to it (`java.lang.ref`) are
+cleared and put in their queues: which of it the collector reclaims is the environment's, by
+the kind of the references (soft, then weak, then phantom), and what it keeps is held with
+all it refers to.  A frame holds its local variables and its operand stack for as long as it
+is there (as HotSpot's interpreter has it; compiled code may let go of a variable it does not
+read again).  No finalizer runs: what waits for one (`FinalReference`) stays. -/
+
+/-- The addresses among some values. -/
+def addrsOf (vs : List Value) : List Nat :=
+  vs.filterMap fun v => match v with | .ref (.addr a) => some a | _ => none
+
+/-- Which kind of reference an object of class `c` is — 1 soft, 2 weak, 3 phantom, 0 none —
+    given the three classes of `java.lang.ref`. -/
+def refKind (P : ClassTable) (soft weak phantom : Option Nat) (c : Nat) : Nat :=
+  let is := fun (r : Option Nat) => match r with | some r => decide (c = r) || P.isSub c r | none => false
+  bif is soft then 1 else bif is weak then 2 else bif is phantom then 3 else 0
+
+/-- What the object at `a` holds: its fields or elements, but not what a soft, weak or
+    phantom reference refers to as such. -/
+def Heap.holds (P : ClassTable) (soft weak phantom : Option Nat) (h : Heap) (a : Nat) : List Nat :=
+  match h.get? a with
+  | some (.obj c fs) =>
+    let skip := bif decide (refKind P soft weak phantom c = 0) then none else P.fieldIdx? c "referent"
+    fs.toList.zipIdx.filterMap fun p =>
+      bif skip == some p.2 then none else (match p.1 with | .ref (.addr x) => some x | _ => none)
+  | some (.rarr _ d) => d.toList.filterMap fun r => match r with | .addr x => some x | .null => none
+  | _ => []
+
+/-- Mark what is held from the addresses `todo` on (`fuel`: at least the number of addresses
+    ever in `todo`). -/
+def Heap.mark (P : ClassTable) (soft weak phantom : Option Nat) (h : Heap) : Nat → List Nat → Array Bool → Array Bool
+  | 0, _, m => m
+  | _, [], m => m
+  | n + 1, a :: rest, m =>
+    -- (marked already, or no address of the heap)
+    bif m.getD a true then Heap.mark P soft weak phantom h n rest m
+    else Heap.mark P soft weak phantom h n (h.holds P soft weak phantom a ++ rest) (m.setIfInBounds a true)
+
+/-- What the heap holds by itself: static fields, constant strings, `Class` objects, what the
+    JVM keeps under a name (a number under a name that is no address is none), the monitors
+    of the running thread. -/
+def Heap.roots (h : Heap) : List Nat :=
+  h.statics.flatMap (fun p => addrsOf p.2.toList) ++ h.strings.map (·.2) ++ h.mirrors.map (·.2) ++
+    h.named.map (·.2) ++ h.failed.map (·.2) ++ h.locks.map (·.1) ++ (match h.thread with | some t => [t] | none => [])
+
+/-- What a thread holds: its `Thread` object, what its frames keep and what it is about to
+    work on, the monitors it has or waits for. -/
+def ThreadRec.roots (t : ThreadRec) : List Nat :=
+  t.obj :: addrsOf (match t.pending with
+      | .req (.exec _ fr _) => fr.locals ++ fr.stack
+      | .req (.invoke _ args _) => args
+      | .req _ => []
+      | .out (.returned (some v) _) => [v]
+      | .out (.threw a _) => [.ref (.addr a)]
+      | .out _ => []) ++
+    t.stack.flatMap (fun k => match k with | .fn _ _ keeps => addrsOf keeps | _ => []) ++
+    t.locks.map (·.1) ++ (match t.scopedCache with | .addr a => [a] | .null => []) ++
+    (match t.status with
+     | .blocked a => [a]
+     | .waiting a _ _ => [a]
+     | .waking a _ _ => [a]
+     | _ => [])
+
+/-- The references of one kind whose referents are not marked: each with its referent. -/
+def Heap.unheld (P : ClassTable) (soft weak phantom : Option Nat) (h : Heap) (m : Array Bool) (kind : Nat) : List (Nat × Nat) :=
+  (List.range h.size).filterMap fun a =>
+    match h.get? a with
+    | some (.obj c fs) =>
+      bif decide (refKind P soft weak phantom c = kind) then
+        (match (P.fieldIdx? c "referent").bind fun i => fs[i]? with
+         | some (.ref (.addr x)) => bif m.getD x true then none else some (a, x)
+         | _ => none)
+      else none
+    | _ => none
+
+/-- One stage of a collection, for the references of one kind.  Of each object that only they
+    refer to, the environment says whether the collector reclaims it; if not, the object is
+    held, with what it holds.  The references to what is reclaimed are cleared, all at once.
+    The state: the heap, the marks, and the references cleared so far. -/
+def Heap.collectStage (env : Env) (P : ClassTable) (soft weak phantom : Option Nat) (fuel kind : Nat)
+    (st : Heap × Array Bool × List Nat) : Heap × Array Bool × List Nat :=
+  let cands := st.1.unheld P soft weak phantom st.2.1 kind
+  let said := (cands.map (·.2)).eraseDups.foldl (fun (acc : Heap × Array Bool × List Nat) x =>
+    -- (held meanwhile by one that the collector kept)
+    bif acc.2.1.getD x true then acc
+    else bif agrees (env.answer acc.1.asked "collector reclaims" [BitVec.ofNat 64 kind]) then (acc.1.ask, acc.2.1, x :: acc.2.2)
+    else (acc.1.ask, Heap.mark P soft weak phantom acc.1 fuel [x] acc.2.1, acc.2.2)) (st.1, st.2.1, [])
+  -- (what one of those kept holds is not reclaimed either)
+  let gone := said.2.2.filter fun x => !said.2.1.getD x true
+  let cleared := (cands.filter fun p => gone.contains p.2).map (·.1)
+  (cleared.foldl (fun (h : Heap) a =>
+      match h.get? a with
+      | some (.obj c fs) => h.put a (.obj c (P.setField c fs "referent" (.ref .null)))
+      | _ => h) said.1,
+   said.2.1, st.2.2 ++ cleared)
+
+/-- A collection: the heap after it, and the references it cleared (in the order of the
+    stages, and of their addresses). -/
+def Config.collect (env : Env) (refl : Meta) (P : ClassTable) (cfg : Config) : Heap × List Nat :=
+  let h := cfg.heap
+  let soft := refl.classNamed "java/lang/ref/SoftReference"
+  let weak := refl.classNamed "java/lang/ref/WeakReference"
+  let phantom := refl.classNamed "java/lang/ref/PhantomReference"
+  let roots := h.roots ++ cfg.threads.toList.flatMap ThreadRec.roots
+  let fuel := roots.length + h.size + (List.range h.size).foldl (fun n a => n + (h.holds P soft weak phantom a).length) 0
+  let marked := Heap.mark P soft weak phantom h fuel roots (Array.replicate h.size false)
+  let st := [1, 2, 3].foldl (fun st kind => Heap.collectStage env P soft weak phantom fuel kind st) (h, marked, [])
+  (st.1, st.2.2)
+
 /-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
 def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
   let h := cfg.heap
@@ -602,6 +715,22 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | none => .error .stuck
   | some self =>
   match key, args with
+  -- Runtime.gc(): a collection; the references it cleared are put in their queues by the
+  -- thread that asked (ModelRefs, tools/rt: `Reference.enqueue` of each) before it goes on —
+  -- one of the orders a JVM has, whose own thread for it may be as quick
+  | "java/lang/Runtime.gc:()V", [_] =>
+    (match Config.collect env refl P.classes cfg with
+     | (h1, []) => { cfg with heap := h1 }.returnVoid
+     | (h1, cleared) =>
+       (match refl.classNamed "java/lang/ref/ModelRefs" with
+        | some mr =>
+          (match refl.declared mr "collected:([Ljava/lang/Object;)V" with
+           | some g =>
+             { cfg with heap := h1 }.continueWith
+               (.invoke (.static mr g) [.ref (.addr h1.size)]
+                 (h1.alloc (.rarr (.cls Cls.object) (cleared.map Ref.addr).toArray)))
+           | none => .error (.unsupported "a collection that clears references (the model's class for it is not part of the program)"))
+        | none => .error (.unsupported "a collection that clears references (the model's class for it is not part of the program)")))
   -- Thread.start0: a new thread whose work is `this.run()`; the JVM marks the Thread object
   -- as started (`eetop`) and runnable
   | "java/lang/Thread.start0:()V", [.ref (.addr t)] =>
@@ -965,7 +1094,8 @@ def Config.after (cfg : Config) (nx : Next) (site : Option Site) : Stepped :=
   -- (the JVM ended: no thread goes on)
   | .done (.exited st h) => .error (.exited st h)
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .ofOut o }).withHeapOf o)
-  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site :: t.stack }) with heap := r.heap })
+  | .sub r k keeps =>
+    .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site keeps :: t.stack }) with heap := r.heap })
   | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap })
 
 /-- The JVM's end of a thread (with the monitor of the `Thread` object): terminated, no longer
@@ -1002,7 +1132,7 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
     | [] =>
       -- the first thread's work is done: the outcome of the program
       bif decide (cfg.cur = 0) then .error o else .error .stuck
-    | .fn k site :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o) site
+    | .fn k site _ :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o) site
     | .endInit c :: rest =>
       .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
              initing := cfg.initing.erase (c, cfg.cur) })

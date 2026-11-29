@@ -626,7 +626,13 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- time (macOS: SO_LINGER_SEC and SO_LINGER; Linux) makes close break the connection off
       -- groups: a socket may join; datagrams to a group come back unless the sender has set
       -- IP_MULTICAST_LOOP or IPV6_MULTICAST_LOOP (macOS, Linux) to 0
-      | "group membership" => 0
+      -- (the machine of the tests, macOS, has no membership for one source and no blocking
+      -- of a source — libnio, Net.c: "no IPv4 include-mode filtering for now")
+      | "group membership" => (if args.getD 2 0 != 0 then 1 else 0)
+      -- a collection the program asks for takes what nothing holds but weak and phantom
+      -- references; what soft references hold it keeps (HotSpot, while memory is not short)
+      | "collector reclaims" => (if args.getD 0 0 == 1 then 1 else 0)
+      | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>
         (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)
       -- this machine answers (127.0.0.1, ::1 and the IPv4 loopback address as an IPv6 one);
@@ -1391,11 +1397,11 @@ partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value →
       | _, _ => .done .stuck
   | .call cls m args =>
     scriptArgs P args h fun h1 vs =>
-      .sub (.invoke (.static cls m) vs h1) fun o =>
+      .sub (.invoke (.static cls m) vs h1) (fun o =>
         match o with
         | .returned (some v) h2 => k h2 v
         | .returned none _ => .done .stuck
-        | o => .done o
+        | o => .done o) vs
   | .rarr elem elems =>
     scriptArgs P elems h fun h1 vs =>
       k (h1.alloc (.rarr elem (vs.map fun v => match v with | .ref r => r | _ => .null).toArray)) (.ref (.addr h1.size))
@@ -1635,7 +1641,7 @@ def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
 /-- `Next.interp` with a count of the instructions executed. -/
 def interpCount (k : Req → Option Outcome × Nat) : Next → Option Outcome × Nat
   | .done o => (some o, 0)
-  | .sub r f =>
+  | .sub r f _ =>
     match k r with
     | (none, c) => (none, c)
     | (some o, c) =>
@@ -1730,8 +1736,8 @@ def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (t
                     | .threw _ _ => "an exception"
                     | _ => "an outcome"
                   let to := match t.stack with
-                    | Kont.fn _ (some site) :: _ => s!"to {site.1} at {site.2}"
-                    | Kont.fn _ none :: _ => "to a frame without a site"
+                    | Kont.fn _ (some site) _ :: _ => s!"to {site.1} at {site.2}"
+                    | Kont.fn _ none _ :: _ => "to a frame without a site"
                     | [] => "to nothing"
                     | _ => "to the machine"
                   what ++ " " ++ to

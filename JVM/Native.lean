@@ -1719,8 +1719,18 @@ def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat
     starts the system's window toolkit, unless the JVM is headless: of that a program sees
     nothing but through native methods, which the model has or reports one by one.) -/
 def knownLibrary (path : String) : Bool :=
-  ["extnet", "awt", "management", "management_ext", "prefs"].any fun n =>
+  ["extnet", "awt", "fontmanager", "management", "management_ext", "prefs", "rmi"].any fun n =>
     path.endsWith ("/lib" ++ n ++ ".dylib") || path.endsWith ("/lib" ++ n ++ ".so")
+
+/-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
+    (`ioException`: a `java.io.IOException`; `classNotFound`: a `ClassNotFoundException`). -/
+def throwNamed (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
+  match refl.classNamed "jvm2lean/Boot" with
+  | some b =>
+    (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
+     | some g => .call (.static b g) [.ref (.addr (h.newStringUnits msg).1)] (h.newStringUnits msg).2
+     | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
+  | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
 
 /-! ### Classes defined at run time -/
 
@@ -1756,6 +1766,72 @@ def matchPieces (entry : List Nat) : List (List Nat) → List Nat → Bool
 def definableMatch (P : ClassTable) (entry internal file : List Nat) (p : Nat × List (List Nat)) : Bool :=
   matchPieces entry p.2 file &&
     (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))
+
+/-- The class file that fits the pieces under the name with the constant-pool entry `entry`. -/
+def joinPieces (entry : List Nat) : List (List Nat) → List Nat
+  | [] => []
+  | [p] => p
+  | p :: rest => p ++ entry ++ joinPieces entry rest
+
+/-- The class files of the program that are the class named `internal` (its entry in a
+    constant pool: `entry`): of every definable class, as `definableMatch` has it. -/
+def knownFiles (definable : List (Nat × List (List Nat))) (P : ClassTable) (entry internal : List Nat) : List (List Nat) :=
+  definable.filterMap fun p =>
+    bif decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false) then
+      some (joinPieces entry p.2)
+    else none
+
+/-- Is `file` the beginning, and not all, of one of these class files?  (A JVM reads a class
+    file from its beginning and misses what is not there: `ClassFormatError`, "Truncated class
+    file" — a class file says of everything in it how long it is, so no file is the beginning
+    of another.) -/
+def cutShort (known : List (List Nat)) (file : List Nat) : Bool :=
+  known.any fun f => decide (file.length < f.length) && file.isPrefixOf f
+
+/-- Is one of these class files the beginning, and not all, of `file`? -/
+def cutLong (known : List (List Nat)) (file : List Nat) : Bool :=
+  known.any fun f => decide (f.length < file.length) && f.isPrefixOf file
+
+/-- The name (as a class file has it, in ASCII) of a class of the program whose file `file` is,
+    or begins with, when that name is another one than `internal`: a JVM that is given a class
+    file under a name the class does not have refuses it (`NoClassDefFoundError`, "wrong
+    name"), and it has read the name before it comes to the file's end. -/
+def wrongName (definable : List (Nat × List (List Nat))) (P : ClassTable) (internal file : List Nat) : Option (List Nat) :=
+  definable.findSome? fun p =>
+    match p.2 with
+    | [] => none
+    | [piece] =>
+      (match P p.1 with
+       | some C => bif piece.isPrefixOf file && !(utf16 C.name == internal) then some (utf16 C.name) else none
+       | none => none)
+    | first :: _ =>
+      -- (the name the file has where the pieces leave room for one)
+      bif first.isPrefixOf file then
+        (match file.drop first.length with
+         | 1 :: a :: b :: rest =>
+           let own := rest.take (256 * a + b)
+           bif decide (own.length = 256 * a + b) && !(own == internal) &&
+              own.all (fun x => decide (0 < x) && decide (x < 128)) &&
+              (joinPieces (1 :: a :: b :: own) p.2).isPrefixOf file then some own
+           else none
+         | _ => none)
+      else none
+
+/-- The name a class file has if it is, or begins with, the file of the definable class `p`:
+    the class's own for a file in one piece, for one in pieces the name that stands between
+    them — with the whole file of the class under that name. -/
+def fileOf (P : ClassTable) (p : Nat × List (List Nat)) (file : List Nat) : Option (List Nat × List Nat) :=
+  match p.2 with
+  | [] => none
+  | [piece] => (match P p.1 with | some C => some (utf16 C.name, piece) | none => none)
+  | first :: _ =>
+    bif first.isPrefixOf file then
+      (match file.drop first.length with
+       | 1 :: a :: b :: rest =>
+         let own := rest.take (256 * a + b)
+         bif decide (own.length = 256 * a + b) then some (own, joinPieces (1 :: a :: b :: own) p.2) else none
+       | _ => none)
+    else none
 
 /-- Is the object a class loader that is not one of the JVM's own? -/
 def programLoader (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) : Bool :=
@@ -1815,7 +1891,7 @@ def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
     module of the name's package and the protection domain. -/
 def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref)
     (hidden : Bool := false) (nest : Option Nat := none) (classData : Ref := .null) (lookup : Ref := .null)
-    (early : Bool := false) : NativeResult :=
+    (early : Bool := false) (unnamed : Bool := false) : NativeResult :=
   match name, bytes with
   | .addr na, .addr ba =>
     -- (the loader: one of the JVM's own, by its number; or one of the program's that finds
@@ -1835,11 +1911,36 @@ def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
          bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
            .fail (.unsupported "ClassLoader.defineClass of a class with a name that is not in ASCII")
          else
+         -- What a JVM refuses before it looks at anything else (HotSpot's ClassFileParser;
+         -- tests/features, Dynamic_.refused and broken): a file of less than the eight bytes
+         -- of magic number and version, and another magic number.
+         bif decide (file.length < 8) then throwNamed refl "classFormatError" (utf16 "Truncated class file") h
+         else bif !(file.take 4 == [202, 254, 186, 190]) then
+           throwNamed refl "classFormatError"
+             (utf16 ("Incompatible magic value " ++
+                toString (((file.getD 0 0 * 256 + file.getD 1 0) * 256 + file.getD 2 0) * 256 + file.getD 3 0) ++
+                " in class file ") ++ (bif unnamed then utf16 "<Unknown>" else internal)) h
+         else
+         -- A second class under a name the loader has defined one under (a hidden class has
+         -- a name of its own): LinkageError, with the JVM's description of the loader — if
+         -- the file is one a JVM accepts, which the model knows of the program's files.
+         match (bif !hidden && (h.definedBy P loader).any (fun x => x.2 == us) then
+                  refl.definable.find? (definableMatch P entry internal file) else none) with
+         | some again =>
+           (match refl.classNamed "java/lang/ModelLoading" with
+            | some ml =>
+              (match refl.declared ml "duplicate:(Ljava/lang/ClassLoader;Ljava/lang/String;I)V" with
+               | some g =>
+                 let kind : Nat := match P again.1 with
+                   | some C => bif C.isInterface then 1 else bif decide ((refl.classFlags again.1 / 1024) % 2 = 1) then 2 else 0
+                   | none => 0
+                 .call (.static ml g) [.ref loader, .ref (.addr (h.newStringUnits us).1), .int (BitVec.ofNat 32 kind)]
+                   (h.newStringUnits us).2
+               | none => .fail (.unsupported "a second class under a name its loader has defined one under (LinkageError)"))
+            | none => .fail (.unsupported "a second class under a name its loader has defined one under (LinkageError)"))
+         | none =>
          -- (the first class with this file that the program has not defined yet: two
          -- definitions of one file, by two loaders, are two classes)
-         bif decide (k = 3) && (h.definedBy P loader).any (fun x => x.2 == us) then
-           .fail (.unsupported "a class loader that defines a class under a name it has defined one under (LinkageError)")
-         else
          let group := match loader with
            | .addr la => bif decide (k = 3) then h.named.lookup ("group of loader " ++ toString la) else none
            | .null => none
@@ -1916,8 +2017,19 @@ def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
                     .ret (some (.ref (.addr mir.1))) (mir.2.put mir.1 (.obj cc fs)).ask
                   | _ => .fail .stuck)
                | none => .fail (.unsupported "a class defined at run time in a package whose module the model does not know"))
-          -- (the file, so that the program can be translated again with it: scripts/learn.py)
           | none =>
+            -- No class of the program has this file.  Is it one cut short, one with more at
+            -- its end, or one of a class with another name?  Those a JVM refuses, in this
+            -- order of looking (the name comes before the end of the file).
+            bif cutShort (knownFiles refl.definable P entry internal) file then
+              throwNamed refl "classFormatError" (utf16 "Truncated class file") h
+            else bif cutLong (knownFiles refl.definable P entry internal) file then
+              throwNamed refl "classFormatError" (utf16 "Extra bytes at the end of class file " ++ internal) h
+            else match wrongName refl.definable P internal file with
+            | some own =>
+              throwNamed refl "noClassDefFound" (internal ++ utf16 " (wrong name: " ++ own ++ utf16 ")") h
+            -- (the file, so that the program can be translated again with it: scripts/learn.py)
+            | none =>
             .fail (.unsupported ("a class defined at run time that is not part of the translated program"
               ++ (bif (refl.definable.any fits) then " once more" else "")
               ++ " (" ++ String.ofList (us.map Char.ofNat) ++ ")" ++ (bif hidden then ", hidden" else "")
@@ -1946,16 +2058,15 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
     (match h.get? ba with
      | some (.iarr .byte d) =>
        let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
+       let dotted := fun (internal : List Nat) => internal.map fun u => if u == 47 then 46 else u
        let own := refl.definable.findSome? fun p =>
-         match P p.1 with
-         | some C =>
-           let internal := utf16 C.name
-           bif matchPieces (1 :: internal.length / 256 :: internal.length % 256 :: internal) p.2 file then
-             some (internal.map fun u => if u == 47 then 46 else u)
-           else none
-         | none => none
+         (fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none
+       -- (of none: the name of a class whose file it begins, or begins with — for what a
+       -- JVM says when it refuses the file)
+       let own := own.orElse fun _ => refl.definable.findSome? fun p =>
+         (fileOf P p file).bind fun nf => bif nf.2.isPrefixOf file || file.isPrefixOf nf.2 then some (dotted nf.1) else none
        let nm := h.newStringUnits (own.getD [63])
-       defineNamed env refl P nm.2 loader (.addr nm.1) bytes off len pd hidden nest classData lookup early
+       defineNamed env refl P nm.2 loader (.addr nm.1) bytes off len pd hidden nest classData lookup early true
      | o => .fail (badObj o))
   | _, _ => defineNamed env refl P h loader name bytes off len pd hidden nest classData lookup early
 
@@ -1973,16 +2084,6 @@ def registerLoaders (P : ClassTable) (platform app : Nat) (h : Heap) : NativeRes
 def bytesOfHex : List Char → List Nat
   | a :: b :: rest => (16 * hexDigit a + hexDigit b) :: bytesOfHex rest
   | _ => []
-
-/-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
-    (`ioException`: a `java.io.IOException`; `classNotFound`: a `ClassNotFoundException`). -/
-def throwNamed (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
-  match refl.classNamed "jvm2lean/Boot" with
-  | some b =>
-    (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
-     | some g => .call (.static b g) [.ref (.addr (h.newStringUnits msg).1)] (h.newStringUnits msg).2
-     | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
-  | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
 
 def throwIO (refl : Meta) (msg : List Nat) (h : Heap) : NativeResult := throwNamed refl "ioException" msg h
 
@@ -3985,14 +4086,16 @@ def groupRecord (group : List Nat) (kind iface : Nat) (source : List Nat) : List
   [group.length] ++ group ++ [kind] ++ be32 iface ++ [source.length] ++ source
 
 /-- `Net.joinOrDrop4/6`, `blockOrUnblock4/6`: add a record to a list of socket `n`, or take
-    it away.  Whether the system lets the socket join there is its own: yes (0); not this kind
-    of membership, with a source (-2, `IOStatus.UNAVAILABLE`); or it fails (`unsupported`). -/
+    it away.  Whether the system lets the socket join there — a group for every sender, for
+    one source, or without one source — is its own: yes (0); not this kind of membership, with
+    a source (-2, `IOStatus.UNAVAILABLE`); or it fails (`unsupported`). -/
 def groupChange (env : Env) (h : Heap) (n : Nat) (add : Bool) (list : String) (group : List Nat) (kind iface : Nat)
     (source : List Nat) : NativeResult :=
   let r := groupRecord (canonAddr group) kind iface (canonAddr source)
   let others := (h.slist n list).filter fun a => !(h.bytesAt a == r)
   bif add then
-    let x := choice 3 (env.answer h.asked "group membership" [BitVec.ofNat 64 kind, BitVec.ofNat 64 iface])
+    let x := choice 3 (env.answer h.asked "group membership"
+                         [BitVec.ofNat 64 kind, BitVec.ofNat 64 iface, BitVec.ofNat 64 source.length])
     bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))
     else bif decide (x = 1) && !source.isEmpty then .ret (some (.int (-2#32))) h.ask
     else .fail (.unsupported "a group membership the system refuses")
@@ -5154,7 +5257,7 @@ def dgramReadKey : String := "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/File
 def dgramReadvKey : String := "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J"
 
 def isThreadNative (key : String) : Bool :=
-  key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
+  key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" || key == "java/lang/Runtime.gc:()V" ||
   key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
   key == "java/lang/Object.notify:()V" || key == "java/lang/Object.notifyAll:()V" ||
   key == "jdk/internal/misc/Unsafe.park:(ZJ)V" || key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" ||
@@ -6458,8 +6561,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (some (.long (BitVec.ofInt 64 ((choice 4194305 (env.answer h.asked "parent process id" [pid]) : Nat) - 1)))) h.ask
   | "java/lang/ProcessHandleImpl.getCurrentPid0:()J", [] =>
     .ret (some (.long (BitVec.ofNat 64 (1 + choice 4194304 (env.answer h.asked "process id" []))))) h.ask
-  -- Runtime.gc(): "a suggestion"; the model has no garbage collector
-  | "java/lang/Runtime.gc:()V", [_] => .ret none h
+  -- GC.maxObjectInspectionAge() (RMI's distributed collector asks, to collect when the JVM
+  -- has not for long): the milliseconds since the collector last looked at the object it
+  -- has not looked at for longest — the JVM's own account
+  | "sun/rmi/transport/GC.maxObjectInspectionAge:()J", [] =>
+    .ret (some (.long (lowBits 63 (env.answer h.asked "time since the collector looked at every object" [])))) h.ask
+  -- Runtime.gc(): a collection, of what no frame of a thread holds either — the machine
+  -- with threads has the frames (JVM/Threads.lean)
+  | "java/lang/Runtime.gc:()V", [_] => needsThreads "Runtime.gc"
   -- ModelEnv (tools/rt): the questions that the model's Java code for the system's
   -- libraries asks the environment — a number about a number, a text about a text (`null`:
   -- the environment has none)
@@ -6799,7 +6908,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        | some (c, m) =>
          (match m.id, reflArgs refl P h args m with
           | some g, some vs => .call (reflTarget P c m g) (bif m.isStatic then vs else .ref obj :: vs) h
-          | none, _ => .fail (.unsupported ("reflective call of a method that is not part of the translated program: " ++ m.name))
+          | none, _ => .fail (.unsupported ("reflective call of a method that is not part of the translated program: " ++
+                                           P.typeName (.cls c) ++ "." ++ m.name))
           | _, none => .fail .stuck)
        | none => .fail .stuck)
     else .fail (.unsupported ("native method " ++ key))

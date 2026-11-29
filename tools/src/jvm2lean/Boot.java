@@ -57,7 +57,8 @@ public final class Boot {
         java.util.TreeMap<String, String> hs = new java.util.TreeMap<>();
         for (String n : new String[] {"ioException", "illegalArgument", "illegalArgumentBare", "classNotFound", "fileNotFound",
                                       "indexOutOfBounds", "interruptedException", "interrupted", "unixException", "dataFormat",
-                                      "noSuchMethodError", "noSuchFieldError", "illegalAccessError", "incompatibleClassChange"}) {
+                                      "noSuchMethodError", "noSuchFieldError", "illegalAccessError", "incompatibleClassChange",
+                                      "classFormatError", "noClassDefFound"}) {
             hs.put(n, "(Ljava/lang/String;)V");
         }
         HELPERS = java.util.Collections.unmodifiableMap(hs);
@@ -158,7 +159,10 @@ public final class Boot {
             // the errors of resolution (JVMS 5.4.3), with the JVM's message
             for (String[] le : new String[][] {{"noSuchMethodError", "java.lang.NoSuchMethodError"}, {"noSuchFieldError", "java.lang.NoSuchFieldError"},
                                                {"illegalAccessError", "java.lang.IllegalAccessError"},
-                                               {"incompatibleClassChange", "java.lang.IncompatibleClassChangeError"}}) {
+                                               {"incompatibleClassChange", "java.lang.IncompatibleClassChangeError"},
+                                               // what a JVM says of a class file it does not define (JVM/Native.lean: defineNamed)
+                                               {"classFormatError", "java.lang.ClassFormatError"},
+                                               {"noClassDefFound", "java.lang.NoClassDefFoundError"}}) {
                 ClassDesc ec = ClassDesc.of(le[1]);
                 clb.withMethodBody(le[0], MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                     cb -> cb.new_(ec).dup().aload(0)

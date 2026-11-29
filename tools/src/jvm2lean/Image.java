@@ -54,23 +54,19 @@ public final class Image {
         return resources;
     }
 
-    /**
-     * Modules whose resources the model has with their contents (those of the others: by name
-     * only): java.base, and java.xml (the serializers' tables of entities and output
-     * properties) for a program that has a class of it.
-     */
-    public static final List<String> WITH_CONTENTS = List.of("java.base", "java.xml");
-
     private static List<String[]> contents;
 
-    /** {module name, resource name, contents in hexadecimal} of the resources of {@link #WITH_CONTENTS}. */
+    /**
+     * {module name, resource name, contents in hexadecimal} of the resources of the image that
+     * are no class files.  (The model has those of the modules a program has a class of —
+     * Emit.resourceContents —, the others by name only.)
+     */
     public static synchronized List<String[]> contents() {
         if (contents == null) {
             List<String[]> out = new ArrayList<>();
             try {
                 FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
                 for (String[] r : resources()) {
-                    if (!WITH_CONTENTS.contains(r[0])) continue;
                     byte[] b = Files.readAllBytes(fs.getPath("/modules", r[0], r[1]));
                     out.add(new String[] {r[0], r[1], java.util.HexFormat.of().formatHex(b)});
                 }
