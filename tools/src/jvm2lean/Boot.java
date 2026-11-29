@@ -618,6 +618,65 @@ public final class Boot {
         });
         PATCHES.put("sun/management/VMManagementImpl.getVmArguments0:()[Ljava/lang/String;",
             cb -> cb.invokestatic(env, "vmArguments", MethodTypeDesc.of(CD_String.arrayType())).areturn());
+        // The objects of the JVM's memory pools, memory managers and collectors, and their
+        // numbers: the model's class in sun.management makes them of the environment's
+        // description (tools/rt/java.management: ModelManagement).
+        ClassDesc mm = ClassDesc.ofInternalName("sun/management/ModelManagement");
+        ClassDesc poolBean = ClassDesc.of("java.lang.management.MemoryPoolMXBean");
+        ClassDesc managerBean = ClassDesc.of("java.lang.management.MemoryManagerMXBean");
+        ClassDesc usageDesc = ClassDesc.of("java.lang.management.MemoryUsage");
+        STATIC_PATCHES.add("sun/management/MemoryImpl.getMemoryPools0:()[Ljava/lang/management/MemoryPoolMXBean;");
+        PATCHES.put("sun/management/MemoryImpl.getMemoryPools0:()[Ljava/lang/management/MemoryPoolMXBean;",
+            cb -> cb.invokestatic(mm, "pools", MethodTypeDesc.of(poolBean.arrayType())).areturn());
+        STATIC_PATCHES.add("sun/management/MemoryImpl.getMemoryManagers0:()[Ljava/lang/management/MemoryManagerMXBean;");
+        PATCHES.put("sun/management/MemoryImpl.getMemoryManagers0:()[Ljava/lang/management/MemoryManagerMXBean;",
+            cb -> cb.invokestatic(mm, "managers", MethodTypeDesc.of(managerBean.arrayType())).areturn());
+        PATCHES.put("sun/management/MemoryPoolImpl.getMemoryManagers0:()[Ljava/lang/management/MemoryManagerMXBean;",
+            cb -> cb.aload(0).invokestatic(mm, "managersOf", MethodTypeDesc.of(managerBean.arrayType(), poolBean)).areturn());
+        PATCHES.put("sun/management/MemoryManagerImpl.getMemoryPools0:()[Ljava/lang/management/MemoryPoolMXBean;",
+            cb -> cb.aload(0).invokestatic(mm, "poolsOf", MethodTypeDesc.of(poolBean.arrayType(), managerBean)).areturn());
+        String[] usages = {"getUsage0", "getPeakUsage0", "getCollectionUsage0"};
+        for (int which = 0; which < usages.length; which++) {
+            int w = which;
+            PATCHES.put("sun/management/MemoryPoolImpl." + usages[which] + ":()Ljava/lang/management/MemoryUsage;",
+                cb -> cb.aload(0).loadConstant(w).invokestatic(mm, "usage", MethodTypeDesc.of(usageDesc, poolBean, ConstantDescs.CD_int)).areturn());
+        }
+        for (String m : new String[] {"setUsageThreshold0", "setCollectionThreshold0"}) {
+            PATCHES.put("sun/management/MemoryPoolImpl." + m + ":(JJ)V",
+                cb -> cb.lload(3).invokestatic(mm, "threshold", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long)).return_());
+        }
+        // (the peak is the JVM's number whenever it is asked for; the sensors are the JVM's to
+        // set off, which it does for a threshold: there is none)
+        PATCHES.put("sun/management/MemoryPoolImpl.resetPeakUsage0:()V", cb -> cb.return_());
+        for (String m : new String[] {"setPoolUsageSensor", "setPoolCollectionSensor"}) {
+            PATCHES.put("sun/management/MemoryPoolImpl." + m + ":(Lsun/management/Sensor;)V", cb -> cb.return_());
+        }
+        String[] counts = {"getCollectionCount", "getCollectionTime"};
+        for (int which = 0; which < counts.length; which++) {
+            int w = which;
+            PATCHES.put("sun/management/GarbageCollectorImpl." + counts[which] + ":()J",
+                cb -> cb.aload(0).loadConstant(w).invokestatic(mm, "collections", MethodTypeDesc.of(ConstantDescs.CD_long, managerBean, ConstantDescs.CD_boolean)).lreturn());
+        }
+        // The JVM's diagnostic commands (what jcmd runs), which the platform's MBean server
+        // offers as operations of one bean: their names are the environment's; the description
+        // of a command and what running it gives are not modelled, so a JVM that has commands
+        // is outside the model for a program that looks at them.
+        String dcmd = "com/sun/management/internal/DiagnosticCommandImpl.";
+        ClassDesc dinfo = ClassDesc.ofInternalName("com/sun/management/internal/DiagnosticCommandInfo");
+        MethodTypeDesc outside = MethodTypeDesc.of(ConstantDescs.CD_void, CD_String);
+        PATCHES.put(dcmd + "getDiagnosticCommands:()[Ljava/lang/String;", cb ->
+            cb.loadConstant("diagnostic commands of the JVM").loadConstant("")
+                .invokestatic(env, "list", MethodTypeDesc.of(CD_String.arrayType(), CD_String, CD_String)).areturn());
+        PATCHES.put(dcmd + "getDiagnosticCommandInfo:([Ljava/lang/String;)[Lcom/sun/management/internal/DiagnosticCommandInfo;", cb -> {
+            Label some = cb.newLabel();
+            cb.aload(1).arraylength().ifne(some).iconst_0().anewarray(dinfo).areturn();
+            cb.labelBinding(some).loadConstant("the JVM's description of its diagnostic commands").invokestatic(env, "outside", outside)
+                .aconst_null().areturn();
+        });
+        PATCHES.put(dcmd + "executeDiagnosticCommand:(Ljava/lang/String;)Ljava/lang/String;", cb ->
+            cb.loadConstant("a diagnostic command of the JVM").invokestatic(env, "outside", outside).aconst_null().areturn());
+        // (the JVM tells of commands that come and go: none does)
+        PATCHES.put(dcmd + "setNotificationEnabled:(Z)V", cb -> cb.return_());
         ClassDesc usage = ClassDesc.of("java.lang.management.MemoryUsage");
         PATCHES.put("sun/management/MemoryImpl.getMemoryUsage0:(Z)Ljava/lang/management/MemoryUsage;", cb -> {
             cb.iload(1).invokestatic(env, "memoryUsage", MethodTypeDesc.of(ConstantDescs.CD_long.arrayType(), ConstantDescs.CD_boolean)).astore(2);

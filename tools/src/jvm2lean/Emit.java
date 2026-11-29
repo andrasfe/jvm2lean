@@ -1435,6 +1435,9 @@ public final class Emit {
         }
         List<String[]> out = new ArrayList<>();
         for (String[] r : Image.contents()) if (modules.contains(r[0])) out.add(r);
+        // the class files a run has read as resources (scripts/learn.py), in a fixed order: their
+        // bytes, or "-" for one the module does not have
+        for (String[] r : Transcriber.learnedResources()) out.add(new String[] {r[0], r[1], Image.classFileHex(r[0], r[1])});
         return out;
     }
 

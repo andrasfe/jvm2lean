@@ -781,6 +781,29 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- the differential tests defines them —, or from a directory)
     else if what == "code source of class" && seed ≤ 2 then (if seed == 1 then .error [] else .ok (utf16 "file:/opt/app/classes/"))
     else if what == "management version" && seed ≤ 2 then .ok (utf16 "4.0")
+    -- (the memory pools and managers of the collector the JVM runs with: G1, as on the machine
+    -- of the tests; and the serial collector)
+    else if what == "memory pools of the JVM" && seed ≤ 2 then
+      .ok (utf16 (String.intercalate "\x00" ((if seed == 1 then
+        [["CodeHeap 'non-nmethods'", "", "threshold", ""], ["Metaspace", "", "threshold", ""],
+         ["CodeHeap 'profiled nmethods'", "", "threshold", ""], ["Compressed Class Space", "", "threshold", ""],
+         ["G1 Eden Space", "heap", "", "threshold"], ["G1 Old Gen", "heap", "threshold", "threshold"],
+         ["G1 Survivor Space", "heap", "", "threshold"], ["CodeHeap 'non-profiled nmethods'", "", "threshold", ""]]
+      else
+        [["CodeCache", "", "threshold", ""], ["Metaspace", "", "threshold", ""], ["Compressed Class Space", "", "threshold", ""],
+         ["Eden Space", "heap", "", "threshold"], ["Survivor Space", "heap", "", "threshold"],
+         ["Tenured Gen", "heap", "threshold", "threshold"]]).map (String.intercalate "\x01"))))
+    else if what == "memory managers of the JVM" && seed ≤ 2 then
+      .ok (utf16 (String.intercalate "\x00" ((if seed == 1 then
+        [["CodeCacheManager", "", "CodeHeap 'profiled nmethods'", "CodeHeap 'non-nmethods'", "CodeHeap 'non-profiled nmethods'"],
+         ["Metaspace Manager", "", "Metaspace", "Compressed Class Space"],
+         ["G1 Young Generation", "collector", "G1 Eden Space", "G1 Survivor Space", "G1 Old Gen"],
+         ["G1 Concurrent GC", "collector", "G1 Old Gen"],
+         ["G1 Old Generation", "collector", "G1 Eden Space", "G1 Survivor Space", "G1 Old Gen"]]
+      else
+        [["CodeCacheManager", "", "CodeCache"], ["Metaspace Manager", "", "Metaspace", "Compressed Class Space"],
+         ["Copy", "collector", "Eden Space", "Survivor Space"],
+         ["MarkSweepCompact", "collector", "Eden Space", "Survivor Space", "Tenured Gen"]]).map (String.intercalate "\x01"))))
     else if what == "arguments of the JVM" && seed ≤ 2 then .ok (if seed == 1 then [] else utf16 "-Xmx1g")
     -- (a process: the program it runs and its user are known in the typical environments)
     else if what == "process command" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "/usr/bin/java" else "/opt/jdk/bin/java"))

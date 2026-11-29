@@ -595,8 +595,76 @@ public final class Transcriber {
                     }
                 }
             }
+            if (c.isInterface && (internalName.endsWith("MXBean") || internalName.endsWith("MBean"))) managedTypes(c, 4);
+            // (... and the interfaces of a bean's class, which are part of the program with it)
+            for (String s : c.supers()) {
+                ClassInfo sc = classes.get(s);
+                if (sc != null && sc.isInterface && (s.endsWith("MXBean") || s.endsWith("MBean"))) managedTypes(sc, 4);
+            }
+            // (the bean of java.util.logging is found by name, like the method that gives it, and
+            // called through java.lang.reflect: java.management does not require java.logging)
+            if (internalName.equals("sun/management/ManagementFactoryHelper$LoggingMXBeanAccess")) {
+                ClassInfo lm = useClass("java/util/logging/LogManager");
+                MethodInfo get = lm == null ? null : lm.declared("getLoggingMXBean", "()Ljava/util/logging/LoggingMXBean;");
+                if (get != null) need(get);
+                useClass("java/util/logging/LoggingMXBean");
+            }
         }
         return c;
+    }
+
+    /**
+     * The class files of the run-time image that a run read as resources — {module, name}, in
+     * the directory the system property {@code jvm2lean.defined} names (scripts/learn.py:
+     * <hash>.resource) —, in a fixed order.
+     */
+    public static List<String[]> learnedResources() {
+        List<String[]> out = new ArrayList<>();
+        String dir = System.getProperty("jvm2lean.defined");
+        if (dir == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of(dir))) return out;
+        try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) st::iterator) {
+                if (!f.getFileName().toString().endsWith(".resource")) continue;
+                String[] mn = java.nio.file.Files.readString(f).trim().split("\\s+");
+                if (mn.length == 2) out.add(mn);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        out.sort(java.util.Comparator.comparing((String[] r) -> r[0] + " " + r[1]));
+        return out;
+    }
+
+    private final Set<String> managedDone = new java.util.HashSet<>();
+
+    /**
+     * The interface of a managed bean is looked at by reflection (JMX: Introspector; for an
+     * MXBean, DefaultMXBeanMappingFactory): the types its methods name are classes the program
+     * has, its methods can be called through {@code Method.invoke} — and so the getters of the
+     * types they name (the attributes of a composite type, and the static method {@code from}
+     * that makes one of them from its open form), to a depth.
+     */
+    private void managedTypes(ClassInfo c, int depth) {
+        if (!managedDone.add(c.name)) return;
+        // (Class.getMethods: with the methods of the interfaces it extends)
+        for (String s : c.supers()) {
+            ClassInfo sc = classes.get(s);
+            if (sc != null && sc.isInterface) managedTypes(sc, depth);
+        }
+        for (MethodInfo m : new ArrayList<>(c.methods.values())) {
+            if (m.name.startsWith("<") || !m.is(AccessFlag.PUBLIC)) continue;
+            if (!m.isStatic()) virtualSite(m);
+            else if (m.name.equals("from")) need(m);
+            java.util.regex.Matcher named = java.util.regex.Pattern.compile("L([^;<]+)[;<]").matcher(
+                m.desc + m.mm.findAttribute(java.lang.classfile.Attributes.signature()).map(a -> a.signature().stringValue()).orElse(""));
+            while (named.find()) {
+                String n = named.group(1);
+                ClassInfo t = useClass(n);
+                if (t == null || depth == 0 || n.matches("java/lang/[^/]+") || n.startsWith("java/util/") || n.startsWith("java/io/")
+                    || n.startsWith("java/math/")) continue;
+                managedTypes(t, depth - 1);
+            }
+        }
     }
 
     /** The class of the innermost element type of a descriptor is usable (or the type is primitive). */
@@ -2403,6 +2471,9 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for the JVM's memory pools, managers and collectors (tools/rt: sun.management.ModelManagement). */
+    public static final String MODEL_MANAGEMENT = "sun/management/ModelManagement";
+
     /** The model's class for the references a collection has cleared (tools/rt: java.lang.ref.ModelRefs). */
     public static final String MODEL_REFS = "java/lang/ref/ModelRefs";
     private boolean refsDone;
@@ -2458,6 +2529,7 @@ public final class Transcriber {
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
         classes.addSynthetic(modelClass(MODEL_REFS), true).module = "java.base";
+        classes.addSynthetic(modelClass("java.management", MODEL_MANAGEMENT), true).module = "java.management";
         for (String name : new String[] {MODEL_LOADING, MODEL_LOADING + "$1"}) classes.addSynthetic(modelClass(name), true).module = "java.base";
         for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";
         for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";
@@ -2469,7 +2541,11 @@ public final class Transcriber {
 
     /** The class file of a class of the model that lives in a package of the JDK (tools/rt, scripts/build_tools.sh). */
     private static byte[] modelClass(String internalName) {
-        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + internalName + ".class")) {
+        return modelClass("java.base", internalName);
+    }
+
+    private static byte[] modelClass(String module, String internalName) {
+        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/" + module + "/" + internalName + ".class")) {
             if (in == null) throw new IllegalStateException("the model's class " + internalName + " is missing (scripts/build_tools.sh)");
             return in.readAllBytes();
         } catch (java.io.IOException e) {

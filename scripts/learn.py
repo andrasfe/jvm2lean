@@ -14,7 +14,9 @@ one file more often than the translated program has it gets one more copy
 group (<hash>.group: the files' names): they are translated together, so that they name
 one another.  A proxy class the program asks for with a list of interfaces for which the
 converter has generated none is reported with the list (<hash>.proxy: the names): the
-converter generates the class for it the next time.
+converter generates the class for it the next time.  A class file of the run-time image
+that a program reads as a resource is reported with its module and name (<hash>.resource):
+the converter gives the model its bytes the next time.
 
 Exit status: 0 if the directory already had everything, 3 if something was added — the
 program is to be translated and run again.
@@ -25,6 +27,7 @@ import re
 import sys
 
 MAX_COPIES = 8
+RESOURCE = re.compile(r"^a class file of the run-time image as a resource: (\S+) of module (\S+)$")
 PROXY = re.compile(r"^a proxy class for interfaces for which none was generated when the program was translated: (.*)$")
 PATTERN = re.compile(r"^a class defined at run time that is not part of the translated program( once more)? \((.*?)\)(, hidden)?(?:, a nestmate of ([^,:]+))?, loader (\d+)(?:, with ([^,:]+))?(?:, module ([^,:]+))?: ([0-9a-f]*)$")
 
@@ -34,6 +37,7 @@ def main():
     found = {}   # hash -> (bytes, once_more, how)
     groups = set()
     proxies = set()
+    resources = set()
     for line in open(actual, encoding="utf-8", errors="replace"):
         fields = line.split()
         if "unsupported" not in fields[1:3]:
@@ -41,6 +45,10 @@ def main():
         try:
             text = bytes.fromhex(fields[fields.index("unsupported") + 1]).decode("utf-8", errors="replace")
         except ValueError:
+            continue
+        r = RESOURCE.match(text)
+        if r:
+            resources.add((r.group(2), r.group(1)))
             continue
         p = PROXY.match(text)
         if p:
@@ -75,6 +83,12 @@ def main():
             if n < MAX_COPIES:
                 open(copies, "w").write(str(n + 1) + "\n")
                 added = True
+    # a class file of the run-time image that was asked for as a resource: its module and name
+    for module, name in sorted(resources):
+        path = os.path.join(directory, hashlib.sha256(("resource " + module + " " + name).encode()).hexdigest()[:24] + ".resource")
+        if not os.path.exists(path):
+            open(path, "w").write(module + " " + name + "\n")
+            added = True
     # a list of interfaces a proxy class was asked for: their names, one to a line
     for names in sorted(proxies):
         path = os.path.join(directory, hashlib.sha256(("proxy " + " ".join(names)).encode()).hexdigest()[:24] + ".proxy")

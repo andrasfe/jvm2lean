@@ -6183,20 +6183,27 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.strUnits? ma, h.strUnits? na with
      | some ms, some ns =>
        let name := String.ofList (ns.map Char.ofNat)
+       let m := String.ofList (ms.map Char.ofNat)
+       -- (a class file: the model has those a run has asked for before — scripts/learn.py —,
+       -- with their bytes, or as not there: "-")
        bif imageClassFile refl name then
-         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
-       else .ret (boolVal (refl.imageHas (String.ofList (ms.map Char.ofNat)) name)) h
+         (match refl.imageData m name with
+          | some hex => .ret (boolVal (hex != "-")) h
+          | none => .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name ++ " of module " ++ m)))
+       else .ret (boolVal (refl.imageHas m name)) h
      | _, _ => .fail .stuck)
   | "jvm2lean/Boot.imageBytes:(Ljava/lang/String;Ljava/lang/String;)[B", [.ref (.addr ma), .ref (.addr na)] =>
     (match h.strUnits? ma, h.strUnits? na with
      | some ms, some ns =>
        let m := String.ofList (ms.map Char.ofNat)
        let name := String.ofList (ns.map Char.ofNat)
-       bif imageClassFile refl name then
-         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
+       bif imageClassFile refl name && !(refl.imageData m name).isSome then
+         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name ++ " of module " ++ m))
        else
          (match refl.imageData m name with
           | some hex =>
+            bif hex == "-" then .ret (some (.ref .null)) h
+            else
             .ret (some (.ref (.addr h.size)))
               (h.alloc (.iarr .byte ((bytesOfHex hex.toList).map byteOf).toArray))
           | none =>
@@ -6575,6 +6582,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "jdk/internal/misc/ModelEnv.ask:(Ljava/lang/String;J)J", [.ref (.addr w), .long about] =>
     (match h.strUnits? w with
      | some us => .ret (some (.long (env.answer h.asked (String.ofList (us.map Char.ofNat)) [about]))) h.ask
+     | none => .fail .stuck)
+  | "jdk/internal/misc/ModelEnv.outside:(Ljava/lang/String;)V", [.ref (.addr w)] =>
+    (match h.strUnits? w with
+     | some us => .fail (.unsupported (String.ofList (us.map Char.ofNat)))
      | none => .fail .stuck)
   | "jdk/internal/misc/ModelEnv.text:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", [.ref (.addr w), .ref (.addr about)] =>
     (match h.strUnits? w, h.strUnits? about with

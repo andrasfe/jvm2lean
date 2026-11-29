@@ -13,7 +13,7 @@ import java.util.Map;
  * part of a translated program that uses them; it is compiled into the package
  * {@code jdk.internal.misc} of the JDK the program is translated with (scripts/build_tools.sh)
  * and exists only in the model.  The native methods it stands in for are replaced by calls of
- * its methods (tools/.../Boot.java: PATCHES); its own two native methods are the model's
+ * its methods (tools/.../Boot.java: PATCHES); its own native methods are the model's
  * (JVM/Native.lean): they ask {@code JVM.Env}, about which nothing is assumed.
  */
 public final class ModelEnv {
@@ -28,6 +28,9 @@ public final class ModelEnv {
 
     /** The environment's text for a question of this kind about this text; null: it has none. */
     public static native String text(String what, String about);
+
+    /** The run is outside the model: what the environment says here the model cannot follow. */
+    public static native void outside(String why);
 
     /** A text of the environment's that is a list: its parts (separated by U+0000). */
     public static String[] list(String what, String about) {
@@ -50,7 +53,11 @@ public final class ModelEnv {
      * undefined too.
      */
     public static long[] memoryUsage(boolean heap) {
-        String what = heap ? "heap memory" : "memory outside the heap";
+        return usage(heap ? "heap memory" : "memory outside the heap");
+    }
+
+    /** The same four numbers for something else that has a usage (a memory pool). */
+    public static long[] usage(String what) {
         long room = Long.MAX_VALUE >>> 2;
         long used = ask(what + " used", 0) & room;
         long committed = used + (ask(what + " committed and not used", 0) & room);

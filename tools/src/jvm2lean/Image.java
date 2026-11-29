@@ -78,6 +78,16 @@ public final class Image {
         return contents;
     }
 
+    /** The bytes, in hexadecimal, of a file of a module of the image; "-" if the module has none of the name. */
+    public static String classFileHex(String module, String name) {
+        try {
+            java.nio.file.Path p = FileSystems.getFileSystem(URI.create("jrt:/")).getPath("/modules", module, name);
+            return Files.isRegularFile(p) ? java.util.HexFormat.of().formatHex(Files.readAllBytes(p)) : "-";
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /** Service (binary name) -> the classes (internal names) the modules of the image provide for it, in a fixed order. */
     public static synchronized Map<String, List<String>> providers() {
         if (providers == null) {
