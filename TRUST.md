@@ -211,32 +211,67 @@ specification or, where that is silent, from what HotSpot does.
   does not depend on it. Listing processes and their details (`ProcessHandle.children`,
   `info()`) is unsupported.
 
-- **Sockets: the loopback inside the model, everything else the environment's.** A stream
-  socket is a descriptor with a record in the heap (its state, the addresses and ports of
-  its ends, the bytes that have arrived). A connection to the loopback address on a port
-  on which a socket of the program listens is made inside the model: what one end writes
-  is what the other reads, in order; how many bytes one `read` delivers is the
-  environment's choice. `accept`, `read` and `poll` wait, on the machine with threads,
-  until another thread has connected, written, shut down or closed. Selectors work with
-  the JDK's portable provider (`-Djava.nio.channels.spi.SelectorProvider=
-  sun.nio.ch.PollSelectorProvider`, as the differential tests start the JVM): its one
-  native method, `poll` over the registered sockets and the pipe that wakes it, is the
-  model's; the system's own providers (kqueue, epoll) are native code and unsupported.
-  That is enough for the JDK's `HttpServer` and `HttpURLConnection` over the loopback.
-  Any other connection
-  goes to the environment: whether it is made (`Connection refused`) and what comes back
-  through it are `JVM.Env`'s answers, as are the port the system picks, what a host name
-  resolves to (the message of an `UnknownHostException` is the resolver's own text: an
-  object of which the model knows only the identity) and the name of the machine. The
-  natives that hand Java objects to the JDK (`Net.accept`, `Net.localInetAddress`,
-  `lookupAllHostAddr`) are Java code of the model (`java.net.ModelNet`, `tools/rt`) that
-  makes the objects libnet makes. Simplifications to know: buffers have no limit (a write
-  never waits); a socket option reads back as it was set; and what depends on timing or
-  on the system is the environment's or explicit: after an end is closed with unread data,
-  or while the other end still writes, whether a later read or write at the other end
-  fails (`Connection reset`, `Broken pipe`) is the environment's choice; datagram sockets,
-  binding to an address other than the wildcard and the loopback address, and failures of
-  `connect` other than a refusal are unsupported.
+- **Sockets: the loopback inside the model, everything else the environment's.** A socket
+  is a descriptor with a record in the heap: its state, the addresses and ports of its
+  ends, and what has been sent to it — the bytes of a connection, the connections that
+  wait to be accepted, the datagrams that wait to be received. A connection to the
+  loopback address on a port on which a socket of the program listens is made inside the
+  model: what one end writes is what the other reads, in order; how many bytes one `read`
+  delivers is the environment's choice. A datagram to the loopback address goes to the
+  datagram socket of the program that is bound to its port (a connected one takes those of
+  its peer only), unless the environment loses it or lets it overtake others on the way;
+  the assumption made is that no datagram arrives twice. A connected datagram socket that
+  sends to a port nobody has may be told so (`PortUnreachableException`): the
+  environment's choice.
+
+  *Nothing arrives at once.* How much of what was sent has arrived when the other end
+  looks is the environment's choice (the real JVM, asked right after a write on the same
+  machine, finds nothing about half the time). A reader that does not wait — `read`,
+  `accept` or `receive` on a socket that does not block, `poll` or `select` with a
+  time-out, `available` — gets what has arrived by then, which may be nothing; a reader
+  that waits gets something. `accept`, `read`, `receive` and `poll` wait on the machine
+  with threads. What is written to a pipe is there at once.
+
+  Selectors work with the JDK's portable provider
+  (`-Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.PollSelectorProvider`, as the
+  differential tests start the JVM): its one native method, `poll` over the registered
+  sockets and the pipe that wakes it, is the model's; the system's own providers (kqueue,
+  epoll) are native code and unsupported. That is enough for the JDK's `HttpServer` and
+  `HttpURLConnection` over the loopback.
+
+  Any other connection goes to the environment: whether it is made (`Connection refused`)
+  and what comes back through it are `JVM.Env`'s answers, as are the port the system
+  picks, the local address of a datagram socket connected to another machine, what a host
+  name resolves to (the message of an `UnknownHostException` is the resolver's own text:
+  an object of which the model knows only the identity) and the name of the machine. A
+  datagram to another machine is not heard of again. The natives that hand Java objects to
+  the JDK (`Net.accept`, `Net.localInetAddress`, `lookupAllHostAddr`) are Java code of the
+  model (`java.net.ModelNet`, `tools/rt`) that makes the objects libnet makes; the layout
+  of a socket address in memory, which only `sun.nio.ch.NativeSocketAddress` reads, is the
+  model's own.
+
+  *Binding a port that a socket of the program has* is decided where Linux, macOS and
+  Windows agree — a socket without `SO_REUSEADDR` and `SO_REUSEPORT` cannot; nor can one
+  bind the address of a listening socket unless both have `SO_REUSEPORT` — and is
+  `unsupported` where they differ or where two sockets would share a port
+  (`JVM.sockBind` has the table). Which option numbers mean `SO_REUSEADDR` and
+  `SO_REUSEPORT` is the system's numbering: the environment's answer. Whether a port
+  nobody of the program has is free is the environment's.
+
+  *Options.* A value the program sets may be refused by the system (then the run is
+  `unsupported`: the model does not know the system's message) and reads back as the
+  system keeps it: 0 as 0, any other value possibly adjusted (the environment's choice;
+  the size of a buffer is rounded or capped on real systems). After a datagram socket is
+  disconnected, what local address it has is the system's way (the environment chooses
+  among the three ways known); the JDK looks and repairs the socket, as on a real system.
+
+  Simplifications to know: buffers have no limit (a write never waits, a datagram is
+  never dropped because a buffer is full — though the environment may lose any datagram);
+  after an end is closed with unread data, or while the other end still writes, whether a
+  later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
+  environment's choice. Unsupported: datagrams to groups (multicast: joining a group is a
+  native method the model does not have), binding to an address other than the wildcard
+  and the loopback address, and failures of `connect` other than a refusal.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
@@ -407,8 +442,12 @@ specification or, where that is silent, from what HotSpot does.
     object of which only the identity is known. A frame's line number is exact; its
     bytecode index is unsupported (the model numbers instructions, not bytes), as are the
     local variables of frames (`LiveStackFrame`);
-  - the stack trace of another thread (`Thread.getStackTrace`, `getAllStackTraces`) is
-    unsupported.
+  - the stack trace of another thread (`Thread.getStackTrace`) is the thread's frames at
+    that moment of the run, innermost first: the native method it waits in or the method it
+    runs, then the methods that wait for it (below those of the first thread, the frames of
+    the program's caller); where the other thread is at that moment is the schedule's, so
+    the environment's. `Thread.getAllStackTraces` — the JVM's own threads are among "all" —
+    is unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. Their detail messages are not specified; the model has HotSpot's

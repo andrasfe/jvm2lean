@@ -229,6 +229,114 @@ public class Sockets_ {
         }
     }
 
+    /** Without blocking: what was sent is there when it has arrived, not before; so for a
+     *  connection to accept, and for the end of the stream. */
+    public static String nonBlocking(int a) throws Exception {
+        try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open()) {
+            ss.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            ss.configureBlocking(false);
+            java.nio.channels.SocketChannel none = ss.accept();
+            try (java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open(ss.getLocalAddress())) {
+                java.nio.channels.SocketChannel accepted;
+                long spins = 0;
+                while ((accepted = ss.accept()) == null && ++spins < 100_000_000) Thread.onSpinWait();
+                try (java.nio.channels.SocketChannel s = accepted) {
+                    s.configureBlocking(false);
+                    java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(64);
+                    int before = s.read(buf);
+                    byte[] m = ("nb " + a).getBytes();
+                    c.write(java.nio.ByteBuffer.wrap(m));
+                    while (buf.position() < m.length && ++spins < 100_000_000) s.read(buf);
+                    c.close();
+                    int end;
+                    while ((end = s.read(buf)) == 0 && ++spins < 100_000_000) Thread.onSpinWait();
+                    buf.flip();
+                    return (none == null) + " " + before + " " + new String(buf.array(), 0, buf.limit()) + " " + end;
+                }
+            }
+        }
+    }
+
+    /** A connection made without blocking: the answer comes later, to finishConnect; so does
+     *  a refusal. */
+    public static String connectLater(int a) throws Exception {
+        InetAddress loop = InetAddress.getLoopbackAddress();
+        String made;
+        try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open();
+             java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open()) {
+            ss.bind(new InetSocketAddress(loop, 0));
+            c.configureBlocking(false);
+            boolean atOnce = c.connect(ss.getLocalAddress());
+            boolean pending = c.isConnectionPending();
+            long spins = 0;
+            while (!c.finishConnect() && ++spins < 100_000_000) Thread.onSpinWait();
+            try (java.nio.channels.SocketChannel s = ss.accept()) {
+                c.configureBlocking(true);
+                c.write(java.nio.ByteBuffer.wrap(("late " + a).getBytes()));
+                c.shutdownOutput();
+                java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(32);
+                while (s.read(buf) >= 0) { }
+                made = atOnce + " " + pending + " " + c.isConnected() + " " + c.isConnectionPending() + " "
+                    + new String(buf.array(), 0, buf.position());
+            }
+        }
+        int dead;
+        try (ServerSocket gone = new ServerSocket(0, 1, loop)) { dead = gone.getLocalPort(); }
+        String refused = "connect:";
+        try (java.nio.channels.SocketChannel r = java.nio.channels.SocketChannel.open()) {
+            r.configureBlocking(false);
+            try {
+                refused += r.connect(new InetSocketAddress(loop, dead));
+                refused += " finish:";
+                long spins = 0;
+                while (!r.finishConnect() && ++spins < 100_000_000) Thread.onSpinWait();
+                refused += "connected";
+            } catch (java.net.ConnectException e) {
+                refused += e.getMessage();
+            }
+        }
+        return made + " | " + refused;
+    }
+
+    /** A selector says when the connection is made. */
+    public static String selectConnect(int a) throws Exception {
+        try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open();
+             java.nio.channels.Selector sel = java.nio.channels.Selector.open();
+             java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open()) {
+            ss.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            c.configureBlocking(false);
+            boolean atOnce = c.connect(ss.getLocalAddress());
+            java.nio.channels.SelectionKey key = c.register(sel, java.nio.channels.SelectionKey.OP_CONNECT);
+            int n = sel.select();
+            boolean connectable = key.isConnectable();
+            boolean done = c.finishConnect();
+            key.interestOps(java.nio.channels.SelectionKey.OP_WRITE);
+            sel.selectedKeys().clear();
+            int w = sel.select();
+            return atOnce + " " + n + " " + connectable + " " + done + " " + c.isConnected() + " " + w + " " + key.isWritable() + " " + (a & 1);
+        }
+    }
+
+    /** Several buffers in one write, and one read into several. */
+    public static String gather(int a) throws Exception {
+        try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open()) {
+            ss.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+            try (java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open(ss.getLocalAddress());
+                 java.nio.channels.SocketChannel s = ss.accept()) {
+                long w = c.write(new java.nio.ByteBuffer[] {java.nio.ByteBuffer.wrap("one,".getBytes()),
+                    java.nio.ByteBuffer.wrap(("two" + a + ",").getBytes()), java.nio.ByteBuffer.wrap("three".getBytes())});
+                c.shutdownOutput();
+                java.nio.ByteBuffer x = java.nio.ByteBuffer.allocate(2), y = java.nio.ByteBuffer.allocate(5), z = java.nio.ByteBuffer.allocate(40);
+                java.nio.ByteBuffer[] into = {x, y, z};
+                long total = 0, r;
+                while ((r = s.read(into)) >= 0) total += r;
+                x.flip(); y.flip(); z.flip();
+                return w + " " + total + " " + new String(x.array(), 0, x.limit()) + "|" + new String(y.array(), 0, y.limit()) + "|"
+                    + new String(z.array(), 0, z.limit());
+            }
+        }
+    }
+
     public static String names(int a) throws Exception {
         InetAddress lit = InetAddress.getByName("10.1.2." + (a & 255));
         InetAddress six = InetAddress.getByName("::1");

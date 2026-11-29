@@ -97,6 +97,24 @@ public final class Transcriber {
         "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V",
         "sun/nio/ch/IOUtil.makePipe:(Z)J", "sun/nio/ch/IOUtil.write1:(IB)I", "sun/nio/ch/IOUtil.drain:(I)Z", "sun/nio/ch/IOUtil.drain1:(I)I",
         "sun/nio/ch/PollSelectorImpl.poll:(JII)I",
+        "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
+        // datagram sockets
+        "sun/nio/ch/NativeSocketAddress.AFINET:()I", "sun/nio/ch/NativeSocketAddress.AFINET6:()I",
+        "sun/nio/ch/NativeSocketAddress.sizeofSockAddr4:()I", "sun/nio/ch/NativeSocketAddress.sizeofSockAddr6:()I",
+        "sun/nio/ch/NativeSocketAddress.sizeofFamily:()I", "sun/nio/ch/NativeSocketAddress.offsetFamily:()I",
+        "sun/nio/ch/NativeSocketAddress.offsetSin4Port:()I", "sun/nio/ch/NativeSocketAddress.offsetSin4Addr:()I",
+        "sun/nio/ch/NativeSocketAddress.offsetSin6Port:()I", "sun/nio/ch/NativeSocketAddress.offsetSin6Addr:()I",
+        "sun/nio/ch/NativeSocketAddress.offsetSin6ScopeId:()I", "sun/nio/ch/NativeSocketAddress.offsetSin6FlowInfo:()I",
+        "sun/nio/ch/DatagramChannelImpl.send0:(Ljava/io/FileDescriptor;JIJI)I",
+        "sun/nio/ch/DatagramChannelImpl.receive0:(Ljava/io/FileDescriptor;JIJZ)I",
+        "sun/nio/ch/DatagramChannelImpl.disconnect0:(Ljava/io/FileDescriptor;Z)V",
+        "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J",
+        "sun/nio/ch/DatagramDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/DatagramDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
+        "sun/nio/ch/DatagramDispatcher.dup0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)V",
+        "sun/nio/ch/Net.setInterface4:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.getInterface4:(Ljava/io/FileDescriptor;)I",
+        "sun/nio/ch/Net.setInterface6:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.getInterface6:(Ljava/io/FileDescriptor;)I",
+        "jdk/net/MacOSXSocketOptions.setIpDontFragment0:(IZZ)V", "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z",
+        "jdk/net/LinuxSocketOptions.setIpDontFragment0:(IZZ)V", "jdk/net/LinuxSocketOptions.getIpDontFragment0:(IZ)Z",
         "sun/nio/ch/Net.pollinValue:()S", "sun/nio/ch/Net.polloutValue:()S", "sun/nio/ch/Net.pollerrValue:()S",
         "sun/nio/ch/Net.pollhupValue:()S", "sun/nio/ch/Net.pollnvalValue:()S", "sun/nio/ch/Net.pollconnValue:()S",
         "sun/nio/ch/Net.isIPv6Available0:()Z", "sun/nio/ch/Net.isReusePortAvailable0:()Z", "sun/nio/ch/Net.isExclusiveBindAvailable:()I",
@@ -163,6 +181,7 @@ public final class Transcriber {
         "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
         "java/lang/Thread.currentCarrierThread:()Ljava/lang/Thread;",
         "java/lang/Thread.getNextThreadIdOffset:()J", "java/lang/Thread.start0:()V", "java/lang/Thread.yield0:()V",
+        "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;",
         "jdk/internal/vm/ContinuationSupport.isSupported0:()Z",
         "java/lang/Thread.sleepNanos0:(J)V", "java/lang/Thread.interrupt0:()V", "java/lang/Object.wait0:(J)V",
         "jdk/internal/misc/Unsafe.park:(ZJ)V", "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V",
@@ -2125,11 +2144,16 @@ public final class Transcriber {
             }
             if (!lookup && !reflect) continue;
             boolean ctor = n.equals("findConstructor") || n.endsWith("Constructor");
-            String cls = null, name = null;
-            for (int j = k - 1; j >= Math.max(0, k - 24) && (cls == null || (name == null && !ctor)); j--) {
+            // The nearest class constant before the call, and the nearest name.  A method's
+            // class comes before its name (`C.class.getDeclaredMethod("m", P.class)`,
+            // `lookup.findVirtual(C.class, "m", type)`): the class constants after the name are
+            // parameter types, so the nearest class constant before the name is tried as well.
+            String cls = null, name = null, clsBeforeName = null;
+            for (int j = k - 1; j >= Math.max(0, k - 24) && (cls == null || (!ctor && (name == null || clsBeforeName == null))); j--) {
                 if (!(ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc)) continue;
-                if (lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && cls == null && !ce.asSymbol().isArray()) {
-                    cls = ce.asInternalName();
+                if (lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
+                    if (cls == null) cls = ce.asInternalName();
+                    if (name != null && clsBeforeName == null) clsBeforeName = ce.asInternalName();
                 } else if (lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se && name == null) {
                     name = se.stringValue();
                 }
@@ -2149,31 +2173,37 @@ public final class Transcriber {
                 }
             }
             if (cls == null || (name == null && !ctor)) continue;
-            // (the method may be inherited: the class and what it extends and implements)
-            ClassInfo c0 = useClass(cls);
-            if (c0 == null) continue;
-            List<String> where = new ArrayList<>(List.of(cls));
-            where.addAll(c0.supers());
-            for (String cn : where) {
-                ClassInfo c = classes.get(cn);
-                if (c == null) continue;
-                for (MethodInfo m : c.methods.values()) {
-                    if (ctor ? !(m.name.equals("<init>") && cn.equals(cls)) : !m.name.equals(name)) continue;
-                    useClass(cn);
-                    if (m.isAbstract()) {
-                        virtualSite(m);
-                    } else if (m.isStatic() || m.isPrivate() || ctor) {
-                        if (m.isStatic()) needInit(c);
-                        need(m);
-                    } else {
-                        need(m);
-                        virtualSite(m);
-                    }
-                }
-                if (ctor) break;
-            }
-            if (ctor && !c0.isInterface && !c0.isAbstract) instantiate(c0);
+            membersNamed(cls, name, ctor);
+            if (!ctor && clsBeforeName != null && !clsBeforeName.equals(cls)) membersNamed(clsBeforeName, name, false);
         }
+    }
+
+    /** The methods called `name` (or, with `ctor`, the constructors) of a class are named by a constant: needed. */
+    private void membersNamed(String cls, String name, boolean ctor) {
+        // (the method may be inherited: the class and what it extends and implements)
+        ClassInfo c0 = useClass(cls);
+        if (c0 == null) return;
+        List<String> where = new ArrayList<>(List.of(cls));
+        where.addAll(c0.supers());
+        for (String cn : where) {
+            ClassInfo c = classes.get(cn);
+            if (c == null) continue;
+            for (MethodInfo m : c.methods.values()) {
+                if (ctor ? !(m.name.equals("<init>") && cn.equals(cls)) : !m.name.equals(name)) continue;
+                useClass(cn);
+                if (m.isAbstract()) {
+                    virtualSite(m);
+                } else if (m.isStatic() || m.isPrivate() || ctor) {
+                    if (m.isStatic()) needInit(c);
+                    need(m);
+                } else {
+                    need(m);
+                    virtualSite(m);
+                }
+            }
+            if (ctor) break;
+        }
+        if (ctor && !c0.isInterface && !c0.isAbstract) instantiate(c0);
     }
 
     /**

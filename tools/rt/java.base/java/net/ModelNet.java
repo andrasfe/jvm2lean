@@ -204,6 +204,11 @@ final class ModelNet {
         throw new SocketException(message);
     }
 
+    /** What libnio throws when a connected datagram socket hears that nobody took a datagram (no message). */
+    static void portUnreachable(String message) throws IOException {
+        throw new PortUnreachableException();
+    }
+
     /** What libnio throws for a read on a connection that was reset. */
     static void connectionReset(String message) throws IOException {
         throw new sun.net.ConnectionResetException(message);

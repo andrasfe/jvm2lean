@@ -556,6 +556,37 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- a connection the other end has closed does not fail yet)
       | "connection reset" => 0
       | "write to a closed connection" => 0
+      -- datagrams: none is lost, they arrive in the order sent; one of more than 9216 bytes is
+      -- too long (macOS, where the tests run); a connected socket hears of a datagram nobody
+      -- took; after a disconnect the socket still has the address it had while connected (as
+      -- on macOS and Linux: the JDK repairs it)
+      -- what is sent has arrived when the other end looks (all of it: the first argument is
+      -- how much is on its way; a reader that waited — the second argument 1 — gets one more
+      -- than the answer)
+      -- the system takes the options the program sets, and keeps their values
+      | "socket option refused" => 0
+      | "socket option kept as" => 0
+      -- an option the program has not set: 0 — but 1 for the number of hops of datagrams to
+      -- groups and for their coming back to the sender (the numbers of these options on
+      -- macOS and on Linux, for IPv4 and for IPv6)
+      | "socket option" =>
+        (if args == [0, 10] || args == [0, 11] || args == [41, 10] || args == [41, 11] ||
+            args == [0, 33] || args == [0, 34] || args == [41, 18] || args == [41, 19] then 1 else 0)
+      | "arrived" => (args.headD 0) - (args.getD 1 0)
+      -- a connection made without blocking is not made at once (so the real JVM, on the
+      -- machine the tests run on); the answer is there when the program looks
+      | "connect at once" => 1
+      | "connection answered" => 0
+      | "which arrives" => 0
+      | "datagram delivery" => 0
+      | "datagram too long" => (if (args.headD 0).toNat > 9216 then 1 else 0)
+      | "port unreachable" => 1
+      | "address after disconnect" => 0
+      -- SO_REUSEADDR and SO_REUSEPORT in the numbering of macOS and of Linux
+      | "option allows reuse of addresses" =>
+        (if args == [0xffff, 4] || args == [1, 2] then 1 else 0)
+      | "option lets sockets share a port" =>
+        (if args == [0xffff, 0x200] || args == [1, 15] then 1 else 0)
       | "connection" => 0
       | "reuse port" => 0
       | "ephemeral port" => BitVec.ofNat 64 (1000 * seed + k % 1000)
@@ -615,6 +646,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else if what == "host of address" && seed ≤ 2 then .error []
     else if what == "host addresses" then
       (if random % 3 == 0 then .error [] else .ok ([4] ++ (List.range 4).map fun i => (mix (UInt64.ofNat (random + i))).toNat % 256))
+    else if what == "local address towards" then
+      (if arg.length == 4 then .ok [192, 168, (if seed ≤ 2 then 0 else random % 256), 10 + seed] else .error [])
     else if what == "peer bytes" then
       (if seed ≤ 2 then .ok [] else .ok ((List.range (random % 40)).map fun i => (mix (UInt64.ofNat (random + 13 * i))).toNat % 256))
     else

@@ -598,53 +598,125 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
            | _ => cfg.returnVoid)
         | none => cfg.returnVoid)
      | none => cfg.returnVoid)
-  -- Sockets.  `accept` and `read` on a socket that blocks wait until the socket has something
-  -- for them (a connection, bytes, the end of the stream) or is closed under them; `poll`
-  -- waits for that or for its time-out.  On a socket that does not block they answer at once.
+  -- Sockets.  `accept`, `read` and `receive` on a socket that blocks wait until something has
+  -- arrived for them (a connection, bytes or the end of the stream, a datagram) or the socket
+  -- is closed under them; `poll` waits for that or for its time-out.  On a socket that does
+  -- not block they answer at once, with what has arrived by then (`Heap.sockArrive`).
   | "java/net/ModelNet.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)I", [.ref fd, .ref (.addr newfd)] =>
     (match fdNum P.classes h fd with
      | some n =>
-       bif h.sockReady n || (h.sget n "nonblocking").isSome then
-         (cfg.setStatus P me .runnable).afterNative (sockAccept P.classes (cfg.setStatus P me .runnable).heap n newfd)
+       let hr := (cfg.setStatus P me .runnable).heap
+       bif (h.sget n "nonblocking").isSome then
+         (cfg.setStatus P me .runnable).afterNative (sockAccept P.classes (hr.sockArrive env n false) n newfd)
+       else bif h.sockReady n then
+         (cfg.setStatus P me .runnable).afterNative (sockAccept P.classes (hr.sockAwait env n) n newfd)
        else .ok (cfg.setStatus P me (.blockedFd n false))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", [.ref fd, .long addr, .int len] =>
     (match fdNum P.classes h fd with
      | some n =>
-       bif h.sockReady n || (h.sget n "nonblocking").isSome then
-         (cfg.setStatus P me .runnable).afterNative (sockRead env refl (cfg.setStatus P me .runnable).heap n addr.toNat len.toNat)
+       let hr := (cfg.setStatus P me .runnable).heap
+       bif (h.sget n "nonblocking").isSome then
+         (cfg.setStatus P me .runnable).afterNative (sockRead env refl (hr.sockArrive env n false) n addr.toNat len.toNat)
+       else bif h.sockReady n then
+         (cfg.setStatus P me .runnable).afterNative (sockRead env refl (hr.sockAwait env n) n addr.toNat len.toNat)
        else .ok (cfg.setStatus P me (.blockedFd n false))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  | "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", [.ref fd, .long addr, .int len] =>
+    (match fdNum P.classes h fd, iovecs h addr.toNat len.toNat with
+     | some n, some bufs =>
+       let hr := (cfg.setStatus P me .runnable).heap
+       bif (h.sget n "nonblocking").isSome then
+         (cfg.setStatus P me .runnable).afterNative (sockReadInto env refl (hr.sockArrive env n false) n bufs true)
+       else bif h.sockReady n then
+         (cfg.setStatus P me .runnable).afterNative (sockReadInto env refl (hr.sockAwait env n) n bufs true)
+       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | some _, none => .error .stuck
+     | none, _ => .error (.unsupported "a socket operation on a closed descriptor"))
+  -- Datagrams: `receive0`, and `read0` and `readv0` on a connected socket
+  | "sun/nio/ch/DatagramChannelImpl.receive0:(Ljava/io/FileDescriptor;JIJZ)I",
+      [.ref fd, .long addr, .int len, .long sender, .int connected] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       let hr := (cfg.setStatus P me .runnable).heap
+       let go := fun (h' : Heap) =>
+         (cfg.setStatus P me .runnable).afterNative
+           (dgramReceive env refl h' n [(addr.toNat, len.toNat)] (some sender.toNat) (!decide (connected = 0#32)) false false)
+       bif !h.isDgram n then .error (.unsupported "a datagram operation on a stream socket")
+       else bif (h.sget n "nonblocking").isSome then go (hr.sockArrive env n false)
+       else bif h.sockReady n then go (hr.sockAwait env n)
+       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  | "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", [.ref fd, .long addr, .int len] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       let hr := (cfg.setStatus P me .runnable).heap
+       let go := fun (h' : Heap) =>
+         (cfg.setStatus P me .runnable).afterNative (dgramReceive env refl h' n [(addr.toNat, len.toNat)] none true false true)
+       bif !h.isDgram n then .error (.unsupported "a datagram operation on a stream socket")
+       else bif (h.sget n "nonblocking").isSome then go (hr.sockArrive env n false)
+       else bif h.sockReady n then go (hr.sockAwait env n)
+       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  | "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", [.ref fd, .long addr, .int len] =>
+    (match fdNum P.classes h fd, iovecs h addr.toNat len.toNat with
+     | some n, some bufs =>
+       let hr := (cfg.setStatus P me .runnable).heap
+       let go := fun (h' : Heap) =>
+         (cfg.setStatus P me .runnable).afterNative (dgramReceive env refl h' n bufs none true true true)
+       bif !h.isDgram n then .error (.unsupported "a datagram operation on a stream socket")
+       else bif (h.sget n "nonblocking").isSome then go (hr.sockArrive env n false)
+       else bif h.sockReady n then go (hr.sockAwait env n)
+       else .ok (cfg.setStatus P me (.blockedFd n false))
+     | some _, none => .error .stuck
+     | none, _ => .error (.unsupported "a socket operation on a closed descriptor"))
   -- Net.poll(fd, events, timeout): the events that have come (0: the time-out passed);
-  -- timeout 0 does not wait, a negative one waits without limit
+  -- timeout 0 does not wait, a negative one waits without limit.  It looks at what has arrived;
+  -- waiting without limit, it finds something of what is on its way.
   | "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I", [.ref fd, .int events, .long timeout] =>
     (match fdNum P.classes h fd with
      | some n =>
-       let now := sockEvents h n events.toNat
-       let answer := (cfg.setStatus P me .runnable).finish
-         (.returned (some (.int (BitVec.ofNat 32 now))) (cfg.setStatus P me .runnable).heap)
+       let cfg1 := cfg.setStatus P me .runnable
+       let h1 := (cfg1.heap.connectAnswer env n false).sockArrive env n false
+       let h2 := bif decide (sockEvents h1 n events.toNat = 0) && timeout.slt 0#64 then
+           (bif h1.connectPending n && decide (events.toNat / 4 % 2 = 1) then h1.connectAnswer env n true
+            else h1.sockArrive env n true)
+         else h1
+       let now := sockEvents h2 n events.toNat
+       let answer := { cfg1 with heap := h2 }.finish (.returned (some (.int (BitVec.ofNat 32 now))) h2)
        bif !decide (now = 0) || decide (timeout = 0#64) then answer
        else
          (match self.status with
           -- (woken with nothing there: the time-out)
           | .blockedFd _ true => answer
-          | _ => .ok (cfg.setStatus P me (.blockedFd n (!timeout.slt 0#64))))
+          | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFd n (!timeout.slt 0#64))))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   -- PollSelectorImpl.poll(address, numfds, timeout): `poll(2)` over the selector's sockets (the
   -- first is the pipe that wakes it): how many have events, which are written into the
-  -- records; 0 after the time-out (0: no waiting; negative: no limit)
+  -- records; 0 after the time-out (0: no waiting; negative: no limit).  It looks at what has
+  -- arrived at each; waiting without limit, and nothing there, it finds something of what is
+  -- on its way to one of them (which: the environment's choice).
   | "sun/nio/ch/PollSelectorImpl.poll:(JII)I", [.long addr, .int numfds, .int timeout] =>
     (match pollFds h addr.toNat numfds.toNat with
      | some fds =>
        let cfg1 := cfg.setStatus P me .runnable
-       (match pollAnswer cfg1.heap addr.toNat fds with
-        | some (count, h1) =>
-          let answer := { cfg1 with heap := h1 }.finish (.returned (some (.int (BitVec.ofNat 32 count))) h1)
+       let h1 := fds.foldl (fun (acc : Heap) x => (acc.connectAnswer env x.1 false).sockArrive env x.1 false) cfg1.heap
+       let nothing := fds.all fun x => decide (sockEvents h1 x.1 x.2 = 0)
+       let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1
+       let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x
+       let h2 := bif nothing && timeout.slt 0#32 && !pending.isEmpty then
+           (match pending[(env.answer h1.asked "which arrives" [BitVec.ofNat 64 pending.length]).toNat % pending.length]? with
+            | some x => bif connects x then h1.ask.connectAnswer env x.1 true else h1.ask.sockArrive env x.1 true
+            | none => h1)
+         else h1
+       (match pollAnswer h2 addr.toNat fds with
+        | some (count, h3) =>
+          let answer := { cfg1 with heap := h3 }.finish (.returned (some (.int (BitVec.ofNat 32 count))) h3)
           bif !decide (count = 0) || decide (timeout = 0#32) then answer
           else
             (match self.status with
              | .blockedFds _ true => answer
-             | _ => .ok (cfg.setStatus P me (.blockedFds (fds.map (·.1)) (!timeout.slt 0#32))))
+             | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFds (fds.map fun (x : Nat × Nat) => x.1) (!timeout.slt 0#32))))
         | none => .error .stuck)
      | none => .error .stuck)
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
@@ -718,6 +790,51 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
                                  h1.named.filter fun p => p.1 != "stack walk " ++ toString w ++ " next" })
           | none => .error (.unsupported "a stack walk with a frame of a class that is not part of the program"))
      | _, _, _ => .error (.unsupported "a stack walk the machine has no record of"))
+  -- Thread.getStackTrace0 (`JVM_GetStackTrace`): the frames of a thread as they are now, as
+  -- new `StackTraceElement`s — the innermost first: the native method it is in or the method
+  -- it runs, then the methods that wait for it, and below those of the first thread the
+  -- frames of the program's caller; without hidden frames, 1024 at most.  `null` for a thread
+  -- that is not alive or has no frame yet.
+  | "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", [.ref (.addr t)] =>
+    (match cfg.indexOf? t, refl.classNamed "java/lang/StackTraceElement" with
+     | some j, some ec =>
+       (match cfg.threads[j]?, P.classes ec with
+        | some x, some EC =>
+          let top : List Site := bif decide (j = me) then [("java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", nativeSite)] else
+            (match x.pending with
+             | .req (.exec m fr _) => [(m.name, fr.pc)]
+             | .req (.invoke tg args' _) =>
+               (match resolve P tg args' cfg.heap with
+                | .ok _ g => (match P.methods g with
+                              | some gm => bif gm.native then [(gm.name, nativeSite)] else []
+                              | none => [])
+                | _ => [])
+             | _ => [])
+          let frames := ((top ++ cfg.sites j).filter fun s => !hiddenSite refl P s.1).take 1024
+          (match x.status with
+           | .terminated => cfg.finish (.returned (some (.ref .null)) h)
+           | _ =>
+             bif frames.isEmpty then cfg.finish (.returned (some (.ref .null)) h)
+             else
+               -- (the elements, then the array of them)
+               let made := frames.foldl (fun (acc : Option (Heap × List Ref)) s =>
+                 acc.bind fun (h', es) =>
+                   ((h'.alloc (.obj ec EC.fields)).fillFrame refl P.classes h'.size s.1 s.2).map fun h'' => (h'', es ++ [.addr h'.size]))
+                 (some (h, []))
+               -- (a class of the application, for the callers: that of the outermost frame)
+               let standIn := (frames.getLast?.bind fun s => refl.classNamed (keyOwner s.1)).getD Cls.object
+               let callers := bif decide (j = 0) then env.callers.take (1024 - frames.length) else []
+               (match made with
+                | some (h1, es) =>
+                  let all := callers.foldl (fun (acc : Heap × List Ref) f =>
+                    ((acc.1.alloc (.obj ec EC.fields)).fillCaller P.classes acc.1.size f standIn, acc.2 ++ [.addr acc.1.size])) (h1, es)
+                  { cfg with heap := all.1.alloc (.rarr (.cls ec) all.2.toArray) }.finish
+                    (.returned (some (.ref (.addr all.1.size))) (all.1.alloc (.rarr (.cls ec) all.2.toArray)))
+                | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program")))
+        | _, _ => .error .stuck)
+     -- (a thread that was never started, or the machine has forgotten)
+     | none, _ => cfg.finish (.returned (some (.ref .null)) h)
+     | _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement"))
   -- StackTraceElement.initStackTraceElements(elements, backtrace, depth): the elements of the
   -- record that belongs to `backtrace`, then those of the program's callers
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
