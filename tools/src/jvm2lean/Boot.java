@@ -667,6 +667,24 @@ public final class Boot {
                 .invokestatic(ClassDesc.ofInternalName("java/net/ModelNet"), "unixAccept",
                     MethodTypeDesc.of(ConstantDescs.CD_int, fdDesc, fdDesc, ConstantDescs.CD_Object.arrayType())).ireturn());
         }
+        // Native code (java.lang.foreign.Linker): the model has some functions of the C library,
+        // written in Java (jdk.internal.foreign.abi.ModelNative, tools/rt).  A symbol of a
+        // library is one of them or outside the model; the code a JVM makes for a call of one
+        // shape is an address and nothing else.
+        {
+            ClassDesc mn = ClassDesc.ofInternalName("jdk/internal/foreign/abi/ModelNative");
+            String find = "jdk/internal/loader/NativeLibrary.findEntry0:(JLjava/lang/String;)J";
+            STATIC_PATCHES.add(find);
+            PATCHES.put(find, cb -> cb.aload(2).invokestatic(mn, "symbol", MethodTypeDesc.of(ConstantDescs.CD_long, CD_String)).lreturn());
+            String stub = "jdk/internal/foreign/abi/NativeEntryPoint.makeDowncallStub:(Ljava/lang/invoke/MethodType;"
+                + "Ljdk/internal/foreign/abi/ABIDescriptor;[Ljdk/internal/foreign/abi/VMStorage;[Ljdk/internal/foreign/abi/VMStorage;ZIZ)J";
+            STATIC_PATCHES.add(stub);
+            PATCHES.put(stub, cb -> cb.iload(4).iload(5)
+                .invokestatic(mn, "stub", MethodTypeDesc.of(ConstantDescs.CD_long, ConstantDescs.CD_boolean, ConstantDescs.CD_int)).lreturn());
+            String free = "jdk/internal/foreign/abi/NativeEntryPoint.freeDowncallStub0:(J)Z";
+            STATIC_PATCHES.add(free);
+            PATCHES.put(free, cb -> cb.iconst_1().ireturn());
+        }
         // The thread that runs finalizers, of a class only Finalizer names (java.lang.ref.ModelRefs,
         // tools/rt, starts it as Finalizer.startFinalizerThread does)
         {

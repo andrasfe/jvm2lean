@@ -190,6 +190,7 @@ public final class Transcriber {
         "java/lang/Thread.getNextThreadIdOffset:()J", "java/lang/Thread.start0:()V", "java/lang/Thread.yield0:()V",
         "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;",
         "jdk/internal/vm/ContinuationSupport.isSupported0:()Z",
+        "jdk/internal/vm/ForeignLinkerSupport.isSupported0:()Z",
         "java/lang/Thread.sleepNanos0:(J)V", "java/lang/Thread.interrupt0:()V", "java/lang/Object.wait0:(J)V",
         "jdk/internal/misc/Unsafe.park:(ZJ)V", "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V",
         "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V",
@@ -2663,6 +2664,7 @@ public final class Transcriber {
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
         classes.addSynthetic(modelClass(MODEL_REFS), true).module = "java.base";
+        classes.addSynthetic(modelClass("jdk/internal/foreign/abi/ModelNative"), true).module = "java.base";
         classes.addSynthetic(modelClass("java.management", MODEL_MANAGEMENT), true).module = "java.management";
         for (String name : new String[] {MODEL_LOADING, MODEL_LOADING + "$1"}) classes.addSynthetic(modelClass(name), true).module = "java.base";
         for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";

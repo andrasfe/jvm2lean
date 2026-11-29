@@ -1726,9 +1726,11 @@ def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat
 /-- The libraries of the JDK whose loading does nothing a program can see: they have no
     `JNI_OnLoad`, or one that only keeps what the library needs for itself.  (`libawt`'s
     starts the system's window toolkit, unless the JVM is headless: of that a program sees
-    nothing but through native methods, which the model has or reports one by one.) -/
+    nothing but through native methods, which the model has or reports one by one.
+    `libsyslookup` is the JDK's way to the functions of the C library: those are the model's,
+    ModelNative, tools/rt.) -/
 def knownLibrary (path : String) : Bool :=
-  ["extnet", "awt", "fontmanager", "management", "management_ext", "prefs", "rmi"].any fun n =>
+  ["extnet", "awt", "fontmanager", "management", "management_ext", "prefs", "rmi", "syslookup"].any fun n =>
     path.endsWith ("/lib" ++ n ++ ".dylib") || path.endsWith ("/lib" ++ n ++ ".so")
 
 /-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
@@ -6322,6 +6324,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- not (HotSpot started with -XX:-VMContinuations, TRUST.md): the JDK then runs each virtual
   -- thread on a platform thread of its own (java.lang.ThreadBuilders.BoundVirtualThread).
   | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal false) h
+  -- ForeignLinkerSupport.isSupported0: does the JVM have the linker for native code?  The
+  -- model's has it for the functions of the C library that it has itself (ModelNative, tools/rt)
+  | "jdk/internal/vm/ForeignLinkerSupport.isSupported0:()Z", [] => .ret (boolVal true) h
   -- with one thread: giving up the processor changes nothing; an interrupt wakes nobody
   | "java/lang/Thread.yield0:()V", [] => .ret none h
   | "java/lang/Thread.interrupt0:()V", [.ref _] => .ret none h
