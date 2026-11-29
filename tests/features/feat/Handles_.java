@@ -185,6 +185,70 @@ public class Handles_ {
             + asList.invoke("p", "q") + " " + asList.invokeWithArguments(1, 2, 3);
     }
 
+    /** What a handle reveals of the method it was found as: the class the JVM records for it
+     *  (the declaring class; for a method of an interface found through a class, that class),
+     *  and the kind of call. */
+    public static String revealed(int n) throws Throwable {
+        Object[][] finds = {
+            {java.util.ArrayList.class, "toString", MethodType.methodType(String.class)},
+            {java.util.ArrayList.class, "stream", MethodType.methodType(java.util.stream.Stream.class)},
+            {java.util.List.class, "stream", MethodType.methodType(java.util.stream.Stream.class)},
+            {java.util.List.class, "size", MethodType.methodType(int.class)},
+            {java.util.ArrayList.class, "size", MethodType.methodType(int.class)},
+            {java.util.AbstractList.class, "size", MethodType.methodType(int.class)},
+            {String.class, "getClass", MethodType.methodType(Class.class)},
+            {Thread.class, "getName", MethodType.methodType(String.class)},
+            {String.class, "length", MethodType.methodType(int.class)},
+            {Square.class, "area", MethodType.methodType(double.class)},
+            {Comparable.class, "compareTo", MethodType.methodType(int.class, Object.class)},
+            {Integer.class, "compareTo", MethodType.methodType(int.class, Object.class)},
+            {java.util.LinkedHashMap.class, "getOrDefault", MethodType.methodType(Object.class, Object.class, Object.class)},
+            {java.util.TreeMap.class, "getOrDefault", MethodType.methodType(Object.class, Object.class, Object.class)},
+        };
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < finds.length; i++) {
+            Object[] f = finds[Math.floorMod(n + i, finds.length)];
+            MethodHandle h = L.findVirtual((Class<?>) f[0], (String) f[1], (MethodType) f[2]);
+            java.lang.invoke.MethodHandleInfo info = L.revealDirect(h);
+            sb.append(info.getDeclaringClass().getSimpleName()).append('.').append(info.getName()).append(':').append(info.getReferenceKind())
+                .append(java.lang.reflect.Modifier.isFinal(info.getModifiers()) ? "f" : "").append(' ');
+        }
+        return sb.toString().trim();
+    }
+
+    /** A handle of an instance method without an object to call it on: of a final method, a
+     *  method of a final class, a method that can be overridden, one of an interface, a
+     *  private one, a getter. */
+    public static String nullReceiver(int n) throws Throwable {
+        MethodHandle[] handles = {
+            L.findVirtual(Thread.class, "getName", MethodType.methodType(String.class)),
+            L.findVirtual(String.class, "length", MethodType.methodType(int.class)),
+            L.findVirtual(Object.class, "toString", MethodType.methodType(String.class)),
+            L.findVirtual(List.class, "size", MethodType.methodType(int.class)),
+            L.findVirtual(ArrayList.class, "size", MethodType.methodType(int.class)),
+            L.findVirtual(Object.class, "getClass", MethodType.methodType(Class.class)),
+            L.findVirtual(Square.class, "area", MethodType.methodType(double.class)),
+            L.findGetter(Square.class, "side", double.class),
+        };
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < handles.length; i++) {
+            MethodHandle h = handles[Math.floorMod(n + i, handles.length)];
+            try {
+                sb.append(h.invoke(null));
+            } catch (NullPointerException e) {
+                StackTraceElement[] st = e.getStackTrace();
+                sb.append("NPE(").append(e.getMessage()).append(")@").append(st.length == 0 ? "?" : st[0].getMethodName());
+            }
+            try {
+                sb.append('/').append(h.invokeWithArguments((Object) null));
+            } catch (NullPointerException e) {
+                sb.append("/NPE");
+            }
+            sb.append(' ');
+        }
+        return sb.toString().trim();
+    }
+
     public static String reflected(int n) throws Throwable {
         MethodHandle viaMethod = L.unreflect(Square.class.getDeclaredMethod("label", String.class, int.class));
         MethodHandle viaCtor = L.unreflectConstructor(Square.class.getDeclaredConstructor(double.class));

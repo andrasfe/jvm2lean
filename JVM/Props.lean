@@ -162,4 +162,47 @@ theorem interfaces_short : interfacesOk [1, 2, 108] = false := by decide
 theorem interfaces_more : interfacesOk [1, 2, 108, 111, 1, 1, 0, 7] = false := by decide
 theorem interfaces_family : interfacesOk [1, 2, 108, 111, 1, 1, 1, 5, 1, 2, 3, 4, 5, 0, 0, 0] = false := by decide
 
+/-! ### UTF-8 at the bounds of its forms (`utf8OfCode`, `utf8Of`)
+
+The names of files, of users and of mounted devices, the working directory and the variables
+of the process environment become bytes by the model's own encoder.  The first and the last
+code point of each form: -/
+
+theorem utf8_one : utf8OfCode 127 = [127] := by decide
+theorem utf8_two_first : utf8OfCode 128 = [194, 128] := by decide
+theorem utf8_two_last : utf8OfCode 2047 = [223, 191] := by decide
+theorem utf8_three_first : utf8OfCode 2048 = [224, 160, 128] := by decide
+theorem utf8_three_last : utf8OfCode 65535 = [239, 191, 191] := by decide
+theorem utf8_four_first : utf8OfCode 65536 = [240, 144, 128, 128] := by decide
+theorem utf8_four_last : utf8OfCode 1114111 = [244, 143, 191, 191] := by decide
+/-- A surrogate pair is one code point (U+1F600), a lone surrogate is encoded as it is. -/
+theorem utf8_pair : utf8Of [55357, 56832] = [240, 159, 152, 128] := by decide
+theorem utf8_lone_high : utf8Of [55357, 97] = [237, 160, 189, 97] := by decide
+theorem utf8_lone_low : utf8Of [56832] = [237, 184, 128] := by decide
+
+theorem utf8_two_low : utf8Of [56320, 56320] = [237, 176, 128, 237, 176, 128] := by decide
+theorem utf8_two_high : utf8Of [56319, 56319] = [237, 175, 191, 237, 175, 191] := by decide
+
+/-! ### Bytes, hexadecimal digits, and the count of questions
+
+A `byte[]` keeps a byte from 128 on as a negative number; the class files the converter gives
+the model are written in hexadecimal; and every question to the environment has a number of
+its own, the count of the questions before it. -/
+
+theorem byteOf_small : byteOf 127 = 127#32 := by decide
+theorem byteOf_first_negative : byteOf 128 = 0xFFFFFF80#32 := by decide
+theorem byteOf_last : byteOf 255 = 0xFFFFFFFF#32 := by decide
+theorem byteOf_wraps : byteOf 256 = 0#32 := by decide
+
+theorem hexDigit_digits : ("0123456789".toList.map hexDigit) = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] := by decide
+theorem hexDigit_lower : ("abcdef".toList.map hexDigit) = [10, 11, 12, 13, 14, 15] := by decide
+theorem hexDigit_upper : ("ABCDEF".toList.map hexDigit) = [10, 11, 12, 13, 14, 15] := by decide
+theorem bytesOfHex_pairs : bytesOfHex "00ff7fA0c9".toList = [0, 255, 127, 160, 201] := by decide
+
+theorem hexOf_bytes : hexOf [0, 255, 127, 160, 201] = "00ff7fa0c9" := by decide
+
+theorem ask_counts : ({ asked := 5 } : Heap).ask.asked = 6 := by decide
+theorem asks_adds : (({ asked := 5 } : Heap).asks 4).asked = 9 := by decide
+theorem asks_none : (({ asked := 5 } : Heap).asks 0).asked = 5 := by decide
+
 end JVM.Props

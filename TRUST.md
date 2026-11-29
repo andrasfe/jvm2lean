@@ -11,7 +11,7 @@ not need to be trusted.
 | # | What | Where | How it is checked |
 |---|---|---|---|
 | 1 | The Lean kernel and the three axioms of Lean's own library (`propext`, `Quot.sound`, `Classical.choice`) | toolchain pinned in `lean-toolchain` | `lake exe audit` walks every constant of the project and fails on any other axiom. `sorry` shows up as `sorryAx`, `native_decide` as an auxiliary axiom, a declared `axiom` as itself: all rejected. CI also runs the audit on a module that contains all three, and requires it to fail. |
-| 2 | The model of the JVM: `JVM/Float.lean` (IEEE 754 arithmetic), `JVM/Basic.lean` (values, heap), `JVM/Instr.lean` (instructions, class table), `JVM/Semantics.lean` (one instruction), `JVM/Exec.lean` (calls, class initialisation, exceptions, handlers), `JVM/Native.lean` (native methods, the environment) | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode, on random Java programs compiled by javac, on a suite of hand-written programs (one per language or library feature, `tests/features`), and on the subject's own methods. **Mutation testing**: single-change mutants of the semantics must be caught by those tests, or be documented as indistinguishable. |
+| 2 | The model of the JVM: `JVM/Float.lean` (IEEE 754 arithmetic), `JVM/Basic.lean` (values, heap), `JVM/Instr.lean` (instructions, class table), `JVM/Semantics.lean` (one instruction), `JVM/Exec.lean` (calls, class initialisation, exceptions, handlers), `JVM/Native.lean` (native methods, the environment) | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode, on random Java programs compiled by javac, on a suite of hand-written programs (one per language or library feature, `tests/features`), and on the subject's own methods. **Mutation testing**: single-change mutants of the semantics must be caught by those tests, or by the properties of `JVM/Props.lean`, or be documented as indistinguishable (see "The environment" below for what counts as caught where an outcome depends on the environment). |
 | 3 | The translation of class files into a program of the model: `Transcriber.java` (instructions), `Classes.java` (the link-time rules of JVMS §5.4: resolution, overriding, selection, layout), `Desugar.java` (`invokedynamic`), `Boot.java` (start-up, replaced method bodies), `Ir.java`/`Emit.java` (writing it down) | `tools/` | The differential tests run the translated program, so a wrong translation shows up as a disagreement with the JVM. |
 | 4 | That each formal claim says what the quoted text says | `Specs/**/*.lean`, `registry.json` | Not mechanisable. What *is* checked: the quote exists at the cited file and line of the pinned sources, the theorem exists, and every counterexample reproduces on the real JVM. |
 | 5 | The Lean compiler and runtime, and the assembly of the test interpreter from the model's steps (`Run/Text.lean`), for the differential tests only | `Run/` | Theorems never depend on compiled code (no `native_decide`). The interpreter's one shortcut — array and field stores that change the object in place — is proved to be the model's instruction semantics (`Run/Fast.lean`, `JVM.stepFast_eq`, audited). |
@@ -69,6 +69,17 @@ specification or, where that is silent, from what HotSpot does.
   timestamp would then have as one of its outcomes. In each of them, too, the program may
   read, write and execute every file that exists (the tests run as the owner of their
   files); in the model whether it may is the environment's answer (`access`).
+  How the model reads an answer is three definitions — the environment's choice among `n`
+  possibilities (`choice`: the answer modulo `n`), yes or no (`agrees`: an even answer), a
+  number that is not negative and has a bound (`lowBits`) — with their properties in
+  `JVM/Props.lean`: a run in which the outcome depends on the environment says nothing
+  about the reading, the kernel does. For mutation testing a mutant counts as caught by a
+  case if the JVM's outcome, which the model gave, is no longer what the mutant gives: in
+  all three environments or, for a case whose outcome depends on the environment, in the
+  first one, which answers what the machine of the tests answers (the model in a given
+  environment is a function, and the JVM's outcomes are recorded once per campaign, so this
+  is repeatable). What is counted as *agreement* of the model with the JVM does not change:
+  only cases whose outcome is the same in every test environment.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.

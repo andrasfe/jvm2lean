@@ -162,6 +162,18 @@
    "def": "tidAccess",
    "src": "bif decide (v = expected) then some (.ret (boolVal true) (h.put a (.larr false #[x])))",
    "reason": "The object is the cell in which the model keeps the JVM's counter of thread identifiers: no array of the program (only `Heap.named` knows its address, under `next thread id`), and `tidAccess` reads it with a pattern that ignores the flag (`.larr _ d`)."
+  },
+  {
+   "op": "bool:and→or",
+   "def": "netCall",
+   "src": "bif h.sstate n == some 1 && (h.sget n \"port\").isSome && !h.isDgram n then",
+   "reason": "The condition under which `Net.listen` makes a socket listen: it is open and not connected (state 1), bound, and a stream socket. The JDK calls `Net.listen` in three places — ServerSocketChannelImpl.netBind and AsynchronousServerSocketChannelImpl.bind right after `Net.bind` on the socket they have just bound, NioSocketImpl.listen for `ServerSocket.bind` after the same — and each of them refuses a second bind (AlreadyBoundException, \"Already bound\"); the fourth, for a Unix domain socket, comes after `UnixDomainSockets.bind`, which the model does not have. The class is not exported, so a program has no other way to the method. All three conjuncts therefore hold whenever the line is reached, and with any `&&` made `||` the condition is true in exactly the same runs; the other branch (an explicit `unsupported`) is not reached by either."
+  },
+  {
+   "op": "fp:/→*",
+   "def": "resolveMember",
+   "src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
+   "reason": "The line says whether the JVM records a method that was found for a virtual call as one it calls directly (reference kind invokeSpecial instead of invokeVirtual) because nothing can override it: the method is final, or its class is. With the division made a multiplication the flag reads as unset, and the model records a virtual call. A final method, and a method of a final class, has no overriding method (a class that declares one is refused, JVMS §4.10), so selection (JVMS §5.4.6) gives that method for every receiver: `linkToVirtual` calls what `linkToSpecial` calls, and without a receiver both end in the same NullPointerException (tests/features, Handles_.nullReceiver). The kind is internal to java.lang.invoke: `Lookup.revealDirect` shows invokeVirtual for a handle not made by `findSpecial` whichever kind the JVM recorded (MethodHandles.java: \"Devirtualized method invocation is usually formally virtual\"), and MemberName.java says of it that \"resolving in the JVM will sometimes devirtualize\" — the JDK's code does not rely on it."
   }
  ]
 }
