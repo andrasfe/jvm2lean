@@ -657,6 +657,16 @@ public final class Boot {
             PATCHES.put("sun/management/GarbageCollectorImpl." + counts[which] + ":()J",
                 cb -> cb.aload(0).loadConstant(w).invokestatic(mm, "collections", MethodTypeDesc.of(ConstantDescs.CD_long, managerBean, ConstantDescs.CD_boolean)).lreturn());
         }
+        // accept on a socket with the name of a file: the model's accept, and the name of the
+        // other end (java.net.ModelNet, tools/rt)
+        {
+            ClassDesc fdDesc = ClassDesc.of("java.io.FileDescriptor");
+            String unixAccept = "sun/nio/ch/UnixDomainSockets.accept0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;[Ljava/lang/Object;)I";
+            STATIC_PATCHES.add(unixAccept);
+            PATCHES.put(unixAccept, cb -> cb.aload(0).aload(1).aload(2)
+                .invokestatic(ClassDesc.ofInternalName("java/net/ModelNet"), "unixAccept",
+                    MethodTypeDesc.of(ConstantDescs.CD_int, fdDesc, fdDesc, ConstantDescs.CD_Object.arrayType())).ireturn());
+        }
         // The JVM's diagnostic commands (what jcmd runs), which the platform's MBean server
         // offers as operations of one bean: their names are the environment's; the description
         // of a command and what running it gives are not modelled, so a JVM that has commands

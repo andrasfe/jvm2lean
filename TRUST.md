@@ -225,11 +225,19 @@ specification or, where that is silent, from what HotSpot does.
   `java.nio.file` with file channels work on the same records, through the JDK's own code
   down to its native methods, which the model implements (`JVM/Native.lean`: the file
   system; `nioCall`). Simplifications:
-  - no users and no times the program can set; `chown`, `setLastModified`, extended
-    attributes, hard links, renaming a directory with contents and Unicode normalisation
-    of path names (macOS) are unsupported; where a file is kept (its file store: mount
-    point, type, size and free space) and the names of its owner and group are the
-    environment's;
+  - no users: `chown`, renaming a directory with contents and Unicode normalisation of
+    path names (macOS) are unsupported; where a file is kept (its file store: mount point,
+    type, size and free space) and the names of its owner and group are the environment's;
+  - a file is its contents, whatever its names: a hard link (`link`) is a second name for
+    the same contents, permissions and times, and a file has as many links as the program
+    has given it names. The times of the last access and modification that the program
+    sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's until it is read
+    or written again; from then on they are the environment's, like the time of its
+    creation always. Attributes of the user's own (`fsetxattr`) are kept with the contents:
+    the model has those the program has set, not what a system adds of its own;
+  - a socket with the name of a file (`UnixDomainSocketAddress`) is a stream socket of this
+    machine: the name is in the file system from `bind` on and stays when the socket is
+    closed; a connection is to a socket of the program's that listens at the name;
   - symbolic links: those the program makes (`symlink`) are followed by the model — in
     every directory of a path, and at its end where the system call follows (`stat`,
     `open`; not `lstat`, `unlink`, `rename`) —, `..` after a link goes to the directory the
