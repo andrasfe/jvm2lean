@@ -51,6 +51,12 @@ SOURCES = [("bytecode", "diff", "conf"), ("java", "rj", "subject"), ("features",
 STAGES = [("bytecode", "bytecode", None), ("direct", "direct", None), ("java (sample)", "java", 3),
           ("features (sample)", "features", 2), ("subject (sample)", "subject", 2), ("java", "java", None),
           ("features", "features", None), ("subject", "subject", None)]
+# MUTATION_SUITES="bytecode java ...": only these suites (for a look at the sample where a suite
+# has not been run, as in a worktree without the generated program: the subject's).  Such a
+# campaign is never the one the report shows.
+if os.environ.get("MUTATION_SUITES"):
+    SOURCES = [s for s in SOURCES if s[0] in os.environ["MUTATION_SUITES"].split()]
+    STAGES = [s for s in STAGES if s[1] in os.environ["MUTATION_SUITES"].split()]
 JOBS = int(os.environ.get("MUTATION_JOBS", "2"))   # interpreter processes per suite run
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
@@ -549,8 +555,10 @@ def main():
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,
                "seconds": round(time.time() - t0), "snapshot": snap}
     # only a complete campaign may be reported as the mutation score
-    name = "report.json" if not (limit or only or only_file or only_lines) else "report.partial.json"
-    summary["complete"] = not (limit or only or only_file or only_lines)
+    partial = bool(limit or only or only_file or only_lines or os.environ.get("MUTATION_SUITES"))
+    name = "report.partial.json" if partial else "report.json"
+    summary["complete"] = not partial
+    summary["suites"] = [s[0] for s in SOURCES]
     json.dump({"summary": summary, "mutants": results},
               open(os.path.join(MUT, name), "w"), indent=1, ensure_ascii=False)
     print(json.dumps(summary))
