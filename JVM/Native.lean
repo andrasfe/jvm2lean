@@ -5880,6 +5880,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (boolVal (!decide (env.answer h.asked "process signalled" [pid] &&& 1#64 = 0#64))) h.ask
   -- the name of this machine (`gethostname`), and the name of an address (a reverse lookup
   -- that may find none: UnknownHostException without a message): the environment's
+  -- isReachable0(address, [scope,] timeout, interface address, ttl[, scope]): does the host
+  -- answer?  the environment's
+  | "java/net/Inet4AddressImpl.isReachable0:([BI[BI)Z", [.ref _, .ref (.addr a), .int _, .ref _, .int _] =>
+    .ret (boolVal (decide (env.answer h.asked "host reachable" ((h.bytesAt a).map (BitVec.ofNat 64)) &&& 1#64 = 0#64))) h.ask
+  | "java/net/Inet6AddressImpl.isReachable0:([BII[BII)Z", [.ref _, .ref (.addr a), .int _, .int _, .ref _, .int _, .int _] =>
+    .ret (boolVal (decide (env.answer h.asked "host reachable" ((h.bytesAt a).map (BitVec.ofNat 64)) &&& 1#64 = 0#64))) h.ask
   | "java/net/Inet6AddressImpl.getLocalHostName:()Ljava/lang/String;", [.ref _] =>
     (match env.text h.asked "host name" [] with
      | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2

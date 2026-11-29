@@ -832,7 +832,8 @@ public final class Emit {
         int nClasses = an.classOrder.size();
         int classRows = (nClasses + ROW - 1) / ROW;
         for (int r = 0; r < classRows; r++) {
-            StringBuilder c = new StringBuilder(banner).append("import JVM.Instr\n\nnamespace Gen\n\n");
+            // (a class with some hundred constants of its own is a deep term: the Xerces table of names)
+            StringBuilder c = new StringBuilder(banner).append("import JVM.Instr\n\nset_option maxRecDepth 100000\n\nnamespace Gen\n\n");
             c.append("def classRow").append(r).append(" : Array (Option JVM.Class) := #[");
             for (int i = r * ROW; i < Math.min(nClasses, (r + 1) * ROW); i++) {
                 String cn = an.classOrder.get(i);

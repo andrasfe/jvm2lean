@@ -603,6 +603,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "group membership" => 0
       | "option keeps group datagrams from coming back" =>
         (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)
+      -- this machine answers (127.0.0.1, ::1 and the IPv4 loopback address as an IPv6 one);
+      -- nobody else does
+      | "host reachable" =>
+        (if args == [127, 0, 0, 1] || args == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] ||
+            args == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 127, 0, 0, 1] then 0 else 1)
       -- nobody outside the program connects to its sockets or sends them datagrams
       | "foreign arrival" => 0
       | "connection beyond the backlog" => 0

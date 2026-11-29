@@ -239,7 +239,10 @@ specification or, where that is silent, from what HotSpot does.
   the registered sockets (`-Djava.nio.channels.spi.SelectorProvider=
   sun.nio.ch.PollSelectorProvider`). The differential tests run with the first and, in
   the suite of direct calls, with the second. Linux's epoll is native code the model does
-  not have: a program for Linux must be run with the portable provider.
+  not have: a program for Linux must be run with the portable provider. On these the
+  JDK's own HTTP code runs as it is: `HttpURLConnection`, the `HttpServer` of
+  `jdk.httpserver`, and `java.net.http.HttpClient` (whose filters are made by reflection
+  from classes the converter finds by a rule of its own).
 
   Any other connection goes to the environment: whether it is made (`Connection refused`)
   and what comes back through it are `JVM.Env`'s answers, as are the port the system
