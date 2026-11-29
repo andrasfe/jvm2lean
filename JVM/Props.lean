@@ -120,4 +120,46 @@ def twoEnv : Env := { answer := fun _ _ _ => 2#64, hash := fun _ => 0#32, vmProp
 theorem fsKind_asks : (({} : Heap).fsKind twoEnv [47, 97]).2.asked = 1 := by decide
 theorem fsKind_answer : (({} : Heap).fsKind twoEnv [47, 97]).1 = FsKind.file := by decide
 
+/-! ### The environment's choices (`choice`, `agrees`)
+
+Where the environment chooses among a few possibilities, or says yes or no, the two typical
+test environments are often of two minds on purpose: then no run decides anything about the
+model's reading of the answer. -/
+
+theorem choice_mod : choice 512 1000#64 = 488 := by decide
+theorem choice_three : choice 3 7#64 = 1 := by decide
+theorem choice_below : choice 5 4#64 = 4 := by decide
+theorem agrees_even : agrees 4#64 = true := by decide
+theorem agrees_odd : agrees 5#64 = false := by decide
+
+/-! ### The depth at which the model stops asking whether an initialisation can fail
+
+`ClassTable.canFail` looks at the classes that are initialised before a class, to a depth no
+program of the tests reaches: there the answer is "it can". -/
+
+theorem canFail_depth : ClassTable.canFail oneClass 0 0 = true := by decide
+
+/-! ### The environment's description of the network interfaces (`interfacesOk`)
+
+A description is a number of records: a name, an index, addresses with prefix lengths.  The
+test environments describe the loopback interface; a malformed description is the model's to
+refuse. -/
+
+theorem interfaces_none : interfacesOk [0] = true := by decide
+theorem interfaces_empty : interfacesOk [] = false := by decide
+/-- One interface, "lo", with index 1, up, without addresses ... -/
+theorem interfaces_lo : interfacesOk [1, 2, 108, 111, 1, 1, 0] = true := by decide
+/-- ... and with 127.0.0.1/8 (four bytes of address, two of flags, a prefix length of none). -/
+theorem interfaces_address : interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 0, 0] = true := by decide
+/-- A name of seventeen characters, a name that is not ASCII, a state that is no state, nine
+    addresses, a record cut short, and something after the last record: no descriptions. -/
+theorem interfaces_longName :
+    interfacesOk ([1, 17] ++ List.replicate 17 97 ++ [1, 1, 0]) = false := by decide
+theorem interfaces_name : interfacesOk [1, 1, 200, 1, 1, 0] = false := by decide
+theorem interfaces_state : interfacesOk [1, 2, 108, 111, 1, 2, 0] = false := by decide
+theorem interfaces_many : interfacesOk [1, 2, 108, 111, 1, 1, 9] = false := by decide
+theorem interfaces_short : interfacesOk [1, 2, 108] = false := by decide
+theorem interfaces_more : interfacesOk [1, 2, 108, 111, 1, 1, 0, 7] = false := by decide
+theorem interfaces_family : interfacesOk [1, 2, 108, 111, 1, 1, 1, 5, 1, 2, 3, 4, 5, 0, 0, 0] = false := by decide
+
 end JVM.Props

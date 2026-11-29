@@ -144,6 +144,17 @@ public class Runtime_ {
             + " " + (java.sql.Types.class.getProtectionDomain().getClassLoader() == ClassLoader.getPlatformClassLoader());
     }
 
+    /** The domains of the JDK's own classes, which are the same wherever the program's come from:
+     *  none of its own for a class of the boot loader, an array or a primitive type; for a
+     *  class of the platform loader its module of the run-time image. */
+    public static String jdkDomains() {
+        java.security.ProtectionDomain boot = String.class.getProtectionDomain();
+        java.security.ProtectionDomain sql = java.sql.Types.class.getProtectionDomain();
+        return (boot.getCodeSource() == null) + " " + (boot.getClassLoader() == null) + " " + (int[].class.getProtectionDomain() == boot) + " " + (int.class.getProtectionDomain() == boot)
+            + " " + (String[][].class.getProtectionDomain() == boot) + " " + (java.util.HashMap.class.getProtectionDomain() == boot) + " " + sql.getCodeSource().getLocation()
+            + " " + (sql.getClassLoader() == ClassLoader.getPlatformClassLoader()) + " " + (java.sql.Date.class.getProtectionDomain() == sql) + " " + (sql != boot);
+    }
+
     /** The logger of the platform (System.Logger). */
     public static String logger(int k) {
         System.Logger l = System.getLogger("feat.runtime");

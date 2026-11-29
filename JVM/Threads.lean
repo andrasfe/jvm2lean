@@ -285,7 +285,7 @@ def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   match cands with
   | [] => none
   | [i] => bif idle then
-             (bif decide ((env.answer cfg.heap.asked "schedule" [0#64, 0#64, 1#64, 0#64]).toNat % 2 = 0) then
+             (bif agrees (env.answer cfg.heap.asked "schedule" [0#64, 0#64, 1#64, 0#64]) then
                 some ({ cfg with heap := cfg.heap.ask }.switchTo i)
               else none)
            else some ((cfg.timeUp (timed.contains i) i).switchTo i)
@@ -904,7 +904,7 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] =>
     (match refl.classNamed "java/lang/Thread" with
      | some tc =>
-       bif decide ((env.answer h.asked "threads of the JVM's own listed" []).toNat % 2 = 1) then
+       bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
          .error (.unsupported "the JVM's own threads among all threads (Thread.getAllStackTraces, ThreadGroup.enumerate)")
        else
          let alive := (cfg.threads.toList.filter fun x => !(x.status == .terminated)).map fun x => Ref.addr x.obj

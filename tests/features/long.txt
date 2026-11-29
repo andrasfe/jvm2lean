@@ -1,6 +1,3 @@
 feat/Tls_
 feat/Http_
 feat/Crypto_
-feat/Concurrent_
-feat/Sockets_
-feat/Datagrams_

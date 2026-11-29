@@ -25,11 +25,11 @@ public final class ModelDomains {
     private static final int MODEL = 1;
 
     /**
-     * 0: the boot loader's class, an array or a primitive type (no domain); 1: a class the
-     * program defined (the JVM has the domain it was defined with); 2: a class a loader of the
-     * JVM's has loaded from where the environment says.
+     * Has a loader of the JVM's loaded the class from somewhere?  Not: a class of the boot
+     * loader, an array or a primitive type (no domain), or a class the program defined (the JVM
+     * has the domain it was defined with).
      */
-    private static native int kind(Class<?> c);
+    private static native boolean loaded(Class<?> c);
 
     /** What the JVM has recorded for the class. */
     private static native ProtectionDomain recorded(Class<?> c);
@@ -53,10 +53,8 @@ public final class ModelDomains {
     private static final List<Class<?>> NONE = new ArrayList<>();
 
     public static ProtectionDomain of(Class<?> c) {
-        int k = kind(c);
-        if (k == 0) return null;
         ProtectionDomain pd = recorded(c);
-        if (pd != null || k == 1) return pd;
+        if (pd != null || !loaded(c)) return pd;
         for (Class<?> n : NONE) {
             if (n == c) return null;
         }
