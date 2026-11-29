@@ -1700,6 +1700,14 @@ def matchPieces (entry : List Nat) : List (List Nat) → List Nat → Bool
   | p :: rest, bs =>
     p.isPrefixOf bs && entry.isPrefixOf (bs.drop p.length) && matchPieces entry rest (bs.drop (p.length + entry.length))
 
+/-- Is `file`, given to `defineClass` under the name `internal` (its entry in a constant pool:
+    `entry`), the class file of the definable class `p`?  Its pieces fit; and a class file in
+    one piece — it has its name in other places too — is the class only under the name it was
+    generated with. -/
+def definableMatch (P : ClassTable) (entry internal file : List Nat) (p : Nat × List (List Nat)) : Bool :=
+  matchPieces entry p.2 file &&
+    (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))
+
 /-- The module of the classes a loader defines in a package: the module that was defined with
     the package, else the loader's unnamed module (known for the application class loader). -/
 def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
@@ -1729,10 +1737,7 @@ def defineClass (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : R
          bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
            .fail (.unsupported "ClassLoader.defineClass of a class with a name that is not in ASCII")
          else
-         -- (a class file in one piece has its name in other places too: it is the class only
-         -- under the name it was generated with)
-         (match refl.definable.find? (fun p => matchPieces entry p.2 file &&
-                  (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))) with
+         (match refl.definable.find? (definableMatch P entry internal file) with
           | some (c, _) =>
             bif (h.named.lookup ("defined " ++ toString c)).isSome then
               .fail (.unsupported "a class defined at run time twice (by two class loaders)")

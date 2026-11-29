@@ -711,6 +711,10 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else if what == "file contents" && s.files.contains (String.ofList (arg.map Char.ofNat)) then
       .ok ((s.files.get? (String.ofList (arg.map Char.ofNat))).getD [])
     else if (s.place arg != 0 || s.known arg != 0) && what == "canonical path" then .ok arg
+    -- (the system's sources of random bytes are what they are called: a device under another
+    -- name would have to be a device there too, which no test environment says of any other
+    -- path — and the JDK, not finding the device, gathers randomness by timing threads)
+    else if what == "canonical path" && (arg == utf16 "/dev/urandom" || arg == utf16 "/dev/random") then .ok arg
     else if (s.place arg == 2 || (s.inClosed arg && s.known arg == 0)) && what == "file contents" then
       .error (utf16 "No such file or directory")
     else if what == "directory entries" then

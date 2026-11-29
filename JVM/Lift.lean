@@ -400,10 +400,8 @@ inductive ARun {σ : Type} (P : Program) (step : σ → Heap → AStep σ) : ASt
       ARun P step (.call t args h ret sl k kx) .stuck
   | callExited {t args h ret sl k kx st h2} : Runs P (.invoke t args h) (.exited st h2) →
       ARun P step (.call t args h ret sl k kx) (.exited st h2)
-  | initOk {c h sl k kx h2 o} : Runs P (.init c h) (.returned none h2) → ARun P step (k h2) o →
+  | initOk {c h sl k kx rv h2 o} : Runs P (.init c h) (.returned rv h2) → ARun P step (k h2) o →
       ARun P step (.init c h sl k kx) o
-  | initBad {c h sl k kx v h2} : Runs P (.init c h) (.returned (some v) h2) →
-      ARun P step (.init c h sl k kx) .stuck
   | initThrew {c h sl k kx a h2 o} : Runs P (.init c h) (.threw a h2) → ARun P step (kx a h2) o →
       ARun P step (.init c h sl k kx) o
   | initUnsupported {c h sl k kx w} : Runs P (.init c h) (.unsupported w) →
@@ -461,10 +459,7 @@ theorem arun_of_run (M : Nat)
       rw [hi] at hx
       have hruns : Runs P (.init c h) o1 := ⟨_, hi⟩
       cases o1 with
-      | returned rv h2 =>
-        cases rv with
-        | none => exact .initOk hruns (ih h2 o hx)
-        | some v => cases hx; exact .initBad hruns
+      | returned rv h2 => exact .initOk hruns (ih h2 o hx)
       | threw a h2 => exact .initThrew hruns (ihx a h2 o hx)
       | unsupported w => cases hx; exact .initUnsupported hruns
       | stuck => cases hx; exact .initStuck hruns
@@ -536,15 +531,12 @@ theorem arun_complete (sim : BlockSim P m conc step len) :
   | @callExited t args h ret sl k kx st h2 hc =>
     obtain ⟨n1, hn1⟩ := hc
     exact ⟨n1, by rw [run_call, run_mono_le P hn1 (by omega)]; rfl⟩
-  | @initOk c h sl k kx h2 o hc _ ih =>
+  | @initOk c h sl k kx rv h2 o hc _ ih =>
     obtain ⟨n1, hn1⟩ := hc
     obtain ⟨n2, hn2⟩ := ih
     refine ⟨n1 + n2, ?_⟩
     rw [run_init, run_mono_le P hn1 (by omega)]
     exact AStep.run_mono_le' P m conc hn2 (by omega)
-  | @initBad c h sl k kx v h2 hc =>
-    obtain ⟨n1, hn1⟩ := hc
-    exact ⟨n1, by rw [run_init, run_mono_le P hn1 (by omega)]; rfl⟩
   | @initThrew c h sl k kx a h2 o hc _ ih =>
     obtain ⟨n1, hn1⟩ := hc
     obtain ⟨n2, hn2⟩ := ih
