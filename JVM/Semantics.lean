@@ -103,9 +103,12 @@ def divZeroMsg : SysMsg := .text "/ by zero"
   | .double => F64
   | .ref => Ref
 
-/-- Check a value against a kind. -/
+/-- Check a value against a kind.  Where nothing is expected, a value is dropped: bytecode
+    that the JVM accepts never returns one there, but the JVM's linkers of method handles do
+    (`MethodHandle.linkToStatic` called for `void`, as `VarHandleGuards.guard_*_V` calls it
+    for an access that returns a value), and the JVM then leaves the value unused. -/
 def RetTy.proj : (t : RetTy) → Option Value → Option t.Carrier
-  | .void, none => some ()
+  | .void, _ => some ()
   | .int, some (.int v) => some v
   | .long, some (.long v) => some v
   | .float, some (.float v) => some v

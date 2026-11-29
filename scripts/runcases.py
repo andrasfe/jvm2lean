@@ -3,8 +3,10 @@
 
 Usage: scripts/runcases.py <jvmrun> <program.ir> <cases> <settings> <out> [--expected <file>]
 
-The cases are cut into consecutive blocks, one per process (JVM2LEAN_THREADS, default 2); the
-outputs are concatenated in order, so the result is the same as that of one run.
+The cases are dealt out to the processes in turn (JVM2LEAN_THREADS, default 2) — the slow
+ones of a suite stand together, and consecutive blocks would leave one process with all of
+them —; the outcomes are put back in the order of the cases, so the result is the same as
+that of one run.
 
 With --expected (the JVM's outcomes): a case whose outcome is the same in the interpreter's
 three test environments but is not the JVM's is run again in twelve more environments.  If the
@@ -70,7 +72,7 @@ def main():
     jobs = max(1, min(jobs, len(cases)))
     procs = []
     for k in range(jobs):
-        part = cases[len(cases) * k // jobs:len(cases) * (k + 1) // jobs]
+        part = cases[k::jobs]
         pc = f"{out}.part{k}.cases"
         with open(pc, "w", encoding="utf-8") as f:
             f.write("".join("".join(c) for c in part))
@@ -79,11 +81,17 @@ def main():
     rc = 0
     for p in procs:
         rc = max(rc, p.wait())
+    lines = {}
+    for k in range(jobs):
+        for line in open(f"{out}.part{k}", encoding="utf-8"):
+            lines[line.split(" ", 1)[0].rstrip("\n")] = line if line.endswith("\n") else line + "\n"
+        os.remove(f"{out}.part{k}")
+        os.remove(f"{out}.part{k}.cases")
     with open(out, "w", encoding="utf-8") as f:
-        for k in range(jobs):
-            f.write(open(f"{out}.part{k}", encoding="utf-8").read())
-            os.remove(f"{out}.part{k}")
-            os.remove(f"{out}.part{k}.cases")
+        for c in cases:
+            line = lines.get(c[0].split(" ", 2)[1])
+            if line is not None:
+                f.write(line)
     if rc == 0 and expected:
         recheck(jvmrun, ir, cases, settings, out, expected)
     return rc

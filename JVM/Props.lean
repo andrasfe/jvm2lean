@@ -52,4 +52,35 @@ theorem nanBits_all : nanBits (BitVec.ofNat 64 (2 ^ 53 - 1)) 64 52 = 0xFFFFFFFFF
 theorem nanBits_float_canonical : nanBits 0#64 32 23 = 0x7FC00000 := by decide
 theorem nanBits_float_negative : nanBits (BitVec.ofNat 64 (2 ^ 23 + 5)) 32 23 = 0xFF800005 := by decide
 
+/-! ### Classes defined at run time (`definableMatch`)
+
+The class files the translator makes definable today are all in several pieces (their name is
+nowhere but in its own constant-pool entries), so no run shows what holds for one in one
+piece. -/
+
+/-- A class table with one class, `A`. -/
+def oneClass : ClassTable := fun c => if c = 0 then some { name := "A", supers := [], fields := #[] } else none
+
+/-- A class file in one piece is the class under the name it was generated with ... -/
+theorem definable_onePiece_ownName : definableMatch oneClass [1, 0, 1, 65] [65] [9, 8, 7] (0, [[9, 8, 7]]) = true := by decide
+
+/-- ... and under no other name, ... -/
+theorem definable_onePiece_otherName : definableMatch oneClass [1, 0, 1, 66] [66] [9, 8, 7] (0, [[9, 8, 7]]) = false := by decide
+
+/-- ... while one in pieces is the class under any name that is put between the pieces. -/
+theorem definable_pieces_anyName : definableMatch oneClass [1, 0, 1, 66] [66] [9, 1, 0, 1, 66, 7] (0, [[9], [7]]) = true := by decide
+
+/-- Other bytes are not the class. -/
+theorem definable_otherBytes : definableMatch oneClass [1, 0, 1, 65] [65] [9, 8, 6] (0, [[9, 8, 7]]) = false := by decide
+
+/-! ### The mark of a flush (`endsWithSync`)
+
+What a deflater has written is the environment's; the test environments never make it exactly
+the four bytes of the mark. -/
+
+theorem sync_exactly : endsWithSync #[0, 0, 255, 255] = true := by decide
+theorem sync_after : endsWithSync #[120, 156, 0, 0, 0, 255, 255] = true := by decide
+theorem sync_short : endsWithSync #[0, 255, 255] = false := by decide
+theorem sync_other : endsWithSync #[1, 0, 255, 255, 0] = false := by decide
+
 end JVM.Props

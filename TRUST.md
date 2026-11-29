@@ -66,7 +66,9 @@ specification or, where that is silent, from what HotSpot does.
   it, and in each of them the wall clock is one clock (`System.currentTimeMillis` and the
   JVM's high-resolution time read the same, advancing): with two unrelated clocks the
   JDK's `Clock.currentInstant` ends in `InternalError`, which every run that creates a
-  timestamp would then have as one of its outcomes.
+  timestamp would then have as one of its outcomes. In each of them, too, the program may
+  read, write and execute every file that exists (the tests run as the owner of their
+  files); in the model whether it may is the environment's answer (`access`).
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -184,12 +186,121 @@ specification or, where that is silent, from what HotSpot does.
   in the differential tests such a run is *environment-dependent* unless its outcome does
   not depend on the answers. The tests run in a directory the harness empties before every
   run (so every test environment knows it is empty) and compare what is in it afterwards.
+  What the program sets with `chmod` is what `stat` reports afterwards; whether the program
+  may read, write or execute something (`access`) stays the environment's answer (the
+  model has no users). A file can be mapped into memory (`FileChannel.map`): a shared
+  mapping *is* the contents of the file — one block of bytes in the model, so writes
+  through the mapping are in the file and the other way round — and a private mapping is a
+  copy.
   The resources of the run-time image are not environment: the translator records their
-  names, and for `java.base` their bytes. Nor is which files the installation has: the
+  names, and for `java.base` (and `java.xml`, for a program that has classes of it) their
+  bytes; a `jrt:` URL reads them from the same tables. Nor is which files the installation has: the
   harness records the files in the JDK's `conf` and `lib` directories (and the contents of
   its configuration), and every test environment has exactly those — so the optional
   files the JDK looks for (`lib/currency.properties`, ...) are absent in the model as they
   are in the installation the tests ran on.
+
+- **A process the program starts is the environment's.** Whether it starts (a program
+  named by an absolute path that is not there does not: `Exec failed, error: 2 (No such
+  file or directory)`; nor does a directory), its process id, what it writes to its standard output
+  and standard error, and the status it ends with are `JVM.Env`'s answers; what the program
+  writes to it goes nowhere the program can see. The JDK's own code does the rest: the
+  pipes' streams, the thread that waits for the process to end, `waitFor`, `exitValue`,
+  `isAlive`. So a statement about a run that starts a process holds for whatever the
+  process does, and the differential tests can only compare such a run where the outcome
+  does not depend on it. Listing processes and their details (`ProcessHandle.children`,
+  `info()`) is unsupported.
+
+- **Sockets: the loopback inside the model, everything else the environment's.** A socket
+  is a descriptor with a record in the heap: its state, the addresses and ports of its
+  ends, and what has been sent to it — the bytes of a connection, the connections that
+  wait to be accepted, the datagrams that wait to be received. A connection to the
+  loopback address on a port on which a socket of the program listens is made inside the
+  model: what one end writes is what the other reads, in order; how many bytes one `read`
+  delivers is the environment's choice. A datagram to the loopback address goes to the
+  datagram socket of the program that is bound to its port (a connected one takes those of
+  its peer only), unless the environment loses it or lets it overtake others on the way;
+  the assumption made is that no datagram arrives twice. A connected datagram socket that
+  sends to a port nobody has may be told so (`PortUnreachableException`): the
+  environment's choice.
+
+  *Nothing arrives at once.* How much of what was sent has arrived when the other end
+  looks is the environment's choice (the real JVM, asked right after a write on the same
+  machine, finds nothing about half the time). A reader that does not wait — `read`,
+  `accept` or `receive` on a socket that does not block, `poll` or `select` with a
+  time-out, `available` — gets what has arrived by then, which may be nothing; a reader
+  that waits gets something. `accept`, `read`, `receive` and `poll` wait on the machine
+  with threads. What is written to a pipe is there at once.
+
+  Selectors: the model has the native side of two providers. The system's own on macOS
+  and the BSDs, kqueue (`KQueue.create`, `register`, `poll`: a descriptor with a list of
+  registrations, and the events that have come written as the records the JDK reads),
+  which also carries the asynchronous channels; and the JDK's portable one, `poll(2)` over
+  the registered sockets (`-Djava.nio.channels.spi.SelectorProvider=
+  sun.nio.ch.PollSelectorProvider`). The differential tests run with the first and, in
+  the suite of direct calls, with the second. Linux's epoll is native code the model does
+  not have: a program for Linux must be run with the portable provider.
+
+  Any other connection goes to the environment: whether it is made (`Connection refused`)
+  and what comes back through it are `JVM.Env`'s answers, as are the port the system
+  picks, the local address of a datagram socket connected to another machine, what a host
+  name resolves to (the message of an `UnknownHostException` is the resolver's own text:
+  an object of which the model knows only the identity) and the name of the machine. A
+  datagram to another machine is not heard of again. The natives that hand Java objects to
+  the JDK (`Net.accept`, `Net.localInetAddress`, `lookupAllHostAddr`) are Java code of the
+  model (`java.net.ModelNet`, `tools/rt`) that makes the objects libnet makes; the layout
+  of a socket address in memory, which only `sun.nio.ch.NativeSocketAddress` reads, is the
+  model's own.
+
+  *The world outside connects, too.* A socket of the program that listens may get a
+  connection, and a datagram socket a datagram, from outside the program: whether somebody
+  comes, who, and with what bytes are the environment's words, asked whenever the program
+  looks or waits at such a socket. (A server's
+  behaviour towards clients it does not contain is a statement about every such
+  environment; in the typical test environments nobody comes, and the differential tests,
+  which cannot play the stranger, compare those.)
+
+  *Binding a port that a socket of the program has* is decided where Linux, macOS and
+  Windows agree — a socket without `SO_REUSEADDR` and `SO_REUSEPORT` cannot; nor can one
+  bind the address of a listening socket unless both have `SO_REUSEPORT` — and is
+  `unsupported` where they differ or where two sockets would share a port
+  (`JVM.sockBind` has the table). Which option numbers mean `SO_REUSEADDR` and
+  `SO_REUSEPORT` is the system's numbering: the environment's answer. Whether a port
+  nobody of the program has is free is the environment's.
+
+  *Options.* A value the program sets may be refused by the system (then the run is
+  `unsupported`: the model does not know the system's message) and reads back as the
+  system keeps it: 0 as 0, any other value possibly adjusted (the environment's choice;
+  the size of a buffer is rounded or capped on real systems). After a datagram socket is
+  disconnected, what local address it has is the system's way (the environment chooses
+  among the three ways known); the JDK looks and repairs the socket, as on a real system.
+
+  *Buffers have an end.* How many bytes the buffers between the two ends of a connection
+  (or of a pipe) hold is the environment's word when the connection is made, and so is
+  how many bytes the other end of a connection to another machine takes in all. On a
+  socket that does not block, a write takes as many bytes as there is room for, or fewer
+  (the environment's choice, one at least), and none if there is no room (the channel's
+  `write` returns 0). On a socket that blocks, a write takes them all: it waits, on the
+  machine with threads, for the other end to read — for ever, if nobody does. A datagram is not kept back by a full buffer: the environment may lose
+  any datagram.
+
+  After an end is closed with unread data, or while the other end still writes, whether a
+  later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
+  environment's choice. An end closed with `SO_LINGER` and no time breaks the connection
+  off: the other end reads what had arrived and then gets the error, not the end of the
+  stream. When as many connections wait to be accepted as the listening socket asked room
+  for, what happens to one more — it is made, refused, or waits (`unsupported`) — is the
+  environment's choice.
+
+  *Groups (multicast).* A datagram to a group leaves by the interface the program has set
+  for such (without one, which the system would take is its own: `unsupported`) and comes
+  back to the sockets of the program that are members of the group on that interface and
+  have the port — unless the sender has turned that off; which option does, and whether
+  the system lets a socket join, are the environment's words. What other machines do with
+  the datagram is not the program's to see.
+
+  Unsupported: binding to an address other than the wildcard and the loopback address,
+  and failures of `connect` other than a refusal.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),
@@ -287,8 +398,12 @@ specification or, where that is silent, from what HotSpot does.
   (`ThreadBuilders.BoundVirtualThread`, the JDK's implementation for JVMs without
   continuations), so a virtual thread is a thread like any other to the scheduler, which
   the environment is.
-  Otherwise the assumptions hold for a default `java` command:
-  - no garbage collector: a `Reference` is never cleared, a finalizer or cleaner never runs;
+  Beyond that the model assumes:
+  - no garbage collection: a `Reference` is never cleared, a finalizer or cleaner never
+    runs, `System.gc()` does nothing. That is one of the behaviours the specification
+    allows a JVM (it need never collect), not the one HotSpot usually shows: a program
+    that waits for a reference to be cleared does not get there in the model, and a result
+    that depends on whether one has been cleared is the model's "not cleared";
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
   - no class-data archive (the JDK computes at start-up what an archive would hold; by the
@@ -298,8 +413,7 @@ specification or, where that is silent, from what HotSpot does.
     with another width than the field's reads and writes the bytes of its slot, and access
     outside an object is unsupported;
   - writing to standard output and standard error succeeds. What is written is part of the
-    outcome and is compared byte for byte;
-  - method handles other than `VarHandle`s are unsupported.
+    outcome and is compared byte for byte.
 
 - **Threads.** `JVM.run`, which the theorems of this project are about, is the semantics of
   one thread: `Thread.start`, `Object.wait`, `LockSupport.park` end a run of it as
@@ -357,8 +471,12 @@ specification or, where that is silent, from what HotSpot does.
     object of which only the identity is known. A frame's line number is exact; its
     bytecode index is unsupported (the model numbers instructions, not bytes), as are the
     local variables of frames (`LiveStackFrame`);
-  - the stack trace of another thread (`Thread.getStackTrace`, `getAllStackTraces`) is
-    unsupported.
+  - the stack trace of another thread (`Thread.getStackTrace`) is the thread's frames at
+    that moment of the run, innermost first: the native method it waits in or the method it
+    runs, then the methods that wait for it (below those of the first thread, the frames of
+    the program's caller); where the other thread is at that moment is the schedule's, so
+    the environment's. `Thread.getAllStackTraces` — the JVM's own threads are among "all" —
+    is unsupported.
 
 - **Exceptions the JVM raises itself** are objects of the real classes, created by running
   their constructors. Their detail messages are not specified; the model has HotSpot's
@@ -415,6 +533,13 @@ specification or, where that is silent, from what HotSpot does.
   pattern `switch` they mirror the code the JDK itself generates. The name of a class the
   JVM generates at run time (a lambda's class) is unspecified, and unsupported to ask for.
 
+- **Preview features** of the JDK the tools run on are part of the model like any other:
+  class files compiled with `--enable-preview` are translated, and the differential tests
+  of `tests/preview` are compiled and run on the real JVM with that option
+  (`scripts/preview.sh`). For Java 25 that is primitive types in patterns, `instanceof`
+  and `switch` (the converter mirrors `SwitchBootstraps` for primitive selectors and
+  labels), structured concurrency and stable values (Java code of the JDK, run as it is).
+
 - **Floating point** is IEEE 754 binary32/binary64 with round-to-nearest-even, written from
   scratch on bit patterns (`JVM/Float.lean`; Lean's own `Float` is opaque to the kernel).
   The model has exactly one NaN.
@@ -424,7 +549,10 @@ specification or, where that is silent, from what HotSpot does.
   instruction. Access control is not checked: code compiled by javac never violates it.
 
 - **Verified bytecode is assumed.** On states the JVM verifier excludes the model yields
-  `Outcome.stuck`. The differential tests treat `stuck` as a failure.
+  `Outcome.stuck`. The differential tests treat `stuck` as a failure. One thing the
+  verifier does not exclude: the JVM's linkers of method handles may return a value to a
+  call that expects none (`VarHandleGuards.guard_*_V`); the value is dropped, as HotSpot
+  leaves it unused (`RetTy.proj`).
 
 - **Not modelled at all:** resource exhaustion (`StackOverflowError`, `OutOfMemoryError`),
   writing files, the file API of `java.nio`, the network, processes.

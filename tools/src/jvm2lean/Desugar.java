@@ -402,7 +402,8 @@ public final class Desugar {
             throw new Unsupported("pattern switch with an unexpected call-site type");
         }
         ClassDesc selector = type.parameterType(0);
-        if (selector.isPrimitive()) throw new Unsupported("pattern switch on a primitive type (a preview feature)");
+        if (selector.descriptorString().equals("V")) throw new Unsupported("pattern switch on void");
+        if (selector.isPrimitive() && !bsm.equals("typeSwitch")) throw new Unsupported("enum switch on a primitive type");
         List<Object> labels = new ArrayList<>();
         boolean constantsOnly = true;
         for (ConstantDesc c : x.bootstrapArgs()) {
@@ -422,10 +423,23 @@ public final class Desugar {
                 if (e != null) {
                     labels.add(e);
                 } else if (c instanceof ClassDesc cd) {
-                    if (cd.isPrimitive()) throw new Unsupported("pattern switch with a primitive type pattern (a preview feature)");
+                    if (cd.descriptorString().equals("V")) throw new Unsupported("pattern switch with the label void");
                     labels.add(cd);
-                } else if (c instanceof String || c instanceof Integer) {
+                } else if (c instanceof String || c instanceof Integer || c instanceof Long || c instanceof Float || c instanceof Double) {
                     labels.add(c);
+                } else if (c instanceof java.lang.constant.DynamicConstantDesc<?> d
+                        && d.bootstrapMethod().owner().descriptorString().equals("Ljava/lang/invoke/ConstantBootstraps;")
+                        && d.bootstrapMethod().methodName().equals("primitiveClass")
+                        && d.constantName().length() == 1 && PRIMS.contains(d.constantName())) {
+                    // (a primitive type as a label: the dynamic constant that is its Class object)
+                    labels.add(ClassDesc.ofDescriptor(d.constantName()));
+                } else if (c instanceof java.lang.constant.DynamicConstantDesc<?> d
+                        && d.bootstrapMethod().owner().descriptorString().equals("Ljava/lang/invoke/ConstantBootstraps;")
+                        && d.bootstrapMethod().methodName().equals("getStaticFinal") && d.bootstrapArgs().length == 0
+                        && d.constantType().equals(ConstantDescs.CD_Boolean)
+                        && (d.constantName().equals("TRUE") || d.constantName().equals("FALSE"))) {
+                    // (true and false as labels: Boolean.TRUE and Boolean.FALSE)
+                    labels.add(Boolean.valueOf(d.constantName().equals("TRUE")));
                 } else {
                     throw new Unsupported("pattern switch with a label of an unexpected kind (a preview feature?)");
                 }
@@ -461,24 +475,83 @@ public final class Desugar {
                     cb.loadConstant(labels.size()).ireturn();
                     cb.labelBinding(general);
                 }
-                typeSwitch(cb, selector, labels);
+                if (selector.isPrimitive()) {
+                    // (SwitchBootstraps makes a method of (Object, int) and adapts it to the call
+                    // site: the value arrives boxed.  Here the method is of the call site's type
+                    // and boxes it itself.)
+                    TypeKind k = TypeKind.from(selector);
+                    ClassDesc w = WRAPPERS[primIndex(selector)];
+                    cb.loadLocal(k, 0).invokestatic(w, "valueOf", MethodTypeDesc.of(w, selector)).astore(k.slotSize() + 1);
+                    typeSwitch(cb, selector, labels, k.slotSize() + 1, k.slotSize(), k.slotSize() + 2);
+                } else {
+                    typeSwitch(cb, selector, labels, 0, 1, 2);
+                }
             });
         });
         return new Site(synthName, "typeSwitch", type.descriptorString(), bytes);
     }
 
-    /** Mirror of {@code SwitchBootstraps.generateTypeSwitchSkeleton}: locals 0 = selector, 1 = restart index. */
-    private static void typeSwitch(CodeBuilder cb, ClassDesc selector, List<Object> labels) {
+    // The primitive types and their wrappers, as sun.invoke.util.Wrapper has them.
+    private static final String PRIMS = "ZBSCIJFD";
+    private static final ClassDesc[] WRAPPERS = {
+        ConstantDescs.CD_Boolean, ConstantDescs.CD_Byte, ConstantDescs.CD_Short, ConstantDescs.CD_Character,
+        ConstantDescs.CD_Integer, ConstantDescs.CD_Long, ConstantDescs.CD_Float, ConstantDescs.CD_Double};
+    // Wrapper.numericClass and Wrapper.superClasses: byte 1, char 2, short 4, int 8, long 16, float 32, double 64
+    private static final int[] NUMERIC_CLASS = {0, 1, 4, 2, 8, 16, 32, 64};
+    private static final int[] SUPER_CLASSES = {0, 1 | 4 | 8 | 16 | 32 | 64, 4 | 8 | 16 | 32 | 64, 2 | 8 | 16 | 32 | 64, 8 | 16 | 32 | 64, 16 | 32 | 64, 32 | 64, 64};
+
+    /** The place of a primitive type in {@link #PRIMS}; -1 for any other type. */
+    private static int primIndex(ClassDesc c) {
+        return c.isPrimitive() ? PRIMS.indexOf(c.descriptorString()) : -1;
+    }
+
+    private static int wrapperIndex(ClassDesc c) {
+        for (int i = 0; i < WRAPPERS.length; i++) if (WRAPPERS[i].equals(c)) return i;
+        return -1;
+    }
+
+    /** Wrapper.asPrimitiveType: the primitive type of a wrapper class; any other type itself. */
+    private static ClassDesc asPrimitive(ClassDesc c) {
+        int w = wrapperIndex(c);
+        return w < 0 ? c : ClassDesc.ofDescriptor(PRIMS.substring(w, w + 1));
+    }
+
+    /** SwitchBootstraps.unconditionalExactnessCheck. */
+    private static boolean unconditionallyExact(ClassDesc selector, ClassDesc target) {
+        int s = primIndex(selector), t = primIndex(target);
+        if (s >= 0 && target.equals(WRAPPERS[s])) return true;
+        if (selector.equals(target)) return true;
+        if (s < 0 || t < 0) return false;
+        boolean strictSubRange = (SUPER_CLASSES[s] & NUMERIC_CLASS[t]) != 0 && s != t;
+        String st = selector.descriptorString() + target.descriptorString();
+        return strictSubRange && !(st.equals("BC") || st.equals("IF") || st.equals("JD") || st.equals("JF"));
+    }
+
+    /** SwitchBootstraps.isNotValidPair (for a label that is a class). */
+    private static boolean notValidPair(ClassDesc selector, ClassDesc label) {
+        boolean boolLabel = label.descriptorString().equals("Z") || label.equals(ConstantDescs.CD_Boolean);
+        boolean boolSelector = selector.descriptorString().equals("Z");
+        return (boolSelector && !boolLabel) || (!boolSelector && selector.isPrimitive() && boolLabel);
+    }
+
+    private static final String[] PRIM_NAMES = {"Boolean", "Byte", "Short", "Char", "Int", "Long", "Float", "Double"};
+
+    /**
+     * Mirror of {@code SwitchBootstraps.generateTypeSwitchSkeleton}.  Locals: {@code sel} the
+     * selector (an object: a primitive selector boxed), {@code idx} the restart index, {@code tmp}
+     * free.
+     */
+    private static void typeSwitch(CodeBuilder cb, ClassDesc selector, List<Object> labels, int sel, int idx0, int tmp) {
         int n = labels.size();
-        cb.iload(1).loadConstant(n + 1)
-            .invokestatic(CD_Objects, "checkIndex", MethodTypeDesc.ofDescriptor("(II)I")).pop().aload(0);
+        cb.iload(idx0).loadConstant(n + 1)
+            .invokestatic(CD_Objects, "checkIndex", MethodTypeDesc.ofDescriptor("(II)I")).pop().aload(sel);
         Label nonNull = cb.newLabel();
         cb.ifnonnull(nonNull).iconst_m1().ireturn().labelBinding(nonNull);
         if (n == 0) {
             cb.loadConstant(0).ireturn();
             return;
         }
-        cb.iload(1);
+        cb.iload(idx0);
         Label dflt = cb.newLabel();
         Label[] caseTargets = new Label[n];
         Label[] caseNext = new Label[n];
@@ -498,30 +571,79 @@ public final class Desugar {
             Object label = labels.get(idx);
             cb.labelBinding(caseTargets[idx]);
             if (label instanceof ClassDesc cd) {
-                // a label that is the selector's static type always matches (the selector is not null)
-                if (!cd.equals(selector)) cb.aload(0).instanceOf(cd).ifeq(next);
+                if (notValidPair(selector, cd)) {
+                    cb.goto_(next);
+                    continue;
+                } else if (unconditionallyExact(selector, cd)) {
+                    // (the selector's own type, or one every value of it converts to exactly:
+                    // always a match; the selector is not null)
+                } else if (cd.isPrimitive()) {
+                    ClassDesc from = asPrimitive(selector);
+                    if (!selector.isPrimitive() && wrapperIndex(selector) < 0) {
+                        // Object o: o instanceof float  <=>  o instanceof Float
+                        cb.aload(sel).instanceOf(WRAPPERS[primIndex(cd)]).ifeq(next);
+                    } else if (!unconditionallyExact(from, cd)) {
+                        // int i or Integer i: i instanceof float  <=>  the conversion is exact
+                        String f = from.descriptorString();
+                        boolean wide = f.equals("J") || f.equals("F") || f.equals("D");
+                        Label notNumber = cb.newLabel();
+                        cb.aload(sel).instanceOf(CD_Number);
+                        if (wide) cb.ifeq(next); else cb.ifeq(notNumber);
+                        cb.aload(sel).checkcast(CD_Number);
+                        if (f.equals("J")) {
+                            cb.invokevirtual(CD_Number, "longValue", MethodTypeDesc.of(ConstantDescs.CD_long));
+                        } else if (f.equals("F")) {
+                            cb.invokevirtual(CD_Number, "floatValue", MethodTypeDesc.of(ConstantDescs.CD_float));
+                        } else if (f.equals("D")) {
+                            cb.invokevirtual(CD_Number, "doubleValue", MethodTypeDesc.of(ConstantDescs.CD_double));
+                        } else {
+                            Label compare = cb.newLabel();
+                            cb.invokevirtual(CD_Number, "intValue", MethodTypeDesc.of(ConstantDescs.CD_int)).goto_(compare);
+                            cb.labelBinding(notNumber).aload(sel).instanceOf(CD_Character).ifeq(next);
+                            cb.aload(sel).checkcast(CD_Character).invokevirtual(CD_Character, "charValue", MethodTypeDesc.of(ConstantDescs.CD_char));
+                            cb.labelBinding(compare);
+                        }
+                        // SwitchBootstraps.TypePairs: from byte, short and char as from int
+                        int fromIdx = wide ? primIndex(from) : PRIMS.indexOf('I');
+                        ClassDesc fromType = ClassDesc.ofDescriptor(PRIMS.substring(fromIdx, fromIdx + 1));
+                        cb.invokestatic(ClassDesc.of("java.lang.runtime.ExactConversionsSupport"),
+                            "is" + PRIM_NAMES[fromIdx] + "To" + PRIM_NAMES[primIndex(cd)] + "Exact",
+                            MethodTypeDesc.of(ConstantDescs.CD_boolean, fromType)).ifeq(next);
+                    }
+                } else {
+                    cb.aload(sel).instanceOf(cd).ifeq(next);
+                }
             } else if (label instanceof EnumLabel e) {
                 // SwitchBootstraps.ResolvedEnumLabels.test: an enum of the label's class that is the
                 // constant Enum.valueOf finds under the label's name (none: no match)
-                cb.aload(0).instanceOf(CD_Enum).ifeq(next);
-                cb.aload(0).checkcast(CD_Enum).invokevirtual(CD_Enum, "getDeclaringClass", MethodTypeDesc.of(ConstantDescs.CD_Class));
+                cb.aload(sel).instanceOf(CD_Enum).ifeq(next);
+                cb.aload(sel).checkcast(CD_Enum).invokevirtual(CD_Enum, "getDeclaringClass", MethodTypeDesc.of(ConstantDescs.CD_Class));
                 cb.ldc(e.cls()).if_acmpne(next);
                 cb.trying(
                     b -> b.ldc(e.cls()).ldc(e.name()).invokestatic(CD_Enum, "valueOf",
-                        MethodTypeDesc.of(CD_Enum, ConstantDescs.CD_Class, ConstantDescs.CD_String)).astore(2),
+                        MethodTypeDesc.of(CD_Enum, ConstantDescs.CD_Class, ConstantDescs.CD_String)).astore(tmp),
                     c -> c.catching(ClassDesc.of("java.lang.IllegalArgumentException"), h -> h.pop().goto_(next)));
-                cb.aload(2).aload(0).if_acmpne(next);
+                cb.aload(tmp).aload(sel).if_acmpne(next);
             } else if (label instanceof String s) {
-                cb.ldc(s).aload(0).invokevirtual(ConstantDescs.CD_Object, "equals",
+                cb.ldc(s).aload(sel).invokevirtual(ConstantDescs.CD_Object, "equals",
                     MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object)).ifeq(next);
-            } else {
+            } else if (label instanceof Integer) {
                 Label compare = cb.newLabel();
                 Label notNumber = cb.newLabel();
-                cb.aload(0).instanceOf(CD_Number).ifeq(notNumber);
-                cb.aload(0).checkcast(CD_Number).invokevirtual(CD_Number, "intValue", MethodTypeDesc.of(ConstantDescs.CD_int)).goto_(compare);
-                cb.labelBinding(notNumber).aload(0).instanceOf(CD_Character).ifeq(next);
-                cb.aload(0).checkcast(CD_Character).invokevirtual(CD_Character, "charValue", MethodTypeDesc.of(ConstantDescs.CD_char));
+                cb.aload(sel).instanceOf(CD_Number).ifeq(notNumber);
+                cb.aload(sel).checkcast(CD_Number).invokevirtual(CD_Number, "intValue", MethodTypeDesc.of(ConstantDescs.CD_int)).goto_(compare);
+                cb.labelBinding(notNumber).aload(sel).instanceOf(CD_Character).ifeq(next);
+                cb.aload(sel).checkcast(CD_Character).invokevirtual(CD_Character, "charValue", MethodTypeDesc.of(ConstantDescs.CD_char));
                 cb.labelBinding(compare).loadConstant((Integer) label).if_icmpne(next);
+            } else {
+                // a constant of long, float, double or boolean: equal to the boxed selector
+                // (Long.equals, ...)
+                ClassDesc w = label instanceof Long ? ConstantDescs.CD_Long : label instanceof Float ? ConstantDescs.CD_Float
+                    : label instanceof Double ? ConstantDescs.CD_Double : ConstantDescs.CD_Boolean;
+                if (label instanceof Boolean b) cb.loadConstant(b ? 1 : 0); else cb.loadConstant((ConstantDesc) label);
+                cb.invokestatic(w, "valueOf", MethodTypeDesc.of(w, asPrimitive(w)));
+                cb.aload(sel).invokevirtual(ConstantDescs.CD_Object, "equals",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object)).ifeq(next);
             }
             cb.loadConstant(idx).ireturn();
         }

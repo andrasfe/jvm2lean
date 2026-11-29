@@ -593,7 +593,7 @@ theorem runThreads_one (n : Nat) (r : Req) (o : Outcome) (hr : run P n r = some 
     (hq : quietRun P n r = true) (cfg : Config) (hc : Config.start r = some cfg) :
     ∃ m, ∀ k, m ≤ k → runThreads env refl P k cfg = some o := by
   unfold Config.start at hc
-  cases hl : r.heap.named.lookup "thread" with
+  cases hl : r.heap.thread with
   | none => simp [hl] at hc
   | some t =>
     simp only [hl, Option.some.injEq] at hc

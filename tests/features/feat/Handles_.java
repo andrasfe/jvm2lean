@@ -112,6 +112,29 @@ public class Handles_ {
             + " " + label.invokeWithArguments(Arrays.asList(s, a));
     }
 
+    static String mix(String s, int i, long l, double d) {
+        return s + "/" + i + "/" + l + "/" + d;
+    }
+
+    static double sum(double x, double y, double z) {
+        return x + y + z;
+    }
+
+    /** Values bound to a handle are kept, with the handle, in an object of a class for their
+     *  kinds.  The JDK has the classes for a few combinations ready; for any other it makes
+     *  the class when the handle is bound (here: an int; an int and a long; a long; two
+     *  doubles). */
+    public static String boundKinds(int a, long b) throws Throwable {
+        MethodHandle mix = L.findStatic(Handles_.class, "mix", MethodType.methodType(String.class, String.class, int.class, long.class, double.class));
+        MethodHandle i = MethodHandles.insertArguments(mix, 1, a);
+        MethodHandle ij = MethodHandles.insertArguments(i, 1, b);
+        MethodHandle j = MethodHandles.insertArguments(mix, 2, b);
+        MethodHandle sum = L.findStatic(Handles_.class, "sum", MethodType.methodType(double.class, double.class, double.class, double.class));
+        MethodHandle dd = MethodHandles.insertArguments(sum, 0, a / 2.0, 0.25);
+        return (String) i.invokeExact("s", b, 1.5) + " " + (String) ij.invokeExact("t", 2.5) + " " + (String) j.invokeExact("u", a, 0.5)
+            + " " + (double) dd.invokeExact(1.0);
+    }
+
     public static String combined(int a, String s) throws Throwable {
         MethodHandle length = L.findVirtual(String.class, "length", MethodType.methodType(int.class));
         MethodHandle max = L.findStatic(Math.class, "max", MethodType.methodType(int.class, int.class, int.class));

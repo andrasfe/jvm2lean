@@ -52,6 +52,8 @@ def main (args : List String) : IO UInt32 := do
           out.putStr line
           out.putStrLn s!" | steps {steps}"
         else out.putStrLn line
+        -- (a case may take long: what is done is there to be read)
+        out.flush
       return 0
     | .error e, _, _ => IO.eprintln s!"program: {e}"; return 2
     | _, .error e, _ => IO.eprintln s!"cases: {e}"; return 2

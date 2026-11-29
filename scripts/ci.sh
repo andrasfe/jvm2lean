@@ -4,6 +4,11 @@
 #   LIFT=full scripts/ci.sh       check every lifting proof (hours)
 #   MUTATION=full scripts/ci.sh   all mutants
 #   LIFT=skip / MUTATION=skip     leave that part out
+#   FROM=<n> BASE=<commit>        start at step n (9 or later): for a run that stopped there after
+#                                 the steps before it passed on BASE (its log says so), when only
+#                                 what the later steps read was changed since (tests of the feature
+#                                 suites, the list of equivalent mutants).  Checked: HEAD differs
+#                                 from BASE in nothing else, and the tree is as committed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -12,9 +17,32 @@ cd "$ROOT"
 # subject method than the lock file says; the report states the numbers that were run.
 JAVA_PACKAGES="${QUICK_JAVA_PACKAGES:-$JAVA_PACKAGES}"
 SUBJECT_CASES="${QUICK_SUBJECT_CASES:-$SUBJECT_CASES}"
-step() { printf '\n=== %s ===\n' "$1"; }
+FROM="${FROM:-1}"
+# step <n> <title>: the heading; false if the step is not run again (FROM)
+step() {
+  if [ "$1" -lt "$FROM" ]; then printf '\n=== %s. %s === (passed on %s, not repeated)\n' "$1" "$2" "$BASE"; return 1; fi
+  printf '\n=== %s. %s ===\n' "$1" "$2"
+}
+if [ "$FROM" -gt 1 ]; then
+  : "${BASE:?FROM needs BASE, the commit on which the steps before it passed}"
+  [ "$FROM" -ge 9 ] || { echo "FROM: 9 or later (the steps before it read the same sources as one another)" >&2; exit 1; }
+  # what only the steps from 9 on read (and this script, which the run on BASE had as it was then)
+  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md')
+  if ! git diff --quiet "$BASE" HEAD -- . "${LATER[@]}" || [ -n "$(git status --porcelain --untracked-files=no -- . "${LATER[@]}")" ]; then
+    echo "FROM=$FROM: the tree differs from $BASE in what the steps before $FROM read:" >&2
+    { git diff --stat "$BASE" HEAD -- . "${LATER[@]}"; git status --porcelain --untracked-files=no -- . "${LATER[@]}"; } >&2
+    exit 1
+  fi
+  for f in out/specs/tests.json out/audit/theorems.txt out/audit/audit.log; do
+    [ -s "$f" ] || { echo "FROM=$FROM: $f, which a step before $FROM writes, is not there" >&2; exit 1; }
+  done
+  echo "steps before $FROM: passed on $(git rev-parse --short "$BASE"); HEAD ($(git rev-parse --short HEAD)) differs from it only in what the later steps read"
+  # the tools and the interpreter of this tree (unchanged sources: nothing to rebuild, or the same again)
+  ./scripts/build_tools.sh
+  ./scripts/lake.sh build JVM jvmrun
+fi
 
-step "1. toolchain"
+if step 1 "toolchain"; then
 GOT_JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.version = //p')"
 if [ "$GOT_JDK" != "$JDK_VERSION" ]; then
   echo "JDK $GOT_JDK found, the lock file pins $JDK_VERSION (generated code would not be reproducible)" >&2
@@ -22,23 +50,27 @@ if [ "$GOT_JDK" != "$JDK_VERSION" ]; then
 fi
 ./scripts/build_tools.sh
 ./scripts/fetch_subject.sh
+fi
 
-step "2. generate the Lean program; it must be the one recorded in Gen.digest"
+if step 2 "generate the Lean program; it must be the one recorded in Gen.digest"; then
 ./scripts/convert.sh
 python3 scripts/gendigest.py --check
+fi
 
-step "3. no sorry / axiom / native_decide in any Lean source, written or generated"
+if step 3 "no sorry / axiom / native_decide in any Lean source, written or generated"; then
 python3 scripts/forbid.py
+fi
 
-step "4. build the model and the interpreter; regenerate the test-derived theorems"
+if step 4 "build the model and the interpreter; regenerate the test-derived theorems"; then
 ./scripts/lake.sh build JVM jvmrun
 python3 scripts/tests2lean.py "subjects/$SUBJECT_NAME" out/gen/manifest.json .lake/build/bin/jvmrun \
   Specs/TheAlgorithms/Tests.lean out/specs/tests.json
 # the committed theorems are the generated ones
 git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithms/Tests
 test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests)"
+fi
 
-step "5. check proofs: the program, the specifications, and lifting equivalences"
+if step 5 "check proofs: the program, the specifications, and lifting equivalences"; then
 ./scripts/lake.sh build Gen.Base audit
 # the kernel replays the subject's unit tests: a few GB per module, so KERNEL_JOBS (default: as
 # many as JVM2LEAN_THREADS) says how many of them are checked at a time
@@ -52,8 +84,9 @@ case "${LIFT:-sample}" in
         ./scripts/lake.sh build $LIFT_MODS ;;
 esac
 echo "lifting proofs checked in this run: ${LIFT:-sample} ($(echo $LIFT_MODS | wc -w | tr -d ' ') modules named)"
+fi
 
-step "6. kernel-level axiom audit of everything built"
+if step 6 "kernel-level axiom audit of everything built"; then
 mkdir -p out/audit
 # shellcheck disable=SC2086
 ./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
@@ -75,31 +108,41 @@ for needle in sorryAx "depends on \[Specs.selftest_axiom\]" native_decide; do
 done
 echo "audit self-test: sorry, axiom and native_decide are all rejected"
 cleanup; trap - EXIT
+fi
 
-step "7. the model agrees with the real JVM on random bytecode"
+if step 7 "the model agrees with the real JVM on random bytecode"; then
 ./scripts/conformance.sh "$CONFORMANCE_SEED" "$CONFORMANCE_CLASSES" "$CONFORMANCE_INPUTS"
+fi
 
-step "8. ... on random Java programs compiled by javac"
+if step 8 "... on random Java programs compiled by javac"; then
 ./scripts/conformance_java.sh "$JAVA_SEED" "$JAVA_PACKAGES" "$JAVA_CASES"
+fi
 
-step "9. ... on the feature suite (tests/features)"
+if step 9 "... on the feature suite (tests/features)"; then
 ./scripts/features.sh "$FEATURE_CASES"
 # ... and, for what depends on the classes being the application class loader's, on plain runs
 ./scripts/direct.sh
+# ... and the preview features of this JDK, compiled and run with --enable-preview
+./scripts/preview.sh "$FEATURE_CASES"
+fi
 
-step "10. ... and on the subject's methods"
+if step 10 "... and on the subject's methods"; then
 STRICT_GEN=1 ./scripts/subjecttest.sh "$SUBJECT_SEED" "$SUBJECT_CASES"
+fi
 
-step "11. every specification is tied to quoted evidence; counterexamples reproduce on the JVM"
+if step 11 "every specification is tied to quoted evidence; counterexamples reproduce on the JVM"; then
 python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/tests.json out/audit/theorems.txt
+fi
 
-step "12. mutation testing of the model"
+if step 12 "mutation testing of the model"; then
 case "${MUTATION:-sample}" in
   skip) echo "skipped" ;;
   full) python3 scripts/mutate.py ;;
   *)    python3 scripts/mutate.py --limit "${MUTATION_SAMPLE:-30}" ;;
 esac
+fi
 
-step "13. report"
+if step 13 "report"; then
 python3 scripts/report.py
+fi
 echo "ALL GATES PASSED"

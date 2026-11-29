@@ -83,6 +83,59 @@ public final class Transcriber {
         "java/lang/Double.doubleToRawLongBits:(D)J", "java/lang/Double.longBitsToDouble:(J)D",
         "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;",
         "java/lang/Shutdown.halt0:(I)V", "java/lang/Shutdown.beforeHalt:()V",
+        "java/lang/ProcessHandleImpl.parent0:(JJ)J", "java/io/Console.istty:()Z",
+        "java/lang/ProcessImpl.forkAndExec:(I[B[B[BI[BI[B[IZ)I", "java/lang/ProcessHandleImpl.waitForProcessExit0:(JZ)I",
+        "java/lang/ProcessHandleImpl.destroy0:(JJZ)Z",
+        // sockets (JVM/Native.lean: netCall; JVM/Threads.lean for those that may wait)
+        "sun/nio/ch/Net.socket0:(ZZZZ)I", "sun/nio/ch/Net.bind0:(Ljava/io/FileDescriptor;ZZLjava/net/InetAddress;I)V",
+        "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.connect0:(ZLjava/io/FileDescriptor;Ljava/net/InetAddress;I)I",
+        "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.localPort:(Ljava/io/FileDescriptor;)I",
+        "sun/nio/ch/Net.remotePort:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.setIntOption0:(Ljava/io/FileDescriptor;ZIIIZ)V",
+        "sun/nio/ch/Net.getIntOption0:(Ljava/io/FileDescriptor;ZII)I", "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z",
+        "sun/nio/ch/Net.available:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I",
+        "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I",
+        "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V",
+        "sun/nio/ch/IOUtil.makePipe:(Z)J", "sun/nio/ch/IOUtil.write1:(IB)I", "sun/nio/ch/IOUtil.drain:(I)Z", "sun/nio/ch/IOUtil.drain1:(I)I",
+        "sun/nio/ch/PollSelectorImpl.poll:(JII)I",
+        "sun/nio/ch/KQueue.keventSize:()I", "sun/nio/ch/KQueue.identOffset:()I", "sun/nio/ch/KQueue.filterOffset:()I",
+        "sun/nio/ch/KQueue.flagsOffset:()I", "sun/nio/ch/KQueue.create:()I", "sun/nio/ch/KQueue.register:(IIII)I",
+        "sun/nio/ch/KQueue.poll:(IJIJ)I", "sun/nio/ch/UnixAsynchronousSocketChannelImpl.checkConnect:(I)V",
+        "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
+        // datagram sockets
+        "sun/nio/ch/NativeSocketAddress.AFINET:()I", "sun/nio/ch/NativeSocketAddress.AFINET6:()I",
+        "sun/nio/ch/NativeSocketAddress.sizeofSockAddr4:()I", "sun/nio/ch/NativeSocketAddress.sizeofSockAddr6:()I",
+        "sun/nio/ch/NativeSocketAddress.sizeofFamily:()I", "sun/nio/ch/NativeSocketAddress.offsetFamily:()I",
+        "sun/nio/ch/NativeSocketAddress.offsetSin4Port:()I", "sun/nio/ch/NativeSocketAddress.offsetSin4Addr:()I",
+        "sun/nio/ch/NativeSocketAddress.offsetSin6Port:()I", "sun/nio/ch/NativeSocketAddress.offsetSin6Addr:()I",
+        "sun/nio/ch/NativeSocketAddress.offsetSin6ScopeId:()I", "sun/nio/ch/NativeSocketAddress.offsetSin6FlowInfo:()I",
+        "sun/nio/ch/DatagramChannelImpl.send0:(Ljava/io/FileDescriptor;JIJI)I",
+        "sun/nio/ch/DatagramChannelImpl.receive0:(Ljava/io/FileDescriptor;JIJZ)I",
+        "sun/nio/ch/DatagramChannelImpl.disconnect0:(Ljava/io/FileDescriptor;Z)V",
+        "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J",
+        "sun/nio/ch/DatagramDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/DatagramDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J",
+        "sun/nio/ch/DatagramDispatcher.dup0:(Ljava/io/FileDescriptor;Ljava/io/FileDescriptor;)V",
+        "sun/nio/ch/Net.joinOrDrop4:(ZLjava/io/FileDescriptor;III)I", "sun/nio/ch/Net.blockOrUnblock4:(ZLjava/io/FileDescriptor;III)I",
+        "sun/nio/ch/Net.joinOrDrop6:(ZLjava/io/FileDescriptor;[BI[B)I", "sun/nio/ch/Net.blockOrUnblock6:(ZLjava/io/FileDescriptor;[BI[B)I",
+        "sun/nio/ch/Net.setInterface4:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.getInterface4:(Ljava/io/FileDescriptor;)I",
+        "sun/nio/ch/Net.setInterface6:(Ljava/io/FileDescriptor;I)V", "sun/nio/ch/Net.getInterface6:(Ljava/io/FileDescriptor;)I",
+        "jdk/net/MacOSXSocketOptions.setIpDontFragment0:(IZZ)V", "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z",
+        "jdk/net/LinuxSocketOptions.setIpDontFragment0:(IZZ)V", "jdk/net/LinuxSocketOptions.getIpDontFragment0:(IZ)Z",
+        "sun/nio/ch/Net.pollinValue:()S", "sun/nio/ch/Net.polloutValue:()S", "sun/nio/ch/Net.pollerrValue:()S",
+        "sun/nio/ch/Net.pollhupValue:()S", "sun/nio/ch/Net.pollnvalValue:()S", "sun/nio/ch/Net.pollconnValue:()S",
+        "sun/nio/ch/Net.isIPv6Available0:()Z", "sun/nio/ch/Net.isReusePortAvailable0:()Z", "sun/nio/ch/Net.isExclusiveBindAvailable:()I",
+        "sun/nio/ch/Net.shouldShutdownWriteBeforeClose0:()Z", "sun/nio/ch/Net.shouldSetBothIPv4AndIPv6Options0:()Z",
+        "sun/nio/ch/Net.canIPv6SocketJoinIPv4Group0:()Z", "sun/nio/ch/Net.canJoin6WithIPv4Group0:()Z",
+        "sun/nio/ch/Net.canUseIPv6OptionsWithIPv4LocalAddress0:()Z",
+        "jdk/internal/loader/NativeLibraries.findBuiltinLib:(Ljava/lang/String;)Ljava/lang/String;",
+        "jdk/internal/loader/NativeLibraries.load:(Ljdk/internal/loader/NativeLibraries$NativeLibraryImpl;Ljava/lang/String;ZZ)Z",
+        "jdk/net/MacOSXSocketOptions.keepAliveOptionsSupported0:()Z", "jdk/net/MacOSXSocketOptions.ipDontFragmentSupported0:()Z",
+        "jdk/net/LinuxSocketOptions.keepAliveOptionsSupported0:()Z", "jdk/net/LinuxSocketOptions.quickAckSupported0:()Z",
+        "jdk/net/LinuxSocketOptions.incomingNapiIdSupported0:()Z",
+        "java/net/NetworkInterface.boundInetAddress0:(Ljava/net/InetAddress;)Z", "java/net/NetworkInterface.isUp0:(Ljava/lang/String;I)Z",
+        "java/net/NetworkInterface.isLoopback0:(Ljava/lang/String;I)Z", "java/net/NetworkInterface.supportsMulticast0:(Ljava/lang/String;I)Z",
+        "java/net/NetworkInterface.isP2P0:(Ljava/lang/String;I)Z",
+        "java/net/Inet6AddressImpl.getLocalHostName:()Ljava/lang/String;", "java/net/Inet4AddressImpl.getLocalHostName:()Ljava/lang/String;",
+        "java/net/Inet6AddressImpl.getHostByAddr:([B)Ljava/lang/String;", "java/net/Inet4AddressImpl.getHostByAddr:([B)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
         "java/lang/Object.getClass:()Ljava/lang/Class;", "java/lang/Object.clone:()Ljava/lang/Object;",
         "java/lang/Class.getPrimitiveClass:(Ljava/lang/String;)Ljava/lang/Class;",
@@ -133,6 +186,7 @@ public final class Transcriber {
         "java/lang/Thread.currentThread:()Ljava/lang/Thread;",
         "java/lang/Thread.currentCarrierThread:()Ljava/lang/Thread;",
         "java/lang/Thread.getNextThreadIdOffset:()J", "java/lang/Thread.start0:()V", "java/lang/Thread.yield0:()V",
+        "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;",
         "jdk/internal/vm/ContinuationSupport.isSupported0:()Z",
         "java/lang/Thread.sleepNanos0:(J)V", "java/lang/Thread.interrupt0:()V", "java/lang/Object.wait0:(J)V",
         "jdk/internal/misc/Unsafe.park:(ZJ)V", "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V",
@@ -164,6 +218,7 @@ public final class Transcriber {
         "sun/nio/fs/UnixNativeDispatcher.getcwd:()[B", "sun/nio/fs/UnixNativeDispatcher.strerror:(I)[B",
         "sun/nio/fs/UnixNativeDispatcher.stat0:(JLsun/nio/fs/UnixFileAttributes;)I", "sun/nio/fs/UnixNativeDispatcher.lstat0:(JLsun/nio/fs/UnixFileAttributes;)V",
         "sun/nio/fs/UnixNativeDispatcher.fstat0:(ILsun/nio/fs/UnixFileAttributes;)V", "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I",
+        "sun/nio/fs/UnixNativeDispatcher.chmod0:(JI)V",
         "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", "sun/nio/fs/UnixNativeDispatcher.close0:(I)V",
         "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", "sun/nio/fs/UnixNativeDispatcher.dup:(I)I",
         "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
@@ -178,6 +233,9 @@ public final class Transcriber {
         "sun/nio/ch/NativeThread.current0:()J", "sun/nio/ch/NativeThread.signal0:(J)V",
         "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z",
         "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J", "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I",
+        "java/nio/MappedMemoryUtils.force0:(Ljava/io/FileDescriptor;JJ)V", "java/nio/MappedMemoryUtils.load0:(JJ)V",
+        "java/nio/MappedMemoryUtils.unload0:(JJ)V", "java/nio/MappedMemoryUtils.isLoaded0:(JJJ)Z",
         "sun/nio/ch/UnixFileDispatcherImpl.size0:(Ljava/io/FileDescriptor;)J", "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I",
         "sun/nio/ch/UnixFileDispatcherImpl.seek0:(Ljava/io/FileDescriptor;J)J", "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I",
         "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I",
@@ -232,6 +290,7 @@ public final class Transcriber {
             || key.equals("java/io/ObjectStreamClass.initNative:()V")
             || key.equals("java/net/InetAddress.init:()V") || key.equals("java/net/Inet4Address.init:()V")
             || key.equals("java/net/Inet6Address.init:()V") || key.equals("java/net/NetworkInterface.init:()V")
+            || key.equals("sun/nio/ch/UnixDispatcher.init:()V")
             || key.equals("jdk/internal/misc/VM.initialize:()V")
             || key.equals("jdk/internal/loader/BootLoader.setBootLoaderUnnamedModule0:(Ljava/lang/Module;)V")
             || key.startsWith("java/lang/Module.addReads0:") || key.startsWith("java/lang/Module.addExports0:")
@@ -258,6 +317,7 @@ public final class Transcriber {
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
             || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
+            || key.startsWith(MODEL_NET + ".")
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -366,6 +426,8 @@ public final class Transcriber {
         "java/net/ServerSocket.factory", "java/net/URL.factory", "java/net/Socket.factory",
         // Runtime.version(): parsed from the JDK's version properties when first asked for
         "java/lang/Runtime.version",
+        // the console: looked up when System.console() is first called
+        "java/lang/System.cons",
         // the filter and the filter factory of deserialization: set by the class's initialiser
         // from the properties jdk.serialFilter and jdk.serialFilterFactory, changed only by
         // ObjectInputFilter.Config.setSerialFilter / setSerialFilterFactory
@@ -698,6 +760,7 @@ public final class Transcriber {
             }
             // the classes annotations name, until no class is new
             more = readsAnnotations && annotationClasses();
+            more |= netModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
             for (String cn : classes.subjectClassNames()) {
@@ -937,6 +1000,28 @@ public final class Transcriber {
         }
     }
 
+    /** The kinds of services of the security API (the classes with a getInstance). */
+    private static final List<String> ENGINES = List.of("Cipher", "AlgorithmParameters", "SecretKeyFactory", "Mac", "MessageDigest",
+        "KeyFactory", "KeyPairGenerator", "Signature", "KeyAgreement", "KeyGenerator", "SecureRandom", "CertificateFactory", "KeyStore",
+        "AlgorithmParameterGenerator", "KDF", "KEM", "TrustManagerFactory", "KeyManagerFactory", "SSLContext");
+
+    /** ... whether it is the base name given to ResourceBundle.getBundle. */
+    private boolean constantForBundle;
+
+    /**
+     * The classes of a resource bundle named by a constant: the base name and its variants for
+     * the root locale and English (the languages the model has locale data for by default)
+     * and for the languages the subject names.
+     */
+    private void bundleNamedBy(String base) {
+        boolean was = namesClasses;
+        namesClasses = true;
+        List<String> langs = new ArrayList<>(List.of("", "_en", "_en_US"));
+        for (String l : localesNamed) langs.add("_" + l);
+        for (String suffix : langs) classNamedBy(base + suffix);
+        namesClasses = was;
+    }
+
     /** While a string constant is transcribed: the class whose getInstance it is given to (its simple name), or null. */
     private String constantForGetInstance;
     /** ... and whether it is given to Locale.of, Locale.forLanguageTag or a constructor of Locale. */
@@ -1062,9 +1147,12 @@ public final class Transcriber {
      * constructor, or their static method {@code provider()}): they are part of the program.
      */
     private void serviceNamedBy(String internalName) {
-        // (the security providers the JDK loads as services — XML signatures, LDAP, smart cards,
-        // ... — become part of the program with the algorithms that are named: algorithmNamedBy)
-        if (internalName.equals("java/security/Provider")) return;
+        // (The security providers the JDK loads as services — XML signatures, LDAP, smart cards,
+        // ... — are looked through for the one a name of the security properties asks for, and
+        // each is made on the way (ProviderConfig.ProviderLoader.load): a search for an
+        // algorithm that the first providers do not have gets there.  The classes of their
+        // algorithms become part of the program with the algorithms that are named:
+        // algorithmNamedBy.)
         List<String> impls = Image.providers().get(internalName.replace('/', '.'));
         if (impls == null) return;
         serviceClasses(impls);
@@ -1313,9 +1401,20 @@ public final class Transcriber {
         if (code.isPresent()) proxySites(code.get(), owner);
         if (code.isPresent()) namedMembers(code.get());
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
+        // The selector provider a program names with the system property
+        // java.nio.channels.spi.SelectorProvider is found by its name: the model has the JDK's
+        // portable one (poll(2)); the system's own (kqueue, epoll) are native code.
+        if (mi.key().startsWith("java/nio/channels/spi/SelectorProvider$Holder.")) {
+            boolean was = namesClasses;
+            namesClasses = true;
+            classNamedBy("sun.nio.ch.PollSelectorProvider");
+            namesClasses = was;
+        }
         // Charset.availableCharsets(): every charset this JDK has (their classes are found by
         // name, through the providers' tables)
-        if (mi.key().startsWith("java/nio/charset/Charset.availableCharsets:")) {
+        // (the XML serializer checks every encoding of its table of encodings, a resource)
+        if (mi.key().startsWith("java/nio/charset/Charset.availableCharsets:")
+                || mi.key().startsWith("com/sun/org/apache/xml/internal/serializer/Encodings$EncodingInfos.findCharsetNameFor:")) {
             for (String name : new java.util.TreeSet<>(java.nio.charset.Charset.availableCharsets().keySet())) charsetNamedBy(name);
         }
         namesClasses = !owner.fromJdk || nestLooksUpClasses(owner) || NAMING.contains(owner.name) || namingPackage(owner.name);
@@ -1452,14 +1551,25 @@ public final class Transcriber {
             // (is a string constant here the name given to a getInstance of the security API?)
             constantForGetInstance = null;
             constantForLocale = false;
+            constantForBundle = false;
             for (int j = idx + 1; j < Math.min(instrs.size(), idx + 4); j++) {
                 if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) {
                     String on = x.owner().asInternalName();
                     constantForGetInstance = on.substring(on.lastIndexOf('/') + 1);
                 }
+                if (instrs.get(j) instanceof InvokeInstruction x && x.owner().asInternalName().equals("java/util/ResourceBundle")
+                        && x.name().stringValue().equals("getBundle")) {
+                    constantForBundle = true;
+                }
                 if (instrs.get(j) instanceof InvokeInstruction x && (x.owner().asInternalName().equals("java/util/Locale")
                         || x.owner().asInternalName().equals("java/util/Locale$Builder"))) {
                     constantForLocale = true;
+                }
+                // (the JDK's own code makes a URL of a constant: JceSecurity's "http://null.oracle.com/")
+                if (owner.fromJdk && instrs.get(j) instanceof InvokeInstruction x && instrs.get(idx) instanceof ConstantInstruction ci
+                        && ci.constantValue() instanceof String us
+                        && (x.owner().asInternalName().equals("java/net/URL") || x.owner().asInternalName().equals("java/net/URI"))) {
+                    protocolNamedBy(us);
                 }
             }
             // new VarForm(X.class, ...): the VarHandle's implementation of each access mode is a
@@ -1652,6 +1762,15 @@ public final class Transcriber {
                     // (where it is given to a getInstance: algorithms have names like "Default",
                     // "Collection", "DOM", which are also just words)
                     if (constantForGetInstance != null) algorithmNamedBy(s, constantForGetInstance, current);
+                    // (classes of the JDK that keep the names of the algorithms they ask for in
+                    // constants and tables: key stores, the TLS implementation)
+                    else if (current.fromJdk && (current.name.startsWith("sun/security/pkcs12/") || current.name.startsWith("sun/security/ssl/")
+                                 || current.name.startsWith("com/sun/crypto/provider/"))
+                             && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
+                        for (String type : ENGINES) algorithmNamedBy(s, type, current);
+                    }
+                    // ResourceBundle.getBundle("base.name"): the bundle's classes are found by name
+                    if (constantForBundle) bundleNamedBy(s);
                     if (!current.fromJdk) {
                         charsetNamedBy(s);
                         protocolNamedBy(s);
@@ -1876,6 +1995,18 @@ public final class Transcriber {
     /** The model's class for calling method handles (tools/rt: java.lang.invoke.ModelHandles). */
     public static final String MODEL_HANDLES = "java/lang/invoke/ModelHandles";
 
+    /** The model's class for the networking natives that make Java objects (tools/rt: java.net.ModelNet). */
+    public static final String MODEL_NET = "java/net/ModelNet";
+    private boolean netDone;
+
+    /** The model's class is there to be used; once it is part of the program, so are the methods the model's natives call. */
+    private boolean netModel() {
+        if (netDone || !programClasses.contains(MODEL_NET)) return false;
+        netDone = true;
+        for (MethodInfo m : classes.get(MODEL_NET).methods.values()) if (!m.name.startsWith("<")) need(m);
+        return true;
+    }
+
     /** The model's class for what the JVM does when a class initialisation fails (tools/rt: java.lang.ModelInit). */
     public static final String MODEL_INIT = "java/lang/ModelInit";
 
@@ -1884,6 +2015,8 @@ public final class Transcriber {
      * initialises a class calls it (JVM/Exec.lean, {@code initStep}; {@code JVM.Program.initFail}).
      */
     private void initFailures() {
+        ClassInfo mn = classes.addSynthetic(modelClass(MODEL_NET), true);
+        mn.module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
         mi.module = "java.base";
         useClass(mi.name);
@@ -1994,7 +2127,9 @@ public final class Transcriber {
                 || n.equals("getFields") || n.equals("getDeclaredFields"));
             // (the start-up initialises classes by name: Boot.init; so does Unsafe.ensureClassInitialized)
             boolean initCall = (owner.equals(Boot.CLASS) && n.equals("init"))
-                || (owner.equals("jdk/internal/misc/Unsafe") && n.equals("ensureClassInitialized"));
+                || (owner.equals("jdk/internal/misc/Unsafe") && n.equals("ensureClassInitialized"))
+                || (owner.equals("jdk/internal/access/SharedSecrets") && n.equals("ensureClassInitialized"))
+                || (owner.equals("java/lang/invoke/MethodHandles$Lookup") && n.equals("ensureInitialized"));
             if (initCall) {
                 if (k > 0 && ins.get(k - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
                         && lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
@@ -2017,41 +2152,66 @@ public final class Transcriber {
             }
             if (!lookup && !reflect) continue;
             boolean ctor = n.equals("findConstructor") || n.endsWith("Constructor");
-            String cls = null, name = null;
-            for (int j = k - 1; j >= Math.max(0, k - 24) && (cls == null || (name == null && !ctor)); j--) {
+            // The nearest class constant before the call, and the nearest name.  A method's
+            // class comes before its name (`C.class.getDeclaredMethod("m", P.class)`,
+            // `lookup.findVirtual(C.class, "m", type)`): the class constants after the name are
+            // parameter types, so the nearest class constant before the name is tried as well.
+            String cls = null, name = null, clsBeforeName = null;
+            for (int j = k - 1; j >= Math.max(0, k - 24) && (cls == null || (!ctor && (name == null || clsBeforeName == null))); j--) {
                 if (!(ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc)) continue;
-                if (lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && cls == null && !ce.asSymbol().isArray()) {
-                    cls = ce.asInternalName();
+                if (lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
+                    if (cls == null) cls = ce.asInternalName();
+                    if (name != null && clsBeforeName == null) clsBeforeName = ce.asInternalName();
                 } else if (lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se && name == null) {
                     name = se.stringValue();
                 }
             }
-            if (cls == null || (name == null && !ctor)) continue;
-            // (the method may be inherited: the class and what it extends and implements)
-            ClassInfo c0 = useClass(cls);
-            if (c0 == null) continue;
-            List<String> where = new ArrayList<>(List.of(cls));
-            where.addAll(c0.supers());
-            for (String cn : where) {
-                ClassInfo c = classes.get(cn);
-                if (c == null) continue;
-                for (MethodInfo m : c.methods.values()) {
-                    if (ctor ? !(m.name.equals("<init>") && cn.equals(cls)) : !m.name.equals(name)) continue;
-                    useClass(cn);
-                    if (m.isAbstract()) {
-                        virtualSite(m);
-                    } else if (m.isStatic() || m.isPrivate() || ctor) {
-                        if (m.isStatic()) needInit(c);
-                        need(m);
-                    } else {
-                        need(m);
-                        virtualSite(m);
+            // (the class may be named by a string: Class.forName("java.nio.DirectByteBuffer")
+            // .getDeclaredConstructor(...); the class constants in between are parameter types)
+            if (ctor) {
+                for (int j = k - 1; j >= Math.max(1, k - 40); j--) {
+                    if (ins.get(j) instanceof InvokeInstruction f && f.owner().asInternalName().equals("java/lang/Class")
+                            && f.name().stringValue().equals("forName")
+                            && ins.get(j - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                            && lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se
+                            && classes.get(se.stringValue().replace('.', '/')) != null) {
+                        cls = se.stringValue().replace('.', '/');
+                        break;
                     }
                 }
-                if (ctor) break;
             }
-            if (ctor && !c0.isInterface && !c0.isAbstract) instantiate(c0);
+            if (cls == null || (name == null && !ctor)) continue;
+            membersNamed(cls, name, ctor);
+            if (!ctor && clsBeforeName != null && !clsBeforeName.equals(cls)) membersNamed(clsBeforeName, name, false);
         }
+    }
+
+    /** The methods called `name` (or, with `ctor`, the constructors) of a class are named by a constant: needed. */
+    private void membersNamed(String cls, String name, boolean ctor) {
+        // (the method may be inherited: the class and what it extends and implements)
+        ClassInfo c0 = useClass(cls);
+        if (c0 == null) return;
+        List<String> where = new ArrayList<>(List.of(cls));
+        where.addAll(c0.supers());
+        for (String cn : where) {
+            ClassInfo c = classes.get(cn);
+            if (c == null) continue;
+            for (MethodInfo m : c.methods.values()) {
+                if (ctor ? !(m.name.equals("<init>") && cn.equals(cls)) : !m.name.equals(name)) continue;
+                useClass(cn);
+                if (m.isAbstract()) {
+                    virtualSite(m);
+                } else if (m.isStatic() || m.isPrivate() || ctor) {
+                    if (m.isStatic()) needInit(c);
+                    need(m);
+                } else {
+                    need(m);
+                    virtualSite(m);
+                }
+            }
+            if (ctor) break;
+        }
+        if (ctor && !c0.isInterface && !c0.isAbstract) instantiate(c0);
     }
 
     /**

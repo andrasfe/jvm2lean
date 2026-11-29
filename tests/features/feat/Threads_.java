@@ -295,6 +295,51 @@ public class Threads_ {
     }
 
     /** A monitor entered several times is free when it has been left as often (and only then). */
+    static String frames(StackTraceElement[] st) {
+        StringBuilder sb = new StringBuilder();
+        for (StackTraceElement e : st)
+            sb.append(e.getClassName()).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()).append(e.isNativeMethod() ? "n " : " ");
+        return sb.toString().trim();
+    }
+
+    /** The stack of another thread: while it waits for a notification, is parked, sleeps,
+     *  wants a monitor; none before it is started and after it has ended. */
+    public static String otherStack(int a) throws InterruptedException {
+        Object lock = new Object();
+        int kind = Math.floorMod(a, 4);
+        Thread t = new Thread(() -> {
+            try {
+                switch (kind) {
+                    case 0 -> { synchronized (lock) { lock.wait(); } }
+                    case 1 -> java.util.concurrent.locks.LockSupport.park(lock);
+                    case 2 -> Thread.sleep(3_600_000);
+                    default -> { synchronized (lock) { lock.hashCode(); } }
+                }
+            } catch (InterruptedException e) {
+                // (the way out of the wait and of the sleep)
+            }
+        }, "observed");
+        int before = t.getStackTrace().length;
+        Thread.State want = kind == 2 ? Thread.State.TIMED_WAITING : kind == 3 ? Thread.State.BLOCKED : Thread.State.WAITING;
+        String seen;
+        if (kind == 3) {
+            synchronized (lock) {
+                t.start();
+                while (t.getState() != want && t.isAlive()) Thread.sleep(1);
+                seen = frames(t.getStackTrace());
+            }
+        } else {
+            t.start();
+            // (a wait or a park may end without a reason, and a sleep when the time is up: then
+            // the thread is gone)
+            while (t.getState() != want && t.isAlive()) Thread.sleep(1);
+            seen = frames(t.getStackTrace());
+            if (kind == 1) java.util.concurrent.locks.LockSupport.unpark(t); else t.interrupt();
+        }
+        t.join();
+        return kind + " " + before + " " + t.getStackTrace().length + " " + seen;
+    }
+
     public static String reentrantMonitor(int depth) throws InterruptedException {
         Object o = new Object();
         int d = 1 + Math.floorMod(depth, 4);

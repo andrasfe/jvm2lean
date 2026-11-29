@@ -422,6 +422,16 @@ public final class Emit {
                 }
             }
         }
+        // the methods of the model's networking class that its natives call
+        ClassInfo net = t.programClasses.contains(Transcriber.MODEL_NET) ? t.classes.get(Transcriber.MODEL_NET) : null;
+        if (net != null) {
+            for (Classes.MethodInfo nm : net.methods.values()) {
+                MethodIr m = an.methods.get(nm.key());
+                if (m != null && m.inProgram && !m.isNative) {
+                    out.add(new String[] {String.valueOf(an.cls(net.name)), nm.name + ":" + nm.desc, String.valueOf(m.id)});
+                }
+            }
+        }
         // the methods of the start-up class that the model's native methods call
         for (Map.Entry<String, String> hm : Boot.HELPERS.entrySet()) {
             MethodIr m = an.methods.get(Boot.CLASS + "." + hm.getKey() + ":" + hm.getValue());
@@ -629,7 +639,7 @@ public final class Emit {
             }
         }
         if (!c.interfaceNames.isEmpty()) sb.append("\ninterfaces").append(idList(c.interfaceNames, true));
-        sb.append("\nclassversion ").append(c.version());
+        sb.append("\nclassversion ").append(Integer.toUnsignedString(c.version()));
         if (!c.hidden) {
             if (c.permittedSubclasses() != null) sb.append("\npermitted").append(idList(c.permittedSubclasses(), true));
             if (c.recordComponents() != null) {
@@ -904,7 +914,8 @@ public final class Emit {
                 for (String i : c.interfaceNames) row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append(an.cls(i));
                 ifs.add(row.append("])").toString());
             }
-            if (c.version() != commonVersion) vers.add("(" + id + ", " + c.version() + ")");
+            // (the 32 bits as a natural number: a preview class file has the minor version 65535)
+            if (c.version() != commonVersion) vers.add("(" + id + ", " + Integer.toUnsignedString(c.version()) + ")");
             if (c.hidden) continue;
             if (c.permittedSubclasses() != null) perm.add("(" + id + ", " + idList(c.permittedSubclasses(), false) + ")");
             if (c.recordComponents() != null) {
@@ -997,7 +1008,7 @@ public final class Emit {
         table(shape, "cpTable", "Nat × List (Nat × JVM.CpEntry)", cps);
         table(shape, "methodParamsTable", "(Nat × Nat) × List (Option String × Nat)", mps);
         shape.append("/-- The class-file version of all classes that are not in `classVersionTable`. -/\n");
-        shape.append("def commonClassVersion : Nat := ").append(commonVersion).append("\n\n");
+        shape.append("def commonClassVersion : Nat := ").append(Integer.toUnsignedString(commonVersion)).append("\n\n");
         write(gen.resolve("Meta").resolve("Shape.lean"), shape.append("end Gen\n").toString());
         metaImports.append("import Gen.Meta.Shape\n");
         StringBuilder nest = new StringBuilder(banner).append("namespace Gen\n\n");
@@ -1067,7 +1078,7 @@ public final class Emit {
         }
         // contents of resources of the run-time image, in a module of their own
         StringBuilder rm = new StringBuilder(banner).append("namespace Gen\n\n");
-        List<String[]> rc = Image.contents();
+        List<String[]> rc = resourceContents();
         for (int k = 0; k < rc.size(); k++) {
             rm.append("def imageData").append(k).append(" : String × String × String :=\n  (").append(Ir.leanString(rc.get(k)[0]))
                 .append(", ").append(Ir.leanString(rc.get(k)[1])).append(", \"").append(rc.get(k)[2]).append("\")\n");
@@ -1337,6 +1348,21 @@ public final class Emit {
         return (String) name;
     }
 
+    /**
+     * The resources the model has with their contents: those of java.base, and those of the
+     * other modules of {@link Image#WITH_CONTENTS} that have a class in the program.
+     */
+    private List<String[]> resourceContents() {
+        Set<String> modules = new java.util.HashSet<>(List.of("java.base"));
+        for (String cn : t.programClasses) {
+            ClassInfo c = t.classes.get(cn);
+            if (c != null && c.module != null) modules.add(c.module);
+        }
+        List<String[]> out = new ArrayList<>();
+        for (String[] r : Image.contents()) if (modules.contains(r[0])) out.add(r);
+        return out;
+    }
+
     /** How many classes deep what is initialised before this class goes. */
     private int initDepth(ClassInfo c) {
         int d = 0;
@@ -1382,7 +1408,7 @@ public final class Emit {
         MethodIr boot = an.methods.get(Boot.KEY);
         if (boot != null) ir.append("boot ").append(an.cls(Boot.CLASS)).append(' ').append(boot.id).append('\n');
         for (String[] r : Image.resources()) ir.append("imageres ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append('\n');
-        for (String[] r : Image.contents()) {
+        for (String[] r : e.resourceContents()) {
             ir.append("imagedata ").append(Ir.hex(r[0])).append(' ').append(Ir.hex(r[1])).append(' ')
                 .append(r[2].isEmpty() ? "-" : r[2]).append('\n');
         }

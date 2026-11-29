@@ -183,6 +183,9 @@ def main():
     suite_line(w, f"random Java programs (seed {lk.get('JAVA_SEED', '?')}, {packages} packages)",
                compare("rj", "subject"))
     suite_line(w, "feature suite (`tests/features`)", compare("feat", "subject"))
+    suite_line(w, "plain runs with the classes on the class path, one JVM per run that ends it (`scripts/direct.sh`)",
+               compare("direct", "direct"))
+    suite_line(w, "preview features, compiled and run with `--enable-preview` (`tests/preview`)", compare("preview", "subject"))
     suite_line(w, f"subject methods (seed {lk['SUBJECT_SEED']}, up to {per_method_cases} inputs per method)",
                compare("diff", "subject"))
     w("")

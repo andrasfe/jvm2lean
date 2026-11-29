@@ -130,6 +130,33 @@ public class Zip_ {
             + Arrays.equals(in, Arrays.copyOf(back, n)) + " " + (inf.getRemaining() == 0);
     }
 
+    /** A flush into a buffer that is too small leaves output waiting in the deflater; the call
+     *  that finishes the stream delivers it, and the end of the stream after it. */
+    public static String pendingThenFinish(int size, boolean nowrap) throws DataFormatException {
+        byte[] in = new byte[20 + Math.floorMod(size, 300)];
+        for (int i = 0; i < in.length; i++) in[i] = (byte) (i * 7 ^ i >> 2);
+        Deflater def = new Deflater(Deflater.DEFAULT_COMPRESSION, nowrap);
+        def.setInput(in);
+        byte[] small = new byte[3], big = new byte[in.length + 100];
+        int n0 = def.deflate(small, 0, 3, Deflater.SYNC_FLUSH);
+        boolean before = def.finished();
+        def.finish();
+        int n1 = def.deflate(big);
+        boolean fin = def.finished();
+        long tin = def.getTotalIn(), tout = def.getTotalOut();
+        int n2 = def.deflate(big, n1, big.length - n1);
+        def.end();
+        byte[] comp = new byte[n0 + n1];
+        System.arraycopy(small, 0, comp, 0, n0);
+        System.arraycopy(big, 0, comp, n0, n1);
+        Inflater inf = new Inflater(nowrap);
+        inf.setInput(comp);
+        byte[] back = new byte[in.length + 10];
+        int n = inf.inflate(back);
+        return n0 + " " + before + " " + fin + " " + tin + " " + (tout == n0 + n1) + " " + n2 + " " + inf.finished() + " " + n + " "
+            + Arrays.equals(in, Arrays.copyOf(back, n));
+    }
+
     public static String gunzip(int bufSize) throws IOException {
         try (GZIPInputStream g = new GZIPInputStream(new ByteArrayInputStream(GZ), 1 + Math.floorMod(bufSize, 300))) {
             byte[] all = g.readAllBytes();
