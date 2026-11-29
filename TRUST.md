@@ -232,10 +232,11 @@ specification or, where that is silent, from what HotSpot does.
   `lookupAllHostAddr`) are Java code of the model (`java.net.ModelNet`, `tools/rt`) that
   makes the objects libnet makes. Simplifications to know: buffers have no limit (a write
   never waits); a socket option reads back as it was set; and what depends on timing or
-  on the system is explicit — a connection reset by closing with unread data, a write to
-  a connection whose other end is closed, datagram sockets, binding to an address other
-  than the wildcard and the loopback address, and failures of `connect` other than a
-  refusal are unsupported.
+  on the system is the environment's or explicit: after an end is closed with unread data,
+  or while the other end still writes, whether a later read or write at the other end
+  fails (`Connection reset`, `Broken pipe`) is the environment's choice; datagram sockets,
+  binding to an address other than the wildcard and the loopback address, and failures of
+  `connect` other than a refusal are unsupported.
 
 - **A few method bodies are replaced** (`Boot.PATCHES`, each with its justification):
   `System.setIn0/setOut0/setErr0` (native because the fields are final),

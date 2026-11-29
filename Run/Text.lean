@@ -552,6 +552,10 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- sockets: a port the program asks for is free; where nobody of the program listens, a
       -- connection is refused; the reuse-port option exists
       | "port in use" => 0
+      -- (a connection is not reset before the program has read what was sent, and a write to
+      -- a connection the other end has closed does not fail yet)
+      | "connection reset" => 0
+      | "write to a closed connection" => 0
       | "connection" => 0
       | "reuse port" => 0
       | "ephemeral port" => BitVec.ofNat 64 (1000 * seed + k % 1000)

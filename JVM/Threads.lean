@@ -612,7 +612,7 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
     (match fdNum P.classes h fd with
      | some n =>
        bif h.sockReady n || (h.sget n "nonblocking").isSome then
-         (cfg.setStatus P me .runnable).afterNative (sockRead env (cfg.setStatus P me .runnable).heap n addr.toNat len.toNat)
+         (cfg.setStatus P me .runnable).afterNative (sockRead env refl (cfg.setStatus P me .runnable).heap n addr.toNat len.toNat)
        else .ok (cfg.setStatus P me (.blockedFd n false))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   -- Net.poll(fd, events, timeout): the events that have come (0: the time-out passed);

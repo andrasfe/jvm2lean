@@ -204,6 +204,11 @@ final class ModelNet {
         throw new SocketException(message);
     }
 
+    /** What libnio throws for a read on a connection that was reset. */
+    static void connectionReset(String message) throws IOException {
+        throw new sun.net.ConnectionResetException(message);
+    }
+
     /** UnknownHostException with the resolver's message (which the model does not know: any use of it is outside the model). */
     static void unknownHost(String message) throws UnknownHostException {
         throw new UnknownHostException(message);

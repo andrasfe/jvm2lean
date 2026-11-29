@@ -2967,9 +2967,12 @@ the model: what one end writes is what the other reads, at once and in order (ho
 one `read` delivers is the environment's choice, as on a pipe).  Any other connection goes to
 the environment: whether it is made, and what comes back through it, are `Env`'s answers.
 
-What is not here says so: datagram sockets, resets (an end closed with unread data), a write to
-a connection whose other end is closed, and failures other than "address in use" and
-"connection refused" are `unsupported`.  Buffers have no limit: a write never waits. -/
+An end that is closed while the other still writes, or with data it has not read, makes the
+system reset the connection at a moment the program cannot know: whether a later read or write
+at the other end fails is the environment's choice.
+
+What is not here says so: datagram sockets, and failures other than "address in use" and
+"connection refused", are `unsupported`.  Buffers have no limit: a write never waits. -/
 
 def skey (n : Nat) (what : String) : String := "socket " ++ toString n ++ " " ++ what
 
@@ -3154,10 +3157,13 @@ def sockAccept (P : ClassTable) (h : Heap) (n newfd : Nat) : NativeResult :=
 /-- `read` on the connected socket `n` into memory at `addr`: the number of bytes (at least
     one, at most `len`: the environment's choice), -1 at the end of the stream
     (`IOStatus.EOF`), -2 if nothing has arrived (`IOStatus.UNAVAILABLE`). -/
-def sockRead (env : Env) (h : Heap) (n addr len : Nat) : NativeResult :=
-  bif (h.sget n "reset").isSome then
-    .fail (.unsupported "a connection whose other end was closed with unread data (it may be reset)")
+def sockRead (env : Env) (refl : Meta) (h : Heap) (n addr len : Nat) : NativeResult :=
+  -- (the other end was closed with unread data: the system may have reset the connection —
+  -- libnio then throws sun.net.ConnectionResetException — or not yet)
+  bif (h.sget n "reset").isSome && !decide (env.answer h.asked "connection reset" [] &&& 1#64 = 0#64) then
+    throwNet refl "connectionReset" (utf16 "Connection reset") h.ask
   else
+    let h := bif (h.sget n "reset").isSome then h.ask else h
     match h.sstate n, h.fdState n with
     | some st, some (pc, _, pos, d) =>
       bif !(decide (st = 3) || decide (st = 4)) then .fail (.unsupported "reading from a socket that is not connected")
@@ -3178,17 +3184,22 @@ def sockRead (env : Env) (h : Heap) (n addr len : Nat) : NativeResult :=
 
 /-- `write` of `len` bytes of memory at `addr` to the connected socket `n`: they arrive at the
     other end. -/
-def sockWrite (h : Heap) (n addr len : Nat) : NativeResult :=
-  bif (h.sget n "reset").isSome then
-    .fail (.unsupported "a connection whose other end was closed with unread data (it may be reset)")
+def sockWrite (env : Env) (refl : Meta) (h : Heap) (n addr len : Nat) : NativeResult :=
+  -- What is written to a connection whose other end is closed is lost; whether the write
+  -- fails, and how, depends on what the system knows by then: the environment's choice
+  -- among success, EPIPE and ECONNRESET (libnio: IOException with the system's text).
+  let lost := fun (h' : Heap) =>
+    let x := (env.answer h'.asked "write to a closed connection" []).toNat % 3
+    bif decide (x = 0) then NativeResult.ret (some (.int (BitVec.ofNat 32 len))) h'.ask
+    else throwNamed refl "ioException" (utf16 (bif decide (x = 1) then "Broken pipe" else "Connection reset by peer")) h'.ask
+  bif (h.sget n "reset").isSome then lost h
   else
     match h.sstate n, byteLoc h .null addr with
     | some 4, some _ => .ret (some (.int (BitVec.ofNat 32 len))) h
     | some 3, some (a, p) =>
       (match h.readBytes a p len, h.sget n "peer" with
        | some bytes, some m =>
-         bif h.sstate m == some 5 || (h.sget m "shutrd").isSome then
-           .fail (.unsupported "writing to a connection whose other end is closed (whether the write fails depends on when)")
+         bif h.sstate m == some 5 || (h.sget m "shutrd").isSome then lost h
          else
            (match h.fdState m with
             | some (_, dc, _, d) =>
@@ -3375,7 +3386,7 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I", _ =>
     some (.fail (.unsupported "waiting for a socket (needs the machine with threads)"))
   | "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
-    some (sock d fun n => sockWrite h n addr.toNat len.toNat)
+    some (sock d fun n => sockWrite env refl h n addr.toNat len.toNat)
   | "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", [.ref d] =>
     some (match fdNum P h d with
           | some n => .ret none (bif (h.sstate n).isSome then h.sockClose n else h)
