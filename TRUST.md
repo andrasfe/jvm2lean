@@ -176,11 +176,17 @@ specification or, where that is silent, from what HotSpot does.
   `java.nio.file` with file channels work on the same records, through the JDK's own code
   down to its native methods, which the model implements (`JVM/Native.lean`: the file
   system; `nioCall`). Simplifications:
-  - no permissions (what exists can be read and written), no times the program can set, no
-    links of the model's own (`.` and `..` are resolved in the name; `canonical path` asks
-    the environment about the rest); `chmod`, `chown`, `setLastModified`, extended
-    attributes, file stores, memory-mapped files, renaming a directory with contents and
-    Unicode normalisation of path names (macOS) are unsupported;
+  - no users and no times the program can set; `chown`, `setLastModified`, extended
+    attributes, file stores, renaming a directory with contents and Unicode normalisation
+    of path names (macOS) are unsupported;
+  - symbolic links: those the program makes (`symlink`) are followed by the model — in
+    every directory of a path, and at its end where the system call follows (`stat`,
+    `open`; not `lstat`, `unlink`, `rename`) —, `..` after a link goes to the directory the
+    link's target is in; links that were there before the program are the environment's,
+    which answers for a path as the program wrote it, with `.` and `..` resolved in the name;
+  - a lock on a region of a file (`FileChannel.lock`) is kept apart from the program's
+    other locks by the JDK itself; whether another process holds one in the way is the
+    environment's answer, and waiting for such a process is unsupported;
   - a read from a regular file delivers what is asked for (or what is left); only standard
     input delivers "at least one byte";
   - the file system changes only through the program: a file the environment described
@@ -193,7 +199,8 @@ specification or, where that is silent, from what HotSpot does.
   run (so every test environment knows it is empty) and compare what is in it afterwards.
   What the program sets with `chmod` is what `stat` reports afterwards; whether the program
   may read, write or execute something (`access`) stays the environment's answer (the
-  model has no users). A file can be mapped into memory (`FileChannel.map`): a shared
+  model has no users), which is told the permission bits the program has set — in the test
+  environments the owner's bits decide. A file can be mapped into memory (`FileChannel.map`): a shared
   mapping *is* the contents of the file — one block of bytes in the model, so writes
   through the mapping are in the file and the other way round — and a private mapping is a
   copy.
@@ -444,15 +451,26 @@ specification or, where that is silent, from what HotSpot does.
   interleaving of the threads' steps, and nothing else:
   - a program with a data race can behave on a real JVM in ways no interleaving explains
     (JLS §17.4); the model does not have those behaviours;
-  - time is not modelled: `sleep`, and `wait` or `park` with a time-out, end whenever the
-    thread is scheduled; a thread in `wait` or `park` may also wake up without a reason, as
-    JLS §17.2.1 and `LockSupport.park` allow;
+  - the clock is the environment's: `sleep`, and `wait` or `park` with a time-out, end
+    whenever the thread is scheduled, and a thread in `wait` or `park` may also wake up
+    without a reason, as JLS §17.2.1 and `LockSupport.park` allow. What the model keeps is
+    how long threads have waited for time to pass (`Heap.waited`: when a wait ends because
+    its time is up, at least that time has passed), and it tells the environment with
+    every question about the time; the threads that wait for a time-out are offered to the
+    scheduler in the order in which their time is up. In the test environments the clock
+    goes on by that much, and the first one's schedule lets the earliest time-out pass when
+    no thread can run — so a program that sleeps, or runs a task every two seconds, sees
+    the time it expects without the tests taking it;
   - the outcome is that of the first thread's work; what other threads do afterwards is not
     part of it (a JVM would wait for them before it exits);
-  - thread identifiers start where the environment says (the JVM has threads of its own).
+  - thread identifiers start where the environment says (the JVM has threads of its own);
+    a list of all threads (`Thread.getAllStackTraces`, `ThreadGroup.enumerate`) has the
+    program's threads, with their frames as they are — and is unsupported if the
+    environment says that the JVM's own threads (the handler of references, the finalizer,
+    the dispatcher of signals) are listed with them, which the model does not have.
   The differential tests run a program with threads under three schedules (the running
-  thread as long as it can run; a switch after every step; arbitrary) and report it as
-  environment-dependent when the outcomes differ.
+  thread as long as it can run, for a slice of 2^20 steps; a switch after every step;
+  arbitrary) and report it as environment-dependent when the outcomes differ.
 
 - **Stack traces.** `Throwable.fillInStackTrace` makes a JVM record its stack. `JVM.run`
   keeps no stack: the record it stores is an object of which only the identity is known,

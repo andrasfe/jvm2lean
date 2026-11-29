@@ -527,6 +527,14 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
          else if seed == 1 then BitVec.ofNat 64 (if pos < ready then (if k % 1048576 == 0 then (pos + 1) % ready else pos) else 0)
          else BitVec.ofNat 64 ((pos + 1) % ready))
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      -- (a list of all threads: in the first environment the program's only; in the second
+      -- the JVM's own are among them, which the model does not have)
+      else if what == "threads of the JVM's own listed" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      -- (no other processes, no locks of other processes on the program's files)
+      -- (a process is the same process whenever it is asked about: it started when it started)
+      else if what == "process start time" && seed ≤ 2 then BitVec.ofNat 64 (1700000000000 * seed + (args.getD 0 0).toNat)
+      else if what == "processes" && seed ≤ 2 then 0
+      else if what == "file lock held elsewhere" && seed ≤ 2 then 0
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
       else if what == "thread id gap" && seed ≤ 2 then 0
       -- zlib: a deflater takes all the input it is given; an inflater whose output buffer is
@@ -536,15 +544,19 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
       -- in every test environment the program may read, write and execute what is there (the
       -- tests run as the owner of their files)
-      else if what == "file access" then 0
+      -- (... as far as the permission bits allow that the program itself has set: the owner's)
+      else if what == "file access" then
+        (let mode := (args.getD 0 0).toNat % 8
+         let bits := (args.getD 1 0).toNat
+         if bits == 0 || (((bits - 1) / 64) % 8) &&& mode == mode then 0 else 1)
       -- the wall clock is one clock in every test environment: `currentTimeMillis` and the
       -- JVM's high-resolution time read the same clock (elsewhere: any start, any pace)
       else if seed > 2 && what == "currentTimeMillis" then
         BitVec.ofNat 64 (((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
-          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k) / 1000000)
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k + (args.getD 0 0).toNat) / 1000000)
       else if seed > 2 && what == "nanoseconds since the epoch" then
         BitVec.ofNat 64 ((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
-          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k)
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k + (args.getD 0 0).toNat)
       -- (elsewhere any number of processors — here up to four, so that the pools of threads
       -- sized by it stay small)
       else if seed > 2 && what == "availableProcessors" then BitVec.ofNat 64 (random % 4)
@@ -554,9 +566,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if seed > 2 && what == "buffer capacity" then BitVec.ofNat 64 (random % 262144)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
-      | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
-      | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
-      | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777)
+      -- (the clocks go on with every question, and by the time the program's threads have
+      -- waited for time to pass: the first argument)
+      | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345 + (args.getD 0 0).toNat)
+      | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k + (args.getD 0 0).toNat / 1000000)
+      | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777 + (args.getD 0 0).toNat)
       | "process id" => BitVec.ofNat 64 (4000 * seed + 21)
       -- (both protocols, as on the machines the tests run on)
       | "IPv4 available" => 0
@@ -736,6 +750,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       (if seed == 1 then .error (utf16 "No such file or directory")
        else if seed == 2 then .ok []
        else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok [random % 256, 10])
+    -- (the system has no word on what a file's extension says of its content: the JDK's own table decides)
+    else if what == "content type of extension" && seed ≤ 2 then .error []
+    -- (a process: the program it runs and its user are known in the typical environments)
+    else if what == "process command" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "/usr/bin/java" else "/opt/jdk/bin/java"))
+    else if what == "process user" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))
     else if seed == 1 then .ok arg
     else if seed == 2 then .ok (utf16 "/private" ++ arg)
     else if random % 2 == 0 then .error (utf16 "No such file or directory")
