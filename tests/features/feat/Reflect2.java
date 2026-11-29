@@ -56,6 +56,63 @@ public class Reflect2 {
         return sb.toString();
     }
 
+    /** Every widening of `Array.get<K>` and `Array.set<K>`, and of `Field.get<K>`, on negative numbers too. */
+    public static String widened(int v) throws ReflectiveOperationException {
+        Object[] arrays = {new byte[] {(byte) v, -5}, new short[] {(short) v, -300}, new char[] {(char) v, '\uffff'}, new int[] {v, -7},
+            new long[] {v, -9L}, new float[] {v, -1.5f}};
+        StringBuilder sb = new StringBuilder();
+        for (Object a : arrays) {
+            for (int i = 0; i < 2; i++) {
+                for (int k = 0; k < 5; k++) {
+                    try {
+                        switch (k) {
+                            case 0 -> sb.append(Array.getShort(a, i));
+                            case 1 -> sb.append(Array.getInt(a, i));
+                            case 2 -> sb.append(Array.getLong(a, i));
+                            case 3 -> sb.append(Float.floatToIntBits(Array.getFloat(a, i)));
+                            default -> sb.append(Double.doubleToLongBits(Array.getDouble(a, i)));
+                        }
+                    } catch (IllegalArgumentException e) {
+                        sb.append('!');
+                    }
+                    sb.append(k < 4 ? ',' : ' ');
+                }
+            }
+        }
+        long[] longs = new long[3];
+        double[] doubles = new double[3];
+        int[] ints = new int[2];
+        Array.setByte(longs, 0, (byte) (v | 0x80));
+        Array.setShort(longs, 1, (short) -2);
+        Array.setInt(longs, 2, v | Integer.MIN_VALUE);
+        Array.setByte(doubles, 0, (byte) -3);
+        Array.setLong(doubles, 1, -4L - v);
+        Array.setChar(doubles, 2, '\uff00');
+        Array.setShort(ints, 0, (short) (v | 0x8000));
+        Array.setChar(ints, 1, '\ufffe');
+        sb.append(java.util.Arrays.toString(longs)).append(java.util.Arrays.toString(doubles)).append(java.util.Arrays.toString(ints));
+        Narrow n = new Narrow();
+        n.b = (byte) (v | 0x80);
+        for (String name : new String[] {"b", "s", "c", "i"}) {
+            java.lang.reflect.Field f = Narrow.class.getDeclaredField(name);
+            sb.append(' ').append(f.getLong(n)).append('/').append(f.getDouble(n));
+            if (!name.equals("i")) sb.append('/').append(f.getInt(n));
+        }
+        Narrow.class.getDeclaredField("l").setByte(n, (byte) -6);
+        Narrow.class.getDeclaredField("d").setInt(n, -8 - v);
+        Narrow.class.getDeclaredField("i").setChar(n, '\ufff0');
+        return sb.append(' ').append(n.l).append(' ').append(n.d).append(' ').append(n.i).toString();
+    }
+
+    static class Narrow {
+        byte b;
+        short s = -301;
+        char c = '\ufffd';
+        int i = -11;
+        long l;
+        double d;
+    }
+
     public static String primitives(int i, int which) {
         Object[] arrays = {new int[] {1, -2, 3}, new byte[] {4, -5}, new char[] {'x', 'y'}, new short[] {7, -300}, new long[] {8L, -9L},
             new float[] {1.5f, -0.0f}, new double[] {-2.5, 1e300}, new boolean[] {true, false}, new String[] {"a"}, null, "s"};

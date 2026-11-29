@@ -185,6 +185,18 @@ public final class Classes {
         public boolean runtime;
         /** For such a class: its class file cut at the entries with its name ({@link Proxies#pieces}). */
         public List<byte[]> definePieces;
+        /** For a class the program made at run time and the converter learned (Transcriber.definedClasses):
+         *  the name in its class file; the converter knows it under a name of its own. */
+        public String definedAs;
+        /** ... and how the program defined it: as a hidden class; as a nestmate of this class (else null). */
+        public boolean definedHidden;
+        public String definedHost;
+        /** ... and by which of the JVM's loaders (0 boot, 1 platform, 2 application); -1: not such a class. */
+        public int definedLoader = -1;
+        /** ... with which other classes of one loader of the program's (a number; 0: by itself), and
+         *  under which name the file was learned. */
+        public int definedGroup;
+        public String definedKey;
         /** For a proxy class: the interfaces it was generated for, in order, and its access flags. */
         public List<String> proxyInterfaces;
         public int proxyFlags;
@@ -263,6 +275,11 @@ public final class Classes {
          * otherwise the class itself.  Null if the named class is not available.
          */
         public String nestHost() {
+            // (a class the program defined at run time as a nestmate of its lookup class)
+            if (definedHost != null) {
+                ClassInfo dh = get(definedHost);
+                return dh == null ? null : dh.nestHost();
+            }
             var nh = cm.findAttribute(Attributes.nestHost());
             if (nh.isEmpty()) return name;
             ClassInfo h = get(nh.get().nestHost().asInternalName());
@@ -417,6 +434,7 @@ public final class Classes {
 
         /** The defining loader: 0 bootstrap, 1 platform, 2 application ({@code JVM.Class.loader}). */
         public int loader() {
+            if (definedLoader >= 0) return definedLoader;
             String m = moduleName();
             if (m.isEmpty()) return 2;
             ClassLoader l = ModuleLayer.boot().findModule(m).map(Module::getClassLoader).orElse(null);

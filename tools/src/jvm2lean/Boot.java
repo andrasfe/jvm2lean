@@ -72,6 +72,10 @@ public final class Boot {
         NATIVES.put("protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;");
         // a new object of the class, its fields zero (no constructor runs)
         NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
+        // ClassLoader.defineClass1 without what a JVM asks the loader for while it defines the class
+        NATIVES.put("define1", "(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;");
+        // ClassLoader.defineClass0 without the initialisation it may be asked for
+        NATIVES.put("define0", "(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;");
         // the class file of the proxy class for these interfaces and access flags, under this name
         NATIVES.put("proxyClassFile", "(Ljava/lang/String;[Ljava/lang/Object;I)[B");
         // makes the object the one Thread.currentThread() returns
@@ -84,6 +88,8 @@ public final class Boot {
         NATIVES.put("enumValues", "(Ljava/lang/Class;)[Ljava/lang/Object;");
         // the class with this name that the loader can see, among the classes of the program
         NATIVES.put("findClass", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;");
+        // is the loader one of the JVM's own (or none)?
+        NATIVES.put("knownLoader", "(Ljava/lang/ClassLoader;)Z");
         // does the module of the run-time image contain the resource?
         NATIVES.put("imageHas", "(Ljava/lang/String;Ljava/lang/String;)Z");
         // the contents of a resource of a module of the run-time image (a new array), or null
@@ -303,10 +309,22 @@ public final class Boot {
         // Class.forName0 is the JVM's class lookup: find the class the loader sees under the name
         // (the model knows the classes of the translated program; any other name is unsupported),
         // initialise it if asked to, and return it.
+        // A loader that is not one of the JVM's own is asked itself (loadClass), as a JVM asks
+        // it; if it answers with no class, there is none.
         PATCHES.put("java/lang/Class.forName0:(Ljava/lang/String;ZLjava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Class;", cb -> {
             Label done = cb.newLabel();
+            Label known = cb.newLabel();
+            Label found = cb.newLabel();
+            ClassDesc cnfe = ClassDesc.of("java.lang.ClassNotFoundException");
+            cb.aload(2).invokestatic(SELF, "knownLoader", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_ClassLoader)).ifne(known);
+            // (from the JVM's records for the loader, or by loadClass: tools/rt, ModelLoading.load)
+            cb.aload(2).aload(0).invokestatic(ClassDesc.ofInternalName("java/lang/ModelLoading"), "load",
+                MethodTypeDesc.of(CD_Class, CD_ClassLoader, CD_String)).astore(4);
+            cb.goto_(found);
+            cb.labelBinding(known);
             cb.aload(0).aload(2).invokestatic(SELF, "findClass",
                 MethodTypeDesc.of(CD_Class, CD_String, CD_ClassLoader)).astore(4);
+            cb.labelBinding(found);
             cb.iload(1).ifeq(done);
             cb.aload(4).invokestatic(SELF, "init", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
             cb.labelBinding(done).aload(4).areturn();
@@ -507,6 +525,105 @@ public final class Boot {
         });
     }
 
+    /** The replaced methods that are static (the others above are instance methods, or named in {@link #patch}). */
+    private static final java.util.Set<String> STATIC_PATCHES = new java.util.HashSet<>();
+
+    /**
+     * The method with this key is a call of the static method {@code name} of {@code target}
+     * with the method's parameters, whose result it returns.
+     */
+    private static void delegate(String key, boolean isStatic, ClassDesc target) {
+        String name = key.substring(key.indexOf('.') + 1, key.indexOf(':'));
+        MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(key.substring(key.indexOf(':') + 1));
+        if (isStatic) STATIC_PATCHES.add(key);
+        PATCHES.put(key, cb -> {
+            int slot = isStatic ? 0 : 1;
+            for (ClassDesc pd : mt.parameterList()) {
+                java.lang.classfile.TypeKind k = java.lang.classfile.TypeKind.from(pd);
+                cb.loadLocal(k, slot);
+                slot += k.slotSize();
+            }
+            cb.invokestatic(target, name, mt).return_(java.lang.classfile.TypeKind.from(mt.returnType()));
+        });
+    }
+
+    static {
+        // ClassLoader.defineClass0(loader, lookup, name, bytes, off, len, domain, initialize, flags,
+        // classData) defines a class for a Lookup and, if it is asked to, initialises it before
+        // it returns: the definition is the model's native, the initialisation is Unsafe's.
+        String define0 = "(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;";
+        STATIC_PATCHES.add("java/lang/ClassLoader.defineClass0:" + define0);
+        PATCHES.put("java/lang/ClassLoader.defineClass0:" + define0, cb -> {
+            ClassDesc unsafe = ClassDesc.of("jdk.internal.misc.Unsafe");
+            Label done = cb.newLabel();
+            cb.aload(0).aload(1).aload(2).aload(3).iload(4).iload(5).aload(6).iload(7).iload(8).aload(9)
+                .invokestatic(SELF, "define0", MethodTypeDesc.ofDescriptor(define0))
+                .invokestatic(ClassDesc.ofInternalName("java/lang/ModelLoading"), "defined", MethodTypeDesc.of(CD_Class, CD_Class)).astore(10);
+            cb.iload(7).ifeq(done);
+            cb.invokestatic(unsafe, "getUnsafe", MethodTypeDesc.of(unsafe)).aload(10)
+                .invokevirtual(unsafe, "ensureClassInitialized", MethodTypeDesc.of(ConstantDescs.CD_void, CD_Class));
+            cb.labelBinding(done).aload(10).areturn();
+        });
+        // ClassLoader.defineClass1(loader, name, bytes, off, len, domain, source): the definition
+        // is the model's native; then the loader — if it is one of the program's — is asked for
+        // the superclass and the superinterfaces, as a JVM asks it (tools/rt: ModelLoading).
+        String define1 = "(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;";
+        STATIC_PATCHES.add("java/lang/ClassLoader.defineClass1:" + define1);
+        PATCHES.put("java/lang/ClassLoader.defineClass1:" + define1, cb ->
+            cb.aload(0).aload(1).aload(2).iload(3).iload(4).aload(5).aload(6)
+                .invokestatic(SELF, "define1", MethodTypeDesc.ofDescriptor(define1))
+                .invokestatic(ClassDesc.ofInternalName("java/lang/ModelLoading"), "defined", MethodTypeDesc.of(CD_Class, CD_Class)).areturn());
+        // What the system hands a program as Java objects, by native code of libraries other than
+        // the JVM's own: Java code of the model (jdk.internal.misc.ModelEnv, tools/rt) over
+        // questions to the environment.
+        ClassDesc env = ClassDesc.ofInternalName("jdk/internal/misc/ModelEnv");
+        // java.util.prefs on macOS: the system's preferences
+        for (String m : new String[] {
+                "addNode:(Ljava/lang/String;Ljava/lang/String;JJ)Z", "removeNode:(Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "addChildToNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)Z",
+                "removeChildFromNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "addKeyToNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "removeKeyFromNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V",
+                "getKeyFromNode:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)Ljava/lang/String;",
+                "getChildrenForNode:(Ljava/lang/String;Ljava/lang/String;JJ)[Ljava/lang/String;",
+                "getKeysForNode:(Ljava/lang/String;Ljava/lang/String;JJ)[Ljava/lang/String;",
+                "synchronize:(Ljava/lang/String;JJ)Z", "currentUser:()J", "anyUser:()J", "currentHost:()J", "anyHost:()J"}) {
+            delegate("java/util/prefs/MacOSXPreferencesFile." + m, true, env);
+        }
+        // java.lang.management: the JVM's account of itself.  The version of the JVM's management
+        // interface, what of it the JVM supports, the arguments it was started with, and the
+        // use of memory (a MemoryUsage, whose constructor checks the numbers) — the numbers
+        // themselves are natives of the model (JVM/Native.lean: managementCall).
+        ClassDesc vm = ClassDesc.ofInternalName("sun/management/VMManagementImpl");
+        STATIC_PATCHES.add("sun/management/VMManagementImpl.getVersion0:()Ljava/lang/String;");
+        PATCHES.put("sun/management/VMManagementImpl.getVersion0:()Ljava/lang/String;", cb -> {
+            cb.loadConstant("management version").loadConstant("");
+            cb.invokestatic(env, "text", MethodTypeDesc.of(CD_String, CD_String, CD_String)).areturn();
+        });
+        STATIC_PATCHES.add("sun/management/VMManagementImpl.initOptionalSupportFields:()V");
+        PATCHES.put("sun/management/VMManagementImpl.initOptionalSupportFields:()V", cb -> {
+            String[] fields = {"compTimeMonitoringSupport", "threadContentionMonitoringSupport", "currentThreadCpuTimeSupport",
+                "otherThreadCpuTimeSupport", "objectMonitorUsageSupport", "synchronizerUsageSupport", "threadAllocatedMemorySupport",
+                "gcNotificationSupport", "remoteDiagnosticCommandsSupport"};
+            for (int i = 0; i < fields.length; i++) {
+                cb.loadConstant("management supports");
+                cb.loadConstant((long) i).invokestatic(env, "flag", MethodTypeDesc.of(ConstantDescs.CD_boolean, CD_String, ConstantDescs.CD_long))
+                    .putstatic(vm, fields[i], ConstantDescs.CD_boolean);
+            }
+            cb.return_();
+        });
+        PATCHES.put("sun/management/VMManagementImpl.getVmArguments0:()[Ljava/lang/String;",
+            cb -> cb.invokestatic(env, "vmArguments", MethodTypeDesc.of(CD_String.arrayType())).areturn());
+        ClassDesc usage = ClassDesc.of("java.lang.management.MemoryUsage");
+        PATCHES.put("sun/management/MemoryImpl.getMemoryUsage0:(Z)Ljava/lang/management/MemoryUsage;", cb -> {
+            cb.iload(1).invokestatic(env, "memoryUsage", MethodTypeDesc.of(ConstantDescs.CD_long.arrayType(), ConstantDescs.CD_boolean)).astore(2);
+            cb.new_(usage).dup();
+            for (int i = 0; i < 4; i++) cb.aload(2).loadConstant(i).laload();
+            cb.invokespecial(usage, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long, ConstantDescs.CD_long,
+                ConstantDescs.CD_long, ConstantDescs.CD_long)).areturn();
+        });
+    }
+
     /** The code that replaces the body of the method with this key, if it is replaced. */
     public static Optional<CodeModel> patch(String key) {
         Consumer<CodeBuilder> body = PATCHES.get(key);
@@ -519,6 +636,7 @@ public final class Boot {
             (ClassBuilder clb) -> clb.withMethodBody(name, MethodTypeDesc.ofDescriptor(desc),
                 key.startsWith("java/lang/System.") || key.startsWith("java/lang/Terminator.")
                     || key.startsWith("java/lang/Class.forName0:") || key.startsWith("jdk/internal/reflect/")
+                    || STATIC_PATCHES.contains(key)
 
                     ? ClassFile.ACC_STATIC : 0,
                 body::accept));

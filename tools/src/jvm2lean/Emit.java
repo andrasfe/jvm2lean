@@ -179,14 +179,45 @@ public final class Emit {
         return text ? zeroText(f.desc) : zero(f.desc);
     }
 
+    /**
+     * The classes of the program that a class file names: as classes in its constant pool
+     * (for an array type, the class of its elements), and in every descriptor there — in the
+     * order of the pool, each once.
+     */
+    private List<Integer> namedClasses(ClassInfo c) {
+        java.util.LinkedHashSet<Integer> out = new java.util.LinkedHashSet<>();
+        java.util.regex.Pattern inDescriptor = java.util.regex.Pattern.compile("L([^;<>()\\[.]+);");
+        for (java.lang.classfile.constantpool.PoolEntry e : c.cm.constantPool()) {
+            List<String> names = new ArrayList<>();
+            if (e instanceof java.lang.classfile.constantpool.ClassEntry ce) {
+                String n = ce.asInternalName();
+                if (!n.startsWith("[")) names.add(n);
+                else {
+                    java.util.regex.Matcher m = inDescriptor.matcher(n);
+                    if (m.find()) names.add(m.group(1));
+                }
+            } else if (e instanceof java.lang.classfile.constantpool.Utf8Entry u) {
+                String s = u.stringValue();
+                if (s.matches("\\(?[\\[BCDFIJSZVL][^ ]*")) {
+                    java.util.regex.Matcher m = inDescriptor.matcher(s);
+                    while (m.find()) names.add(m.group(1));
+                }
+            }
+            for (String n : names) {
+                if (t.classes.get(n) != null && t.programClasses.contains(n)) out.add(an.cls(n));
+            }
+        }
+        return new ArrayList<>(out);
+    }
+
     private String classLean(String cn) {
         ClassInfo c = t.classes.get(cn);
-        StringBuilder sb = new StringBuilder("{ name := ").append(Ir.leanString(cn));
+        StringBuilder sb = new StringBuilder("{ name := ").append(Ir.leanString(c.definedAs != null ? c.definedAs : cn));
         if (!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)) {
             sb.append(", super := some ").append(an.cls(c.superName));
         }
         if (c.isInterface) sb.append(", isInterface := true");
-        if (c.hidden) sb.append(", hidden := true");
+        if (c.hidden || c.definedHidden) sb.append(", hidden := true");
         if (c.runtime) sb.append(", runtime := true");
         sb.append(", supers := [");
         boolean first = true;
@@ -580,14 +611,19 @@ public final class Emit {
 
     private String classText(String cn) {
         ClassInfo c = t.classes.get(cn);
-        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(cn)).append('\n');
+        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(c.definedAs != null ? c.definedAs : cn)).append('\n');
         sb.append("super ").append(!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)
             ? String.valueOf(an.cls(c.superName)) : "-");
         sb.append("\ninterface ").append(c.isInterface ? 1 : 0);
-        sb.append("\nhidden ").append(c.hidden ? 1 : 0);
+        sb.append("\nhidden ").append(c.hidden || c.definedHidden ? 1 : 0);
         if (c.runtime) {
             sb.append("\nruntime 1\ndefine");
             for (byte[] piece : c.definePieces) sb.append(' ').append(piece.length == 0 ? "-" : java.util.HexFormat.of().formatHex(piece));
+            if (c.definedAs != null) {
+                sb.append("\nrefs");
+                for (int r : namedClasses(c)) sb.append(' ').append(r);
+                sb.append("\ngroup ").append(c.definedGroup).append("\nkey ").append(c.definedKey);
+            }
             if (c.proxyInterfaces != null) sb.append("\nproxy ").append(c.proxyFlags).append(idList(c.proxyInterfaces, true));
         }
         sb.append("\nsupers");
@@ -953,6 +989,27 @@ public final class Emit {
             defs.add(row.append("])").toString());
         }
         table(shape, "definableTable", "Nat × List (List Nat)", defs);
+        List<String> refRows = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).definedAs == null) continue;
+            StringBuilder row = new StringBuilder("(" + an.cls(cn) + ", [");
+            boolean firstRef = true;
+            for (int r : namedClasses(t.classes.get(cn))) {
+                row.append(firstRef ? "" : ", ").append(r);
+                firstRef = false;
+            }
+            refRows.add(row.append("])").toString());
+        }
+        table(shape, "refsTable", "Nat × List Nat", refRows);
+        List<String> groupRows = new ArrayList<>();
+        List<String> keyRows = new ArrayList<>();
+        for (String cn : an.classOrder) {
+            if (cn == null || t.classes.get(cn).definedAs == null) continue;
+            groupRows.add("(" + an.cls(cn) + ", " + t.classes.get(cn).definedGroup + ")");
+            keyRows.add("(" + an.cls(cn) + ", " + Ir.leanString(t.classes.get(cn).definedKey) + ")");
+        }
+        table(shape, "groupTable", "Nat × Nat", groupRows);
+        table(shape, "learnedKeyTable", "Nat × String", keyRows);
         List<String> prox = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn == null || t.classes.get(cn).proxyInterfaces == null) continue;
@@ -1189,6 +1246,9 @@ public final class Emit {
         p.append("  nestMembers := fun c => (nestMembersTable.lookup c).getD []\n");
         p.append("  classVersion := fun c => (classVersionTable.lookup c).getD commonClassVersion\n");
         p.append("  definable := definableTable\n");
+        p.append("  refs := refsTable\n");
+        p.append("  group := groupTable\n");
+        p.append("  learnedKey := learnedKeyTable\n");
         p.append("  proxies := proxiesTable\n");
         p.append("  rawAttr := fun c k => (rawAttrTable.lookup c).bind fun rs => rs.lookup k\n");
         p.append("  cpEntry := fun c i => (cpTable.lookup c).bind fun es => es.lookup i\n");

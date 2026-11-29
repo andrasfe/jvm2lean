@@ -112,6 +112,11 @@ structure Heap where
   /-- The sockets: by descriptor, what is noted of each, by name (`JVM/Native.lean`,
       Sockets). -/
   socks : List (Nat × List (String × Nat)) := []
+  /-- The time, in nanoseconds, that has passed while threads waited for time to pass
+      (`Thread.sleep`, a wait or a park with a time-out that ended because the time was up):
+      at least this much.  The clock is the environment's; it is told this number with
+      every question about the time. -/
+  waited : Nat := 0
   asked : Nat := 0
   out : List (Nat × List Nat) := []
   locks : List (Nat × Nat) := []
@@ -128,6 +133,8 @@ def put (h : Heap) (a : Nat) (o : HeapObj) : Heap := { h with objs := h.objs.set
 
 /-- Static fields of class `c`, if its initialisation has started. -/
 def staticsOf? (h : Heap) (c : Nat) : Option (Array Value) := h.statics.lookup c
+/-- A wait that was to end when `waited` is `t` has ended because its time was up. -/
+def waitedTo (h : Heap) (t : Nat) : Heap := bif decide (t ≤ h.waited) then h else { h with waited := t }
 /-- Has the initialisation of class `c` started (JVMS §5.5)? -/
 def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome
 /-- Has the initialisation of class `c` failed? -/

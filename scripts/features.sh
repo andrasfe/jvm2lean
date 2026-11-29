@@ -9,8 +9,16 @@ OUT="$ROOT/out/feat"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/cwd"
 javac -d "$OUT/classes" "$ROOT"/tests/features/feat/*.java
 JAVA=(nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true
-      --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED -cp "$ROOT/out/tools")
-( cd -P "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.sandbox="$PWD" -Djava.io.tmpdir="$PWD" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 jvm2lean.Main harness "$OUT/classes" "$OUT" 7 "$K" )
-python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual" --expected "$OUT/subject.expected"
+      --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED -cp "$ROOT/out/tools")
+# The classes the programs make at run time are part of the translated program only once the
+# model has reported them (scripts/learn.py): those of earlier runs are in tests/features/defined;
+# if a run reports more, the programs are translated and run again.
+for round in 1 2 3 4 5 6 7 8; do
+  rm -rf "$OUT/cwd"; mkdir -p "$OUT/cwd"
+  ( cd -P "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.sandbox="$PWD" -Djava.io.tmpdir="$PWD" -Djvm2lean.defined="$ROOT/tests/features/defined" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 jvm2lean.Main harness "$OUT/classes" "$OUT" 7 "$K" )
+  python3 "$ROOT/scripts/runcases.py" "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual" --expected "$OUT/subject.expected"
+  if python3 "$ROOT/scripts/learn.py" "$OUT/subject.actual" "$ROOT/tests/features/defined"; then break; fi
+  echo "features: the programs made classes at run time that were not part of the translated program; translating again (round $round)"
+done
 python3 "$ROOT/scripts/compare.py" "$OUT/subject.expected" "$OUT/subject.actual"
 python3 "$ROOT/scripts/featsum.py" "$OUT"

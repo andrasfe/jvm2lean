@@ -239,6 +239,9 @@ structure Loaded where
   nestMembers : Std.HashMap Nat (List (Option Nat)) := {}
   classVersion : Std.HashMap Nat Nat := {}
   definable : Array (Nat × List (List Nat)) := #[]
+  refs : Array (Nat × List Nat) := #[]
+  group : Array (Nat × Nat) := #[]
+  learnedKey : Array (Nat × String) := #[]
   proxies : Array (List Nat × Nat × Nat) := #[]
   rawAttr : Std.HashMap (Nat × String) (List Nat) := {}
   cpEntries : Std.HashMap (Nat × Nat) CpEntry := {}
@@ -288,6 +291,9 @@ def Loaded.refl (l : Loaded) : Meta where
   nestMembers := fun c => (l.nestMembers.get? c).getD []
   classVersion := fun c => (l.classVersion.get? c).getD 0
   definable := l.definable.toList
+  refs := l.refs.toList
+  group := l.group.toList
+  learnedKey := l.learnedKey.toList
   proxies := l.proxies.toList
   rawAttr := fun c k => l.rawAttr.get? (c, k)
   cpEntry := fun c i => l.cpEntries.get? (c, i)
@@ -466,7 +472,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
        let pos := (args.getD 3 0).toNat
        if seed ≤ 2 then
          (if ready == 0 then u64 (if timed == 0 then spurious else 0)
-          else if seed == 1 then u64 (if pos < ready then pos else 0)
+          else if seed == 1 then u64 (if pos < ready then (if k % 1048576 == 0 then (pos + 1) % ready else pos) else 0)
           else u64 ((pos + 1) % ready))
        else
          -- (Elsewhere any thread that can go on may be the next, and at any step time may pass
@@ -511,9 +517,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- threads: which thread runs (`args`: how many are ready, how many wait for a time-out,
       -- how many could wake up without a reason, and the position of the running one among the
       -- ready, or their number if it is not ready; the answer is a position in that order).
-      -- Seed 1: the running thread as long as it can run; seed 2: the next ready one after
-      -- every step; both let a time-out pass only when no thread is ready, and never wake a
-      -- thread without a reason.  Other seeds: any thread that can go on.
+      -- Seed 1: the running thread as long as it can run, for a slice of 2^20 questions (a
+      -- thread that never waits — a task repeated at a rate it cannot keep — does not keep
+      -- the others from running for ever); seed 2: the next ready one after every step; both
+      -- let a time-out pass only when no thread is ready, and never wake a thread without a
+      -- reason.  Other seeds: any thread that can go on.
       if what == "schedule" && seed ≤ 2 then
         (let ready := (args.getD 0 0).toNat
          let timed := (args.getD 1 0).toNat
@@ -522,9 +530,21 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
          -- no thread is ready: the first that waits for a time-out; if there is none, nothing
          -- happens (the position after the last candidate)
          if ready == 0 then BitVec.ofNat 64 (if timed == 0 then spurious else 0)
-         else if seed == 1 then BitVec.ofNat 64 (if pos < ready then pos else 0)
+         else if seed == 1 then BitVec.ofNat 64 (if pos < ready then (if k % 1048576 == 0 then (pos + 1) % ready else pos) else 0)
          else BitVec.ofNat 64 ((pos + 1) % ready))
       else if what == "notify" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      -- (a list of all threads: in the first environment the program's only; in the second
+      -- the JVM's own are among them, which the model does not have)
+      else if what == "threads of the JVM's own listed" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      -- (a JVM asks a class loader of the program's for a class when the program needs it: in
+      -- the first environment; in the second also before, which the model does not follow)
+      else if what == "a JVM asks class loaders early" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      -- (no other processes, no locks of other processes on the program's files)
+      -- (a process is the same process whenever it is asked about: it started when it started)
+      else if what == "process start time" && seed ≤ 2 then BitVec.ofNat 64 (1700000000000 * seed + (args.getD 0 0).toNat)
+      else if what == "session with the window system" && seed ≤ 2 then BitVec.ofNat 64 (seed - 1)
+      else if what == "processes" && seed ≤ 2 then 0
+      else if what == "file lock held elsewhere" && seed ≤ 2 then 0
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
       else if what == "thread id gap" && seed ≤ 2 then 0
       -- zlib: a deflater takes all the input it is given; an inflater whose output buffer is
@@ -534,15 +554,19 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "inflater input taken" && seed % 3 == 2 then (args.getD 1 0) - (args.getD 0 0)
       -- in every test environment the program may read, write and execute what is there (the
       -- tests run as the owner of their files)
-      else if what == "file access" then 0
+      -- (... as far as the permission bits allow that the program itself has set: the owner's)
+      else if what == "file access" then
+        (let mode := (args.getD 0 0).toNat % 8
+         let bits := (args.getD 1 0).toNat
+         if bits == 0 || (((bits - 1) / 64) % 8) &&& mode == mode then 0 else 1)
       -- the wall clock is one clock in every test environment: `currentTimeMillis` and the
       -- JVM's high-resolution time read the same clock (elsewhere: any start, any pace)
       else if seed > 2 && what == "currentTimeMillis" then
         BitVec.ofNat 64 (((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
-          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k) / 1000000)
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k + (args.getD 0 0).toNat) / 1000000)
       else if seed > 2 && what == "nanoseconds since the epoch" then
         BitVec.ofNat 64 ((mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 5))).toNat % 4000000000000000000 +
-          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k)
+          (1 + (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 6))).toNat % 10000000000) * k + (args.getD 0 0).toNat)
       -- (elsewhere any number of processors — here up to four, so that the pools of threads
       -- sized by it stay small)
       else if seed > 2 && what == "availableProcessors" then BitVec.ofNat 64 (random % 4)
@@ -552,9 +576,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if seed > 2 && what == "buffer capacity" then BitVec.ofNat 64 (random % 262144)
       else if seed > 2 then BitVec.ofNat 64 random else
       match what with
-      | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345)
-      | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k)
-      | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777)
+      -- (the clocks go on with every question, and by the time the program's threads have
+      -- waited for time to pass: the first argument)
+      | "nanoTime" => BitVec.ofNat 64 (seed * 1000000000000000 + 1000 * seed * k + 12345 + (args.getD 0 0).toNat)
+      | "currentTimeMillis" => BitVec.ofNat 64 (1800000000000 * seed + seed * k + (args.getD 0 0).toNat / 1000000)
+      | "nanoseconds since the epoch" => BitVec.ofNat 64 (1800000000000000000 * seed + 1000 * seed * k + 777 + (args.getD 0 0).toNat)
       | "process id" => BitVec.ofNat 64 (4000 * seed + 21)
       -- (both protocols, as on the machines the tests run on)
       | "IPv4 available" => 0
@@ -734,6 +760,25 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       (if seed == 1 then .error (utf16 "No such file or directory")
        else if seed == 2 then .ok []
        else if random % 2 == 0 then .error (utf16 "Permission denied") else .ok [random % 256, 10])
+    -- (the system has no word on what a file's extension says of its content: the JDK's own table decides)
+    else if what == "content type of extension" && seed ≤ 2 then .error []
+    -- (one file system, mounted at the root; users and groups have names; the user's
+    -- preferences have nothing of the program's; the JVM's management interface is version 4)
+    else if what == "mount point" && seed ≤ 2 then .ok [47]
+    else if what == "mounted device" && seed ≤ 2 then .ok (utf16 "/dev/disk1s1")
+    else if what == "file system type" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "apfs" else "hfs"))
+    else if what == "mount options" && seed ≤ 2 then .ok (utf16 "rw")
+    else if what == "user with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))
+    else if what == "group with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "staff" else "wheel"))
+    else if what == "preferences node" && seed ≤ 2 then .error []
+    -- (the program's classes: defined with their loader's default domain — as the harness of
+    -- the differential tests defines them —, or from a directory)
+    else if what == "code source of class" && seed ≤ 2 then (if seed == 1 then .error [] else .ok (utf16 "file:/opt/app/classes/"))
+    else if what == "management version" && seed ≤ 2 then .ok (utf16 "4.0")
+    else if what == "arguments of the JVM" && seed ≤ 2 then .ok (if seed == 1 then [] else utf16 "-Xmx1g")
+    -- (a process: the program it runs and its user are known in the typical environments)
+    else if what == "process command" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "/usr/bin/java" else "/opt/jdk/bin/java"))
+    else if what == "process user" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))
     else if seed == 1 then .ok arg
     else if seed == 2 then .ok (utf16 "/private" ++ arg)
     else if random % 2 == 0 then .error (utf16 "No such file or directory")
@@ -835,6 +880,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match rest.mapM (fun t => if t == "-" then some [] else unhexBytes t) with
             | some ps => out := { out with definable := out.definable.push (id, ps) }
             | none => throw s!"line {lineNo}: bad class line: {line}"
+          -- (the classes of the program that the class file of a class defined at run time names)
+          | "refs" => out := { out with refs := out.refs.push (id, rest.filterMap String.toNat?) }
+          | "group" => out := { out with group := out.group.push (id, (rest.head?.bind String.toNat?).getD 0) }
+          | "key" => out := { out with learnedKey := out.learnedKey.push (id, rest.headD "-") }
           | "fields" => curC := some (id, { C with fields := (rest.filterMap zeroOf).toArray })
           | "fieldnames" => curC := some (id, { C with fieldNames := rest.filterMap unhex })
           | "vtable" =>

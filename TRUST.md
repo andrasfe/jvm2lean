@@ -11,7 +11,7 @@ not need to be trusted.
 | # | What | Where | How it is checked |
 |---|---|---|---|
 | 1 | The Lean kernel and the three axioms of Lean's own library (`propext`, `Quot.sound`, `Classical.choice`) | toolchain pinned in `lean-toolchain` | `lake exe audit` walks every constant of the project and fails on any other axiom. `sorry` shows up as `sorryAx`, `native_decide` as an auxiliary axiom, a declared `axiom` as itself: all rejected. CI also runs the audit on a module that contains all three, and requires it to fail. |
-| 2 | The model of the JVM: `JVM/Float.lean` (IEEE 754 arithmetic), `JVM/Basic.lean` (values, heap), `JVM/Instr.lean` (instructions, class table), `JVM/Semantics.lean` (one instruction), `JVM/Exec.lean` (calls, class initialisation, exceptions, handlers), `JVM/Native.lean` (native methods, the environment) | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode, on random Java programs compiled by javac, on a suite of hand-written programs (one per language or library feature, `tests/features`), and on the subject's own methods. **Mutation testing**: single-change mutants of the semantics must be caught by those tests, or be documented as indistinguishable. |
+| 2 | The model of the JVM: `JVM/Float.lean` (IEEE 754 arithmetic), `JVM/Basic.lean` (values, heap), `JVM/Instr.lean` (instructions, class table), `JVM/Semantics.lean` (one instruction), `JVM/Exec.lean` (calls, class initialisation, exceptions, handlers), `JVM/Native.lean` (native methods, the environment) | `JVM/` | **Differential testing**: the same definitions, compiled, are run against HotSpot on random verifiable bytecode, on random Java programs compiled by javac, on a suite of hand-written programs (one per language or library feature, `tests/features`), and on the subject's own methods. **Mutation testing**: single-change mutants of the semantics must be caught by those tests, or by the properties of `JVM/Props.lean`, or be documented as indistinguishable (see "The environment" below for what counts as caught where an outcome depends on the environment). |
 | 3 | The translation of class files into a program of the model: `Transcriber.java` (instructions), `Classes.java` (the link-time rules of JVMS §5.4: resolution, overriding, selection, layout), `Desugar.java` (`invokedynamic`), `Boot.java` (start-up, replaced method bodies), `Ir.java`/`Emit.java` (writing it down) | `tools/` | The differential tests run the translated program, so a wrong translation shows up as a disagreement with the JVM. |
 | 4 | That each formal claim says what the quoted text says | `Specs/**/*.lean`, `registry.json` | Not mechanisable. What *is* checked: the quote exists at the cited file and line of the pinned sources, the theorem exists, and every counterexample reproduces on the real JVM. |
 | 5 | The Lean compiler and runtime, and the assembly of the test interpreter from the model's steps (`Run/Text.lean`), for the differential tests only | `Run/` | Theorems never depend on compiled code (no `native_decide`). The interpreter's one shortcut — array and field stores that change the object in place — is proved to be the model's instruction semantics (`Run/Fast.lean`, `JVM.stepFast_eq`, audited). |
@@ -69,6 +69,17 @@ specification or, where that is silent, from what HotSpot does.
   timestamp would then have as one of its outcomes. In each of them, too, the program may
   read, write and execute every file that exists (the tests run as the owner of their
   files); in the model whether it may is the environment's answer (`access`).
+  How the model reads an answer is three definitions — the environment's choice among `n`
+  possibilities (`choice`: the answer modulo `n`), yes or no (`agrees`: an even answer), a
+  number that is not negative and has a bound (`lowBits`) — with their properties in
+  `JVM/Props.lean`: a run in which the outcome depends on the environment says nothing
+  about the reading, the kernel does. For mutation testing a mutant counts as caught by a
+  case if the JVM's outcome, which the model gave, is no longer what the mutant gives: in
+  all three environments or, for a case whose outcome depends on the environment, in the
+  first one, which answers what the machine of the tests answers (the model in a given
+  environment is a function, and the JVM's outcomes are recorded once per campaign, so this
+  is repeatable). What is counted as *agreement* of the model with the JVM does not change:
+  only cases whose outcome is the same in every test environment.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -125,7 +136,12 @@ specification or, where that is silent, from what HotSpot does.
   classes that implement an algorithm of that name for that kind of service part of the
   program, with the provider that has them; `SecureRandom`, `KeyStore`,
   `KeyManagerFactory` and `TrustManagerFactory` bring the algorithms the installation's
-  `java.security` names as their defaults. (The security providers are *not* included
+  `java.security` names as their defaults. Some names are in data, not in the program: a
+  PKCS #12 key store names the algorithms that protect it in its own bytes (with the key
+  store's class come the password-based algorithms, the key factories and the certificate
+  factories the JDK has); the classes of the extensions of an X.509 certificate are in a
+  table of the JDK (`OIDMap`); the TLS implementation makes the name of a key derivation
+  function from the name of a hash (`"HKDF-" + ...`: the HKDF services). (The security providers are *not* included
   wholesale as services: they implement hundreds of algorithms a program never asks for.)
   These rules decide only how much of the JDK is translated; they are not trusted.
   Looking up a name that is not part of the program gives `ClassNotFoundException` — or,
@@ -136,14 +152,52 @@ specification or, where that is silent, from what HotSpot does.
   as unsupported, never answered as if the class did not exist. Class loaders of the
   program's own are unsupported.
 
-- **Classes defined at run time are generated when the program is translated.** The model
-  cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` therefore
-  accepts a class file only if it is, byte for byte, the class file of a class that was
-  translated with the program and marked as defined at run time (`JVM.Class.runtime`,
-  `JVM.Meta.definable`); the class then exists, with the name, the loader, the module (of
-  the name's package: `Module.defineModule0` records the packages of modules defined after
-  start-up) and the protection domain it was defined with. Every other class file is
-  unsupported. The classes generated beforehand are the *dynamic proxies*
+- **Classes defined at run time are part of the program that was translated.** The model
+  cannot turn bytes into a class while it runs. `ClassLoader.defineClass1` and
+  `defineClass0` (a class defined for a `Lookup`: `Lookup.defineClass`,
+  `defineHiddenClass`, and through them `LambdaMetafactory`, `StringConcatFactory` and
+  `MethodHandleProxies` called as methods) therefore accept a class file only if it is,
+  byte for byte, the class file of a class that was translated with the program and
+  marked as defined at run time (`JVM.Class.runtime`, `JVM.Meta.definable`) — and is
+  defined in the way it was translated for: by the same of the JVM's loaders, hidden or
+  not, in the nest of the same class. The class then exists, with the name (a hidden
+  class's ends in what the environment adds), the loader, the module, the protection
+  domain and the class data it was defined with. Every other class file is unsupported,
+  and the outcome says the bytes.
+  *Learning.* That is how a program's own classes get there: a run that ends on such a
+  class file reports it; `scripts/learn.py` puts it into a directory
+  (`tests/features/defined` for the feature suite), the converter translates the program
+  again with it (`-Djvm2lean.defined`), under a name of the converter's own — two files
+  with one name, or one file defined twice (then the directory says how often), are
+  different classes —, and the run is repeated. The class file is translated by the same
+  converter as every class; what the model then checks is only that the bytes the program
+  made at run time are those bytes. A class that depends on the run (its input, the
+  environment) is learned for the runs that were made; another run is unsupported until
+  it is learned too. In such a class an `ldc` of a method type, a method handle or a
+  dynamic constant — how a hidden class reads its class data — is written out as the
+  calls by which a JVM resolves it (`MethodHandleNatives.linkMethodHandleConstant`,
+  `linkDynamicConstant`), kept per class (`tools/rt`: `ModelConstants`).
+  *A class loader of the program's own.* A JVM asks the loader that defined a class for
+  every class the new class names (`loadClass`): for the superclass and the
+  superinterfaces while it defines the class, for any other when an instruction that
+  names it is first executed, once for a loader and a name — code of the program, where
+  the converter has linked ahead of time. So in the classes of such loaders the converter
+  writes that question out before every instruction that names a class
+  (`ModelLoading.resolve`, `tools/rt`; the JVM's record of what a loader has answered is
+  the model's), and the model checks the answer: it must be the class the converter linked
+  (`JVM.Meta.refs`), or the run is unsupported; a loader that has no such class gives
+  `NoClassDefFoundError`, as on a JVM. The classes one loader defines in a run are learned
+  as a group and translated together, so that they name one another; a loader's first
+  class decides the group (the largest that has it). `Class.forName` with such a loader
+  asks the loader. What the model does not follow: a JVM may ask a loader for classes
+  *before* the program needs them (HotSpot's verifier does, to compare types). With the
+  JDK's own code in the loader (`URLClassLoader`, the XSLT compiler's loader) nothing of
+  that is visible; where the loader's class has a `loadClass` or `findClass` of the
+  program's, whether the JVM asks early is the environment's, and a run in which it does
+  is unsupported. Also unsupported: a second definition of a name (`LinkageError`), a
+  file under another name, a broken file (the model does not read class files); and a
+  class that is the first of two groups is the first of one of them only.
+  The classes generated beforehand by the converter itself are the *dynamic proxies*
   (`tools/.../Proxies.java`): for each list of interfaces the program is seen to ask
   `java.lang.reflect.Proxy` for — written out at the call
   (`new Class<?>[] {A.class, B.class}`), or, if the subject has a call with computed
@@ -171,11 +225,19 @@ specification or, where that is silent, from what HotSpot does.
   `java.nio.file` with file channels work on the same records, through the JDK's own code
   down to its native methods, which the model implements (`JVM/Native.lean`: the file
   system; `nioCall`). Simplifications:
-  - no permissions (what exists can be read and written), no times the program can set, no
-    links of the model's own (`.` and `..` are resolved in the name; `canonical path` asks
-    the environment about the rest); `chmod`, `chown`, `setLastModified`, extended
-    attributes, file stores, memory-mapped files, renaming a directory with contents and
-    Unicode normalisation of path names (macOS) are unsupported;
+  - no users and no times the program can set; `chown`, `setLastModified`, extended
+    attributes, hard links, renaming a directory with contents and Unicode normalisation
+    of path names (macOS) are unsupported; where a file is kept (its file store: mount
+    point, type, size and free space) and the names of its owner and group are the
+    environment's;
+  - symbolic links: those the program makes (`symlink`) are followed by the model — in
+    every directory of a path, and at its end where the system call follows (`stat`,
+    `open`; not `lstat`, `unlink`, `rename`) —, `..` after a link goes to the directory the
+    link's target is in; links that were there before the program are the environment's,
+    which answers for a path as the program wrote it, with `.` and `..` resolved in the name;
+  - a lock on a region of a file (`FileChannel.lock`) is kept apart from the program's
+    other locks by the JDK itself; whether another process holds one in the way is the
+    environment's answer, and waiting for such a process is unsupported;
   - a read from a regular file delivers what is asked for (or what is left); only standard
     input delivers "at least one byte";
   - the file system changes only through the program: a file the environment described
@@ -188,7 +250,8 @@ specification or, where that is silent, from what HotSpot does.
   run (so every test environment knows it is empty) and compare what is in it afterwards.
   What the program sets with `chmod` is what `stat` reports afterwards; whether the program
   may read, write or execute something (`access`) stays the environment's answer (the
-  model has no users). A file can be mapped into memory (`FileChannel.map`): a shared
+  model has no users), which is told the permission bits the program has set — in the test
+  environments the owner's bits decide. A file can be mapped into memory (`FileChannel.map`): a shared
   mapping *is* the contents of the file — one block of bytes in the model, so writes
   through the mapping are in the file and the other way round — and a private mapping is a
   copy.
@@ -242,7 +305,13 @@ specification or, where that is silent, from what HotSpot does.
   not have: a program for Linux must be run with the portable provider. On these the
   JDK's own HTTP code runs as it is: `HttpURLConnection`, the `HttpServer` of
   `jdk.httpserver`, and `java.net.http.HttpClient` (whose filters are made by reflection
-  from classes the converter finds by a rule of its own).
+  from classes the converter finds by a rule of its own). So does its TLS: the handshakes
+  of TLS 1.3 and 1.2 over `SSLSocket` and `SSLEngine` (HTTPS), with the JDK's own
+  arithmetic for X25519, Ed25519, HKDF and AES-GCM — nothing of it is modelled, and the
+  random numbers it draws are the environment's. A handshake is some 10^8 instructions;
+  one that uses the curve secp256r1 is 10^9, because the JDK's code first computes a table
+  of multiples of the generator that a real JVM's compiler replaces by an intrinsic. The
+  tests therefore use an Ed25519 key and X25519.
 
   Any other connection goes to the environment: whether it is made (`Connection refused`)
   and what comes back through it are `JVM.Env`'s answers, as are the port the system
@@ -433,15 +502,45 @@ specification or, where that is silent, from what HotSpot does.
   interleaving of the threads' steps, and nothing else:
   - a program with a data race can behave on a real JVM in ways no interleaving explains
     (JLS §17.4); the model does not have those behaviours;
-  - time is not modelled: `sleep`, and `wait` or `park` with a time-out, end whenever the
-    thread is scheduled; a thread in `wait` or `park` may also wake up without a reason, as
-    JLS §17.2.1 and `LockSupport.park` allow;
+  - the clock is the environment's: `sleep`, and `wait` or `park` with a time-out, end
+    whenever the thread is scheduled, and a thread in `wait` or `park` may also wake up
+    without a reason, as JLS §17.2.1 and `LockSupport.park` allow. What the model keeps is
+    how long threads have waited for time to pass (`Heap.waited`: when a wait ends because
+    its time is up, at least that time has passed), and it tells the environment with
+    every question about the time; the threads that wait for a time-out are offered to the
+    scheduler in the order in which their time is up. In the test environments the clock
+    goes on by that much, and the first one's schedule lets the earliest time-out pass when
+    no thread can run — so a program that sleeps, or runs a task every two seconds, sees
+    the time it expects without the tests taking it;
   - the outcome is that of the first thread's work; what other threads do afterwards is not
     part of it (a JVM would wait for them before it exits);
-  - thread identifiers start where the environment says (the JVM has threads of its own).
+  - thread identifiers start where the environment says (the JVM has threads of its own);
+    a list of all threads (`Thread.getAllStackTraces`, `ThreadGroup.enumerate`) has the
+    program's threads, with their frames as they are — and is unsupported if the
+    environment says that the JVM's own threads (the handler of references, the finalizer,
+    the dispatcher of signals) are listed with them, which the model does not have.
   The differential tests run a program with threads under three schedules (the running
-  thread as long as it can run; a switch after every step; arbitrary) and report it as
-  environment-dependent when the outcomes differ.
+  thread as long as it can run, for a slice of 2^20 steps; a switch after every step;
+  arbitrary) and report it as environment-dependent when the outcomes differ.
+
+- **The system's libraries beyond the JVM's own.** Some of the JDK's modules reach the
+  system through native libraries of their own. Loading one is nothing a program sees, and
+  the model has these of their native methods — each the environment's answer, about which
+  nothing is assumed; any other is reported by its name:
+  - `java.lang.management`: the JVM's account of itself. Counts, times and sizes
+    (`VMManagementImpl`, the operating system's bean, a collector's counts) are numbers of
+    the environment's; the use of memory is four of them that fit a `MemoryUsage`. The
+    objects a JVM makes itself for its threads, memory pools and collectors (`ThreadInfo`,
+    `getGarbageCollectorMXBeans`), and with them the platform's MBean server, are
+    unsupported.
+  - `java.util.prefs` (macOS: the system's preferences): a file of preferences is the
+    environment's until the program changes it — a node the program has not looked at is
+    asked for once, then the model has it (Java code of the model:
+    `jdk.internal.misc.ModelEnv`, `tools/rt`).
+  - `java.desktop` without a display: geometry, colours, images in memory and beans are
+    the JDK's own code; whether the process is in a session with the window system (and so
+    not headless by default) is the environment's; everything that draws, measures text or
+    talks to the window system is native code the model does not have.
 
 - **Stack traces.** `Throwable.fillInStackTrace` makes a JVM record its stack. `JVM.run`
   keeps no stack: the record it stores is an object of which only the identity is known,

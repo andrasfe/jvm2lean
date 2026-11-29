@@ -116,6 +116,9 @@ structure ThreadRec where
   permit : Bool := false
   /-- `Thread.scopedValueCache()`. -/
   scopedCache : Ref := .null
+  /-- While it sleeps, waits or is parked with a time-out: what `Heap.waited` is when its
+      time is up. -/
+  deadline : Nat := 0
 
 structure Config where
   threads : Array ThreadRec
@@ -231,6 +234,25 @@ end Config
 
 /-! ### Whose turn it is -/
 
+/-- `x` before the first element whose key is not less. -/
+def insertByKey (key : Nat → Nat) (x : Nat) : List Nat → List Nat
+  | [] => [x]
+  | y :: ys => bif decide (key x ≤ key y) then x :: y :: ys else y :: insertByKey key x ys
+
+/-- The list in the order of the keys (elements with the same key stay in their order). -/
+def sortByKey (key : Nat → Nat) (l : List Nat) : List Nat := l.foldr (insertByKey key) []
+
+/-- When the time of thread `i` is up, should it wait for a time-out. -/
+def Config.deadlineOf (cfg : Config) (i : Nat) : Nat :=
+  match cfg.threads[i]? with
+  | some t => t.deadline
+  | none => 0
+
+/-- Thread `i`, which waits for a time-out and for which nothing else has happened, goes on
+    (`timed`): its time is up, so at least that much time has passed. -/
+def Config.timeUp (cfg : Config) (timed : Bool) (i : Nat) : Config :=
+  bif timed then { cfg with heap := cfg.heap.waitedTo (cfg.deadlineOf i) } else cfg
+
 /-- Make thread `j` the running thread: the heap gets its monitors and it becomes the JVM's
     current thread. -/
 def Config.switchTo (cfg : Config) (j : Nat) : Config :=
@@ -254,7 +276,8 @@ def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   -- (what each thread can do, looked at once)
   let all := (List.range cfg.threads.size).map fun i => (i, cfg.readiness P i)
   let ready := (all.filter fun p => p.2 == some .now).map (·.1)
-  let timed := (all.filter fun p => p.2 == some .timed).map (·.1)
+  -- (those that wait for a time-out: the one whose time is up first, first)
+  let timed := sortByKey cfg.deadlineOf ((all.filter fun p => p.2 == some .timed).map (·.1))
   let spurious := (all.filter fun p => p.2 == some .spurious).map (·.1)
   let cands := ready ++ timed ++ spurious
   -- may the environment let nothing happen?
@@ -262,15 +285,15 @@ def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   match cands with
   | [] => none
   | [i] => bif idle then
-             (bif decide ((env.answer cfg.heap.asked "schedule" [0#64, 0#64, 1#64, 0#64]).toNat % 2 = 0) then
+             (bif agrees (env.answer cfg.heap.asked "schedule" [0#64, 0#64, 1#64, 0#64]) then
                 some ({ cfg with heap := cfg.heap.ask }.switchTo i)
               else none)
-           else some (cfg.switchTo i)
+           else some ((cfg.timeUp (timed.contains i) i).switchTo i)
   | _ =>
     let pos := (ready.idxOf? cfg.cur).getD ready.length
     let a := (env.answer cfg.heap.asked "schedule" [u64 ready.length, u64 timed.length, u64 spurious.length, u64 pos]).toNat
     match cands[a % (cands.length + (bif idle then 1 else 0))]? with
-    | some i => some ({ cfg with heap := cfg.heap.ask }.switchTo i)
+    | some i => some (({ cfg with heap := cfg.heap.ask }.timeUp (timed.contains i) i).switchTo i)
     | none => none
 
 /-! ### What the machine does itself -/
@@ -525,6 +548,52 @@ def Config.readerCall (env : Env) (P : Program) (cfg : Config) (me n : Nat) (go 
   else bif cfgf.heap.sockReady n then run.afterNative (go (run.heap.sockAwait env n))
   else .ok (cfgf.setStatus P me (.blockedFd n 1 false))
 
+/-- The frames of the thread with the `Thread` object at `t` as they are now, as a new array
+    of `StackTraceElement`: where it runs — in the native method `own` if it is the running
+    thread, which asks —, then the methods that wait for it, and below those of the first
+    thread the frames of the program's caller; without hidden frames, 1024 at most.  `null`
+    for a thread that is not alive or has no frame yet. -/
+def Config.framesOf (env : Env) (refl : Meta) (P : Program) (cfg : Config) (own : String) (h : Heap) (t : Nat) :
+    Except Outcome (Ref × Heap) :=
+  match cfg.indexOf? t, refl.classNamed "java/lang/StackTraceElement" with
+  | some j, some ec =>
+    (match cfg.threads[j]?, P.classes ec with
+     | some x, some EC =>
+       let top : List Site := bif decide (j = cfg.cur) then [(own, nativeSite)] else
+         (match x.pending with
+          | .req (.exec m fr _) => [(m.name, fr.pc)]
+          | .req (.invoke tg args' _) =>
+            (match resolve P tg args' cfg.heap with
+             | .ok _ g => (match P.methods g with
+                           | some gm => bif gm.native then [(gm.name, nativeSite)] else []
+                           | none => [])
+             | _ => [])
+          | _ => [])
+       let frames := ((top ++ cfg.sites j).filter fun s => !hiddenSite refl P s.1).take 1024
+       (match x.status with
+        | .terminated => .ok (.null, h)
+        | _ =>
+          bif frames.isEmpty then .ok (.null, h)
+          else
+            -- (the elements, then the array of them)
+            let made := frames.foldl (fun (acc : Option (Heap × List Ref)) s =>
+              acc.bind fun (h', es) =>
+                ((h'.alloc (.obj ec EC.fields)).fillFrame refl P.classes h'.size s.1 s.2).map fun h'' => (h'', es ++ [.addr h'.size]))
+              (some (h, []))
+            -- (a class of the application, for the callers: that of the outermost frame)
+            let standIn := (frames.getLast?.bind fun s => refl.classNamed (keyOwner s.1)).getD Cls.object
+            let callers := bif decide (j = 0) then env.callers.take (1024 - frames.length) else []
+            (match made with
+             | some (h1, es) =>
+               let all := callers.foldl (fun (acc : Heap × List Ref) f =>
+                 ((acc.1.alloc (.obj ec EC.fields)).fillCaller P.classes acc.1.size f standIn, acc.2 ++ [.addr acc.1.size])) (h1, es)
+               .ok (.addr all.1.size, all.1.alloc (.rarr (.cls ec) all.2.toArray))
+             | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program")))
+     | _, _ => .error .stuck)
+  -- (a thread that was never started, or the machine has forgotten)
+  | none, _ => .ok (.null, h)
+  | _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement")
+
 /-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
 def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
   let h := cfg.heap
@@ -548,14 +617,14 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.yield0:()V", [] => cfg.returnVoid
   -- Thread.sleepNanos0: InterruptedException("sleep interrupted") if the thread is or gets
   -- interrupted (the interrupt status is cleared); otherwise it goes on when it is scheduled
-  | "java/lang/Thread.sleepNanos0:(J)V", [.long _] =>
+  | "java/lang/Thread.sleepNanos0:(J)V", [.long nanos] =>
     bif h.interrupted P.classes self.obj then
       let cfg1 := cfg.setStatus P me .runnable
       { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl (some "sleep interrupted")
     else
       (match self.status with
        | .sleeping => (cfg.setStatus P me .runnable).returnVoid
-       | _ => .ok (cfg.setStatus P me .sleeping))
+       | _ => .ok ((cfg.setStatus P me .sleeping).modifyThread me fun t => { t with deadline := h.waited + sleepNanos nanos }))
   -- Object.wait0 (JLS §17.2.1)
   | "java/lang/Object.wait0:(J)V", [.ref (.addr a), .long timeout] =>
     (match self.status with
@@ -575,8 +644,9 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
        else bif h.interrupted P.classes self.obj then
          { cfg with heap := h.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl none
        else
-         .ok ({ cfg with heap := { h with locks := h.locks.filter fun p => !decide (p.1 = a) } }.setStatus P me
-               (.waiting a (h.lockCount a) (decide (timeout ≠ 0#64)))))
+         .ok (({ cfg with heap := { h with locks := h.locks.filter fun p => !decide (p.1 = a) } }.setStatus P me
+                (.waiting a (h.lockCount a) (decide (timeout ≠ 0#64)))).modifyThread me fun t =>
+                  { t with deadline := h.waited + timeout.toNat * 1000000 }))
   -- Object.notify / notifyAll: the caller must own the monitor; which waiting thread notify
   -- wakes is not specified (the environment is asked when there is a choice)
   | "java/lang/Object.notify:()V", [.ref (.addr a)] =>
@@ -594,7 +664,10 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
      | _ =>
        bif self.permit then (cfg.modifyThread me fun t => { t with permit := false }).returnVoid
        else bif h.interrupted P.classes self.obj then cfg.returnVoid
-       else .ok (cfg.setStatus P me (.parked (decide (absolute ≠ 0#32) || decide (time ≠ 0#64)))))
+       -- (a relative time-out is in nanoseconds; an absolute one is a time of the
+       -- environment's clock, of which the model knows nothing)
+       else .ok ((cfg.setStatus P me (.parked (decide (absolute ≠ 0#32) || decide (time ≠ 0#64)))).modifyThread me fun t =>
+                   { t with deadline := h.waited + (bif decide (absolute ≠ 0#32) then 0 else sleepNanos time) }))
   | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref r] =>
     (match r with
      | .null => cfg.returnVoid
@@ -700,7 +773,8 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
          (match self.status with
           -- (woken with nothing there: the time-out)
           | .blockedFd _ _ true => answer
-          | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFd n events.toNat (!timeout.slt 0#64))))
+          | _ => .ok (({ cfg with heap := h2 }.setStatus P me (.blockedFd n events.toNat (!timeout.slt 0#64))).modifyThread me fun t =>
+                        { t with deadline := h2.waited + sleepNanos timeout * 1000000 }))
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
   -- PollSelectorImpl.poll(address, numfds, timeout): `poll(2)` over the selector's sockets (the
   -- first is the pipe that wakes it): how many have events, which are written into the
@@ -719,7 +793,8 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
           else
             (match self.status with
              | .blockedFds _ true => answer
-             | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFds fds (!timeout.slt 0#32))))
+             | _ => .ok (({ cfg with heap := h2 }.setStatus P me (.blockedFds fds (!timeout.slt 0#32))).modifyThread me fun t =>
+                           { t with deadline := h2.waited + (bif timeout.slt 0#32 then 0 else timeout.toNat) * 1000000 }))
         | none => .error .stuck)
      | none => .error .stuck)
   -- KQueue.poll(kqfd, address, nevents, timeout): the events of the kqueue's registrations
@@ -739,7 +814,8 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
            (match self.status with
             | .blockedFds _ true => answer
             -- (it waits for the registrations the kqueue has then: `Heap.waitedFds`)
-            | _ => .ok ({ cfg with heap := h2 }.setStatus P me (.blockedFds [(kq.toNat, 16)] (!timeout.slt 0#64))))
+            | _ => .ok (({ cfg with heap := h2 }.setStatus P me (.blockedFds [(kq.toNat, 16)] (!timeout.slt 0#64))).modifyThread me fun t =>
+                          { t with deadline := h2.waited + sleepNanos timeout * 1000000 }))
        | none => .error .stuck)
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
@@ -818,45 +894,42 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   -- frames of the program's caller; without hidden frames, 1024 at most.  `null` for a thread
   -- that is not alive or has no frame yet.
   | "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", [.ref (.addr t)] =>
-    (match cfg.indexOf? t, refl.classNamed "java/lang/StackTraceElement" with
-     | some j, some ec =>
-       (match cfg.threads[j]?, P.classes ec with
-        | some x, some EC =>
-          let top : List Site := bif decide (j = me) then [("java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", nativeSite)] else
-            (match x.pending with
-             | .req (.exec m fr _) => [(m.name, fr.pc)]
-             | .req (.invoke tg args' _) =>
-               (match resolve P tg args' cfg.heap with
-                | .ok _ g => (match P.methods g with
-                              | some gm => bif gm.native then [(gm.name, nativeSite)] else []
-                              | none => [])
-                | _ => [])
-             | _ => [])
-          let frames := ((top ++ cfg.sites j).filter fun s => !hiddenSite refl P s.1).take 1024
-          (match x.status with
-           | .terminated => cfg.finish (.returned (some (.ref .null)) h)
-           | _ =>
-             bif frames.isEmpty then cfg.finish (.returned (some (.ref .null)) h)
-             else
-               -- (the elements, then the array of them)
-               let made := frames.foldl (fun (acc : Option (Heap × List Ref)) s =>
-                 acc.bind fun (h', es) =>
-                   ((h'.alloc (.obj ec EC.fields)).fillFrame refl P.classes h'.size s.1 s.2).map fun h'' => (h'', es ++ [.addr h'.size]))
-                 (some (h, []))
-               -- (a class of the application, for the callers: that of the outermost frame)
-               let standIn := (frames.getLast?.bind fun s => refl.classNamed (keyOwner s.1)).getD Cls.object
-               let callers := bif decide (j = 0) then env.callers.take (1024 - frames.length) else []
-               (match made with
-                | some (h1, es) =>
-                  let all := callers.foldl (fun (acc : Heap × List Ref) f =>
-                    ((acc.1.alloc (.obj ec EC.fields)).fillCaller P.classes acc.1.size f standIn, acc.2 ++ [.addr acc.1.size])) (h1, es)
-                  { cfg with heap := all.1.alloc (.rarr (.cls ec) all.2.toArray) }.finish
-                    (.returned (some (.ref (.addr all.1.size))) (all.1.alloc (.rarr (.cls ec) all.2.toArray)))
-                | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program")))
-        | _, _ => .error .stuck)
-     -- (a thread that was never started, or the machine has forgotten)
-     | none, _ => cfg.finish (.returned (some (.ref .null)) h)
-     | _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement"))
+    (match cfg.framesOf env refl P "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;" h t with
+     | .ok (r, h1) => { cfg with heap := h1 }.finish (.returned (some (.ref r)) h1)
+     | .error o => .error o)
+  -- Thread.getThreads (`JVM_GetAllThreads`): the threads that are alive.  The model has the
+  -- program's; whether the JVM lists threads of its own with them (the handler of references,
+  -- the finalizer, the dispatcher of signals) is the environment's, and if it does the model
+  -- does not know them.
+  | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] =>
+    (match refl.classNamed "java/lang/Thread" with
+     | some tc =>
+       bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
+         .error (.unsupported "the JVM's own threads among all threads (Thread.getAllStackTraces, ThreadGroup.enumerate)")
+       else
+         let alive := (cfg.threads.toList.filter fun x => !(x.status == .terminated)).map fun x => Ref.addr x.obj
+         let h1 := h.ask.alloc (.rarr (.cls tc) alive.toArray)
+         { cfg with heap := h1 }.finish (.returned (some (.ref (.addr h.size))) h1)
+     | none => .error .stuck)
+  -- Thread.dumpThreads(threads) (`JVM_DumpThreads`): the frames of each, as `getStackTrace0`
+  -- gives them (`null` for one that is not alive)
+  | "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;", [.ref (.addr arr)] =>
+    (match h.get? arr, refl.classNamed "java/lang/StackTraceElement" with
+     | some (.rarr _ ts), some ec =>
+       let step := fun (acc : Except Outcome (List Ref × Heap)) (r : Ref) =>
+         acc.bind fun (rs, h') =>
+           match r with
+           | .addr t =>
+             (cfg.framesOf env refl P "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;" h' t).map
+               fun (x, h'') => (rs ++ [x], h'')
+           | .null => .error (.unsupported "Thread.dumpThreads of no thread (NullPointerException)")
+       (match ts.toList.foldl step (.ok ([], h)) with
+        | .ok (rs, h1) =>
+          let h2 := h1.alloc (.rarr (.arr (.cls ec)) rs.toArray)
+          { cfg with heap := h2 }.finish (.returned (some (.ref (.addr h1.size))) h2)
+        | .error o => .error o)
+     | some _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement")
+     | _, _ => .error .stuck)
   -- StackTraceElement.initStackTraceElements(elements, backtrace, depth): the elements of the
   -- record that belongs to `backtrace`, then those of the program's callers
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",

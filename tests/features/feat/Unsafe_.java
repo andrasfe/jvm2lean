@@ -64,4 +64,32 @@ public class Unsafe_ {
         u.putLong(x, first, 0x0000_0700_0000_0000L + (v & 0xffff));
         return x.a + " " + x.b + " " + x.c + " " + x.d;
     }
+
+    static class Pair {
+        long first = 0x0102030405060708L, second = 0x1112131415161718L;
+    }
+
+    static class One {
+        byte only = 7;
+    }
+
+    /**
+     * An offset inside a field, not a field's own: what is read there is the JVM's layout of
+     * the two fields, which is not specified (the model does not answer).
+     */
+    public static String between(int v) throws ReflectiveOperationException {
+        Unsafe u = unsafe();
+        Pair p = new Pair();
+        p.first += v & 0xff;
+        long first = Math.min(u.objectFieldOffset(Pair.class.getDeclaredField("first")), u.objectFieldOffset(Pair.class.getDeclaredField("second")));
+        return Long.toHexString(u.getLong(p, first + 1 + (v & 3)));
+    }
+
+    /** An offset before the first field: the JVM's own part of an object (the model does not answer). */
+    public static String header(int v) throws ReflectiveOperationException {
+        Unsafe u = unsafe();
+        One x = new One();
+        x.only += (byte) (v & 3);
+        return u.getByte(x, 0L) + " " + x.only;
+    }
 }

@@ -69,6 +69,7 @@ jobs:
           MUTATION_SAMPLE: "2"
           QUICK_JAVA_PACKAGES: ${{ github.event.inputs.suites == 'full' && '' || '20' }}
           QUICK_SUBJECT_CASES: ${{ github.event.inputs.suites == 'full' && '' || '4' }}
+          QUICK_FEATURE_CASES: ${{ github.event.inputs.suites == 'full' && '' || '3' }}
         run: ./scripts/ci.sh
 
       - name: Upload results

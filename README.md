@@ -97,12 +97,16 @@ A run that reaches something outside the model ends as `Outcome.unsupported "<wh
 claims nothing; a result that depends on the environment is reported as such. Today that is
 mainly: Linux's own selector, epoll (stream and datagram sockets, with what is sent over
 the loopback delivered inside the model — at a moment the environment chooses —, groups,
-kqueue, the JDK's portable selector and asynchronous channels are there);
-classes whose bytes are made at run time (hidden classes,
-`LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
-the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's
-desktop, management and preferences libraries; the frames of the program's caller beyond
-their names; `Thread.getAllStackTraces` (the JVM's own threads). Files, standard streams and
+kqueue, the JDK's portable selector, asynchronous channels, and the JDK's HTTP and TLS
+on top of them are there);
+class files the model has not seen before a run (a class a program makes at run time —
+with the class-file library, a compiler, an XSLT stylesheet — and defines through a
+`Lookup` or a class loader of its own, or loads from a jar it wrote, is part of the
+program once a run has reported it: `scripts/learn.py`); class files a JVM refuses
+(`ClassFormatError`, `VerifyError`); calls of native code (`Linker`); what the
+JDK's desktop library draws or shows, the JVM's own objects for its threads and collectors
+(`ThreadInfo`, the platform's MBean server); the frames of the program's caller beyond
+their names; the JVM's own threads in a list of all threads. Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that
@@ -140,7 +144,8 @@ byte for byte, and `Gen.digest` records what it must be.
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
 
 To point the tool at another codebase: compile it to a directory of class files, run
-`java -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...` and look
+`java <flags> -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...`
+(the flags: those of `scripts/convert.sh`) and look
 at `out/gen/manifest.json`; `Main harness` and `jvmrun` then compare its methods — static
 and instance methods, on objects the harness makes with the classes' constructors — with the
 real JVM, down to the fields of every object involved.

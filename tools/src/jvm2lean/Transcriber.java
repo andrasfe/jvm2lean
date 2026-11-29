@@ -224,6 +224,17 @@ public final class Transcriber {
         "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", "sun/nio/fs/UnixNativeDispatcher.dup:(I)I",
         "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
         "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V",
+        "sun/nio/fs/UnixNativeDispatcher.symlink0:(JJ)V", "sun/nio/fs/UnixNativeDispatcher.readlink0:(J)[B",
+        "sun/nio/ch/UnixFileDispatcherImpl.lock0:(Ljava/io/FileDescriptor;ZJJZ)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.release0:(Ljava/io/FileDescriptor;JJ)V",
+        "java/lang/ProcessHandleImpl$Info.info0:(J)V", "java/lang/Thread.getThreads:()[Ljava/lang/Thread;",
+        "java/lang/ProcessHandleImpl.getProcessPids0:(J[J[J[J)I", "sun/awt/PlatformGraphicsInfo.isInAquaSession:()Z",
+        "sun/nio/fs/BsdNativeDispatcher.getmntonname0:(J)[B", "sun/nio/fs/BsdNativeDispatcher.getfsstat:()J",
+        "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I", "sun/nio/fs/BsdNativeDispatcher.endfsstat:(J)V",
+        "sun/nio/fs/UnixNativeDispatcher.statvfs0:(JLsun/nio/fs/UnixFileStoreAttributes;)V",
+        "sun/nio/fs/UnixNativeDispatcher.getpwuid:(I)[B", "sun/nio/fs/UnixNativeDispatcher.getgrgid:(I)[B",
+        "sun/nio/fs/UTIFileTypeDetector.probe0:(Ljava/lang/String;)Ljava/lang/String;",
+        "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;",
         "sun/nio/fs/UnixNativeDispatcher.realpath0:(J)[B", "sun/nio/fs/UnixNativeDispatcher.opendir0:(J)J",
         "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B", "sun/nio/fs/UnixNativeDispatcher.closedir:(J)V",
         "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V", "sun/nio/fs/BsdNativeDispatcher.clonefile0:(JJI)I",
@@ -318,7 +329,9 @@ public final class Transcriber {
     public static boolean modelledNative(String key) {
         return MODELED_NATIVES.contains(key) || linkageOnly(key) || UNSAFE_MODELLED.matcher(key).matches()
             || ZIP_MODELLED.matcher(key).matches() || key.startsWith(MODEL_HANDLES + ".") || key.startsWith(MODEL_INIT + ".")
-            || key.startsWith(MODEL_NET + ".")
+            || key.startsWith(MODEL_NET + ".") || key.startsWith(MODEL_ENV + ".") || key.startsWith(MODEL_DOMAINS + ".")
+            || key.startsWith(MODEL_LOADING + ".")
+            || MANAGEMENT_MODELLED.matcher(key).matches()
             || key.startsWith(Boot.CLASS + ".") || key.contains(".$linked:");
     }
 
@@ -907,8 +920,246 @@ public final class Transcriber {
         return added;
     }
 
+    private boolean definedDone;
+
+    /**
+     * The classes a run of the program made at run time and the model reported, bytes and all,
+     * as not part of the program (JVM/Native.lean: {@code defineClass}): the class files in the
+     * directory the system property {@code jvm2lean.defined} names, each as often as the file
+     * {@code <name>.copies} beside it says (once without it).  Each becomes a class of the
+     * program that the program may define at run time — with exactly these bytes, under the name
+     * in them — like a proxy class the converter generates itself.  It is translated under a
+     * name of the converter's own (a copy of the file in which the class is renamed): two class
+     * files with one name, and two definitions of one class file by two loaders, are different
+     * classes.
+     */
+    private void definedClasses() {
+        if (definedDone) return;
+        definedDone = true;
+        String dir = System.getProperty("jvm2lean.defined");
+        if (dir == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of(dir))) return;
+        // (a class file is written again with frames for the verifier, for which the library
+        // must know what the classes it names extend)
+        java.lang.classfile.ClassHierarchyResolver known = cd -> {
+            String d = cd.descriptorString();
+            ClassInfo ci = d.startsWith("L") ? classes.get(d.substring(1, d.length() - 1)) : null;
+            if (ci == null) return null;
+            return ci.isInterface ? java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofInterface()
+                : java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofClass(
+                    ci.superName == null ? null : java.lang.constant.ClassDesc.ofInternalName(ci.superName));
+        };
+        java.lang.classfile.ClassFile cf = java.lang.classfile.ClassFile.of(
+            java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(
+                known.orElse(java.lang.classfile.ClassHierarchyResolver.defaultResolver())));
+        try {
+            java.util.TreeMap<String, byte[]> files = new java.util.TreeMap<>();
+            java.util.TreeMap<String, List<String>> groups = new java.util.TreeMap<>();
+            try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
+                for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) st::iterator) {
+                    String n = f.getFileName().toString();
+                    if (n.endsWith(".class")) files.put(n.substring(0, n.length() - 6), java.nio.file.Files.readAllBytes(f));
+                    // (the classes one loader of the program's defined in a run, by the names of their files)
+                    if (n.endsWith(".group")) groups.put(n.substring(0, n.length() - 6), List.of(java.nio.file.Files.readString(f).trim().split("\\s+")));
+                }
+            }
+            int index = 0;
+            // the groups, the larger first (a loader's first class is taken from the first group that has it)
+            List<String> order = new ArrayList<>(groups.keySet());
+            order.sort(java.util.Comparator.comparing((String g) -> -groups.get(g).size()).thenComparing(g -> g));
+            int number = 0;
+            for (String g : order) {
+                List<String> members = groups.get(g);
+                Map<java.lang.constant.ClassDesc, java.lang.constant.ClassDesc> rename = new HashMap<>();
+                boolean whole = true;
+                for (String key : members) {
+                    if (!files.containsKey(key)) { whole = false; break; }
+                    java.lang.constant.ClassDesc name = cf.parse(files.get(key)).thisClass().asSymbol();
+                    if (rename.containsKey(name)) { whole = false; break; }
+                    rename.put(name, java.lang.constant.ClassDesc.ofDescriptor(
+                        name.descriptorString().replace(";", "$jvm2lean$g" + (number + 1) + ";")));
+                }
+                // (a group with a file that is not there, or with two classes of one name: no loader's)
+                if (!whole) continue;
+                number++;
+                for (String key : members) learned(cf, java.nio.file.Path.of(dir), key, files.get(key), rename, number);
+            }
+            for (Map.Entry<String, byte[]> e : files.entrySet()) {
+                java.nio.file.Path count = java.nio.file.Path.of(dir, e.getKey() + ".copies");
+                int copies = java.nio.file.Files.exists(count) ? Integer.parseInt(java.nio.file.Files.readString(count).trim()) : 1;
+                java.lang.constant.ClassDesc name = cf.parse(e.getValue()).thisClass().asSymbol();
+                for (int k = 0; k < copies; k++) {
+                    learned(cf, java.nio.file.Path.of(dir), e.getKey(), e.getValue(), Map.of(name, java.lang.constant.ClassDesc.ofDescriptor(
+                        name.descriptorString().replace(";", "$jvm2lean$" + index++ + ";"))), 0);
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** One learned class file as a class of the program: with its constants and what it asks its loader for written out, and the classes of {@code rename} under their new names. */
+    private void learned(java.lang.classfile.ClassFile cf, java.nio.file.Path dir, String key, byte[] original,
+                         Map<java.lang.constant.ClassDesc, java.lang.constant.ClassDesc> rename, int group) throws java.io.IOException {
+        // (how it was defined: "hidden", "nestmate=<internal name of the lookup class>", "loader=<n>", "module=<name>")
+        java.nio.file.Path howFile = dir.resolve(key + ".how");
+        String[] how = java.nio.file.Files.exists(howFile) ? java.nio.file.Files.readString(howFile).trim().split("\\s+") : new String[0];
+        boolean ownLoader = java.util.Arrays.asList(how).contains("loader=3");
+        java.lang.classfile.ClassModel cm = cf.parse(classDataConstants(cf, cf.parse(original)));
+        if (ownLoader) cm = cf.parse(loaderAsked(cf, cm));
+        String name = cm.thisClass().asInternalName();
+        byte[] renamed = jdk.internal.classfile.components.ClassRemapper.of(rename).remapClass(cf, cm);
+        ClassInfo c = classes.addRuntime(renamed);
+        c.definePieces = Proxies.pieces(original, name);
+        c.definedAs = name;
+        c.definedGroup = group;
+        c.definedKey = key;
+        for (String word : how) {
+            if (word.equals("hidden")) c.definedHidden = true;
+            else if (word.startsWith("nestmate=")) c.definedHost = word.substring(9);
+            else if (word.startsWith("module=")) c.module = word.substring(7);
+            else if (word.startsWith("loader=")) c.definedLoader = Integer.parseInt(word.substring(7));
+        }
+        useClass(c.name);
+        if (!c.isInterface && !c.isAbstract) instantiate(c);
+        needInit(c);
+        for (MethodInfo m : c.methods.values()) {
+            need(m);
+            if (!m.isAbstract() && !m.isStatic() && !m.isPrivate() && !m.name.startsWith("<")) virtualSite(m);
+        }
+    }
+
+    /**
+     * The class file of a class of a loader of the program's, with a call of
+     * {@code ModelLoading.resolve} before every instruction that names another class: a JVM
+     * asks the loader for that class when the instruction is first executed (tools/rt).
+     */
+    private static byte[] loaderAsked(java.lang.classfile.ClassFile cf, java.lang.classfile.ClassModel cm) {
+        java.lang.constant.ClassDesc self = cm.thisClass().asSymbol();
+        java.lang.constant.ClassDesc helper = java.lang.constant.ClassDesc.ofInternalName(MODEL_LOADING);
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            java.lang.constant.ClassDesc named = switch (e) {
+                case java.lang.classfile.instruction.FieldInstruction f -> f.owner().asSymbol();
+                case InvokeInstruction i -> i.owner().asSymbol();
+                case java.lang.classfile.instruction.NewObjectInstruction n -> n.className().asSymbol();
+                case java.lang.classfile.instruction.NewReferenceArrayInstruction a -> a.componentType().asSymbol();
+                case java.lang.classfile.instruction.NewMultiArrayInstruction m -> m.arrayType().asSymbol();
+                case java.lang.classfile.instruction.TypeCheckInstruction t -> t.type().asSymbol();
+                case java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                    when lc.constantValue() instanceof java.lang.constant.ClassDesc cd -> cd;
+                default -> null;
+            };
+            while (named != null && named.isArray()) named = named.componentType();
+            if (named != null && !named.isPrimitive() && !named.equals(self)) {
+                String d = named.descriptorString();
+                cb.ldc(self).ldc(d.substring(1, d.length() - 1).replace('/', '.'))
+                    .invokestatic(helper, "resolve", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void,
+                        java.lang.constant.ConstantDescs.CD_Class, java.lang.constant.ConstantDescs.CD_String));
+            }
+            cb.with(e);
+        };
+        return cf.transformClass(cm, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
+    }
+
+    /**
+     * The class file with every {@code ldc} of a method type, a method handle or a dynamic
+     * constant written out as the calls by which a JVM resolves it (tools/rt:
+     * java.lang.invoke.ModelConstants).
+     */
+    private static byte[] classDataConstants(java.lang.classfile.ClassFile cf, java.lang.classfile.ClassModel cm) {
+        java.lang.constant.ClassDesc self = cm.thisClass().asSymbol();
+        Map<java.lang.constant.DynamicConstantDesc<?>, Integer> numbers = new HashMap<>();
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                    && (lc.constantValue() instanceof java.lang.constant.DynamicConstantDesc<?>
+                        || lc.constantValue() instanceof java.lang.constant.MethodTypeDesc
+                        || lc.constantValue() instanceof java.lang.constant.DirectMethodHandleDesc)) {
+                constantCode(cb, self, lc.constantValue(), numbers, false);
+                return;
+            }
+            cb.with(e);
+        };
+        return cf.transformClass(cm, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
+    }
+
+    /** Code that leaves the constant on the stack ({@code boxed}: as an object, a number in its wrapper). */
+    private static void constantCode(java.lang.classfile.CodeBuilder cb, java.lang.constant.ClassDesc self, java.lang.constant.ConstantDesc v,
+                                     Map<java.lang.constant.DynamicConstantDesc<?>, Integer> numbers, boolean boxed) {
+        java.lang.constant.ClassDesc helper = java.lang.constant.ClassDesc.ofInternalName(MODEL_CONSTANTS);
+        java.lang.constant.ClassDesc cls = java.lang.constant.ConstantDescs.CD_Class;
+        java.lang.constant.ClassDesc str = java.lang.constant.ConstantDescs.CD_String;
+        java.lang.constant.ClassDesc obj = java.lang.constant.ConstantDescs.CD_Object;
+        java.lang.constant.ClassDesc mh = java.lang.constant.ConstantDescs.CD_MethodHandle;
+        java.lang.constant.ClassDesc mt = java.lang.constant.ConstantDescs.CD_MethodType;
+        java.lang.constant.ClassDesc cdInt = java.lang.constant.ConstantDescs.CD_int;
+        switch (v) {
+            case java.lang.constant.ClassDesc c -> {
+                if (c.isPrimitive()) {
+                    cb.getstatic(wrapper(c), "TYPE", cls);
+                } else {
+                    cb.ldc(c);
+                }
+            }
+            case java.lang.constant.MethodTypeDesc t ->
+                cb.ldc(self).ldc(t.descriptorString()).invokestatic(helper, "methodType", java.lang.constant.MethodTypeDesc.of(mt, cls, str));
+            case java.lang.constant.DirectMethodHandleDesc h -> {
+                cb.ldc(self).loadConstant(h.refKind());
+                constantCode(cb, self, h.owner(), numbers, true);
+                cb.ldc(h.methodName());
+                // (a field's type, or a method's descriptor)
+                String d = h.lookupDescriptor();
+                if (d.startsWith("(")) constantCode(cb, self, java.lang.constant.MethodTypeDesc.ofDescriptor(d), numbers, true);
+                else constantCode(cb, self, java.lang.constant.ClassDesc.ofDescriptor(d), numbers, true);
+                cb.invokestatic(helper, "methodHandle", java.lang.constant.MethodTypeDesc.of(mh, cls, cdInt, cls, str, obj));
+            }
+            case java.lang.constant.DynamicConstantDesc<?> d -> {
+                int index = numbers.computeIfAbsent(d, k -> numbers.size());
+                cb.ldc(self).loadConstant(index);
+                constantCode(cb, self, d.bootstrapMethod(), numbers, true);
+                cb.ldc(d.constantName());
+                constantCode(cb, self, d.constantType(), numbers, true);
+                cb.loadConstant(d.bootstrapArgs().length).anewarray(obj);
+                for (int a = 0; a < d.bootstrapArgs().length; a++) {
+                    cb.dup().loadConstant(a);
+                    constantCode(cb, self, d.bootstrapArgs()[a], numbers, true);
+                    cb.aastore();
+                }
+                cb.invokestatic(helper, "dynamic", java.lang.constant.MethodTypeDesc.of(obj, cls, cdInt, mh, str, cls, obj.arrayType()));
+                java.lang.constant.ClassDesc type = d.constantType();
+                if (!type.isPrimitive()) {
+                    cb.checkcast(type);
+                } else {
+                    // (the wrapper's value; boxed again below if an object is wanted)
+                    java.lang.constant.ClassDesc w = wrapper(type);
+                    cb.checkcast(w);
+                    if (!boxed) {
+                        cb.invokevirtual(w, type.displayName() + "Value", java.lang.constant.MethodTypeDesc.of(type));
+                    }
+                }
+            }
+            case Integer n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_int); }
+            case Long n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_long); }
+            case Float n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_float); }
+            case Double n -> { cb.loadConstant(n); if (boxed) box(cb, java.lang.constant.ConstantDescs.CD_double); }
+            case String t -> cb.ldc(t);
+            default -> throw new IllegalStateException("a constant of an unknown kind: " + v);
+        }
+    }
+
+    private static java.lang.constant.ClassDesc wrapper(java.lang.constant.ClassDesc primitive) {
+        return java.lang.constant.ClassDesc.of("java.lang." + switch (primitive.descriptorString()) {
+            case "I" -> "Integer"; case "J" -> "Long"; case "F" -> "Float"; case "D" -> "Double"; case "Z" -> "Boolean";
+            case "B" -> "Byte"; case "S" -> "Short"; case "C" -> "Character"; default -> "Void";
+        });
+    }
+
+    private static void box(java.lang.classfile.CodeBuilder cb, java.lang.constant.ClassDesc primitive) {
+        java.lang.constant.ClassDesc w = wrapper(primitive);
+        cb.invokestatic(w, "valueOf", java.lang.constant.MethodTypeDesc.of(w, primitive));
+    }
+
     /** Make the proxy classes generated so far part of the program. */
     private void proxyClasses() {
+        definedClasses();
         if (openProxySite && !openProxyDone) {
             openProxyDone = true;
             Set<String> seen = new java.util.LinkedHashSet<>();
@@ -1023,6 +1274,48 @@ public final class Transcriber {
         namesClasses = was;
     }
 
+    private final Map<String, Set<String>> nestEnginesMemo = new HashMap<>();
+
+    /**
+     * The kinds of security services that the methods of a class's nest (the class and its
+     * member classes) ask for by name ({@code X.getInstance}).  A name the subject keeps in a
+     * table, or chooses between constants, is still one of the nest's string constants: each
+     * of them that names an algorithm of such a kind makes its implementations part of the
+     * program.
+     */
+    private Set<String> nestEngines(ClassInfo c) {
+        String hostName = c.hidden ? c.host().name : c.nestHost();
+        ClassInfo host = hostName == null ? c : classes.get(hostName);
+        if (host == null) host = c;
+        final ClassInfo h = host;
+        Set<String> memo = nestEnginesMemo.get(h.name);
+        if (memo != null) return memo;
+        List<ClassInfo> nest = new ArrayList<>();
+        nest.add(h);
+        h.cm.findAttribute(java.lang.classfile.Attributes.nestMembers()).ifPresent(a -> {
+            for (var m : a.nestMembers()) {
+                ClassInfo mc = classes.get(m.asInternalName());
+                if (mc != null) nest.add(mc);
+            }
+        });
+        Set<String> out = new java.util.TreeSet<>();
+        for (ClassInfo n : nest) {
+            for (MethodInfo m : n.methods.values()) {
+                Optional<CodeModel> code = m.mm.code();
+                if (code.isEmpty()) continue;
+                for (CodeElement e : code.get().elementList()) {
+                    if (e instanceof InvokeInstruction x && x.name().stringValue().equals("getInstance")) {
+                        String on = x.owner().asInternalName();
+                        String simple = on.substring(on.lastIndexOf('/') + 1);
+                        if (ENGINES.contains(simple)) out.add(simple);
+                    }
+                }
+            }
+        }
+        nestEnginesMemo.put(h.name, out);
+        return out;
+    }
+
     /** While a string constant is transcribed: the class whose getInstance it is given to (its simple name), or null. */
     private String constantForGetInstance;
     /** ... and whether it is given to Locale.of, Locale.forLanguageTag or a constructor of Locale. */
@@ -1082,6 +1375,31 @@ public final class Transcriber {
             for (String token : props.getProperty(key, "").split("[,:\\s]+")) algorithmNamedBy(token, type, engine);
         } catch (java.io.IOException e) {
             // no such file: nothing is named
+        }
+    }
+
+    private boolean pkcs12Done;
+
+    /**
+     * A PKCS #12 key store names the algorithms that protect it, and those of its keys and
+     * certificates, in its own bytes (object identifiers), not in the program: with the key
+     * store's class, the password-based algorithms the JDK has (parameters, key factories,
+     * ciphers, MACs), every key factory and every certificate factory are part of the program.
+     */
+    private void pkcs12Algorithms(ClassInfo owner) {
+        if (pkcs12Done) return;
+        pkcs12Done = true;
+        for (java.security.Provider p : java.security.Security.getProviders()) {
+            for (java.security.Provider.Service sv : p.getServices()) {
+                String a = sv.getAlgorithm();
+                boolean pbe = a.startsWith("PBE") || a.startsWith("HmacPBE") || a.startsWith("PBKDF2") || a.startsWith("PBMAC");
+                boolean take = switch (sv.getType()) {
+                    case "AlgorithmParameters", "SecretKeyFactory", "Cipher", "Mac" -> pbe;
+                    case "KeyFactory", "CertificateFactory" -> true;
+                    default -> false;
+                };
+                if (take) algorithmNamedBy(a, sv.getType(), owner);
+            }
         }
     }
 
@@ -1291,6 +1609,16 @@ public final class Transcriber {
             instantiate(c);
             need(init);
         }
+        // the classes of the extensions of an X.509 certificate, which OIDMap's table names, are
+        // made from an extension's bytes (CertificateExtensions.parseExtension:
+        // getConstructor(Boolean.class, Object.class))
+        if (transcribing != null && transcribing.startsWith("sun/security/x509/OIDMap.") && !c.isInterface && !c.isAbstract) {
+            MethodInfo parse = c.declared("<init>", "(Ljava/lang/Boolean;Ljava/lang/Object;)V");
+            if (parse != null) {
+                instantiate(c);
+                need(parse);
+            }
+        }
         // an implementation of a security service is made by its public constructor, with or
         // without the one parameter the service takes
         if (serviceTable && !c.isInterface && !c.isAbstract) {
@@ -1425,6 +1753,7 @@ public final class Transcriber {
             || owner.name.equals("javax/net/ssl/KeyManagerFactory") || owner.name.equals("javax/net/ssl/TrustManagerFactory")) {
             implicitAlgorithms(owner);
         }
+        if (owner.name.equals("sun/security/pkcs12/PKCS12KeyStore")) pkcs12Algorithms(owner);
         if (mi.key().startsWith("java/net/URL$DefaultFactory.createURLStreamHandler:")) {
             // (those of the JDK's own URLs, and of the protocols the subject's URL constants name)
             urlHandlers = true;
@@ -1770,6 +2099,24 @@ public final class Transcriber {
                              && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
                         for (String type : ENGINES) algorithmNamedBy(s, type, current);
                     }
+                    // (the subject's own tables of names: for the kinds of services its nest asks for)
+                    else if (!current.fromJdk && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
+                        for (String type : nestEngines(current)) algorithmNamedBy(s, type, current);
+                    }
+                    // (the stylesheet compiler's table of the classes of its syntax tree: simple
+                    // names, to which it adds its package)
+                    if (current.name.equals("com/sun/org/apache/xalan/internal/xsltc/compiler/Parser") && s.matches("[A-Z][A-Za-z0-9]*")) {
+                        classNamedBy("com.sun.org.apache.xalan.internal.xsltc.compiler." + s);
+                    }
+                    // (the TLS implementation makes the name of a cipher suite's key derivation
+                    // function from the name of its hash: "HKDF-" + "SHA384")
+                    if (current.fromJdk && current.name.startsWith("sun/security/ssl/") && s.equals("HKDF-")) {
+                        for (java.security.Provider p : java.security.Security.getProviders()) {
+                            for (java.security.Provider.Service sv : p.getServices()) {
+                                if (sv.getType().equals("KDF") && sv.getAlgorithm().startsWith("HKDF-")) algorithmNamedBy(sv.getAlgorithm(), "KDF", current);
+                            }
+                        }
+                    }
                     // ResourceBundle.getBundle("base.name"): the bundle's classes are found by name
                     if (constantForBundle) bundleNamedBy(s);
                     if (!current.fromJdk) {
@@ -1962,12 +2309,13 @@ public final class Transcriber {
         if (f == null || f.isStatic != st) return Ins.unsupported(mn + " " + ref + " (field resolution fails)", "linkage");
         useClass(f.owner.name);
         if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class") && name.equals("protectionDomain")) {
-            // set by the class loader that defined the class: the model knows it for the classes
-            // of the boot loader (none) and for those the program defines itself (JVM/Native.lean)
-            return invokeRef(Opcode.INVOKESTATIC, Boot.CLASS, "protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", false, f.owner);
+            // set by the class loader that defined the class: none for the classes of the boot
+            // loader, the one a class of the program's making was defined with, and for the
+            // others the one the model makes as the JDK's loaders do (tools/rt: ModelDomains)
+            return invokeRef(Opcode.INVOKESTATIC, MODEL_DOMAINS, "of", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", false, f.owner);
         }
-        if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class")
-            && (name.equals("signers") || name.equals("classData"))) {
+        // (classData: what a hidden class was defined with — none for any other class)
+        if (opc == Opcode.GETFIELD && f.owner.name.equals("java/lang/Class") && name.equals("signers")) {
             // set by the class loader that defined the class; the model does not have them
             return Ins.unsupported("getfield java/lang/Class." + name + " (set by the class loader)", "jvm-state");
         }
@@ -2008,6 +2356,23 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for asking a class loader of the program's (tools/rt: java.lang.ModelLoading). */
+    public static final String MODEL_LOADING = "java/lang/ModelLoading";
+
+    /** The model's class for the dynamic constants of a class's data (tools/rt: java.lang.invoke.ModelConstants). */
+    public static final String MODEL_CONSTANTS = "java/lang/invoke/ModelConstants";
+
+    /** The model's class for the protection domains of classes (tools/rt: java.security.ModelDomains). */
+    public static final String MODEL_DOMAINS = "java/security/ModelDomains";
+
+    /** The model's class for questions to the environment (tools/rt: jdk.internal.misc.ModelEnv). */
+    public static final String MODEL_ENV = "jdk/internal/misc/ModelEnv";
+
+    /** The numbers of the JVM's account of itself (JVM/Native.lean: managementCall): methods without parameters. */
+    private static final java.util.regex.Pattern MANAGEMENT_MODELLED = java.util.regex.Pattern.compile(
+        "(sun/management/VMManagementImpl|sun/management/GarbageCollectorImpl|com/sun/management/internal/OperatingSystemImpl"
+        + "|sun/management/HotspotThread)\\.[A-Za-z0-9]+:\\(\\)[ZIJD]|com/sun/management/internal/OperatingSystemImpl\\.initialize0:\\(\\)V");
+
     /** The model's class for what the JVM does when a class initialisation fails (tools/rt: java.lang.ModelInit). */
     public static final String MODEL_INIT = "java/lang/ModelInit";
 
@@ -2018,6 +2383,14 @@ public final class Transcriber {
     private void initFailures() {
         ClassInfo mn = classes.addSynthetic(modelClass(MODEL_NET), true);
         mn.module = "java.base";
+        ClassInfo me = classes.addSynthetic(modelClass(MODEL_ENV), true);
+        me.module = "java.base";
+        ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
+        md.module = "java.base";
+        classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        for (String name : new String[] {MODEL_LOADING, MODEL_LOADING + "$1"}) classes.addSynthetic(modelClass(name), true).module = "java.base";
+        for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";
+        for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";
         ClassInfo mi = classes.addSynthetic(modelClass(MODEL_INIT), true);
         mi.module = "java.base";
         useClass(mi.name);

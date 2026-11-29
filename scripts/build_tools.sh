@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 rm -rf "$ROOT/out/tools"; mkdir -p "$ROOT/out/tools"
 find "$ROOT/tools/src" -name '*.java' | LC_ALL=C sort > "$ROOT/out/tools-sources.txt"
-javac -Xlint:all -Xlint:-fallthrough -Werror -proc:none -d "$ROOT/out/tools" @"$ROOT/out/tools-sources.txt"
+# (the converter renames the classes a program made at run time with the JDK's own remapper of class files)
+javac -Xlint:all -Xlint:-fallthrough -Werror -proc:none --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED -d "$ROOT/out/tools" @"$ROOT/out/tools-sources.txt"
 # Classes of the model that live in packages of the JDK (tools/rt/<module>/...): compiled as part
 # of the module, kept as files next to the converter, which makes them part of a translated
 # program (they are not on the converter's own class path as classes).

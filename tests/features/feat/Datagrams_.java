@@ -342,6 +342,27 @@ public class Datagrams_ {
         }
     }
 
+    /** A second socket at the address of a bound one: the address is in use unless both sockets
+     *  allow its reuse (neither does, the first only, the second only; with both the two share
+     *  the address the way the system has it, which the model does not answer). */
+    public static String reuse(int a) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        for (int c = 0; c < 3; c++) {
+            try (DatagramSocket one = new DatagramSocket(null); DatagramSocket two = new DatagramSocket(null)) {
+                one.setReuseAddress((c & 1) != 0);
+                two.setReuseAddress((c & 2) != 0);
+                one.bind(new InetSocketAddress(LOOP, 0));
+                try {
+                    two.bind(new InetSocketAddress(LOOP, one.getLocalPort()));
+                    sb.append("both ");
+                } catch (BindException e) {
+                    sb.append("in use (").append(e.getMessage()).append(") ");
+                }
+            }
+        }
+        return sb.append(a).toString();
+    }
+
     /** Options: what the program sets is there (for those that are switches). */
     public static String options(int a) throws Exception {
         try (DatagramSocket s = new DatagramSocket(null)) {

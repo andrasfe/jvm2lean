@@ -253,7 +253,7 @@ theorem modifyThread_solo (t : ThreadRec) (h : Heap) (ini : List (Nat × Nat)) (
 
 theorem pick_solo (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (ini : List (Nat × Nat)) (tr : Traces) :
     (solo (th t0 p ks) h ini tr).pick env P = some (solo (th t0 p ks) h ini tr) := by
-  simp [Config.pick, Config.readiness, solo, th, Config.switchTo, List.range_succ]
+  simp [Config.pick, Config.readiness, solo, th, Config.switchTo, List.range_succ, sortByKey, Config.timeUp]
 
 theorem heldByOther_solo (t : ThreadRec) (h : Heap) (ini : List (Nat × Nat)) (tr : Traces) (a : Nat) :
     (solo t h ini tr).heldByOther 0 a = false := by
