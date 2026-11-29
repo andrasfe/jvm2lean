@@ -48,7 +48,10 @@ import jvm2lean.Ir.MethodIr;
  */
 public final class Harness {
     private static final long TICKS = 40_000;
-    private static final String FUEL = "100000000";
+    /** The bound on a run of the model: of the depth of its calls on the machine with one
+     *  thread, of the number of its steps on the machine with several (a TLS handshake, with the
+     *  JDK's own arithmetic, is 10^8 instructions). */
+    private static final String FUEL = "1000000000";
 
     private final Path classesDir;
     private final Analysis an;

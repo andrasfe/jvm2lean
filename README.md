@@ -97,7 +97,8 @@ A run that reaches something outside the model ends as `Outcome.unsupported "<wh
 claims nothing; a result that depends on the environment is reported as such. Today that is
 mainly: Linux's own selector, epoll (stream and datagram sockets, with what is sent over
 the loopback delivered inside the model — at a moment the environment chooses —, groups,
-kqueue, the JDK's portable selector and asynchronous channels are there);
+kqueue, the JDK's portable selector, asynchronous channels, and the JDK's HTTP and TLS
+on top of them are there);
 classes whose bytes are made at run time (hidden classes,
 `LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
 the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's

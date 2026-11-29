@@ -1085,6 +1085,31 @@ public final class Transcriber {
         }
     }
 
+    private boolean pkcs12Done;
+
+    /**
+     * A PKCS #12 key store names the algorithms that protect it, and those of its keys and
+     * certificates, in its own bytes (object identifiers), not in the program: with the key
+     * store's class, the password-based algorithms the JDK has (parameters, key factories,
+     * ciphers, MACs), every key factory and every certificate factory are part of the program.
+     */
+    private void pkcs12Algorithms(ClassInfo owner) {
+        if (pkcs12Done) return;
+        pkcs12Done = true;
+        for (java.security.Provider p : java.security.Security.getProviders()) {
+            for (java.security.Provider.Service sv : p.getServices()) {
+                String a = sv.getAlgorithm();
+                boolean pbe = a.startsWith("PBE") || a.startsWith("HmacPBE") || a.startsWith("PBKDF2") || a.startsWith("PBMAC");
+                boolean take = switch (sv.getType()) {
+                    case "AlgorithmParameters", "SecretKeyFactory", "Cipher", "Mac" -> pbe;
+                    case "KeyFactory", "CertificateFactory" -> true;
+                    default -> false;
+                };
+                if (take) algorithmNamedBy(a, sv.getType(), owner);
+            }
+        }
+    }
+
     /** The protocols of the URLs the subject writes as constants ("https://..."): their handlers are part of the program. */
     private final Set<String> protocolsNamed = new java.util.TreeSet<>(List.of("file", "jar", "jrt"));
     private boolean urlHandlers;
@@ -1291,6 +1316,16 @@ public final class Transcriber {
             instantiate(c);
             need(init);
         }
+        // the classes of the extensions of an X.509 certificate, which OIDMap's table names, are
+        // made from an extension's bytes (CertificateExtensions.parseExtension:
+        // getConstructor(Boolean.class, Object.class))
+        if (transcribing != null && transcribing.startsWith("sun/security/x509/OIDMap.") && !c.isInterface && !c.isAbstract) {
+            MethodInfo parse = c.declared("<init>", "(Ljava/lang/Boolean;Ljava/lang/Object;)V");
+            if (parse != null) {
+                instantiate(c);
+                need(parse);
+            }
+        }
         // an implementation of a security service is made by its public constructor, with or
         // without the one parameter the service takes
         if (serviceTable && !c.isInterface && !c.isAbstract) {
@@ -1425,6 +1460,7 @@ public final class Transcriber {
             || owner.name.equals("javax/net/ssl/KeyManagerFactory") || owner.name.equals("javax/net/ssl/TrustManagerFactory")) {
             implicitAlgorithms(owner);
         }
+        if (owner.name.equals("sun/security/pkcs12/PKCS12KeyStore")) pkcs12Algorithms(owner);
         if (mi.key().startsWith("java/net/URL$DefaultFactory.createURLStreamHandler:")) {
             // (those of the JDK's own URLs, and of the protocols the subject's URL constants name)
             urlHandlers = true;
@@ -1769,6 +1805,15 @@ public final class Transcriber {
                                  || current.name.startsWith("com/sun/crypto/provider/"))
                              && s.matches("[A-Za-z][A-Za-z0-9_./-]{1,59}")) {
                         for (String type : ENGINES) algorithmNamedBy(s, type, current);
+                    }
+                    // (the TLS implementation makes the name of a cipher suite's key derivation
+                    // function from the name of its hash: "HKDF-" + "SHA384")
+                    if (current.fromJdk && current.name.startsWith("sun/security/ssl/") && s.equals("HKDF-")) {
+                        for (java.security.Provider p : java.security.Security.getProviders()) {
+                            for (java.security.Provider.Service sv : p.getServices()) {
+                                if (sv.getType().equals("KDF") && sv.getAlgorithm().startsWith("HKDF-")) algorithmNamedBy(sv.getAlgorithm(), "KDF", current);
+                            }
+                        }
                     }
                     // ResourceBundle.getBundle("base.name"): the bundle's classes are found by name
                     if (constantForBundle) bundleNamedBy(s);

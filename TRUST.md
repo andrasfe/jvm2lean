@@ -125,7 +125,12 @@ specification or, where that is silent, from what HotSpot does.
   classes that implement an algorithm of that name for that kind of service part of the
   program, with the provider that has them; `SecureRandom`, `KeyStore`,
   `KeyManagerFactory` and `TrustManagerFactory` bring the algorithms the installation's
-  `java.security` names as their defaults. (The security providers are *not* included
+  `java.security` names as their defaults. Some names are in data, not in the program: a
+  PKCS #12 key store names the algorithms that protect it in its own bytes (with the key
+  store's class come the password-based algorithms, the key factories and the certificate
+  factories the JDK has); the classes of the extensions of an X.509 certificate are in a
+  table of the JDK (`OIDMap`); the TLS implementation makes the name of a key derivation
+  function from the name of a hash (`"HKDF-" + ...`: the HKDF services). (The security providers are *not* included
   wholesale as services: they implement hundreds of algorithms a program never asks for.)
   These rules decide only how much of the JDK is translated; they are not trusted.
   Looking up a name that is not part of the program gives `ClassNotFoundException` — or,
@@ -242,7 +247,13 @@ specification or, where that is silent, from what HotSpot does.
   not have: a program for Linux must be run with the portable provider. On these the
   JDK's own HTTP code runs as it is: `HttpURLConnection`, the `HttpServer` of
   `jdk.httpserver`, and `java.net.http.HttpClient` (whose filters are made by reflection
-  from classes the converter finds by a rule of its own).
+  from classes the converter finds by a rule of its own). So does its TLS: the handshakes
+  of TLS 1.3 and 1.2 over `SSLSocket` and `SSLEngine` (HTTPS), with the JDK's own
+  arithmetic for X25519, Ed25519, HKDF and AES-GCM — nothing of it is modelled, and the
+  random numbers it draws are the environment's. A handshake is some 10^8 instructions;
+  one that uses the curve secp256r1 is 10^9, because the JDK's code first computes a table
+  of multiples of the generator that a real JVM's compiler replaces by an intrinsic. The
+  tests therefore use an Ed25519 key and X25519.
 
   Any other connection goes to the environment: whether it is made (`Connection refused`)
   and what comes back through it are `JVM.Env`'s answers, as are the port the system
