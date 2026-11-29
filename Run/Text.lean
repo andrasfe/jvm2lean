@@ -252,6 +252,7 @@ structure Loaded where
   byName : Std.HashMap String Nat := {}
   sourceFile : Std.HashMap Nat String := {}
   hiddenFrames : Std.HashSet (Nat × String) := {}
+  finalizers : Std.HashSet Nat := {}
   nativeFrames : Std.HashSet (Nat × String) := {}
   platformConsts : Std.HashMap String Int := {}
   exports : Std.HashMap (String × String) (List String) := {}
@@ -278,6 +279,7 @@ def Loaded.refl (l : Loaded) : Meta where
   classNamed := fun n => l.byName.get? n
   sourceFile := fun c => l.sourceFile.get? c
   hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
+  finalizes := fun c => l.finalizers.contains c
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
   platformConst := fun n => l.platformConsts.get? n
   exports := fun m p => l.exports.get? (m, p)
@@ -546,6 +548,13 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "processes" && seed ≤ 2 then 0
       else if what == "file lock held elsewhere" && seed ≤ 2 then 0
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
+      -- (a JVM that can tell all that its management interface has names for — the time a
+      -- thread was blocked, its processor time, its memory, the monitors and locks it has —,
+      -- and measures processor time and memory, but not for how long threads are blocked)
+      else if what == "management supports" && seed ≤ 2 then 0
+      else if (what == "management: sun/management/VMManagementImpl.isThreadCpuTimeEnabled" ||
+               what == "management: sun/management/VMManagementImpl.isThreadAllocatedMemoryEnabled") && seed ≤ 2 then 0
+      else if what == "management: sun/management/VMManagementImpl.isThreadContentionMonitoringEnabled" && seed ≤ 2 then 1
       else if what == "thread id gap" && seed ≤ 2 then 0
       -- zlib: a deflater takes all the input it is given; an inflater whose output buffer is
       -- full has read as little as it had to, as much as there is, or something in between
@@ -1086,6 +1095,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match c.toNat?, unhex n with
             | some c, some n => out := { out with nativeFrames := out.nativeFrames.insert (c, n) }
             | _, _ => throw s!"line {lineNo}: bad nativeframe line"
+          | ["finalizes", c] =>
+            match c.toNat? with
+            | some c => out := { out with finalizers := out.finalizers.insert c }
+            | none => throw s!"line {lineNo}: bad finalizes line"
           | ["hiddenframe", c, n] =>
             match c.toNat?, unhex n with
             | some c, some n => out := { out with hiddenFrames := out.hiddenFrames.insert (c, n) }

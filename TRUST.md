@@ -492,12 +492,27 @@ specification or, where that is silent, from what HotSpot does.
     and what it keeps holds what it refers to. The references to what is reclaimed are
     cleared together and put in their queues by the thread that asked, before it goes on
     (HotSpot's own thread for that may be as quick, or slower); cleaners then run on their
-    threads. A frame holds its local variables and operand stack while it is there, as
-    HotSpot's interpreter has it; compiled code may let go of a variable that is not read
-    again, and then a JVM reclaims what the model does not. No finalizer runs (what waits
-    for one stays), and a result that depends on a collection the program did not ask for
-    is the model's "not collected". In the typical test environments the collector takes
-    what weak and phantom references refer to and keeps what soft references do;
+    threads. Only a reference that is held itself is cleared and put in a queue. A frame
+    holds its local variables and operand stack while it is there, as HotSpot's interpreter
+    has it; compiled code may let go of a variable that is not read again, and then a JVM
+    reclaims what the model does not. A result that depends on a collection the program did
+    not ask for is the model's "not collected". In the typical test environments the
+    collector takes what weak and phantom references refer to and keeps what soft
+    references do;
+  - finalizers (JLS §12.6) run as HotSpot runs them. An object of a class with a finalizer
+    — the class or its nearest superclass with a method `finalize()` declares one whose code
+    is not just `return` (HotSpot's `has_finalizer`; the converter computes it) — is made
+    known to `java.lang.ref.Finalizer` when `Object`'s constructor returns for it, or when
+    it is made by `Object.clone()` (`JVM/Native.lean`, `created`): not an object whose
+    constructor throws before the superclass's is called, nor one made without a
+    constructor (`Unsafe.allocateInstance`). A collection holds on to such an object that
+    nothing else holds, with all it holds or refers to, after the weak references to it
+    are cleared and before the phantom ones are looked at; whether it has found the object
+    this time is the environment's (typically yes), and then the JDK's own finalizer thread
+    — `Finalizer.FinalizerThread`, which the model starts when a collection first finds an
+    object for it, a JVM before the program — calls `finalize()`, once. All of this only in
+    a program that can ask for a collection and makes such an object: in any other no
+    finalizer could ever run, and `Object`'s constructor is the `return` of its class file;
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
   - no class-data archive (the JDK computes at start-up what an archive would hold; by the
@@ -560,9 +575,20 @@ specification or, where that is silent, from what HotSpot does.
     unsupported. A thread's `ThreadInfo` is the machine's account of it
     (`JVM/Threads.lean`: its state, the monitor it wants or waits on or the object it is
     parked for and who has that, how often it was blocked and has waited, its frames); the
-    times it was blocked and has waited are not measured (a JVM does not either unless it is
-    told to, which is unsupported), and neither are locked monitors and synchronizers
-    (`dumpAllThreads`). The platform's MBean server registers the beans of all this with the
+    times it was blocked and has waited are not measured (-1, as in a JVM that is not told
+    to). With the locks of `java.util.concurrent` a thread has (`getThreadInfo(ids, …,
+    true)`): every `AbstractOwnableSynchronizer` whose owner it is, in an order that is the
+    environment's (a JVM lists them as it finds them among all objects). The monitors a
+    thread has come with the frames that locked them, which the model does not record:
+    asked for a thread that has a monitor, that is unsupported. The search for deadlocks is
+    HotSpot's (`find_deadlocks_at_safepoint`; `Config.deadlocked`): from each live platform
+    thread, oldest first, to the thread that has the monitor it wants to enter — or the lock
+    it is parked for —, and so on; when that comes back to a thread of the same walk, all
+    threads of the walk are reported, also those that only wait for one in the circle; a
+    thread that has waited on an object and wants its monitor back counts as waiting for
+    nothing (checked against HotSpot, which does not report such a deadlock). A thread's
+    processor time and the memory it has asked for are numbers of the environment's, -1 for
+    a thread that is not alive. The platform's MBean server registers the beans of all this with the
     JDK's own code; the JVM's diagnostic commands are the environment's list of names
     (typical: none), and to describe or run one is unsupported.
   - `java.util.prefs` (macOS: the system's preferences): a file of preferences is the

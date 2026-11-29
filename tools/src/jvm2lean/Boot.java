@@ -667,6 +667,16 @@ public final class Boot {
                 .invokestatic(ClassDesc.ofInternalName("java/net/ModelNet"), "unixAccept",
                     MethodTypeDesc.of(ConstantDescs.CD_int, fdDesc, fdDesc, ConstantDescs.CD_Object.arrayType())).ireturn());
         }
+        // The thread that runs finalizers, of a class only Finalizer names (java.lang.ref.ModelRefs,
+        // tools/rt, starts it as Finalizer.startFinalizerThread does)
+        {
+            ClassDesc ft = ClassDesc.ofInternalName("java/lang/ref/Finalizer$FinalizerThread");
+            ClassDesc tg = ClassDesc.of("java.lang.ThreadGroup");
+            String make = "java/lang/ref/ModelRefs.finalizerThread:(Ljava/lang/ThreadGroup;)Ljava/lang/Thread;";
+            STATIC_PATCHES.add(make);
+            PATCHES.put(make, cb -> cb.new_(ft).dup().aload(0)
+                .invokespecial(ft, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, tg)).areturn());
+        }
         // The JVM's diagnostic commands (what jcmd runs), which the platform's MBean server
         // offers as operations of one bean: their names are the environment's; the description
         // of a command and what running it gives are not modelled, so a JVM that has commands

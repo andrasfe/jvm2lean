@@ -465,7 +465,7 @@ public final class Emit {
         if (management != null) {
             for (Classes.MethodInfo hm : management.methods.values()) {
                 MethodIr m = an.methods.get(hm.key());
-                if (m != null && m.inProgram && !m.isNative && hm.name.equals("threadInfos")) {
+                if (m != null && m.inProgram && !m.isNative && (hm.name.equals("threadInfos") || hm.name.equals("threadDump"))) {
                     out.add(new String[] {String.valueOf(an.cls(management.name)), hm.name + ":" + hm.desc, String.valueOf(m.id)});
                 }
             }
@@ -473,9 +473,12 @@ public final class Emit {
         // ... and of its class for the references a collection has cleared
         ClassInfo refs = t.programClasses.contains(Transcriber.MODEL_REFS) ? t.classes.get(Transcriber.MODEL_REFS) : null;
         if (refs != null) {
-            Classes.MethodInfo cm = refs.declared("collected", "([Ljava/lang/Object;)V");
-            MethodIr m = cm == null ? null : an.methods.get(cm.key());
-            if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(refs.name)), cm.name + ":" + cm.desc, String.valueOf(m.id)});
+            for (Classes.MethodInfo cm : refs.methods.values()) {
+                MethodIr m = an.methods.get(cm.key());
+                if (m != null && m.inProgram && !m.isNative && !cm.name.startsWith("<") && !cm.name.equals("finalizerThread")) {
+                    out.add(new String[] {String.valueOf(an.cls(refs.name)), cm.name + ":" + cm.desc, String.valueOf(m.id)});
+                }
+            }
         }
         // the methods of the model's networking class that its natives call
         ClassInfo net = t.programClasses.contains(Transcriber.MODEL_NET) ? t.classes.get(Transcriber.MODEL_NET) : null;
@@ -608,6 +611,16 @@ public final class Emit {
                     out.add(new String[] {String.valueOf(an.cls(cn)), m.name + ":" + m.desc});
                 }
             }
+        }
+        return out;
+    }
+
+    /** The classes of the program whose objects wait for a finalizer ({@code JVM.Meta.finalizes}), in a program with finalizers: their ids. */
+    private List<String> finalizing() {
+        List<String> out = new ArrayList<>();
+        if (!t.finalizers) return out;
+        for (String cn : an.classOrder) {
+            if (cn != null && t.hasFinalizer(t.classes.get(cn))) out.add(String.valueOf(an.cls(cn)));
         }
         return out;
     }
@@ -1204,6 +1217,8 @@ public final class Emit {
         List<String> hf = new ArrayList<>();
         for (String[] x : hiddenFrames()) hf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
         table(names, "hiddenFrameTable", "Nat × String", hf);
+        List<String> fin = finalizing();
+        if (!fin.isEmpty()) table(names, "finalizesTable", "Nat", fin);
         List<String> nf = new ArrayList<>();
         for (String[] x : nativeFrames()) nf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
         table(names, "nativeFrameTable", "Nat × String", nf);
@@ -1257,6 +1272,7 @@ public final class Emit {
         p.append("  imageData := fun m n => (imageDataTable.find? fun r => r.1 == m && r.2.1 == n).map fun r => r.2.2\n");
         p.append("  sourceFile := fun c => sourceFileTable.lookup c\n");
         p.append("  hiddenFrame := fun c s => hiddenFrameTable.any fun e => e.1 == c && e.2 == s\n");
+        if (!fin.isEmpty()) p.append("  finalizes := fun c => finalizesTable.contains c\n");
         p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  platformConst := fun n => platformConstTable.lookup n\n");
         p.append("  exports := fun m p => exportsTable.lookup (m, p)\n");
@@ -1512,6 +1528,7 @@ public final class Emit {
             if (sf != null) ir.append("srcfile ").append(an.cls(cn)).append(' ').append(Ir.hex(sf)).append('\n');
         }
         for (String[] x : e.hiddenFrames()) ir.append("hiddenframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
+        for (String x : e.finalizing()) ir.append("finalizes ").append(x).append('\n');
         for (String[] x : e.platformConstants()) ir.append("const ").append(Ir.hex(x[0])).append(' ').append(x[1]).append('\n');
         for (String[] x : e.moduleExports()) {
             ir.append("exports ").append(Ir.hex(x[0])).append(' ').append(Ir.hex(x[1]));

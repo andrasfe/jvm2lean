@@ -184,6 +184,11 @@ structure Meta where
   nestMembers : Nat → List (Option Nat) := fun _ => []
   /-- The version of the class file of class `c`: minor * 65536 + major. -/
   classVersion : Nat → Nat := fun _ => 0
+  /-- Is class `c` one whose objects wait for a finalizer (HotSpot's `has_finalizer`: the class,
+      or the nearest superclass that declares a method `finalize()V`, declares one whose code
+      is not the single instruction `return`)?  Only in a program that can ask for a collection
+      and makes such objects; in any other no finalizer ever runs. -/
+  finalizes : Nat → Bool := fun _ => false
   /-- The classes the program may define at run time (`JVM.Class.runtime`), each with its class
       file cut at the constant-pool entry that holds its name: the bytes before the entry, the
       bytes between one occurrence and the next, the bytes after the last. -/
@@ -5515,6 +5520,14 @@ def isThreadNative (key : String) : Bool :=
   key == "java/lang/Thread.interrupt0:()V" || key == "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;" ||
   key == "java/lang/Thread.getThreads:()[Ljava/lang/Thread;" ||
   key == "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V" ||
+  key == "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;" ||
+  key == "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J" || key == "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J" ||
+  key == "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J" ||
+  key == "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V" || key == "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V" ||
+  key == "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V" ||
   key == "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;" ||
   key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
   key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
@@ -5547,6 +5560,18 @@ def managementCall (env : Env) (key : String) (h : Heap) : NativeResult :=
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
   .fail (.unsupported ("thread operation " ++ what ++ " (needs the machine with threads)"))
+
+/-- A number of the JVM's about a thread (`kind` 0: its processor time; 1: that in the
+    program's own code; 2: the memory it has asked for), for the thread with the identifier
+    `id` (0: the one that asks): the environment's. -/
+def threadNumberOf (env : Env) (h : Heap) (kind : Nat) (id : I64) : I64 :=
+  lowBits 62 (env.answer h.asked "number of a thread" [BitVec.ofNat 64 kind, id])
+
+/-- ... as `JVM.run` has it: of the thread that asks; whether another thread is alive only
+    the machine with threads knows. -/
+def threadNumberAlone (env : Env) (h : Heap) (kind : Nat) (id : I64) : NativeResult :=
+  bif decide (id = 0#64) then .ret (some (.long (threadNumberOf env h kind id))) h.ask
+  else needsThreads "ThreadMXBean, for another thread"
 
 /-- The address `Thread.getNextThreadIdOffset()` returns: where the JVM keeps the next thread
     identifier (the JDK reads and advances it through `Unsafe`, with a null base). -/
@@ -5583,8 +5608,34 @@ def tidAccess (env : Env) (key : String) (args : List Value) (h : Heap) : Option
     else none
   | _ => none
 
+/-- The constructor of `java.lang.Object`. -/
+def objectInit : String := "java/lang/Object.<init>:()V"
+
+/-- `Object`'s constructor in a program with finalizers (in any other it is the bytecode of the
+    class file, a `return`).  When it returns for an object of a class with a finalizer, a JVM
+    makes the object known to `java.lang.ref.Finalizer` (HotSpot: `register_finalizer`, which
+    calls `Finalizer.register(Object)`; here ModelRefs.created, tools/rt, does): from then on
+    the object waits for its finalizer, which runs once a collection has found that nothing
+    else holds the object. -/
+def created (refl : Meta) (h : Heap) (args : List Value) : NativeResult :=
+  match args with
+  | [.ref (.addr a)] =>
+    (match h.get? a with
+     | some (.obj c _) =>
+       bif refl.finalizes c then
+         (match refl.classNamed "java/lang/ref/ModelRefs" with
+          | some mr =>
+            (match refl.declared mr "created:(Ljava/lang/Object;)V" with
+             | some g => .call (.static mr g) [.ref (.addr a)] h
+             | none => .fail (.unsupported "an object with a finalizer (the model's class for it is not part of the program)"))
+          | none => .fail (.unsupported "an object with a finalizer (the model's class for it is not part of the program)"))
+       else .ret none h
+     | _ => .ret none h)
+  | _ => .fail .stuck
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+  bif key == objectInit then created refl h args else
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToVirtual:" then linkCall refl P h 5 args else
@@ -5709,7 +5760,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.larr b d) => .ret (some (.ref (.addr h.size))) (h.alloc (.larr b d))
      | some (.rarr e d) => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr e d))
      | some (.obj c fs) =>
-       bif P.isSub c Cls.cloneable then .ret (some (.ref (.addr h.size))) (h.alloc (.obj c fs))
+       bif P.isSub c Cls.cloneable then
+         -- (the copy of an object that waits for a finalizer waits for one too — HotSpot,
+         -- JVM_Clone: `register_finalizer` —: ModelRefs.cloned, tools/rt, returns it)
+         bif refl.finalizes c then
+           (match refl.classNamed "java/lang/ref/ModelRefs" with
+            | some mr =>
+              (match refl.declared mr "cloned:(Ljava/lang/Object;)Ljava/lang/Object;" with
+               | some g => .call (.static mr g) [.ref (.addr h.size)] (h.alloc (.obj c fs))
+               | none => .fail (.unsupported "a copy of an object with a finalizer (the model's class for it is not part of the program)"))
+            | none => .fail (.unsupported "a copy of an object with a finalizer (the model's class for it is not part of the program)"))
+         else .ret (some (.ref (.addr h.size))) (h.alloc (.obj c fs))
        -- (HotSpot, JVM_Clone: the message is the name of the object's class)
        else .sys .cloneNotSupported (P.storeMsg (.cls c)) h
      | o => .fail (badObj o))
@@ -6283,6 +6344,30 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "Thread.getThreads"
   | "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V", [_, _, _] =>
     needsThreads "ThreadMXBean.getThreadInfo"
+  | "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "ThreadMXBean.getAllThreadIds"
+  | "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;", [_, _, _, _] =>
+    needsThreads "ThreadMXBean.dumpAllThreads"
+  | "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;", [] =>
+    needsThreads "ThreadMXBean.findMonitorDeadlockedThreads"
+  | "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;", [] => needsThreads "ThreadMXBean.findDeadlockedThreads"
+  | "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J", [.long id] => threadNumberAlone env h 0 id
+  | "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J", [.long id] => threadNumberAlone env h 1 id
+  | "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J", [.long id] => threadNumberAlone env h 2 id
+  | "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V", [_, _] => needsThreads "ThreadMXBean, for several threads"
+  | "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V", [_, _] => needsThreads "ThreadMXBean, for several threads"
+  | "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V", [_, _] => needsThreads "ThreadMXBean, for several threads"
+  -- (the memory all threads together have asked for: the JVM's own are among them)
+  | "sun/management/ThreadImpl.getTotalThreadAllocatedMemory:()J", [] =>
+    .ret (some (.long (lowBits 62 (env.answer h.asked "memory all threads have asked for" [])))) h.ask
+  -- what the JVM is told to measure: the JDK remembers it and asks for no number that is
+  -- not measured; the model's numbers are the environment's either way
+  | "sun/management/ThreadImpl.setThreadCpuTimeEnabled0:(Z)V", [_] => .ret none h
+  | "sun/management/ThreadImpl.setThreadAllocatedMemoryEnabled0:(Z)V", [_] => .ret none h
+  | "sun/management/ThreadImpl.setThreadContentionMonitoringEnabled0:(Z)V", [_] => .ret none h
+  -- (the largest number of threads so far, and the times threads were blocked, begin anew:
+  -- both are numbers the environment gives whenever asked)
+  | "sun/management/ThreadImpl.resetPeakThreadCount0:()V", [] => .ret none h
+  | "sun/management/ThreadImpl.resetContentionTimes0:(J)V", [_] => .ret none h
   | "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;", [.ref _] => needsThreads "Thread.dumpThreads"
   -- the JVM's record of a stack as `StackTraceElement`s: `JVM.run` keeps no stack
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V", _ =>
@@ -6322,8 +6407,11 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
     .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
   -- Finalizer.isFinalizationEnabled (`JVM_IsFinalizationEnabled`): yes, unless the JVM is
-  -- started with --finalization=disabled (the model has no garbage collector: no finalizer runs)
+  -- started with --finalization=disabled
   | "java/lang/ref/Finalizer.isFinalizationEnabled:()Z", [] => .ret (boolVal true) h
+  -- Finalizer.reportComplete (`JVM_ReportFinalizationComplete`): the JVM counts the finalizers
+  -- that have run, for its own statistics
+  | "java/lang/ref/Finalizer.reportComplete:(Ljava/lang/Object;)V", [_] => .ret none h
   -- which Internet protocols the machine has: the environment's
   | "java/net/InetAddress.isIPv4Available:()Z", [] =>
     .ret (boolVal (agrees (env.answer h.asked "IPv4 available" []))) h.ask

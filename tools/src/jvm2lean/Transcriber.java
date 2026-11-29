@@ -148,6 +148,7 @@ public final class Transcriber {
         "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z",
         "java/lang/StackStreamFactory.checkStackWalkModes:()Z",
         "java/lang/ref/Finalizer.isFinalizationEnabled:()Z",
+        "java/lang/ref/Finalizer.reportComplete:(Ljava/lang/Object;)V",
         "java/net/InetAddress.isIPv4Available:()Z", "java/net/InetAddress.isIPv6Supported:()Z",
         "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
@@ -208,6 +209,17 @@ public final class Transcriber {
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
         "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B", "sun/rmi/transport/GC.maxObjectInspectionAge:()J",
         "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V",
+        "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;",
+        "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;",
+        "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;",
+        "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;",
+        "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J", "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J",
+        "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J", "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V",
+        "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V", "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V",
+        "sun/management/ThreadImpl.getTotalThreadAllocatedMemory:()J", "sun/management/ThreadImpl.setThreadCpuTimeEnabled0:(Z)V",
+        "sun/management/ThreadImpl.setThreadAllocatedMemoryEnabled0:(Z)V",
+        "sun/management/ThreadImpl.setThreadContentionMonitoringEnabled0:(Z)V",
+        "sun/management/ThreadImpl.resetPeakThreadCount0:()V", "sun/management/ThreadImpl.resetContentionTimes0:(J)V",
         "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;",
         "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J",
         "java/lang/ProcessHandleImpl.getCurrentPid0:()J", "java/lang/ProcessHandleImpl.isAlive0:(J)J",
@@ -373,7 +385,10 @@ public final class Transcriber {
         "jdk/internal/misc/VM.savedProps", "jdk/internal/misc/VM.directMemory", "jdk/internal/misc/VM.pageAlignDirectMemory",
         "jdk/internal/util/SystemProps.customTmpdir",
         // phases 2 and 3 (Boot.boot)
-        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer");
+        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer",
+        // the objects that wait for a finalizer: none when the program starts (no class of
+        // java.base has a finalizer, and the start-up makes objects of no other module's classes)
+        "java/lang/ref/Finalizer.unfinalized", "jdk/internal/misc/VM.finalRefCount", "jdk/internal/misc/VM.peakFinalRefCount");
 
     /**
      * Static fields of the JDK that are written outside a static initialiser but whose value
@@ -876,6 +891,7 @@ public final class Transcriber {
             more |= netModel();
             more |= loadingModel();
             more |= refsModel();
+            more |= finalizersModel();
             more |= managementModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
@@ -1893,6 +1909,13 @@ public final class Transcriber {
             m.inProgram = true;
             return;
         }
+        // (Object's constructor in a program with finalizers: finalizersModel)
+        if (finalizers && m.key().equals("java/lang/Object.<init>:()V")) {
+            m.isNative = true;
+            m.isModelled = true;
+            m.inProgram = true;
+            return;
+        }
         if (code.isEmpty()) {
             if (mi.is(AccessFlag.NATIVE)) {
                 m.isNative = true;
@@ -2493,16 +2516,33 @@ public final class Transcriber {
      * by reflection.
      */
     private boolean managementModel() {
-        if (managementDone || !queued.contains("sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V")) return false;
-        managementDone = true;
-        useClass(MODEL_MANAGEMENT);
-        need(classes.get(MODEL_MANAGEMENT).declared("threadInfos",
-            "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/management/ThreadInfo;)V"));
-        ClassInfo ti = useClass("java/lang/management/ThreadInfo");
-        instantiate(ti);
-        need(ti.declared("<init>", "(Ljava/lang/Thread;ILjava/lang/Object;Ljava/lang/Thread;JJJJ[Ljava/lang/StackTraceElement;)V"));
-        return true;
+        boolean more = false;
+        if (!managementDone && queued.contains("sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V")) {
+            managementDone = true;
+            more = true;
+            useClass(MODEL_MANAGEMENT);
+            need(classes.get(MODEL_MANAGEMENT).declared("threadInfos",
+                "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/management/ThreadInfo;)V"));
+            ClassInfo ti = useClass("java/lang/management/ThreadInfo");
+            instantiate(ti);
+            need(ti.declared("<init>", "(Ljava/lang/Thread;ILjava/lang/Object;Ljava/lang/Thread;JJJJ[Ljava/lang/StackTraceElement;)V"));
+        }
+        // (... or for the account with the locks a thread has: ThreadImpl.dumpThreads0)
+        if (!dumpsDone && queued.contains("sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;")) {
+            dumpsDone = true;
+            more = true;
+            useClass(MODEL_MANAGEMENT);
+            need(classes.get(MODEL_MANAGEMENT).declared("threadDump",
+                "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;"));
+            ClassInfo ti = useClass("java/lang/management/ThreadInfo");
+            instantiate(ti);
+            need(ti.declared("<init>",
+                "(Ljava/lang/Thread;ILjava/lang/Object;Ljava/lang/Thread;JJJJ[Ljava/lang/StackTraceElement;[Ljava/lang/Object;[I[Ljava/lang/Object;)V"));
+        }
+        return more;
     }
+
+    private boolean dumpsDone;
 
     /** The model's class for the references a collection has cleared (tools/rt: java.lang.ref.ModelRefs). */
     public static final String MODEL_REFS = "java/lang/ref/ModelRefs";
@@ -2514,6 +2554,70 @@ public final class Transcriber {
         refsDone = true;
         useClass(MODEL_REFS);
         need(classes.get(MODEL_REFS).declared("collected", "([Ljava/lang/Object;)V"));
+        return true;
+    }
+
+    /** Does the program have finalizers: can it ask for a collection, and make an object of a class with a finalizer? */
+    public boolean finalizers;
+
+    /**
+     * Do the objects of this class wait for a finalizer?  HotSpot's rule (ClassFileParser:
+     * {@code has_finalizer}): the class declares a method {@code finalize()V} whose code is
+     * not the single instruction {@code return}, or it declares none and its superclass's
+     * objects do.
+     */
+    public boolean hasFinalizer(ClassInfo c) {
+        while (c != null && !c.isInterface) {
+            MethodInfo f = c.declared("finalize", "()V");
+            if (f != null) {
+                Optional<CodeModel> code = f.mm.code();
+                if (code.isEmpty()) return true;
+                int n = 0;
+                boolean onlyReturn = true;
+                for (CodeElement e : code.get().elementList()) {
+                    if (e instanceof Instruction ins) {
+                        n++;
+                        if (ins.opcode() != Opcode.RETURN) onlyReturn = false;
+                    }
+                }
+                return !(n == 1 && onlyReturn);
+            }
+            c = c.superName == null ? null : classes.get(c.superName);
+        }
+        return false;
+    }
+
+    /**
+     * In a program that can ask for a collection and makes an object of a class with a
+     * finalizer, {@code Object}'s constructor is the model's (JVM/Native.lean: {@code created}):
+     * when it returns for such an object, the JVM makes the object known to
+     * {@code java.lang.ref.Finalizer}.  In any other program no finalizer ever runs, and the
+     * constructor is the {@code return} of the class file.
+     */
+    private boolean finalizersModel() {
+        if (finalizers || !refsDone) return false;
+        boolean any = false;
+        for (String cn : instantiated) {
+            if (hasFinalizer(classes.get(cn))) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return false;
+        finalizers = true;
+        ClassInfo refs = classes.get(MODEL_REFS);
+        need(refs.declared("found", "([Ljava/lang/Object;)V"));
+        need(refs.declared("created", "(Ljava/lang/Object;)V"));
+        need(refs.declared("cloned", "(Ljava/lang/Object;)Ljava/lang/Object;"));
+        MethodInfo init = classes.get("java/lang/Object").declared("<init>", "()V");
+        need(init);
+        MethodIr m = ir(init);
+        m.code.clear();
+        m.handlers.clear();
+        m.localNames.clear();
+        m.isNative = true;
+        m.isModelled = true;
+        m.inProgram = true;
         return true;
     }
 

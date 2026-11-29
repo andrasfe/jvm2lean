@@ -136,6 +136,29 @@ final class ModelManagement {
         }
     }
 
+    /**
+     * {@code ThreadImpl.dumpThreads0}: the same, with the locks of java.util.concurrent each
+     * thread has ({@code synchronizers}: an array for each), by the constructor the JVM calls
+     * for this (HotSpot: Management::create_thread_info_instance with monitors).  The monitors
+     * a thread has are given with the frames that locked them, which the model does not
+     * know: its native method gives a thread without monitors only.
+     */
+    static java.lang.management.ThreadInfo[] threadDump(Object[] threads, int[] states, Object[] locks, Object[] owners, long[] blocked,
+                                                        long[] waited, Object[] frames, Object[] synchronizers)
+            throws ReflectiveOperationException {
+        java.lang.reflect.Constructor<java.lang.management.ThreadInfo> make = java.lang.management.ThreadInfo.class.getDeclaredConstructor(
+            Thread.class, int.class, Object.class, Thread.class, long.class, long.class, long.class, long.class, StackTraceElement[].class,
+            Object[].class, int[].class, Object[].class);
+        make.setAccessible(true);
+        java.lang.management.ThreadInfo[] result = new java.lang.management.ThreadInfo[threads.length];
+        for (int i = 0; i < threads.length; i++) {
+            result[i] = threads[i] == null ? null
+                : make.newInstance(threads[i], states[i], locks[i], owners[i], blocked[i], -1L, waited[i], -1L, frames[i],
+                    new Object[0], new int[0], synchronizers[i]);
+        }
+        return result;
+    }
+
     /** {@code GarbageCollectorImpl.getCollectionCount()}, {@code getCollectionTime()} (in milliseconds). */
     static long collections(MemoryManagerMXBean collector, boolean time) {
         return ModelEnv.ask("collector " + collector.getName() + (time ? ": time of its collections" : ": collections"), 0) & (Long.MAX_VALUE >>> 2);

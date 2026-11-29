@@ -105,8 +105,8 @@ with the class-file library, a compiler, an XSLT stylesheet — and defines thro
 program once a run has reported it: `scripts/learn.py`); class files a JVM refuses for
 another reason than that they are cut short, have bytes after their end or another name
 (`VerifyError`, the other `ClassFormatError`s); calls of native code (`Linker`); what the
-JDK's desktop library draws or shows; a collection the program did not ask for, and
-finalizers (`System.gc()` collects: what, is the environment's); the frames of the
+JDK's desktop library draws or shows; a collection the program did not ask for
+(`System.gc()` collects, and finalizers then run: what it finds, is the environment's); the frames of the
 program's caller beyond their names; the JVM's own threads in a list of all threads. Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
