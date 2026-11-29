@@ -49,8 +49,11 @@ SOURCES = [("bytecode", "diff", "conf"), ("java", "rj", "subject"), ("features",
            ("subject", "diff", "subject"), ("direct", "direct", "direct")]
 # The order in which a mutant meets the suites: (stage name, suite, cases per method or None for all).
 STAGES = [("bytecode", "bytecode", None), ("direct", "direct", None), ("java (sample)", "java", 3),
-          ("features (sample)", "features", 2), ("subject (sample)", "subject", 2), ("java", "java", None),
+          ("features (sample)", "features", 1), ("subject (sample)", "subject", 2), ("java", "java", None),
           ("features", "features", None), ("subject", "subject", None)]
+# The classes of the feature suite whose programs are long runs of the model (a TLS handshake, an
+# HTTP exchange: some 10^8 instructions each): a sample is to be cheap, the complete suite has them.
+LONG = os.path.join(ROOT, "tests", "features", "long.txt")
 # MUTATION_SUITES="bytecode java ...": only these suites (for a look at the sample where a suite
 # has not been run, as in a worktree without the generated program: the subject's).  Such a
 # campaign is never the one the report shows.
@@ -319,11 +322,19 @@ def prepare():
         d = os.path.join(SUITEDIR, name)
         cases = read_cases(os.path.join(d, "all.cases"))
         if per is not None:
+            long_methods = set()
+            if name == "features" and os.path.exists(LONG):
+                classes = set(open(LONG, encoding="utf-8").read().split())
+                # (the harness's list of methods: number, class.method:descriptor, ...)
+                for line in open(os.path.join(ROOT, "out", "feat", "subject.summary.tsv"), encoding="utf-8"):
+                    f = line.split("\t")
+                    if len(f) > 1 and f[1].split(".")[0].split("$")[0] in classes:
+                        long_methods.add("m" + f[0])
             seen, keep = {}, []
             for cid, text in cases:
                 method = cid.rsplit("_", 1)[0]
                 seen[method] = seen.get(method, 0) + 1
-                if seen[method] <= per:
+                if seen[method] <= per and method not in long_methods:
                     keep.append((cid, text))
             cases = keep
         tag = "sample" if per is not None else "full"
