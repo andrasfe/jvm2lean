@@ -533,6 +533,13 @@ specification or, where that is silent, from what HotSpot does.
   pattern `switch` they mirror the code the JDK itself generates. The name of a class the
   JVM generates at run time (a lambda's class) is unspecified, and unsupported to ask for.
 
+- **Preview features** of the JDK the tools run on are part of the model like any other:
+  class files compiled with `--enable-preview` are translated, and the differential tests
+  of `tests/preview` are compiled and run on the real JVM with that option
+  (`scripts/preview.sh`). For Java 25 that is primitive types in patterns, `instanceof`
+  and `switch` (the converter mirrors `SwitchBootstraps` for primitive selectors and
+  labels), structured concurrency and stable values (Java code of the JDK, run as it is).
+
 - **Floating point** is IEEE 754 binary32/binary64 with round-to-nearest-even, written from
   scratch on bit patterns (`JVM/Float.lean`; Lean's own `Float` is opaque to the kernel).
   The model has exactly one NaN.
@@ -542,7 +549,10 @@ specification or, where that is silent, from what HotSpot does.
   instruction. Access control is not checked: code compiled by javac never violates it.
 
 - **Verified bytecode is assumed.** On states the JVM verifier excludes the model yields
-  `Outcome.stuck`. The differential tests treat `stuck` as a failure.
+  `Outcome.stuck`. The differential tests treat `stuck` as a failure. One thing the
+  verifier does not exclude: the JVM's linkers of method handles may return a value to a
+  call that expects none (`VarHandleGuards.guard_*_V`); the value is dropped, as HotSpot
+  leaves it unused (`RetTy.proj`).
 
 - **Not modelled at all:** resource exhaustion (`StackOverflowError`, `OutOfMemoryError`),
   writing files, the file API of `java.nio`, the network, processes.

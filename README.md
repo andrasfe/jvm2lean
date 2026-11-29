@@ -102,7 +102,7 @@ classes whose bytes are made at run time (hidden classes,
 `LambdaMetafactory` called directly, XSLT translets — proxies, lambdas, method handles and
 the JDK's own generated classes are there); calls of native code (`Linker`); the JDK's
 desktop, management and preferences libraries; the frames of the program's caller beyond
-their names; `Thread.getAllStackTraces` (the JVM's own threads); preview features. Files, standard streams and
+their names; `Thread.getAllStackTraces` (the JVM's own threads). Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that

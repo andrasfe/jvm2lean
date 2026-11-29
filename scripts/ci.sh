@@ -7,7 +7,7 @@
 #   FROM=<n> BASE=<commit>        start at step n (9 or later): for a run that stopped there after
 #                                 the steps before it passed on BASE (its log says so), when only
 #                                 what the later steps read was changed since (tests of the feature
-#                                 suite, the list of equivalent mutants).  Checked: HEAD differs
+#                                 suites, the list of equivalent mutants).  Checked: HEAD differs
 #                                 from BASE in nothing else, and the tree is as committed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,7 +27,7 @@ if [ "$FROM" -gt 1 ]; then
   : "${BASE:?FROM needs BASE, the commit on which the steps before it passed}"
   [ "$FROM" -ge 9 ] || { echo "FROM: 9 or later (the steps before it read the same sources as one another)" >&2; exit 1; }
   # what only the steps from 9 on read (and this script, which the run on BASE had as it was then)
-  LATER=(':!tests/features' ':!tests/direct' ':!scripts/mutation_equivalent.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md')
+  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md')
   if ! git diff --quiet "$BASE" HEAD -- . "${LATER[@]}" || [ -n "$(git status --porcelain --untracked-files=no -- . "${LATER[@]}")" ]; then
     echo "FROM=$FROM: the tree differs from $BASE in what the steps before $FROM read:" >&2
     { git diff --stat "$BASE" HEAD -- . "${LATER[@]}"; git status --porcelain --untracked-files=no -- . "${LATER[@]}"; } >&2
@@ -122,6 +122,8 @@ if step 9 "... on the feature suite (tests/features)"; then
 ./scripts/features.sh "$FEATURE_CASES"
 # ... and, for what depends on the classes being the application class loader's, on plain runs
 ./scripts/direct.sh
+# ... and the preview features of this JDK, compiled and run with --enable-preview
+./scripts/preview.sh "$FEATURE_CASES"
 fi
 
 if step 10 "... and on the subject's methods"; then

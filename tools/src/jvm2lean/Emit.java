@@ -639,7 +639,7 @@ public final class Emit {
             }
         }
         if (!c.interfaceNames.isEmpty()) sb.append("\ninterfaces").append(idList(c.interfaceNames, true));
-        sb.append("\nclassversion ").append(c.version());
+        sb.append("\nclassversion ").append(Integer.toUnsignedString(c.version()));
         if (!c.hidden) {
             if (c.permittedSubclasses() != null) sb.append("\npermitted").append(idList(c.permittedSubclasses(), true));
             if (c.recordComponents() != null) {
@@ -914,7 +914,8 @@ public final class Emit {
                 for (String i : c.interfaceNames) row.append(row.charAt(row.length() - 1) == '[' ? "" : ", ").append(an.cls(i));
                 ifs.add(row.append("])").toString());
             }
-            if (c.version() != commonVersion) vers.add("(" + id + ", " + c.version() + ")");
+            // (the 32 bits as a natural number: a preview class file has the minor version 65535)
+            if (c.version() != commonVersion) vers.add("(" + id + ", " + Integer.toUnsignedString(c.version()) + ")");
             if (c.hidden) continue;
             if (c.permittedSubclasses() != null) perm.add("(" + id + ", " + idList(c.permittedSubclasses(), false) + ")");
             if (c.recordComponents() != null) {
@@ -1007,7 +1008,7 @@ public final class Emit {
         table(shape, "cpTable", "Nat × List (Nat × JVM.CpEntry)", cps);
         table(shape, "methodParamsTable", "(Nat × Nat) × List (Option String × Nat)", mps);
         shape.append("/-- The class-file version of all classes that are not in `classVersionTable`. -/\n");
-        shape.append("def commonClassVersion : Nat := ").append(commonVersion).append("\n\n");
+        shape.append("def commonClassVersion : Nat := ").append(Integer.toUnsignedString(commonVersion)).append("\n\n");
         write(gen.resolve("Meta").resolve("Shape.lean"), shape.append("end Gen\n").toString());
         metaImports.append("import Gen.Meta.Shape\n");
         StringBuilder nest = new StringBuilder(banner).append("namespace Gen\n\n");
