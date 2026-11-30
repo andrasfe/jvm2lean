@@ -2905,6 +2905,11 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
     (ident : Nat := 0) (link : Bool := false) : Heap :=
   let path := p.map (BitVec.ofNat 64)
   let ty : Nat := bif link then 40960 else match kind with | .file => 32768 | .dir => 16384 | _ => 8192
+  -- (the size of what is no file with contents — a directory, a device — is the file
+  -- system's business; a link's is the length of what it points to)
+  let size := match kind with
+    | .file => size
+    | _ => bif link then size else (lowBits 47 (env.answer h.asked "file length" path)).toNat
   let perms := match h.named.lookup (fsKey "mode" p) with
     | some m => m
     | none => choice 512 (env.answer h.asked "file permissions" (BitVec.ofNat 64 ty :: path))
@@ -5580,7 +5585,12 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | some _ => some (.ret none h)
      | none => some (.fail (.unsupported "a descriptor the model has no record of")))
   | "sun/nio/ch/UnixFileDispatcherImpl.size0:(Ljava/io/FileDescriptor;)J", [.ref d] =>
-    ((fdNum P h d).bind h.fdState).map fun (_, _, _, data) => .ret (some (.long (BitVec.ofNat 64 data.size))) h
+    (match (fdNum P h d).bind h.fdDir with
+     -- (a directory, opened as a file: its size is the file system's business, as `stat` has it)
+     | some (c :: cs) =>
+       some (.ret (some (.long (lowBits 47 (env.answer h.asked "file length" ((c :: cs).map (BitVec.ofNat 64)))))) h.ask)
+     | some [] => some noDirectory
+     | none => ((fdNum P h d).bind h.fdState).map fun (_, _, _, data) => .ret (some (.long (BitVec.ofNat 64 data.size))) h)
   | "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I", [.ref d] =>
     ((fdNum P h d).bind h.fdState).map fun (_, _, pos, data) => .ret (some (.int (BitVec.ofNat 32 (min (data.size - pos) 2147483647)))) h
   -- seek0(fd, offset): a negative offset asks for the position
@@ -5594,6 +5604,11 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
         ((h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray))).fsForget
           ("mtime@" ++ toString dc))
   | "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
+    -- (a directory, opened as a file, cannot be read: EISDIR, "Read failed" with the system's text)
+    bif ((fdNum P h d).bind h.fdDir).isSome then
+      some (bif (fdNum P h d).bind h.fdDir == some [] then noDirectory
+            else throwNamed refl "ioException" (utf16 "Is a directory") h)
+    else
     ((fdNum P h d).bind h.fdState).map fun (pc, dc, pos, data) =>
       -- (reading is an access: a time of access the program had set is no longer the file's)
       match h.fdReadInto data pos addr.toNat len.toNat with
@@ -5602,6 +5617,10 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
           ((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget ("atime@" ++ toString dc))
       | none => unsafeOutside
   | "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I", [.ref d, .long addr, .int len, .long posn] =>
+    bif ((fdNum P h d).bind h.fdDir).isSome then
+      some (bif (fdNum P h d).bind h.fdDir == some [] then noDirectory
+            else throwNamed refl "ioException" (utf16 "Is a directory") h)
+    else
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
       match h.fdReadInto data posn.toNat addr.toNat len.toNat with
       | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) (h'.fsForget ("atime@" ++ toString dc))

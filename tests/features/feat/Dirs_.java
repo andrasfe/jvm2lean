@@ -248,6 +248,41 @@ public class Dirs_ {
         return sb.toString();
     }
 
+    /** A directory taken for a file: it can be opened to be read, and has a size — the
+     *  system's own —, but reading it fails; it cannot be opened to be written. */
+    public static String asFile(int a) throws IOException {
+        Path d = Files.createDirectory(Path.of("d" + (a & 7)));
+        StringBuilder sb = new StringBuilder();
+        try (SeekableByteChannel ch = Files.newByteChannel(d)) {
+            sb.append(ch.isOpen()).append(ch.size() >= 0);
+            try {
+                ch.read(ByteBuffer.allocate(8));
+                sb.append(" read");
+            } catch (IOException e) {
+                sb.append(' ').append(e.getMessage());
+            }
+        }
+        try {
+            Files.readAllBytes(d);
+            sb.append(" bytes");
+        } catch (IOException e) {
+            sb.append(' ').append(failed(e));
+        }
+        try {
+            Files.readString(d);
+            sb.append(" string");
+        } catch (IOException e) {
+            sb.append(' ').append(failed(e));
+        }
+        try {
+            Files.newByteChannel(d, StandardOpenOption.WRITE).close();
+            sb.append(" written");
+        } catch (IOException e) {
+            sb.append(' ').append(failed(e));
+        }
+        return sb.append(' ').append(Files.size(d) >= 0).append(d.toFile().length() >= 0).toString();
+    }
+
     /** The owner: a file keeps the one it has. */
     public static String owners(int a) throws IOException {
         Files.createDirectory(Path.of("d"));

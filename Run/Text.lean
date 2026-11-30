@@ -647,6 +647,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- one user owns what the program sees — an ordinary one, who cannot give a file to
       -- another, or the administrator, who can
       | "file owner" => (if seed == 1 then 501 + 65536 * 20 else 0)
+      -- (what a file system says of the size of a directory: a few entries' worth — macOS has
+      -- 64 for an empty one)
+      | "file length" => BitVec.ofNat 64 (64 * seed)
       | "change of owner allowed" => (if seed == 1 then 1 else 0)
       | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>

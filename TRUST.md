@@ -257,7 +257,9 @@ specification or, where that is silent, from what HotSpot does.
     `SecureDirectoryStream`; attributes of the user's own; the time of creation. A
     directory that is open is known by the path it was opened by: when the program
     removes or renames the directory, or has closed the descriptor, a use of the
-    descriptor is unsupported. Reading from a directory as from a file is unsupported;
+    descriptor is unsupported. A directory can be opened as a file is: reading it fails (`Is a directory`), and its
+    size — like that of anything that is no file with contents — is the file system's
+    business, the environment's number;
   - a socket with the name of a file (`UnixDomainSocketAddress`) is a stream socket of this
     machine: the name is in the file system from `bind` on and stays when the socket is
     closed; a connection is to a socket of the program's that listens at the name;

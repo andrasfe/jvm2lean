@@ -2830,6 +2830,21 @@ public final class Transcriber {
     private void namedMembers(CodeModel code, ClassInfo in) {
         List<java.lang.classfile.Instruction> ins = new ArrayList<>();
         for (CodeElement e : code.elementList()) if (e instanceof java.lang.classfile.Instruction i) ins.add(i);
+        // The classes that the method keeps in local variables by their names:
+        // `Class<?> c = Class.forName("java.lang.ProcessHandle")` (a local that is given two
+        // different ones stands for none).
+        Map<Integer, String> byName = new HashMap<>();
+        for (int k = 1; k + 1 < ins.size(); k++) {
+            if (ins.get(k) instanceof InvokeInstruction f && f.owner().asInternalName().equals("java/lang/Class")
+                    && f.name().stringValue().equals("forName") && f.typeSymbol().parameterCount() == 1
+                    && ins.get(k - 1) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                    && lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se
+                    && ins.get(k + 1) instanceof java.lang.classfile.instruction.StoreInstruction st) {
+                String named = se.stringValue().replace('.', '/');
+                String before = byName.put(st.slot(), named);
+                if (before != null && !before.equals(named)) byName.put(st.slot(), "");
+            }
+        }
         for (int k = 0; k < ins.size(); k++) {
             if (!(ins.get(k) instanceof InvokeInstruction x)) continue;
             String owner = x.owner().asInternalName();
@@ -2894,6 +2909,7 @@ public final class Transcriber {
             // `lookup.findVirtual(C.class, "m", type)`): the class constants after the name are
             // parameter types, so the nearest class constant before the name is tried as well.
             String cls = null, name = null, clsBeforeName = null;
+            int nameAt = -1;
             for (int j = k - 1; j >= Math.max(0, k - 24) && (cls == null || (!ctor && (name == null || clsBeforeName == null))); j--) {
                 if (!(ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc)) continue;
                 if (lc.constantEntry() instanceof java.lang.classfile.constantpool.ClassEntry ce && !ce.asSymbol().isArray()) {
@@ -2901,7 +2917,14 @@ public final class Transcriber {
                     if (name != null && clsBeforeName == null) clsBeforeName = ce.asInternalName();
                 } else if (lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se && name == null) {
                     name = se.stringValue();
+                    nameAt = j;
                 }
+            }
+            // (the class may be one the method keeps in a local variable by its name:
+            // `c.getMethod("info")` — the variable is loaded just before the name)
+            if (reflect && !ctor && nameAt > 0 && ins.get(nameAt - 1) instanceof java.lang.classfile.instruction.LoadInstruction ld) {
+                String kept = byName.get(ld.slot());
+                if (kept != null && !kept.isEmpty() && classes.get(kept) != null) membersNamed(kept, name, false);
             }
             // (the class may be named by a string: Class.forName("java.nio.DirectByteBuffer")
             // .getDeclaredConstructor(...); the class constants in between are parameter types)
