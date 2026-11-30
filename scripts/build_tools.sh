@@ -11,3 +11,10 @@ javac -Xlint:all -Xlint:-fallthrough -Werror -proc:none --add-exports java.base/
 # program (they are not on the converter's own class path as classes).
 find "$ROOT/tools/rt/java.base" -name '*.java' | LC_ALL=C sort > "$ROOT/out/tools-rt-sources.txt"
 javac -Xlint:all -Werror -proc:none --patch-module java.base="$ROOT/tools/rt/java.base" -d "$ROOT/out/tools/rt/java.base" @"$ROOT/out/tools-rt-sources.txt"
+# ... of java.management (which sees the model's class for the environment in java.base, and the
+# collector beans of jdk.management, as HotSpot does)
+find "$ROOT/tools/rt/java.management" -name '*.java' | LC_ALL=C sort > "$ROOT/out/tools-rt-management-sources.txt"
+javac -Xlint:all -Werror -proc:none --patch-module java.base="$ROOT/out/tools/rt/java.base" \
+  --patch-module java.management="$ROOT/tools/rt/java.management" \
+  --add-modules jdk.management --add-reads java.management=jdk.management --add-exports jdk.management/com.sun.management.internal=java.management \
+  -d "$ROOT/out/tools/rt/java.management" @"$ROOT/out/tools-rt-management-sources.txt"

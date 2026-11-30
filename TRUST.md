@@ -80,6 +80,13 @@ specification or, where that is silent, from what HotSpot does.
   environment is a function, and the JVM's outcomes are recorded once per campaign, so this
   is repeatable). What is counted as *agreement* of the model with the JVM does not change:
   only cases whose outcome is the same in every test environment.
+  A mutant can only be caught where a test goes: `scripts/nativecov.py` (a step of
+  `scripts/ci.sh`) fails if the model has a native method that is the native method of no
+  program of the suites — code no test could reach. (A mutant of `dup` that survived showed
+  such code: the model had told the JDK that the system has no `openat`, so the JDK never
+  called `dup` — and a directory stream was not the `SecureDirectoryStream` it is on a real
+  system.) The model therefore has the natives of the JDK it is tested with, macOS's, and
+  not those of the JDK for another system.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -225,14 +232,39 @@ specification or, where that is silent, from what HotSpot does.
   `java.nio.file` with file channels work on the same records, through the JDK's own code
   down to its native methods, which the model implements (`JVM/Native.lean`: the file
   system; `nioCall`). Simplifications:
-  - no users and no times the program can set; `chown`, `setLastModified`, extended
-    attributes, hard links, renaming a directory with contents and Unicode normalisation
-    of path names (macOS) are unsupported; where a file is kept (its file store: mount
-    point, type, size and free space) and the names of its owner and group are the
-    environment's;
+  - renaming a directory with contents and Unicode normalisation of path names (macOS)
+    are unsupported; where a file is kept (its file store: mount point, type, size and free
+    space) and the names of its owner and group are the environment's. So is the owner
+    itself, a user and a group by number: `chown` to the owner a file has is no change, and
+    whether the system lets the program give it another is the environment's answer (in the
+    typical test environments one user owns everything the program sees — an ordinary one
+    who cannot give files away, or the administrator, who can);
+  - a file is its contents, whatever its names: a hard link (`link`) is a second name for
+    the same contents, permissions and times, and a file has as many links as the program
+    has given it names. The times of a file — of its last access, its last modification,
+    the last change of its attributes, its creation — are the environment's, each its own,
+    to the nanosecond and at every `stat` anew. Those of the last access and modification
+    that the program sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's
+    until it is read or written again (a directory: until it is listed, or something in it
+    is made, removed or renamed; a file that is mapped into memory: never again); a time of creation that the program sets (macOS:
+    `fsetattrlist`) is the file's until the program sets the other two (a system may then
+    move it). Of the time of creation the JDK on macOS reports the seconds. Attributes of
+    the user's own (`fsetxattr`) are kept with the contents of a file or with the path of
+    a directory: the model has those the program has set, not what a system adds of its own;
+  - what the operating system can do is what the JDK whose classes the program has finds
+    on its system (macOS): the calls by an open directory (`openat`, `fstatat`, `unlinkat`,
+    `renameat`, `fchmodat`, `fdopendir`), with which a directory stream is a
+    `SecureDirectoryStream`; attributes of the user's own; the time of creation. A
+    directory that is open is known by the path it was opened by: when the program
+    removes or renames the directory, or has closed the descriptor, a use of the
+    descriptor is unsupported. Reading from a directory as from a file is unsupported;
+  - a socket with the name of a file (`UnixDomainSocketAddress`) is a stream socket of this
+    machine: the name is in the file system from `bind` on and stays when the socket is
+    closed; a connection is to a socket of the program's that listens at the name;
   - symbolic links: those the program makes (`symlink`) are followed by the model — in
     every directory of a path, and at its end where the system call follows (`stat`,
-    `open`; not `lstat`, `unlink`, `rename`) —, `..` after a link goes to the directory the
+    `open` unless the file must be new or the program says `O_NOFOLLOW`; not `lstat`,
+    `unlink`, `rename`) —, `..` after a link goes to the directory the
     link's target is in; links that were there before the program are the environment's,
     which answers for a path as the program wrote it, with `.` and `..` resolved in the name;
   - a lock on a region of a file (`FileChannel.lock`) is kept apart from the program's
@@ -358,7 +390,10 @@ specification or, where that is silent, from what HotSpot does.
 
   After an end is closed with unread data, or while the other end still writes, whether a
   later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
-  environment's choice. An end closed with `SO_LINGER` and no time breaks the connection
+  environment's choice; so it is for what is written to an end that has shut its input
+  down. An end that shuts its input down while the connection to it is full — its writer
+  waits for room — is unsupported: when a system lets that writer go on is its own (on the
+  machine of the tests: at once, or not within seconds). An end closed with `SO_LINGER` and no time breaks the connection
   off: the other end reads what had arrived and then gets the error, not the end of the
   stream. When as many connections wait to be accepted as the listening socket asked room
   for, what happens to one more — it is made, refused, or waits (`unsupported`) — is the
@@ -388,7 +423,13 @@ specification or, where that is silent, from what HotSpot does.
 
 - **Calls the JVM links at run time.** A method that asks who called it
   (`Reflection.getCallerClass()`) is copied per calling class when it is called directly,
-  with the question answered by that class. A call of a signature-polymorphic method of
+  with the question answered by that class. Called any other way — through an interface
+  (`Linker.downcallHandle`), by reflection — the question is answered from the stack, on
+  the machine with threads: the class of the frame below the asking method, passing over
+  the frames HotSpot passes over (`Method.invoke`, the classes that carry out reflective
+  calls, the JVM's frames for method handles — in the model the frames of the JDK's
+  interpreter of lambda forms); below the program's frames are its caller's, which is
+  unsupported. A call of a signature-polymorphic method of
   `VarHandle` becomes a generated call site that runs the JDK's own linkage
   (`MethodHandleNatives.linkMethod`) and then calls the method it returned. The JVM's side
   of that — resolving a `MemberName`, with the access check of JVMS §5.4.4 — is a native
@@ -426,12 +467,28 @@ specification or, where that is silent, from what HotSpot does.
   when the program is translated by the JDK's own generator, for the usual kinds of values
   (`tools/.../Species.java` lists them); another species is unsupported. Not modelled:
   hidden classes (`Lookup.defineHiddenClass`, `LambdaMetafactory` called directly,
-  `MethodHandleProxies`), handles on caller-sensitive methods, calls of native code
-  (`java.lang.foreign.Linker`).
+  `MethodHandleProxies`), handles on caller-sensitive methods.
   The **foreign memory API** (`java.lang.foreign`: arenas, segments on the heap and off it,
   layouts and their `VarHandle`s, bounds, alignment, read-only and lifetime checks) is the
   JDK's own code over the memory the model has for `Unsafe`; the differential tests compare
   it (`tests/features/feat/Foreign_.java`).
+  **Calls of native code** (`java.lang.foreign.Linker`): the model has no native code. It
+  has some functions of the C library — `strlen`, `strcmp`, `memcpy`, `abs`, `toupper`,
+  `strtol`, `malloc`, `sqrt`, `getpid` and their like, about forty — each written in Java
+  from its definition in the C standard, on the model's memory outside the heap
+  (`tools/rt/java.base/jdk/internal/foreign/abi/ModelNative.java`, a class of the model's:
+  you trust that it says what the standard says). The JDK's own linker does everything up
+  to the call (the lookup of the name, the calling sequence for the function's descriptor,
+  the class it generates for it, the checks of its arguments); the JVM's step into native
+  code, `MethodHandle.linkToNative`, is the call of the model's function at that address.
+  Outside the model, and reported: any other function, when it is looked up; a call the C
+  standard gives no meaning (memory that is not there, overlapping copies, `abs` of the
+  smallest `int`, another number or type of arguments than the function has); what the
+  standard leaves to the locale (characters outside ASCII); a call that returns a
+  structure, keeps `errno`, or is given memory of the heap; native code that calls back
+  (`upcallStub`); a library opened by name. Where the standard leaves a result open, the
+  environment says it: the value of "nonzero", whether a comparison gives the difference
+  of the bytes, where the library is in memory.
   A method reached only through a handle or reflection is part of the program if the class
   and the name are written at the lookup (`lookup.findVirtual(X.class, "name", ...)`,
   `X.class.getMethod("name")`), if it belongs to the subject, or if the JDK's lambda forms
@@ -471,11 +528,36 @@ specification or, where that is silent, from what HotSpot does.
   continuations), so a virtual thread is a thread like any other to the scheduler, which
   the environment is.
   Beyond that the model assumes:
-  - no garbage collection: a `Reference` is never cleared, a finalizer or cleaner never
-    runs, `System.gc()` does nothing. That is one of the behaviours the specification
-    allows a JVM (it need never collect), not the one HotSpot usually shows: a program
-    that waits for a reference to be cleared does not get there in the model, and a result
-    that depends on whether one has been cleared is the model's "not cleared";
+  - a collection only when the program asks for one: the model's JVM has all the memory a
+    run asks for, so it never collects on its own (a JVM need not). At `System.gc()`
+    (`JVM/Threads.lean`, `Config.collect`: the machine with threads, which has the frames)
+    what nothing holds — no static field, no frame of a thread, no monitor, no object that
+    something holds — may be reclaimed: whether the collector reclaims an object that only
+    soft, only weak or only phantom references refer to is the environment's, in that order,
+    and what it keeps holds what it refers to. The references to what is reclaimed are
+    cleared together and put in their queues by the thread that asked, before it goes on
+    (HotSpot's own thread for that may be as quick, or slower); cleaners then run on their
+    threads. Only a reference that is held itself is cleared and put in a queue. A frame
+    holds its local variables and operand stack while it is there, as HotSpot's interpreter
+    has it; compiled code may let go of a variable that is not read again, and then a JVM
+    reclaims what the model does not. A result that depends on a collection the program did
+    not ask for is the model's "not collected". In the typical test environments the
+    collector takes what weak and phantom references refer to and keeps what soft
+    references do;
+  - finalizers (JLS §12.6) run as HotSpot runs them. An object of a class with a finalizer
+    — the class or its nearest superclass with a method `finalize()` declares one whose code
+    is not just `return` (HotSpot's `has_finalizer`; the converter computes it) — is made
+    known to `java.lang.ref.Finalizer` when `Object`'s constructor returns for it, or when
+    it is made by `Object.clone()` (`JVM/Native.lean`, `created`): not an object whose
+    constructor throws before the superclass's is called, nor one made without a
+    constructor (`Unsafe.allocateInstance`). A collection holds on to such an object that
+    nothing else holds, with all it holds or refers to, after the weak references to it
+    are cleared and before the phantom ones are looked at; whether it has found the object
+    this time is the environment's (typically yes), and then the JDK's own finalizer thread
+    — `Finalizer.FinalizerThread`, which the model starts when a collection first finds an
+    object for it, a JVM before the program — calls `finalize()`, once. All of this only in
+    a program that can ask for a collection and makes such an object: in any other no
+    finalizer could ever run, and `Object`'s constructor is the `return` of its class file;
   - no signals are delivered;
   - assertions are disabled (`Class.desiredAssertionStatus` is false);
   - no class-data archive (the JDK computes at start-up what an archive would hold; by the
@@ -529,10 +611,31 @@ specification or, where that is silent, from what HotSpot does.
   nothing is assumed; any other is reported by its name:
   - `java.lang.management`: the JVM's account of itself. Counts, times and sizes
     (`VMManagementImpl`, the operating system's bean, a collector's counts) are numbers of
-    the environment's; the use of memory is four of them that fit a `MemoryUsage`. The
-    objects a JVM makes itself for its threads, memory pools and collectors (`ThreadInfo`,
-    `getGarbageCollectorMXBeans`), and with them the platform's MBean server, are
-    unsupported.
+    the environment's; the use of memory is four of them that fit a `MemoryUsage`. Which
+    memory pools, memory managers and collectors the JVM has is the environment's
+    description (`sun.management.ModelManagement`, a class of the model's in that package,
+    makes the objects of it the way HotSpot's `MemoryService` does; in the typical test
+    environments the JVM runs G1, as on the machine of the tests, or the serial collector);
+    a threshold on a pool's usage — the JVM's count of crossings and its notifications — is
+    unsupported. A thread's `ThreadInfo` is the machine's account of it
+    (`JVM/Threads.lean`: its state, the monitor it wants or waits on or the object it is
+    parked for and who has that, how often it was blocked and has waited, its frames); the
+    times it was blocked and has waited are not measured (-1, as in a JVM that is not told
+    to). With the locks of `java.util.concurrent` a thread has (`getThreadInfo(ids, …,
+    true)`): every `AbstractOwnableSynchronizer` whose owner it is, in an order that is the
+    environment's (a JVM lists them as it finds them among all objects). The monitors a
+    thread has come with the frames that locked them, which the model does not record:
+    asked for a thread that has a monitor, that is unsupported. The search for deadlocks is
+    HotSpot's (`find_deadlocks_at_safepoint`; `Config.deadlocked`): from each live platform
+    thread, oldest first, to the thread that has the monitor it wants to enter — or the lock
+    it is parked for —, and so on; when that comes back to a thread of the same walk, all
+    threads of the walk are reported, also those that only wait for one in the circle; a
+    thread that has waited on an object and wants its monitor back counts as waiting for
+    nothing (checked against HotSpot, which does not report such a deadlock). A thread's
+    processor time and the memory it has asked for are numbers of the environment's, -1 for
+    a thread that is not alive. The platform's MBean server registers the beans of all this with the
+    JDK's own code; the JVM's diagnostic commands are the environment's list of names
+    (typical: none), and to describe or run one is unsupported.
   - `java.util.prefs` (macOS: the system's preferences): a file of preferences is the
     environment's until the program changes it — a node the program has not looked at is
     asked for once, then the model has it (Java code of the model:
@@ -656,8 +759,8 @@ specification or, where that is silent, from what HotSpot does.
   call that expects none (`VarHandleGuards.guard_*_V`); the value is dropped, as HotSpot
   leaves it unused (`RetTy.proj`).
 
-- **Not modelled at all:** resource exhaustion (`StackOverflowError`, `OutOfMemoryError`),
-  writing files, the file API of `java.nio`, the network, processes.
+- **Not modelled at all:** resource exhaustion (`StackOverflowError`, `OutOfMemoryError`):
+  the model's JVM has all the memory a run asks for.
 
 - **Fuel.** `JVM.run` takes a budget; `Calls` says "there is a budget for which the run ends
   with `o`". The model is deterministic for a fixed environment (`Runs.unique`), so this

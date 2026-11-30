@@ -40,7 +40,7 @@ abbrev Site := String × Nat
 inductive Kont where
   /-- A continuation of the one-thread semantics; `site`: of the instruction (or native
       method) that is carried on with. -/
-  | fn (k : Outcome → Next) (site : Option Site)
+  | fn (k : Outcome → Next) (site : Option Site) (keeps : List Value)
   /-- The initialisation of class `c` by this thread ends here. -/
   | endInit (c : Nat)
   /-- `run()` of a started thread ends here. -/
@@ -119,6 +119,10 @@ structure ThreadRec where
   /-- While it sleeps, waits or is parked with a time-out: what `Heap.waited` is when its
       time is up. -/
   deadline : Nat := 0
+  /-- How often it has had to wait for a monitor that another thread held, and how often it
+      has waited, been parked or slept (the JVM's counts, for `ThreadInfo`). -/
+  blocked : Nat := 0
+  waited : Nat := 0
 
 structure Config where
   threads : Array ThreadRec
@@ -191,7 +195,10 @@ def heldByOther (cfg : Config) (i a : Nat) : Bool :=
 def setStatus (cfg : Config) (P : Program) (i : Nat) (s : ThreadStatus) : Config :=
   match cfg.threads[i]? with
   | some t =>
-    { cfg.setThread i { t with status := s } with heap := cfg.heap.setThreadStatus P.classes t.obj s }
+    { cfg.setThread i { t with status := s
+                             , blocked := t.blocked + (match s with | .blocked _ => 1 | _ => 0)
+                             , waited := t.waited + (match s with | .waiting _ _ _ => 1 | .parked _ => 1 | .sleeping => 1 | _ => 0) }
+      with heap := cfg.heap.setThreadStatus P.classes t.obj s }
   | none => cfg
 
 /-- Why a thread can take a step. -/
@@ -376,7 +383,7 @@ def Config.wake (cfg : Config) (P : Program) (a : Nat) (which : Option Nat) : Co
 /-- The sites of the frames of thread `i`, innermost first. -/
 def Config.sites (cfg : Config) (i : Nat) : List Site :=
   match cfg.threads[i]? with
-  | some t => t.stack.filterMap fun k => match k with | .fn _ site => site | _ => none
+  | some t => t.stack.filterMap fun k => match k with | .fn _ site _ => site | _ => none
   | none => []
 
 /-- The frames the JVM records for the throwable at `a` when the stack is `sites` (HotSpot's
@@ -443,6 +450,22 @@ def hiddenSite (refl : Meta) (P : Program) (key : String) : Bool :=
     keyOwner key == "java/lang/ModelInit" ||
   (match refl.classNamed (keyOwner key) with
    | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
+   | none => false)
+
+/-- Does the JVM pass over the frame of this method when it looks for the caller of a
+    caller-sensitive method (HotSpot: `Method::is_ignored_by_security_stack_walk` —
+    `Method.invoke`, the classes that carry out reflective calls, the JVM's own frames for
+    method handles; in the model, for the last, the frames of the JDK's interpreter of lambda
+    forms and of the model's class that runs it)? -/
+def securityIgnored (refl : Meta) (P : Program) (key : String) : Bool :=
+  (keyOwner key == "java/lang/reflect/Method" && keyName key == "invoke") ||
+  keyOwner key == "java/lang/invoke/ModelHandles" || keyOwner key == "jvm2lean/Boot" ||
+  (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+  (match refl.classNamed (keyOwner key), refl.classNamed "jdk/internal/reflect/MethodAccessorImpl" with
+   | some c, some acc => decide (c = acc) || P.classes.isSub c acc
+   | _, _ => false) ||
+  (match refl.classNamed (keyOwner key) with
+   | some c => refl.hiddenFrame c (keyMember key)
    | none => false)
 
 /-- The descriptor of a method as the class file has it. -/
@@ -588,11 +611,371 @@ def Config.framesOf (env : Env) (refl : Meta) (P : Program) (cfg : Config) (own 
                let all := callers.foldl (fun (acc : Heap × List Ref) f =>
                  ((acc.1.alloc (.obj ec EC.fields)).fillCaller P.classes acc.1.size f standIn, acc.2 ++ [.addr acc.1.size])) (h1, es)
                .ok (.addr all.1.size, all.1.alloc (.rarr (.cls ec) all.2.toArray))
-             | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program")))
+             | none => .error (.unsupported ("a stack trace with a frame of a class that is not part of the program" ++
+                 (match frames.find? (fun s => (refl.classNamed (keyOwner s.1)).isNone) with
+                  | some s => ": " ++ keyOwner s.1
+                  | none => "")))))
      | _, _ => .error .stuck)
   -- (a thread that was never started, or the machine has forgotten)
   | none, _ => .ok (.null, h)
   | _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement")
+
+/-! ### A collection, when the program asks for one
+
+`Runtime.gc()`.  The model's JVM has all the memory a run asks for and collects only when the
+program asks.  Then what nothing holds — no static field, no frame of a thread, no object
+that something holds — may be reclaimed, and the references to it (`java.lang.ref`) are
+cleared and put in their queues: which of it the collector reclaims is the environment's, by
+the kind of the references (soft, then weak, then phantom), and what it keeps is held with
+all it refers to.  Between the weak and the phantom references come the objects that wait
+for a finalizer (`FinalReference`, which the JVM makes when `Object`'s constructor returns for
+an object of a class with a finalizer: `JVM.created`): one that nothing else holds is held
+on, with all it holds, and its reference is put in the queue of the JDK's finalizer thread —
+if the collector has found it, which is the environment's too.  A frame holds its local
+variables and its operand stack for as long as it is there (as HotSpot's interpreter has it;
+compiled code may let go of a variable it does not read again).  Only a reference that is
+held itself is cleared or put in a queue. -/
+
+/-- The addresses among some values. -/
+def addrsOf (vs : List Value) : List Nat :=
+  vs.filterMap fun v => match v with | .ref (.addr a) => some a | _ => none
+
+/-- Which kind of reference an object of class `c` is — 1 soft, 2 weak, 3 phantom, 4 one for
+    an object that waits for a finalizer, 0 none — given the four classes of `java.lang.ref`. -/
+def refKind (P : ClassTable) (soft weak phantom waits : Option Nat) (c : Nat) : Nat :=
+  let is := fun (r : Option Nat) => match r with | some r => decide (c = r) || P.isSub c r | none => false
+  bif is soft then 1 else bif is weak then 2 else bif is phantom then 3 else bif is waits then 4 else 0
+
+/-- What a collection knows of `java.lang.ref`: the kind of reference an object of a class is
+    (`refKind`), and where a reference has its field `next`. -/
+structure RefShape where
+  kind : Nat → Nat
+  next : Option Nat
+
+/-- Is the reference with fields `fs` no longer active: has a collection found its object
+    (`next` is set)?  The reference of an object that waits for its finalizer then holds the
+    object like any field, until the finalizer has run and the reference is cleared. -/
+def RefShape.found (rs : RefShape) (fs : Array Value) : Bool :=
+  match rs.next.bind fun i => fs[i]? with
+  | some (.ref (.addr _)) => true
+  | _ => false
+
+/-- What the object at `a` holds: its fields or elements, but not what a reference of one of
+    the kinds `apart` refers to as such (one that waits for a finalizer: while it is active). -/
+def Heap.holds (P : ClassTable) (rs : RefShape) (apart : List Nat) (h : Heap) (a : Nat) : List Nat :=
+  match h.get? a with
+  | some (.obj c fs) =>
+    let k := rs.kind c
+    let skip := bif apart.contains k && !(decide (k = 4) && rs.found fs) then P.fieldIdx? c "referent" else none
+    fs.toList.zipIdx.filterMap fun p =>
+      bif skip == some p.2 then none else (match p.1 with | .ref (.addr x) => some x | _ => none)
+  | some (.rarr _ d) => d.toList.filterMap fun r => match r with | .addr x => some x | .null => none
+  | _ => []
+
+/-- Mark what is held from the addresses `todo` on (`fuel`: at least the number of addresses
+    ever in `todo`). -/
+def Heap.mark (P : ClassTable) (rs : RefShape) (apart : List Nat) (h : Heap) : Nat → List Nat → Array Bool → Array Bool
+  | 0, _, m => m
+  | _, [], m => m
+  | n + 1, a :: rest, m =>
+    -- (marked already, or no address of the heap)
+    bif m.getD a true then Heap.mark P rs apart h n rest m
+    else Heap.mark P rs apart h n (h.holds P rs apart a ++ rest) (m.setIfInBounds a true)
+
+/-- What the heap holds by itself: static fields, constant strings, `Class` objects, what the
+    JVM keeps under a name (a number under a name that is no address is none), the monitors
+    of the running thread. -/
+def Heap.roots (h : Heap) : List Nat :=
+  h.statics.flatMap (fun p => addrsOf p.2.toList) ++ h.strings.map (·.2) ++ h.mirrors.map (·.2) ++
+    h.named.map (·.2) ++ h.failed.map (·.2) ++ h.locks.map (·.1) ++ (match h.thread with | some t => [t] | none => [])
+
+/-- What a thread holds: its `Thread` object, what its frames keep and what it is about to
+    work on, the monitors it has or waits for. -/
+def ThreadRec.roots (t : ThreadRec) : List Nat :=
+  t.obj :: addrsOf (match t.pending with
+      | .req (.exec _ fr _) => fr.locals ++ fr.stack
+      | .req (.invoke _ args _) => args
+      | .req _ => []
+      | .out (.returned (some v) _) => [v]
+      | .out (.threw a _) => [.ref (.addr a)]
+      | .out _ => []) ++
+    t.stack.flatMap (fun k => match k with | .fn _ _ keeps => addrsOf keeps | _ => []) ++
+    t.locks.map (·.1) ++ (match t.scopedCache with | .addr a => [a] | .null => []) ++
+    (match t.status with
+     | .blocked a => [a]
+     | .waiting a _ _ => [a]
+     | .waking a _ _ => [a]
+     | _ => [])
+
+/-- The references of one kind that are held themselves (and, if they wait for a finalizer,
+    are active) and whose referents are not: each with its referent. -/
+def Heap.unheld (P : ClassTable) (rs : RefShape) (h : Heap) (m : Array Bool) (kind : Nat) : List (Nat × Nat) :=
+  (List.range h.size).filterMap fun a =>
+    match h.get? a with
+    | some (.obj c fs) =>
+      bif decide (rs.kind c = kind) && m.getD a false && !rs.found fs then
+        (match (P.fieldIdx? c "referent").bind fun i => fs[i]? with
+         | some (.ref (.addr x)) => bif m.getD x true then none else some (a, x)
+         | _ => none)
+      else none
+    | _ => none
+
+/-- One stage of a collection, for the references of one kind.  Of each object that only they
+    refer to, the environment says whether the collector reclaims it; if not, the object is
+    held, with what it holds — also through a reference that is only found now, unless its
+    kind is one of `apart`, the kinds of the stages to come.  The references to what is
+    reclaimed are cleared, all at once.  The state: the heap, the marks, and the references
+    cleared so far. -/
+def Heap.collectStage (env : Env) (P : ClassTable) (rs : RefShape) (fuel kind : Nat) (apart : List Nat)
+    (st : Heap × Array Bool × List Nat) : Heap × Array Bool × List Nat :=
+  let cands := st.1.unheld P rs st.2.1 kind
+  let said := (cands.map (·.2)).eraseDups.foldl (fun (acc : Heap × Array Bool × List Nat) x =>
+    -- (held meanwhile by one that the collector kept)
+    bif acc.2.1.getD x true then acc
+    else bif agrees (env.answer acc.1.asked "collector reclaims" [BitVec.ofNat 64 kind]) then (acc.1.ask, acc.2.1, x :: acc.2.2)
+    else (acc.1.ask, Heap.mark P rs apart acc.1 fuel [x] acc.2.1, acc.2.2)) (st.1, st.2.1, [])
+  -- (what one of those kept holds is not reclaimed either)
+  let gone := said.2.2.filter fun x => !said.2.1.getD x true
+  let cleared := (cands.filter fun p => gone.contains p.2).map (·.1)
+  (cleared.foldl (fun (h : Heap) a =>
+      match h.get? a with
+      | some (.obj c fs) => h.put a (.obj c (P.setField c fs "referent" (.ref .null)))
+      | _ => h) said.1,
+   said.2.1, st.2.2 ++ cleared)
+
+/-- The stage for the objects that wait for a finalizer and that nothing else holds.  Each is
+    held on, with all it holds or refers to: its finalizer is to run on it.  Of each the
+    environment says whether the collector has found it this time; then its reference is no
+    longer active (its `next` is the reference itself) and goes to its queue — the JDK's
+    finalizer thread takes it from there and calls `finalize()`. -/
+def Heap.finalStage (env : Env) (P : ClassTable) (rs : RefShape) (fuel : Nat)
+    (st : Heap × Array Bool × List Nat) : Heap × Array Bool × List Nat :=
+  (st.1.unheld P rs st.2.1 4).foldl (fun (acc : Heap × Array Bool × List Nat) p =>
+    let m := Heap.mark P rs [] acc.1 fuel [p.2] acc.2.1
+    bif agrees (env.answer acc.1.asked "collector reclaims" [4#64]) then
+      (match acc.1.get? p.1, rs.next with
+       | some (.obj c fs), some i => (acc.1.ask.put p.1 (.obj c (fs.setIfInBounds i (.ref (.addr p.1)))), m, acc.2.2 ++ [p.1])
+       | _, _ => (acc.1.ask, m, acc.2.2))
+    else (acc.1.ask, m, acc.2.2)) st
+
+/-- A collection: the heap after it, the references to put in their queues (in the order of
+    the stages, and of their addresses), and whether one of them is of an object that waits
+    for a finalizer. -/
+def Config.collect (env : Env) (refl : Meta) (P : ClassTable) (cfg : Config) : Heap × List Nat × Bool :=
+  let h := cfg.heap
+  let rs : RefShape :=
+    { kind := refKind P (refl.classNamed "java/lang/ref/SoftReference") (refl.classNamed "java/lang/ref/WeakReference")
+        (refl.classNamed "java/lang/ref/PhantomReference") (refl.classNamed "java/lang/ref/FinalReference"),
+      next := (refl.classNamed "java/lang/ref/Reference").bind fun rc => P.fieldIdx? rc "next" }
+  let roots := h.roots ++ cfg.threads.toList.flatMap ThreadRec.roots
+  -- (every object once, with what it holds — and its `next`, which the stage of the finalizers sets)
+  let fuel := roots.length + 2 * h.size + (List.range h.size).foldl (fun n a => n + (h.holds P rs [] a).length) 0
+  let marked := Heap.mark P rs [1, 2, 3, 4] h fuel roots (Array.replicate h.size false)
+  let st := Heap.collectStage env P rs fuel 1 [2, 3, 4] (h, marked, [])
+  let st := Heap.collectStage env P rs fuel 2 [3, 4] st
+  let waiting := st.2.2.length
+  let st := Heap.finalStage env P rs fuel st
+  let found := decide (waiting < st.2.2.length)
+  let st := Heap.collectStage env P rs fuel 3 [] st
+  (st.1, st.2.2, found)
+
+/-! ### The JVM's account of its threads (`ThreadMXBean`) -/
+
+/-- Is the object at `a` of the class named `name`, or of a subclass? -/
+def Config.isA (cfg : Config) (refl : Meta) (P : Program) (a : Nat) (name : String) : Bool :=
+  match cfg.heap.get? a, refl.classNamed name with
+  | some (.obj c _), some d => decide (c = d) || P.classes.isSub c d
+  | _, _ => false
+
+/-- A virtual thread (also one that has a platform thread to itself): the JVM's account of
+    threads is of platform threads. -/
+def Config.isVirtual (cfg : Config) (refl : Meta) (P : Program) (t : Nat) : Bool :=
+  cfg.isA refl P t "java/lang/BaseVirtualThread"
+
+/-- The thread that runs finalizers, once the model has it: one of the JVM's own. -/
+def Config.isFinalizer (cfg : Config) (refl : Meta) (t : Nat) : Bool :=
+  match cfg.heap.get? t, refl.classNamed "java/lang/ref/Finalizer$FinalizerThread" with
+  | some (.obj c _), some o => decide (c = o)
+  | _, _ => false
+
+/-- The live platform thread with the identifier `id`: its number. -/
+def Config.liveThread (refl : Meta) (P : Program) (cfg : Config) (id : I64) : Option Nat :=
+  (List.range cfg.threads.size).find? fun j =>
+    match cfg.threads[j]? with
+    | some t => !decide (t.status = .terminated) && cfg.heap.field? P.classes t.obj "tid" == some (.long id) &&
+                !cfg.isVirtual refl P t.obj
+    | none => false
+
+/-- The thread that has the monitor of the object at `a`: its number. -/
+def Config.ownerOf (cfg : Config) (a : Nat) : Option Nat :=
+  (List.range cfg.threads.size).find? fun j =>
+    bif decide (j = cfg.cur) then decide (0 < cfg.heap.lockCount a)
+    else (match cfg.threads[j]? with | some t => (t.locks.lookup a).isSome | none => false)
+
+/-- `Thread.getThreads`, `ThreadImpl.getThreads` (`JVM_GetAllThreads`): the threads that are
+    alive.  The model has the program's; whether the JVM lists threads of its own with them
+    (the handler of references, the finalizer, the dispatcher of signals) is the
+    environment's, and if it does the model does not know them.  (The finalizer thread,
+    once the model has it, is one of the JVM's own.) -/
+def Config.allThreads (cfg : Config) (refl : Meta) (env : Env) : Stepped :=
+  let h := cfg.heap
+  match refl.classNamed "java/lang/Thread" with
+  | some tc =>
+    bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
+      .error (.unsupported "the JVM's own threads among all threads (Thread.getAllStackTraces, ThreadGroup.enumerate)")
+    else
+      let alive := (cfg.threads.toList.filter fun x => !(x.status == .terminated) && !cfg.isFinalizer refl x.obj).map fun x => Ref.addr x.obj
+      let h1 := h.ask.alloc (.rarr (.cls tc) alive.toArray)
+      { cfg with heap := h1 }.finish (.returned (some (.ref (.addr h.size))) h1)
+  | none => .error .stuck
+
+/-- What the JVM knows of some threads (`none`: no such thread), as seven arrays that follow
+    one another in the heap from the address returned: the `Thread` objects; their states;
+    what each is blocked on, waits on or is parked for; which thread has that; how often
+    each was blocked and has waited; its frames to the depth `maxDepth` (negative: all). -/
+def Config.snapshots (cfg : Config) (env : Env) (refl : Meta) (P : Program) (key : String) (found : List (Option Nat))
+    (maxDepth : I32) : Except Outcome (Heap × Nat) :=
+  let h := cfg.heap
+  match refl.classNamed "java/lang/StackTraceElement" with
+  | none => .error (.unsupported "a stack trace in a program without the class StackTraceElement")
+  | some ec =>
+    let found := found.map fun fj => fj.bind fun j => cfg.threads[j]?
+    let holder : Nat → Ref := fun a =>
+      match (cfg.ownerOf a).bind fun j => cfg.threads[j]? with
+      | some t => .addr t.obj
+      | none => .null
+    -- (what a thread is blocked on, waits on or is parked for; and who has it)
+    let lockOf : ThreadRec → Ref × Ref := fun t =>
+      match t.status with
+      | .blocked a => (.addr a, holder a)
+      | .waiting a _ _ => (.addr a, holder a)
+      | .waking a _ _ => (.addr a, holder a)
+      | .parked _ =>
+        (match h.field? P.classes t.obj "parkBlocker" with
+         | some (.ref (.addr b)) =>
+           (.addr b, bif cfg.isA refl P b "java/util/concurrent/locks/AbstractOwnableSynchronizer" then
+                       (match h.field? P.classes b "exclusiveOwnerThread" with | some (.ref r) => r | _ => .null)
+                     else .null)
+         | _ => (.null, .null))
+      | _ => (.null, .null)
+    -- (a thread in a system call is in native code to the JVM)
+    let stateOf : ThreadRec → Nat := fun t =>
+      t.status.code + (match t.status with | .blockedFd _ _ _ => 4194304 | .blockedFds _ _ => 4194304 | _ => 0)
+    -- the frames of each, in the heap that grows with them
+    let stacks := found.foldl (fun (acc : Except Outcome (Heap × List Ref)) (ft : Option ThreadRec) =>
+      match acc, ft with
+      | .error o, _ => .error o
+      | .ok (h', rs), none => .ok (h', rs ++ [.null])
+      | .ok (h', rs), some t =>
+        bif decide (maxDepth = 0#32) then .ok (h'.alloc (.rarr (.cls ec) #[]), rs ++ [.addr h'.size])
+        else
+          (match cfg.framesOf env refl P key h' t.obj with
+           | .error o => .error o
+           | .ok (.null, h'') => .ok (h''.alloc (.rarr (.cls ec) #[]), rs ++ [.addr h''.size])
+           | .ok (.addr fa, h'') =>
+             bif maxDepth.slt 0#32 then .ok (h'', rs ++ [.addr fa])
+             else
+               (match h''.get? fa with
+                | some (.rarr e d) => .ok (h''.alloc (.rarr e (d.extract 0 maxDepth.toNat)), rs ++ [.addr h''.size])
+                | _ => .error .stuck))) (.ok (h, []))
+    match stacks with
+    | .error o => .error o
+    | .ok (h1, frames) =>
+      let objs := fun (rs : List Ref) => HeapObj.rarr (.cls Cls.object) rs.toArray
+      let threads := objs (found.map fun ft => match ft with | some t => .addr t.obj | none => .null)
+      let states := HeapObj.iarr .int (found.map fun ft => BitVec.ofNat 32 (match ft with | some t => stateOf t | none => 0)).toArray
+      let locks := objs (found.map fun ft => match ft with | some t => (lockOf t).1 | none => .null)
+      let owners := objs (found.map fun ft => match ft with | some t => (lockOf t).2 | none => .null)
+      let blocked := HeapObj.larr false (found.map fun ft => BitVec.ofNat 64 (match ft with | some t => t.blocked | none => 0)).toArray
+      let waited := HeapObj.larr false (found.map fun ft => BitVec.ofNat 64 (match ft with | some t => t.waited | none => 0)).toArray
+      .ok (((((((h1.alloc threads).alloc states).alloc locks).alloc owners).alloc blocked).alloc waited).alloc (objs frames), h1.size)
+
+/-- Whom thread `j` waits for, as HotSpot's search for deadlocks has it
+    (`ThreadService::find_deadlocks_at_safepoint`).  `none`: it waits for nothing.  Otherwise
+    the thread that has the monitor it wants to enter — or, with `locks`, the owner of the
+    lock of java.util.concurrent it is parked for (`Thread.parkBlocker`, if that is an
+    `AbstractOwnableSynchronizer`) —, if there is one that is alive.  A thread that has
+    waited on an object and wants its monitor back waits for nothing here: HotSpot does not
+    look at it. -/
+def Config.waitsFor (cfg : Config) (refl : Meta) (P : Program) (locks : Bool) (j : Nat) : Option (Option Nat) :=
+  match cfg.threads[j]? with
+  | none => none
+  | some t =>
+    (match t.status with
+     | .blocked a => some (cfg.ownerOf a)
+     | _ =>
+       bif locks then
+         (match cfg.heap.field? P.classes t.obj "parkBlocker" with
+          | some (.ref (.addr b)) =>
+            some (bif cfg.isA refl P b "java/util/concurrent/locks/AbstractOwnableSynchronizer" then
+                    (match cfg.heap.field? P.classes b "exclusiveOwnerThread" with
+                     | some (.ref (.addr o)) => cfg.indexOf? o
+                     | _ => none)
+                  else none)
+          | _ => none)
+       else none)
+
+/-- One walk of that search, from thread `cur` on: the threads passed (`path`), the numbers
+    given to the threads seen so far (`seen`, `next`; the walk began with the number `first`).
+    It ends with a circle — then all of `path` is reported, also the threads that only lead
+    to the circle — or without one. -/
+def Config.deadlockWalk (waits : Nat → Option (Option Nat)) (eligible : Nat → Bool) (first : Nat) :
+    Nat → Nat → List Nat → Array (Option Nat) → Nat → Array (Option Nat) × Nat × Option (List Nat)
+  | 0, _, _, seen, next => (seen, next, none)
+  | fuel + 1, cur, path, seen, next =>
+    match waits cur with
+    | none => (seen, next, none)
+    | some none => (seen, next, none)
+    | some (some o) =>
+      bif !eligible o then (seen, next, none)
+      else
+        (match seen.getD o none with
+         | none => Config.deadlockWalk waits eligible first fuel o (path ++ [cur]) (seen.setIfInBounds o (some next)) (next + 1)
+         | some d =>
+           -- (seen on an earlier walk; or the thread itself)
+           bif decide (d < first) || decide (o = cur) then (seen, next, none)
+           else (seen, next, some (path ++ [cur])))
+
+/-- The deadlocked threads, as HotSpot reports them: a walk from each live platform thread
+    not seen before, the oldest first. -/
+def Config.deadlocked (cfg : Config) (refl : Meta) (P : Program) (locks : Bool) : List Nat :=
+  let n := cfg.threads.size
+  let eligible := fun (j : Nat) =>
+    match cfg.threads[j]? with
+    | some t => !decide (t.status = .terminated) && !cfg.isVirtual refl P t.obj
+    | none => false
+  ((List.range n).foldl (fun (st : Array (Option Nat) × Nat × List Nat) i =>
+    bif !eligible i || (st.1.getD i none).isSome then st
+    else
+      let r := Config.deadlockWalk (cfg.waitsFor refl P locks) eligible st.2.1 (n + 1) i [] (st.1.setIfInBounds i (some st.2.1)) (st.2.1 + 1)
+      (r.1, r.2.1, st.2.2 ++ r.2.2.getD [])) (Array.replicate n none, 0, [])).2.2
+
+def Config.deadlockNative (cfg : Config) (refl : Meta) (P : Program) (locks : Bool) : Stepped :=
+  let h := cfg.heap
+  match cfg.deadlocked refl P locks, refl.classNamed "java/lang/Thread" with
+  | [], _ => cfg.finish (.returned (some (.ref .null)) h)
+  | js, some tc =>
+    let h1 := h.alloc (.rarr (.cls tc) (js.filterMap fun j => (cfg.threads[j]?).map fun t => Ref.addr t.obj).toArray)
+    { cfg with heap := h1 }.finish (.returned (some (.ref (.addr h.size))) h1)
+  | _, none => .error .stuck
+
+def Config.threadNumber (cfg : Config) (refl : Meta) (P : Program) (env : Env) (kind : Nat) (id : I64) : Stepped :=
+  let h := cfg.heap
+  bif decide (id = 0#64) || (cfg.liveThread refl P id).isSome then
+    { cfg with heap := h.ask }.finish (.returned (some (.long (threadNumberOf env h kind id))) h.ask)
+  else cfg.finish (.returned (some (.long (-1#64))) h)
+
+def Config.threadNumbers (cfg : Config) (refl : Meta) (P : Program) (env : Env) (kind ia ra : Nat) : Stepped :=
+  let h := cfg.heap
+  match h.get? ia, h.get? ra with
+  | some (.larr _ ids), some (.larr b out) =>
+    let st := (List.range (min ids.size out.size)).foldl (fun (acc : Heap × Array I64) i =>
+      let id := ids.getD i 0#64
+      bif (cfg.liveThread refl P id).isSome then (acc.1.ask, acc.2.setIfInBounds i (threadNumberOf env acc.1 kind id))
+      else (acc.1, acc.2.setIfInBounds i (-1#64))) (h, out)
+    let h1 := st.1.put ra (.larr b st.2)
+    { cfg with heap := h1 }.finish (.returned none h1)
+  | _, _ => .error .stuck
 
 /-- A native method of the list `isThreadNative`, called by the running thread with `args`. -/
 def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : String) (args : List Value) : Stepped :=
@@ -602,6 +985,24 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | none => .error .stuck
   | some self =>
   match key, args with
+  -- Runtime.gc(): a collection; the references it cleared are put in their queues by the
+  -- thread that asked (ModelRefs, tools/rt: `Reference.enqueue` of each) before it goes on —
+  -- one of the orders a JVM has, whose own thread for it may be as quick
+  | "java/lang/Runtime.gc:()V", [_] =>
+    (match Config.collect env refl P.classes cfg with
+     | (h1, [], _) => { cfg with heap := h1 }.returnVoid
+     | (h1, cleared, found) =>
+       (match refl.classNamed "java/lang/ref/ModelRefs" with
+        | some mr =>
+          -- (with an object that waits for a finalizer among them: `found`, which first
+          -- starts the JDK's finalizer thread if this is the first time)
+          (match refl.declared mr (bif found then "found:([Ljava/lang/Object;)V" else "collected:([Ljava/lang/Object;)V") with
+           | some g =>
+             { cfg with heap := h1 }.continueWith
+               (.invoke (.static mr g) [.ref (.addr h1.size)]
+                 (h1.alloc (.rarr (.cls Cls.object) (cleared.map Ref.addr).toArray)))
+           | none => .error (.unsupported "a collection that clears references (the model's class for it is not part of the program)"))
+        | none => .error (.unsupported "a collection that clears references (the model's class for it is not part of the program)")))
   -- Thread.start0: a new thread whose work is `this.run()`; the JVM marks the Thread object
   -- as started (`eetop`) and runnable
   | "java/lang/Thread.start0:()V", [.ref (.addr t)] =>
@@ -820,6 +1221,20 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid
+  -- Reflection.getCallerClass (`JVM_GetCallerClass`): the class of the method that called the
+  -- method that asks — the frame below the asking one, or the first below it that is not one
+  -- of reflection's or of a method handle's own (`Method::is_ignored_by_security_stack_walk`;
+  -- in the model also the frames of its interpreter of lambda forms).  Below the program's
+  -- frames are those of its caller, whose classes the model does not have.
+  | "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;", [] =>
+    (match ((cfg.sites me).drop 1).find? (fun s => !securityIgnored refl P s.1) with
+     | some s =>
+       (match h.frameClass refl P.classes (keyOwner s.1) with
+        | some c =>
+          let mir := h.mirror P.classes (.cls c)
+          { cfg with heap := mir.2 }.finish (.returned (some (.ref (.addr mir.1))) mir.2)
+        | none => .error (.unsupported ("the caller of a caller-sensitive method, of a class that is not part of the program: " ++ keyOwner s.1)))
+     | none => .error (.unsupported "use of the class of a frame of the program's caller"))
   -- VM.latestUserDefinedLoader0 (`JVM_LatestUserDefinedLoader`): the loader of the innermost
   -- frame whose class neither the boot loader nor the platform loader defined.  The program's
   -- classes that qualify are the application's; then come the frames of the program's caller.
@@ -897,20 +1312,103 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
     (match cfg.framesOf env refl P "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;" h t with
      | .ok (r, h1) => { cfg with heap := h1 }.finish (.returned (some (.ref r)) h1)
      | .error o => .error o)
+  -- ThreadImpl.getThreadInfo1(ids, maxDepth, result): for each id the JVM's account of the
+  -- live platform thread that has it (HotSpot: ThreadSnapshot) — its state, what it is
+  -- blocked on, waits on or is parked for and which thread has that, how often it was blocked
+  -- and has waited, its frames to the depth asked for (-1: all) — as a `ThreadInfo`, which
+  -- the model's class in sun.management makes of them as the JVM does (ModelManagement,
+  -- tools/rt); null for an id no such thread has.
+  | "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V", [.ref (.addr ia), .int maxDepth, .ref result] =>
+    (match h.get? ia, refl.classNamed "sun/management/ModelManagement" with
+     | some (.larr _ ids), some mm =>
+       (match refl.declared mm "threadInfos:([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/management/ThreadInfo;)V" with
+        | some g =>
+          (match cfg.snapshots env refl P key (ids.toList.map (cfg.liveThread refl P)) maxDepth with
+           | .error o => .error o
+           | .ok (h2, base) =>
+             let made := fun (k : Nat) => Value.ref (.addr (base + k))
+             { cfg with heap := h2 }.continueWith
+               (.invoke (.static mm g) [made 0, made 1, made 2, made 3, made 4, made 5, made 6, .ref result] h2))
+        | none => .error (.unsupported "ThreadMXBean.getThreadInfo (the model's class for it is not part of the program)"))
+     | some _, _ => .error (.unsupported "ThreadMXBean.getThreadInfo (the model's class for it is not part of the program)")
+     | none, _ => .error .stuck)
+  -- ThreadImpl.dumpThreads0(ids, lockedMonitors, lockedSynchronizers, maxDepth): the same
+  -- account, as an array the JVM makes (HotSpot: jmm_DumpThreads) — of the threads with the
+  -- ids, or of all (`null`): then, as for Thread.getThreads, the JVM's own would be among
+  -- them.  With `lockedSynchronizers`, the locks of java.util.concurrent a thread has (every
+  -- `AbstractOwnableSynchronizer` whose owner it is: the JVM looks through all objects, and in
+  -- which order it lists them is the environment's).  With `lockedMonitors`, the monitors a
+  -- thread has, each with the frame that locked it — which the model does not record: a
+  -- thread that has a monitor is then outside the model.
+  | "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;", [.ref ids, .int monitors, .int syncs, .int maxDepth] =>
+    (match refl.classNamed "sun/management/ModelManagement" with
+     | some mm =>
+       (match refl.declared mm "threadDump:([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;" with
+        | some g =>
+          let listed : Except Outcome (List (Option Nat) × Heap) :=
+            match ids with
+            | .null =>
+              bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
+                .error (.unsupported "the JVM's own threads among all threads (ThreadMXBean.dumpAllThreads)")
+              else .ok (((List.range cfg.threads.size).filter fun j =>
+                  match cfg.threads[j]? with
+                  | some t => !decide (t.status = .terminated) && !cfg.isVirtual refl P t.obj && !cfg.isFinalizer refl t.obj
+                  | none => false).map some, h.ask)
+            | .addr ia =>
+              (match h.get? ia with
+               | some (.larr _ d) => .ok (d.toList.map (cfg.liveThread refl P), h)
+               | _ => .error .stuck)
+          (match listed with
+           | .error o => .error o
+           | .ok (found, h0) =>
+             let cfg0 := { cfg with heap := h0 }
+             let locksOf := fun (j : Nat) => bif decide (j = cfg.cur) then h.locks else (match cfg.threads[j]? with | some t => t.locks | none => [])
+             bif !decide (monitors = 0#32) && found.any (fun ft => match ft with | some j => !(locksOf j).isEmpty | none => false) then
+               .error (.unsupported "the frames in which a thread has locked the monitors it has (ThreadInfo.getLockedMonitors)")
+             else
+               (match cfg0.snapshots env refl P key found (bif decide (maxDepth = 2147483647#32) then (-1 : I32) else maxDepth) with
+                | .error o => .error o
+                | .ok (h2, base) =>
+                  -- the locks each has: one array for each thread, then the array of them
+                  let aos := refl.classNamed "java/util/concurrent/locks/AbstractOwnableSynchronizer"
+                  let owned := fun (t : Nat) => (List.range h2.size).filter fun a =>
+                    match h2.get? a, aos with
+                    | some (.obj c _), some d =>
+                      (decide (c = d) || P.classes.isSub c d) && h2.field? P.classes a "exclusiveOwnerThread" == some (.ref (.addr t))
+                    | _, _ => false
+                  let st := found.foldl (fun (acc : Heap × List Ref) ft =>
+                    match ft.bind fun j => cfg.threads[j]? with
+                    | some t =>
+                      let mine := bif decide (syncs = 0#32) then #[] else (envOrder env acc.1.asked (owned t.obj).toArray)
+                      (((acc.1.asks mine.size).alloc (.rarr (.cls Cls.object) (mine.map Ref.addr))), acc.2 ++ [.addr acc.1.size])
+                    | none => (acc.1, acc.2 ++ [.null])) (h2, [])
+                  let h3 := st.1.alloc (.rarr (.cls Cls.object) st.2.toArray)
+                  let made := fun (k : Nat) => Value.ref (.addr (base + k))
+                  { cfg with heap := h3 }.continueWith
+                    (.invoke (.static mm g) [made 0, made 1, made 2, made 3, made 4, made 5, made 6, .ref (.addr st.1.size)] h3)))
+        | none => .error (.unsupported "ThreadMXBean.getThreadInfo (the model's class for it is not part of the program)"))
+     | none => .error (.unsupported "ThreadMXBean.getThreadInfo (the model's class for it is not part of the program)"))
+  -- ThreadImpl.findMonitorDeadlockedThreads0, findDeadlockedThreads0: the threads that wait
+  -- for one another in a circle, and those that wait for one of these (`Config.deadlocked`);
+  -- `null` if there is no circle
+  | "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;", [] => cfg.deadlockNative refl P false
+  | "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;", [] => cfg.deadlockNative refl P true
+  -- ThreadImpl.getThreadTotalCpuTime0(id), getThreadUserCpuTime0(id), getThreadAllocatedMemory0(id):
+  -- a number of the JVM's about the live platform thread with the id (0: the one that
+  -- asks) — the environment's; -1 for an id no such thread has
+  | "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J", [.long id] => cfg.threadNumber refl P env 0 id
+  | "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J", [.long id] => cfg.threadNumber refl P env 1 id
+  | "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J", [.long id] => cfg.threadNumber refl P env 2 id
+  -- ... and for several ids at once
+  | "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V", [.ref (.addr ia), .ref (.addr ra)] => cfg.threadNumbers refl P env 0 ia ra
+  | "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V", [.ref (.addr ia), .ref (.addr ra)] => cfg.threadNumbers refl P env 1 ia ra
+  | "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V", [.ref (.addr ia), .ref (.addr ra)] => cfg.threadNumbers refl P env 2 ia ra
   -- Thread.getThreads (`JVM_GetAllThreads`): the threads that are alive.  The model has the
   -- program's; whether the JVM lists threads of its own with them (the handler of references,
   -- the finalizer, the dispatcher of signals) is the environment's, and if it does the model
-  -- does not know them.
-  | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] =>
-    (match refl.classNamed "java/lang/Thread" with
-     | some tc =>
-       bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
-         .error (.unsupported "the JVM's own threads among all threads (Thread.getAllStackTraces, ThreadGroup.enumerate)")
-       else
-         let alive := (cfg.threads.toList.filter fun x => !(x.status == .terminated)).map fun x => Ref.addr x.obj
-         let h1 := h.ask.alloc (.rarr (.cls tc) alive.toArray)
-         { cfg with heap := h1 }.finish (.returned (some (.ref (.addr h.size))) h1)
-     | none => .error .stuck)
+  -- does not know them.  (The finalizer thread, once the model has it, is one of the JVM's own.)
+  | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] => cfg.allThreads refl env
+  | "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;", [] => cfg.allThreads refl env
   -- Thread.dumpThreads(threads) (`JVM_DumpThreads`): the frames of each, as `getStackTrace0`
   -- gives them (`null` for one that is not alive)
   | "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;", [.ref (.addr arr)] =>
@@ -949,7 +1447,10 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
             | .addr e => h'.fillCaller P.classes e p.1 standIn
             | .null => h') h1
           { cfg with heap := h2 }.returnVoid
-        | none => .error (.unsupported "a stack trace with a frame of a class that is not part of the program"))
+        | none => .error (.unsupported ("a stack trace with a frame of a class that is not part of the program" ++
+            (match tr.1.find? (fun s => (refl.classNamed (keyOwner s.1)).isNone) with
+             | some s => ": " ++ keyOwner s.1
+             | none => ""))))
      | _, _ => .error (.unsupported "a stack trace the machine has no record of"))
   | _, _ => .error .stuck
 
@@ -965,7 +1466,8 @@ def Config.after (cfg : Config) (nx : Next) (site : Option Site) : Stepped :=
   -- (the JVM ended: no thread goes on)
   | .done (.exited st h) => .error (.exited st h)
   | .done o => .ok ((cfg.modifyThread cfg.cur fun t => { t with pending := .ofOut o }).withHeapOf o)
-  | .sub r k => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site :: t.stack }) with heap := r.heap })
+  | .sub r k keeps =>
+    .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r, stack := .fn k site keeps :: t.stack }) with heap := r.heap })
   | .tail r => .ok ({ cfg.modifyThread cfg.cur (fun t => { t with pending := .ofReq r }) with heap := r.heap })
 
 /-- The JVM's end of a thread (with the monitor of the `Thread` object): terminated, no longer
@@ -1002,7 +1504,7 @@ def Config.stepOut (refl : Meta) (P : Program) (cfg : Config) (self : ThreadRec)
     | [] =>
       -- the first thread's work is done: the outcome of the program
       bif decide (cfg.cur = 0) then .error o else .error .stuck
-    | .fn k site :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o) site
+    | .fn k site _ :: rest => (cfg.modifyThread cfg.cur fun t => { t with stack := rest }).after (k o) site
     | .endInit c :: rest =>
       .ok ({ cfg.modifyThread cfg.cur (fun t => { t with stack := rest }) with
              initing := cfg.initing.erase (c, cfg.cur) })
@@ -1068,9 +1570,19 @@ def Config.stepExec (P : Program) (r1 : Config → Req → Option Site → Stepp
     else r1 (cfg.resume P) r (some (m.name, fr.pc))
   | _, _ => r1 cfg r (some (m.name, fr.pc))
 
+/-- Is there nothing left to do to initialise class `c`: it is initialised, or it has no
+    state and no initialiser of its own and the same holds of what is initialised before it? -/
+def Heap.initDone (h : Heap) (T : ClassTable) : Nat → Nat → Bool
+  | 0, _ => false
+  | fuel + 1, c =>
+    h.started c ||
+      (match T c with
+       | some C => C.clinit.isNone && !C.hasState && C.initFirst.all (h.initDone T fuel)
+       | none => false)
+
 /-- The running thread's request is a call.  The machine carries out the native methods of
-    the list `isThreadNative` itself (a static method's class is initialised by the call:
-    the machine takes over when that has happened).  It keeps the JVM's record of the stack
+    the list `isThreadNative` itself (a static method's class is initialised by the call
+    first, as by any call of a static method: then the call is the machine's).  It keeps the JVM's record of the stack
     when `Throwable.fillInStackTrace` is called (the native method stores an object of
     which only the identity is known: `JVM.nativeCall`), and tells `StackTraceElement.of`
     how many frames a record has (the JVM keeps that number in the field `depth` of the
@@ -1082,9 +1594,16 @@ def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (r1 : Config → R
   | .ok ci g =>
     (match P.methods g with
      | some gm =>
-       bif gm.native && isThreadNative gm.name &&
-           (match ci with | some c => cfg.heap.started c | none => true) then
-         threadNative env refl P cfg gm.name args
+       bif gm.native && isThreadNative gm.name then
+         (match ci with
+          | some c =>
+            bif cfg.heap.initDone P.classes failDepth c then threadNative env refl P cfg gm.name args
+            else
+              cfg.after (.sub (.init c cfg.heap) (fun o =>
+                match o with
+                | .returned _ h' => .tail (.invoke t args h')
+                | o => .done o) args) none
+          | none => threadNative env refl P cfg gm.name args)
        else bif gm.name == elementsOfKey then
          (match args with
           | [.ref (.addr b), .int _] =>

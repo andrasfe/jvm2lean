@@ -252,6 +252,7 @@ structure Loaded where
   byName : Std.HashMap String Nat := {}
   sourceFile : Std.HashMap Nat String := {}
   hiddenFrames : Std.HashSet (Nat × String) := {}
+  finalizers : Std.HashSet Nat := {}
   nativeFrames : Std.HashSet (Nat × String) := {}
   platformConsts : Std.HashMap String Int := {}
   exports : Std.HashMap (String × String) (List String) := {}
@@ -278,6 +279,7 @@ def Loaded.refl (l : Loaded) : Meta where
   classNamed := fun n => l.byName.get? n
   sourceFile := fun c => l.sourceFile.get? c
   hiddenFrame := fun c s => l.hiddenFrames.contains (c, s)
+  finalizes := fun c => l.finalizers.contains c
   nativeFrame := fun c s => l.nativeFrames.contains (c, s)
   platformConst := fun n => l.platformConsts.get? n
   exports := fun m p => l.exports.get? (m, p)
@@ -546,6 +548,15 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "processes" && seed ≤ 2 then 0
       else if what == "file lock held elsewhere" && seed ≤ 2 then 0
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
+      -- (a processor with vector registers of 16 bytes, or of 32)
+      else if what == "bytes of a vector register" && seed ≤ 2 then BitVec.ofNat 64 (1 + seed)
+      -- (a JVM that can tell all that its management interface has names for — the time a
+      -- thread was blocked, its processor time, its memory, the monitors and locks it has —,
+      -- and measures processor time and memory, but not for how long threads are blocked)
+      else if what == "management supports" && seed ≤ 2 then 0
+      else if (what == "management: sun/management/VMManagementImpl.isThreadCpuTimeEnabled" ||
+               what == "management: sun/management/VMManagementImpl.isThreadAllocatedMemoryEnabled") && seed ≤ 2 then 0
+      else if what == "management: sun/management/VMManagementImpl.isThreadContentionMonitoringEnabled" && seed ≤ 2 then 1
       else if what == "thread id gap" && seed ≤ 2 then 0
       -- zlib: a deflater takes all the input it is given; an inflater whose output buffer is
       -- full has read as little as it had to, as much as there is, or something in between
@@ -601,6 +612,7 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- sockets: a port the program asks for is free; where nobody of the program listens, a
       -- connection is refused; the reuse-port option exists
       | "port in use" => 0
+      | "connection to port 0 has no address" => (seed - 1)
       -- (a connection is not reset before the program has read what was sent, and a write to
       -- a connection the other end has closed does not fail yet)
       | "connection reset" => 0
@@ -626,7 +638,17 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- time (macOS: SO_LINGER_SEC and SO_LINGER; Linux) makes close break the connection off
       -- groups: a socket may join; datagrams to a group come back unless the sender has set
       -- IP_MULTICAST_LOOP or IPV6_MULTICAST_LOOP (macOS, Linux) to 0
-      | "group membership" => 0
+      -- (the machine of the tests, macOS, has no membership for one source and no blocking
+      -- of a source — libnio, Net.c: "no IPv4 include-mode filtering for now")
+      | "group membership" => (if args.getD 2 0 != 0 then 1 else 0)
+      -- a collection the program asks for takes what nothing holds but weak and phantom
+      -- references; what soft references hold it keeps (HotSpot, while memory is not short)
+      | "collector reclaims" => (if args.getD 0 0 == 1 then 1 else 0)
+      -- one user owns what the program sees — an ordinary one, who cannot give a file to
+      -- another, or the administrator, who can
+      | "file owner" => (if seed == 1 then 501 + 65536 * 20 else 0)
+      | "change of owner allowed" => (if seed == 1 then 1 else 0)
+      | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>
         (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)
       -- this machine answers (127.0.0.1, ::1 and the IPv4 loopback address as an IPv6 one);
@@ -775,6 +797,36 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- the differential tests defines them —, or from a directory)
     else if what == "code source of class" && seed ≤ 2 then (if seed == 1 then .error [] else .ok (utf16 "file:/opt/app/classes/"))
     else if what == "management version" && seed ≤ 2 then .ok (utf16 "4.0")
+    -- (what the processor can do, as HotSpot names it: an ARM processor, and one of Intel's kind)
+    else if what == "processor features" && seed ≤ 2 then
+      .ok (utf16 (if seed == 1 then "fp, asimd, aes, pmull, sha1, sha256, crc32, lse" else "cx8, cmov, fxsr, mmx, sse, sse2, sse3, ssse3, sse4.1, sse4.2, popcnt, avx, avx2"))
+    -- (the memory pools and managers of the collector the JVM runs with: G1, as on the machine
+    -- of the tests; and the serial collector)
+    else if what == "memory pools of the JVM" && seed ≤ 2 then
+      .ok (utf16 (String.intercalate "\x00" ((if seed == 1 then
+        [["CodeHeap 'non-nmethods'", "", "threshold", "", "CodeCacheManager"], ["Metaspace", "", "threshold", "", "Metaspace Manager"],
+         ["CodeHeap 'profiled nmethods'", "", "threshold", "", "CodeCacheManager"],
+         ["Compressed Class Space", "", "threshold", "", "Metaspace Manager"],
+         ["G1 Eden Space", "heap", "", "threshold", "G1 Old Generation", "G1 Young Generation"],
+         ["G1 Old Gen", "heap", "threshold", "threshold", "G1 Old Generation", "G1 Concurrent GC", "G1 Young Generation"],
+         ["G1 Survivor Space", "heap", "", "threshold", "G1 Old Generation", "G1 Young Generation"],
+         ["CodeHeap 'non-profiled nmethods'", "", "threshold", "", "CodeCacheManager"]]
+      else
+        [["CodeCache", "", "threshold", "", "CodeCacheManager"], ["Metaspace", "", "threshold", "", "Metaspace Manager"],
+         ["Compressed Class Space", "", "threshold", "", "Metaspace Manager"],
+         ["Eden Space", "heap", "", "threshold", "MarkSweepCompact", "Copy"], ["Survivor Space", "heap", "", "threshold", "MarkSweepCompact", "Copy"],
+         ["Tenured Gen", "heap", "threshold", "threshold", "MarkSweepCompact"]]).map (String.intercalate "\x01"))))
+    else if what == "memory managers of the JVM" && seed ≤ 2 then
+      .ok (utf16 (String.intercalate "\x00" ((if seed == 1 then
+        [["CodeCacheManager", "", "CodeHeap 'profiled nmethods'", "CodeHeap 'non-nmethods'", "CodeHeap 'non-profiled nmethods'"],
+         ["Metaspace Manager", "", "Metaspace", "Compressed Class Space"],
+         ["G1 Young Generation", "collector", "G1 Eden Space", "G1 Survivor Space", "G1 Old Gen"],
+         ["G1 Concurrent GC", "collector", "G1 Old Gen"],
+         ["G1 Old Generation", "collector", "G1 Eden Space", "G1 Survivor Space", "G1 Old Gen"]]
+      else
+        [["CodeCacheManager", "", "CodeCache"], ["Metaspace Manager", "", "Metaspace", "Compressed Class Space"],
+         ["Copy", "collector", "Eden Space", "Survivor Space"],
+         ["MarkSweepCompact", "collector", "Eden Space", "Survivor Space", "Tenured Gen"]]).map (String.intercalate "\x01"))))
     else if what == "arguments of the JVM" && seed ≤ 2 then .ok (if seed == 1 then [] else utf16 "-Xmx1g")
     -- (a process: the program it runs and its user are known in the typical environments)
     else if what == "process command" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "/usr/bin/java" else "/opt/jdk/bin/java"))
@@ -1016,6 +1068,10 @@ def parseProgram (text : String) : Except String Loaded := do
               curC := some (id, { name := nm, supers := [], fields := #[] })
               out := { out with byName := out.byName.insert nm id }
             | _, _ => throw s!"line {lineNo}: bad class header"
+          | ["alias", id, nm] =>
+            match id.toNat?, unhex nm with
+            | some id, some nm => out := { out with byName := bif out.byName.contains nm then out.byName else out.byName.insert nm id }
+            | _, _ => throw s!"line {lineNo}: bad alias line"
           | ["imageres", m, n] =>
             match unhex m, unhex n with
             | some m, some n => out := { out with imageResources := out.imageResources.insert (m, n) }
@@ -1048,6 +1104,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match c.toNat?, unhex n with
             | some c, some n => out := { out with nativeFrames := out.nativeFrames.insert (c, n) }
             | _, _ => throw s!"line {lineNo}: bad nativeframe line"
+          | ["finalizes", c] =>
+            match c.toNat? with
+            | some c => out := { out with finalizers := out.finalizers.insert c }
+            | none => throw s!"line {lineNo}: bad finalizes line"
           | ["hiddenframe", c, n] =>
             match c.toNat?, unhex n with
             | some c, some n => out := { out with hiddenFrames := out.hiddenFrames.insert (c, n) }
@@ -1391,11 +1451,11 @@ partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value →
       | _, _ => .done .stuck
   | .call cls m args =>
     scriptArgs P args h fun h1 vs =>
-      .sub (.invoke (.static cls m) vs h1) fun o =>
+      .sub (.invoke (.static cls m) vs h1) (fun o =>
         match o with
         | .returned (some v) h2 => k h2 v
         | .returned none _ => .done .stuck
-        | o => .done o
+        | o => .done o) vs
   | .rarr elem elems =>
     scriptArgs P elems h fun h1 vs =>
       k (h1.alloc (.rarr elem (vs.map fun v => match v with | .ref r => r | _ => .null).toArray)) (.ref (.addr h1.size))
@@ -1565,7 +1625,8 @@ def showOut (h : Heap) (skip : Nat) : String :=
   of 1 ++ of 2
 
 /-- What the run left in the directory the harness keeps empty: ` | fs` and, by path, `F<path>=<bytes>`
-    for a regular file and `D<path>` for a directory (paths relative to the directory, in
+    for a regular file, `D<path>` for a directory, `L<path>=<bytes>` for a symbolic link (what it
+    points to) and `O<path>` for anything else (paths relative to the directory, in
     hexadecimal).  Mirror of `Harness.fsSnapshot`. -/
 def showFs (sandbox : Option String) (h : Heap) : String :=
   match sandbox with
@@ -1581,6 +1642,14 @@ def showFs (sandbox : Option String) (h : Heap) : String :=
       else if key.startsWith ("dir " ++ pre) then
         let rel := (key.drop ("dir " ++ pre).length).toString
         some (rel, "D" ++ hex rel)
+      else if key.startsWith ("link " ++ pre) then
+        let rel := (key.drop ("link " ++ pre).length).toString
+        match h.get? a with
+        | some (.iarr _ data) => some (rel, "L" ++ hex rel ++ "=" ++ hexBytes (data.toList.map fun b => b.toNat % 256))
+        | _ => none
+      else if key.startsWith ("socket " ++ pre) then
+        let rel := (key.drop ("socket " ++ pre).length).toString
+        some (rel, "O" ++ hex rel)
       else none
     match (entries.toArray.qsort fun x y => x.1 < y.1).toList with
     | [] => ""
@@ -1635,7 +1704,7 @@ def runBounded (P : Program) (maxObjs : Nat) : Nat → Req → Option Outcome
 /-- `Next.interp` with a count of the instructions executed. -/
 def interpCount (k : Req → Option Outcome × Nat) : Next → Option Outcome × Nat
   | .done o => (some o, 0)
-  | .sub r f =>
+  | .sub r f _ =>
     match k r with
     | (none, c) => (none, c)
     | (some o, c) =>
@@ -1730,8 +1799,8 @@ def runThreadsBounded (env : Env) (refl : Meta) (P : Program) (maxObjs : Nat) (t
                     | .threw _ _ => "an exception"
                     | _ => "an outcome"
                   let to := match t.stack with
-                    | Kont.fn _ (some site) :: _ => s!"to {site.1} at {site.2}"
-                    | Kont.fn _ none :: _ => "to a frame without a site"
+                    | Kont.fn _ (some site) _ :: _ => s!"to {site.1} at {site.2}"
+                    | Kont.fn _ none _ :: _ => "to a frame without a site"
                     | [] => "to nothing"
                     | _ => "to the machine"
                   what ++ " " ++ to

@@ -593,7 +593,7 @@ public final class Harness {
                 System.arraycopy(a, 0, b, 0, n);
                 c[i] = b;
             } else if (a instanceof String str) {
-                c[i] = new String(str);       // an object of its own (see Recipe.build)
+                c[i] = new String(str.toCharArray());       // an object of its own (see Recipe.build)
             } else {
                 c[i] = a;
             }
@@ -670,8 +670,11 @@ public final class Harness {
                 if (value != null && value.getClass().isArray()) return copyArgs(new Object[] {value})[0];
                 // a string argument is an object of its own, as in the model (Run/Text.lean: a fresh
                 // object, not interned): code that compares strings with == must not find two
-                // arguments, or an argument and a constant of the program, identical
-                if (value instanceof String str) return new String(str);
+                // arguments, or an argument and a constant of the program, identical — and one
+                // made of the characters, not of another string: that would have the other's
+                // hash code if it has computed one (String.hash), which code that reads a
+                // string's fields by reflection sees
+                if (value instanceof String str) return new String(str.toCharArray());
                 return value;
             }
             // (an element type that is an array of primitives is written as its descriptor: "[I")
@@ -1232,6 +1235,8 @@ public final class Harness {
             return Recipe.constant(internal(e.getDeclaringClass()), e.name());
         }
         if (!must && (depth <= 0 || k % 5 == 4)) return Recipe.NULL;
+        // (an inner class that extends the class around it asks for itself without end)
+        if (must && depth < -6) return null;
         List<Class<?>> cands = candidates(t);
         if (cands.isEmpty()) return must ? null : Recipe.NULL;
         Class<?> c = cands.get(Math.floorMod(k, cands.size()));
@@ -1619,6 +1624,10 @@ public final class Harness {
                 if (Files.isDirectory(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) entries.put(rel, "D" + Ir.hex(rel));
                 else if (Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                     entries.put(rel, "F" + Ir.hex(rel) + "=" + java.util.HexFormat.of().formatHex(Files.readAllBytes(f)));
+                } else if (Files.isSymbolicLink(f)) {
+                    // (what the link points to, as the program gave it)
+                    entries.put(rel, "L" + Ir.hex(rel) + "=" + java.util.HexFormat.of().formatHex(
+                        Files.readSymbolicLink(f).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
                 } else entries.put(rel, "O" + Ir.hex(rel));
             }
         } catch (IOException | java.io.UncheckedIOException e) {
@@ -1743,8 +1752,15 @@ public final class Harness {
         return runInThread(m, args, null, null, why);
     }
 
+    /** Was the JVM started with a time zone (-Duser.timezone)? */
+    private static final boolean TIME_ZONE_GIVEN = java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
+        .anyMatch(a -> a.startsWith("-Duser.timezone="));
+
     private static String runInThread(Method m, Object[] args, Recipe[] recipes, ClassLoader cl, String[] why)
         throws InterruptedException {
+        // The JDK sets the property user.timezone when it first needs the default time zone; a
+        // run of the model starts before that.  (The harness runs all cases in one JVM.)
+        if (!TIME_ZONE_GIVEN) System.clearProperty("user.timezone");
         String[] out = new String[1];
         long[] allocated = new long[1];
         com.sun.management.ThreadMXBean mx =

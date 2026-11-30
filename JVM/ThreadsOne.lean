@@ -17,8 +17,8 @@ def Outcome.aborts : Outcome → Bool
 /-- A step all of whose continuations hand an aborting outcome on unchanged. -/
 inductive Next.Strict : Next → Prop
   | done (o : Outcome) : Strict (.done o)
-  | sub (r : Req) (k : Outcome → Next) :
-      (∀ o, o.aborts = true → k o = .done o) → (∀ o, Strict (k o)) → Strict (.sub r k)
+  | sub (r : Req) (k : Outcome → Next) (keeps : List Value) :
+      (∀ o, o.aborts = true → k o = .done o) → (∀ o, Strict (k o)) → Strict (.sub r k keeps)
   | tail (r : Req) : Strict (.tail r)
 
 namespace Next
@@ -26,16 +26,17 @@ namespace Next
 theorem strict_req (r : Req) : Strict (req r) := .tail r
 
 theorem strict_frame (r : Req) : Strict (frame r) :=
-  .sub r _ (fun _ _ => rfl) (fun o => .done o)
+  .sub r _ _ (fun _ _ => rfl) (fun o => .done o)
 
-theorem strict_ok (r : Req) (k : Heap → Next) (hk : ∀ h, Strict (k h)) : Strict (ok r k) := by
-  refine .sub r _ ?_ ?_
+theorem strict_ok (r : Req) (k : Heap → Next) (hk : ∀ h, Strict (k h)) {keeps : List Value} : Strict (ok r k keeps) := by
+  refine .sub r _ _ ?_ ?_
   · intro o ho; cases o <;> simp_all [Outcome.aborts]
   · intro o; cases o <;> first | exact hk _ | exact .done _
 
 theorem strict_call (r : Req) (ret : RetTy) (k : ret.Carrier → Heap → Next) (kx : Nat → Heap → Next)
-    (hk : ∀ x h, Strict (k x h)) (hkx : ∀ a h, Strict (kx a h)) : Strict (call r ret k kx) := by
-  refine .sub r _ ?_ ?_
+    (hk : ∀ x h, Strict (k x h)) (hkx : ∀ a h, Strict (kx a h)) {keeps : List Value} :
+    Strict (call r ret k kx keeps) := by
+  refine .sub r _ _ ?_ ?_
   · intro o ho; cases o <;> simp_all [Outcome.aborts]
   · intro o
     cases o with
@@ -49,8 +50,9 @@ theorem strict_call (r : Req) (ret : RetTy) (k : ret.Carrier → Heap → Next) 
     | stuck => exact .done _
     | exited st h => exact .done _
 
-theorem strict_threw (r : Req) (kx : Nat → Heap → Next) (hkx : ∀ a h, Strict (kx a h)) : Strict (threw r kx) := by
-  refine .sub r _ ?_ ?_
+theorem strict_threw (r : Req) (kx : Nat → Heap → Next) (hkx : ∀ a h, Strict (kx a h)) {keeps : List Value} :
+    Strict (threw r kx keeps) := by
+  refine .sub r _ _ ?_ ?_
   · intro o ho; cases o <;> simp_all [Outcome.aborts]
   · intro o; cases o <;> first | exact hkx _ _ | exact .done _
 
@@ -116,7 +118,7 @@ theorem strict_initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : 
   induction cs generalizing h with
   | nil => exact hk h
   | cons c cs ih =>
-    refine .sub _ _ ?_ ?_
+    refine .sub _ _ _ ?_ ?_
     · intro o ho; cases o <;> simp_all [Outcome.aborts]
     · intro o
       cases o with
@@ -127,7 +129,7 @@ theorem strict_initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : 
       | exited st h'' => exact .done _
 
 theorem strict_thrownNext (r : Req) : (thrownNext r).Strict := by
-  refine .sub _ _ ?_ ?_
+  refine .sub _ _ _ ?_ ?_
   · intro o ho; cases o <;> simp_all [Outcome.aborts]
   · intro o; cases o <;> exact .done _
 
@@ -189,16 +191,15 @@ the machine would take over) and no stack trace is turned into `StackTraceElemen
 of the machine with one thread, with the same outcome. -/
 
 /-- The machine does not take the request over: it is not a call of a native method of the
-    list `isThreadNative` (of an initialised class), nor of `StackTraceElement.of`, which the
-    machine tells the depth of its record of the stack. -/
+    list `isThreadNative`, nor of `StackTraceElement.of`, which the machine tells the depth
+    of its record of the stack. -/
 def Req.quiet (P : Program) : Req → Bool
   | .invoke t args h =>
     (match resolve P t args h with
      | .ok ci g =>
        (match P.methods g with
         | some gm =>
-          !(gm.native && isThreadNative gm.name && (match ci with | some c => h.started c | none => true)) &&
-          !(gm.name == elementsOfKey)
+          !(gm.native && isThreadNative gm.name) && !(gm.name == elementsOfKey)
         | none => true)
      | _ => true)
   | _ => true
@@ -206,7 +207,7 @@ def Req.quiet (P : Program) : Req → Bool
 /-- The requests of a step whose sub-requests have the outcomes `f` are all `q`. -/
 def Next.quietWith (f : Req → Option Outcome) (q : Req → Bool) : Next → Bool
   | .done _ => true
-  | .sub r k => q r && (match f r with | some o => (k o).quietWith f q | none => true)
+  | .sub r k _ => q r && (match f r with | some o => (k o).quietWith f q | none => true)
   | .tail r => q r
 
 /-- Every request of `run P n r` is quiet. -/
@@ -279,8 +280,8 @@ theorem after_abort (c : Config) (o : Outcome) (site : Option Site) (ha : o.abor
   cases o <;> simp [Outcome.aborts] at ha <;> rfl
 
 theorem after_sub (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (ini : List (Nat × Nat)) (tr : Traces)
-    (r : Req) (k : Outcome → Next) (site : Option Site) :
-    (solo (th t0 p ks) h ini tr).after (.sub r k) site = .ok (atReq t0 r (.fn k site :: ks) ini tr) := rfl
+    (r : Req) (k : Outcome → Next) (keeps : List Value) (site : Option Site) :
+    (solo (th t0 p ks) h ini tr).after (.sub r k keeps) site = .ok (atReq t0 r (.fn k site keeps :: ks) ini tr) := rfl
 
 theorem after_tail (t0 : ThreadRec) (p : Pending) (ks : List Kont) (h : Heap) (ini : List (Nat × Nat)) (tr : Traces)
     (r : Req) (site : Option Site) :
@@ -296,9 +297,9 @@ theorem step_out_nil (t0 : ThreadRec) (h : Heap) (ini : List (Nat × Nat)) (tr :
   cases o <;> simp [Outcome.aborts] at ha
   all_goals (simp [Outcome.setHeap] at hh; subst hh; rfl)
 
-theorem step_out_fn (t0 : ThreadRec) (k : Outcome → Next) (site : Option Site) (ks : List Kont) (h : Heap)
+theorem step_out_fn (t0 : ThreadRec) (k : Outcome → Next) (site : Option Site) (keeps : List Value) (ks : List Kont) (h : Heap)
     (ini : List (Nat × Nat)) (tr : Traces) (o : Outcome) (hh : o.setHeap h = o) (ha : o.aborts = false) :
-    (atOut t0 o h (.fn k site :: ks) ini tr).step env refl P (Config.run1 (stepNext P)) = (atOut t0 o h ks ini tr).after (k o) site := by
+    (atOut t0 o h (.fn k site keeps :: ks) ini tr).step env refl P (Config.run1 (stepNext P)) = (atOut t0 o h ks ini tr).after (k o) site := by
   cases o <;> simp [Outcome.aborts] at ha
   all_goals (simp [Outcome.setHeap] at hh; subst hh; rfl)
 
@@ -342,25 +343,13 @@ theorem step_invoke (t0 : ThreadRec) (t : Target) (args : List Value) (h : Heap)
     split
     · rename_i gm hgm
       simp only [hgm, Bool.and_eq_true, Bool.not_eq_true'] at hq
-      cases ci with
-      | none =>
-        simp only [Bool.and_true] at hq
-        simp only [Bool.and_true, hq.1, hq.2, Bool.cond_false]
-        cases hfill : (gm.name == fillInStackTraceKey)
-        · exact ⟨tr, _, rfl⟩
-        · simp only [Bool.cond_true]
-          split
-          · exact ⟨_, none, rfl⟩
-          · exact ⟨tr, none, rfl⟩
-      | some c =>
-        simp only at hq
-        simp only [hq.1, hq.2, Bool.cond_false]
-        cases hfill : (gm.name == fillInStackTraceKey)
-        · exact ⟨tr, _, rfl⟩
-        · simp only [Bool.cond_true]
-          split
-          · exact ⟨_, none, rfl⟩
-          · exact ⟨tr, none, rfl⟩
+      simp only [hq.1, hq.2, Bool.cond_false]
+      cases hfill : (gm.name == fillInStackTraceKey)
+      · exact ⟨tr, _, rfl⟩
+      · simp only [Bool.cond_true]
+        split
+        · exact ⟨_, none, rfl⟩
+        · exact ⟨tr, none, rfl⟩
     · exact ⟨tr, none, rfl⟩
   · exact ⟨tr, none, rfl⟩
 
@@ -516,7 +505,7 @@ theorem sim_next (n : Nat)
       exact ⟨h', tr, h2, leads_step env refl P hp (hstep.trans h1)⟩
     · refine ⟨h, tr, ?_, leads_error env refl P t0 o1 h ks ini tr hp (hstep.trans (after_abort _ o1 site ha)) ha⟩
       cases o1 <;> simp [Outcome.aborts] at ha <;> rfl
-  | sub r k hab _ ihk =>
+  | sub r k keeps hab _ ihk =>
     intro o ho hq t0 p ks h ini tr site c0 hini hp hstep
     simp only [Next.interp] at ho
     simp only [Next.quietWith, Bool.and_eq_true] at hq
@@ -524,14 +513,14 @@ theorem sim_next (n : Nat)
     | none => simp [hr] at ho
     | some o1 =>
       simp only [hr] at ho hq
-      obtain ⟨h1, tr1, hh1, l1⟩ := ih r o1 hr hq.1 t0 (.fn k site :: ks) ini tr hini
-      have l0 : Leads env refl P c0 (atOut t0 o1 h1 (.fn k site :: ks) ini tr1) :=
-        (leads_step env refl P hp (hstep.trans (after_sub t0 p ks h ini tr r k site))).trans env refl P l1
+      obtain ⟨h1, tr1, hh1, l1⟩ := ih r o1 hr hq.1 t0 (.fn k site keeps :: ks) ini tr hini
+      have l0 : Leads env refl P c0 (atOut t0 o1 h1 (.fn k site keeps :: ks) ini tr1) :=
+        (leads_step env refl P hp (hstep.trans (after_sub t0 p ks h ini tr r k keeps site))).trans env refl P l1
       cases ha : o1.aborts
       · -- the frame takes the outcome
         obtain ⟨h2, tr2, hh2, l2⟩ := ihk o1 o ho hq.2 t0 (.ofOut o1) ks h1 ini tr1 site
-          (atOut t0 o1 h1 (.fn k site :: ks) ini tr1) hini (pick_solo env P t0 _ _ h1 ini tr1)
-          (step_out_fn env refl P t0 k site ks h1 ini tr1 o1 hh1 ha)
+          (atOut t0 o1 h1 (.fn k site keeps :: ks) ini tr1) hini (pick_solo env P t0 _ _ h1 ini tr1)
+          (step_out_fn env refl P t0 k site keeps ks h1 ini tr1 o1 hh1 ha)
         exact ⟨h2, tr2, hh2, l0.trans env refl P l2⟩
       · -- the run is over
         rw [hab o1 ha] at ho

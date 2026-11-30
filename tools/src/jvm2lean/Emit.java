@@ -453,6 +453,33 @@ public final class Emit {
                 }
             }
         }
+        // the method of the model's class for class loaders that its natives call
+        ClassInfo loading = t.programClasses.contains(Transcriber.MODEL_LOADING) ? t.classes.get(Transcriber.MODEL_LOADING) : null;
+        if (loading != null) {
+            Classes.MethodInfo dm = loading.declared("duplicate", "(Ljava/lang/ClassLoader;Ljava/lang/String;I)V");
+            MethodIr m = dm == null ? null : an.methods.get(dm.key());
+            if (m != null && m.inProgram) out.add(new String[] {String.valueOf(an.cls(loading.name)), dm.name + ":" + dm.desc, String.valueOf(m.id)});
+        }
+        // ... of its class for the JVM's account of itself
+        ClassInfo management = t.programClasses.contains(Transcriber.MODEL_MANAGEMENT) ? t.classes.get(Transcriber.MODEL_MANAGEMENT) : null;
+        if (management != null) {
+            for (Classes.MethodInfo hm : management.methods.values()) {
+                MethodIr m = an.methods.get(hm.key());
+                if (m != null && m.inProgram && !m.isNative && (hm.name.equals("threadInfos") || hm.name.equals("threadDump"))) {
+                    out.add(new String[] {String.valueOf(an.cls(management.name)), hm.name + ":" + hm.desc, String.valueOf(m.id)});
+                }
+            }
+        }
+        // ... and of its class for the references a collection has cleared
+        ClassInfo refs = t.programClasses.contains(Transcriber.MODEL_REFS) ? t.classes.get(Transcriber.MODEL_REFS) : null;
+        if (refs != null) {
+            for (Classes.MethodInfo cm : refs.methods.values()) {
+                MethodIr m = an.methods.get(cm.key());
+                if (m != null && m.inProgram && !m.isNative && !cm.name.startsWith("<") && !cm.name.equals("finalizerThread")) {
+                    out.add(new String[] {String.valueOf(an.cls(refs.name)), cm.name + ":" + cm.desc, String.valueOf(m.id)});
+                }
+            }
+        }
         // the methods of the model's networking class that its natives call
         ClassInfo net = t.programClasses.contains(Transcriber.MODEL_NET) ? t.classes.get(Transcriber.MODEL_NET) : null;
         if (net != null) {
@@ -588,6 +615,16 @@ public final class Emit {
         return out;
     }
 
+    /** The classes of the program whose objects wait for a finalizer ({@code JVM.Meta.finalizes}), in a program with finalizers: their ids. */
+    private List<String> finalizing() {
+        List<String> out = new ArrayList<>();
+        if (!t.finalizers) return out;
+        for (String cn : an.classOrder) {
+            if (cn != null && t.hasFinalizer(t.classes.get(cn))) out.add(String.valueOf(an.cls(cn)));
+        }
+        return out;
+    }
+
     /** The methods of the program whose frames stack traces leave out: {class id, "name:descriptor"}. */
     private List<String[]> hiddenFrames() {
         List<String[]> out = new ArrayList<>();
@@ -611,7 +648,11 @@ public final class Emit {
 
     private String classText(String cn) {
         ClassInfo c = t.classes.get(cn);
-        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(c.definedAs != null ? c.definedAs : cn)).append('\n');
+        StringBuilder sb = new StringBuilder();
+        // (a class the program defines at run time has a name of the translator's as well, which
+        // its methods' keys carry: a frame's method leads to its class by it)
+        if (c.definedAs != null && !c.definedAs.equals(cn)) sb.append("alias ").append(an.cls(cn)).append(' ').append(Ir.hex(cn)).append('\n');
+        sb.append("class ").append(an.cls(cn)).append(' ').append(Ir.hex(c.definedAs != null ? c.definedAs : cn)).append('\n');
         sb.append("super ").append(!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)
             ? String.valueOf(an.cls(c.superName)) : "-");
         sb.append("\ninterface ").append(c.isInterface ? 1 : 0);
@@ -1180,6 +1221,8 @@ public final class Emit {
         List<String> hf = new ArrayList<>();
         for (String[] x : hiddenFrames()) hf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
         table(names, "hiddenFrameTable", "Nat × String", hf);
+        List<String> fin = finalizing();
+        if (!fin.isEmpty()) table(names, "finalizesTable", "Nat", fin);
         List<String> nf = new ArrayList<>();
         for (String[] x : nativeFrames()) nf.add("(" + x[0] + ", " + Ir.leanString(x[1]) + ")");
         table(names, "nativeFrameTable", "Nat × String", nf);
@@ -1233,6 +1276,7 @@ public final class Emit {
         p.append("  imageData := fun m n => (imageDataTable.find? fun r => r.1 == m && r.2.1 == n).map fun r => r.2.2\n");
         p.append("  sourceFile := fun c => sourceFileTable.lookup c\n");
         p.append("  hiddenFrame := fun c s => hiddenFrameTable.any fun e => e.1 == c && e.2 == s\n");
+        if (!fin.isEmpty()) p.append("  finalizes := fun c => finalizesTable.contains c\n");
         p.append("  nativeFrame := fun c s => nativeFrameTable.any fun e => e.1 == c && e.2 == s\n");
         p.append("  platformConst := fun n => platformConstTable.lookup n\n");
         p.append("  exports := fun m p => exportsTable.lookup (m, p)\n");
@@ -1411,7 +1455,7 @@ public final class Emit {
 
     /**
      * The resources the model has with their contents: those of java.base, and those of the
-     * other modules of {@link Image#WITH_CONTENTS} that have a class in the program.
+     * other modules that have a class in the program.
      */
     private List<String[]> resourceContents() {
         Set<String> modules = new java.util.HashSet<>(List.of("java.base"));
@@ -1421,6 +1465,9 @@ public final class Emit {
         }
         List<String[]> out = new ArrayList<>();
         for (String[] r : Image.contents()) if (modules.contains(r[0])) out.add(r);
+        // the class files a run has read as resources (scripts/learn.py), in a fixed order: their
+        // bytes, or "-" for one the module does not have
+        for (String[] r : Transcriber.learnedResources()) out.add(new String[] {r[0], r[1], Image.classFileHex(r[0], r[1])});
         return out;
     }
 
@@ -1485,6 +1532,7 @@ public final class Emit {
             if (sf != null) ir.append("srcfile ").append(an.cls(cn)).append(' ').append(Ir.hex(sf)).append('\n');
         }
         for (String[] x : e.hiddenFrames()) ir.append("hiddenframe ").append(x[0]).append(' ').append(Ir.hex(x[1])).append('\n');
+        for (String x : e.finalizing()) ir.append("finalizes ").append(x).append('\n');
         for (String[] x : e.platformConstants()) ir.append("const ").append(Ir.hex(x[0])).append(' ').append(x[1]).append('\n');
         for (String[] x : e.moduleExports()) {
             ir.append("exports ").append(Ir.hex(x[0])).append(' ').append(Ir.hex(x[1]));

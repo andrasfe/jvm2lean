@@ -129,6 +129,8 @@ fi
 
 if step 10 "... and on the subject's methods"; then
 STRICT_GEN=1 ./scripts/subjecttest.sh "$SUBJECT_SEED" "$SUBJECT_CASES"
+# ... and every native method the model has is one that a program of these suites can call
+python3 scripts/nativecov.py out/feat/subject.ir out/preview/subject.ir out/direct/direct.ir out/direct/subject.ir out/rj/subject.ir out/diff/subject.ir
 fi
 
 if step 11 "every specification is tied to quoted evidence; counterexamples reproduce on the JVM"; then

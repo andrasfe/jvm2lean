@@ -102,11 +102,15 @@ on top of them are there);
 class files the model has not seen before a run (a class a program makes at run time —
 with the class-file library, a compiler, an XSLT stylesheet — and defines through a
 `Lookup` or a class loader of its own, or loads from a jar it wrote, is part of the
-program once a run has reported it: `scripts/learn.py`); class files a JVM refuses
-(`ClassFormatError`, `VerifyError`); calls of native code (`Linker`); what the
-JDK's desktop library draws or shows, the JVM's own objects for its threads and collectors
-(`ThreadInfo`, the platform's MBean server); the frames of the program's caller beyond
-their names; the JVM's own threads in a list of all threads. Files, standard streams and
+program once a run has reported it: `scripts/learn.py`); class files a JVM refuses for
+another reason than that they are cut short, have bytes after their end or another name
+(`VerifyError`, the other `ClassFormatError`s); calls of native code (`Linker`) other than
+of the functions of the C library that the model has; what the
+JDK's desktop library draws or shows; a collection the program did not ask for
+(`System.gc()` collects, and finalizers then run: what it finds, is the environment's); the frames of the
+program's caller beyond their names; the JVM's own threads in a list of all threads; a
+directory that is open (`SecureDirectoryStream`) once the program has removed or renamed
+it. Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that
@@ -142,6 +146,12 @@ byte for byte, and `Gen.digest` records what it must be.
 | mutation testing | `scripts/mutate.py [--limit N]` |
 
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
+
+Other codebases, without proofs: `scripts/others.sh` runs the libraries pinned in
+`scripts/other.lock` (Apache Commons Lang, Collections, Math, Codec and Text, Gson, Guava,
+Joda-Time: jars of Maven Central) method by method on HotSpot and in the model, as the
+subject's methods are; `REPORT.md` has the numbers. `scripts/othersubject.sh <jar> <name>`
+does it for any jar.
 
 To point the tool at another codebase: compile it to a directory of class files, run
 `java <flags> -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...`

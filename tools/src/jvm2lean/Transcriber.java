@@ -148,6 +148,7 @@ public final class Transcriber {
         "java/io/ObjectStreamClass.hasStaticInitializer:(Ljava/lang/Class;)Z",
         "java/lang/StackStreamFactory.checkStackWalkModes:()Z",
         "java/lang/ref/Finalizer.isFinalizationEnabled:()Z",
+        "java/lang/ref/Finalizer.reportComplete:(Ljava/lang/Object;)V",
         "java/net/InetAddress.isIPv4Available:()Z", "java/net/InetAddress.isIPv6Supported:()Z",
         "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElement:(Ljava/lang/StackTraceElement;Ljava/lang/StackFrameInfo;)V",
@@ -189,6 +190,11 @@ public final class Transcriber {
         "java/lang/Thread.getNextThreadIdOffset:()J", "java/lang/Thread.start0:()V", "java/lang/Thread.yield0:()V",
         "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;",
         "jdk/internal/vm/ContinuationSupport.isSupported0:()Z",
+        "jdk/internal/vm/ForeignLinkerSupport.isSupported0:()Z",
+        "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;",
+        "jdk/internal/vm/vector/VectorSupport.registerNatives:()I",
+        "jdk/internal/vm/vector/VectorSupport.getMaxLaneCount:(Ljava/lang/Class;)I",
+        "jdk/internal/vm/vector/VectorSupport.getCPUFeatures:()Ljava/lang/String;",
         "java/lang/Thread.sleepNanos0:(J)V", "java/lang/Thread.interrupt0:()V", "java/lang/Object.wait0:(J)V",
         "jdk/internal/misc/Unsafe.park:(ZJ)V", "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V",
         "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V",
@@ -206,7 +212,19 @@ public final class Transcriber {
         "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;",
         "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I",
-        "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B",
+        "java/lang/Runtime.gc:()V", "java/lang/ProcessEnvironment.environ:()[[B", "sun/rmi/transport/GC.maxObjectInspectionAge:()J",
+        "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V",
+        "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;",
+        "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;",
+        "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;",
+        "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;",
+        "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J", "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J",
+        "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J", "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V",
+        "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V", "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V",
+        "sun/management/ThreadImpl.getTotalThreadAllocatedMemory:()J", "sun/management/ThreadImpl.setThreadCpuTimeEnabled0:(Z)V",
+        "sun/management/ThreadImpl.setThreadAllocatedMemoryEnabled0:(Z)V",
+        "sun/management/ThreadImpl.setThreadContentionMonitoringEnabled0:(Z)V",
+        "sun/management/ThreadImpl.resetPeakThreadCount0:()V", "sun/management/ThreadImpl.resetContentionTimes0:(J)V",
         "java/util/TimeZone.getSystemTimeZoneID:(Ljava/lang/String;)Ljava/lang/String;",
         "java/util/TimeZone.getSystemGMTOffsetID:()Ljava/lang/String;", "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J",
         "java/lang/ProcessHandleImpl.getCurrentPid0:()J", "java/lang/ProcessHandleImpl.isAlive0:(J)J",
@@ -225,6 +243,15 @@ public final class Transcriber {
         "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
         "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V",
         "sun/nio/fs/UnixNativeDispatcher.symlink0:(JJ)V", "sun/nio/fs/UnixNativeDispatcher.readlink0:(J)[B",
+        "sun/nio/ch/UnixDomainSockets.init:()Z", "sun/nio/ch/UnixDomainSockets.socket0:()I",
+        "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I",
+        "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B",
+        "sun/nio/fs/UnixNativeDispatcher.chown0:(JII)V", "sun/nio/fs/UnixNativeDispatcher.lchown0:(JII)V",
+        "sun/nio/fs/UnixNativeDispatcher.fchown0:(III)V",
+        "sun/nio/fs/UnixNativeDispatcher.link0:(JJ)V", "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V",
+        "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V", "sun/nio/fs/UnixNativeDispatcher.fsetxattr0:(IJJI)V",
+        "sun/nio/fs/UnixNativeDispatcher.fgetxattr0:(IJJI)I", "sun/nio/fs/UnixNativeDispatcher.fremovexattr0:(IJ)V",
+        "sun/nio/fs/UnixNativeDispatcher.flistxattr:(IJI)I",
         "sun/nio/ch/UnixFileDispatcherImpl.lock0:(Ljava/io/FileDescriptor;ZJJZ)I",
         "sun/nio/ch/UnixFileDispatcherImpl.release0:(Ljava/io/FileDescriptor;JJ)V",
         "java/lang/ProcessHandleImpl$Info.info0:(J)V", "java/lang/Thread.getThreads:()[Ljava/lang/Thread;",
@@ -271,6 +298,8 @@ public final class Transcriber {
         "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J",
         "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
         "java/lang/invoke/MethodHandleNatives.init:(Ljava/lang/invoke/MemberName;Ljava/lang/Object;)V",
+        "java/lang/invoke/MethodHandleNatives.setCallSiteTargetNormal:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
+        "java/lang/invoke/MethodHandleNatives.setCallSiteTargetVolatile:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
         "jdk/internal/reflect/Reflection.areNestMates:(Ljava/lang/Class;Ljava/lang/Class;)Z",
         "java/lang/ClassLoader.defineClass0:(Ljava/lang/ClassLoader;Ljava/lang/Class;Ljava/lang/String;[BIILjava/security/ProtectionDomain;ZILjava/lang/Object;)Ljava/lang/Class;",
         "java/lang/invoke/MethodHandleNatives.objectFieldOffset:(Ljava/lang/invoke/MemberName;)J",
@@ -316,7 +345,7 @@ public final class Transcriber {
     private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
         "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
-        + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
+        + "|fullFence:.*"
         + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*"
         + "|allocateMemory0:.*|freeMemory0:.*|reallocateMemory0:.*|setMemory0:.*|copyMemory0:.*|copySwapMemory0:.*)");
 
@@ -363,7 +392,12 @@ public final class Transcriber {
         "jdk/internal/misc/VM.savedProps", "jdk/internal/misc/VM.directMemory", "jdk/internal/misc/VM.pageAlignDirectMemory",
         "jdk/internal/util/SystemProps.customTmpdir",
         // phases 2 and 3 (Boot.boot)
-        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer");
+        "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer",
+        // the objects that wait for a finalizer: none when the program starts (no class of
+        // java.base has a finalizer, and the start-up makes objects of no other module's classes)
+        "java/lang/ref/Finalizer.unfinalized", "jdk/internal/misc/VM.finalRefCount", "jdk/internal/misc/VM.peakFinalRefCount",
+        // tables the library makes when first asked (nothing before the program asks)
+        "java/util/Locale.isoLanguages", "java/util/Locale.isoCountries");
 
     /**
      * Static fields of the JDK that are written outside a static initialiser but whose value
@@ -595,8 +629,76 @@ public final class Transcriber {
                     }
                 }
             }
+            if (c.isInterface && (internalName.endsWith("MXBean") || internalName.endsWith("MBean"))) managedTypes(c, 4);
+            // (... and the interfaces of a bean's class, which are part of the program with it)
+            for (String s : c.supers()) {
+                ClassInfo sc = classes.get(s);
+                if (sc != null && sc.isInterface && (s.endsWith("MXBean") || s.endsWith("MBean"))) managedTypes(sc, 4);
+            }
+            // (the bean of java.util.logging is found by name, like the method that gives it, and
+            // called through java.lang.reflect: java.management does not require java.logging)
+            if (internalName.equals("sun/management/ManagementFactoryHelper$LoggingMXBeanAccess")) {
+                ClassInfo lm = useClass("java/util/logging/LogManager");
+                MethodInfo get = lm == null ? null : lm.declared("getLoggingMXBean", "()Ljava/util/logging/LoggingMXBean;");
+                if (get != null) need(get);
+                useClass("java/util/logging/LoggingMXBean");
+            }
         }
         return c;
+    }
+
+    /**
+     * The class files of the run-time image that a run read as resources — {module, name}, in
+     * the directory the system property {@code jvm2lean.defined} names (scripts/learn.py:
+     * <hash>.resource) —, in a fixed order.
+     */
+    public static List<String[]> learnedResources() {
+        List<String[]> out = new ArrayList<>();
+        String dir = System.getProperty("jvm2lean.defined");
+        if (dir == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of(dir))) return out;
+        try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) st::iterator) {
+                if (!f.getFileName().toString().endsWith(".resource")) continue;
+                String[] mn = java.nio.file.Files.readString(f).trim().split("\\s+");
+                if (mn.length == 2) out.add(mn);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        out.sort(java.util.Comparator.comparing((String[] r) -> r[0] + " " + r[1]));
+        return out;
+    }
+
+    private final Set<String> managedDone = new java.util.HashSet<>();
+
+    /**
+     * The interface of a managed bean is looked at by reflection (JMX: Introspector; for an
+     * MXBean, DefaultMXBeanMappingFactory): the types its methods name are classes the program
+     * has, its methods can be called through {@code Method.invoke} — and so the getters of the
+     * types they name (the attributes of a composite type, and the static method {@code from}
+     * that makes one of them from its open form), to a depth.
+     */
+    private void managedTypes(ClassInfo c, int depth) {
+        if (!managedDone.add(c.name)) return;
+        // (Class.getMethods: with the methods of the interfaces it extends)
+        for (String s : c.supers()) {
+            ClassInfo sc = classes.get(s);
+            if (sc != null && sc.isInterface) managedTypes(sc, depth);
+        }
+        for (MethodInfo m : new ArrayList<>(c.methods.values())) {
+            if (m.name.startsWith("<") || !m.is(AccessFlag.PUBLIC)) continue;
+            if (!m.isStatic()) virtualSite(m);
+            else if (m.name.equals("from")) need(m);
+            java.util.regex.Matcher named = java.util.regex.Pattern.compile("L([^;<]+)[;<]").matcher(
+                m.desc + m.mm.findAttribute(java.lang.classfile.Attributes.signature()).map(a -> a.signature().stringValue()).orElse(""));
+            while (named.find()) {
+                String n = named.group(1);
+                ClassInfo t = useClass(n);
+                if (t == null || depth == 0 || n.matches("java/lang/[^/]+") || n.startsWith("java/util/") || n.startsWith("java/io/")
+                    || n.startsWith("java/math/")) continue;
+                managedTypes(t, depth - 1);
+            }
+        }
     }
 
     /** The class of the innermost element type of a descriptor is usable (or the type is primitive). */
@@ -696,6 +798,32 @@ public final class Transcriber {
         for (MethodInfo mR : new ArrayList<>(virtualRoots.values())) {
             if (c.isSubOf(mR.owner.name)) addSelection(c, mR);
         }
+        remoteCompanions(c);
+    }
+
+    /**
+     * RMI finds the stub and the skeleton of a remote object's class by name — the class's
+     * with "_Stub" and "_Skel" (sun.rmi.server.Util.createStub, createSkeleton: the JDK's own
+     * registry and its distributed collector have them) — and makes them by reflection.
+     */
+    private void remoteCompanions(ClassInfo c) {
+        if (c.isInterface || !c.isSubOf("java/rmi/Remote")) return;
+        // (the stub is that of the class that implements a remote interface itself, which may
+        // be a superclass: sun.rmi.server.Util.getRemoteClass — the JMX connector server's is
+        // RMIServerImpl_Stub, for its subclass that is made)
+        for (ClassInfo r = c; r != null && r.isSubOf("java/rmi/Remote"); r = r.superName == null ? null : classes.get(r.superName)) {
+            for (String suffix : new String[] {"_Stub", "_Skel"}) {
+                ClassInfo k = classes.get(r.name + suffix);
+                if (k == null || k.isInterface || k.isAbstract) continue;
+                useClass(k.name);
+                needInit(k);
+                instantiate(k);
+                for (String desc : new String[] {"()V", "(Ljava/rmi/server/RemoteRef;)V"}) {
+                    MethodInfo init = k.declared("<init>", desc);
+                    if (init != null) need(init);
+                }
+            }
+        }
     }
 
     /** Is the method one for which every class that may be instantiated has its selection (JVM.Class.vtable)? */
@@ -775,6 +903,11 @@ public final class Transcriber {
             // the classes annotations name, until no class is new
             more = readsAnnotations && annotationClasses();
             more |= netModel();
+            more |= loadingModel();
+            more |= refsModel();
+            more |= finalizersModel();
+            more |= introspectedMembers();
+            more |= managementModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
             for (String cn : classes.subjectClassNames()) {
@@ -954,14 +1087,36 @@ public final class Transcriber {
         try {
             java.util.TreeMap<String, byte[]> files = new java.util.TreeMap<>();
             java.util.TreeMap<String, List<String>> groups = new java.util.TreeMap<>();
+            java.util.TreeMap<String, List<String>> proxyLists = new java.util.TreeMap<>();
             try (var st = java.nio.file.Files.list(java.nio.file.Path.of(dir))) {
                 for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) st::iterator) {
                     String n = f.getFileName().toString();
                     if (n.endsWith(".class")) files.put(n.substring(0, n.length() - 6), java.nio.file.Files.readAllBytes(f));
+                    // (a list of interfaces the program asked a proxy class for: one name to a line)
+                    if (n.endsWith(".proxy")) {
+                        List<String> names = new ArrayList<>();
+                        for (String line : java.nio.file.Files.readAllLines(f)) if (!line.isBlank()) names.add(line.trim());
+                        proxyLists.put(n, names);
+                    }
                     // (the classes one loader of the program's defined in a run, by the names of their files)
                     if (n.endsWith(".group")) groups.put(n.substring(0, n.length() - 6), List.of(java.nio.file.Files.readString(f).trim().split("\\s+")));
                 }
             }
+            // (in the order of the files' names: what is generated must not depend on the run;
+            // a list with a class that is not the program's is no list of the program's)
+            for (List<String> names : proxyLists.values()) {
+                if (names.stream().allMatch(x -> classes.get(x) != null)) proxies.proxyFor(names);
+            }
+            // (a program may give a loader anything: what is no class file — the class-file library
+            // cannot read it — is no class of the program, and the model keeps saying so)
+            files.values().removeIf(b -> {
+                try {
+                    cf.transformClass(cf.parse(b), java.lang.classfile.ClassTransform.ACCEPT_ALL);
+                    return false;
+                } catch (RuntimeException e) {
+                    return true;
+                }
+            });
             int index = 0;
             // the groups, the larger first (a loader's first class is taken from the first group that has it)
             List<String> order = new ArrayList<>(groups.keySet());
@@ -1428,7 +1583,9 @@ public final class Transcriber {
         // (not the XML signature library and its provider: tables of algorithms again)
         if (owner.startsWith("javax/xml/crypto/") || owner.startsWith("com/sun/org/apache/xml/internal/security/")) return false;
         return owner.startsWith("javax/xml/") || owner.startsWith("com/sun/org/apache/") || owner.startsWith("jdk/xml/internal/")
-            || owner.startsWith("org/xml/sax/") || owner.startsWith("org/w3c/dom/");
+            || owner.startsWith("org/xml/sax/") || owner.startsWith("org/w3c/dom/")
+            // (the factory of MBean servers makes its builder from a class it names: MBeanServerFactory.newBuilder)
+            || owner.startsWith("javax/management/");
     }
     /** While a method of a class of {@link #NAMING} is transcribed. */
     private boolean serviceTable;
@@ -1597,6 +1754,9 @@ public final class Transcriber {
      * JDK is full of class names in strings that are only loaded on paths the subject does not
      * take: look-and-feels, security providers).
      */
+    private static final java.util.regex.Pattern TYPE_CLASS =
+        java.util.regex.Pattern.compile("class=\"?([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)+)");
+
     private void classNamedBy(String s) {
         if (!namesClasses) return;
         if (!s.matches("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+")) return;
@@ -1728,7 +1888,7 @@ public final class Transcriber {
         }
         transcribing = mi.key();
         if (code.isPresent()) proxySites(code.get(), owner);
-        if (code.isPresent()) namedMembers(code.get());
+        if (code.isPresent()) namedMembers(code.get(), owner);
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         // The selector provider a program names with the system property
         // java.nio.channels.spi.SelectorProvider is found by its name: the model has the JDK's
@@ -1761,7 +1921,18 @@ public final class Transcriber {
         }
         serviceTable = NAMING.contains(owner.name);
         loadsServices = code.isPresent() && createsServiceLoader(code.get());
+        // (the sound library asks for its providers — readers and writers of files, converters,
+        // devices — through a method of its own that is given the service's class:
+        // JDK13Services.getProviders)
+        loadsServices |= owner.name.equals("javax/sound/sampled/AudioSystem") || owner.name.equals("javax/sound/midi/MidiSystem");
         if (INTRINSICS.contains(m.key()) || INEXACT_MATH.contains(m.key())) {
+            m.isNative = true;
+            m.isModelled = true;
+            m.inProgram = true;
+            return;
+        }
+        // (Object's constructor in a program with finalizers: finalizersModel)
+        if (finalizers && m.key().equals("java/lang/Object.<init>:()V")) {
             m.isNative = true;
             m.isModelled = true;
             m.inProgram = true;
@@ -1887,8 +2058,10 @@ public final class Transcriber {
                     String on = x.owner().asInternalName();
                     constantForGetInstance = on.substring(on.lastIndexOf('/') + 1);
                 }
-                if (instrs.get(j) instanceof InvokeInstruction x && x.owner().asInternalName().equals("java/util/ResourceBundle")
-                        && x.name().stringValue().equals("getBundle")) {
+                // (... or to the security library's own way to it, which keeps the bundles it has asked for)
+                if (instrs.get(j) instanceof InvokeInstruction x && x.name().stringValue().equals("getBundle")
+                        && (x.owner().asInternalName().equals("java/util/ResourceBundle")
+                            || x.owner().asInternalName().equals("sun/security/util/ResourcesMgr"))) {
                     constantForBundle = true;
                 }
                 if (instrs.get(j) instanceof InvokeInstruction x && (x.owner().asInternalName().equals("java/util/Locale")
@@ -2089,6 +2262,12 @@ public final class Transcriber {
                     Ins o = Ins.of(Ir.wellFormed(s) ? Op.ldc_str : Op.ldc_units);
                     o.s = s;
                     classNamedBy(s);
+                    // (the class of what a type of content stands for, in its parameter:
+                    // "image/x-java-image; class=java.awt.Image", DataFlavor)
+                    if (s.contains("class=")) {
+                        java.util.regex.Matcher inType = TYPE_CLASS.matcher(s);
+                        while (inType.find()) classNamedBy(inType.group(1));
+                    }
                     // (where it is given to a getInstance: algorithms have names like "Default",
                     // "Collection", "DOM", which are also just words)
                     if (constantForGetInstance != null) algorithmNamedBy(s, constantForGetInstance, current);
@@ -2356,8 +2535,162 @@ public final class Transcriber {
         return true;
     }
 
+    /** The model's class for the JVM's memory pools, managers and collectors (tools/rt: sun.management.ModelManagement). */
+    public static final String MODEL_MANAGEMENT = "sun/management/ModelManagement";
+
+    private boolean managementDone;
+
+    /**
+     * A program that can ask for a thread's {@code ThreadInfo} has the method of the model's
+     * class that makes it, and the constructor the JVM makes it with, which that method finds
+     * by reflection.
+     */
+    private boolean managementModel() {
+        boolean more = false;
+        if (!managementDone && queued.contains("sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V")) {
+            managementDone = true;
+            more = true;
+            useClass(MODEL_MANAGEMENT);
+            need(classes.get(MODEL_MANAGEMENT).declared("threadInfos",
+                "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/management/ThreadInfo;)V"));
+            ClassInfo ti = useClass("java/lang/management/ThreadInfo");
+            instantiate(ti);
+            need(ti.declared("<init>", "(Ljava/lang/Thread;ILjava/lang/Object;Ljava/lang/Thread;JJJJ[Ljava/lang/StackTraceElement;)V"));
+        }
+        // (... or for the account with the locks a thread has: ThreadImpl.dumpThreads0)
+        if (!dumpsDone && queued.contains("sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;")) {
+            dumpsDone = true;
+            more = true;
+            useClass(MODEL_MANAGEMENT);
+            need(classes.get(MODEL_MANAGEMENT).declared("threadDump",
+                "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;"));
+            ClassInfo ti = useClass("java/lang/management/ThreadInfo");
+            instantiate(ti);
+            need(ti.declared("<init>",
+                "(Ljava/lang/Thread;ILjava/lang/Object;Ljava/lang/Thread;JJJJ[Ljava/lang/StackTraceElement;[Ljava/lang/Object;[I[Ljava/lang/Object;)V"));
+        }
+        return more;
+    }
+
+    private boolean dumpsDone;
+
+    /** The model's class for the references a collection has cleared (tools/rt: java.lang.ref.ModelRefs). */
+    public static final String MODEL_REFS = "java/lang/ref/ModelRefs";
+    private boolean refsDone;
+
+    /** A program that can ask for a collection (Runtime.gc) has the method the model's collection calls. */
+    private boolean refsModel() {
+        if (refsDone || !queued.contains("java/lang/Runtime.gc:()V")) return false;
+        refsDone = true;
+        useClass(MODEL_REFS);
+        need(classes.get(MODEL_REFS).declared("collected", "([Ljava/lang/Object;)V"));
+        return true;
+    }
+
+    private final Set<String> introspected = new java.util.HashSet<>();
+
+    /**
+     * Dynalink's linker for ordinary objects looks at the public member classes of the class
+     * of every object it links, the inherited ones too ({@code AccessibleMembersLookup}:
+     * {@code Class.getClasses()}).  In a program that has it, the member classes of every class
+     * that can have objects, and of what such a class extends and implements, are part of the
+     * program (as classes: a JVM would only name them).
+     */
+    private boolean introspectedMembers() {
+        if (!programClasses.contains("jdk/dynalink/beans/AccessibleMembersLookup")) return false;
+        boolean more = false;
+        for (String cn : new ArrayList<>(instantiated)) {
+            ClassInfo c = classes.get(cn);
+            if (c == null) continue;
+            List<String> all = new ArrayList<>(List.of(cn));
+            all.addAll(c.supers());
+            for (String k : all) {
+                if (!introspected.add(k)) continue;
+                ClassInfo kc = classes.get(k);
+                if (kc == null) continue;
+                for (String m : kc.memberClasses()) {
+                    if (!programClasses.contains(m) && useClass(m) != null) more = true;
+                }
+            }
+        }
+        return more;
+    }
+
+    /** Does the program have finalizers: can it ask for a collection, and make an object of a class with a finalizer? */
+    public boolean finalizers;
+
+    /**
+     * Do the objects of this class wait for a finalizer?  HotSpot's rule (ClassFileParser:
+     * {@code has_finalizer}): the class declares a method {@code finalize()V} whose code is
+     * not the single instruction {@code return}, or it declares none and its superclass's
+     * objects do.
+     */
+    public boolean hasFinalizer(ClassInfo c) {
+        while (c != null && !c.isInterface) {
+            MethodInfo f = c.declared("finalize", "()V");
+            if (f != null) {
+                Optional<CodeModel> code = f.mm.code();
+                if (code.isEmpty()) return true;
+                int n = 0;
+                boolean onlyReturn = true;
+                for (CodeElement e : code.get().elementList()) {
+                    if (e instanceof Instruction ins) {
+                        n++;
+                        if (ins.opcode() != Opcode.RETURN) onlyReturn = false;
+                    }
+                }
+                return !(n == 1 && onlyReturn);
+            }
+            c = c.superName == null ? null : classes.get(c.superName);
+        }
+        return false;
+    }
+
+    /**
+     * In a program that can ask for a collection and makes an object of a class with a
+     * finalizer, {@code Object}'s constructor is the model's (JVM/Native.lean: {@code created}):
+     * when it returns for such an object, the JVM makes the object known to
+     * {@code java.lang.ref.Finalizer}.  In any other program no finalizer ever runs, and the
+     * constructor is the {@code return} of the class file.
+     */
+    private boolean finalizersModel() {
+        if (finalizers || !refsDone) return false;
+        boolean any = false;
+        for (String cn : instantiated) {
+            if (hasFinalizer(classes.get(cn))) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return false;
+        finalizers = true;
+        ClassInfo refs = classes.get(MODEL_REFS);
+        need(refs.declared("found", "([Ljava/lang/Object;)V"));
+        need(refs.declared("created", "(Ljava/lang/Object;)V"));
+        need(refs.declared("cloned", "(Ljava/lang/Object;)Ljava/lang/Object;"));
+        MethodInfo init = classes.get("java/lang/Object").declared("<init>", "()V");
+        need(init);
+        MethodIr m = ir(init);
+        m.code.clear();
+        m.handlers.clear();
+        m.localNames.clear();
+        m.isNative = true;
+        m.isModelled = true;
+        m.inProgram = true;
+        return true;
+    }
+
     /** The model's class for asking a class loader of the program's (tools/rt: java.lang.ModelLoading). */
     public static final String MODEL_LOADING = "java/lang/ModelLoading";
+    private boolean loadingDone;
+
+    /** Once that class is part of the program, so is the method of it that the model's natives call. */
+    private boolean loadingModel() {
+        if (loadingDone || !programClasses.contains(MODEL_LOADING)) return false;
+        loadingDone = true;
+        need(classes.get(MODEL_LOADING).declared("duplicate", "(Ljava/lang/ClassLoader;Ljava/lang/String;I)V"));
+        return true;
+    }
 
     /** The model's class for the dynamic constants of a class's data (tools/rt: java.lang.invoke.ModelConstants). */
     public static final String MODEL_CONSTANTS = "java/lang/invoke/ModelConstants";
@@ -2388,6 +2721,9 @@ public final class Transcriber {
         ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        classes.addSynthetic(modelClass(MODEL_REFS), true).module = "java.base";
+        classes.addSynthetic(modelClass("jdk/internal/foreign/abi/ModelNative"), true).module = "java.base";
+        classes.addSynthetic(modelClass("java.management", MODEL_MANAGEMENT), true).module = "java.management";
         for (String name : new String[] {MODEL_LOADING, MODEL_LOADING + "$1"}) classes.addSynthetic(modelClass(name), true).module = "java.base";
         for (String inner : new String[] {"$Failed", "$1"}) classes.addSynthetic(modelClass(MODEL_CONSTANTS + inner), true).module = "java.base";
         for (String inner : new String[] {"$Made"}) classes.addSynthetic(modelClass(MODEL_DOMAINS + inner), true).module = "java.base";
@@ -2399,7 +2735,11 @@ public final class Transcriber {
 
     /** The class file of a class of the model that lives in a package of the JDK (tools/rt, scripts/build_tools.sh). */
     private static byte[] modelClass(String internalName) {
-        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/java.base/" + internalName + ".class")) {
+        return modelClass("java.base", internalName);
+    }
+
+    private static byte[] modelClass(String module, String internalName) {
+        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("rt/" + module + "/" + internalName + ".class")) {
             if (in == null) throw new IllegalStateException("the model's class " + internalName + " is missing (scripts/build_tools.sh)");
             return in.readAllBytes();
         } catch (java.io.IOException e) {
@@ -2487,13 +2827,25 @@ public final class Transcriber {
      * constants shortly before the call.  No instruction calls such a member; the methods of
      * that name (the constructors, for the lookups of constructors) become part of the program.
      */
-    private void namedMembers(CodeModel code) {
+    private void namedMembers(CodeModel code, ClassInfo in) {
         List<java.lang.classfile.Instruction> ins = new ArrayList<>();
         for (CodeElement e : code.elementList()) if (e instanceof java.lang.classfile.Instruction i) ins.add(i);
         for (int k = 0; k < ins.size(); k++) {
             if (!(ins.get(k) instanceof InvokeInstruction x)) continue;
             String owner = x.owner().asInternalName();
             String n = x.name().stringValue();
+            // (Dynalink looks up methods of the class it is in by name, through a helper of its
+            // own: Lookup.findOwnStatic(MethodHandles.lookup(), "name", ...), findOwnSpecial)
+            if (owner.equals("jdk/dynalink/linker/support/Lookup") && n.startsWith("findOwn")) {
+                for (int j = k - 1; j >= Math.max(0, k - 24); j--) {
+                    if (ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                            && lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se) {
+                        membersNamed(in.name, se.stringValue(), false);
+                        break;
+                    }
+                }
+                continue;
+            }
             boolean lookup = owner.equals("java/lang/invoke/MethodHandles$Lookup") && (n.startsWith("find") || n.equals("bind"));
             boolean reflect = owner.equals("java/lang/Class") && (n.equals("getMethod") || n.equals("getDeclaredMethod")
                 || n.equals("getConstructor") || n.equals("getDeclaredConstructor"));

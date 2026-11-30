@@ -20,7 +20,9 @@ namespace JVM
     together with what to do with that request's outcome. -/
 inductive Next where
   | done (o : Outcome)
-  | sub (r : Req) (k : Outcome → Next)
+  /-- `keeps`: the values the continuation holds — what the frame that waits for the request
+      keeps alive (nothing the outcome depends on: a machine that has a collector asks). -/
+  | sub (r : Req) (k : Outcome → Next) (keeps : List Value)
   /-- The outcome of request `r` as it is: nothing is left to do with it (a machine that
       keeps a stack needs no frame for it). -/
   | tail (r : Req)
@@ -30,7 +32,7 @@ namespace Next
 /-- Carry out the sub-requests with `k` (which may run out of budget: `none`). -/
 def interp (k : Req → Option Outcome) : Next → Option Outcome
   | .done o => some o
-  | .sub r f =>
+  | .sub r f _ =>
     match k r with
     | none => none
     | some o => (f o).interp k
@@ -41,32 +43,33 @@ def req (r : Req) : Next := .tail r
 
 /-- The outcome of request `r`, with a frame of its own on a machine that keeps a stack
     (a native method that calls back into the program). -/
-def frame (r : Req) : Next := .sub r .done
+def frame (r : Req) : Next := .sub r .done []
 
 /-- Continue after a request that answers `returned _ h` (`thenOk`). -/
-def ok (r : Req) (k : Heap → Next) : Next :=
-  .sub r fun o =>
+def ok (r : Req) (k : Heap → Next) (keeps : List Value := []) : Next :=
+  .sub r (fun o =>
     match o with
     | .returned _ h => k h
-    | o => .done o
+    | o => .done o) keeps
 
 /-- Continue after a call (`thenCall`). -/
-def call (r : Req) (ret : RetTy) (k : ret.Carrier → Heap → Next) (kx : Nat → Heap → Next) : Next :=
-  .sub r fun o =>
+def call (r : Req) (ret : RetTy) (k : ret.Carrier → Heap → Next) (kx : Nat → Heap → Next)
+    (keeps : List Value := []) : Next :=
+  .sub r (fun o =>
     match o with
     | .returned rv h =>
       (match ret.proj rv with
        | some x => k x h
        | none => .done .stuck)
     | .threw a h => kx a h
-    | o => .done o
+    | o => .done o) keeps
 
 /-- Continue with the exception a request produced (`thenThrew`). -/
-def threw (r : Req) (kx : Nat → Heap → Next) : Next :=
-  .sub r fun o =>
+def threw (r : Req) (kx : Nat → Heap → Next) (keeps : List Value := []) : Next :=
+  .sub r (fun o =>
     match o with
     | .threw a h => kx a h
-    | o => .done o
+    | o => .done o) keeps
 
 theorem interp_req (k : Req → Option Outcome) (r : Req) : (req r).interp k = k r := rfl
 
@@ -74,8 +77,8 @@ theorem interp_frame (k : Req → Option Outcome) (r : Req) : (frame r).interp k
   unfold frame
   cases hk : k r <;> simp only [interp, hk]
 
-theorem interp_ok (k : Req → Option Outcome) (r : Req) (g : Heap → Next) :
-    (ok r g).interp k = thenOk (k r) (fun h => (g h).interp k) := by
+theorem interp_ok (k : Req → Option Outcome) (r : Req) (g : Heap → Next) (keeps : List Value) :
+    (ok r g keeps).interp k = thenOk (k r) (fun h => (g h).interp k) := by
   unfold ok thenOk
   simp only [interp]
   cases k r with
@@ -83,8 +86,8 @@ theorem interp_ok (k : Req → Option Outcome) (r : Req) (g : Heap → Next) :
   | some o => cases o <;> simp only [interp]
 
 theorem interp_call (k : Req → Option Outcome) (r : Req) (ret : RetTy) (g : ret.Carrier → Heap → Next)
-    (gx : Nat → Heap → Next) :
-    (call r ret g gx).interp k = thenCall (k r) ret (fun x h => (g x h).interp k) (fun a h => (gx a h).interp k) := by
+    (gx : Nat → Heap → Next) (keeps : List Value) :
+    (call r ret g gx keeps).interp k = thenCall (k r) ret (fun x h => (g x h).interp k) (fun a h => (gx a h).interp k) := by
   unfold call thenCall
   simp only [interp]
   cases k r with
@@ -97,8 +100,8 @@ theorem interp_call (k : Req → Option Outcome) (r : Req) (ret : RetTy) (g : re
     | stuck => simp only [interp]
     | exited st h => simp only [interp]
 
-theorem interp_threw (k : Req → Option Outcome) (r : Req) (gx : Nat → Heap → Next) :
-    (threw r gx).interp k = thenThrew (k r) (fun a h => (gx a h).interp k) := by
+theorem interp_threw (k : Req → Option Outcome) (r : Req) (gx : Nat → Heap → Next) (keeps : List Value) :
+    (threw r gx keeps).interp k = thenThrew (k r) (fun a h => (gx a h).interp k) := by
   unfold threw thenThrew
   simp only [interp]
   cases k r with
@@ -121,10 +124,12 @@ def StepResult.toNext (r : StepResult) (P : Program) (m : Method) (fr : Frame) :
   | .next fr' h => .req (.exec m fr' h)
   | .done o => .done o
   | .raise a h => catchNext P m fr a h
-  | .sys e msg h => .threw (.sys e msg h) (catchNext P m fr)
+  -- (what the frame keeps while it waits: its local variables and what is on its stack)
+  | .sys e msg h => .threw (.sys e msg h) (catchNext P m fr) (fr.locals ++ fr.stack)
   | .call t args ret fr' h =>
     .call (.invoke t args h) ret (fun x h' => .req (.exec m (fr'.pushRet ret x) h')) (catchNext P m fr)
-  | .init c h f => .call (.init c h) .void (fun _ h' => (f h').toNext P m fr) (catchNext P m fr)
+      (fr.locals ++ fr'.locals ++ fr'.stack)
+  | .init c h f => .call (.init c h) .void (fun _ h' => (f h').toNext P m fr) (catchNext P m fr) (fr.locals ++ fr.stack)
 
 /-- `execStep`. -/
 def execNext (P : Program) (m : Method) (fr : Frame) (h : Heap) : Next :=
@@ -154,25 +159,25 @@ def invokeNext (P : Program) (t : Target) (args : List Value) (h : Heap) : Next 
   | .ok ci g =>
     match ci with
     | none => enterNext P g args h
-    | some c => .ok (.init c h) (enterNext P g args)
+    | some c => .ok (.init c h) (enterNext P g args) args
 
 /-- `initAll`, then `k`; `kx` if one of the initialisations throws. -/
 def initAllNext (cs : List Nat) (h : Heap) (k : Heap → Next) (kx : Nat → Heap → Next) : Next :=
   match cs with
   | [] => k h
   | c :: cs =>
-    .sub (.init c h) fun o =>
+    .sub (.init c h) (fun o =>
       match o with
       | .returned _ h' => initAllNext cs h' k kx
       | .threw a h' => kx a h'
-      | o => .done o
+      | o => .done o) []
 
 /-- `thrown` on the outcome of a request. -/
 def thrownNext (r : Req) : Next :=
-  .sub r fun o =>
+  .sub r (fun o =>
     match o with
     | .returned _ _ => .done .stuck
-    | o => .done o
+    | o => .done o) []
 
 /-- `initFailure`. -/
 def initFailureNext (P : Program) (how : InitFail → Nat) (c : Nat) (args : List Value) (h : Heap) : Next :=
@@ -214,18 +219,18 @@ def sysNext (P : Program) (e : SysExn) (msg : SysMsg) (h : Heap) : Next :=
       | .none =>
         .ok (.invoke (.special info.init0) [.ref (.addr h1.size)]
               (h1.alloc (.obj info.cls (P.fieldsOf info.cls))))
-          fun h3 => .done (.threw h1.size h3)
+          (fun h3 => .done (.threw h1.size h3)) [.ref (.addr h1.size)]
       | .text s =>
         .ok (.invoke (.special info.init1)
               [.ref (.addr h1.size), .ref (.addr ((h1.alloc (.obj info.cls (P.fieldsOf info.cls))).newString s).1)]
               ((h1.alloc (.obj info.cls (P.fieldsOf info.cls))).newString s).2)
-          fun h3 => .done (.threw h1.size h3)
+          (fun h3 => .done (.threw h1.size h3)) [.ref (.addr h1.size)]
       | .opaque =>
         .ok (.invoke (.special info.init1)
               [.ref (.addr h1.size), .ref (.addr (h1.size + 1))]
               ((h1.alloc (.obj info.cls (P.fieldsOf info.cls))).alloc
                 (.opaque "the detail message of an exception raised by the JVM")))
-          fun h3 => .done (.threw h1.size h3)
+          (fun h3 => .done (.threw h1.size h3)) [.ref (.addr h1.size)]
 
 /-- One step of a request. -/
 def stepNext (P : Program) : Req → Next

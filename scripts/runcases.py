@@ -76,7 +76,9 @@ def main():
         pc = f"{out}.part{k}.cases"
         with open(pc, "w", encoding="utf-8") as f:
             f.write("".join("".join(c) for c in part))
-        cmd = f"ulimit -s 65520 2>/dev/null; nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}' > '{out}.part{k}'"
+        # (JVMRUN_TIMES=1: how long each case took, in <out>.part<k>.times)
+        times = f" 2> '{out}.part{k}.times'" if os.environ.get("JVMRUN_TIMES") else ""
+        cmd = f"ulimit -s 65520 2>/dev/null; nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}' > '{out}.part{k}'{times}"
         procs.append(subprocess.Popen(["bash", "-c", cmd]))
     rc = 0
     for p in procs:

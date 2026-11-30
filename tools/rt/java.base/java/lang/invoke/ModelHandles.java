@@ -71,6 +71,10 @@ final class ModelHandles {
                     return callBoxed((MemberName) args[args.length - 1], REF_invokeVirtual, java.util.Arrays.copyOf(args, args.length - 1));
                 case "linkToInterface":
                     return callBoxed((MemberName) args[args.length - 1], REF_invokeInterface, java.util.Arrays.copyOf(args, args.length - 1));
+                case "linkToNative":
+                    // (native code: the functions of the C library that the model has)
+                    return jdk.internal.foreign.abi.ModelNative.call((jdk.internal.foreign.abi.NativeEntryPoint) args[args.length - 1],
+                        java.util.Arrays.copyOf(args, args.length - 1));
                 default:
                     break;
             }

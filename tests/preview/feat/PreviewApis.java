@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.concurrent.StructuredTaskScope;
 import java.util.function.Supplier;
 
-/** Preview APIs of Java 25: structured concurrency (JEP 505), stable values (JEP 502). */
+/** Preview APIs of Java 25: structured concurrency (JEP 505), stable values (JEP 502), keys
+ *  and certificates as PEM text (JEP 470). */
 public class PreviewApis {
     /** Two subtasks in a scope; the scope waits for both. */
     public static String scope(int a) throws Exception {
@@ -51,5 +52,32 @@ public class PreviewApis {
         int sum = s.get() + s.get();
         List<String> names = StableValue.list(3, i -> "n" + (i + a));
         return before + " " + first + " " + second + " " + again + " " + v.isSet() + " " + sum + " " + calls[0] + " " + names;
+    }
+
+    /** A key as PEM text and back; a private key encrypted with a password.  (Once: the
+     *  encryption derives its key from the password in thousands of rounds.) */
+    public static String pem() throws Exception {
+        java.security.KeyPair kp = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        java.security.PEMEncoder enc = java.security.PEMEncoder.of();
+        java.security.PEMDecoder dec = java.security.PEMDecoder.of();
+        String pub = enc.encodeToString(kp.getPublic());
+        String priv = enc.encodeToString(kp.getPrivate());
+        java.security.PublicKey back = dec.decode(pub, java.security.PublicKey.class);
+        java.security.DEREncodable any = dec.decode(priv);
+        char[] password = "pw".toCharArray();
+        String locked = enc.withEncryption(password).encodeToString(kp.getPrivate());
+        java.security.PrivateKey opened = dec.withDecryption(password).decode(locked, java.security.PrivateKey.class);
+        String wrong;
+        try {
+            dec.decode(locked, java.security.PrivateKey.class);
+            wrong = "opened";
+        } catch (RuntimeException e) {
+            wrong = "refused";
+        }
+        String both = enc.encodeToString(kp);
+        return pub.lines().findFirst().get() + " " + pub.lines().count() + " " + back.equals(kp.getPublic()) + " " + priv.lines().findFirst().get() + " "
+            + (any instanceof java.security.PrivateKey k && java.util.Arrays.equals(k.getEncoded(), kp.getPrivate().getEncoded())) + " "
+            + locked.lines().findFirst().get() + " " + java.util.Arrays.equals(opened.getEncoded(), kp.getPrivate().getEncoded()) + " " + wrong + " "
+            + (dec.decode(both) instanceof java.security.KeyPair);
     }
 }

@@ -303,6 +303,76 @@ public class Sockets_ {
         return made + " | " + refused;
     }
 
+    /** An end that shuts its input down reads the end of the stream from then on; the other
+     *  direction is as it was.  (What the other end still writes is lost; whether its
+     *  system tells it so is the system's own.) */
+    public static String inputShut(int a) throws Exception {
+        InetAddress loop = InetAddress.getLoopbackAddress();
+        String first = "first" + (a & 1023);
+        String plain;
+        try (ServerSocket ss = new ServerSocket(0, 1, loop); Socket c = new Socket(loop, ss.getLocalPort()); Socket s = ss.accept()) {
+            c.getOutputStream().write(first.getBytes());
+            byte[] buf = new byte[first.length()];
+            java.io.InputStream in = s.getInputStream();
+            new java.io.DataInputStream(in).readFully(buf);
+            s.shutdownInput();
+            int end = in.read();
+            String again;
+            try {
+                s.getInputStream();
+                again = "stream";
+            } catch (java.net.SocketException e) {
+                again = e.getMessage();
+            }
+            s.getOutputStream().write('k');
+            int back = c.getInputStream().read();
+            plain = new String(buf) + " " + end + " " + again + " " + s.isInputShutdown() + " " + s.isOutputShutdown() + " " + (char) back + " " + s.isClosed();
+        }
+        try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open();
+             java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open()) {
+            ss.bind(new InetSocketAddress(loop, 0));
+            c.connect(ss.getLocalAddress());
+            try (java.nio.channels.SocketChannel s = ss.accept()) {
+                s.shutdownInput();
+                int end = s.read(java.nio.ByteBuffer.allocate(4));
+                s.write(java.nio.ByteBuffer.wrap(new byte[] {(byte) a}));
+                java.nio.ByteBuffer one = java.nio.ByteBuffer.allocate(1);
+                while (one.hasRemaining() && c.read(one) >= 0) { }
+                return plain + " | " + end + " " + (one.get(0) == (byte) a) + " " + s.isOpen();
+            }
+        }
+    }
+
+    /** A writer that has filled the connection is not kept waiting when the other end closes
+     *  without having read: the connection is broken.  (What a write then says is the
+     *  system's; so is when the writer may go on if the other end only shuts its input down.) */
+    public static String fullThenGone(int a) throws Exception {
+        InetAddress loop = InetAddress.getLoopbackAddress();
+        StringBuilder sb = new StringBuilder();
+        for (int how = 1; how < 3; how++) {
+            try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open();
+                 java.nio.channels.Selector sel = java.nio.channels.Selector.open();
+                 java.nio.channels.SocketChannel c = java.nio.channels.SocketChannel.open()) {
+                ss.bind(new InetSocketAddress(loop, 0));
+                c.connect(ss.getLocalAddress());
+                try (java.nio.channels.SocketChannel s = ss.accept()) {
+                    c.configureBlocking(false);
+                    java.nio.ByteBuffer chunk = java.nio.ByteBuffer.allocate(4096 + (a & 1023));
+                    long total = 0;
+                    int n;
+                    while ((n = c.write(chunk.clear())) > 0) total += n;
+                    java.nio.channels.SelectionKey key = c.register(sel, java.nio.channels.SelectionKey.OP_WRITE);
+                    // (closed as it is, or after its output was shut down)
+                    if (how == 2) s.shutdownOutput();
+                    s.close();
+                    sel.select(3000);
+                    sb.append(total > 0).append(' ').append(key.isWritable()).append(how == 1 ? " | " : "");
+                }
+            }
+        }
+        return sb.toString();
+    }
+
     /** A selector says when the connection is made. */
     public static String selectConnect(int a) throws Exception {
         try (java.nio.channels.ServerSocketChannel ss = java.nio.channels.ServerSocketChannel.open();

@@ -184,6 +184,11 @@ structure Meta where
   nestMembers : Nat → List (Option Nat) := fun _ => []
   /-- The version of the class file of class `c`: minor * 65536 + major. -/
   classVersion : Nat → Nat := fun _ => 0
+  /-- Is class `c` one whose objects wait for a finalizer (HotSpot's `has_finalizer`: the class,
+      or the nearest superclass that declares a method `finalize()V`, declares one whose code
+      is not the single instruction `return`)?  Only in a program that can ask for a collection
+      and makes such objects; in any other no finalizer ever runs. -/
+  finalizes : Nat → Bool := fun _ => false
   /-- The classes the program may define at run time (`JVM.Class.runtime`), each with its class
       file cut at the constant-pool entry that holds its name: the bytes before the entry, the
       bytes between one occurrence and the next, the bytes after the last. -/
@@ -933,16 +938,7 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
           | some h' => some (.ret none h')
           | none => some unsafeOutside)
      | _, _ => some unsafeOutside)
-  | "addressSize0", [_] => some (.ret (some (.int 8#32)) h)
-  | "isBigEndian0", [_] => some (.ret (some (.int 0#32)) h)
-  | "unalignedAccess0", [_] => some (.ret (some (.int 1#32)) h)
   | "fullFence", [_] => some (.ret none h)
-  | "loadFence", [_] => some (.ret none h)
-  | "storeFence", [_] => some (.ret none h)
-  | "allocateUninitializedArray0", [_, .ref r, .int n] =>
-    (match (h.mirrorTy? r).bind fun e => newArrayOf e n.toNat with
-     | some o => bif n.slt 0#32 then some (.fail .stuck) else some (.ret (some (.ref (.addr h.size))) (h.alloc o))
-     | none => some (.fail .stuck))
   | _, [_, .ref o, .long off] =>
     (match unsafeAccessor name with
      | some (false, k) =>
@@ -1005,7 +1001,11 @@ def Heap.fdWrite (h : Heap) (n : Nat) (bytes : List Nat) : Option Heap :=
        let old := d.toList
        let new := old.take pos ++ List.replicate (pos - old.length) 0#32 ++
          bytes.map byteOf ++ old.drop (pos + bytes.length)
-       some ((h.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))
+       -- (a time of modification the program had set is no longer the file's: `Heap.fsStamp`)
+       let h' := bif (h.named.lookup ("mtime@" ++ toString dc)).isSome then
+           { h with named := h.named.filter fun e => !(e.1 == "mtime@" ++ toString dc) }
+         else h
+       some ((h'.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))
      | _, _ => none)
   | _, _ => none
 
@@ -1717,10 +1717,22 @@ def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat
 /-- The libraries of the JDK whose loading does nothing a program can see: they have no
     `JNI_OnLoad`, or one that only keeps what the library needs for itself.  (`libawt`'s
     starts the system's window toolkit, unless the JVM is headless: of that a program sees
-    nothing but through native methods, which the model has or reports one by one.) -/
+    nothing but through native methods, which the model has or reports one by one.
+    `libsyslookup` is the JDK's way to the functions of the C library: those are the model's,
+    ModelNative, tools/rt.) -/
 def knownLibrary (path : String) : Bool :=
-  ["extnet", "awt", "management", "management_ext", "prefs"].any fun n =>
+  ["extnet", "awt", "fontmanager", "management", "management_ext", "prefs", "rmi", "syslookup"].any fun n =>
     path.endsWith ("/lib" ++ n ++ ".dylib") || path.endsWith ("/lib" ++ n ++ ".so")
+
+/-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
+    (`ioException`: a `java.io.IOException`; `classNotFound`: a `ClassNotFoundException`). -/
+def throwNamed (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
+  match refl.classNamed "jvm2lean/Boot" with
+  | some b =>
+    (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
+     | some g => .call (.static b g) [.ref (.addr (h.newStringUnits msg).1)] (h.newStringUnits msg).2
+     | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
+  | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
 
 /-! ### Classes defined at run time -/
 
@@ -1756,6 +1768,72 @@ def matchPieces (entry : List Nat) : List (List Nat) → List Nat → Bool
 def definableMatch (P : ClassTable) (entry internal file : List Nat) (p : Nat × List (List Nat)) : Bool :=
   matchPieces entry p.2 file &&
     (decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))
+
+/-- The class file that fits the pieces under the name with the constant-pool entry `entry`. -/
+def joinPieces (entry : List Nat) : List (List Nat) → List Nat
+  | [] => []
+  | [p] => p
+  | p :: rest => p ++ entry ++ joinPieces entry rest
+
+/-- The class files of the program that are the class named `internal` (its entry in a
+    constant pool: `entry`): of every definable class, as `definableMatch` has it. -/
+def knownFiles (definable : List (Nat × List (List Nat))) (P : ClassTable) (entry internal : List Nat) : List (List Nat) :=
+  definable.filterMap fun p =>
+    bif decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false) then
+      some (joinPieces entry p.2)
+    else none
+
+/-- Is `file` the beginning, and not all, of one of these class files?  (A JVM reads a class
+    file from its beginning and misses what is not there: `ClassFormatError`, "Truncated class
+    file" — a class file says of everything in it how long it is, so no file is the beginning
+    of another.) -/
+def cutShort (known : List (List Nat)) (file : List Nat) : Bool :=
+  known.any fun f => decide (file.length < f.length) && file.isPrefixOf f
+
+/-- Is one of these class files the beginning, and not all, of `file`? -/
+def cutLong (known : List (List Nat)) (file : List Nat) : Bool :=
+  known.any fun f => decide (f.length < file.length) && f.isPrefixOf file
+
+/-- The name (as a class file has it, in ASCII) of a class of the program whose file `file` is,
+    or begins with, when that name is another one than `internal`: a JVM that is given a class
+    file under a name the class does not have refuses it (`NoClassDefFoundError`, "wrong
+    name"), and it has read the name before it comes to the file's end. -/
+def wrongName (definable : List (Nat × List (List Nat))) (P : ClassTable) (internal file : List Nat) : Option (List Nat) :=
+  definable.findSome? fun p =>
+    match p.2 with
+    | [] => none
+    | [piece] =>
+      (match P p.1 with
+       | some C => bif piece.isPrefixOf file && !(utf16 C.name == internal) then some (utf16 C.name) else none
+       | none => none)
+    | first :: _ =>
+      -- (the name the file has where the pieces leave room for one)
+      bif first.isPrefixOf file then
+        (match file.drop first.length with
+         | 1 :: a :: b :: rest =>
+           let own := rest.take (256 * a + b)
+           bif decide (own.length = 256 * a + b) && !(own == internal) &&
+              own.all (fun x => decide (0 < x) && decide (x < 128)) &&
+              (joinPieces (1 :: a :: b :: own) p.2).isPrefixOf file then some own
+           else none
+         | _ => none)
+      else none
+
+/-- The name a class file has if it is, or begins with, the file of the definable class `p`:
+    the class's own for a file in one piece, for one in pieces the name that stands between
+    them — with the whole file of the class under that name. -/
+def fileOf (P : ClassTable) (p : Nat × List (List Nat)) (file : List Nat) : Option (List Nat × List Nat) :=
+  match p.2 with
+  | [] => none
+  | [piece] => (match P p.1 with | some C => some (utf16 C.name, piece) | none => none)
+  | first :: _ =>
+    bif first.isPrefixOf file then
+      (match file.drop first.length with
+       | 1 :: a :: b :: rest =>
+         let own := rest.take (256 * a + b)
+         bif decide (own.length = 256 * a + b) then some (own, joinPieces (1 :: a :: b :: own) p.2) else none
+       | _ => none)
+    else none
 
 /-- Is the object a class loader that is not one of the JVM's own? -/
 def programLoader (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) : Bool :=
@@ -1815,7 +1893,7 @@ def Heap.moduleOfPackage (h : Heap) (k : Nat) (pkg : String) : Option Nat :=
     module of the name's package and the protection domain. -/
 def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader name bytes : Ref) (off len : I32) (pd : Ref)
     (hidden : Bool := false) (nest : Option Nat := none) (classData : Ref := .null) (lookup : Ref := .null)
-    (early : Bool := false) : NativeResult :=
+    (early : Bool := false) (unnamed : Bool := false) : NativeResult :=
   match name, bytes with
   | .addr na, .addr ba =>
     -- (the loader: one of the JVM's own, by its number; or one of the program's that finds
@@ -1835,11 +1913,36 @@ def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
          bif us.any (fun u => decide (u = 0) || decide (127 < u)) then
            .fail (.unsupported "ClassLoader.defineClass of a class with a name that is not in ASCII")
          else
+         -- What a JVM refuses before it looks at anything else (HotSpot's ClassFileParser;
+         -- tests/features, Dynamic_.refused and broken): a file of less than the eight bytes
+         -- of magic number and version, and another magic number.
+         bif decide (file.length < 8) then throwNamed refl "classFormatError" (utf16 "Truncated class file") h
+         else bif !(file.take 4 == [202, 254, 186, 190]) then
+           throwNamed refl "classFormatError"
+             (utf16 ("Incompatible magic value " ++
+                toString (((file.getD 0 0 * 256 + file.getD 1 0) * 256 + file.getD 2 0) * 256 + file.getD 3 0) ++
+                " in class file ") ++ (bif unnamed then utf16 "<Unknown>" else internal)) h
+         else
+         -- A second class under a name the loader has defined one under (a hidden class has
+         -- a name of its own): LinkageError, with the JVM's description of the loader — if
+         -- the file is one a JVM accepts, which the model knows of the program's files.
+         match (bif !hidden && (h.definedBy P loader).any (fun x => x.2 == us) then
+                  refl.definable.find? (definableMatch P entry internal file) else none) with
+         | some again =>
+           (match refl.classNamed "java/lang/ModelLoading" with
+            | some ml =>
+              (match refl.declared ml "duplicate:(Ljava/lang/ClassLoader;Ljava/lang/String;I)V" with
+               | some g =>
+                 let kind : Nat := match P again.1 with
+                   | some C => bif C.isInterface then 1 else bif decide ((refl.classFlags again.1 / 1024) % 2 = 1) then 2 else 0
+                   | none => 0
+                 .call (.static ml g) [.ref loader, .ref (.addr (h.newStringUnits us).1), .int (BitVec.ofNat 32 kind)]
+                   (h.newStringUnits us).2
+               | none => .fail (.unsupported "a second class under a name its loader has defined one under (LinkageError)"))
+            | none => .fail (.unsupported "a second class under a name its loader has defined one under (LinkageError)"))
+         | none =>
          -- (the first class with this file that the program has not defined yet: two
          -- definitions of one file, by two loaders, are two classes)
-         bif decide (k = 3) && (h.definedBy P loader).any (fun x => x.2 == us) then
-           .fail (.unsupported "a class loader that defines a class under a name it has defined one under (LinkageError)")
-         else
          let group := match loader with
            | .addr la => bif decide (k = 3) then h.named.lookup ("group of loader " ++ toString la) else none
            | .null => none
@@ -1916,8 +2019,19 @@ def defineNamed (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
                     .ret (some (.ref (.addr mir.1))) (mir.2.put mir.1 (.obj cc fs)).ask
                   | _ => .fail .stuck)
                | none => .fail (.unsupported "a class defined at run time in a package whose module the model does not know"))
-          -- (the file, so that the program can be translated again with it: scripts/learn.py)
           | none =>
+            -- No class of the program has this file.  Is it one cut short, one with more at
+            -- its end, or one of a class with another name?  Those a JVM refuses, in this
+            -- order of looking (the name comes before the end of the file).
+            bif cutShort (knownFiles refl.definable P entry internal) file then
+              throwNamed refl "classFormatError" (utf16 "Truncated class file") h
+            else bif cutLong (knownFiles refl.definable P entry internal) file then
+              throwNamed refl "classFormatError" (utf16 "Extra bytes at the end of class file " ++ internal) h
+            else match wrongName refl.definable P internal file with
+            | some own =>
+              throwNamed refl "noClassDefFound" (internal ++ utf16 " (wrong name: " ++ own ++ utf16 ")") h
+            -- (the file, so that the program can be translated again with it: scripts/learn.py)
+            | none =>
             .fail (.unsupported ("a class defined at run time that is not part of the translated program"
               ++ (bif (refl.definable.any fits) then " once more" else "")
               ++ " (" ++ String.ofList (us.map Char.ofNat) ++ ")" ++ (bif hidden then ", hidden" else "")
@@ -1946,16 +2060,15 @@ def defineClass (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (loader na
     (match h.get? ba with
      | some (.iarr .byte d) =>
        let file := ((d.toList.drop off.toNat).take len.toNat).map fun b => b.toNat % 256
+       let dotted := fun (internal : List Nat) => internal.map fun u => if u == 47 then 46 else u
        let own := refl.definable.findSome? fun p =>
-         match P p.1 with
-         | some C =>
-           let internal := utf16 C.name
-           bif matchPieces (1 :: internal.length / 256 :: internal.length % 256 :: internal) p.2 file then
-             some (internal.map fun u => if u == 47 then 46 else u)
-           else none
-         | none => none
+         (fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none
+       -- (of none: the name of a class whose file it begins, or begins with — for what a
+       -- JVM says when it refuses the file)
+       let own := own.orElse fun _ => refl.definable.findSome? fun p =>
+         (fileOf P p file).bind fun nf => bif nf.2.isPrefixOf file || file.isPrefixOf nf.2 then some (dotted nf.1) else none
        let nm := h.newStringUnits (own.getD [63])
-       defineNamed env refl P nm.2 loader (.addr nm.1) bytes off len pd hidden nest classData lookup early
+       defineNamed env refl P nm.2 loader (.addr nm.1) bytes off len pd hidden nest classData lookup early true
      | o => .fail (badObj o))
   | _, _ => defineNamed env refl P h loader name bytes off len pd hidden nest classData lookup early
 
@@ -1973,16 +2086,6 @@ def registerLoaders (P : ClassTable) (platform app : Nat) (h : Heap) : NativeRes
 def bytesOfHex : List Char → List Nat
   | a :: b :: rest => (16 * hexDigit a + hexDigit b) :: bytesOfHex rest
   | _ => []
-
-/-- Throw an exception with this message, by calling the method `helper` of `jvm2lean/Boot`
-    (`ioException`: a `java.io.IOException`; `classNotFound`: a `ClassNotFoundException`). -/
-def throwNamed (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : NativeResult :=
-  match refl.classNamed "jvm2lean/Boot" with
-  | some b =>
-    (match refl.declared b (helper ++ ":(Ljava/lang/String;)V") with
-     | some g => .call (.static b g) [.ref (.addr (h.newStringUnits msg).1)] (h.newStringUnits msg).2
-     | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
-  | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
 
 def throwIO (refl : Meta) (msg : List Nat) (h : Heap) : NativeResult := throwNamed refl "ioException" msg h
 
@@ -2069,20 +2172,82 @@ def Heap.fsOwn (h : Heap) (p : List Nat) : Option FsKind :=
   bif (h.named.lookup (fsKey "gone" p)).isSome then some .absent
   else bif (h.named.lookup (fsKey "file" p)).isSome then some .file
   else bif (h.named.lookup (fsKey "dir" p)).isSome then some .dir
-  -- (a symbolic link the program made, looked at itself: neither a file nor a directory)
+  -- (a symbolic link the program made, looked at itself: neither a file nor a directory; nor
+  -- is the name of a socket)
   else bif (h.named.lookup (fsKey "link" p)).isSome then some .other
+  else bif (h.named.lookup (fsKey "socket" p)).isSome then some .other
   else none
+
+/-- Descriptors on the directory at `p` have nothing to go by from now on: the directory is
+    removed or renamed, and the model knows a directory by its path (`Heap.dirOpen`: the
+    record of such a descriptor is a `char[]` with the path, which is emptied here). -/
+def Heap.dirForget (h : Heap) (p : List Nat) : Heap :=
+  h.named.foldl (fun (acc : Heap) e =>
+    bif e.1.startsWith "descriptor " then
+      (match acc.get? e.2 with
+       | some (.iarr .char d) => bif d.toList.map (·.toNat) == p then acc.put e.2 (.iarr .char #[]) else acc
+       | _ => acc)
+    else acc) h
 
 /-- Record what is at `p` now, in place of what was recorded before. -/
 def Heap.fsRecord (h : Heap) (p : List Nat) (kind : String) (a : Nat) : Heap :=
+  let h := bif kind == "gone" then h.dirForget p else h
+  -- (with what was at the path goes what the model kept about it by the path: permissions,
+  -- and of what is no file with contents the owner, the times and the attributes of the user's
+  -- own; and the directory the path is in has changed: a time of modification the program had
+  -- set for it is the system's again)
   { h with named := (fsKey kind p, a) ::
       h.named.filter fun e => !(e.1 == fsKey "file" p || e.1 == fsKey "dir" p || e.1 == fsKey "gone" p ||
-                                e.1 == fsKey "mode" p || e.1 == fsKey "link" p) }
+                                e.1 == fsKey "mode" p || e.1 == fsKey "link" p || e.1 == fsKey "socket" p ||
+                                e.1 == fsKey "owner" p || e.1 == fsKey "atime" p || e.1 == fsKey "mtime" p ||
+                                e.1 == fsKey "btime" p || e.1.startsWith (fsKey "xattr/" p ++ "//") ||
+                                e.1 == fsKey "mtime" (parentPath p)) }
+
+/-- The names the program has for the file at `p` (as the keys of its records end): every path
+    recorded for the same contents — a file with hard links —, or `p` alone. -/
+def Heap.fsNames (h : Heap) (p : List Nat) : List String :=
+  match h.named.lookup (fsKey "file" p) with
+  | some a => h.named.filterMap fun e => bif e.1.startsWith "file " && e.2 == a then some (e.1.drop 5).toString else none
+  | none => [String.ofList (p.map keyChar)]
 
 /-- The permission bits the program has given what is at `p` (`chmod`), until something else
-    is recorded for the path. -/
+    is recorded for the path: for a file, under every name it has. -/
 def Heap.fsSetMode (h : Heap) (p : List Nat) (mode : Nat) : Heap :=
-  { h with named := (fsKey "mode" p, mode % 4096) :: h.named.filter fun e => !(e.1 == fsKey "mode" p) }
+  let keys := (h.fsNames p).map fun n => "mode " ++ n
+  { h with named := keys.map (fun k => (k, mode % 4096)) ++ h.named.filter fun e => !keys.contains e.1 }
+
+/-- Under which name the model keeps something about a file: by its contents object (`ident`),
+    which all its names share; about anything else, by its path. -/
+def fsAbout (what : String) (ident : Nat) (p : List Nat) : String :=
+  bif decide (ident = 0) then fsKey what p else what ++ "@" ++ toString ident
+
+/-- Forget what is kept under a name (a time the program has set, when the file is read or
+    written again: from then on the time is the system's). -/
+def Heap.fsForget (h : Heap) (key : String) : Heap :=
+  bif (h.named.lookup key).isSome then { h with named := h.named.filter fun e => !(e.1 == key) } else h
+
+/-- Keep `v` under a name, in place of what was there. -/
+def Heap.fsKeep (h : Heap) (key : String) (v : Nat) : Heap :=
+  { h with named := (key, v) :: h.named.filter fun e => !(e.1 == key) }
+
+/-- The times the program gives a file (`futimens`: of the last access and of the last
+    modification, in nanoseconds since 1970). -/
+def Heap.fsStamp (h : Heap) (ident : Nat) (p : List Nat) (access modification : Nat) : Heap :=
+  -- (a time of creation the program had set is the system's again: a system may move it to
+  -- the time of modification, if that is earlier — macOS, the BSDs)
+  ((h.fsKeep (fsAbout "atime" ident p) access).fsKeep (fsAbout "mtime" ident p) modification).fsForget
+    (fsAbout "btime" ident p)
+
+/-- A time that the program has set and that is still the file's (`which`: `atime`, `mtime`,
+    `btime`).  Once a file is mapped into memory, the times of its last access and
+    modification are the system's: it marks them "at any time" while the mapping is there. -/
+def Heap.fsStampOf (h : Heap) (which : String) (ident : Nat) (p : List Nat) : Option Nat :=
+  bif !(which == "btime") && !decide (ident = 0) && (h.named.lookup ("mapped@" ++ toString ident)).isSome then none
+  else h.named.lookup (fsAbout which ident p)
+
+/-- The name under which an attribute of the user's own is kept (`fsetxattr`; `pre`: whose it
+    is, `Heap.xattrOf`). -/
+def xattrKey (pre : String) (name : List Nat) : String := pre ++ String.ofList (name.map keyChar)
 
 /-- May the program access what is at `p` in the way `mode` says (`access`: 4 read, 2 write,
     1 execute)?  The environment's answer: the model has no users, and the permission bits do
@@ -2130,7 +2295,8 @@ def Heap.fsEntries (env : Env) (h : Heap) (p : List Nat) : List (List Nat) × He
       let rest := (key.drop (kind ++ pre).length).toString
       bif rest.isEmpty || rest.contains '/' then none else some (rest.toList.map keyUnit)
     else none
-  let made := h.named.filterMap fun e => ((child "file" e.1).orElse fun _ => child "dir" e.1).orElse fun _ => child "link" e.1
+  let made := h.named.filterMap fun e =>
+    (((child "file" e.1).orElse fun _ => child "dir" e.1).orElse fun _ => child "link" e.1).orElse fun _ => child "socket" e.1
   let gone := h.named.filterMap fun e => child "gone" e.1
   bif (h.fsOwn p).isSome || (ancestorPaths p).any fun q => (h.fsOwn q).isSome then (made.reverse, h)
   else
@@ -2139,10 +2305,14 @@ def Heap.fsEntries (env : Env) (h : Heap) (p : List Nat) : List (List Nat) × He
       (((splitSlash names []).filter fun n => !n.isEmpty && !gone.contains n && !made.contains n) ++ made.reverse, h.ask)
     | .error _ => (made.reverse, h.ask)
 
+/-- The number of the next descriptor: a new one, above those of the standard streams. -/
+def Heap.fdNext (h : Heap) : Nat :=
+  3 + (h.named.filter fun p =>
+    p.1.startsWith "descriptor " && !p.1.endsWith " data" && !p.1.endsWith " append" && !p.1.endsWith " readonly").length
+
 /-- A new descriptor on the contents at `data`, positioned at the start: its number. -/
 def Heap.fdOpen (h : Heap) (data : Nat) (append readOnly : Bool) : Nat × Heap :=
-  let n := 3 + (h.named.filter fun p =>
-    p.1.startsWith "descriptor " && !p.1.endsWith " data" && !p.1.endsWith " append" && !p.1.endsWith " readonly").length
+  let n := h.fdNext
   let key := "descriptor " ++ toString n
   let h1 := h.alloc (.larr false #[0#64])
   (n, { h1 with named := (key, h.size) :: (key ++ " data", data) ::
@@ -2159,6 +2329,59 @@ def Heap.fdState (h : Heap) (n : Nat) : Option (Nat × Nat × Nat × Array I32) 
      | some (.larr _ p), some (.iarr _ d) => some (pc, dc, (p.getD 0 0#64).toNat, d)
      | _, _ => none)
   | _, _ => none
+
+/-! ### Open directories
+
+A descriptor on a directory is a record of the directory's absolute path (`Heap.named`, under
+the descriptor's number: the address of a `char[]` with the path).  The model knows a
+directory by its path, so the record is emptied when the program removes or renames the
+directory (`Heap.dirForget`) — and when it closes the descriptor —, and what a program then
+does with the descriptor is outside the model. -/
+
+/-- A new descriptor on the directory at the absolute path `p`: its number. -/
+def Heap.dirOpen (h : Heap) (p : List Nat) : Nat × Heap :=
+  let h1 := h.alloc (.iarr .char (p.map (BitVec.ofNat 32)).toArray)
+  (h.fdNext, { h1 with named := ("descriptor " ++ toString h.fdNext, h.size) :: h1.named })
+
+/-- The path of the directory that descriptor `n` is on, if it is on one (`[]`: the record is
+    emptied). -/
+def Heap.fdDir (h : Heap) (n : Nat) : Option (List Nat) :=
+  (h.named.lookup ("descriptor " ++ toString n)).bind fun a =>
+    match h.get? a with
+    | some (.iarr .char d) => some (d.toList.map (·.toNat))
+    | _ => none
+
+/-- The descriptor `n` is closed: if it is on a directory, its record is emptied. -/
+def Heap.dirClose (h : Heap) (n : Nat) : Heap :=
+  match h.named.lookup ("descriptor " ++ toString n) with
+  | some a => (match h.get? a with | some (.iarr .char _) => h.put a (.iarr .char #[]) | _ => h)
+  | none => h
+
+/-- A name the program has for the file with the contents at `ident` (none, when it has
+    removed them all). -/
+def Heap.fdName (h : Heap) (ident : Nat) : Option (List Nat) :=
+  h.named.findSome? fun e =>
+    bif e.1.startsWith "file " && e.2 == ident then some ((e.1.drop 5).toString.toList.map keyUnit) else none
+
+/-- Whose the attributes of the user's own are that go by the descriptor `fd` (the start of
+    their names in the heap): the contents of a file, or a directory, known by its path. -/
+def Heap.xattrOf (h : Heap) (fd : Nat) : Option String :=
+  match h.fdState fd, h.fdDir fd with
+  | some (_, dc, _, _), _ => some ("xattr@" ++ toString dc ++ " ")
+  | none, some (c :: cs) => some (fsKey "xattr/" (c :: cs) ++ "//")
+  | _, _ => none
+
+/-- What a clone has of the file it is a clone of (`clonefile`; `a`: the contents of the
+    file, `b`: those of the clone, named `q`): its permissions `mode` — without the bits that
+    let a program run as the file's owner or group —, the times the program has set for it,
+    and the attributes of the user's own. -/
+def Heap.fsCloneAbout (h : Heap) (a b : Nat) (q : List Nat) (mode : Nat) : Heap :=
+  let pre := "xattr@" ++ toString a ++ " "
+  let stamps := ["atime", "mtime", "btime"].filterMap fun w =>
+    (h.fsStampOf w a []).map fun v => (fsAbout w b [], v)
+  let own := h.named.filterMap fun e =>
+    bif e.1.startsWith pre then some ("xattr@" ++ toString b ++ " " ++ (e.1.drop pre.length).toString, e.2) else none
+  ({ h with named := stamps ++ own ++ h.named }).fsSetMode q (mode % 1024)
 
 /-! ### Reading: standard input and files
 
@@ -2187,7 +2410,8 @@ def unread (env : Env) (h : Heap) (n : Nat) : Option (List Nat × Nat × Nat × 
     (match h.get? pc, h.get? dc with
      | some (.larr _ p), some (.iarr _ d) =>
        let pos := (p.getD 0 0#64).toNat
-       some ((d.toList.drop pos).map fun b => b.toNat % 256, pc, pos, h)
+       -- (reading is an access: a time of access the program had set is no longer the file's)
+       some ((d.toList.drop pos).map fun b => b.toNat % 256, pc, pos, h.fsForget ("atime@" ++ toString dc))
      | _, _ => none)
   | _, _ =>
     bif decide (n = 0) then
@@ -2621,7 +2845,11 @@ def unixErrorText (refl : Meta) (n : Nat) : String :=
   else bif is "ENOTEMPTY" then "Directory not empty" else bif is "EXDEV" then "Cross-device link"
   else bif is "ENOSPC" then "No space left on device" else bif is "EROFS" then "Read-only file system"
   else bif is "EMFILE" then "Too many open files" else bif is "ELOOP" then "Too many levels of symbolic links"
-  else bif is "ENOTSUP" then "Operation not supported" else "Unknown error: " ++ toString n
+  else bif is "ENOTSUP" then "Operation not supported" else bif is "EPERM" then "Operation not permitted"
+  else bif is "ERANGE" then "Result too large"
+  -- (no such attribute: ENOATTR on macOS, ENODATA on Linux)
+  else bif is "XATTR_NOT_FOUND" then (bif decide (n = 93) then "Attribute not found" else "No data available")
+  else "Unknown error: " ++ toString n
 
 /-- `ProcessImpl.forkAndExec(..., fds, redirectErrorStream)`: the process id, with the
     descriptors of the pipes in `fds` (an entry that was -1 becomes the program's end of a new
@@ -2663,9 +2891,16 @@ def forkAndExec (env : Env) (refl : Meta) (h : Heap) (prog : Ref) (fa : Nat) (re
        | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
   | o => .fail (badObj o)
 
+/-- A time the environment gives for what is at a path (`which`: 0 the last access, 1 the last
+    modification, 2 the last change of its attributes, 3 its creation): seconds since 1970 and
+    the nanoseconds of the second. -/
+def fileTime (env : Env) (n : Nat) (which : Nat) (path : List I64) : I64 × I64 :=
+  (lowBits 31 (env.answer n "file time" (BitVec.ofNat 64 which :: path)),
+   BitVec.ofNat 64 (((env.answer n "file time" (BitVec.ofNat 64 which :: path)).toNat / 2147483648) % 1000000000))
+
 /-- Fill in the `sun.nio.fs.UnixFileAttributes` at `attrs` for what is at `p` (`stat`): the
     type and the size are the model's; permissions (unless the program has set them: `chmod`),
-    owner, device, inode and times are the environment's. -/
+    owner, device, inode and times (unless the program has set them) are the environment's. -/
 def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : List Nat) (kind : FsKind) (size : Nat)
     (ident : Nat := 0) (link : Bool := false) : Heap :=
   let path := p.map (BitVec.ofNat 64)
@@ -2678,17 +2913,64 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
   -- whenever it is asked for
   let ino := env.answer 0 "file inode" (bif decide (ident = 0) then path else [BitVec.ofNat 64 ident])
   let dev := env.answer 0 "file device" []
-  let owner := env.answer (h.asked + 3) "file owner" path
-  let time := lowBits 31 (env.answer (h.asked + 4) "file time" path)
-  let links := match kind with | .dir => 2 + choice 64 (env.answer (h.asked + 5) "directory links" path) | _ => 1
+  -- (the owner: a user in the low sixteen bits, a group above — the environment's, until the
+  -- program has changed it: `chown`)
+  let owner : I64 := match h.named.lookup (fsAbout "owner" ident p) with
+    | some o => BitVec.ofNat 64 o
+    | none => env.answer h.asked "file owner" path
+  -- (a file has the names the program has given it)
+  let links := match kind with
+    | .dir => 2 + choice 64 (env.answer h.asked "directory links" path)
+    | _ => bif decide (ident = 0) then 1 else max 1 (h.named.filter fun e => e.1.startsWith "file " && e.2 == ident).length
+  -- (a time the program has set — `futimens`, `fsetattrlist` — stays until the file is read
+  -- or written; the others are the environment's, each its own.  The questions of one `stat`
+  -- are those of one moment — they have one number —, and the next question is another.)
+  let stamp := fun (which : String) => h.fsStampOf which ident p
+  let sec := fun (which : String) (k : Nat) => match stamp which with
+    | some ns => BitVec.ofNat 64 (ns / 1000000000)
+    | none => (fileTime env h.asked k path).1
+  let nsec := fun (which : String) (k : Nat) => match stamp which with
+    | some ns => BitVec.ofNat 64 (ns % 1000000000)
+    | none => (fileTime env h.asked k path).2
   let set := fun (acc : Heap) (f : String × Value) => acc.setFieldOf P attrs f.1 f.2
   [("st_mode", Value.int (BitVec.ofNat 32 (ty + perms))), ("st_ino", .long (lowBits 63 ino)),
    ("st_dev", .long (lowBits 32 dev)), ("st_rdev", .long 0#64), ("st_nlink", .int (BitVec.ofNat 32 links)),
    ("st_uid", .int (BitVec.ofNat 32 (owner.toNat % 65536))), ("st_gid", .int (BitVec.ofNat 32 ((owner.toNat / 65536) % 65536))),
    ("st_size", .long (BitVec.ofNat 64 size)),
-   ("st_atime_sec", .long time), ("st_atime_nsec", .long 0#64), ("st_mtime_sec", .long time), ("st_mtime_nsec", .long 0#64),
-   ("st_ctime_sec", .long time), ("st_ctime_nsec", .long 0#64), ("st_birthtime_sec", .long time), ("st_birthtime_nsec", .long 0#64)].foldl
-    set (h.asks 6)
+   ("st_atime_sec", .long (sec "atime" 0)), ("st_atime_nsec", .long (nsec "atime" 0)),
+   ("st_mtime_sec", .long (sec "mtime" 1)), ("st_mtime_nsec", .long (nsec "mtime" 1)),
+   ("st_ctime_sec", .long (fileTime env h.asked 2 path).1), ("st_ctime_nsec", .long (fileTime env h.asked 2 path).2),
+   -- (of the time of creation, the JDK's code for macOS takes the seconds: "rely on default
+   -- value of 0 for st_birthtime_nsec field on Darwin")
+   ("st_birthtime_sec", .long (sec "btime" 3)), ("birthtime_available", .int 1#32)].foldl
+    set h.ask
+
+/-- `chown(uid, gid)` on what is at `p` (a file: with the contents `ident`); -1 leaves the user
+    or the group as it is.  The owner it has already is no change; whether the system lets the
+    program make another one the owner is the environment's (EPERM if not). -/
+def Heap.fsChown (h : Heap) (env : Env) (refl : Meta) (ident : Nat) (p : List Nat) (uid gid : I32) : NativeResult :=
+  let now := match h.named.lookup (fsAbout "owner" ident p) with
+    | some o => o
+    | none => (env.answer h.asked "file owner" (p.map (BitVec.ofNat 64))).toNat
+  let u := bif decide (uid = -1#32) then now % 65536 else uid.toNat % 65536
+  let g := bif decide (gid = -1#32) then now / 65536 % 65536 else gid.toNat % 65536
+  bif decide (u = now % 65536) && decide (g = now / 65536 % 65536) then .ret none (h.asks 2)
+  else bif agrees (env.answer (h.asked + 1) "change of owner allowed" [BitVec.ofNat 64 u, BitVec.ofNat 64 g]) then
+    .ret none ((h.asks 2).fsKeep (fsAbout "owner" ident p) (u + 65536 * g))
+  else throwUnix refl "EPERM" (h.asks 2)
+
+/-- `chmod` as `java.io.File` does it: the permission bits of what is at `p` become `f` of
+    what they are (the program's, or the environment's); false if nothing is there. -/
+def Heap.fsChmod (h : Heap) (env : Env) (p : List Nat) (f : Nat → Nat) : NativeResult :=
+  match h.fsKind env p with
+  | (.absent, h1) => .ret (boolVal false) h1
+  | (k, h1) =>
+    let ty : Nat := match k with | .file => 32768 | .dir => 16384 | _ => 8192
+    (match h1.named.lookup (fsKey "mode" p) with
+     | some m => .ret (boolVal true) (h1.fsSetMode p (f m))
+     | none =>
+       .ret (boolVal true)
+         ((h1.fsSetMode p (f (choice 512 (env.answer h1.asked "file permissions" (BitVec.ofNat 64 ty :: p.map (BitVec.ofNat 64)))))).ask))
 
 /-- `stat` of the path into `attrs`: the heap, or the name of the error. -/
 def statPath (env : Env) (P : ClassTable) (h : Heap) (p : List Nat) (attrs : Nat) : Except (String × Heap) Heap :=
@@ -2699,6 +2981,134 @@ def statPath (env : Env) (P : ClassTable) (h : Heap) (p : List Nat) (attrs : Nat
      | .ok (a, h2) => .ok (h2.statInto env P attrs p .file (match h2.get? a with | some (.iarr _ d) => d.size | _ => 0) a)
      | .error _ => .error ("EACCES", h1.ask))
   | (k, h1) => .ok (h1.statInto env P attrs p k 0)
+
+/-! ### Calls by a path
+
+What `open`, `rmdir`, `unlink`, `rename` and `opendir` do with an absolute path: for the calls
+that name it from the working directory, and for those that name it from an open directory
+(`openat`, `unlinkat`, `renameat`, `fdopendir`). -/
+
+/-- `open` of what is at the absolute path `p`: a new descriptor. -/
+def openPath (env : Env) (refl : Meta) (h : Heap) (p : List Nat) (flags : I32) : NativeResult :=
+  match unixConst refl "O_WRONLY", unixConst refl "O_RDWR", unixConst refl "O_CREAT", unixConst refl "O_EXCL",
+        unixConst refl "O_TRUNC", unixConst refl "O_APPEND" with
+  | some wr, some rw, some cr, some ex, some tr, some ap =>
+    let has := fun (bit : Nat) => decide ((flags.toNat / bit) % 2 = 1)
+    let write := has wr || has rw
+    let opened := fun (data : Nat) (h' : Heap) =>
+      NativeResult.ret (some (.int (BitVec.ofNat 32 (h'.fdOpen data (has ap) !write).1))) (h'.fdOpen data (has ap) !write).2
+    (match h.fsKind env p with
+     -- (a directory can be opened to be read: the descriptor is on the directory, `Heap.dirOpen`)
+     | (.dir, h1) =>
+       bif write then throwUnix refl "EISDIR" h1
+       else .ret (some (.int (BitVec.ofNat 32 (h1.dirOpen p).1))) (h1.dirOpen p).2
+     | (.other, _) => .fail (.unsupported "opening something that is neither a file nor a directory")
+     | (.absent, h1) =>
+       bif has cr then
+         (match h1.fsKind env (parentPath p) with
+          | (.dir, h2) => opened (h2.fsCreate p).1 (h2.fsCreate p).2
+          | (.absent, h2) => throwUnix refl "ENOENT" h2
+          | (_, h2) => throwUnix refl "ENOTDIR" h2)
+       else throwUnix refl "ENOENT" h1
+     | (.file, h1) =>
+       bif has cr && has ex then throwUnix refl "EEXIST" h1
+       else bif has tr && write then opened (h1.fsCreate p).1 (h1.fsCreate p).2
+       else
+         (match h1.fsData env p with
+          | .ok (a, h2) => opened a h2
+          | .error _ => throwUnix refl "EACCES" h1.ask))
+  | _, _, _, _, _, _ => .fail (.unsupported "the flags of `open` on this platform are not known to the program")
+
+/-- What `open` and `openat` do with a name (`resolve last`: the absolute path the name stands
+    for, with a link at its end followed or not).  A link of the program's at the end of the
+    name is followed, unless the file must be a new one (`O_CREAT` with `O_EXCL`: the link is
+    there, `EEXIST`) or the program says that it must not be (`O_NOFOLLOW`: `ELOOP`). -/
+def openNamed (env : Env) (refl : Meta) (h : Heap) (flags : I32) (resolve : Bool → Option (List Nat)) : Option NativeResult :=
+  let has := fun (name : String) => match unixConst refl name with
+    | some bit => decide ((flags.toNat / bit) % 2 = 1)
+    | none => false
+  (resolve false).bind fun lp =>
+    bif (h.fsLink lp).isSome && has "O_CREAT" && has "O_EXCL" then some (throwUnix refl "EEXIST" h)
+    else bif (h.fsLink lp).isSome && has "O_NOFOLLOW" then some (throwUnix refl "ELOOP" h)
+    else (resolve true).map fun p => openPath env refl h p flags
+
+/-- `rmdir` of the absolute path `p`: a directory with nothing in it goes. -/
+def rmdirPath (env : Env) (refl : Meta) (h : Heap) (p : List Nat) : NativeResult :=
+  match h.fsKind env p with
+  | (.absent, h1) => throwUnix refl "ENOENT" h1
+  | (.dir, h1) =>
+    (match h1.fsEntries env p with
+     | ([], h2) => .ret none (h2.fsRecord p "gone" 0)
+     | (_, h2) => throwUnix refl "ENOTEMPTY" h2)
+  | (_, h1) => throwUnix refl "ENOTDIR" h1
+
+/-- `unlink` of the absolute path `p`. -/
+def unlinkPath (env : Env) (refl : Meta) (h : Heap) (p : List Nat) : NativeResult :=
+  match h.fsKind env p with
+  | (.absent, h1) => throwUnix refl "ENOENT" h1
+  -- (what `unlink` says about a directory depends on the system: EPERM or EISDIR)
+  | (.dir, _) => .fail (.unsupported "unlink of a directory")
+  | (_, h1) => .ret none (h1.fsRecord p "gone" 0)
+
+/-- `rename` of the absolute path `p` to `q`. -/
+def renamePath (env : Env) (refl : Meta) (h : Heap) (p q : List Nat) : NativeResult :=
+  match h.fsKind env p with
+  | (.absent, h1) => throwUnix refl "ENOENT" h1
+  | (.file, h1) =>
+    (match h1.fsKind env q, h1.fsData env p with
+     | (.dir, h2), _ => throwUnix refl "EISDIR" h2
+     | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
+     | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+     | (_, _), .ok (a, h3) =>
+       (match h3.fsKind env (parentPath q) with
+        | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+        | (.absent, h4) => throwUnix refl "ENOENT" h4
+        | (_, h4) => throwUnix refl "ENOTDIR" h4))
+  | (.dir, h1) =>
+    -- an empty directory the program made can move; one with contents is outside the model
+    (match h1.fsOwn p, h1.fsEntries env p, h1.fsKind env q with
+     | some .dir, ([], h2), (.absent, _) =>
+       (match h2.fsKind env (parentPath q) with
+        | (.dir, h3) => .ret none ((h3.fsRecord p "gone" 0).fsRecord q "dir" 0)
+        | (_, h3) => throwUnix refl "ENOENT" h3)
+     | _, _, _ => .fail (.unsupported "renaming a directory with contents, or onto something"))
+  | (.other, _) => .fail (.unsupported "renaming something that is neither a file nor a directory")
+
+/-- A new stream of the names in the directory at `p` (`opendir`): an array of the names, with
+    a cell that says how far it has been read (the handle is the address of the array).  Their
+    order is the environment's: where it starts in the order the model has them in. -/
+def dirStream (env : Env) (h : Heap) (p : List Nat) : NativeResult :=
+  -- (the directory is read: a time of access the program had set for it is the system's again)
+  match (h.fsForget (fsKey "atime" p)).fsEntries env p with
+  | (names, h2) =>
+    let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length])
+    let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
+    let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
+      (acc.1.push (.addr (acc.2.newBytes (utf8Of n)).1), (acc.2.newBytes (utf8Of n)).2)) (#[], h3)
+    .ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64]))
+
+/-- The absolute path that the C string at `addr` names for a call that goes by an open
+    directory (`openat`): from the root if the name starts there, else from the directory that
+    the descriptor `dfd` is on.  No name at all is nothing (`ENOENT`); the error `""`: the model
+    has no directory for the descriptor (`Heap.fdDir`). -/
+def dirPath (h : Heap) (dfd : I32) (addr : I64) (last : Bool) : Option (Except String (List Nat)) :=
+  (cstring h addr.toNat).map fun bs =>
+    bif bs.isEmpty then .error "ENOENT"
+    else
+      match (match utf16OfUtf8 bs, h.fdDir dfd.toNat with
+             | 47 :: name, _ => h.fsPath [] (47 :: name) last
+             | name, some (c :: cs) => h.fsPath (c :: cs) name last
+             | _, _ => none) with
+      | some p => .ok p
+      | none => .error ""
+
+/-- What a call says of a descriptor on a directory whose record is emptied. -/
+def noDirectory : NativeResult :=
+  .fail (.unsupported "a descriptor on a directory that the program has closed, or whose directory it has removed or renamed")
+
+/-- What a call by an open directory says when `dirPath` gives no path. -/
+def dirError (refl : Meta) (h : Heap) (e : String) : NativeResult :=
+  bif e.isEmpty then noDirectory else throwUnix refl e h
 
 /-- The descriptor number in the `java.io.FileDescriptor` at `d`. -/
 def fdNum (P : ClassTable) (h : Heap) (d : Ref) : Option Nat :=
@@ -3552,6 +3962,8 @@ def Heap.sockToEnv (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : 
 inductive Connecting where
   | made (h : Heap)
   | refused (h : Heap)
+  /-- The system has no address for the attempt (EADDRNOTAVAIL). -/
+  | unassignable (h : Heap)
   | other (r : NativeResult)
 
 /-- The end of the attempt of socket `n` to connect to an address and port. -/
@@ -3560,9 +3972,10 @@ def sockConnecting (env : Env) (h : Heap) (n : Nat) (remote : List Nat) (port : 
   match h.sstate n with
   | some 1 =>
     bif h.isDgram n then .other (dgramConnect env h n dst port)
-    -- (no socket has port 0: how the attempt fails is the system's — refused on one, "can't
-    -- assign requested address" on another)
-    else bif decide (port = 0) then .other (.fail (.unsupported "a connection to port 0"))
+    -- (no socket has port 0: how the attempt fails is the system's — "can't assign requested
+    -- address" on one, as on macOS, refused on another)
+    else bif decide (port = 0) then
+      (bif agrees (env.answer h.asked "connection to port 0 has no address" []) then .unassignable h.ask else .refused h.ask)
     else bif isLoopbackAddr dst || isAnyAddr dst then
       -- this machine: a socket of the program that listens on the port, at that address or at
       -- the wildcard address
@@ -3622,6 +4035,7 @@ def sockConnect (env : Env) (refl : Meta) (h : Heap) (n : Nat) (remote : List Na
   | .refused h' =>
     bif later then .ret (some (.int (-2#32))) (h'.sset n "connecting" 2)
     else throwNet refl "connectException" (utf16 "Connection refused") h'
+  | .unassignable h' => throwNet refl "bindException" (utf16 "Can't assign requested address") h'
   | .other r => r
 
 /-- The answer to the connection socket `n` is making without blocking (`connecting`: 1 it
@@ -3811,13 +4225,15 @@ def Heap.sockSpace (h : Heap) (n : Nat) : Nat :=
 
 /-- Can a writer on socket `n` go on: there is room — or the write does not wait for room (the
     other end is closed or the connection reset: the bytes are lost; the socket is not
-    connected: the write fails)? -/
+    connected: the write fails)?  (An end that shuts its input down while the connection to
+    it is full is outside the model — `Net.shutdown` —: when its writer may go on is the
+    system's own.  Otherwise there is room, and stays: what is written from then on is lost.) -/
 def Heap.sockWritable (h : Heap) (n : Nat) : Bool :=
   (h.sget n "reset").isSome ||
     (match h.sstate n with
      | some 3 =>
        (match h.sget n "peer" with
-        | some m => h.sstate m == some 5 || (h.sget m "shutrd").isSome || decide (0 < h.sockSpace n)
+        | some m => h.sstate m == some 5 || decide (0 < h.sockSpace n)
         | none => true)
      | some 4 => decide (0 < h.sockSpace n)
      | _ => true)
@@ -3985,14 +4401,16 @@ def groupRecord (group : List Nat) (kind iface : Nat) (source : List Nat) : List
   [group.length] ++ group ++ [kind] ++ be32 iface ++ [source.length] ++ source
 
 /-- `Net.joinOrDrop4/6`, `blockOrUnblock4/6`: add a record to a list of socket `n`, or take
-    it away.  Whether the system lets the socket join there is its own: yes (0); not this kind
-    of membership, with a source (-2, `IOStatus.UNAVAILABLE`); or it fails (`unsupported`). -/
+    it away.  Whether the system lets the socket join there — a group for every sender, for
+    one source, or without one source — is its own: yes (0); not this kind of membership, with
+    a source (-2, `IOStatus.UNAVAILABLE`); or it fails (`unsupported`). -/
 def groupChange (env : Env) (h : Heap) (n : Nat) (add : Bool) (list : String) (group : List Nat) (kind iface : Nat)
     (source : List Nat) : NativeResult :=
   let r := groupRecord (canonAddr group) kind iface (canonAddr source)
   let others := (h.slist n list).filter fun a => !(h.bytesAt a == r)
   bif add then
-    let x := choice 3 (env.answer h.asked "group membership" [BitVec.ofNat 64 kind, BitVec.ofNat 64 iface])
+    let x := choice 3 (env.answer h.asked "group membership"
+                         [BitVec.ofNat 64 kind, BitVec.ofNat 64 iface, BitVec.ofNat 64 source.length])
     bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))
     else bif decide (x = 1) && !source.isEmpty then .ret (some (.int (-2#32))) h.ask
     else .fail (.unsupported "a group membership the system refuses")
@@ -4272,6 +4690,55 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       match inetBytes P h ia with
       | some addr => sockBind env refl h n addr port.toNat
       | none => .fail .stuck)
+  -- Sockets with the name of a file (AF_UNIX).  In the model such a socket is a stream socket
+  -- of this machine with a port no other kind of socket has (65536 and the socket's number),
+  -- which the name stands for: the name is in the file system from `bind` on, as what is
+  -- neither a file nor a directory, and stays when the socket is closed.  A connection is
+  -- to a socket of the program's that listens at the name.
+  | "sun/nio/ch/UnixDomainSockets.init:()Z", [] => some (.ret (boolVal true) h)
+  | "sun/nio/ch/UnixDomainSockets.socket0:()I", [] =>
+    some (.ret (some (.int (BitVec.ofNat 32 (h.sockNew false).1))) ((h.sockNew false).2.sset (h.sockNew false).1 "unix" 1))
+  | "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", [.ref d, .ref (.addr pa)] =>
+    some (sock d fun n =>
+      match h.fsPath (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) false with
+      | some p =>
+        bif (h.sget n "port").isSome then throwNet refl "socketException" (utf16 "Invalid argument") h
+        else
+          (match h.fsKind env p with
+           | (.absent, h1) =>
+             (match h1.fsKind env (parentPath p) with
+              | (.dir, h2) =>
+                .ret none (((((h2.newBytes (h.bytesAt pa)).2.fsRecord p "socket" n).ssetAddr n "addr" [127, 0, 0, 1]).sset n "port" (65536 + n)).sset n
+                  "unixpath" (h2.newBytes (h.bytesAt pa)).1)
+              | (.absent, h2) => throwNet refl "socketException" (utf16 "No such file or directory") h2
+              | (_, h2) => throwNet refl "socketException" (utf16 "Not a directory") h2)
+           | (_, h1) => throwNet refl "bindException" (utf16 "Address already in use") h1)
+      | none => .fail (.unsupported "a socket at a name the model cannot follow"))
+  | "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I", [.ref d, .ref (.addr pa)] =>
+    some (sock d fun n =>
+      match h.fsPath (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) true with
+      | some p =>
+        (match h.named.lookup (fsKey "socket" p) with
+         | some m =>
+           bif h.sstate m == some 2 then sockConnect env refl h n [127, 0, 0, 1] (65536 + m)
+           else throwNet refl "connectException" (utf16 "Connection refused") h
+         | none =>
+           (match h.fsKind env p with
+            | (.absent, h1) => throwNet refl "socketException" (utf16 "No such file or directory") h1
+            | (_, h1) => .fail (.unsupported "a connection to a socket at a name that the program has not bound one to")))
+      | none => .fail (.unsupported "a socket at a name the model cannot follow"))
+  -- the name an end is bound to (none: the bytes of no name): its own, or — for the end the
+  -- program got by `accept` — that of the socket that listens
+  | "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B", [.ref d] =>
+    some (sock d fun n =>
+      let listener := (h.sget n "port").bind fun port => bif decide (65536 ≤ port) then h.sget (port - 65536) "unixpath" else none
+      let bytes := match (h.sget n "unixpath").orElse fun _ => listener with | some a => h.bytesAt a | none => []
+      .ret (some (.ref (.addr (h.newBytes bytes).1))) (h.newBytes bytes).2)
+  | "java/net/ModelNet.unixPathOf:(Ljava/io/FileDescriptor;Z)[B", [.ref d, .int remote] =>
+    some (sock d fun n =>
+      let of := bif decide (remote = 0#32) then some n else h.sget n "peer"
+      let bytes := match of.bind fun m => h.sget m "unixpath" with | some a => h.bytesAt a | none => []
+      .ret (some (.ref (.addr (h.newBytes bytes).1))) (h.newBytes bytes).2)
   | "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V", [.ref d, .int backlog] =>
     some (sock d fun n =>
       bif h.sstate n == some 1 && (h.sget n "port").isSome && !h.isDgram n then
@@ -4285,11 +4752,18 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V", [.ref d, .int how] =>
     some (sock d fun n =>
       let h1 := bif decide (how = 0#32) then h else h.sockEnd n
-      .ret none (bif decide (how = 1#32) then h1 else h1.sset n "shutrd" 1))
+      -- (input shut down — 0, or 2 with the output —: what the other end has sent and this
+      -- end has not read is dropped, and what it writes from now on is lost.  If the
+      -- connection to this end is full, its writer waits for room: the system lets it go on
+      -- when it likes — at once, after a while —, which the model does not follow.)
+      let full := match h.sstate n, h.sget n "peer" with
+        | some 3, some m => h.sstate m == some 3 && decide (h.sockSpace m = 0)
+        | _, _ => false
+      bif decide (how = 1#32) then .ret none h1
+      else bif full then .fail (.unsupported "shutting down the input of a connection that is full (when its writer goes on is the system's own)")
+      else .ret none (h1.sset n "shutrd" 1))
   | "sun/nio/ch/Net.localPort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
     some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "port").getD 0)))) h)
-  | "sun/nio/ch/Net.remotePort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
-    some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "rport").getD 0)))) h)
   | "java/net/ModelNet.remotePortOf:(Ljava/io/FileDescriptor;)I", [.ref d] =>
     some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "rport").getD 0)))) h)
   -- the address of an end, as bytes: an end without one has the wildcard address of the socket's family
@@ -4609,10 +5083,11 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
 def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
   let cwd := utf16 env.cwd
   match key, args with
-  -- what the operating system can do: no `openat` family, no extended attributes, no birth
-  -- time (the JDK then takes the plain calls)
-  | "sun/nio/fs/UnixNativeDispatcher.init:()I", [] => some (.ret (some (.int 0#32)) h)
-  | "sun/nio/fs/UnixNativeDispatcher.fchmodatNoFollowSupported0:()Z", [] => some (.ret (boolVal false) h)
+  -- what the operating system can do (that of the JDK the program has the classes of, macOS):
+  -- the calls by an open directory (`openat`: 2), attributes of the user's own (8), the time a
+  -- file was made (65536); and `fchmodat` for a link itself
+  | "sun/nio/fs/UnixNativeDispatcher.init:()I", [] => some (.ret (some (.int 65546#32)) h)
+  | "sun/nio/fs/UnixNativeDispatcher.fchmodatNoFollowSupported0:()Z", [] => some (.ret (boolVal true) h)
   | "sun/nio/fs/UnixNativeDispatcher.getcwd:()[B", [] =>
     some (.ret (some (.ref (.addr (h.newBytes (utf8Of cwd)).1))) (h.newBytes (utf8Of cwd)).2)
   | "sun/nio/fs/UnixNativeDispatcher.strerror:(I)[B", [.int n] =>
@@ -4638,9 +5113,25 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
         | .ok h' => .ret none h'
         | .error (e, h') => throwUnix refl e h'
   | "sun/nio/fs/UnixNativeDispatcher.fstat0:(ILsun/nio/fs/UnixFileAttributes;)V", [.int fd, .ref (.addr attrs)] =>
-    (match h.fdState fd.toNat with
-     | some (_, dc, _, d) => some (.ret none (h.statInto env P attrs [] .file d.size dc))
-     | none => some (.fail (.unsupported "a descriptor the model has no record of")))
+    (match h.fdState fd.toNat, h.fdDir fd.toNat with
+     -- (a file, under a name the program has for it, if it has one left: permissions go by the name)
+     | some (_, dc, _, d), _ => some (.ret none (h.statInto env P attrs ((h.fdName dc).getD []) .file d.size dc))
+     | none, some (c :: cs) => some (.ret none (h.statInto env P attrs (c :: cs) .dir 0))
+     | none, some [] => some noDirectory
+     | none, none => some (.fail (.unsupported "a descriptor the model has no record of")))
+  -- fstatat0(dfd, path, flag, attrs): `stat` of a name in an open directory, or `lstat`
+  -- (flag `AT_SYMLINK_NOFOLLOW`)
+  | "sun/nio/fs/UnixNativeDispatcher.fstatat0:(IJILsun/nio/fs/UnixFileAttributes;)V", [.int dfd, .long pa, .int flag, .ref (.addr attrs)] =>
+    (dirPath h dfd pa (decide (flag = 0#32))).map fun r =>
+      match r with
+      | .error e => dirError refl h e
+      | .ok p =>
+        match (bif decide (flag = 0#32) then none else h.fsLink p) with
+        | some target => .ret none (h.statInto env P attrs p .other target.length 0 true)
+        | none =>
+          match statPath env P h p attrs with
+          | .ok h' => .ret none h'
+          | .error (e, h') => throwUnix refl e h'
   -- access0(path, mode): the error number, 0 for none.  Whether something is there is the
   -- model's (mode 0); whether the program may read, write or execute it is the environment's.
   | "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I", [.long pa, .int mode] =>
@@ -4663,45 +5154,177 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (_, h1) => .ret none (h1.fsSetMode p mode.toNat)
-  -- open0(path, flags, mode): a new descriptor
-  | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int _] =>
+  -- fchmod0(fd, mode): of an open file — its permissions go by its names — or directory
+  | "sun/nio/fs/UnixNativeDispatcher.fchmod0:(II)V", [.int fd, .int mode] =>
+    (match h.fdState fd.toNat, h.fdDir fd.toNat with
+     | some (_, dc, _, _), _ =>
+       (match h.fdName dc with
+        | some p => some (.ret none (h.fsSetMode p mode.toNat))
+        | none => some (.fail (.unsupported "the permissions of an open file that has no name left")))
+     | none, some (c :: cs) => some (.ret none (h.fsSetMode (c :: cs) mode.toNat))
+     | none, some [] => some noDirectory
+     | none, none => some (.fail (.unsupported "a descriptor the model has no record of")))
+  -- fchmodat0(dfd, path, mode, flag): of a name in an open directory; with the flag
+  -- `AT_SYMLINK_NOFOLLOW`, of a link itself
+  | "sun/nio/fs/UnixNativeDispatcher.fchmodat0:(IJII)V", [.int dfd, .long pa, .int mode, .int flag] =>
+    (dirPath h dfd pa (decide (flag = 0#32))).map fun r =>
+      match r with
+      | .error e => dirError refl h e
+      | .ok p =>
+        match h.fsKind env p with
+        | (.absent, h1) => throwUnix refl "ENOENT" h1
+        | (_, h1) => .ret none (h1.fsSetMode p mode.toNat)
+  -- link0(existing, new): a second name for a file of the program's — the same contents, the
+  -- same permissions under both names (which the file has from now on: the environment's, if
+  -- the program had set none).  A directory has no second name (EPERM).
+  | "sun/nio/fs/UnixNativeDispatcher.link0:(JJ)V", [.long ea, .long na] =>
+    (match linkPathAt env h ea, linkPathAt env h na with
+     | some e, some p =>
+       some (match h.fsKind env e with
+        | (.absent, h1) => throwUnix refl "ENOENT" h1
+        | (.dir, h1) => throwUnix refl "EPERM" h1
+        | (.file, h1) =>
+          (match h1.fsData env e with
+           | .ok (a, h2) =>
+             (match h2.fsKind env p with
+              | (.absent, h3) =>
+                (match h3.fsKind env (parentPath p) with
+                 | (.dir, h4) =>
+                   let m := match h4.named.lookup (fsKey "mode" e) with
+                     | some m => m
+                     | none => choice 512 (env.answer h4.asked "file permissions" (BitVec.ofNat 64 32768 :: e.map (BitVec.ofNat 64)))
+                   .ret none (((h4.fsRecord p "file" a).fsSetMode e m).ask)
+                 | (.absent, h4) => throwUnix refl "ENOENT" h4
+                 | (_, h4) => throwUnix refl "ENOTDIR" h4)
+              | (_, h3) => throwUnix refl "EEXIST" h3)
+           | .error _ => .fail (.unsupported "a second name for a file the program cannot read"))
+        | (_, h1) => .fail (.unsupported "a second name for what is neither a file nor a directory"))
+     | _, _ => none)
+  -- chown0(path, uid, gid), lchown0 (the link itself), fchown0(fd, uid, gid)
+  | "sun/nio/fs/UnixNativeDispatcher.chown0:(JII)V", [.long pa, .int uid, .int gid] =>
     (pathAt env h pa).map fun p =>
-      match unixConst refl "O_WRONLY", unixConst refl "O_RDWR", unixConst refl "O_CREAT", unixConst refl "O_EXCL",
-            unixConst refl "O_TRUNC", unixConst refl "O_APPEND" with
-      | some wr, some rw, some cr, some ex, some tr, some ap =>
-        let has := fun (bit : Nat) => decide ((flags.toNat / bit) % 2 = 1)
-        let write := has wr || has rw
-        let opened := fun (data : Nat) (h' : Heap) =>
-          NativeResult.ret (some (.int (BitVec.ofNat 32 (h'.fdOpen data (has ap) !write).1))) (h'.fdOpen data (has ap) !write).2
-        (match h.fsKind env p with
-         | (.dir, h1) =>
-           bif write then throwUnix refl "EISDIR" h1 else .fail (.unsupported "a descriptor on a directory")
-         | (.other, _) => .fail (.unsupported "opening something that is neither a file nor a directory")
-         | (.absent, h1) =>
-           bif has cr then
-             (match h1.fsKind env (parentPath p) with
-              | (.dir, h2) => opened (h2.fsCreate p).1 (h2.fsCreate p).2
-              | (.absent, h2) => throwUnix refl "ENOENT" h2
-              | (_, h2) => throwUnix refl "ENOTDIR" h2)
-           else throwUnix refl "ENOENT" h1
-         | (.file, h1) =>
-           bif has cr && has ex then throwUnix refl "EEXIST" h1
-           else bif has tr && write then opened (h1.fsCreate p).1 (h1.fsCreate p).2
-           else
-             (match h1.fsData env p with
-              | .ok (a, h2) => opened a h2
-              | .error _ => throwUnix refl "EACCES" h1.ask))
-      | _, _, _, _, _, _ => .fail (.unsupported "the flags of `open` on this platform are not known to the program")
-  | "sun/nio/fs/UnixNativeDispatcher.close0:(I)V", [.int _] => some (.ret none h)
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (.file, h1) =>
+        (match h1.fsData env p with
+         | .ok (a, h2) => h2.fsChown env refl a p uid gid
+         | .error _ => h1.ask.fsChown env refl 0 p uid gid)
+      | (_, h1) => h1.fsChown env refl 0 p uid gid
+  | "sun/nio/fs/UnixNativeDispatcher.lchown0:(JII)V", [.long pa, .int uid, .int gid] =>
+    (linkPathAt env h pa).map fun p =>
+      match h.fsKind env p with
+      | (.absent, h1) => throwUnix refl "ENOENT" h1
+      | (.file, h1) =>
+        (match h1.fsData env p with
+         | .ok (a, h2) => h2.fsChown env refl a p uid gid
+         | .error _ => h1.ask.fsChown env refl 0 p uid gid)
+      | (_, h1) => h1.fsChown env refl 0 p uid gid
+  | "sun/nio/fs/UnixNativeDispatcher.fchown0:(III)V", [.int fd, .int uid, .int gid] =>
+    (match h.fdState fd.toNat, h.fdDir fd.toNat with
+     | some (_, dc, _, _), _ => some (h.fsChown env refl dc [] uid gid)
+     | none, some (c :: cs) => some (h.fsChown env refl 0 (c :: cs) uid gid)
+     | none, some [] => some noDirectory
+     | none, none => some (.fail (.unsupported "the owner of what is no open file of the program's")))
+  -- futimens0(fd, access, modification), utimensat0(dirfd, path, access, modification, flags):
+  -- the times of a file, in nanoseconds since 1970, as the JDK gives both
+  | "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V", [.int fd, .long access, .long modification] =>
+    (bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported "a time of a file before 1970"))
+     else
+       match h.fdState fd.toNat, h.fdDir fd.toNat with
+       | some (_, dc, _, _), _ => some (.ret none (h.fsStamp dc [] access.toNat modification.toNat))
+       | none, some (c :: cs) => some (.ret none (h.fsStamp 0 (c :: cs) access.toNat modification.toNat))
+       | none, some [] => some noDirectory
+       | none, none => some (.fail (.unsupported "the times of what is no open file of the program's")))
+  -- fsetattrlist0(fd, attribute, modification, access, creation, options) (macOS): the JDK
+  -- sets the time of creation with it, in nanoseconds since 1970; `stat` reports its seconds
+  | "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V", [.int fd, .int attr, .long _, .long _, .long created, .long _] =>
+    (bif !(unixConst refl "ATTR_CMN_CRTIME" == some attr.toNat) then
+       some (.fail (.unsupported "setting other attributes of a file than the time of its creation (`fsetattrlist`)"))
+     else bif created.slt 0#64 then some (.fail (.unsupported "a time of a file before 1970"))
+     else
+       match h.fdState fd.toNat, h.fdDir fd.toNat with
+       | some (_, dc, _, _), _ => some (.ret none (h.fsKeep (fsAbout "btime" dc []) created.toNat))
+       | none, some (c :: cs) => some (.ret none (h.fsKeep (fsAbout "btime" 0 (c :: cs)) created.toNat))
+       | none, some [] => some noDirectory
+       | none, none => some (.fail (.unsupported "the times of what is no open file of the program's")))
+  | "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V", [.int _, .long pa, .long access, .long modification, .int flags] =>
+    (bif decide (flags = 0#32) then pathAt env h pa else linkPathAt env h pa).map fun p =>
+      bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported "a time of a file before 1970")
+      else
+        match h.fsKind env p with
+        | (.absent, h1) => throwUnix refl "ENOENT" h1
+        | (.file, h1) =>
+          (match h1.fsData env p with
+           | .ok (a, h2) => .ret none (h2.fsStamp a p access.toNat modification.toNat)
+           | .error _ => throwUnix refl "EACCES" h1.ask)
+        | (.dir, h1) => .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
+        | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory")
+  -- Attributes of the user's own on an open file (`fsetxattr`, `fgetxattr`, `fremovexattr`,
+  -- `flistxattr`): a name and bytes, kept with the file's contents.  The model has those the
+  -- program has set; what a system adds of its own it does not have.
+  | "sun/nio/fs/UnixNativeDispatcher.fsetxattr0:(IJJI)V", [.int fd, .long na, .long va, .int len] =>
+    (match h.xattrOf fd.toNat, cstring h na.toNat with
+     | some pre, some name =>
+       some (match (bif decide (len = 0#32) then some [] else (byteLoc h .null va.toNat).bind fun l => h.readBytes l.1 l.2 len.toNat) with
+        | some value => .ret none ((h.newBytes value).2.fsKeep (xattrKey pre name) (h.newBytes value).1)
+        | none => unsafeOutside)
+     | _, _ => none)
+  | "sun/nio/fs/UnixNativeDispatcher.fgetxattr0:(IJJI)I", [.int fd, .long na, .long va, .int len] =>
+    (match h.xattrOf fd.toNat, cstring h na.toNat with
+     | some pre, some name =>
+       some (match h.named.lookup (xattrKey pre name) with
+        | some a =>
+          bif decide (len = 0#32) then .ret (some (.int (BitVec.ofNat 32 (h.bytesAt a).length))) h
+          else bif decide (len.toNat < (h.bytesAt a).length) then throwUnix refl "ERANGE" h
+          else
+            (match (byteLoc h .null va.toNat).bind fun l => h.writeBytes l.1 l.2 (h.bytesAt a) with
+             | some h' => .ret (some (.int (BitVec.ofNat 32 (h.bytesAt a).length))) h'
+             | none => unsafeOutside)
+        | none => throwUnix refl "XATTR_NOT_FOUND" h)
+     | _, _ => none)
+  | "sun/nio/fs/UnixNativeDispatcher.fremovexattr0:(IJ)V", [.int fd, .long na] =>
+    (match h.xattrOf fd.toNat, cstring h na.toNat with
+     | some pre, some name =>
+       some (bif (h.named.lookup (xattrKey pre name)).isSome then .ret none (h.fsForget (xattrKey pre name))
+             else throwUnix refl "XATTR_NOT_FOUND" h)
+     | _, _ => none)
+  -- (the names, each with a NUL after it, in the order in which the program set them)
+  | "sun/nio/fs/UnixNativeDispatcher.flistxattr:(IJI)I", [.int fd, .long la, .int size] =>
+    (match h.xattrOf fd.toNat with
+     | some pre =>
+       let names := (h.named.filter fun e => e.1.startsWith pre).reverse.flatMap fun e =>
+         ((e.1.drop pre.length).toString.toList.map Char.toNat) ++ [0]
+       some (bif decide (size = 0#32) then .ret (some (.int (BitVec.ofNat 32 names.length))) h
+             else bif decide (size.toNat < names.length) then throwUnix refl "ERANGE" h
+             else
+               (match (byteLoc h .null la.toNat).bind fun l => h.writeBytes l.1 l.2 names with
+                | some h' => .ret (some (.int (BitVec.ofNat 32 names.length))) h'
+                | none => unsafeOutside))
+     | none => none)
+  -- open0(path, flags, mode): a new descriptor; openat0(dfd, path, flags, mode): the name is
+  -- one in the open directory `dfd`
+  | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int _] =>
+    openNamed env refl h flags fun last => bif last then pathAt env h pa else linkPathAt env h pa
+  | "sun/nio/fs/UnixNativeDispatcher.openat0:(IJII)I", [.int dfd, .long pa, .int flags, .int _] =>
+    (dirPath h dfd pa false).bind fun r =>
+      match r with
+      | .error e => some (dirError refl h e)
+      | .ok _ => openNamed env refl h flags fun last => (dirPath h dfd pa last).bind fun r' => r'.toOption
+  -- (closed, a descriptor on a directory is none of the program's any more)
+  | "sun/nio/fs/UnixNativeDispatcher.close0:(I)V", [.int fd] => some (.ret none (h.dirClose fd.toNat))
   | "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", [.int _] => some (.ret none h)
+  -- dup(fd): one more descriptor on the same open file (one position for both), or on the
+  -- same directory
   | "sun/nio/fs/UnixNativeDispatcher.dup:(I)I", [.int fd] =>
-    (match h.fdState fd.toNat with
-     | some (pc, dc, _, _) =>
-       let n := 3 + (h.named.filter fun p =>
-         p.1.startsWith "descriptor " && !p.1.endsWith " data" && !p.1.endsWith " append" && !p.1.endsWith " readonly").length
-       let key' := "descriptor " ++ toString n
-       some (.ret (some (.int (BitVec.ofNat 32 n))) { h with named := (key', pc) :: (key' ++ " data", dc) :: h.named })
-     | none => some (.fail (.unsupported "a descriptor the model has no record of")))
+    (match h.fdDir fd.toNat, h.fdState fd.toNat with
+     | some p, _ => some (.ret (some (.int (BitVec.ofNat 32 (h.dirOpen p).1))) (h.dirOpen p).2)
+     | none, some (pc, dc, _, _) =>
+       let key' := "descriptor " ++ toString h.fdNext
+       let also := fun (what : String) =>
+         bif (h.named.lookup ("descriptor " ++ toString fd.toNat ++ what)).isSome then [(key' ++ what, 0)] else []
+       some (.ret (some (.int (BitVec.ofNat 32 h.fdNext)))
+         { h with named := (key', pc) :: (key' ++ " data", dc) :: also " append" ++ also " readonly" ++ h.named })
+     | none, none => some (.fail (.unsupported "a descriptor the model has no record of")))
   -- mkdir, rmdir, unlink, rename
   -- UTIFileTypeDetector.probe0(extension): the type of content the system (macOS) knows for
   -- the extension of a file's name, or `null`: the environment's
@@ -4798,45 +5421,25 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
          | (_, h2) => throwUnix refl "ENOTDIR" h2)
       | (_, h1) => throwUnix refl "EEXIST" h1
   | "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V", [.long pa] =>
-    (linkPathAt env h pa).map fun p =>
-      match h.fsKind env p with
-      | (.absent, h1) => throwUnix refl "ENOENT" h1
-      | (.dir, h1) =>
-        (match h1.fsEntries env p with
-         | ([], h2) => .ret none (h2.fsRecord p "gone" 0)
-         | (_, h2) => throwUnix refl "ENOTEMPTY" h2)
-      | (_, h1) => throwUnix refl "ENOTDIR" h1
+    (linkPathAt env h pa).map fun p => rmdirPath env refl h p
   | "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", [.long pa] =>
-    (linkPathAt env h pa).map fun p =>
-      match h.fsKind env p with
-      | (.absent, h1) => throwUnix refl "ENOENT" h1
-      -- (what `unlink` says about a directory depends on the system: EPERM or EISDIR)
-      | (.dir, _) => .fail (.unsupported "unlink of a directory")
-      | (_, h1) => .ret none (h1.fsRecord p "gone" 0)
+    (linkPathAt env h pa).map fun p => unlinkPath env refl h p
   | "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V", [.long fa, .long ta] =>
     (match linkPathAt env h fa, linkPathAt env h ta with
-     | some p, some q =>
-       some (match h.fsKind env p with
-        | (.absent, h1) => throwUnix refl "ENOENT" h1
-        | (.file, h1) =>
-          (match h1.fsKind env q, h1.fsData env p with
-           | (.dir, h2), _ => throwUnix refl "EISDIR" h2
-           | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
-           | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
-           | (_, _), .ok (a, h3) =>
-             (match h3.fsKind env (parentPath q) with
-              | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
-              | (.absent, h4) => throwUnix refl "ENOENT" h4
-              | (_, h4) => throwUnix refl "ENOTDIR" h4))
-        | (.dir, h1) =>
-          -- an empty directory the program made can move; one with contents is outside the model
-          (match h1.fsOwn p, h1.fsEntries env p, h1.fsKind env q with
-           | some .dir, ([], h2), (.absent, _) =>
-             (match h2.fsKind env (parentPath q) with
-              | (.dir, h3) => .ret none ((h3.fsRecord p "gone" 0).fsRecord q "dir" 0)
-              | (_, h3) => throwUnix refl "ENOENT" h3)
-           | _, _, _ => .fail (.unsupported "renaming a directory with contents, or onto something"))
-        | (.other, _) => .fail (.unsupported "renaming something that is neither a file nor a directory"))
+     | some p, some q => some (renamePath env refl h p q)
+     | _, _ => none)
+  -- unlinkat0(dfd, path, flag): `unlink` of a name in an open directory, or `rmdir` (flag
+  -- `AT_REMOVEDIR`); renameat0(fromfd, from, tofd, to): `rename` between open directories
+  | "sun/nio/fs/UnixNativeDispatcher.unlinkat0:(IJI)V", [.int dfd, .long pa, .int flag] =>
+    (dirPath h dfd pa false).map fun r =>
+      match r with
+      | .error e => dirError refl h e
+      | .ok p => bif decide (flag = 0#32) then unlinkPath env refl h p else rmdirPath env refl h p
+  | "sun/nio/fs/UnixNativeDispatcher.renameat0:(IJIJ)V", [.int ffd, .long fa, .int tfd, .long ta] =>
+    (match dirPath h ffd fa false, dirPath h tfd ta false with
+     | some (.ok p), some (.ok q) => some (renamePath env refl h p q)
+     | some (.error e), some _ => some (dirError refl h e)
+     | some _, some (.error e) => some (dirError refl h e)
      | _, _ => none)
   -- realpath0: the path must exist; `.` and `..` are resolved in the name, links by the environment
   | "sun/nio/fs/UnixNativeDispatcher.realpath0:(J)[B", [.long pa] =>
@@ -4853,15 +5456,17 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     (pathAt env h pa).map fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
-      | (.dir, h1) =>
-        (match h1.fsEntries env p with
-         | (names, h2) =>
-           let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length])
-           let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
-           let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
-             (acc.1.push (.addr (acc.2.newBytes (utf8Of n)).1), (acc.2.newBytes (utf8Of n)).2)) (#[], h3)
-           .ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64])))
+      | (.dir, h1) => dirStream env h1 p
       | (_, h1) => throwUnix refl "ENOTDIR" h1
+  -- fdopendir(fd): the stream of the directory that the descriptor is on; it has the
+  -- descriptor from now on (`closedir` closes it)
+  | "sun/nio/fs/UnixNativeDispatcher.fdopendir:(I)J", [.int fd] =>
+    (match h.fdDir fd.toNat with
+     | some (c :: cs) => some (dirStream env (h.dirClose fd.toNat) (c :: cs))
+     | some [] => some noDirectory
+     | none =>
+       bif (h.fdState fd.toNat).isSome then some (throwUnix refl "ENOTDIR" h)
+       else some (.fail (.unsupported "a descriptor the model has no record of")))
   | "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B", [.long dir] =>
     (match h.get? dir.toNat, h.get? (dir.toNat + 1) with
      | some (.rarr _ names), some (.larr _ pos) =>
@@ -4872,29 +5477,21 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- copying: the bytes of the open file `src` from its position to its end go to `dst`
   | "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V", [.int dst, .int src, .long _, .int _, .long _] =>
     (match h.fdState src.toNat with
-     | some (pc, _, pos, d) =>
-       (match (h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with
+     | some (pc, dc, pos, d) =>
+       (match ((h.setPosition pc d.size).fsForget ("atime@" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with
         | some h' => some (.ret none h')
         | none => some (.fail (.unsupported "a descriptor the model has no record of")))
      | none => some (.fail (.unsupported "a descriptor the model has no record of")))
-  -- copying inside the operating system (macOS `fcopyfile`, Linux `copy_file_range` or
-  -- `sendfile`): the same bytes
+  -- copying inside the operating system (macOS `fcopyfile`): the same bytes
   | "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I", [.int dst, .int src, .long _] =>
     (match h.fdState src.toNat with
-     | some (pc, _, pos, d) =>
-       ((h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
+     | some (pc, dc, pos, d) =>
+       (((h.setPosition pc d.size).fsForget ("atime@" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
          .ret (some (.int 0#32)) h'
      | none => none)
-  | "sun/nio/fs/LinuxFileSystem.directCopy0:(IIJ)I", [.int dst, .int src, .long _] =>
-    (match h.fdState src.toNat with
-     | some (pc, _, pos, d) =>
-       ((h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
-         .ret (some (.int 0#32)) h'
-     | none => none)
-  -- (Linux: advice to the kernel about how a file will be read; the dispatcher's own set-up)
-  | "sun/nio/fs/LinuxNativeDispatcher.posix_fadvise:(IJJI)I", [.int _, .long _, .long _, .int _] => some (.ret (some (.int 0#32)) h)
-  | "sun/nio/fs/LinuxNativeDispatcher.init:()V", [] => some (.ret none h)
-  -- macOS: clonefile makes `dst` (which must not exist) a copy of the file `src`
+  -- macOS: clonefile makes `dst` (which must not exist) a copy of the file `src`, with its
+  -- permissions (which the file has from now on: the environment's, if the program had set
+  -- none), the times the program has set and the attributes of the user's own
   | "sun/nio/fs/BsdNativeDispatcher.clonefile0:(JJI)I", [.long sa, .long da, .int _] =>
     (match pathAt env h sa, pathAt env h da, unixConst refl "ENOENT", unixConst refl "EEXIST", unixConst refl "ENOTSUP" with
      | some p, some q, some enoent, some eexist, some enotsup =>
@@ -4903,7 +5500,12 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
           (match h1.fsKind env q, h1.fsData env p with
            | (.absent, h2), .ok (a, _) =>
              (match h2.fsKind env (parentPath q), h2.get? a with
-              | (.dir, h3), some (.iarr _ d) => .ret (some (.int 0#32)) ((h3.alloc (.iarr .byte d)).fsRecord q "file" h3.size)
+              | (.dir, h3), some (.iarr _ d) =>
+                let m := match h3.named.lookup (fsKey "mode" p) with
+                  | some m => m
+                  | none => choice 512 (env.answer h3.asked "file permissions" (BitVec.ofNat 64 32768 :: p.map (BitVec.ofNat 64)))
+                .ret (some (.int 0#32))
+                  (((((h3.alloc (.iarr .byte d)).fsRecord q "file" h3.size).fsSetMode p m).fsCloneAbout a h3.size q m).ask)
               | (_, h3), _ => .ret (some (.int (BitVec.ofNat 32 enoent))) h3)
            | (.absent, h2), .error _ => .ret (some (.int (BitVec.ofNat 32 enotsup))) h2
            | (_, h2), _ => .ret (some (.int (BitVec.ofNat 32 eexist))) h2)
@@ -4917,8 +5519,6 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.ret none (h.setFieldOf P d "fd" (.int n)))
   | "sun/nio/ch/IOUtil.iovMax:()I", [] => some (.ret (some (.int 1024#32)) h)
   | "sun/nio/ch/IOUtil.writevMax:()J", [] => some (.ret (some (.long 2147483647#64)) h)
-  | "sun/nio/ch/IOUtil.fdLimit:()I", [] =>
-    some (.ret (some (.int (BitVec.ofNat 32 (256 + choice 1048576 (env.answer h.asked "descriptor limit" []))))) h.ask)
   | "sun/nio/ch/IOUtil.configureBlocking:(Ljava/io/FileDescriptor;Z)V", [.ref d, .int blocking] =>
     some (match fdNum P h d with
           | some n =>
@@ -4935,7 +5535,6 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", [] =>
     some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ (choice 5 (env.answer h.asked "page size" [])))))) h.ask)
   | "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z", [.ref _] => some (.ret (boolVal false) h)
-  | "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
   | "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
   -- map0(fd, prot, position, length, isSync): the file's bytes from `position` on as memory.
   -- A shared mapping (read-only 0, read-write 1) is the contents of the file themselves: the
@@ -4947,10 +5546,12 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
       bif !decide (sync = 0#32) then .fail (.unsupported "a mapping of a file in synchronous mode")
       else bif decide (data.size < pos.toNat + len.toNat) then .fail (.unsupported "a mapping beyond the end of the file")
+      -- (from now on the times of the file's last access and modification are the system's:
+      -- `Heap.fsStampOf`)
       else bif decide (prot = 2#32) then
         .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size))))
-          (h.alloc (.iarr .byte ((data.toList.drop pos.toNat).take len.toNat).toArray))
-      else .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * dc + pos.toNat)))) h
+          ((h.alloc (.iarr .byte ((data.toList.drop pos.toNat).take len.toNat).toArray)).fsKeep ("mapped@" ++ toString dc) 0)
+      else .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * dc + pos.toNat)))) (h.fsKeep ("mapped@" ++ toString dc) 0)
   | "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I", [.long _, .long _] => some (.ret (some (.int 0#32)) h)
   -- a mapping is the file: nothing to write back; whether its pages are in memory is the system's business
   | "java/nio/MappedMemoryUtils.force0:(Ljava/io/FileDescriptor;JJ)V", [.ref _, .long _, .long _] => some (.ret none h)
@@ -4989,16 +5590,21 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       else .ret (some (.long off)) (h.setPosition pc off.toNat)
   | "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I", [.ref d, .long n] =>
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
-      .ret (some (.int 0#32)) (h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray)))
+      .ret (some (.int 0#32))
+        ((h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray))).fsForget
+          ("mtime@" ++ toString dc))
   | "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
-    ((fdNum P h d).bind h.fdState).map fun (pc, _, pos, data) =>
+    ((fdNum P h d).bind h.fdState).map fun (pc, dc, pos, data) =>
+      -- (reading is an access: a time of access the program had set is no longer the file's)
       match h.fdReadInto data pos addr.toNat len.toNat with
-      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) (bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h')
+      | some (n, h') =>
+        .ret (some (.int (BitVec.ofInt 32 n)))
+          ((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget ("atime@" ++ toString dc))
       | none => unsafeOutside
   | "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I", [.ref d, .long addr, .int len, .long posn] =>
-    ((fdNum P h d).bind h.fdState).map fun (_, _, _, data) =>
+    ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
       match h.fdReadInto data posn.toNat addr.toNat len.toNat with
-      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) h'
+      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) (h'.fsForget ("atime@" ++ toString dc))
       | none => unsafeOutside
   | "sun/nio/ch/UnixFileDispatcherImpl.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
     (match fdNum P h d, (byteLoc h .null addr.toNat).bind fun (a, p) => h.readBytes a p len.toNat with
@@ -5015,9 +5621,9 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/FileDispatcherImpl.transferTo0:(Ljava/io/FileDescriptor;JJLjava/io/FileDescriptor;Z)J",
       [.ref s, .long posn, .long count, .ref d, .int _] =>
     (match (fdNum P h s).bind h.fdState, fdNum P h d with
-     | some (_, _, _, data), some n =>
+     | some (_, dc, _, data), some n =>
        let bytes := ((data.toList.drop posn.toNat).take count.toNat).map fun b => b.toNat % 256
-       (h.fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
+       ((h.fsForget ("atime@" ++ toString dc)).fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
      | _, _ => none)
   -- the identity of the open file, for the table of file locks: device and inode, as `fstat0`
   -- gives them (the same for every descriptor of the file, whenever it is asked for)
@@ -5111,15 +5717,36 @@ def Heap.fillElement (h : Heap) (P : ClassTable) (e : Nat) (clsObj : Ref) (loade
     "moduleName" (.ref m.1)).setFieldOf P e "moduleVersion" (.ref v.1)).setFieldOf P e "declaringClass" (.ref (.addr c.1))).setFieldOf P e
     "methodName" (.ref (.addr n.1))).setFieldOf P e "fileName" (.ref f.1)).setFieldOf P e "lineNumber" (.int (BitVec.ofInt 32 line))
 
+/-- The class a frame's method is declared in, by its name `owner`: a class of the program —
+    or one the program defined at run time: the one of that name that it has defined, if
+    there is one and no other. -/
+def Heap.frameClass (h : Heap) (refl : Meta) (P : ClassTable) (owner : String) : Option Nat :=
+  match refl.classNamed owner with
+  | some c => some c
+  | none =>
+    (match refl.definable.filter fun (p : Nat × List (List Nat)) =>
+             (match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with
+     | [p] => some p.1
+     | _ => none)
+
 /-- Fill in the element at `e` for the frame of method `key` at instruction `pc`.  `none`: the
-    method's class is not part of the program. -/
+    method's class is not part of the program, or it is one of several classes of its name
+    that the program has defined at run time (which of them, the frame does not say). -/
 def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : String) (pc : Nat) : Option Heap :=
-  match refl.classNamed (keyOwner key) with
+  match h.frameClass refl P (keyOwner key) with
   | some c =>
     let mir := h.mirror P (.cls c)
     let moduleName := P.moduleOf (.cls c)
     some (mir.2.fillElement P e (.addr mir.1)
-      (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app")
+      (bif P.isRuntimeTy (.cls c) then
+         -- (the name of the loader the class was defined with, if that has one)
+         (match h.field? P mir.1 "classLoader" with
+          | some (.ref (.addr l)) =>
+            (match h.field? P l "name" with
+             | some (.ref (.addr n)) => (h.strUnits? n).map fun (us : List Nat) => String.ofList (us.map Char.ofNat)
+             | _ => none)
+          | _ => none)
+       else (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app"))
       (bif moduleName == "" then none else some moduleName)
       (bif moduleName == "" then none else mir.2.moduleVersion? P moduleName)
       ((h.typeName? P (.cls c)).getD "?") (keyName key) (refl.sourceFile c)
@@ -5154,12 +5781,22 @@ def dgramReadKey : String := "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/File
 def dgramReadvKey : String := "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J"
 
 def isThreadNative (key : String) : Bool :=
-  key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" ||
+  key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" || key == "java/lang/Runtime.gc:()V" ||
   key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
   key == "java/lang/Object.notify:()V" || key == "java/lang/Object.notifyAll:()V" ||
   key == "jdk/internal/misc/Unsafe.park:(ZJ)V" || key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" ||
   key == "java/lang/Thread.interrupt0:()V" || key == "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;" ||
   key == "java/lang/Thread.getThreads:()[Ljava/lang/Thread;" ||
+  key == "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;" ||
+  key == "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V" ||
+  key == "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;" ||
+  key == "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;" ||
+  key == "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J" || key == "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J" ||
+  key == "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J" ||
+  key == "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V" || key == "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V" ||
+  key == "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V" ||
   key == "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;" ||
   key == "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;" ||
   key == "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V" ||
@@ -5192,6 +5829,18 @@ def managementCall (env : Env) (key : String) (h : Heap) : NativeResult :=
 /-- What `JVM.run` answers when one of them needs another thread. -/
 def needsThreads (what : String) : NativeResult :=
   .fail (.unsupported ("thread operation " ++ what ++ " (needs the machine with threads)"))
+
+/-- A number of the JVM's about a thread (`kind` 0: its processor time; 1: that in the
+    program's own code; 2: the memory it has asked for), for the thread with the identifier
+    `id` (0: the one that asks): the environment's. -/
+def threadNumberOf (env : Env) (h : Heap) (kind : Nat) (id : I64) : I64 :=
+  lowBits 62 (env.answer h.asked "number of a thread" [BitVec.ofNat 64 kind, id])
+
+/-- ... as `JVM.run` has it: of the thread that asks; whether another thread is alive only
+    the machine with threads knows. -/
+def threadNumberAlone (env : Env) (h : Heap) (kind : Nat) (id : I64) : NativeResult :=
+  bif decide (id = 0#64) then .ret (some (.long (threadNumberOf env h kind id))) h.ask
+  else needsThreads "ThreadMXBean, for another thread"
 
 /-- The address `Thread.getNextThreadIdOffset()` returns: where the JVM keeps the next thread
     identifier (the JDK reads and advances it through `Unsafe`, with a null base). -/
@@ -5228,8 +5877,34 @@ def tidAccess (env : Env) (key : String) (args : List Value) (h : Heap) : Option
     else none
   | _ => none
 
+/-- The constructor of `java.lang.Object`. -/
+def objectInit : String := "java/lang/Object.<init>:()V"
+
+/-- `Object`'s constructor in a program with finalizers (in any other it is the bytecode of the
+    class file, a `return`).  When it returns for an object of a class with a finalizer, a JVM
+    makes the object known to `java.lang.ref.Finalizer` (HotSpot: `register_finalizer`, which
+    calls `Finalizer.register(Object)`; here ModelRefs.created, tools/rt, does): from then on
+    the object waits for its finalizer, which runs once a collection has found that nothing
+    else holds the object. -/
+def created (refl : Meta) (h : Heap) (args : List Value) : NativeResult :=
+  match args with
+  | [.ref (.addr a)] =>
+    (match h.get? a with
+     | some (.obj c _) =>
+       bif refl.finalizes c then
+         (match refl.classNamed "java/lang/ref/ModelRefs" with
+          | some mr =>
+            (match refl.declared mr "created:(Ljava/lang/Object;)V" with
+             | some g => .call (.static mr g) [.ref (.addr a)] h
+             | none => .fail (.unsupported "an object with a finalizer (the model's class for it is not part of the program)"))
+          | none => .fail (.unsupported "an object with a finalizer (the model's class for it is not part of the program)"))
+       else .ret none h
+     | _ => .ret none h)
+  | _ => .fail .stuck
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+  bif key == objectInit then created refl h args else
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToVirtual:" then linkCall refl P h 5 args else
@@ -5243,6 +5918,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   bif isLinkedSite key then callMember refl P args true h else
   bif (tidAccess env key args h).isSome then (tidAccess env key args h).getD (.fail .stuck) else
   bif isManagementNumber key then managementCall env key h else
+  -- (a thread that parks, or lets one go on: the machine with threads; also where one thread
+  -- parks alone — for a time, or with the permit it gave itself)
+  bif key == "jdk/internal/misc/Unsafe.park:(ZJ)V" then needsThreads "Unsafe.park" else
+  bif key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" then needsThreads "Unsafe.unpark" else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
@@ -5354,7 +6033,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.larr b d) => .ret (some (.ref (.addr h.size))) (h.alloc (.larr b d))
      | some (.rarr e d) => .ret (some (.ref (.addr h.size))) (h.alloc (.rarr e d))
      | some (.obj c fs) =>
-       bif P.isSub c Cls.cloneable then .ret (some (.ref (.addr h.size))) (h.alloc (.obj c fs))
+       bif P.isSub c Cls.cloneable then
+         -- (the copy of an object that waits for a finalizer waits for one too — HotSpot,
+         -- JVM_Clone: `register_finalizer` —: ModelRefs.cloned, tools/rt, returns it)
+         bif refl.finalizes c then
+           (match refl.classNamed "java/lang/ref/ModelRefs" with
+            | some mr =>
+              (match refl.declared mr "cloned:(Ljava/lang/Object;)Ljava/lang/Object;" with
+               | some g => .call (.static mr g) [.ref (.addr h.size)] (h.alloc (.obj c fs))
+               | none => .fail (.unsupported "a copy of an object with a finalizer (the model's class for it is not part of the program)"))
+            | none => .fail (.unsupported "a copy of an object with a finalizer (the model's class for it is not part of the program)"))
+         else .ret (some (.ref (.addr h.size))) (h.alloc (.obj c fs))
        -- (HotSpot, JVM_Clone: the message is the name of the object's class)
        else .sys .cloneNotSupported (P.storeMsg (.cls c)) h
      | o => .fail (badObj o))
@@ -5467,6 +6156,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | _ => .fail .stuck)
      | other => .fail (badObj other))
   -- Method handles
+  -- MethodHandleNatives.setCallSiteTargetNormal, setCallSiteTargetVolatile: the JVM gives a
+  -- call site that can change (MutableCallSite, VolatileCallSite) its new target — the field
+  -- `target`, which an invoker of the site reads at every call — and forgets what it had
+  -- compiled for the old one
+  | "java/lang/invoke/MethodHandleNatives.setCallSiteTargetNormal:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
+      [.ref (.addr cs), .ref t] => .ret none (h.setFieldOf P cs "target" (.ref t))
+  | "java/lang/invoke/MethodHandleNatives.setCallSiteTargetVolatile:(Ljava/lang/invoke/CallSite;Ljava/lang/invoke/MethodHandle;)V",
+      [.ref (.addr cs), .ref t] => .ret none (h.setFieldOf P cs "target" (.ref t))
   | "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;",
       [.ref m, .ref caller, .int _, .int speculative] =>
     (match m with
@@ -5887,8 +6584,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some b => .ret (some (.ref (.addr b))) h
         | none => .ret (some (.ref (.addr a))) { h with strings := (us, a) :: h.strings })
      | none => .fail (badObj (h.get? a)))
-  -- StringUTF16.isBigEndian: the byte order of `strBytes`
-  | "java/lang/StringUTF16.isBigEndian:()Z", [] => .ret (some (.int 0#32)) h
   -- Thread.currentThread: the object the JVM created for the thread when it started
   -- (the model's boot method does that; see `tools/src/jvm2lean/Boot.java`)
   | "java/lang/Thread.currentThread:()Ljava/lang/Thread;", [] =>
@@ -5906,6 +6601,36 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- not (HotSpot started with -XX:-VMContinuations, TRUST.md): the JDK then runs each virtual
   -- thread on a platform thread of its own (java.lang.ThreadBuilders.BoundVirtualThread).
   | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal false) h
+  -- The vector API (jdk.incubator.vector) computes in Java what a JVM may compute with the
+  -- processor's vector instructions; what the JVM tells it of the processor is the
+  -- environment's.  getMaxLaneCount(type): how many values of a primitive type a vector
+  -- register has — a register of 8, 16, 32 or 64 bytes —, or -1 (a JVM without the compiler
+  -- that uses them; and for any other type).  getCPUFeatures(): the names of what the
+  -- processor can do.
+  | "jdk/internal/vm/vector/VectorSupport.registerNatives:()I", [] => .ret (some (.int 0#32)) h
+  | "jdk/internal/vm/vector/VectorSupport.getMaxLaneCount:(Ljava/lang/Class;)I", [.ref m] =>
+    let bytes : Option Nat := match h.mirrorTy? m with
+      | some (.prim .bool) => some 1
+      | some (.prim .byte) => some 1
+      | some (.prim .char) => some 2
+      | some (.prim .short) => some 2
+      | some (.prim .int) => some 4
+      | some (.prim .float) => some 4
+      | some .long => some 8
+      | some .double => some 8
+      | _ => none
+    (match bytes with
+     | some b =>
+       let k := choice 5 (env.answer h.asked "bytes of a vector register" [])
+       .ret (some (.int (bif decide (k = 0) then (-1 : I32) else BitVec.ofNat 32 (4 * 2 ^ k / b)))) h.ask
+     | none => .ret (some (.int (-1 : I32))) h)
+  | "jdk/internal/vm/vector/VectorSupport.getCPUFeatures:()Ljava/lang/String;", [] =>
+    (match env.text h.asked "processor features" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits []).1))) (h.ask.newStringUnits []).2)
+  -- ForeignLinkerSupport.isSupported0: does the JVM have the linker for native code?  The
+  -- model's has it for the functions of the C library that it has itself (ModelNative, tools/rt)
+  | "jdk/internal/vm/ForeignLinkerSupport.isSupported0:()Z", [] => .ret (boolVal true) h
   -- with one thread: giving up the processor changes nothing; an interrupt wakes nobody
   | "java/lang/Thread.yield0:()V", [] => .ret none h
   | "java/lang/Thread.interrupt0:()V", [.ref _] => .ret none h
@@ -5926,6 +6651,36 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Thread.start0:()V", [.ref _] => needsThreads "Thread.start"
   | "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", [.ref _] => needsThreads "Thread.getStackTrace"
   | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "Thread.getThreads"
+  -- Reflection.getCallerClass(): who called the method that asks.  Where the call names its
+  -- target, the translator has put the answer (a copy of the method for each calling class);
+  -- any other call — through an interface, by reflection — is answered from the stack
+  | "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;", [] => needsThreads "Reflection.getCallerClass"
+  | "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V", [_, _, _] =>
+    needsThreads "ThreadMXBean.getThreadInfo"
+  | "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "ThreadMXBean.getAllThreadIds"
+  | "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;", [_, _, _, _] =>
+    needsThreads "ThreadMXBean.dumpAllThreads"
+  | "sun/management/ThreadImpl.findMonitorDeadlockedThreads0:()[Ljava/lang/Thread;", [] =>
+    needsThreads "ThreadMXBean.findMonitorDeadlockedThreads"
+  | "sun/management/ThreadImpl.findDeadlockedThreads0:()[Ljava/lang/Thread;", [] => needsThreads "ThreadMXBean.findDeadlockedThreads"
+  | "sun/management/ThreadImpl.getThreadTotalCpuTime0:(J)J", [.long id] => threadNumberAlone env h 0 id
+  | "sun/management/ThreadImpl.getThreadUserCpuTime0:(J)J", [.long id] => threadNumberAlone env h 1 id
+  | "sun/management/ThreadImpl.getThreadAllocatedMemory0:(J)J", [.long id] => threadNumberAlone env h 2 id
+  | "sun/management/ThreadImpl.getThreadTotalCpuTime1:([J[J)V", [_, _] => needsThreads "ThreadMXBean, for several threads"
+  | "sun/management/ThreadImpl.getThreadUserCpuTime1:([J[J)V", [_, _] => needsThreads "ThreadMXBean, for several threads"
+  | "sun/management/ThreadImpl.getThreadAllocatedMemory1:([J[J)V", [_, _] => needsThreads "ThreadMXBean, for several threads"
+  -- (the memory all threads together have asked for: the JVM's own are among them)
+  | "sun/management/ThreadImpl.getTotalThreadAllocatedMemory:()J", [] =>
+    .ret (some (.long (lowBits 62 (env.answer h.asked "memory all threads have asked for" [])))) h.ask
+  -- what the JVM is told to measure: the JDK remembers it and asks for no number that is
+  -- not measured; the model's numbers are the environment's either way
+  | "sun/management/ThreadImpl.setThreadCpuTimeEnabled0:(Z)V", [_] => .ret none h
+  | "sun/management/ThreadImpl.setThreadAllocatedMemoryEnabled0:(Z)V", [_] => .ret none h
+  | "sun/management/ThreadImpl.setThreadContentionMonitoringEnabled0:(Z)V", [_] => .ret none h
+  -- (the largest number of threads so far, and the times threads were blocked, begin anew:
+  -- both are numbers the environment gives whenever asked)
+  | "sun/management/ThreadImpl.resetPeakThreadCount0:()V", [] => .ret none h
+  | "sun/management/ThreadImpl.resetContentionTimes0:(J)V", [_] => .ret none h
   | "java/lang/Thread.dumpThreads:([Ljava/lang/Thread;)[[Ljava/lang/StackTraceElement;", [.ref _] => needsThreads "Thread.dumpThreads"
   -- the JVM's record of a stack as `StackTraceElement`s: `JVM.run` keeps no stack
   | "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V", _ =>
@@ -5965,8 +6720,11 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
     .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
   -- Finalizer.isFinalizationEnabled (`JVM_IsFinalizationEnabled`): yes, unless the JVM is
-  -- started with --finalization=disabled (the model has no garbage collector: no finalizer runs)
+  -- started with --finalization=disabled
   | "java/lang/ref/Finalizer.isFinalizationEnabled:()Z", [] => .ret (boolVal true) h
+  -- Finalizer.reportComplete (`JVM_ReportFinalizationComplete`): the JVM counts the finalizers
+  -- that have run, for its own statistics
+  | "java/lang/ref/Finalizer.reportComplete:(Ljava/lang/Object;)V", [_] => .ret none h
   -- which Internet protocols the machine has: the environment's
   | "java/net/InetAddress.isIPv4Available:()Z", [] =>
     .ret (boolVal (agrees (env.answer h.asked "IPv4 available" []))) h.ask
@@ -5991,8 +6749,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some _ => .ret (boolVal false) h
      | none => .fail (h.notMirror r))
   | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
-  | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
-  | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => needsThreads "Thread.scopedValueCache"
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref _] => needsThreads "Thread.setScopedValueCache"
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>
@@ -6080,20 +6836,27 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match h.strUnits? ma, h.strUnits? na with
      | some ms, some ns =>
        let name := String.ofList (ns.map Char.ofNat)
+       let m := String.ofList (ms.map Char.ofNat)
+       -- (a class file: the model has those a run has asked for before — scripts/learn.py —,
+       -- with their bytes, or as not there: "-")
        bif imageClassFile refl name then
-         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
-       else .ret (boolVal (refl.imageHas (String.ofList (ms.map Char.ofNat)) name)) h
+         (match refl.imageData m name with
+          | some hex => .ret (boolVal (hex != "-")) h
+          | none => .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name ++ " of module " ++ m)))
+       else .ret (boolVal (refl.imageHas m name)) h
      | _, _ => .fail .stuck)
   | "jvm2lean/Boot.imageBytes:(Ljava/lang/String;Ljava/lang/String;)[B", [.ref (.addr ma), .ref (.addr na)] =>
     (match h.strUnits? ma, h.strUnits? na with
      | some ms, some ns =>
        let m := String.ofList (ms.map Char.ofNat)
        let name := String.ofList (ns.map Char.ofNat)
-       bif imageClassFile refl name then
-         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name))
+       bif imageClassFile refl name && !(refl.imageData m name).isSome then
+         .fail (.unsupported ("a class file of the run-time image as a resource: " ++ name ++ " of module " ++ m))
        else
          (match refl.imageData m name with
           | some hex =>
+            bif hex == "-" then .ret (some (.ref .null)) h
+            else
             .ret (some (.ref (.addr h.size)))
               (h.alloc (.iarr .byte ((bytesOfHex hex.toList).map byteOf).toArray))
           | none =>
@@ -6146,23 +6909,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
        | _ => .fail .stuck)
     else defineClass env refl P h loader name bytes off len pd hidden none classData lookup (earlyAsked env refl P h loader)
-  -- Boot.protectionDomain (what the model reads for the field `protectionDomain` of a `Class`
-  -- object): the JVM sets the field when a class loader defines the class.  The boot loader
-  -- gives none; a class the program defines at run time has the one it was defined with; for
-  -- any other class it says where the class was loaded from, which the model does not know.
-  | "jvm2lean/Boot.protectionDomain:(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", [.ref r] =>
-    (match r with
-     | .null => .sys .nullPointer .none h
-     | .addr a =>
-       (match h.mirrorOf? a with
-        | some t =>
-          bif P.isRuntimeTy t then
-            (match h.field? P a "protectionDomain" with
-             | some v => .ret (some v) h
-             | none => .fail .stuck)
-          else bif decide (P.loaderOf t = 0) then .ret (some (.ref .null)) h
-          else .fail (.unsupported "the protection domain of a class a class loader has loaded (where the class comes from)")
-        | none => .fail (h.notMirror r)))
   -- ModelDomains (tools/rt): what the JVM has for `Class.getProtectionDomain` — whether one of
   -- the JVM's loaders has loaded the class from somewhere (not: a class of the boot loader, a
   -- class the program defined, an array or a primitive type), and the field of its `Class` object
@@ -6392,25 +7138,11 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (boolVal (agrees (env.answer h.asked "keep-alive options" []))) h.ask
   | "jdk/net/MacOSXSocketOptions.ipDontFragmentSupported0:()Z", [] =>
     .ret (boolVal (agrees (env.answer h.asked "don't-fragment option" []))) h.ask
-  | "jdk/net/LinuxSocketOptions.keepAliveOptionsSupported0:()Z", [] =>
-    .ret (boolVal (agrees (env.answer h.asked "keep-alive options" []))) h.ask
-  | "jdk/net/LinuxSocketOptions.quickAckSupported0:()Z", [] =>
-    .ret (boolVal (agrees (env.answer h.asked "quick-ack option" []))) h.ask
-  | "jdk/net/LinuxSocketOptions.incomingNapiIdSupported0:()Z", [] =>
-    .ret (boolVal (agrees (env.answer h.asked "NAPI-id option" []))) h.ask
   -- "don't fragment": what the program has set; the system's, if it has set nothing
   | "jdk/net/MacOSXSocketOptions.setIpDontFragment0:(IZZ)V", [.int fd, .int v, .int _] =>
     bif (h.sstate fd.toNat).isSome then .ret none (h.sset fd.toNat "don't fragment" v.toNat)
     else .fail (.unsupported "a descriptor that is no socket of the model")
   | "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z", [.int fd, .int _] =>
-    (match h.sstate fd.toNat, h.sget fd.toNat "don't fragment" with
-     | some _, some v => .ret (boolVal (!decide (v = 0))) h
-     | some _, none => .ret (boolVal (!agrees (env.answer h.asked "socket option" [0#64, 0#64]))) h.ask
-     | none, _ => .fail (.unsupported "a descriptor that is no socket of the model"))
-  | "jdk/net/LinuxSocketOptions.setIpDontFragment0:(IZZ)V", [.int fd, .int v, .int _] =>
-    bif (h.sstate fd.toNat).isSome then .ret none (h.sset fd.toNat "don't fragment" v.toNat)
-    else .fail (.unsupported "a descriptor that is no socket of the model")
-  | "jdk/net/LinuxSocketOptions.getIpDontFragment0:(IZ)Z", [.int fd, .int _] =>
     (match h.sstate fd.toNat, h.sget fd.toNat "don't fragment" with
      | some _, some v => .ret (boolVal (!decide (v = 0))) h
      | some _, none => .ret (boolVal (!agrees (env.answer h.asked "socket option" [0#64, 0#64]))) h.ask
@@ -6458,14 +7190,24 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (some (.long (BitVec.ofInt 64 ((choice 4194305 (env.answer h.asked "parent process id" [pid]) : Nat) - 1)))) h.ask
   | "java/lang/ProcessHandleImpl.getCurrentPid0:()J", [] =>
     .ret (some (.long (BitVec.ofNat 64 (1 + choice 4194304 (env.answer h.asked "process id" []))))) h.ask
-  -- Runtime.gc(): "a suggestion"; the model has no garbage collector
-  | "java/lang/Runtime.gc:()V", [_] => .ret none h
+  -- GC.maxObjectInspectionAge() (RMI's distributed collector asks, to collect when the JVM
+  -- has not for long): the milliseconds since the collector last looked at the object it
+  -- has not looked at for longest — the JVM's own account
+  | "sun/rmi/transport/GC.maxObjectInspectionAge:()J", [] =>
+    .ret (some (.long (lowBits 63 (env.answer h.asked "time since the collector looked at every object" [])))) h.ask
+  -- Runtime.gc(): a collection, of what no frame of a thread holds either — the machine
+  -- with threads has the frames (JVM/Threads.lean)
+  | "java/lang/Runtime.gc:()V", [_] => needsThreads "Runtime.gc"
   -- ModelEnv (tools/rt): the questions that the model's Java code for the system's
   -- libraries asks the environment — a number about a number, a text about a text (`null`:
   -- the environment has none)
   | "jdk/internal/misc/ModelEnv.ask:(Ljava/lang/String;J)J", [.ref (.addr w), .long about] =>
     (match h.strUnits? w with
      | some us => .ret (some (.long (env.answer h.asked (String.ofList (us.map Char.ofNat)) [about]))) h.ask
+     | none => .fail .stuck)
+  | "jdk/internal/misc/ModelEnv.outside:(Ljava/lang/String;)V", [.ref (.addr w)] =>
+    (match h.strUnits? w with
+     | some us => .fail (.unsupported (String.ofList (us.map Char.ofNat)))
      | none => .fail .stuck)
   | "jdk/internal/misc/ModelEnv.text:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", [.ref (.addr w), .ref (.addr about)] =>
     (match h.strUnits? w, h.strUnits? about with
@@ -6648,7 +7390,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        let p := absPath (utf16 env.cwd) name
        (match h.fsKind env p with
         | (.absent, h1) => .ret (some (.long 0#64)) h1
-        | (_, h1) => .ret (some (.long (env.answer h1.asked "file time" (p.map (BitVec.ofNat 64))))) h1.ask)
+        -- (in milliseconds; the time the program has set — `setLastModified`, `futimens` —, or
+        -- the environment's, as `stat` gives it)
+        | (k, h1) =>
+          let ident := match k with
+            | .file => (match h1.fsData env p with | .ok (a, _) => a | .error _ => 0)
+            | _ => 0
+          (match h1.fsStampOf "mtime" ident p with
+           | some ns => .ret (some (.long (BitVec.ofNat 64 (ns / 1000000)))) h1
+           | none =>
+             .ret (some (.long (1000#64 * (fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))).1 +
+                                BitVec.ofNat 64 ((fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))).2.toNat / 1000000)))) h1.ask))
      | none => .fail (badObj (h.get? f)))
   -- (no permissions: what exists can be read, written and executed)
   -- checkAccess0(file, access) (`access`): false if nothing is there; otherwise whether the
@@ -6708,7 +7460,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        let p := absPath (utf16 env.cwd) name
        (match h.fsKind env p with
         | (.dir, h1) =>
-          (match h1.fsEntries env p with
+          -- (the directory is read: a time of access the program had set for it is the system's again)
+          (match (h1.fsForget (fsKey "atime" p)).fsEntries env p with
            | (names, h2) =>
              let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length])
              let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
@@ -6737,9 +7490,45 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
               | (_, h4) => .ret (boolVal false) h4))
         | (_, _) => .fail (.unsupported "renaming a directory"))
      | _, _ => .fail .stuck)
-  | "java/io/UnixFileSystem.setLastModifiedTime0:(Ljava/io/File;J)Z", _ => .fail (.unsupported "setting the time of a file")
-  | "java/io/UnixFileSystem.setReadOnly0:(Ljava/io/File;)Z", _ => .fail (.unsupported "file permissions")
-  | "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", _ => .fail (.unsupported "file permissions")
+  -- setLastModifiedTime0(file, milliseconds): false if nothing is there (libjava: the time of
+  -- the last access stays what it is — the environment's, unless the program has set it)
+  | "java/io/UnixFileSystem.setLastModifiedTime0:(Ljava/io/File;J)Z", [.ref _, .ref (.addr f), .long ms] =>
+    (match filePath? P h f with
+     | some name =>
+       let p := absPath (utf16 env.cwd) name
+       bif ms.slt 0#64 then .fail (.unsupported "a time of a file before 1970")
+       else
+         (match h.fsKind env p with
+          | (.absent, h1) => .ret (boolVal false) h1
+          | (.file, h1) =>
+            (match h1.fsData env p with
+             | .ok (a, h2) =>
+               .ret (boolVal true) ((h2.fsKeep (fsAbout "mtime" a p) (ms.toNat * 1000000)).fsForget (fsAbout "btime" a p))
+             | .error _ => .ret (boolVal false) h1.ask)
+          | (.dir, h1) =>
+            .ret (boolVal true) ((h1.fsKeep (fsAbout "mtime" 0 p) (ms.toNat * 1000000)).fsForget (fsAbout "btime" 0 p))
+          | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory"))
+     | none => .fail (badObj (h.get? f)))
+  -- setReadOnly0(file), setPermission0(file, access, enable, ownerOnly) (libjava: `stat`, then
+  -- `chmod` with the bits taken away or changed — for the owner, or for the owner, the group
+  -- and the others; access: 4 read, 2 write, 1 execute): false if nothing is there
+  | "java/io/UnixFileSystem.setReadOnly0:(Ljava/io/File;)Z", [.ref _, .ref (.addr f)] =>
+    (match filePath? P h f with
+     | some name => h.fsChmod env (absPath (utf16 env.cwd) name) fun m => m - m / 128 % 2 * 128 - m / 16 % 2 * 16 - m / 2 % 2 * 2
+     | none => .fail (badObj (h.get? f)))
+  | "java/io/UnixFileSystem.setPermission0:(Ljava/io/File;IZZ)Z", [.ref _, .ref (.addr f), .int access, .int enable, .int ownerOnly] =>
+    (match filePath? P h f with
+     | some name =>
+       -- (the bits of the three kinds of access, for the owner alone or for all three)
+       let who : Nat := bif decide (ownerOnly = 0#32) then 73 else 64
+       let bits := (bif decide (access.toNat / 4 % 2 = 1) then 4 * who else 0) + (bif decide (access.toNat / 2 % 2 = 1) then 2 * who else 0) +
+                   (bif decide (access.toNat % 2 = 1) then who else 0)
+       h.fsChmod env (absPath (utf16 env.cwd) name) fun m =>
+         (List.range 12).foldl (fun acc i =>
+           let had := m / 2 ^ i % 2
+           let now := bif decide (bits / 2 ^ i % 2 = 1) then (bif decide (enable = 0#32) then 0 else 1) else had
+           acc + now * 2 ^ i) 0
+     | none => .fail (badObj (h.get? f)))
   | "java/io/UnixFileSystem.getSpace0:(Ljava/io/File;I)J", [.ref _, .ref _, .int t] =>
     .ret (some (.long (lowBits 63 (env.answer h.asked "disk space" [t.zeroExtend 64])))) h.ask
   | "java/io/UnixFileSystem.getNameMax0:(Ljava/lang/String;)J", [.ref _, .ref _] =>
@@ -6799,7 +7588,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        | some (c, m) =>
          (match m.id, reflArgs refl P h args m with
           | some g, some vs => .call (reflTarget P c m g) (bif m.isStatic then vs else .ref obj :: vs) h
-          | none, _ => .fail (.unsupported ("reflective call of a method that is not part of the translated program: " ++ m.name))
+          | none, _ => .fail (.unsupported ("reflective call of a method that is not part of the translated program: " ++
+                                           P.typeName (.cls c) ++ "." ++ m.name))
           | _, none => .fail .stuck)
        | none => .fail .stuck)
     else .fail (.unsupported ("native method " ++ key))

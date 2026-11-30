@@ -69,6 +69,19 @@ final class ModelNet {
         return inetAddress(addressOf(fd, true));
     }
 
+    /**
+     * UnixDomainSockets.accept0(fd, newfd, array): as accept(2) for a socket with the name of a
+     * file; array[0] becomes the bytes of the name the other end is bound to (it has none: the
+     * bytes of no name).
+     */
+    static int unixAccept(FileDescriptor fd, FileDescriptor newfd, Object[] array) throws IOException {
+        int n = accept0(fd, newfd);
+        if (n > 0) array[0] = unixPathOf(newfd, true);
+        return n;
+    }
+
+    private static native byte[] unixPathOf(FileDescriptor fd, boolean remote) throws IOException;
+
     /** Net.accept(fd, newfd, isaa). */
     static int accept(FileDescriptor fd, FileDescriptor newfd, InetSocketAddress[] isaa) throws IOException {
         int n = accept0(fd, newfd);

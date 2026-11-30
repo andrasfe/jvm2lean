@@ -75,6 +75,39 @@ public final class ModelLoading {
         }
     }
 
+    /**
+     * How a JVM names a class loader in its messages (HotSpot: the field {@code nameAndId} of
+     * the loader, which {@code ClassLoader}'s constructor computes like this; the boot loader
+     * has no object).
+     */
+    private static String described(ClassLoader loader) {
+        if (loader == null) return "'bootstrap'";
+        String s = loader.getName() != null ? "'" + loader.getName() + "'" : loader.getClass().getName();
+        if (!(loader instanceof jdk.internal.loader.BuiltinClassLoader)) s = s + " @" + Integer.toHexString(System.identityHashCode(loader));
+        return s;
+    }
+
+    /**
+     * A loader is given a second class under a name it has defined one under: the JVM's
+     * {@code LinkageError} (HotSpot, SystemDictionary: "attempted duplicate ... definition",
+     * with where the class is — Klass::class_in_module_of_loader; the parent is named for a
+     * loader that is not one of the JVM's own).  {@code kind}: 0 a class, 1 an interface,
+     * 2 an abstract class.  Called by the model's native method that defines classes.
+     */
+    static void duplicate(ClassLoader loader, String name, int kind) {
+        String l = described(loader);
+        Class<?> first = loader == null ? null : initiated(loader, name);
+        if (first != null && first.getModule().isNamed()) {
+            refuse("a second class under a name its loader has defined one under, in a named module (LinkageError)");
+        }
+        String where = name + " is in unnamed module of loader " + l;
+        if (loader != null && !(loader instanceof jdk.internal.loader.BuiltinClassLoader)) {
+            where = where + ", parent loader " + described(loader.getParent());
+        }
+        throw new LinkageError("loader " + l + " attempted duplicate " + (kind == 1 ? "interface" : kind == 2 ? "abstract class" : "class")
+            + " definition for " + name + ". (" + where + ")");
+    }
+
     /** After a loader has defined {@code c}: what a JVM asks it for while it defines the class. */
     public static Class<?> defined(Class<?> c) {
         if (c == null || known(c.getClassLoader())) return c;

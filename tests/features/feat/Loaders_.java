@@ -121,4 +121,35 @@ public class Loaders_ {
         Object r = a.getMethod("g", int.class).invoke(null, 10);
         return r + " " + before + " " + loader.asked + " " + (loader.loadClass("mem.B").getClassLoader() == loader);
     }
+
+    /** Two classes of one loader, one of which names the other: what the first makes is an
+     *  object of the class that the loader has for the name. */
+    public static String shared(int k) throws Exception {
+        Memory loader = new Memory();
+        ClassDesc p = ClassDesc.of("mem.P"), q = ClassDesc.of("mem.Q");
+        MethodTypeDesc noArgs = MethodTypeDesc.of(ConstantDescs.CD_void);
+        loader.files.put("mem.Q", ClassFile.of().build(q, cb -> {
+            cb.withFlags(AccessFlag.PUBLIC);
+            cb.withMethodBody("<init>", noArgs, ClassFile.ACC_PUBLIC,
+                c -> c.aload(0).invokespecial(ConstantDescs.CD_Object, "<init>", noArgs).return_());
+            cb.withMethodBody("toString", MethodTypeDesc.of(ConstantDescs.CD_String), ClassFile.ACC_PUBLIC,
+                c -> c.loadConstant("Q" + (k & 1023)).areturn());
+        }));
+        loader.files.put("mem.P", ClassFile.of().build(p, cb -> {
+            cb.withFlags(AccessFlag.PUBLIC);
+            cb.withMethodBody("make", MethodTypeDesc.of(ConstantDescs.CD_Object), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                c -> c.new_(q).dup().invokespecial(q, "<init>", noArgs).areturn());
+            cb.withMethodBody("other", MethodTypeDesc.of(ConstantDescs.CD_Class), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                c -> c.loadConstant(q).areturn());
+            cb.withMethodBody("tag", MethodTypeDesc.of(ConstantDescs.CD_int), ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+                c -> c.loadConstant(k & 1023).ireturn());
+        }));
+        Class<?> first = loader.loadClass("mem.P");
+        Object made = first.getMethod("make").invoke(null);
+        Class<?> named = (Class<?>) first.getMethod("other").invoke(null);
+        Class<?> second = loader.loadClass("mem.Q");
+        return made + " " + first.getMethod("tag").invoke(null) + " " + (made.getClass() == second) + " " + (named == second)
+            + " " + (second.getClassLoader() == loader) + " " + (made.getClass().getClassLoader() == loader) + " " + second.isInstance(made)
+            + " " + loader.asked;
+    }
 }

@@ -342,6 +342,47 @@ public class Datagrams_ {
         }
     }
 
+    /** A member of a group that blocks a source does not get that source's datagrams, until it
+     *  unblocks it. */
+    public static String blocked(int a) throws Exception {
+        java.net.NetworkInterface lo = java.net.NetworkInterface.getByInetAddress(LOOP);
+        InetAddress g = InetAddress.getByName("239.7.8." + (1 + Math.floorMod(a, 200)));
+        try (DatagramChannel rx = DatagramChannel.open(java.net.StandardProtocolFamily.INET);
+             DatagramChannel tx = DatagramChannel.open(java.net.StandardProtocolFamily.INET)) {
+            rx.bind(new InetSocketAddress(0));
+            int port = ((InetSocketAddress) rx.getLocalAddress()).getPort();
+            java.nio.channels.MembershipKey key = rx.join(g, lo);
+            tx.setOption(StandardSocketOptions.IP_MULTICAST_IF, lo);
+            DatagramSocket s = rx.socket();
+            s.setSoTimeout(300);
+            StringBuilder sb = new StringBuilder();
+            for (int round = 0; round < 3; round++) {
+                if (round == 1) key.block(LOOP);
+                if (round == 2) key.unblock(LOOP);
+                tx.send(ByteBuffer.wrap(bytes("round " + round + " " + a)), new InetSocketAddress(g, port));
+                DatagramPacket p = new DatagramPacket(new byte[32], 32);
+                try {
+                    s.receive(p);
+                    sb.append(text(p));
+                } catch (SocketTimeoutException e) {
+                    sb.append("silence");
+                }
+                sb.append(" | ");
+            }
+            String twice;
+            try {
+                key.block(LOOP);
+                key.block(LOOP);
+                key.unblock(LOOP);
+                key.unblock(LOOP);
+                twice = "unblocked twice";
+            } catch (IllegalStateException e) {
+                twice = e.getClass().getSimpleName();
+            }
+            return sb + twice + " " + key.isValid();
+        }
+    }
+
     /** A second socket at the address of a bound one: the address is in use unless both sockets
      *  allow its reuse (neither does, the first only, the second only; with both the two share
      *  the address the way the system has it, which the model does not answer). */

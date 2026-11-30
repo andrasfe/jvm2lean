@@ -104,6 +104,77 @@ public class Dynamic_ {
         return again + " " + wrong + " " + broken;
     }
 
+    static String tried(ClassLoader l, String name, byte[] b) {
+        try {
+            return (l instanceof Own o ? o.define(name, b) : ((Loader) l).define(name, b)).getName();
+        } catch (LinkageError e) {
+            return e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).replaceAll("@[0-9a-f]+", "@H");
+        }
+    }
+
+    /** Class files a JVM does not take, and what it says: cut short anywhere, with bytes after
+     *  the end, without the magic number. */
+    public static String broken(int k) {
+        byte[] b = bytes("other.pkg.Loaded", k);
+        StringBuilder sb = new StringBuilder();
+        int[] cuts = {0, 1, 4, 7, 8, 9, Math.floorMod(k * 37, b.length), b.length / 2, b.length - 1};
+        for (int cut : cuts) sb.append(tried(new Loader(), "other.pkg.Loaded", java.util.Arrays.copyOf(b, cut))).append(" | ");
+        sb.append(tried(new Loader(), null, java.util.Arrays.copyOf(b, b.length / 3))).append(" | ");
+        byte[] more = java.util.Arrays.copyOf(b, b.length + 1 + (k & 3));
+        sb.append(tried(new Loader(), "other.pkg.Loaded", more)).append(" | ").append(tried(new Loader(), null, more)).append(" | ");
+        byte[] magic = b.clone();
+        magic[k & 3] ^= 0x40;
+        sb.append(tried(new Loader(), "other.pkg.Loaded", magic)).append(" | ").append(tried(new Loader(), null, magic)).append(" | ")
+            .append(tried(new Loader(), "other.pkg.Loaded", java.util.Arrays.copyOf(magic, 6)));
+        // (and the whole file is a class)
+        return sb.append(" | ").append(tried(new Loader(), "other.pkg.Loaded", b)).append(" | ").append(tried(new Loader(), null, b)).toString();
+    }
+
+    /** A class file under a name that is not the class's. */
+    public static String wrongNames(int k) {
+        byte[] b = bytes("other.pkg.Loaded", k);
+        StringBuilder sb = new StringBuilder();
+        for (String n : new String[] {"other.pkg.Wrong", "Loaded", "other.pkg.Loaded2", "", "other/pkg/Loaded", "other.pkg.Loaded"}) {
+            sb.append(tried(new Loader(), n, b)).append(" | ");
+        }
+        return sb.append(tried(new Loader(), "other.pkg.Wrong" + (k & 3), java.util.Arrays.copyOf(b, b.length + 2))).toString();
+    }
+
+    static class Own extends ClassLoader {
+        Own(ClassLoader parent) { super(parent); }
+        Own(String name, ClassLoader parent) { super(name, parent); }
+        Class<?> define(String name, byte[] b) { return defineClass(name, b, 0, b.length); }
+    }
+
+    /** A second class under a name a loader has defined one under, in the JVM's words: the
+     *  loader as a JVM names loaders, what kind of class it is, the loader's parent. */
+    public static String duplicates(int k) throws Throwable {
+        ClassLoader[] parents = {ClassLoader.getSystemClassLoader(), ClassLoader.getPlatformClassLoader(), null, new Own("outer", null), new Own(null)};
+        ClassLoader parent = parents[Math.floorMod(k, parents.length)];
+        Own loader = (k & 8) == 0 ? new Own(parent) : new Own("mine " + (k & 7), parent);
+        String name = (k & 16) == 0 ? "other.pkg.Loaded" : "Top";
+        byte[] b = bytes(name, k);
+        StringBuilder sb = new StringBuilder(loader.define(name, b).getName());
+        sb.append(" | ").append(tried(loader, name, b)).append(" | ").append(tried(loader, null, b));
+        // (other files under the name: an interface, an abstract class)
+        ClassDesc desc = ClassDesc.of(name);
+        sb.append(" | ").append(tried(loader, name, ClassFile.of().build(desc, cb -> cb.withFlags(AccessFlag.PUBLIC, AccessFlag.INTERFACE, AccessFlag.ABSTRACT))));
+        sb.append(" | ").append(tried(loader, name, ClassFile.of().build(desc, cb -> cb.withFlags(AccessFlag.PUBLIC, AccessFlag.ABSTRACT, AccessFlag.SUPER))));
+        // (half a file is no class, whatever its name; and another loader has no class of the name yet)
+        sb.append(" | ").append(tried(loader, name, java.util.Arrays.copyOf(b, b.length / 2))).append(" | ").append(tried(new Own(loader), name, b));
+        // the loader of this class, through a lookup (how a JVM names that loader is not the program's)
+        String mine = "feat.Twice" + made++;
+        MethodHandles.lookup().defineClass(bytes(mine, k));
+        try {
+            MethodHandles.lookup().defineClass(bytes(mine, k));
+            sb.append(" | defined twice");
+        } catch (LinkageError e) {
+            String m = e.getMessage();
+            sb.append(" | ").append(e.getClass().getSimpleName()).append(m.substring(m.indexOf(" attempted"), m.indexOf(". (")).replaceAll("Twice[0-9]+", "Twice"));
+        }
+        return sb.toString();
+    }
+
     static int twice(int x) { return 2 * x; }
 
     static int plus(int captured, int x) { return captured + x; }
