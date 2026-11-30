@@ -5472,21 +5472,23 @@ def Heap.fillElement (h : Heap) (P : ClassTable) (e : Nat) (clsObj : Ref) (loade
     "moduleName" (.ref m.1)).setFieldOf P e "moduleVersion" (.ref v.1)).setFieldOf P e "declaringClass" (.ref (.addr c.1))).setFieldOf P e
     "methodName" (.ref (.addr n.1))).setFieldOf P e "fileName" (.ref f.1)).setFieldOf P e "lineNumber" (.int (BitVec.ofInt 32 line))
 
+/-- The class a frame's method is declared in, by its name `owner`: a class of the program —
+    or one the program defined at run time: the one of that name that it has defined, if
+    there is one and no other. -/
+def Heap.frameClass (h : Heap) (refl : Meta) (P : ClassTable) (owner : String) : Option Nat :=
+  match refl.classNamed owner with
+  | some c => some c
+  | none =>
+    (match refl.definable.filter fun (p : Nat × List (List Nat)) =>
+             (match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with
+     | [p] => some p.1
+     | _ => none)
+
 /-- Fill in the element at `e` for the frame of method `key` at instruction `pc`.  `none`: the
     method's class is not part of the program, or it is one of several classes of its name
     that the program has defined at run time (which of them, the frame does not say). -/
 def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : String) (pc : Nat) : Option Heap :=
-  let owner := keyOwner key
-  let known := match refl.classNamed owner with
-    | some c => some c
-    | none =>
-      -- (a class the program defined at run time: the one of that name that it has defined,
-      -- if there is one and no other)
-      (match refl.definable.filter fun p =>
-               (match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with
-       | [p] => some p.1
-       | _ => none)
-  match known with
+  match h.frameClass refl P (keyOwner key) with
   | some c =>
     let mir := h.mirror P (.cls c)
     let moduleName := P.moduleOf (.cls c)
@@ -5496,7 +5498,7 @@ def Heap.fillFrame (h : Heap) (refl : Meta) (P : ClassTable) (e : Nat) (key : St
          (match h.field? P mir.1 "classLoader" with
           | some (.ref (.addr l)) =>
             (match h.field? P l "name" with
-             | some (.ref (.addr n)) => (h.strUnits? n).map fun us => String.ofList (us.map Char.ofNat)
+             | some (.ref (.addr n)) => (h.strUnits? n).map fun (us : List Nat) => String.ofList (us.map Char.ofNat)
              | _ => none)
           | _ => none)
        else (match P.loaderOf (.cls c) with | 0 => none | 1 => some "platform" | _ => some "app"))
@@ -5540,6 +5542,7 @@ def isThreadNative (key : String) : Bool :=
   key == "jdk/internal/misc/Unsafe.park:(ZJ)V" || key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" ||
   key == "java/lang/Thread.interrupt0:()V" || key == "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;" ||
   key == "java/lang/Thread.getThreads:()[Ljava/lang/Thread;" ||
+  key == "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;" ||
   key == "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V" ||
   key == "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;" ||
   key == "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;" ||
@@ -6351,6 +6354,33 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- not (HotSpot started with -XX:-VMContinuations, TRUST.md): the JDK then runs each virtual
   -- thread on a platform thread of its own (java.lang.ThreadBuilders.BoundVirtualThread).
   | "jdk/internal/vm/ContinuationSupport.isSupported0:()Z", [] => .ret (boolVal false) h
+  -- The vector API (jdk.incubator.vector) computes in Java what a JVM may compute with the
+  -- processor's vector instructions; what the JVM tells it of the processor is the
+  -- environment's.  getMaxLaneCount(type): how many values of a primitive type a vector
+  -- register has — a register of 8, 16, 32 or 64 bytes —, or -1 (a JVM without the compiler
+  -- that uses them; and for any other type).  getCPUFeatures(): the names of what the
+  -- processor can do.
+  | "jdk/internal/vm/vector/VectorSupport.registerNatives:()I", [] => .ret (some (.int 0#32)) h
+  | "jdk/internal/vm/vector/VectorSupport.getMaxLaneCount:(Ljava/lang/Class;)I", [.ref m] =>
+    let bytes : Option Nat := match h.mirrorTy? m with
+      | some (.prim .bool) => some 1
+      | some (.prim .byte) => some 1
+      | some (.prim .char) => some 2
+      | some (.prim .short) => some 2
+      | some (.prim .int) => some 4
+      | some (.prim .float) => some 4
+      | some .long => some 8
+      | some .double => some 8
+      | _ => none
+    (match bytes with
+     | some b =>
+       let k := choice 5 (env.answer h.asked "bytes of a vector register" [])
+       .ret (some (.int (bif decide (k = 0) then (-1 : I32) else BitVec.ofNat 32 (4 * 2 ^ k / b)))) h.ask
+     | none => .ret (some (.int (-1 : I32))) h)
+  | "jdk/internal/vm/vector/VectorSupport.getCPUFeatures:()Ljava/lang/String;", [] =>
+    (match env.text h.asked "processor features" [] with
+     | .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2
+     | .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits []).1))) (h.ask.newStringUnits []).2)
   -- ForeignLinkerSupport.isSupported0: does the JVM have the linker for native code?  The
   -- model's has it for the functions of the C library that it has itself (ModelNative, tools/rt)
   | "jdk/internal/vm/ForeignLinkerSupport.isSupported0:()Z", [] => .ret (boolVal true) h
@@ -6374,6 +6404,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/Thread.start0:()V", [.ref _] => needsThreads "Thread.start"
   | "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;", [.ref _] => needsThreads "Thread.getStackTrace"
   | "java/lang/Thread.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "Thread.getThreads"
+  -- Reflection.getCallerClass(): who called the method that asks.  Where the call names its
+  -- target, the translator has put the answer (a copy of the method for each calling class);
+  -- any other call — through an interface, by reflection — is answered from the stack
+  | "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;", [] => needsThreads "Reflection.getCallerClass"
   | "sun/management/ThreadImpl.getThreadInfo1:([JI[Ljava/lang/management/ThreadInfo;)V", [_, _, _] =>
     needsThreads "ThreadMXBean.getThreadInfo"
   | "sun/management/ThreadImpl.getThreads:()[Ljava/lang/Thread;", [] => needsThreads "ThreadMXBean.getAllThreadIds"

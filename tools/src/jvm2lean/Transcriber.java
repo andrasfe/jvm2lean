@@ -191,6 +191,10 @@ public final class Transcriber {
         "java/lang/Thread.getStackTrace0:()Ljava/lang/Object;",
         "jdk/internal/vm/ContinuationSupport.isSupported0:()Z",
         "jdk/internal/vm/ForeignLinkerSupport.isSupported0:()Z",
+        "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;",
+        "jdk/internal/vm/vector/VectorSupport.registerNatives:()I",
+        "jdk/internal/vm/vector/VectorSupport.getMaxLaneCount:(Ljava/lang/Class;)I",
+        "jdk/internal/vm/vector/VectorSupport.getCPUFeatures:()Ljava/lang/String;",
         "java/lang/Thread.sleepNanos0:(J)V", "java/lang/Thread.interrupt0:()V", "java/lang/Object.wait0:(J)V",
         "jdk/internal/misc/Unsafe.park:(ZJ)V", "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V",
         "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V",
@@ -900,6 +904,7 @@ public final class Transcriber {
             more |= loadingModel();
             more |= refsModel();
             more |= finalizersModel();
+            more |= introspectedMembers();
             more |= managementModel();
             // every class of the subject can be initialised without an instruction that shows
             // it (reflection, a class looked up by a computed name)
@@ -1878,7 +1883,7 @@ public final class Transcriber {
         }
         transcribing = mi.key();
         if (code.isPresent()) proxySites(code.get(), owner);
-        if (code.isPresent()) namedMembers(code.get());
+        if (code.isPresent()) namedMembers(code.get(), owner);
         if (mi.key().startsWith("sun/reflect/annotation/AnnotationParser.annotationForMap:")) readsAnnotations = true;
         // The selector provider a program names with the system property
         // java.nio.channels.spi.SelectorProvider is found by its name: the model has the JDK's
@@ -2571,6 +2576,35 @@ public final class Transcriber {
         return true;
     }
 
+    private final Set<String> introspected = new java.util.HashSet<>();
+
+    /**
+     * Dynalink's linker for ordinary objects looks at the public member classes of the class
+     * of every object it links, the inherited ones too ({@code AccessibleMembersLookup}:
+     * {@code Class.getClasses()}).  In a program that has it, the member classes of every class
+     * that can have objects, and of what such a class extends and implements, are part of the
+     * program (as classes: a JVM would only name them).
+     */
+    private boolean introspectedMembers() {
+        if (!programClasses.contains("jdk/dynalink/beans/AccessibleMembersLookup")) return false;
+        boolean more = false;
+        for (String cn : new ArrayList<>(instantiated)) {
+            ClassInfo c = classes.get(cn);
+            if (c == null) continue;
+            List<String> all = new ArrayList<>(List.of(cn));
+            all.addAll(c.supers());
+            for (String k : all) {
+                if (!introspected.add(k)) continue;
+                ClassInfo kc = classes.get(k);
+                if (kc == null) continue;
+                for (String m : kc.memberClasses()) {
+                    if (!programClasses.contains(m) && useClass(m) != null) more = true;
+                }
+            }
+        }
+        return more;
+    }
+
     /** Does the program have finalizers: can it ask for a collection, and make an object of a class with a finalizer? */
     public boolean finalizers;
 
@@ -2782,13 +2816,25 @@ public final class Transcriber {
      * constants shortly before the call.  No instruction calls such a member; the methods of
      * that name (the constructors, for the lookups of constructors) become part of the program.
      */
-    private void namedMembers(CodeModel code) {
+    private void namedMembers(CodeModel code, ClassInfo in) {
         List<java.lang.classfile.Instruction> ins = new ArrayList<>();
         for (CodeElement e : code.elementList()) if (e instanceof java.lang.classfile.Instruction i) ins.add(i);
         for (int k = 0; k < ins.size(); k++) {
             if (!(ins.get(k) instanceof InvokeInstruction x)) continue;
             String owner = x.owner().asInternalName();
             String n = x.name().stringValue();
+            // (Dynalink looks up methods of the class it is in by name, through a helper of its
+            // own: Lookup.findOwnStatic(MethodHandles.lookup(), "name", ...), findOwnSpecial)
+            if (owner.equals("jdk/dynalink/linker/support/Lookup") && n.startsWith("findOwn")) {
+                for (int j = k - 1; j >= Math.max(0, k - 24); j--) {
+                    if (ins.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction lc
+                            && lc.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry se) {
+                        membersNamed(in.name, se.stringValue(), false);
+                        break;
+                    }
+                }
+                continue;
+            }
             boolean lookup = owner.equals("java/lang/invoke/MethodHandles$Lookup") && (n.startsWith("find") || n.equals("bind"));
             boolean reflect = owner.equals("java/lang/Class") && (n.equals("getMethod") || n.equals("getDeclaredMethod")
                 || n.equals("getConstructor") || n.equals("getDeclaredConstructor"));

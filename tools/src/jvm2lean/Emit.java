@@ -648,7 +648,11 @@ public final class Emit {
 
     private String classText(String cn) {
         ClassInfo c = t.classes.get(cn);
-        StringBuilder sb = new StringBuilder("class ").append(an.cls(cn)).append(' ').append(Ir.hex(c.definedAs != null ? c.definedAs : cn)).append('\n');
+        StringBuilder sb = new StringBuilder();
+        // (a class the program defines at run time has a name of the translator's as well, which
+        // its methods' keys carry: a frame's method leads to its class by it)
+        if (c.definedAs != null && !c.definedAs.equals(cn)) sb.append("alias ").append(an.cls(cn)).append(' ').append(Ir.hex(cn)).append('\n');
+        sb.append("class ").append(an.cls(cn)).append(' ').append(Ir.hex(c.definedAs != null ? c.definedAs : cn)).append('\n');
         sb.append("super ").append(!c.isInterface && c.superName != null && t.programClasses.contains(c.superName)
             ? String.valueOf(an.cls(c.superName)) : "-");
         sb.append("\ninterface ").append(c.isInterface ? 1 : 0);

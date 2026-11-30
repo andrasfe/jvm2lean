@@ -54,8 +54,9 @@ public class PreviewApis {
         return before + " " + first + " " + second + " " + again + " " + v.isSet() + " " + sum + " " + calls[0] + " " + names;
     }
 
-    /** A key as PEM text and back; a private key encrypted with a password. */
-    public static String pem(int a) throws Exception {
+    /** A key as PEM text and back; a private key encrypted with a password.  (Once: the
+     *  encryption derives its key from the password in thousands of rounds.) */
+    public static String pem() throws Exception {
         java.security.KeyPair kp = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         java.security.PEMEncoder enc = java.security.PEMEncoder.of();
         java.security.PEMDecoder dec = java.security.PEMDecoder.of();
@@ -63,12 +64,12 @@ public class PreviewApis {
         String priv = enc.encodeToString(kp.getPrivate());
         java.security.PublicKey back = dec.decode(pub, java.security.PublicKey.class);
         java.security.DEREncodable any = dec.decode(priv);
-        char[] password = ("pw" + a).toCharArray();
+        char[] password = "pw".toCharArray();
         String locked = enc.withEncryption(password).encodeToString(kp.getPrivate());
         java.security.PrivateKey opened = dec.withDecryption(password).decode(locked, java.security.PrivateKey.class);
         String wrong;
         try {
-            dec.withDecryption("other".toCharArray()).decode(locked, java.security.PrivateKey.class);
+            dec.decode(locked, java.security.PrivateKey.class);
             wrong = "opened";
         } catch (RuntimeException e) {
             wrong = "refused";

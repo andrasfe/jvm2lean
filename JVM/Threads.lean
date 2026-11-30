@@ -452,6 +452,22 @@ def hiddenSite (refl : Meta) (P : Program) (key : String) : Bool :=
    | some c => refl.hiddenFrame c (keyMember key) || (match P.classes c with | some C => C.hidden | none => false)
    | none => false)
 
+/-- Does the JVM pass over the frame of this method when it looks for the caller of a
+    caller-sensitive method (HotSpot: `Method::is_ignored_by_security_stack_walk` —
+    `Method.invoke`, the classes that carry out reflective calls, the JVM's own frames for
+    method handles; in the model, for the last, the frames of the JDK's interpreter of lambda
+    forms and of the model's class that runs it)? -/
+def securityIgnored (refl : Meta) (P : Program) (key : String) : Bool :=
+  (keyOwner key == "java/lang/reflect/Method" && keyName key == "invoke") ||
+  keyOwner key == "java/lang/invoke/ModelHandles" || keyOwner key == "jvm2lean/Boot" ||
+  (keyOwner key == "java/lang/invoke/MethodHandle" && (keyName key == "invokeBasic" || (keyName key).startsWith "linkTo")) ||
+  (match refl.classNamed (keyOwner key), refl.classNamed "jdk/internal/reflect/MethodAccessorImpl" with
+   | some c, some acc => decide (c = acc) || P.classes.isSub c acc
+   | _, _ => false) ||
+  (match refl.classNamed (keyOwner key) with
+   | some c => refl.hiddenFrame c (keyMember key)
+   | none => false)
+
 /-- The descriptor of a method as the class file has it. -/
 def execDescriptor (P : Program) (e : ExecMeta) : Option String :=
   match allSome e.params, e.ret with
@@ -596,9 +612,9 @@ def Config.framesOf (env : Env) (refl : Meta) (P : Program) (cfg : Config) (own 
                  ((acc.1.alloc (.obj ec EC.fields)).fillCaller P.classes acc.1.size f standIn, acc.2 ++ [.addr acc.1.size])) (h1, es)
                .ok (.addr all.1.size, all.1.alloc (.rarr (.cls ec) all.2.toArray))
              | none => .error (.unsupported ("a stack trace with a frame of a class that is not part of the program" ++
-                 (match frames.find? fun s => (refl.classNamed (keyOwner s.1)).isNone with
+                 (match frames.find? (fun s => (refl.classNamed (keyOwner s.1)).isNone) with
                   | some s => ": " ++ keyOwner s.1
-                  | none => ""))))
+                  | none => "")))))
      | _, _ => .error .stuck)
   -- (a thread that was never started, or the machine has forgotten)
   | none, _ => .ok (.null, h)
@@ -1205,6 +1221,20 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => cfg.finish (.returned (some (.ref self.scopedCache)) h)
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref r] =>
     (cfg.modifyThread me fun t => { t with scopedCache := r }).returnVoid
+  -- Reflection.getCallerClass (`JVM_GetCallerClass`): the class of the method that called the
+  -- method that asks — the frame below the asking one, or the first below it that is not one
+  -- of reflection's or of a method handle's own (`Method::is_ignored_by_security_stack_walk`;
+  -- in the model also the frames of its interpreter of lambda forms).  Below the program's
+  -- frames are those of its caller, whose classes the model does not have.
+  | "jdk/internal/reflect/Reflection.getCallerClass:()Ljava/lang/Class;", [] =>
+    (match ((cfg.sites me).drop 1).find? (fun s => !securityIgnored refl P s.1) with
+     | some s =>
+       (match h.frameClass refl P.classes (keyOwner s.1) with
+        | some c =>
+          let mir := h.mirror P.classes (.cls c)
+          { cfg with heap := mir.2 }.finish (.returned (some (.ref (.addr mir.1))) mir.2)
+        | none => .error (.unsupported ("the caller of a caller-sensitive method, of a class that is not part of the program: " ++ keyOwner s.1)))
+     | none => .error (.unsupported "use of the class of a frame of the program's caller"))
   -- VM.latestUserDefinedLoader0 (`JVM_LatestUserDefinedLoader`): the loader of the innermost
   -- frame whose class neither the boot loader nor the platform loader defined.  The program's
   -- classes that qualify are the application's; then come the frames of the program's caller.
@@ -1418,9 +1448,9 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
             | .null => h') h1
           { cfg with heap := h2 }.returnVoid
         | none => .error (.unsupported ("a stack trace with a frame of a class that is not part of the program" ++
-            (match tr.1.find? fun s => (refl.classNamed (keyOwner s.1)).isNone with
+            (match tr.1.find? (fun s => (refl.classNamed (keyOwner s.1)).isNone) with
              | some s => ": " ++ keyOwner s.1
-             | none => "")))
+             | none => ""))))
      | _, _ => .error (.unsupported "a stack trace the machine has no record of"))
   | _, _ => .error .stuck
 

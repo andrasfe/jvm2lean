@@ -548,6 +548,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       else if what == "processes" && seed ≤ 2 then 0
       else if what == "file lock held elsewhere" && seed ≤ 2 then 0
       else if what == "first thread id" && seed ≤ 2 then BitVec.ofNat 64 (16 + 10 * seed)
+      -- (a processor with vector registers of 16 bytes, or of 32)
+      else if what == "bytes of a vector register" && seed ≤ 2 then BitVec.ofNat 64 (1 + seed)
       -- (a JVM that can tell all that its management interface has names for — the time a
       -- thread was blocked, its processor time, its memory, the monitors and locks it has —,
       -- and measures processor time and memory, but not for how long threads are blocked)
@@ -795,6 +797,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     -- the differential tests defines them —, or from a directory)
     else if what == "code source of class" && seed ≤ 2 then (if seed == 1 then .error [] else .ok (utf16 "file:/opt/app/classes/"))
     else if what == "management version" && seed ≤ 2 then .ok (utf16 "4.0")
+    -- (what the processor can do, as HotSpot names it: an ARM processor, and one of Intel's kind)
+    else if what == "processor features" && seed ≤ 2 then
+      .ok (utf16 (if seed == 1 then "fp, asimd, aes, pmull, sha1, sha256, crc32, lse" else "cx8, cmov, fxsr, mmx, sse, sse2, sse3, ssse3, sse4.1, sse4.2, popcnt, avx, avx2"))
     -- (the memory pools and managers of the collector the JVM runs with: G1, as on the machine
     -- of the tests; and the serial collector)
     else if what == "memory pools of the JVM" && seed ≤ 2 then
@@ -1063,6 +1068,10 @@ def parseProgram (text : String) : Except String Loaded := do
               curC := some (id, { name := nm, supers := [], fields := #[] })
               out := { out with byName := out.byName.insert nm id }
             | _, _ => throw s!"line {lineNo}: bad class header"
+          | ["alias", id, nm] =>
+            match id.toNat?, unhex nm with
+            | some id, some nm => out := { out with byName := bif out.byName.contains nm then out.byName else out.byName.insert nm id }
+            | _, _ => throw s!"line {lineNo}: bad alias line"
           | ["imageres", m, n] =>
             match unhex m, unhex n with
             | some m, some n => out := { out with imageResources := out.imageResources.insert (m, n) }
