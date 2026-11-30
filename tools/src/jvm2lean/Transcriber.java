@@ -345,7 +345,7 @@ public final class Transcriber {
     private static final java.util.regex.Pattern UNSAFE_MODELLED = java.util.regex.Pattern.compile(
         "jdk/internal/misc/Unsafe\\.((get|put)(Int|Long|Reference|Boolean|Byte|Short|Char|Float|Double)(Volatile)?:\\(Ljava/lang/Object;J.*"
         + "|compareAnd(Set|Exchange)(Int|Long|Reference):.*|arrayBaseOffset0:.*|arrayIndexScale0:.*|objectFieldOffset1:.*"
-        + "|addressSize0:.*|isBigEndian0:.*|unalignedAccess0:.*|(full|load|store)Fence:.*|allocateUninitializedArray0:.*"
+        + "|fullFence:.*"
         + "|ensureClassInitialized0:.*|shouldBeInitialized0:.*|objectFieldOffset0:.*|staticFieldBase0:.*|staticFieldOffset0:.*"
         + "|allocateMemory0:.*|freeMemory0:.*|reallocateMemory0:.*|setMemory0:.*|copyMemory0:.*|copySwapMemory0:.*)");
 

@@ -75,7 +75,8 @@ public class Platform_ {
         blocked.start();
         Thread waiter = new Thread(() -> {
             synchronized (waitOn) {
-                try { waitOn.wait(); } catch (InterruptedException e) { }
+                // (a wait may end without a reason: the interrupt is what ends this one)
+                try { while (true) waitOn.wait(); } catch (InterruptedException e) { }
             }
         }, "waiter");
         waiter.start();

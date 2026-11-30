@@ -106,7 +106,8 @@ public class Runtime_ {
     /** The threads of the JVM, the program's among them. */
     public static String threads(int k) throws Exception {
         Object lock = new Object();
-        Thread t = new Thread(() -> { synchronized (lock) { try { lock.wait(); } catch (InterruptedException e) { } } }, "waiter-" + k);
+        // (a wait may end without a reason: the interrupt is what ends this one)
+        Thread t = new Thread(() -> { synchronized (lock) { try { while (true) lock.wait(); } catch (InterruptedException e) { } } }, "waiter-" + k);
         t.setDaemon(true);
         t.start();
         while (t.getState() != Thread.State.WAITING) Thread.onSpinWait();

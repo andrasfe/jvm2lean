@@ -80,6 +80,13 @@ specification or, where that is silent, from what HotSpot does.
   environment is a function, and the JVM's outcomes are recorded once per campaign, so this
   is repeatable). What is counted as *agreement* of the model with the JVM does not change:
   only cases whose outcome is the same in every test environment.
+  A mutant can only be caught where a test goes: `scripts/nativecov.py` (a step of
+  `scripts/ci.sh`) fails if the model has a native method that is the native method of no
+  program of the suites — code no test could reach. (A mutant of `dup` that survived showed
+  such code: the model had told the JDK that the system has no `openat`, so the JDK never
+  called `dup` — and a directory stream was not the `SecureDirectoryStream` it is on a real
+  system.) The model therefore has the natives of the JDK it is tested with, macOS's, and
+  not those of the JDK for another system.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -239,7 +246,7 @@ specification or, where that is silent, from what HotSpot does.
     to the nanosecond and at every `stat` anew. Those of the last access and modification
     that the program sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's
     until it is read or written again (a directory: until it is listed, or something in it
-    is made, removed or renamed); a time of creation that the program sets (macOS:
+    is made, removed or renamed; a file that is mapped into memory: never again); a time of creation that the program sets (macOS:
     `fsetattrlist`) is the file's until the program sets the other two (a system may then
     move it). Of the time of creation the JDK on macOS reports the seconds. Attributes of
     the user's own (`fsetxattr`) are kept with the contents of a file or with the path of

@@ -938,16 +938,7 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
           | some h' => some (.ret none h')
           | none => some unsafeOutside)
      | _, _ => some unsafeOutside)
-  | "addressSize0", [_] => some (.ret (some (.int 8#32)) h)
-  | "isBigEndian0", [_] => some (.ret (some (.int 0#32)) h)
-  | "unalignedAccess0", [_] => some (.ret (some (.int 1#32)) h)
   | "fullFence", [_] => some (.ret none h)
-  | "loadFence", [_] => some (.ret none h)
-  | "storeFence", [_] => some (.ret none h)
-  | "allocateUninitializedArray0", [_, .ref r, .int n] =>
-    (match (h.mirrorTy? r).bind fun e => newArrayOf e n.toNat with
-     | some o => bif n.slt 0#32 then some (.fail .stuck) else some (.ret (some (.ref (.addr h.size))) (h.alloc o))
-     | none => some (.fail .stuck))
   | _, [_, .ref o, .long off] =>
     (match unsafeAccessor name with
      | some (false, k) =>
@@ -2247,6 +2238,13 @@ def Heap.fsStamp (h : Heap) (ident : Nat) (p : List Nat) (access modification : 
   ((h.fsKeep (fsAbout "atime" ident p) access).fsKeep (fsAbout "mtime" ident p) modification).fsForget
     (fsAbout "btime" ident p)
 
+/-- A time that the program has set and that is still the file's (`which`: `atime`, `mtime`,
+    `btime`).  Once a file is mapped into memory, the times of its last access and
+    modification are the system's: it marks them "at any time" while the mapping is there. -/
+def Heap.fsStampOf (h : Heap) (which : String) (ident : Nat) (p : List Nat) : Option Nat :=
+  bif !(which == "btime") && !decide (ident = 0) && (h.named.lookup ("mapped@" ++ toString ident)).isSome then none
+  else h.named.lookup (fsAbout which ident p)
+
 /-- The name under which an attribute of the user's own is kept (`fsetxattr`; `pre`: whose it
     is, `Heap.xattrOf`). -/
 def xattrKey (pre : String) (name : List Nat) : String := pre ++ String.ofList (name.map keyChar)
@@ -2380,7 +2378,7 @@ def Heap.xattrOf (h : Heap) (fd : Nat) : Option String :=
 def Heap.fsCloneAbout (h : Heap) (a b : Nat) (q : List Nat) (mode : Nat) : Heap :=
   let pre := "xattr@" ++ toString a ++ " "
   let stamps := ["atime", "mtime", "btime"].filterMap fun w =>
-    (h.named.lookup (fsAbout w a [])).map fun v => (fsAbout w b [], v)
+    (h.fsStampOf w a []).map fun v => (fsAbout w b [], v)
   let own := h.named.filterMap fun e =>
     bif e.1.startsWith pre then some ("xattr@" ++ toString b ++ " " ++ (e.1.drop pre.length).toString, e.2) else none
   ({ h with named := stamps ++ own ++ h.named }).fsSetMode q (mode % 1024)
@@ -2412,7 +2410,8 @@ def unread (env : Env) (h : Heap) (n : Nat) : Option (List Nat × Nat × Nat × 
     (match h.get? pc, h.get? dc with
      | some (.larr _ p), some (.iarr _ d) =>
        let pos := (p.getD 0 0#64).toNat
-       some ((d.toList.drop pos).map fun b => b.toNat % 256, pc, pos, h)
+       -- (reading is an access: a time of access the program had set is no longer the file's)
+       some ((d.toList.drop pos).map fun b => b.toNat % 256, pc, pos, h.fsForget ("atime@" ++ toString dc))
      | _, _ => none)
   | _, _ =>
     bif decide (n = 0) then
@@ -2918,20 +2917,21 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
   -- program has changed it: `chown`)
   let owner : I64 := match h.named.lookup (fsAbout "owner" ident p) with
     | some o => BitVec.ofNat 64 o
-    | none => env.answer (h.asked + 3) "file owner" path
+    | none => env.answer h.asked "file owner" path
   -- (a file has the names the program has given it)
   let links := match kind with
-    | .dir => 2 + choice 64 (env.answer (h.asked + 8) "directory links" path)
+    | .dir => 2 + choice 64 (env.answer h.asked "directory links" path)
     | _ => bif decide (ident = 0) then 1 else max 1 (h.named.filter fun e => e.1.startsWith "file " && e.2 == ident).length
   -- (a time the program has set — `futimens`, `fsetattrlist` — stays until the file is read
-  -- or written; the others are the environment's, each its own)
-  let stamp := fun (which : String) => h.named.lookup (fsAbout which ident p)
+  -- or written; the others are the environment's, each its own.  The questions of one `stat`
+  -- are those of one moment — they have one number —, and the next question is another.)
+  let stamp := fun (which : String) => h.fsStampOf which ident p
   let sec := fun (which : String) (k : Nat) => match stamp which with
     | some ns => BitVec.ofNat 64 (ns / 1000000000)
-    | none => (fileTime env (h.asked + 4 + k) k path).1
+    | none => (fileTime env h.asked k path).1
   let nsec := fun (which : String) (k : Nat) => match stamp which with
     | some ns => BitVec.ofNat 64 (ns % 1000000000)
-    | none => (fileTime env (h.asked + 4 + k) k path).2
+    | none => (fileTime env h.asked k path).2
   let set := fun (acc : Heap) (f : String × Value) => acc.setFieldOf P attrs f.1 f.2
   [("st_mode", Value.int (BitVec.ofNat 32 (ty + perms))), ("st_ino", .long (lowBits 63 ino)),
    ("st_dev", .long (lowBits 32 dev)), ("st_rdev", .long 0#64), ("st_nlink", .int (BitVec.ofNat 32 links)),
@@ -2939,11 +2939,11 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
    ("st_size", .long (BitVec.ofNat 64 size)),
    ("st_atime_sec", .long (sec "atime" 0)), ("st_atime_nsec", .long (nsec "atime" 0)),
    ("st_mtime_sec", .long (sec "mtime" 1)), ("st_mtime_nsec", .long (nsec "mtime" 1)),
-   ("st_ctime_sec", .long (fileTime env (h.asked + 6) 2 path).1), ("st_ctime_nsec", .long (fileTime env (h.asked + 6) 2 path).2),
+   ("st_ctime_sec", .long (fileTime env h.asked 2 path).1), ("st_ctime_nsec", .long (fileTime env h.asked 2 path).2),
    -- (of the time of creation, the JDK's code for macOS takes the seconds: "rely on default
    -- value of 0 for st_birthtime_nsec field on Darwin")
    ("st_birthtime_sec", .long (sec "btime" 3)), ("birthtime_available", .int 1#32)].foldl
-    set (h.asks 9)
+    set h.ask
 
 /-- `chown(uid, gid)` on what is at `p` (a file: with the contents `ident`); -1 leaves the user
     or the group as it is.  The owner it has already is no change; whether the system lets the
@@ -4753,8 +4753,6 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       .ret none (bif decide (how = 1#32) then h1 else h1.sset n "shutrd" 1))
   | "sun/nio/ch/Net.localPort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
     some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "port").getD 0)))) h)
-  | "sun/nio/ch/Net.remotePort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
-    some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "rport").getD 0)))) h)
   | "java/net/ModelNet.remotePortOf:(Ljava/io/FileDescriptor;)I", [.ref d] =>
     some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "rport").getD 0)))) h)
   -- the address of an end, as bytes: an end without one has the wildcard address of the socket's family
@@ -5468,28 +5466,18 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- copying: the bytes of the open file `src` from its position to its end go to `dst`
   | "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V", [.int dst, .int src, .long _, .int _, .long _] =>
     (match h.fdState src.toNat with
-     | some (pc, _, pos, d) =>
-       (match (h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with
+     | some (pc, dc, pos, d) =>
+       (match ((h.setPosition pc d.size).fsForget ("atime@" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with
         | some h' => some (.ret none h')
         | none => some (.fail (.unsupported "a descriptor the model has no record of")))
      | none => some (.fail (.unsupported "a descriptor the model has no record of")))
-  -- copying inside the operating system (macOS `fcopyfile`, Linux `copy_file_range` or
-  -- `sendfile`): the same bytes
+  -- copying inside the operating system (macOS `fcopyfile`): the same bytes
   | "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I", [.int dst, .int src, .long _] =>
     (match h.fdState src.toNat with
-     | some (pc, _, pos, d) =>
-       ((h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
+     | some (pc, dc, pos, d) =>
+       (((h.setPosition pc d.size).fsForget ("atime@" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
          .ret (some (.int 0#32)) h'
      | none => none)
-  | "sun/nio/fs/LinuxFileSystem.directCopy0:(IIJ)I", [.int dst, .int src, .long _] =>
-    (match h.fdState src.toNat with
-     | some (pc, _, pos, d) =>
-       ((h.setPosition pc d.size).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256)).map fun h' =>
-         .ret (some (.int 0#32)) h'
-     | none => none)
-  -- (Linux: advice to the kernel about how a file will be read; the dispatcher's own set-up)
-  | "sun/nio/fs/LinuxNativeDispatcher.posix_fadvise:(IJJI)I", [.int _, .long _, .long _, .int _] => some (.ret (some (.int 0#32)) h)
-  | "sun/nio/fs/LinuxNativeDispatcher.init:()V", [] => some (.ret none h)
   -- macOS: clonefile makes `dst` (which must not exist) a copy of the file `src`, with its
   -- permissions (which the file has from now on: the environment's, if the program had set
   -- none), the times the program has set and the attributes of the user's own
@@ -5520,8 +5508,6 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.ret none (h.setFieldOf P d "fd" (.int n)))
   | "sun/nio/ch/IOUtil.iovMax:()I", [] => some (.ret (some (.int 1024#32)) h)
   | "sun/nio/ch/IOUtil.writevMax:()J", [] => some (.ret (some (.long 2147483647#64)) h)
-  | "sun/nio/ch/IOUtil.fdLimit:()I", [] =>
-    some (.ret (some (.int (BitVec.ofNat 32 (256 + choice 1048576 (env.answer h.asked "descriptor limit" []))))) h.ask)
   | "sun/nio/ch/IOUtil.configureBlocking:(Ljava/io/FileDescriptor;Z)V", [.ref d, .int blocking] =>
     some (match fdNum P h d with
           | some n =>
@@ -5538,7 +5524,6 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/UnixFileDispatcherImpl.allocationGranularity0:()J", [] =>
     some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ (choice 5 (env.answer h.asked "page size" [])))))) h.ask)
   | "sun/nio/ch/UnixFileDispatcherImpl.isOther0:(Ljava/io/FileDescriptor;)Z", [.ref _] => some (.ret (boolVal false) h)
-  | "sun/nio/ch/UnixFileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
   | "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)
   -- map0(fd, prot, position, length, isSync): the file's bytes from `position` on as memory.
   -- A shared mapping (read-only 0, read-write 1) is the contents of the file themselves: the
@@ -5550,10 +5535,12 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
       bif !decide (sync = 0#32) then .fail (.unsupported "a mapping of a file in synchronous mode")
       else bif decide (data.size < pos.toNat + len.toNat) then .fail (.unsupported "a mapping beyond the end of the file")
+      -- (from now on the times of the file's last access and modification are the system's:
+      -- `Heap.fsStampOf`)
       else bif decide (prot = 2#32) then
         .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size))))
-          (h.alloc (.iarr .byte ((data.toList.drop pos.toNat).take len.toNat).toArray))
-      else .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * dc + pos.toNat)))) h
+          ((h.alloc (.iarr .byte ((data.toList.drop pos.toNat).take len.toNat).toArray)).fsKeep ("mapped@" ++ toString dc) 0)
+      else .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * dc + pos.toNat)))) (h.fsKeep ("mapped@" ++ toString dc) 0)
   | "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I", [.long _, .long _] => some (.ret (some (.int 0#32)) h)
   -- a mapping is the file: nothing to write back; whether its pages are in memory is the system's business
   | "java/nio/MappedMemoryUtils.force0:(Ljava/io/FileDescriptor;JJ)V", [.ref _, .long _, .long _] => some (.ret none h)
@@ -5601,12 +5588,12 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       match h.fdReadInto data pos addr.toNat len.toNat with
       | some (n, h') =>
         .ret (some (.int (BitVec.ofInt 32 n)))
-          (bif decide (0 < n) then (h'.setPosition pc (pos + n.toNat)).fsForget ("atime@" ++ toString dc) else h')
+          ((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget ("atime@" ++ toString dc))
       | none => unsafeOutside
   | "sun/nio/ch/UnixFileDispatcherImpl.pread0:(Ljava/io/FileDescriptor;JIJ)I", [.ref d, .long addr, .int len, .long posn] =>
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
       match h.fdReadInto data posn.toNat addr.toNat len.toNat with
-      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) (bif decide (0 < n) then h'.fsForget ("atime@" ++ toString dc) else h')
+      | some (n, h') => .ret (some (.int (BitVec.ofInt 32 n))) (h'.fsForget ("atime@" ++ toString dc))
       | none => unsafeOutside
   | "sun/nio/ch/UnixFileDispatcherImpl.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
     (match fdNum P h d, (byteLoc h .null addr.toNat).bind fun (a, p) => h.readBytes a p len.toNat with
@@ -5623,9 +5610,9 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/FileDispatcherImpl.transferTo0:(Ljava/io/FileDescriptor;JJLjava/io/FileDescriptor;Z)J",
       [.ref s, .long posn, .long count, .ref d, .int _] =>
     (match (fdNum P h s).bind h.fdState, fdNum P h d with
-     | some (_, _, _, data), some n =>
+     | some (_, dc, _, data), some n =>
        let bytes := ((data.toList.drop posn.toNat).take count.toNat).map fun b => b.toNat % 256
-       (h.fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
+       ((h.fsForget ("atime@" ++ toString dc)).fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
      | _, _ => none)
   -- the identity of the open file, for the table of file locks: device and inode, as `fstat0`
   -- gives them (the same for every descriptor of the file, whenever it is asked for)
@@ -6582,8 +6569,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | some b => .ret (some (.ref (.addr b))) h
         | none => .ret (some (.ref (.addr a))) { h with strings := (us, a) :: h.strings })
      | none => .fail (badObj (h.get? a)))
-  -- StringUTF16.isBigEndian: the byte order of `strBytes`
-  | "java/lang/StringUTF16.isBigEndian:()Z", [] => .ret (some (.int 0#32)) h
   -- Thread.currentThread: the object the JVM created for the thread when it started
   -- (the model's boot method does that; see `tools/src/jvm2lean/Boot.java`)
   | "java/lang/Thread.currentThread:()Ljava/lang/Thread;", [] =>
@@ -6911,23 +6896,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           | none => .fail (.unsupported "the nest host of a class is not part of the translated program"))
        | _ => .fail .stuck)
     else defineClass env refl P h loader name bytes off len pd hidden none classData lookup (earlyAsked env refl P h loader)
-  -- Boot.protectionDomain (what the model reads for the field `protectionDomain` of a `Class`
-  -- object): the JVM sets the field when a class loader defines the class.  The boot loader
-  -- gives none; a class the program defines at run time has the one it was defined with; for
-  -- any other class it says where the class was loaded from, which the model does not know.
-  | "jvm2lean/Boot.protectionDomain:(Ljava/lang/Class;)Ljava/security/ProtectionDomain;", [.ref r] =>
-    (match r with
-     | .null => .sys .nullPointer .none h
-     | .addr a =>
-       (match h.mirrorOf? a with
-        | some t =>
-          bif P.isRuntimeTy t then
-            (match h.field? P a "protectionDomain" with
-             | some v => .ret (some v) h
-             | none => .fail .stuck)
-          else bif decide (P.loaderOf t = 0) then .ret (some (.ref .null)) h
-          else .fail (.unsupported "the protection domain of a class a class loader has loaded (where the class comes from)")
-        | none => .fail (h.notMirror r)))
   -- ModelDomains (tools/rt): what the JVM has for `Class.getProtectionDomain` — whether one of
   -- the JVM's loaders has loaded the class from somewhere (not: a class of the boot loader, a
   -- class the program defined, an array or a primitive type), and the field of its `Class` object
@@ -7157,25 +7125,11 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (boolVal (agrees (env.answer h.asked "keep-alive options" []))) h.ask
   | "jdk/net/MacOSXSocketOptions.ipDontFragmentSupported0:()Z", [] =>
     .ret (boolVal (agrees (env.answer h.asked "don't-fragment option" []))) h.ask
-  | "jdk/net/LinuxSocketOptions.keepAliveOptionsSupported0:()Z", [] =>
-    .ret (boolVal (agrees (env.answer h.asked "keep-alive options" []))) h.ask
-  | "jdk/net/LinuxSocketOptions.quickAckSupported0:()Z", [] =>
-    .ret (boolVal (agrees (env.answer h.asked "quick-ack option" []))) h.ask
-  | "jdk/net/LinuxSocketOptions.incomingNapiIdSupported0:()Z", [] =>
-    .ret (boolVal (agrees (env.answer h.asked "NAPI-id option" []))) h.ask
   -- "don't fragment": what the program has set; the system's, if it has set nothing
   | "jdk/net/MacOSXSocketOptions.setIpDontFragment0:(IZZ)V", [.int fd, .int v, .int _] =>
     bif (h.sstate fd.toNat).isSome then .ret none (h.sset fd.toNat "don't fragment" v.toNat)
     else .fail (.unsupported "a descriptor that is no socket of the model")
   | "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z", [.int fd, .int _] =>
-    (match h.sstate fd.toNat, h.sget fd.toNat "don't fragment" with
-     | some _, some v => .ret (boolVal (!decide (v = 0))) h
-     | some _, none => .ret (boolVal (!agrees (env.answer h.asked "socket option" [0#64, 0#64]))) h.ask
-     | none, _ => .fail (.unsupported "a descriptor that is no socket of the model"))
-  | "jdk/net/LinuxSocketOptions.setIpDontFragment0:(IZZ)V", [.int fd, .int v, .int _] =>
-    bif (h.sstate fd.toNat).isSome then .ret none (h.sset fd.toNat "don't fragment" v.toNat)
-    else .fail (.unsupported "a descriptor that is no socket of the model")
-  | "jdk/net/LinuxSocketOptions.getIpDontFragment0:(IZ)Z", [.int fd, .int _] =>
     (match h.sstate fd.toNat, h.sget fd.toNat "don't fragment" with
      | some _, some v => .ret (boolVal (!decide (v = 0))) h
      | some _, none => .ret (boolVal (!agrees (env.answer h.asked "socket option" [0#64, 0#64]))) h.ask
@@ -7429,7 +7383,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           let ident := match k with
             | .file => (match h1.fsData env p with | .ok (a, _) => a | .error _ => 0)
             | _ => 0
-          (match h1.named.lookup (fsAbout "mtime" ident p) with
+          (match h1.fsStampOf "mtime" ident p with
            | some ns => .ret (some (.long (BitVec.ofNat 64 (ns / 1000000)))) h1
            | none =>
              .ret (some (.long (1000#64 * (fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))).1 +
@@ -7535,9 +7489,11 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           | (.absent, h1) => .ret (boolVal false) h1
           | (.file, h1) =>
             (match h1.fsData env p with
-             | .ok (a, h2) => .ret (boolVal true) (h2.fsKeep (fsAbout "mtime" a p) (ms.toNat * 1000000))
+             | .ok (a, h2) =>
+               .ret (boolVal true) ((h2.fsKeep (fsAbout "mtime" a p) (ms.toNat * 1000000)).fsForget (fsAbout "btime" a p))
              | .error _ => .ret (boolVal false) h1.ask)
-          | (.dir, h1) => .ret (boolVal true) (h1.fsKeep (fsAbout "mtime" 0 p) (ms.toNat * 1000000))
+          | (.dir, h1) =>
+            .ret (boolVal true) ((h1.fsKeep (fsAbout "mtime" 0 p) (ms.toNat * 1000000)).fsForget (fsAbout "btime" 0 p))
           | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory"))
      | none => .fail (badObj (h.get? f)))
   -- setReadOnly0(file), setPermission0(file, access, enable, ownerOnly) (libjava: `stat`, then

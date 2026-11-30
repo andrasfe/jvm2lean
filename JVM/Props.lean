@@ -120,6 +120,22 @@ def twoEnv : Env := { answer := fun _ _ _ => 2#64, hash := fun _ => 0#32, vmProp
 theorem fsKind_asks : (({} : Heap).fsKind twoEnv [47, 97]).2.asked = 1 := by decide
 theorem fsKind_answer : (({} : Heap).fsKind twoEnv [47, 97]).1 = FsKind.file := by decide
 
+/-- An environment whose answer to a question about a file is the first of the question's
+    numbers (of a time: which of the four times it is), in the low bits and above the 31st. -/
+def kindEnv : Env :=
+  { answer := fun _ _ args => (args.headD 0#64) + 2147483648#64 * (args.headD 0#64 + 5#64),
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- A time of a file that the environment gives: its low 31 bits are the seconds, what is
+    above them the nanoseconds of the second, and each of the four times is a question of its
+    own (the test environments know no time the JVM's run had: no run shows any of this). -/
+theorem fileTime_access : fileTime kindEnv 0 0 [] = (0#64, 5#64) := by decide
+theorem fileTime_birth : fileTime kindEnv 0 3 [] = (3#64, 8#64) := by decide
+theorem fileTime_seconds : fileTime twoEnv 7 1 [47#64] = (2#64, 0#64) := by decide
+
+/-- A `stat` is one moment for the environment: the question after it is another. -/
+theorem stat_asks : (({} : Heap).statInto twoEnv oneClass 0 [47, 97] .file 3).asked = 1 := by decide
+
 /-! ### The environment's choices (`choice`, `agrees`)
 
 Where the environment chooses among a few possibilities, or says yes or no, the two typical

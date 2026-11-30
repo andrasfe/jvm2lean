@@ -69,8 +69,6 @@ public final class Boot {
     static {
         // the bytecode index of a frame of a stack walk: outside the model
         NATIVES.put("bytecodeIndex", "()I");
-        // the field protectionDomain of a Class object, where the model knows it
-        NATIVES.put("protectionDomain", "(Ljava/lang/Class;)Ljava/security/ProtectionDomain;");
         // a new object of the class, its fields zero (no constructor runs)
         NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
         // ClassLoader.defineClass1 without what a JVM asks the loader for while it defines the class

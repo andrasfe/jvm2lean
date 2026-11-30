@@ -44,7 +44,10 @@ def main (args : List String) : IO UInt32 := do
           | .error e => IO.eprintln e; return 3
       let out ← IO.getStdout
       let showSteps := (← IO.getEnv "JVMRUN_SHOWSTEPS").isSome
+      -- JVMRUN_TIMES (a debugging aid): how long each case took, on standard error
+      let times := (← IO.getEnv "JVMRUN_TIMES").isSome
       for c in cases do
+        let t0 ← IO.monoMsNow
         let (line, steps) := runCase envs c trace (← IO.getEnv "JVMRUN_SHOWASKED").isSome
           ((← IO.getEnv "JVMRUN_MACHINE") == some "threads") showSteps
         if showSteps then
@@ -54,6 +57,8 @@ def main (args : List String) : IO UInt32 := do
         else out.putStrLn line
         -- (a case may take long: what is done is there to be read)
         out.flush
+        if times then
+          IO.eprintln s!"time {(← IO.monoMsNow) - t0} ms {(line.takeWhile (· != ' ')).toString}"
       return 0
     | .error e, _, _ => IO.eprintln s!"program: {e}"; return 2
     | _, .error e, _ => IO.eprintln s!"cases: {e}"; return 2

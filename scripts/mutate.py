@@ -10,7 +10,8 @@ the mutant does not); it SURVIVES if no suite can tell it from the real model.  
 program can tell it apart; any other survivor fails the run (exit 1).
 
 The suites: random bytecode, random Java programs, the feature suite, the subject's methods,
-and the direct runs (scripts/direct.sh: what names the application class loader, runs that end the JVM).
+the direct runs (scripts/direct.sh: what names the application class loader, runs that end the JVM)
+and the suite of preview and incubating features (scripts/preview.sh).
 They are tried cheapest first: all of the bytecode suite, then the first cases of every method
 of the other three, and only a mutant that is still alive is run on the three complete suites.
 (A sample is a subset, so this decides exactly what running the complete suites would.)
@@ -25,7 +26,7 @@ out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from t
 
 Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
 Prerequisite: the suites have been run (scripts/conformance.sh, conformance_java.sh, direct.sh,
-features.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
+features.sh, preview.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
 import hashlib
 import json
@@ -47,10 +48,11 @@ FILES = ["JVM/Float.lean", "JVM/Basic.lean", "JVM/Instr.lean", "JVM/Semantics.le
          "JVM/Native.lean"]
 # (name, directory under out/, file prefix)
 SOURCES = [("bytecode", "diff", "conf"), ("java", "rj", "subject"), ("features", "feat", "subject"),
-           ("subject", "diff", "subject"), ("direct", "direct", "direct")]
+           ("subject", "diff", "subject"), ("direct", "direct", "direct"), ("preview", "preview", "subject")]
 # The order in which a mutant meets the suites: (stage name, suite, cases per method or None for all).
 STAGES = [("bytecode", "bytecode", None), ("direct", "direct", None), ("java (sample)", "java", 3),
-          ("features (sample)", "features", 1), ("subject (sample)", "subject", 2), ("java", "java", None),
+          ("features (sample)", "features", 1), ("subject (sample)", "subject", 2), ("preview", "preview", None),
+          ("java", "java", None),
           ("features", "features", None), ("subject", "subject", None)]
 # The classes of the feature suite whose programs are long runs of the model (a TLS handshake, an
 # HTTP exchange: some 10^8 instructions each): a sample is to be cheap, the complete suite has them.
@@ -567,7 +569,7 @@ def main():
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
     survived = [r for r in valid if r["status"] == "survived"]
-    names = ["bytecode", "direct", "java", "features", "subject", "properties"]
+    names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},
