@@ -395,7 +395,9 @@ public final class Transcriber {
         "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer",
         // the objects that wait for a finalizer: none when the program starts (no class of
         // java.base has a finalizer, and the start-up makes objects of no other module's classes)
-        "java/lang/ref/Finalizer.unfinalized", "jdk/internal/misc/VM.finalRefCount", "jdk/internal/misc/VM.peakFinalRefCount");
+        "java/lang/ref/Finalizer.unfinalized", "jdk/internal/misc/VM.finalRefCount", "jdk/internal/misc/VM.peakFinalRefCount",
+        // tables the library makes when first asked (nothing before the program asks)
+        "java/util/Locale.isoLanguages", "java/util/Locale.isoCountries");
 
     /**
      * Static fields of the JDK that are written outside a static initialiser but whose value
