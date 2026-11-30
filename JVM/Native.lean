@@ -4225,13 +4225,15 @@ def Heap.sockSpace (h : Heap) (n : Nat) : Nat :=
 
 /-- Can a writer on socket `n` go on: there is room — or the write does not wait for room (the
     other end is closed or the connection reset: the bytes are lost; the socket is not
-    connected: the write fails)? -/
+    connected: the write fails)?  (An end that shuts its input down while the connection to
+    it is full is outside the model — `Net.shutdown` —: when its writer may go on is the
+    system's own.  Otherwise there is room, and stays: what is written from then on is lost.) -/
 def Heap.sockWritable (h : Heap) (n : Nat) : Bool :=
   (h.sget n "reset").isSome ||
     (match h.sstate n with
      | some 3 =>
        (match h.sget n "peer" with
-        | some m => h.sstate m == some 5 || (h.sget m "shutrd").isSome || decide (0 < h.sockSpace n)
+        | some m => h.sstate m == some 5 || decide (0 < h.sockSpace n)
         | none => true)
      | some 4 => decide (0 < h.sockSpace n)
      | _ => true)
@@ -4750,7 +4752,16 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V", [.ref d, .int how] =>
     some (sock d fun n =>
       let h1 := bif decide (how = 0#32) then h else h.sockEnd n
-      .ret none (bif decide (how = 1#32) then h1 else h1.sset n "shutrd" 1))
+      -- (input shut down — 0, or 2 with the output —: what the other end has sent and this
+      -- end has not read is dropped, and what it writes from now on is lost.  If the
+      -- connection to this end is full, its writer waits for room: the system lets it go on
+      -- when it likes — at once, after a while —, which the model does not follow.)
+      let full := match h.sstate n, h.sget n "peer" with
+        | some 3, some m => h.sstate m == some 3 && decide (h.sockSpace m = 0)
+        | _, _ => false
+      bif decide (how = 1#32) then .ret none h1
+      else bif full then .fail (.unsupported "shutting down the input of a connection that is full (when its writer goes on is the system's own)")
+      else .ret none (h1.sset n "shutrd" 1))
   | "sun/nio/ch/Net.localPort:(Ljava/io/FileDescriptor;)I", [.ref d] =>
     some (sock d fun n => .ret (some (.int (BitVec.ofNat 32 ((h.sget n "port").getD 0)))) h)
   | "java/net/ModelNet.remotePortOf:(Ljava/io/FileDescriptor;)I", [.ref d] =>

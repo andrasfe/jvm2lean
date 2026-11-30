@@ -390,7 +390,10 @@ specification or, where that is silent, from what HotSpot does.
 
   After an end is closed with unread data, or while the other end still writes, whether a
   later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
-  environment's choice. An end closed with `SO_LINGER` and no time breaks the connection
+  environment's choice; so it is for what is written to an end that has shut its input
+  down. An end that shuts its input down while the connection to it is full — its writer
+  waits for room — is unsupported: when a system lets that writer go on is its own (on the
+  machine of the tests: at once, or not within seconds). An end closed with `SO_LINGER` and no time breaks the connection
   off: the other end reads what had arrived and then gets the error, not the end of the
   stream. When as many connections wait to be accepted as the listening socket asked room
   for, what happens to one more — it is made, refused, or waits (`unsupported`) — is the
