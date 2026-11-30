@@ -389,6 +389,16 @@ public class Dirs_ {
             + "|" + s.supportsFileAttributeView(UserDefinedFileAttributeView.class) + "|" + s.supportsFileAttributeView("user");
     }
 
+    /** How much the place where a file is kept holds: something, of which not more is free,
+     *  of which not more can be used. */
+    public static String space(int a) throws IOException {
+        Path f = Files.writeString(Path.of("f" + (a & 3)), "x");
+        FileStore s = Files.getFileStore(f);
+        return (s.getTotalSpace() > 0) + " " + (s.getUsableSpace() <= s.getUnallocatedSpace()) + " "
+            + (s.getUnallocatedSpace() <= s.getTotalSpace()) + " " + (s.getBlockSize() > 0) + " | "
+            + (f.toFile().getTotalSpace() >= f.toFile().getFreeSpace()) + " " + (f.toFile().getFreeSpace() >= f.toFile().getUsableSpace());
+    }
+
     /** Attributes of the user's own, on a file and on a directory. */
     public static String own(int a) throws IOException {
         Path f = Files.writeString(Path.of("f"), "x");

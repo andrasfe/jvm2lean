@@ -1586,11 +1586,9 @@ def resolveMember (refl : Meta) (P : ClassTable) (mn : Nat) (caller : Ref) (spec
              | some true =>
               let isStatic := decide ((f.modifiers / 8) % 2 = 1)
               let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)
-              -- the flags reflection reports for a field (JVM_RECOGNIZED_FIELD_MODIFIERS = 0x50DF)
-              let mods := f.modifiers % 256 - (bif decide ((f.modifiers / 32) % 2 = 1) then 32 else 0)
-                + (bif decide ((f.modifiers / 4096) % 2 = 1) then 4096 else 0)
-                + (bif decide ((f.modifiers / 16384) % 2 = 1) then 16384 else 0)
-              finish d (mods + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)
+              -- (the modifiers of a field are the flags a JVM keeps of those in the class file:
+              -- JVM_RECOGNIZED_FIELD_MODIFIERS, 0x50DF — the converter has left the others out)
+              finish d (f.modifiers + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)
           | none =>
             bif interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then
               .fail (.unsupported ("resolution of field " ++ name ++ " through a superinterface"))
@@ -3343,10 +3341,7 @@ def initMember (refl : Meta) (P : ClassTable) (h : Heap) (mn : Nat) (ref : Ref) 
       (match (refl.fields c)[n]? with
        | some f =>
          let isStatic := decide ((f.modifiers / 8) % 2 = 1)
-         let mods := f.modifiers % 256 - (bif decide ((f.modifiers / 32) % 2 = 1) then 32 else 0)
-           + (bif decide ((f.modifiers / 4096) % 2 = 1) then 4096 else 0)
-           + (bif decide ((f.modifiers / 16384) % 2 = 1) then 16384 else 0)
-         finish (mods + 262144 + (bif isStatic then 2 else 1) * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false
+         finish (f.modifiers + 262144 + (bif isStatic then 2 else 1) * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false
        | none => .fail .stuck)
     else
       (match (refl.execs c)[n]? with
@@ -5377,11 +5372,11 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
         let path := p.map (BitVec.ofNat 64)
         -- (blocks of some size; of them free, and of the free ones available to the program)
         let size := storeBlockSize (env.answer h1.asked "file store block size" path)
-        let blocks := choice (2 ^ 44) (env.answer (h1.asked + 1) "file store blocks" path)
-        let free := blocks - choice (blocks + 1) (env.answer (h1.asked + 2) "file store blocks in use" path)
-        let avail := free - choice (free + 1) (env.answer (h1.asked + 3) "file store blocks kept back" path)
+        let blocks := choice (2 ^ 44) (env.answer h1.asked "file store blocks" path)
+        let free := blocks - choice (blocks + 1) (env.answer h1.asked "file store blocks in use" path)
+        let avail := free - choice (free + 1) (env.answer h1.asked "file store blocks kept back" path)
         .ret none ([("f_frsize", size), ("f_blocks", blocks), ("f_bfree", free), ("f_bavail", avail)].foldl
-          (fun (acc : Heap) (x : String × Nat) => acc.setFieldOf P attrs x.1 (.long (BitVec.ofNat 64 x.2))) (h1.asks 4))
+          (fun (acc : Heap) (x : String × Nat) => acc.setFieldOf P attrs x.1 (.long (BitVec.ofNat 64 x.2))) h1.ask)
   -- getpwuid(uid), getgrgid(gid): the name of a user or a group, which the system knows or not
   | "sun/nio/fs/UnixNativeDispatcher.getpwuid:(I)[B", [.int uid] =>
     some (match env.text h.asked "user with id" [uid.toNat] with
@@ -6983,7 +6978,13 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           (match (forNameTy refl (us.map Char.ofNat)).bind fun t => bif P.isRuntimeTy t then none else some t with
            | some t =>
              bif decide (P.loaderOf t ≤ k) && !P.isHiddenTy t then .ret (some (.ref (.addr (h.mirror P t).1))) (h.mirror P t).2
-             else .fail (.unsupported "Class.forName of a class the loader does not see (ClassNotFoundException)")
+             -- (the boot loader has the classes of its own modules and no others: the JVM itself
+             -- says so, with the name as it has it — slashes for dots.  What a loader above it
+             -- sees of the classes of the loaders below is more than its own: the platform
+             -- loader finds the classes of the application loader's modules.)
+             else bif decide (k = 0) && !P.isHiddenTy t then
+               throwNamed refl "classNotFound" (us.map fun u => if u == 46 then 47 else u) h
+             else .fail (.unsupported "Class.forName of a class the loader may not see")
            | none =>
              -- not a class of the program: one that exists and the loader sees is outside the
              -- model; otherwise there is no such class (ClassNotFoundException with the name)
@@ -6992,12 +6993,16 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
              let body := cs.dropWhile (· == '[')
              let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'
              let elem := bif isArr then (body.drop 1).dropLast else cs
-             let missing := elem.map Char.toNat
+             -- (the boot loader's answer is the JVM's own, with the whole name as the JVM has
+             -- it; another loader's is its Java code's, with the name of the class it looked for)
+             let missing := bif decide (k = 0) then us.map (fun u => if u == 46 then 47 else u) else elem.map Char.toNat
              (match refl.otherClass (String.ofList (elem.map fun c => if c == '.' then '/' else c)) with
               | some l =>
-                bif decide (l ≤ k) && !cs.contains '/' then
-                  .fail (.unsupported ("Class.forName(\"" ++ String.ofList cs ++ "\"): the class is not part of the translated program"))
-                else throwNamed refl "classNotFound" missing h
+                -- (a name with a slash is no name of a class; the boot loader has its own
+                -- classes only; whether another loader sees a class that is there is more than
+                -- the order of the loaders says)
+                bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl "classNotFound" missing h
+                else .fail (.unsupported ("Class.forName(\"" ++ String.ofList cs ++ "\"): the class is not part of the translated program"))
               | none => throwNamed refl "classNotFound" missing h))
         | some _, none => .fail (.unsupported "Class.forName with a class loader the model does not know")
         | none, _ => .fail (badObj (h.get? na))))

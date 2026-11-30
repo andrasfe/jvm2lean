@@ -136,6 +136,13 @@ theorem fileTime_seconds : fileTime twoEnv 7 1 [47#64] = (2#64, 0#64) := by deci
 /-- A `stat` is one moment for the environment: the question after it is another. -/
 theorem stat_asks : (({} : Heap).statInto twoEnv oneClass 0 [47, 97] .file 3).asked = 1 := by decide
 
+/-- The order in which a class's methods are listed is the environment's: one question, and
+    the next question is another (a run cannot show it: the test environments answer most
+    questions without looking at their number). -/
+theorem declaredExecs_asks :
+    ((declaredExecs twoEnv oneClass (fun _ => none) 0 0 [] true false ({} : Heap)).map fun q => q.2.asked) = some 1 := by
+  decide
+
 /-! ### The environment's choices (`choice`, `agrees`)
 
 Where the environment chooses among a few possibilities, or says yes or no, the two typical

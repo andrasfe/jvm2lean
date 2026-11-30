@@ -174,6 +174,18 @@
    "def": "resolveMember",
    "src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
    "reason": "The line says whether the JVM records a method that was found for a virtual call as one it calls directly (reference kind invokeSpecial instead of invokeVirtual) because nothing can override it: the method is final, or its class is. With the division made a multiplication the flag reads as unset, and the model records a virtual call. A final method, and a method of a final class, has no overriding method (a class that declares one is refused, JVMS §4.10), so selection (JVMS §5.4.6) gives that method for every receiver: `linkToVirtual` calls what `linkToSpecial` calls, and without a receiver both end in the same NullPointerException (tests/features, Handles_.nullReceiver). The kind is internal to java.lang.invoke: `Lookup.revealDirect` shows invokeVirtual for a handle not made by `findSpecial` whichever kind the JVM recorded (MethodHandles.java: \"Devirtualized method invocation is usually formally virtual\"), and MemberName.java says of it that \"resolving in the JVM will sometimes devirtualize\" — the JDK's code does not rely on it."
+  },
+  {
+   "op": "fp:format 32→64",
+   "def": "sqrt",
+   "src": "def sqrt (a : F32) : F32 := BitVec.ofNat 32 (Fp.sqrt Fp.b32 a.toNat)",
+   "reason": "`F32.sqrt` is used by nothing: the JVM has no instruction and the JDK no native method for the square root of a float (`Math.sqrt` takes a double: `F64.sqrt`). No program reaches the definition. (It goes with the next change of JVM/Float.lean, which every generated proof is built on.)"
+  },
+  {
+   "op": "const:0→1 (32)",
+   "def": "nativeCall",
+   "src": "| \"jdk/internal/vm/vector/VectorSupport.registerNatives:()I\", [] => .ret (some (.int 0#32)) h",
+   "reason": "The JDK calls `VectorSupport.registerNatives()` once, in the static initialiser of the class, and does nothing with what it returns (`static { registerNatives(); }`): no program sees the number."
   }
  ]
 }

@@ -65,6 +65,10 @@ if os.environ.get("MUTATION_SUITES"):
     SOURCES = [s for s in SOURCES if s[0] in os.environ["MUTATION_SUITES"].split()]
     STAGES = [s for s in STAGES if s[1] in os.environ["MUTATION_SUITES"].split()]
 JOBS = int(os.environ.get("MUTATION_JOBS", "2"))   # interpreter processes per suite run
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard as _guard  # noqa: E402
+# (an interpreter of the feature suite holds about 1.1 GB with every case it has run through)
+GUARD = _guard.Guard(cap_mb=int(os.environ.get("JVM2LEAN_MEMORY_MB", "6000")))
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
 # (operator name, regex, replacement).  Applied at every match separately.
@@ -369,31 +373,37 @@ def run_stage(stage, timeout, cap=True):
     """Counts of the comparison of one stage for the interpreter built in WORK; None with a
     reason if it did not finish."""
     d, tag, jobs = stage_files(stage)
-    # Some mutants make the interpreter allocate without bound.  Cap its memory (enforced on
-    # Linux; macOS ignores it and relies on the timeout and on the interpreter's own bound on
-    # the number of objects) so that such a mutant dies quickly.
+    # Some mutants make the interpreter allocate without bound.  `ulimit -v` caps its memory on
+    # Linux; macOS ignores that, and a time limit is long enough to take all the memory of the
+    # machine: the interpreters are watched, and one that takes more than it may is killed at
+    # once (scripts/guard.py).
     limit = f"ulimit -v {MEMORY_KB} 2>/dev/null; " if cap else ""
     procs = []
     for k in range(jobs):
         actual = os.path.join(WORK, f"actual.{k}")
-        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}nice -n 19 .lake/build/bin/jvmrun "
+        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}exec nice -n 19 .lake/build/bin/jvmrun "
                f"{d}/all.ir {d}/{tag}.{k}.cases {d}/all.env > {actual}")
         # own process group, so that a mutant that never terminates is really killed on timeout
         procs.append(subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL,
                                       stderr=subprocess.DEVNULL, start_new_session=True))
+        GUARD.add(procs[-1].pid)
     deadline = time.time() + timeout
     why = ""
     for p in procs:
         try:
             rc = p.wait(timeout=max(0.1, deadline - time.time()))
             if rc != 0:
-                why = why or "crash"
+                why = why or ("memory" if GUARD.was_over(p.pid) else "crash")
         except subprocess.TimeoutExpired:
             why = "timeout"
     for p in procs:
         if p.poll() is None:
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()
+        GUARD.remove(p.pid)
+    if GUARD.panic:
+        sys.exit("the machine ran short of memory: the interpreters were stopped, and the campaign with them "
+                 "(scripts/mutate.py --resume goes on from the last mutant that was finished)")
     if why:
         return None, why
     merged = os.path.join(WORK, "actual")
