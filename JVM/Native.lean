@@ -5918,6 +5918,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   bif isLinkedSite key then callMember refl P args true h else
   bif (tidAccess env key args h).isSome then (tidAccess env key args h).getD (.fail .stuck) else
   bif isManagementNumber key then managementCall env key h else
+  -- (a thread that parks, or lets one go on: the machine with threads; also where one thread
+  -- parks alone — for a time, or with the permit it gave itself)
+  bif key == "jdk/internal/misc/Unsafe.park:(ZJ)V" then needsThreads "Unsafe.park" else
+  bif key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" then needsThreads "Unsafe.unpark" else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
@@ -6745,8 +6749,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some _ => .ret (boolVal false) h
      | none => .fail (h.notMirror r))
   | "java/lang/Object.wait0:(J)V", [.ref _, .long _] => needsThreads "Object.wait"
-  | "jdk/internal/misc/Unsafe.park:(ZJ)V", [.ref _, .int _, .long _] => needsThreads "Unsafe.park"
-  | "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V", [.ref _, .ref _] => needsThreads "Unsafe.unpark"
   | "java/lang/Thread.scopedValueCache:()[Ljava/lang/Object;", [] => needsThreads "Thread.scopedValueCache"
   | "java/lang/Thread.setScopedValueCache:([Ljava/lang/Object;)V", [.ref _] => needsThreads "Thread.setScopedValueCache"
   | "jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V", [.ref (.addr a)] =>

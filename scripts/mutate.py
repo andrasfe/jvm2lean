@@ -24,7 +24,8 @@ suites' programs, cases and expected outcomes are copied to out/mutation/, and t
 is not disturbed by later changes to the repository.  Every finished mutant is appended to
 out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
 
-Usage: scripts/mutate.py [--limit N] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
+Usage: scripts/mutate.py [--limit N [--offset K]] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
+(--offset K: the sample of N starts at the K-th mutant instead of the first: another sample)
 Prerequisite: the suites have been run (scripts/conformance.sh, conformance_java.sh, direct.sh,
 features.sh, preview.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
@@ -456,6 +457,7 @@ def killed_by(stage, base, timeout):
 
 def main():
     limit = None
+    offset = 0
     only = None
     only_file = None
     resume = False
@@ -465,6 +467,8 @@ def main():
         a = args.pop(0)
         if a == "--limit":
             limit = int(args.pop(0))
+        elif a == "--offset":
+            offset = int(args.pop(0))
         elif a == "--only":
             only = re.compile(args.pop(0))
         elif a == "--file":
@@ -493,7 +497,7 @@ def main():
         ms = [m for m in ms if only.search(m["op"])]
     if limit:
         step = max(1, len(ms) // limit)     # deterministic, evenly spread sample
-        ms = ms[::step][:limit]
+        ms = ms[offset % step::step][:limit]
     print(f"{len(ms)} mutants", flush=True)
     snap = snapshot_digest()
     done = {}

@@ -238,8 +238,41 @@ public class Natives_ {
         return Long.toHexString(kept) + " " + Long.toHexString(more) + " " + Integer.toHexString(low) + " " + last;
     }
 
+    /** A thread that parks alone: for a time, until a time that has passed, or with the permit
+     *  it gave itself. */
+    public static String parkedAlone(int a) {
+        java.util.concurrent.locks.LockSupport.parkNanos(1000 + (a & 255));
+        java.util.concurrent.locks.LockSupport.parkNanos("blocker", 1);
+        java.util.concurrent.locks.LockSupport.unpark(Thread.currentThread());
+        java.util.concurrent.locks.LockSupport.park();
+        java.util.concurrent.locks.LockSupport.parkUntil(System.currentTimeMillis() - 1);
+        return "awake " + (java.util.concurrent.locks.LockSupport.getBlocker(Thread.currentThread()) == null) + " "
+            + Thread.currentThread().isInterrupted() + " " + (a & 255);
+    }
+
+    /** Locks on two files are not in each other's way, locks on one file through two channels
+     *  are: which file a channel is on is the system's word (its device and number). */
+    public static String twoLocks(int a) throws Exception {
+        int n = 10 + (a & 7);
+        try (FileChannel x = FileChannel.open(Path.of("x.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+             FileChannel y = FileChannel.open(Path.of("y.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+             FileChannel again = FileChannel.open(Path.of("x.lock"), StandardOpenOption.WRITE)) {
+            java.nio.channels.FileLock first = x.lock(0, n, false);
+            java.nio.channels.FileLock other = y.tryLock(0, n, false);
+            String same;
+            try {
+                same = String.valueOf(again.tryLock(5, n, false) != null);
+            } catch (java.nio.channels.OverlappingFileLockException e) {
+                same = "overlap";
+            }
+            java.nio.channels.FileLock beside = again.tryLock(n, 5, false);
+            return first.isValid() + " " + (other != null && other.isValid()) + " " + same + " " + (beside != null && beside.isValid())
+                + " " + first.overlaps(n - 1, 1) + first.overlaps(n, 1);
+        }
+    }
+
     /** The index of the instruction a frame is at: the model numbers instructions, not bytes. */
-    public static int bytecodeIndex() {
-        return StackWalker.getInstance().walk(s -> s.findFirst().get().getByteCodeIndex());
+    public static boolean bytecodeIndex() {
+        return StackWalker.getInstance().walk(s -> s.findFirst().get().getByteCodeIndex()) >= 0;
     }
 }
