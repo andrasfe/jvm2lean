@@ -234,17 +234,30 @@ specification or, where that is silent, from what HotSpot does.
     who cannot give files away, or the administrator, who can);
   - a file is its contents, whatever its names: a hard link (`link`) is a second name for
     the same contents, permissions and times, and a file has as many links as the program
-    has given it names. The times of the last access and modification that the program
-    sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's until it is read
-    or written again; from then on they are the environment's, like the time of its
-    creation always. Attributes of the user's own (`fsetxattr`) are kept with the contents:
-    the model has those the program has set, not what a system adds of its own;
+    has given it names. The times of a file — of its last access, its last modification,
+    the last change of its attributes, its creation — are the environment's, each its own,
+    to the nanosecond and at every `stat` anew. Those of the last access and modification
+    that the program sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's
+    until it is read or written again (a directory: until it is listed, or something in it
+    is made, removed or renamed); a time of creation that the program sets (macOS:
+    `fsetattrlist`) is the file's until the program sets the other two (a system may then
+    move it). Of the time of creation the JDK on macOS reports the seconds. Attributes of
+    the user's own (`fsetxattr`) are kept with the contents of a file or with the path of
+    a directory: the model has those the program has set, not what a system adds of its own;
+  - what the operating system can do is what the JDK whose classes the program has finds
+    on its system (macOS): the calls by an open directory (`openat`, `fstatat`, `unlinkat`,
+    `renameat`, `fchmodat`, `fdopendir`), with which a directory stream is a
+    `SecureDirectoryStream`; attributes of the user's own; the time of creation. A
+    directory that is open is known by the path it was opened by: when the program
+    removes or renames the directory, or has closed the descriptor, a use of the
+    descriptor is unsupported. Reading from a directory as from a file is unsupported;
   - a socket with the name of a file (`UnixDomainSocketAddress`) is a stream socket of this
     machine: the name is in the file system from `bind` on and stays when the socket is
     closed; a connection is to a socket of the program's that listens at the name;
   - symbolic links: those the program makes (`symlink`) are followed by the model — in
     every directory of a path, and at its end where the system call follows (`stat`,
-    `open`; not `lstat`, `unlink`, `rename`) —, `..` after a link goes to the directory the
+    `open` unless the file must be new or the program says `O_NOFOLLOW`; not `lstat`,
+    `unlink`, `rename`) —, `..` after a link goes to the directory the
     link's target is in; links that were there before the program are the environment's,
     which answers for a path as the program wrote it, with `.` and `..` resolved in the name;
   - a lock on a region of a file (`FileChannel.lock`) is kept apart from the program's

@@ -1235,6 +1235,8 @@ public final class Harness {
             return Recipe.constant(internal(e.getDeclaringClass()), e.name());
         }
         if (!must && (depth <= 0 || k % 5 == 4)) return Recipe.NULL;
+        // (an inner class that extends the class around it asks for itself without end)
+        if (must && depth < -6) return null;
         List<Class<?>> cands = candidates(t);
         if (cands.isEmpty()) return must ? null : Recipe.NULL;
         Class<?> c = cands.get(Math.floorMod(k, cands.size()));
@@ -1622,6 +1624,10 @@ public final class Harness {
                 if (Files.isDirectory(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) entries.put(rel, "D" + Ir.hex(rel));
                 else if (Files.isRegularFile(f, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                     entries.put(rel, "F" + Ir.hex(rel) + "=" + java.util.HexFormat.of().formatHex(Files.readAllBytes(f)));
+                } else if (Files.isSymbolicLink(f)) {
+                    // (what the link points to, as the program gave it)
+                    entries.put(rel, "L" + Ir.hex(rel) + "=" + java.util.HexFormat.of().formatHex(
+                        Files.readSymbolicLink(f).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
                 } else entries.put(rel, "O" + Ir.hex(rel));
             }
         } catch (IOException | java.io.UncheckedIOException e) {

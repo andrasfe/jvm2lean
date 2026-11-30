@@ -108,7 +108,9 @@ another reason than that they are cut short, have bytes after their end or anoth
 of the functions of the C library that the model has; what the
 JDK's desktop library draws or shows; a collection the program did not ask for
 (`System.gc()` collects, and finalizers then run: what it finds, is the environment's); the frames of the
-program's caller beyond their names; the JVM's own threads in a list of all threads. Files, standard streams and
+program's caller beyond their names; the JVM's own threads in a list of all threads; a
+directory that is open (`SecureDirectoryStream`) once the program has removed or renamed
+it. Files, standard streams and
 processes the program starts and connections to other machines are the environment's
 (`JVM.Env`): a statement holds for whatever they contain or do. Programs with several threads, and programs that look at a stack trace, run on a
 second machine (`JVM/Threads.lean`: one stack per thread, the environment schedules) that

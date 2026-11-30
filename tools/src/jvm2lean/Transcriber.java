@@ -1754,6 +1754,9 @@ public final class Transcriber {
      * JDK is full of class names in strings that are only loaded on paths the subject does not
      * take: look-and-feels, security providers).
      */
+    private static final java.util.regex.Pattern TYPE_CLASS =
+        java.util.regex.Pattern.compile("class=\"?([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)+)");
+
     private void classNamedBy(String s) {
         if (!namesClasses) return;
         if (!s.matches("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)+")) return;
@@ -2259,6 +2262,12 @@ public final class Transcriber {
                     Ins o = Ins.of(Ir.wellFormed(s) ? Op.ldc_str : Op.ldc_units);
                     o.s = s;
                     classNamedBy(s);
+                    // (the class of what a type of content stands for, in its parameter:
+                    // "image/x-java-image; class=java.awt.Image", DataFlavor)
+                    if (s.contains("class=")) {
+                        java.util.regex.Matcher inType = TYPE_CLASS.matcher(s);
+                        while (inType.find()) classNamedBy(inType.group(1));
+                    }
                     // (where it is given to a getInstance: algorithms have names like "Default",
                     // "Collection", "DOM", which are also just words)
                     if (constantForGetInstance != null) algorithmNamedBy(s, constantForGetInstance, current);

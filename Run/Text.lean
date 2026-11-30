@@ -1625,7 +1625,8 @@ def showOut (h : Heap) (skip : Nat) : String :=
   of 1 ++ of 2
 
 /-- What the run left in the directory the harness keeps empty: ` | fs` and, by path, `F<path>=<bytes>`
-    for a regular file and `D<path>` for a directory (paths relative to the directory, in
+    for a regular file, `D<path>` for a directory, `L<path>=<bytes>` for a symbolic link (what it
+    points to) and `O<path>` for anything else (paths relative to the directory, in
     hexadecimal).  Mirror of `Harness.fsSnapshot`. -/
 def showFs (sandbox : Option String) (h : Heap) : String :=
   match sandbox with
@@ -1641,6 +1642,14 @@ def showFs (sandbox : Option String) (h : Heap) : String :=
       else if key.startsWith ("dir " ++ pre) then
         let rel := (key.drop ("dir " ++ pre).length).toString
         some (rel, "D" ++ hex rel)
+      else if key.startsWith ("link " ++ pre) then
+        let rel := (key.drop ("link " ++ pre).length).toString
+        match h.get? a with
+        | some (.iarr _ data) => some (rel, "L" ++ hex rel ++ "=" ++ hexBytes (data.toList.map fun b => b.toNat % 256))
+        | _ => none
+      else if key.startsWith ("socket " ++ pre) then
+        let rel := (key.drop ("socket " ++ pre).length).toString
+        some (rel, "O" ++ hex rel)
       else none
     match (entries.toArray.qsort fun x y => x.1 < y.1).toList with
     | [] => ""
