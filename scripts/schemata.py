@@ -23,8 +23,8 @@ of a pattern, of a bit width), or one that is the same as another, is left to mu
   scripts/schemata.py report             what was found
 Prerequisite: the suites have been run (as for mutate.py).
 """
-import bisect
 import collections
+import glob
 import importlib.util
 import json
 import os
@@ -272,11 +272,20 @@ MAIN_PLAN = '''      -- (scripts/schemata.py) JVMRUN_MUTBOOT=<file>: the switche
       match (← IO.getEnv "JVMRUN_MUTPLAN") with
       | some planFile =>
         let byId : Std.HashMap String Case := cases.foldl (fun m c => m.insert c.id c) {}
+        -- JVMRUN_MUTBASE=<file>: the outcomes with every switch off.  A line with `1` at its
+        -- end is of a case that agrees with the JVM in every environment: another outcome
+        -- catches the mutant, and its other lines are left out.
+        let model : Std.HashMap String String ← match (← IO.getEnv "JVMRUN_MUTBASE") with
+          | some f => do
+            pure ((← IO.FS.lines f).foldl (fun (m : Std.HashMap String String) l => m.insert ((l.splitOn " ").headD "") l) {})
+          | none => pure {}
         out.putStrLn "ready"
         out.flush
+        let mut caught : Std.HashSet String := {}
         for line in (← IO.FS.lines planFile) do
           match line.splitOn " " with
-          | [m, cid, fuel] =>
+          | [m, cid, fuel, stop] =>
+            if caught.contains m then continue
             match byId[cid]? with
             | some c =>
               -- (the switch stays on until the next line sets another: the outcome is
@@ -285,6 +294,7 @@ MAIN_PLAN = '''      -- (scripts/schemata.py) JVMRUN_MUTBOOT=<file>: the switche
               let r ← IO.lazyPure fun _ => runCaseSwitched m.toNat! envs { c with fuel := fuel.toNat! }
               out.putStrLn s!"{m} {r}"
               out.flush
+              if stop == "1" && model[cid]? != some r then caught := caught.insert m
             | none => pure ()
           | _ => pure ()
         return 0
@@ -559,7 +569,6 @@ def cmd_cover(args):
     for name, d, prefix in suites(args):
         t0 = time.time()
         cases = mutate.read_cases(os.path.join(d, prefix + ".cases"))
-        import glob
         for old in glob.glob(f"{COVER}/{name}.*"):
             os.remove(old)
         procs = []
@@ -610,7 +619,6 @@ def load_cover(names=None):
                 f = line.split()
                 fuel[f[1]] = int(f[4])
         cases, by = {}, collections.defaultdict(list)
-        import glob
         for p in sorted(glob.glob(f"{COVER}/{name}.*.cover")):
             for line in open(p, encoding="utf-8"):
                 f = line.split()
@@ -624,37 +632,44 @@ def load_cover(names=None):
         boot = set()
         if os.path.exists(f"{COVER}/{name}.boot"):
             boot = {int(x) for x in open(f"{COVER}/{name}.boot").read().split()}
-        out[name] = {"dir": d, "prefix": prefix, "cases": cases, "by": by, "boot": boot, "expected": exp}
+        model = {}
+        mf = f"{COVER}/{name}.model"
+        with open(mf, "w", encoding="utf-8") as f:
+            for p in sorted(glob.glob(f"{COVER}/{name}.*.actual")):
+                for line in open(p, encoding="utf-8"):
+                    f.write(line if line.endswith("\n") else line + "\n")
+                    cid, _, outcome = line.rstrip("\n").partition(" ")
+                    model[cid] = outcome
+        out[name] = {"dir": d, "prefix": prefix, "cases": cases, "by": by, "boot": boot, "expected": exp,
+                     "model": model, "model file": mf}
     return out
 
 
 # ---------------------------------------------------------------------------------------------
 # The mutants on the cases that come by them
 
-def run_plan(suite, plan, tag):
-    """Run `plan` — (number of the switch, case, fuel, seconds it may take) — in the copy:
-    {(number, case): outcome}.  A pair during which the interpreter dies, or which takes longer
-    than it may, is marked "crash" / "timeout"."""
-    d, prefix = suite["dir"], suite["prefix"]
-    results = {}
+def run_plan(suite, plan, tag, on_result):
+    """Run `plan` — (number of the switch, case, fuel, seconds it may take, stop) — in the copy,
+    and tell `on_result(number, case, outcome)` what every run gave ("crash", "timeout" or
+    "memory" for a run during which the interpreter died, took longer than it may, or took
+    more memory than it may).  `stop`: the case agrees with the JVM in every environment, so
+    an outcome that is not the model's catches the mutant — the interpreter then leaves the
+    mutant's other runs out, and so does this function."""
+    d, prefix, model = suite["dir"], suite["prefix"], suite["model"]
     g = the_guard()
-    # (all the runs of a mutant in one interpreter: when it dies of one, the mutant is caught,
-    # and its other runs are not made)
-    numbers = sorted({m for m, _, _, _ in plan})
+    # (all the runs of a mutant in one interpreter, one after the other)
+    numbers = sorted({t[0] for t in plan})
     job_of = {m: k % JOBS for k, m in enumerate(numbers)}
-    chunks = [[t for t in plan if job_of[t[0]] == k] for k in range(JOBS)]
-    state = []
-    for k, chunk in enumerate(chunks):
-        state.append({"todo": list(chunk), "proc": None, "k": k})
+    state = [{"todo": [t for t in plan if job_of[t[0]] == k], "proc": None, "k": k} for k in range(JOBS)]
 
     def start(s):
         if not s["todo"]:
             s["proc"] = None
             return
         pf = os.path.join(OUT, f"plan.{tag}.{s['k']}")
-        open(pf, "w").write("".join(f"{m} {c} {fuel}\n" for m, c, fuel, _ in s["todo"]))
-        cmd = (f"ulimit -s 65520 2>/dev/null; JVMRUN_MUTPLAN='{pf}' exec nice -n 19 '{RUN}' "
-               f"'{d}/{prefix}.ir' '{d}/{prefix}.cases' '{d}/{prefix}.env'")
+        open(pf, "w").write("".join(f"{m} {c} {fuel} {1 if stop else 0}\n" for m, c, fuel, _, stop in s["todo"]))
+        cmd = (f"ulimit -s 65520 2>/dev/null; JVMRUN_MUTPLAN='{pf}' JVMRUN_MUTBASE='{suite['model file']}' "
+               f"exec nice -n 19 '{RUN}' '{d}/{prefix}.ir' '{d}/{prefix}.cases' '{d}/{prefix}.env'")
         s["proc"] = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      text=True, bufsize=1, start_new_session=True)
         g.add(s["proc"].pid)
@@ -662,6 +677,22 @@ def run_plan(suite, plan, tag):
         s["buf"] = ""
         s["last"] = time.time()
         s["started"] = False
+
+    def took(s, line):
+        """A line of the interpreter: the run it is of, and what follows from it."""
+        if line == "ready":                 # the start-up is done: the runs begin
+            s["started"] = True
+            s["last"] = time.time()
+            return
+        m, _, rest = line.partition(" ")
+        cid, _, outcome = rest.partition(" ")
+        if not (s["todo"] and str(s["todo"][0][0]) == m and s["todo"][0][1] == cid):
+            return
+        n, _, _, _, stop = s["todo"].pop(0)
+        s["last"] = time.time()
+        on_result(n, cid, outcome)
+        if stop and outcome != model.get(cid):
+            s["todo"] = [t for t in s["todo"] if t[0] != n]
 
     for s in state:
         start(s)
@@ -677,17 +708,9 @@ def run_plan(suite, plan, tag):
                 data = None
             if data:
                 s["buf"] += data
-                s["last"] = time.time()
                 while "\n" in s["buf"]:
                     line, s["buf"] = s["buf"].split("\n", 1)
-                    if line == "ready":             # the start-up is done: the pairs begin
-                        s["started"] = True
-                        continue
-                    m, _, rest = line.partition(" ")
-                    cid, _, outcome = rest.partition(" ")
-                    if s["todo"] and str(s["todo"][0][0]) == m and s["todo"][0][1] == cid:
-                        s["todo"].pop(0)
-                        results[(int(m), cid)] = outcome
+                    took(s, line)
             if g.panic:
                 for t in state:
                     if t["proc"] and t["proc"].poll() is None:
@@ -703,23 +726,17 @@ def run_plan(suite, plan, tag):
                     except ProcessLookupError:
                         pass
                     p.wait()
-                rest = p.stdout.read() or ""
-                for line in (s["buf"] + rest).split("\n"):
-                    m, _, r2 = line.partition(" ")
-                    cid, _, outcome = r2.partition(" ")
-                    if s["todo"] and str(s["todo"][0][0]) == m and s["todo"][0][1] == cid:
-                        s["todo"].pop(0)
-                        results[(int(m), cid)] = outcome
+                for line in (s["buf"] + (p.stdout.read() or "")).split("\n"):
+                    took(s, line)
                 g.remove(p.pid)
                 if s["todo"] and (not dead or p.returncode != 0):
-                    m, cid, _, _ = s["todo"].pop(0)
-                    results[(m, cid)] = "memory" if g.was_over(p.pid) else ("timeout" if not dead else "crash")
-                    s["todo"] = [t for t in s["todo"] if t[0] != m]
+                    # the run it died of, or did not come back from: the mutant is caught by it
+                    n, cid = s["todo"][0][0], s["todo"][0][1]
+                    on_result(n, cid, "memory" if g.was_over(p.pid) else ("timeout" if not dead else "crash"))
+                    s["todo"] = [t for t in s["todo"] if t[0] != n]
                 elif s["todo"] and dead:
-                    # ended without an error before the plan did: lines of cases it does not have
-                    s["todo"] = []
+                    s["todo"] = []          # ended without an error before the plan did
                 start(s)
-    return results
 
 
 def cmd_judge(args):
@@ -759,26 +776,29 @@ def cmd_judge(args):
                     (more if meth in seen else first).append(c)
                     seen.add(meth)
                 for c in (first + more)[:per]:
-                    ms_, fuel, _ = s["cases"][c]
-                    plan.append((n, c, fuel, 5 + 20 * ms_ / 1000))
+                    ms_, fuel, base = s["cases"][c]
+                    plan.append((n, c, fuel, 5 + 20 * ms_ / 1000, base == "agree"))
                     tried[i].add(c)
             if not plan:
                 continue
             t0 = time.time()
-            res = run_plan(s, plan, f"{r}.{name}")
-            killed = 0
-            for (n, c), outcome in res.items():
-                i = n - 1
-                v = verdicts.setdefault(str(i), {"status": "survived", "cases": 0})
+            count = {"runs": 0, "killed": 0}
+
+            def on_result(n, c, outcome, s=s, name=name, count=count):
+                v = verdicts.setdefault(str(n - 1), {"status": "survived", "cases": 0})
                 v["cases"] += 1
+                count["runs"] += 1
                 if v["status"] == "killed":
-                    continue
+                    return
                 now = "mismatch" if outcome in ("timeout", "crash", "memory") else status(s["expected"][c], outcome)
                 if caught(s["cases"][c][2], now):
                     v.update(status="killed", by=name, case=c, how=outcome if outcome in ("timeout", "crash", "memory") else now)
-                    killed += 1
+                    count["killed"] += 1
+
+            run_plan(s, plan, f"{r}.{name}", on_result)
             json.dump(verdicts, open(vp, "w"), indent=0)
-            print(f"round {r + 1}, {name}: {len(plan)} runs in {round(time.time() - t0)} s, {killed} mutants caught", flush=True)
+            print(f"round {r + 1}, {name}: {count['runs']} runs of {len(plan)} planned in {round(time.time() - t0)} s, "
+                  f"{count['killed']} mutants caught", flush=True)
     # The switches the start-up comes by: such a mutant changes the start-up too, so it is
     # switched on from the start, an interpreter for each, on the cheapest cases of every suite.
     startup = [i for i in pending if (i + 1) in boot and verdicts.get(str(i), {}).get("status") != "killed"]
