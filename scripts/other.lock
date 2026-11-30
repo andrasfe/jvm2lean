@@ -1,11 +1,14 @@
-# Other codebases the model is run on as they come (scripts/othersubject.sh): artifacts of
-# Maven Central, with SHA-256.  <name> <maven path> <sha256> [dependencies, by name]
-commons-lang3 org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar 2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192
-commons-collections4 org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar 4e0d0896bac5356cead277bac0283f09813e14417e3e84e0c86b573b54d218a3
-commons-math3 org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar 1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308
-commons-codec commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar f9f6cb103f2ddc3c99a9d80ada2ae7bf0685111fd6bffccb72033d1da4e6ff23
-commons-text org/apache/commons/commons-text/1.12.0/commons-text-1.12.0.jar de023257ff166044a56bd1aa9124e843cd05dac5806cc705a9311f3556d5a15f commons-lang3
-gson com/google/code/gson/gson/2.11.0/gson-2.11.0.jar 57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b
-failureaccess com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar 8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064
-guava com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar 4bf0e2c5af8e4525c96e8fde17a4f7307f97f8478f11c4c8e35a0e3298ae4e90 failureaccess
-joda-time joda-time/joda-time/2.13.0/joda-time-2.13.0.jar a9b450d96d90616f9fe5657a29385b4d0077f99f8bc80841f93e2545a3cd623e
+# Other codebases the model is run on as they come (scripts/others.sh): artifacts of Maven
+# Central, with SHA-256.
+#   <name> <mode> <cases per method> <maven path> <sha256> [dependencies, by name]
+# mode — all: every method is run; safe: not a method that can reach files, the network,
+# processes or threads (the harness's rule for code nobody has read); dep: only a dependency.
+commons-lang3 all 4 org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0.jar 2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192
+commons-collections4 all 4 org/apache/commons/commons-collections4/4.6.0/commons-collections4-4.6.0.jar 4e0d0896bac5356cead277bac0283f09813e14417e3e84e0c86b573b54d218a3
+commons-math3 all 3 org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar 1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308
+commons-codec safe 4 commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar f9f6cb103f2ddc3c99a9d80ada2ae7bf0685111fd6bffccb72033d1da4e6ff23
+commons-text safe 4 org/apache/commons/commons-text/1.12.0/commons-text-1.12.0.jar de023257ff166044a56bd1aa9124e843cd05dac5806cc705a9311f3556d5a15f commons-lang3
+gson safe 4 com/google/code/gson/gson/2.11.0/gson-2.11.0.jar 57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b
+failureaccess dep 0 com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar 8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064
+guava safe 3 com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar 4bf0e2c5af8e4525c96e8fde17a4f7307f97f8478f11c4c8e35a0e3298ae4e90 failureaccess
+joda-time safe 4 joda-time/joda-time/2.13.0/joda-time-2.13.0.jar a9b450d96d90616f9fe5657a29385b4d0077f99f8bc80841f93e2545a3cd623e

@@ -145,6 +145,12 @@ byte for byte, and `Gen.digest` records what it must be.
 
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
 
+Other codebases, without proofs: `scripts/others.sh` runs the libraries pinned in
+`scripts/other.lock` (Apache Commons Lang, Collections, Math, Codec and Text, Gson, Guava,
+Joda-Time: jars of Maven Central) method by method on HotSpot and in the model, as the
+subject's methods are; `REPORT.md` has the numbers. `scripts/othersubject.sh <jar> <name>`
+does it for any jar.
+
 To point the tool at another codebase: compile it to a directory of class files, run
 `java <flags> -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...`
 (the flags: those of `scripts/convert.sh`) and look

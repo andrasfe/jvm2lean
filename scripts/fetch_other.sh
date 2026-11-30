@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="$ROOT/subjects/other"; mkdir -p "$DIR"
-grep -v '^#' "$ROOT/scripts/other.lock" | while read -r name path sha deps; do
+grep -v '^#' "$ROOT/scripts/other.lock" | while read -r name mode cases path sha deps; do
   [ -n "$name" ] || continue
   if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name"; then continue; fi
   f="$DIR/$name.jar"

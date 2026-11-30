@@ -91,6 +91,25 @@ def per_method(sub, prefix):
     return out
 
 
+def others():
+    """The other codebases of scripts/other.lock that were run: (artifact, mode, methods, counts)."""
+    rows = []
+    lockp = os.path.join(ROOT, "scripts", "other.lock")
+    if not os.path.exists(lockp):
+        return rows
+    for line in open(lockp, encoding="utf-8"):
+        f = line.split()
+        if not f or f[0].startswith("#") or f[1] == "dep":
+            continue
+        c = compare(os.path.join("other", f[0]), "subject")
+        summ = os.path.join(ROOT, "out", "other", f[0], "subject.summary.tsv")
+        if not c or not os.path.exists(summ):
+            continue
+        methods = sum(1 for l in open(summ, encoding="utf-8") if not l.startswith("-\t"))
+        rows.append((os.path.basename(f[3])[:-4], f[1], methods, c))
+    return rows
+
+
 def suite_line(w, title, c, extra=""):
     if not c:
         w(f"| {title} | *not run* | | | | |")
@@ -189,6 +208,22 @@ def main():
     suite_line(w, f"subject methods (seed {lk['SUBJECT_SEED']}, up to {per_method_cases} inputs per method)",
                compare("diff", "subject"))
     w("")
+    oth = others()
+    if oth:
+        w("### Other codebases, as they come")
+        w("")
+        w("Not what the proofs are about, and no gate: the classes of some well-known libraries (`scripts/other.lock`: "
+          "artifacts of Maven Central), run method by method on HotSpot and in the model like the subject's "
+          "(`scripts/others.sh`) — what the model says of code it was not written for. *All methods*: every method the "
+          "harness can call; *safe*: not a method that can reach files, the network, processes or threads (the "
+          "harness's rule for code nobody has read).")
+        w("")
+        w("| codebase | methods run | cases | agree | unsupported | environment-dependent | **mismatch** |")
+        w("|---|---:|---:|---:|---:|---:|---:|")
+        for art, mode, methods, c in oth:
+            w(f"| {art} ({'all methods' if mode == 'all' else 'safe'}) | {methods} | {c['cases']} | **{c['agree']}** | {c['unverified']} | "
+              f"{c['envdep']} ({c['envdepTypical']} with the typical outcome) | **{c['mismatch'] + c['missing']}** |")
+        w("")
     feat = per_method("feat", "subject")
     if feat:
         w("### The feature suite, by area")
