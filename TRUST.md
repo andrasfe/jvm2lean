@@ -400,7 +400,13 @@ specification or, where that is silent, from what HotSpot does.
 
 - **Calls the JVM links at run time.** A method that asks who called it
   (`Reflection.getCallerClass()`) is copied per calling class when it is called directly,
-  with the question answered by that class. A call of a signature-polymorphic method of
+  with the question answered by that class. Called any other way — through an interface
+  (`Linker.downcallHandle`), by reflection — the question is answered from the stack, on
+  the machine with threads: the class of the frame below the asking method, passing over
+  the frames HotSpot passes over (`Method.invoke`, the classes that carry out reflective
+  calls, the JVM's frames for method handles — in the model the frames of the JDK's
+  interpreter of lambda forms); below the program's frames are its caller's, which is
+  unsupported. A call of a signature-polymorphic method of
   `VarHandle` becomes a generated call site that runs the JDK's own linkage
   (`MethodHandleNatives.linkMethod`) and then calls the method it returned. The JVM's side
   of that — resolving a `MemberName`, with the access check of JVMS §5.4.4 — is a native
