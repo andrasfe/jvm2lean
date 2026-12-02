@@ -409,6 +409,11 @@ public final class Transcriber {
         "jdk/internal/util/SystemProps.customTmpdir",
         // phases 2 and 3 (Boot.boot)
         "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer",
+        // what nothing writes before the program does: no handler for the exceptions that
+        // nobody catches, no generator for Collections.shuffle yet, nothing read yet about how a
+        // failed setAccessible is reported
+        "java/lang/Thread.defaultUncaughtExceptionHandler", "java/util/Collections.r",
+        "java/lang/reflect/AccessibleObject.printStackPropertiesSet",
         // the objects that wait for a finalizer: none when the program starts (no class of
         // java.base has a finalizer, and the start-up makes objects of no other module's classes)
         "java/lang/ref/Finalizer.unfinalized", "jdk/internal/misc/VM.finalRefCount", "jdk/internal/misc/VM.peakFinalRefCount",

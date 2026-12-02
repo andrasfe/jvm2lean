@@ -551,8 +551,15 @@ specification or, where that is silent, from what HotSpot does.
   with its checks in their order and its messages.
 
 - **The model's JVM** — HotSpot started as `java -XX:-ShowCodeDetailsInExceptionMessages
-  -XX:-OmitStackTraceInFastThrow -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations`
-  (the differential tests start it that way): a `NullPointerException` the JVM raises has
+  -XX:-OmitStackTraceInFastThrow -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations
+  -Djdk.reflect.useNativeAccessorOnly=true`
+  (the differential tests start it that way): a reflective call (`Method.invoke`,
+  `Constructor.newInstance`) is carried out by the JVM itself, as it is while the JDK
+  starts, and not through method handles — a program can tell the two apart by the
+  `IllegalArgumentException` of a call whose arguments do not fit (the JVM's own says
+  "wrong number of arguments" and has no cause; the other names the numbers and has the
+  `ClassCastException` as its cause) and by the frames of a stack trace through the call —;
+  a `NullPointerException` the JVM raises has
   no detail message (by default HotSpot computes a "helpful" one from the bytecode), an
   exception the JVM raises is always a new object, and the JVM has no continuations: the
   JDK then runs every virtual thread on a platform thread of its own

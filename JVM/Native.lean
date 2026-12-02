@@ -1281,6 +1281,24 @@ def reflArgs (refl : Meta) (P : ClassTable) (h : Heap) (args : Ref) (e : ExecMet
     bif decide (rs.length = ts.length) then allSome ((rs.zip ts).map fun p => reflArg refl P h p.1 p.2) else none
   | _, _ => none
 
+/-- Why the arguments of a reflective call do not fit, as the JVM's own implementation of
+    such calls says it (HotSpot, `Reflection::invoke`: their number first, then each in its
+    turn): the message of the IllegalArgumentException — none for `null` where a primitive
+    type is asked for.  `none`: outside the model (a type that is not part of the program). -/
+def reflMisfit (refl : Meta) (P : ClassTable) (h : Heap) (args : Ref) (e : ExecMeta) : Option (Option String) :=
+  let elems : Option (List Ref) :=
+    match args with
+    | .null => some []
+    | .addr a => (match h.get? a with | some (.rarr _ d) => some d.toList | _ => none)
+  match elems, allSome e.params with
+  | some rs, some ts =>
+    bif !decide (rs.length = ts.length) then some (some "wrong number of arguments")
+    else
+      ((rs.zip ts).find? fun p => (reflArg refl P h p.1 p.2).isNone).map fun p =>
+        bif decide (p.1 = .null) && !(match p.2 with | .cls _ => true | .arr _ => true | _ => false) then none
+        else some "argument type mismatch"
+  | _, _ => none
+
 /-- What a reflective call calls (`Reflection::invoke`): the method itself if it is static,
     private or a constructor; otherwise the method the receiver's class selects. -/
 def reflTarget (P : ClassTable) (c : Nat) (e : ExecMeta) (g : Nat) : Target :=
@@ -6562,11 +6580,14 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        else bif !m.isStatic && !(match obj with
                                   | .addr a => (match h.tyOf? a with | some s => P.subTy s (.cls c) | none => false)
                                   | .null => false) then
-         .fail (.unsupported "reflective call on an object that is not an instance of the declaring class (IllegalArgumentException)")
+         throwNamed refl "illegalArgument" (utf16 "object is not an instance of declaring class") h
        else
-         (match reflArgs refl P h args m with
-          | some _ => .ret none h
-          | none => .fail (.unsupported "reflective call with arguments that do not fit the parameters (IllegalArgumentException), or with a type that is not part of the program"))
+         (match reflArgs refl P h args m, reflMisfit refl P h args m with
+          | some _, _ => .ret none h
+          -- (the JVM's own words: TRUST.md, "The model's JVM")
+          | none, some (some why) => throwNamed refl "illegalArgument" (utf16 why) h
+          | none, some none => throwNamed refl "illegalArgumentBare" [] h
+          | none, none => .fail (.unsupported "reflective call with a type that is not part of the program"))
      | none => .fail .stuck)
   | "jvm2lean/Boot.reflReturnKind:(Ljava/lang/reflect/Method;)I", [.ref e] =>
     (match execOf refl P h e with
