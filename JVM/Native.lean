@@ -5497,6 +5497,27 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- (closed, a descriptor on a directory is none of the program's any more)
   | "sun/nio/fs/UnixNativeDispatcher.close0:(I)V", [.int fd] => some (.ret none (h.dirClose fd.toNat))
   | "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", [.int _] => some (.ret none h)
+  -- A channel the process was started with (`System.inheritedChannel`: standard input, if it
+  -- is a socket — a process that inetd or launchd starts).  The JDK opens /dev/null, looks at
+  -- a copy of descriptor 0, and closes the copy if it is no socket: whether it is one is the
+  -- environment's, and a process that has one is outside the model.
+  | "sun/nio/ch/InheritedChannel.open0:(Ljava/lang/String;I)I", [.ref (.addr name), .int _] =>
+    (match h.strUnits? name with
+     | some us =>
+       bif us == utf16 "/dev/null" then
+         some (.ret (some (.int (BitVec.ofNat 32 ((h.alloc (.iarr .byte #[])).fdOpen h.size false false).1)))
+           ((h.alloc (.iarr .byte #[])).fdOpen h.size false false).2)
+       else some (.fail (.unsupported "InheritedChannel.open0 of another file than /dev/null"))
+     | none => some (.fail .stuck))
+  | "sun/nio/ch/InheritedChannel.dup:(I)I", [.int fd] =>
+    bif decide (fd = 0#32) then
+      some (.ret (some (.int (BitVec.ofNat 32 ((h.alloc (.iarr .byte #[])).fdOpen h.size false true).1)))
+        ((h.alloc (.iarr .byte #[])).fdOpen h.size false true).2)
+    else some (.fail (.unsupported "InheritedChannel.dup of another descriptor than standard input"))
+  | "sun/nio/ch/InheritedChannel.soType0:(I)I", [.int _] =>
+    some (bif agrees (env.answer h.asked "standard input is no socket" []) then .ret (some (.int (-1#32))) h.ask
+          else .fail (.unsupported "a process whose standard input is a socket (System.inheritedChannel)"))
+  | "sun/nio/ch/InheritedChannel.close0:(I)V", [.int _] => some (.ret none h)
   -- dup(fd): one more descriptor on the same open file (one position for both), or on the
   -- same directory
   | "sun/nio/fs/UnixNativeDispatcher.dup:(I)I", [.int fd] =>
@@ -5572,6 +5593,18 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
           | .ok r => bif r.isEmpty then throwUnix refl "ENOENT" h.ask
                      else .ret (some (.ref (.addr (h.ask.newBytes (utf8Of r)).1))) (h.ask.newBytes (utf8Of r)).2
           | .error _ => throwUnix refl "ENOENT" h.ask)
+  -- getpwnam0, getgrnam0(name): the number of the user, or of the group, of that name; -1 if
+  -- there is none (which the caller may not tell from the number 2^32 - 1): the environment's
+  | "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I", [.long na] =>
+    (cstring h na.toNat).map fun bs =>
+      match env.text h.asked "id of user" (utf16OfUtf8 bs) with
+      | .ok [n] => .ret (some (.int (BitVec.ofNat 32 (bif decide (n % 2 ^ 32 = 2 ^ 32 - 1) then 2 ^ 32 - 2 else n)))) h.ask
+      | _ => .ret (some (.int (-1#32))) h.ask
+  | "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I", [.long na] =>
+    (cstring h na.toNat).map fun bs =>
+      match env.text h.asked "id of group" (utf16OfUtf8 bs) with
+      | .ok [n] => .ret (some (.int (BitVec.ofNat 32 (bif decide (n % 2 ^ 32 = 2 ^ 32 - 1) then 2 ^ 32 - 2 else n)))) h.ask
+      | _ => .ret (some (.int (-1#32))) h.ask
   -- symlink0(target, link): a new symbolic link, which keeps the bytes of `target` as they are
   -- (they are looked at when the link is followed)
   | "sun/nio/fs/UnixNativeDispatcher.symlink0:(JJ)V", [.long ta, .long la] =>
@@ -5812,6 +5845,26 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
        bif decide (n = 1) || decide (n = 2) then some (.ret (some (.int len)) { h with out := (n, bytes) :: h.out })
        else bif (h.named.lookup ("descriptor " ++ toString n ++ " readonly")).isSome then some (throwNamed refl "ioException" (utf16 "Bad file descriptor") h)
        else (h.fdWrite n bytes).map fun h' => .ret (some (.int len)) h'
+     | _, _ => none)
+  -- writev0, readv0(descriptor, address of the pieces, their number): the pieces of memory one
+  -- after the other, as one write or one read
+  | "sun/nio/ch/UnixFileDispatcherImpl.writev0:(Ljava/io/FileDescriptor;JI)J", [.ref d, .long addr, .int count] =>
+    (match fdNum P h d, (iovecs h addr.toNat count.toNat).bind h.gather with
+     | some n, some bytes =>
+       bif decide (n = 1) || decide (n = 2) then
+         some (.ret (some (.long (BitVec.ofNat 64 bytes.length))) { h with out := (n, bytes) :: h.out })
+       else bif (h.named.lookup ("descriptor " ++ toString n ++ " readonly")).isSome then some (throwNamed refl "ioException" (utf16 "Bad file descriptor") h)
+       else (h.fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
+     | _, _ => none)
+  | "sun/nio/ch/UnixFileDispatcherImpl.readv0:(Ljava/io/FileDescriptor;JI)J", [.ref d, .long addr, .int count] =>
+    (match (fdNum P h d).bind h.fdState, iovecs h addr.toNat count.toNat with
+     | some (pc, dc, pos, data), some bufs =>
+       let want := bufs.foldl (fun (acc : Nat) b => acc + b.2) 0
+       let chunk := ((data.toList.drop pos).take want).map fun (b : I32) => b.toNat % 256
+       -- (nothing left where something was asked for: the end of the file, -1)
+       bif chunk.isEmpty && !decide (want = 0) then some (.ret (some (.long (-1#64))) h)
+       else (h.scatter bufs chunk).map fun h' =>
+         .ret (some (.long (BitVec.ofNat 64 chunk.length))) ((h'.setPosition pc (pos + chunk.length)).fsForget ("atime@" ++ toString dc))
      | _, _ => none)
   | "sun/nio/ch/UnixFileDispatcherImpl.pwrite0:(Ljava/io/FileDescriptor;JIJ)I", [.ref d, .long addr, .int len, .long posn] =>
     (match (fdNum P h d).bind h.fdState, (byteLoc h .null addr.toNat).bind fun (a, p) => h.readBytes a p len.toNat with
@@ -6143,6 +6196,34 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- parks alone — for a time, or with the permit it gave itself)
   bif key == "jdk/internal/misc/Unsafe.park:(ZJ)V" then needsThreads "Unsafe.park" else
   bif key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" then needsThreads "Unsafe.unpark" else
+  -- throwException(t): the exception, thrown where no `throws` allows it
+  bif key == "jdk/internal/misc/Unsafe.throwException:(Ljava/lang/Throwable;)V" then
+    (match args, refl.classNamed "jvm2lean/Boot" with
+     | [_, .ref (.addr t)], some b =>
+       (match refl.declared b "throwIt:(Ljava/lang/Throwable;)V" with
+        | some g => .call (.static b g) [.ref (.addr t)] h
+        | none => .fail (.unsupported "an exception the model cannot throw (throwIt)"))
+     | [_, .ref .null], _ => .sys .nullPointer .none h
+     | _, _ => .fail .stuck) else
+  -- getLoadAverage0(loads, n): how busy the system was of late — up to three numbers, none
+  -- negative —, or that it does not say (-1): the environment's
+  bif key == "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I" then
+    (match args with
+     | [_, .ref (.addr a), .int n] =>
+       (match h.get? a with
+        | some (.larr true d) =>
+          bif !agrees (env.answer h.asked "load average" [n.zeroExtend 64]) then .ret (some (.int (-1#32))) h.ask
+          else
+            let count := min (min n.toNat 3) d.size
+            -- (a number that is not negative and not infinite: the sign taken away, and of
+            -- the largest exponent one bit)
+            let load := fun (i : Nat) =>
+              let x := (env.answer (h.asked + 1 + i) "load" [BitVec.ofNat 64 i]).toNat % 2 ^ 63
+              BitVec.ofNat 64 (bif decide (x / 2 ^ 52 = 2047) then x - 2 ^ 52 else x)
+            .ret (some (.int (BitVec.ofNat 32 count)))
+              ((h.asks (1 + count)).put a (.larr true ((List.range count).foldl (fun (acc : Array I64) i => acc.setIfInBounds i (load i)) d)))
+        | o => .fail (badObj o))
+     | _ => .fail .stuck) else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r
@@ -7165,11 +7246,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
      | some (.cls c) =>
        (match P c with
         | some C =>
-          bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then
-            .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
+          -- (HotSpot, `InstanceKlass::check_valid_for_instantiation`: `java.lang.Class` is
+          -- IllegalAccessException, an interface or an abstract class InstantiationException,
+          -- each with the name of the class)
+          bif decide (c = Cls.class_) then throwNamed refl "illegalAccess" (utf16 (P.typeName (.cls c))) h
+          else bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then
+            throwNamed refl "instantiation" (utf16 (P.typeName (.cls c))) h
           else .ret (some (.ref (.addr h.size))) (h.alloc (.obj c C.fields))
         | none => .fail .stuck)
-     | some _ => .fail (.unsupported "Unsafe.allocateInstance of a class that cannot be instantiated (InstantiationException)")
+     -- (an array class: InstantiationException with its name; a primitive type: without one)
+     | some (.arr e) => throwNamed refl "instantiation" (utf16 (P.typeName (.arr e))) h
+     | some _ => throwNamed refl "instantiationBare" [] h
      | none => .sys .nullPointer .none h)
   | "jvm2lean/Boot.define1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/security/ProtectionDomain;Ljava/lang/String;)Ljava/lang/Class;",
       [.ref loader, .ref name, .ref bytes, .int off, .int len, .ref pd, .ref _] =>

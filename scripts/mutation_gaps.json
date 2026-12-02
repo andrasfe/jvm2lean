@@ -4950,22 +4950,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "bool:or→and",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bool:or→and",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then",
-"col": 58,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bool:or→and",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 19,
 "status": "not reached"
@@ -5318,14 +5302,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "fp:/→*",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:/→*",
 "src": "BitVec.ofNat 64 ((fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))).2.toNat / 1000000)))) h1.ask))",
 "col": 76,
 "status": "not caught"
@@ -5631,14 +5607,6 @@
 "def": "nativeCall",
 "op": "fp:%→/",
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:%→/",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) || decide (c = Cls.class_) then",
 "col": 49,
 "status": "not caught"
 },

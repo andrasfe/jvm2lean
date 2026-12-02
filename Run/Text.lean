@@ -667,6 +667,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "keep-alive interval" => 75
       | "keep-alive probes" => 8
       | "interface MTU" => 16384
+      -- (the system says how busy it was: once and a half as busy as one processor can be)
+      -- (no process of the tests is started with a socket as its standard input)
+      | "standard input is no socket" => 0
+      | "load average" => 0
+      | "load" => 0x3FF8000000000000
       | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>
         (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)
@@ -817,6 +822,11 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else if what == "mount options" && seed ≤ 2 then .ok (utf16 "rw")
     else if what == "user with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "user" else "root"))
     else if what == "group with id" && seed ≤ 2 then .ok (utf16 (if seed == 1 then "staff" else "wheel"))
+    -- (by name: the users and groups that are there by number, and the administrator's)
+    else if what == "id of user" && seed ≤ 2 then
+      (if arg == utf16 "root" then .ok [0] else if arg == utf16 "user" then .ok [501] else .error [])
+    else if what == "id of group" && seed ≤ 2 then
+      (if arg == utf16 "wheel" then .ok [0] else if arg == utf16 "staff" then .ok [20] else .error [])
     else if what == "preferences node" && seed ≤ 2 then .error []
     -- (the program's classes: defined with their loader's default domain — as the harness of
     -- the differential tests defines them —, or from a directory)

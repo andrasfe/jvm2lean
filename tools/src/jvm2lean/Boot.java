@@ -58,9 +58,10 @@ public final class Boot {
         for (String n : new String[] {"ioException", "illegalArgument", "illegalArgumentBare", "classNotFound", "fileNotFound",
                                       "indexOutOfBounds", "interruptedException", "interrupted", "unixException", "dataFormat",
                                       "noSuchMethodError", "noSuchFieldError", "illegalAccessError", "incompatibleClassChange",
-                                      "classFormatError", "noClassDefFound"}) {
+                                      "classFormatError", "noClassDefFound", "instantiation", "instantiationBare", "illegalAccess"}) {
             hs.put(n, "(Ljava/lang/String;)V");
         }
+        hs.put("throwIt", "(Ljava/lang/Throwable;)V");
         HELPERS = java.util.Collections.unmodifiableMap(hs);
     }
 
@@ -160,12 +161,22 @@ public final class Boot {
                                                {"incompatibleClassChange", "java.lang.IncompatibleClassChangeError"},
                                                // what a JVM says of a class file it does not define (JVM/Native.lean: defineNamed)
                                                {"classFormatError", "java.lang.ClassFormatError"},
-                                               {"noClassDefFound", "java.lang.NoClassDefFoundError"}}) {
+                                               {"noClassDefFound", "java.lang.NoClassDefFoundError"},
+                                               // what a JVM says of a class of which no object can be made (Unsafe.allocateInstance)
+                                               {"instantiation", "java.lang.InstantiationException"},
+                                               {"illegalAccess", "java.lang.IllegalAccessException"}}) {
                 ClassDesc ec = ClassDesc.of(le[1]);
                 clb.withMethodBody(le[0], MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
                     cb -> cb.new_(ec).dup().aload(0)
                         .invokespecial(ec, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String)).athrow());
             }
+            // ... of a primitive type: without a message (the argument is not used)
+            ClassDesc inst = ClassDesc.of("java.lang.InstantiationException");
+            clb.withMethodBody("instantiationBare", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
+                cb -> cb.new_(inst).dup().invokespecial(inst, "<init>", MTD_V).athrow());
+            // an exception thrown as it is (Unsafe.throwException)
+            clb.withMethodBody("throwIt", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("java.lang.Throwable")), ClassFile.ACC_STATIC,
+                cb -> cb.aload(0).athrow());
             // java.util.zip.DataFormatException, with zlib's message
             ClassDesc dfe = ClassDesc.of("java.util.zip.DataFormatException");
             clb.withMethodBody("dataFormat", MethodTypeDesc.of(ConstantDescs.CD_void, CD_String), ClassFile.ACC_STATIC,
