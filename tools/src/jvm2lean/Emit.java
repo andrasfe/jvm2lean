@@ -701,7 +701,7 @@ public final class Emit {
         sb.append("\nclassflags ").append(c.cm.flags().flagsMask() & 0xFFFF);
         for (FieldInfo f : c.declaredFields) {
             sb.append("\nfield ").append(Ir.hex(f.name)).append(' ').append(fieldTy(f, true)).append(' ')
-                .append(f.flags & 0xFFFF).append(' ').append(trustedFinal(c, f) ? 1 : 0).append(' ')
+                .append(f.flags & 0x50DF).append(' ').append(trustedFinal(c, f) ? 1 : 0).append(' ')
                 .append(f.signature == null ? "null" : Ir.hex(f.signature)).append(' ').append(f.annotated ? 1 : 0);
         }
         if (!c.hidden) {
@@ -1127,7 +1127,7 @@ public final class Emit {
             boolean firstF = true;
             for (FieldInfo f : c.declaredFields) {
                 row.append(firstF ? "" : ", ").append("{ name := ").append(Ir.leanString(f.name)).append(", ty := ").append(fieldTy(f, false))
-                    .append(", modifiers := ").append(f.flags & 0xFFFF).append(", trustedFinal := ").append(trustedFinal(c, f))
+                    .append(", modifiers := ").append(f.flags & 0x50DF).append(", trustedFinal := ").append(trustedFinal(c, f))
                     .append(", signature := ").append(f.signature == null ? "none" : "some " + Ir.leanString(f.signature))
                     .append(", annotated := ").append(f.annotated).append(" }");
                 firstF = false;

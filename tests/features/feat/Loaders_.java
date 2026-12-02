@@ -122,6 +122,44 @@ public class Loaders_ {
         return r + " " + before + " " + loader.asked + " " + (loader.loadClass("mem.B").getClassLoader() == loader);
     }
 
+    /** A class asked of a loader: one that is there but not for the loader, one that is not
+     *  there, a name that is none.  (The boot loader's "no" is the JVM's own, with the name
+     *  as the JVM has it.) */
+    public static String unseen(int k) throws Exception {
+        // (a name the program puts together: the class is none of the program's)
+        String provider = "javax.sql.rowset.spi." + "Sync" + "Provider";
+        String[][] asked = {
+            {"javax.sql.rowset.spi.SyncFactory", "boot"}, {"javax/sql/rowset/spi/SyncFactory", "own"},
+            {"no.such.Thing", "boot"}, {"no.such.Thing", "own"},
+            {"[Ljavax.sql.rowset.spi.SyncFactory;", "boot"}, {"[Lno.such.Thing;", "own"},
+            {provider, "boot"}, {"java.lang.String", "platform"}};
+        String[] a = asked[k & 7];
+        try {
+            Class<?> c = a[1].equals("own") ? Class.forName(a[0])
+                : Class.forName(a[0], false, a[1].equals("boot") ? null : ClassLoader.getPlatformClassLoader());
+            return a[1] + " found " + c.getName();
+        } catch (ClassNotFoundException e) {
+            return a[1] + " none: " + e.getMessage();
+        }
+    }
+
+    /** Bits of a field's flags that the class-file format keeps for later are no modifiers of
+     *  the field: a JVM ignores them. */
+    public static String reserved(int k) throws Exception {
+        Memory loader = new Memory();
+        String second = "y" + (k & 1023);
+        loader.files.put("mem.F", ClassFile.of().build(ClassDesc.of("mem.F"), cb -> {
+            cb.withFlags(AccessFlag.PUBLIC);
+            cb.withField("x", ConstantDescs.CD_int,
+                ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | 0x0020 | 0x0100 | 0x0200 | 0x0400 | 0x0800 | 0x2000 | 0x8000);
+            cb.withField(second, ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | 0x0020);
+        }));
+        Class<?> c = loader.loadClass("mem.F");
+        java.lang.reflect.Field x = c.getField("x"), y = c.getField(second);
+        return Integer.toHexString(x.getModifiers()) + " " + java.lang.reflect.Modifier.toString(y.getModifiers()) + " "
+            + x.isSynthetic() + " " + x.isEnumConstant() + " " + x.getInt(null);
+    }
+
     /** Two classes of one loader, one of which names the other: what the first makes is an
      *  object of the class that the loader has for the name. */
     public static String shared(int k) throws Exception {

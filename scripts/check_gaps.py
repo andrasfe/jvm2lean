@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""The list of mutants that are known not to be caught may only get shorter.
+
+scripts/mutation_gaps.json names the mutants of the model that no test is known to catch
+(scripts/schemata.py measured them).  The gate of the pipeline lets such a mutant survive;
+this check keeps the list honest:
+
+  * every entry names a mutant the model has now (an entry of code that is gone is to be
+    taken out: it would stand for nothing);
+  * the list is not longer than the one on the branch the work is to land on (`origin/main`,
+    or the commit given): a gap is closed by a test, not opened by an entry.
+
+Usage: scripts/check_gaps.py [base commit]     (exit 1 if the list does not pass)
+"""
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+
+def main():
+    path = os.path.join(ROOT, "scripts", "mutation_gaps.json")
+    if not os.path.exists(path):
+        print("check_gaps: no list of gaps (every sampled mutant must be caught)")
+        return 0
+    import mutate
+    mutate.GUARD.stop()
+    have = {mutate.gap_key(m) for m in mutate.mutants(ROOT)}
+    doc = json.load(open(path, encoding="utf-8"))
+    gaps = [(g["file"], g["def"], g["op"], g["src"], g["col"]) for g in doc["gaps"]]
+    stale = [g for g in gaps if g not in have]
+    base = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
+    r = subprocess.run(["git", "show", f"{base}:scripts/mutation_gaps.json"], cwd=ROOT, capture_output=True, text=True)
+    before = len(json.loads(r.stdout)["gaps"]) if r.returncode == 0 else None
+    print(f"check_gaps: {len(gaps)} mutants are listed as not caught"
+          + (f" ({before} on {base})" if before is not None else f" (no list on {base} yet)")
+          + f"; {len(stale)} entries name no mutant of the model as it is")
+    bad = False
+    if stale:
+        for g in stale[:10]:
+            print(f"  stale: {g[0]} [{g[1]}] {g[2]}: {g[3][:100]}")
+        bad = True
+    if len(set(gaps)) != len(gaps):
+        print("  the list names a mutant twice")
+        bad = True
+    if before is not None and len(gaps) > before:
+        print(f"  the list has grown from {before} to {len(gaps)} entries")
+        bad = True
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

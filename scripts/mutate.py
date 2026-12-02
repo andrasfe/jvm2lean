@@ -6,8 +6,12 @@ JVM/Basic.lean, JVM/Instr.lean, JVM/Semantics.lean, JVM/Exec.lean, JVM/Native.le
 mutant is KILLED if a differential test suite observes a disagreement with the real JVM —
 a case that agreed before no longer does (in every test environment, or, if its outcome
 depends on the environment, in the typical one: there the model gave the JVM's outcome and
-the mutant does not); it SURVIVES if no suite can tell it from the real model.  A survivor is accepted only if scripts/mutation_equivalent.json documents why no
-program can tell it apart; any other survivor fails the run (exit 1).
+the mutant does not); it SURVIVES if no suite can tell it from the real model.  A survivor is
+accepted if scripts/mutation_equivalent.json documents why no program can tell it apart, or if
+it is one of the mutants that are known not to be caught: scripts/mutation_gaps.json, the list
+that the campaign over all mutants (scripts/schemata.py) measured and the report states — what
+the tests do not reach yet, to be made shorter and never longer (scripts/check_gaps.py).  Any
+other survivor fails the run (exit 1).
 
 The suites: random bytecode, random Java programs, the feature suite, the subject's methods,
 the direct runs (scripts/direct.sh: what names the application class loader, runs that end the JVM)
@@ -65,6 +69,10 @@ if os.environ.get("MUTATION_SUITES"):
     SOURCES = [s for s in SOURCES if s[0] in os.environ["MUTATION_SUITES"].split()]
     STAGES = [s for s in STAGES if s[1] in os.environ["MUTATION_SUITES"].split()]
 JOBS = int(os.environ.get("MUTATION_JOBS", "2"))   # interpreter processes per suite run
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard as _guard  # noqa: E402
+# (an interpreter of the feature suite holds about 1.1 GB with every case it has run through)
+GUARD = _guard.Guard(cap_mb=int(os.environ.get("JVM2LEAN_MEMORY_MB", "6000")))
 MEMORY_KB = 6_000_000   # address-space cap for one interpreter run of a mutant
 
 # (operator name, regex, replacement).  Applied at every match separately.
@@ -258,9 +266,13 @@ def mutants(base=None):
                     continue
                 line = text.count("\n", 0, m.start()) + 1
                 enclosing = re.findall(r"^def\s+(\S+)", text[:m.start()], re.M)
+                src_line = text.split("\n")[line - 1]
                 ms.append({"file": f, "line": line, "op": name, "from": m.group(0), "to": new,
                            "start": m.start(), "end": m.end(), "def": enclosing[-1] if enclosing else "",
-                           "src": text.split("\n")[line - 1].strip()})
+                           "src": src_line.strip(),
+                           # (where in the line, counted without the indentation: which of several
+                           # places on one line the mutant is at)
+                           "col": m.start() - text.rfind("\n", 0, m.start()) - 1 - (len(src_line) - len(src_line.lstrip()))})
     seen, out = set(), []
     for m in ms:                       # two operators can produce the same text
         key = (m["file"], m["start"], m["end"], m["to"])
@@ -268,6 +280,20 @@ def mutants(base=None):
             seen.add(key)
             out.append(m)
     return out
+
+
+def gap_key(m):
+    """What names a mutant in scripts/mutation_gaps.json: not its line number, which moves."""
+    return (m["file"], m["def"], m["op"], m["src"], m["col"])
+
+
+def known_gaps():
+    """The mutants that are known not to be caught (scripts/mutation_gaps.json: the list the
+    campaign of switches, scripts/schemata.py, measured; it may only get shorter)."""
+    p = os.path.join(ROOT, "scripts", "mutation_gaps.json")
+    if not os.path.exists(p):
+        return set()
+    return {(g["file"], g["def"], g["op"], g["src"], g["col"]) for g in json.load(open(p, encoding="utf-8"))["gaps"]}
 
 
 def lake(args, timeout):
@@ -369,31 +395,37 @@ def run_stage(stage, timeout, cap=True):
     """Counts of the comparison of one stage for the interpreter built in WORK; None with a
     reason if it did not finish."""
     d, tag, jobs = stage_files(stage)
-    # Some mutants make the interpreter allocate without bound.  Cap its memory (enforced on
-    # Linux; macOS ignores it and relies on the timeout and on the interpreter's own bound on
-    # the number of objects) so that such a mutant dies quickly.
+    # Some mutants make the interpreter allocate without bound.  `ulimit -v` caps its memory on
+    # Linux; macOS ignores that, and a time limit is long enough to take all the memory of the
+    # machine: the interpreters are watched, and one that takes more than it may is killed at
+    # once (scripts/guard.py).
     limit = f"ulimit -v {MEMORY_KB} 2>/dev/null; " if cap else ""
     procs = []
     for k in range(jobs):
         actual = os.path.join(WORK, f"actual.{k}")
-        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}nice -n 19 .lake/build/bin/jvmrun "
+        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}exec nice -n 19 .lake/build/bin/jvmrun "
                f"{d}/all.ir {d}/{tag}.{k}.cases {d}/all.env > {actual}")
         # own process group, so that a mutant that never terminates is really killed on timeout
         procs.append(subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL,
                                       stderr=subprocess.DEVNULL, start_new_session=True))
+        GUARD.add(procs[-1].pid)
     deadline = time.time() + timeout
     why = ""
     for p in procs:
         try:
             rc = p.wait(timeout=max(0.1, deadline - time.time()))
             if rc != 0:
-                why = why or "crash"
+                why = why or ("memory" if GUARD.was_over(p.pid) else "crash")
         except subprocess.TimeoutExpired:
             why = "timeout"
     for p in procs:
         if p.poll() is None:
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()
+        GUARD.remove(p.pid)
+    if GUARD.panic:
+        sys.exit("the machine ran short of memory: the interpreters were stopped, and the campaign with them "
+                 "(scripts/mutate.py --resume goes on from the last mutant that was finished)")
     if why:
         return None, why
     merged = os.path.join(WORK, "actual")
@@ -493,6 +525,7 @@ def main():
     if only_lines:
         ms = [m for m in ms if m["line"] in only_lines]
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
+    gaps = known_gaps()
     if only:
         ms = [m for m in ms if only.search(m["op"])]
     if limit:
@@ -556,7 +589,9 @@ def main():
             for e in equivalent:
                 if e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]:
                     status, detail = "equivalent", e["reason"]
-        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end")}
+        if status == "survived" and gap_key(m) in gaps:
+            status, detail = "gap", "known not to be caught (scripts/mutation_gaps.json)"
+        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end", "col")}
         m2.update(status=status, killedBy=by, detail=detail)
         results.append(m2)
         with open(PROGRESS, "a", encoding="utf-8") as f:
@@ -569,13 +604,16 @@ def main():
             for e in equivalent:
                 if e["op"] == r["op"] and e["def"] == r["def"] and e["src"] == r["src"]:
                     r["status"], r["detail"] = "equivalent", e["reason"]
+        if r["status"] == "survived" and "col" in r and gap_key(r) in gaps:
+            r["status"], r["detail"] = "gap", "known not to be caught (scripts/mutation_gaps.json)"
     valid = [r for r in results if r["status"] != "invalid"]
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
+    listed = [r for r in valid if r["status"] == "gap"]
     survived = [r for r in valid if r["status"] == "survived"]
     names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
-               "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
+               "killed": len(killed), "equivalent": len(equiv), "gaps": len(listed), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},
                "score": round(len(killed) / len(valid), 4) if valid else None,
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,

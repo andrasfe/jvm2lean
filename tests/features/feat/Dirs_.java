@@ -248,6 +248,41 @@ public class Dirs_ {
         return sb.toString();
     }
 
+    /** A directory taken for a file: it can be opened to be read, and has a size — the
+     *  system's own —, but reading it fails; it cannot be opened to be written. */
+    public static String asFile(int a) throws IOException {
+        Path d = Files.createDirectory(Path.of("d" + (a & 7)));
+        StringBuilder sb = new StringBuilder();
+        try (SeekableByteChannel ch = Files.newByteChannel(d)) {
+            sb.append(ch.isOpen()).append(ch.size() >= 0);
+            try {
+                ch.read(ByteBuffer.allocate(8));
+                sb.append(" read");
+            } catch (IOException e) {
+                sb.append(' ').append(e.getMessage());
+            }
+        }
+        try {
+            Files.readAllBytes(d);
+            sb.append(" bytes");
+        } catch (IOException e) {
+            sb.append(' ').append(failed(e));
+        }
+        try {
+            Files.readString(d);
+            sb.append(" string");
+        } catch (IOException e) {
+            sb.append(' ').append(failed(e));
+        }
+        try {
+            Files.newByteChannel(d, StandardOpenOption.WRITE).close();
+            sb.append(" written");
+        } catch (IOException e) {
+            sb.append(' ').append(failed(e));
+        }
+        return sb.append(' ').append(Files.size(d) >= 0).append(d.toFile().length() >= 0).toString();
+    }
+
     /** The owner: a file keeps the one it has. */
     public static String owners(int a) throws IOException {
         Files.createDirectory(Path.of("d"));
@@ -352,6 +387,16 @@ public class Dirs_ {
         FileStore s = Files.getFileStore((a & 1) == 0 ? f : d);
         return s.supportsFileAttributeView(BasicFileAttributeView.class) + "|" + s.supportsFileAttributeView("posix")
             + "|" + s.supportsFileAttributeView(UserDefinedFileAttributeView.class) + "|" + s.supportsFileAttributeView("user");
+    }
+
+    /** How much the place where a file is kept holds: something, of which not more is free,
+     *  of which not more can be used. */
+    public static String space(int a) throws IOException {
+        Path f = Files.writeString(Path.of("f" + (a & 3)), "x");
+        FileStore s = Files.getFileStore(f);
+        return (s.getTotalSpace() > 0) + " " + (s.getUsableSpace() <= s.getUnallocatedSpace()) + " "
+            + (s.getUnallocatedSpace() <= s.getTotalSpace()) + " " + (s.getBlockSize() > 0) + " | "
+            + (f.toFile().getTotalSpace() >= f.toFile().getFreeSpace()) + " " + (f.toFile().getFreeSpace() >= f.toFile().getUsableSpace());
     }
 
     /** Attributes of the user's own, on a file and on a directory. */

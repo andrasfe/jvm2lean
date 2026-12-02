@@ -87,6 +87,17 @@ specification or, where that is silent, from what HotSpot does.
   called `dup` — and a directory stream was not the `SecureDirectoryStream` it is on a real
   system.) The model therefore has the natives of the JDK it is tested with, macOS's, and
   not those of the JDK for another system.
+  How far the tests go is measured, not assumed: `scripts/schemata.py` puts every mutant
+  of the model into one interpreter as a switch and judges each on the test cases that come
+  by it. A large part of the mutants is not caught — some in code that no test case
+  executes, more in code the cases reach without showing the difference; nearly all of
+  them in the native methods. `scripts/mutation_gaps.json` lists them and `REPORT.md` gives
+  the numbers. **For the listed parts of the model, agreement with the JVM in the tests is
+  weaker evidence than for the rest: a fault there could go unnoticed.** The pipeline's
+  mutation step takes a sample and builds each mutant; it fails if one survives that is
+  neither documented as indistinguishable nor on the list, and `scripts/check_gaps.py`
+  fails if the list is longer than on the branch the work lands on — the list is made
+  shorter by tests, never longer by entries.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.
@@ -257,7 +268,9 @@ specification or, where that is silent, from what HotSpot does.
     `SecureDirectoryStream`; attributes of the user's own; the time of creation. A
     directory that is open is known by the path it was opened by: when the program
     removes or renames the directory, or has closed the descriptor, a use of the
-    descriptor is unsupported. Reading from a directory as from a file is unsupported;
+    descriptor is unsupported. A directory can be opened as a file is: reading it fails (`Is a directory`), and its
+    size — like that of anything that is no file with contents — is the file system's
+    business, the environment's number;
   - a socket with the name of a file (`UnixDomainSocketAddress`) is a stream socket of this
     machine: the name is in the file system from `bind` on and stays when the socket is
     closed; a connection is to a socket of the program's that listens at the name;

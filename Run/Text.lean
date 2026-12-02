@@ -647,6 +647,18 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       -- one user owns what the program sees — an ordinary one, who cannot give a file to
       -- another, or the administrator, who can
       | "file owner" => (if seed == 1 then 501 + 65536 * 20 else 0)
+      -- (what a file system says of the size of a directory: a few entries' worth — macOS has
+      -- 64 for an empty one)
+      | "file length" => BitVec.ofNat 64 (64 * seed)
+      -- (`File.getTotalSpace`, `getFreeSpace`, `getUsableSpace` — 0, 1, 2 —: less is free than
+      -- there is, and less can be used than is free)
+      | "disk space" => BitVec.ofNat 64 (1000000000 * seed * (4 - (args.getD 0 0).toNat))
+      -- (a file store is what it is whenever it is asked about: blocks of 4096 bytes, of
+      -- which some are in use and a few kept back)
+      | "file store block size" => 3
+      | "file store blocks" => BitVec.ofNat 64 (100000000 * seed)
+      | "file store blocks in use" => 30000000
+      | "file store blocks kept back" => 5000000
       | "change of owner allowed" => (if seed == 1 then 1 else 0)
       | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>

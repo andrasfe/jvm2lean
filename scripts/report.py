@@ -287,7 +287,24 @@ def main():
         w(f"**Mutation testing of the model.** {s['mutants']} single-change mutants of the model's source "
           f"({s['invalid']} do not compile). Of the {s['valid']} valid ones the differential suites "
           f"**kill {s['killed']}**; {s.get('equivalent', 0)} survive and are documented as indistinguishable "
-          f"(`scripts/mutation_equivalent.json`); **{s['survived']} undocumented survivors**.")
+          f"(`scripts/mutation_equivalent.json`); {s.get('gaps', 0)} survive and are on the list of mutants "
+          f"known not to be caught (below); **{s['survived']} other survivors**.")
+        w("")
+    gaps = load("scripts/mutation_gaps.json")
+    if gaps:
+        g = gaps["measured"]
+        open_ = g["not caught"] + g["not reached"] + g["not judged"]
+        w(f"**What the tests do not catch.** All {g['mutants']} mutants of the model, each as a switch in one "
+          f"interpreter and judged on the test cases that come by it (`scripts/schemata.py`, on {g['commit']}): "
+          f"**{g['caught']} are caught**, {g['equivalent']} are documented as indistinguishable, and "
+          f"**{open_} are not known to be caught** — {g['not reached']} are in code that no test case executes, "
+          f"{g['not caught']} are reached but not caught by the cases that were tried (a part of the cases "
+          f"that reach them, so some would be caught by the others), {g['not judged']} could not be judged "
+          "this way. They are listed in `scripts/mutation_gaps.json`; nearly all are in the model's native "
+          "methods (`JVM/Native.lean`). For these parts of the model the agreement with the JVM reported "
+          "above says less than it does for the rest: a fault there could go unnoticed. The pipeline lets a "
+          "sampled mutant survive only if it is on this list, and the list may only get shorter "
+          "(`scripts/check_gaps.py`).")
         w("")
     audit = os.path.join(ROOT, "out", "audit", "audit.log")
     if os.path.exists(audit):
