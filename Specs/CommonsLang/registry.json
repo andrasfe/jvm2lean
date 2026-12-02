@@ -1,0 +1,87 @@
+{
+ "subject": "Apache Commons Lang 3.22.0 (scripts/lang3.lock)",
+ "sources": "subjects/commons-lang3/src",
+ "note": "Every claim below formalises text that is quoted, with file and line, from the sources of the pinned release (scripts/lang3.lock, fetched by scripts/convert_lang3.sh with their SHA-256) or from the JDK's own sources. scripts/check_evidence.py verifies the quotes and the existence of the theorems.",
+ "evidence": [
+  {
+   "id": "StringUtils.javadoc.startsWith",
+   "kind": "javadoc",
+   "file": "org/apache/commons/lang3/StringUtils.java",
+   "lines": [
+    7881,
+    7881
+   ],
+   "quote": "Tests if a CharSequence starts with a specified prefix."
+  },
+  {
+   "id": "StringUtils.javadoc.startsWith.return",
+   "kind": "javadoc",
+   "file": "org/apache/commons/lang3/StringUtils.java",
+   "lines": [
+    7897,
+    7897
+   ],
+   "quote": "@return {@code true} if the CharSequence starts with the prefix, case-sensitive, or both {@code null}."
+  },
+  {
+   "id": "jdk.String.regionMatches",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2180,
+    2200
+   ],
+   "quote": "The result is {@code false} if and only if at least one of the following is true: <ul><li>{@code toffset} is negative. <li>{@code ooffset} is negative. <li>{@code toffset+len} is greater than the length of this {@code String} object. <li>{@code ooffset+len} is greater than the length of the other argument. <li>There is some nonnegative integer <i>k</i> less than {@code len} such that: {@code this.charAt(toffset + }<i>k</i>{@code ) != other.charAt(ooffset + } <i>k</i>{@code )} </ul>"
+  }
+ ],
+ "claims": [
+  {
+   "id": "StringUtils.startsWith.latin1",
+   "method": "org/apache/commons/lang3/StringUtils.startsWith:(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Z",
+   "evidence": [
+    "StringUtils.javadoc.startsWith",
+    "StringUtils.javadoc.startsWith.return"
+   ],
+   "statement": "For two strings of LATIN1 characters (their bytes sign-extended bytes), the prefix of at most 7 characters, in a heap in which the classes on the path are initialised and Strings.CS is the case-sensitive instance: StringUtils.startsWith(str, prefix) returns true exactly when the characters of prefix begin those of str, and changes nothing - in every environment. Not covered: null arguments, UTF16 strings, prefixes of 8 characters or more (ArraysSupport.mismatch then compares words through Unsafe: vectorizedMismatch), other CharSequences than String.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.CommonsLang.startsWith_correct"
+   ],
+   "lemmas": [
+    "Specs.CommonsLang.runs_interface_of_virtual",
+    "Specs.CommonsLang.coder_runs",
+    "Specs.CommonsLang.length_runs",
+    "Specs.CommonsLang.length_iface",
+    "Specs.CommonsLang.LangReady.started11279",
+    "Specs.CommonsLang.scanM_sle",
+    "Specs.CommonsLang.inBounds_ofNat",
+    "Specs.CommonsLang.sext64",
+    "Specs.CommonsLang.lcmp_nonpos",
+    "Specs.CommonsLang.sub64",
+    "Specs.CommonsLang.byte_inj",
+    "Specs.CommonsLang.sameFrom_eq_isPrefixOf",
+    "Specs.CommonsLang.and1",
+    "Specs.CommonsLang.regionMatchesZ_runs",
+    "Specs.CommonsLang.csu_regionMatches",
+    "Specs.CommonsLang.strings_startsWith"
+   ]
+  },
+  {
+   "id": "String.regionMatches.latin1",
+   "method": "java/lang/String.regionMatches:(ILjava/lang/String;II)Z",
+   "evidence": [
+    "jdk.String.regionMatches"
+   ],
+   "statement": "For two LATIN1 strings and the region at 0 in both of the length of the second (at most 7, and at most the length of the first): regionMatches returns true exactly when the first bytes are the same. The loop of ArraysSupport.mismatch is proved by induction with its invariant. Used by the proof of StringUtils.startsWith. Not covered: other offsets, UTF16 or mixed coders, regions of 8 bytes or more.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.CommonsLang.regionMatches_runs",
+    "Specs.CommonsLang.mismatch_calls"
+   ],
+   "lemmas": [
+    "Specs.CommonsLang.mismatch_loop"
+   ]
+  }
+ ]
+}

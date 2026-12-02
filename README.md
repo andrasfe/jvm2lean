@@ -178,6 +178,15 @@ Joda-Time: jars of Maven Central) method by method on HotSpot and in the model, 
 subject's methods are; `REPORT.md` has the numbers. `scripts/othersubject.sh <jar> <name>`
 does it for any jar.
 
+A second subject with proofs: a slice of Apache Commons Lang (`scripts/lang3.lock`; the
+classes `StringUtils`, `Strings`, `CharSequenceUtils`) is converted by
+`scripts/convert_lang3.sh` into its own Lean package, `GenLang3/` (`convert ... --package
+GenLang3`), and `Specs/CommonsLang/` proves `StringUtils.startsWith` through it, with its own
+registry of evidence (quotes from the release's sources). Its ids were seeded from
+`Gen/ids.tsv`, so the JDK's classes and methods have the same ids in both programs and the heap
+predicates of `Specs/JDKString.lean` apply to both. CI regenerates it (`GenLang3.digest`),
+builds and audits it, and checks its evidence, as for the subject.
+
 To point the tool at another codebase: compile it to a directory of class files, run
 `java <flags> -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...`
 (the flags: those of `scripts/convert.sh`) and look
@@ -194,6 +203,7 @@ real JVM, down to the fields of every object involved.
 | `JVM/Steps.lean`, `Threads.lean`, `ThreadsOne.lean` | the semantics one step at a time (proved equal to `JVM.run`), the machine with several threads built from those steps (trusted), and the proof that on one thread it is `JVM.run` |
 | `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean`, `Props.lean` | lifting theory, proof automation, properties of the model (kernel-checked) |
 | `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |
+| `GenLang3/` | the same for the second subject (`scripts/lang3.lock`); only `ids.tsv` is committed |
 | `Specs/` | claims with citations, proofs, counterexamples; `Tests.lean` is generated |
 | `Run/`, `Audit/` | interpreter executable for the differential tests (`Run/Fast.lean`: its in-place stores are proved to be the model's); axiom audit |
 | `tools/` | the converter and the test harnesses (Java) |

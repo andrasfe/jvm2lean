@@ -63,6 +63,9 @@ fi
 if step 2 "generate the Lean program; it must be the one recorded in Gen.digest"; then
 ./scripts/convert.sh
 python3 scripts/gendigest.py --check
+# ... and the second subject's (scripts/lang3.lock), recorded in GenLang3.digest
+./scripts/convert_lang3.sh
+python3 scripts/gendigest.py --package GenLang3 --check
 fi
 
 if step 3 "no sorry / axiom / native_decide in any Lean source, written or generated"; then
@@ -83,6 +86,8 @@ fi
 
 if step 5 "check proofs: the program, the specifications, and lifting equivalences"; then
 ./scripts/lake.sh build Gen.Base audit
+# the second subject's program and every lifting proof of it (a few methods)
+./scripts/lake.sh build GenLang3.Base GenLang3
 # the kernel replays the subject's unit tests: a few GB per module, so KERNEL_JOBS (default: as
 # many as JVM2LEAN_THREADS) says how many of them are checked at a time
 JVM2LEAN_THREADS="${KERNEL_JOBS:-${JVM2LEAN_THREADS:-2}}" ./scripts/lake.sh build Specs
@@ -100,7 +105,7 @@ fi
 if step 6 "kernel-level axiom audit of everything built"; then
 mkdir -p out/audit
 # shellcheck disable=SC2086
-./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
+./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base GenLang3 $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
 ./scripts/audit_selftest.sh
 fi
 
@@ -128,6 +133,7 @@ fi
 
 if step 11 "every specification is tied to quoted evidence; counterexamples reproduce on the JVM"; then
 python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/tests.json out/audit/theorems.txt
+python3 scripts/check_evidence.py Specs/CommonsLang/registry.json out/specs/none.json out/audit/theorems.txt
 fi
 
 if step 12 "mutation testing of the model"; then

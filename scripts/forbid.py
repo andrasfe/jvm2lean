@@ -25,8 +25,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIRS = ["JVM", "Gen", "Specs", "Run"]
-FILES = ["JVM.lean", "Gen.lean"]
+DIRS = ["JVM", "Gen", "GenLang3", "Specs", "Run"]
+FILES = ["JVM.lean", "Gen.lean", "GenLang3.lean"]
 FORBIDDEN = ["sorry", "admit", "axiom", "native_decide", "bv_decide", "ofReduceBool", "trustCompiler",
              "implemented_by", "extern", "csimp", "unsafe", "opaque"]
 PATTERN = re.compile(r"(?<![\w.'])(" + "|".join(FORBIDDEN) + r")(?![\w'])")

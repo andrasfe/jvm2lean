@@ -70,7 +70,7 @@ public final class Main {
         System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
         System.err.println("       jvm2lean compare <description>   (two versions of a class, through observer methods: Compare.java)");
-        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>] [--lift-lib <regex>]");
+        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>] [--lift-lib <regex>] [--package <Lean package>]");
         System.exit(2);
     }
 
@@ -160,16 +160,18 @@ public final class Main {
             else if (args[i].equals("--lib")) libs.add(Path.of(args[i + 1]));
             else if (args[i].equals("--lift-only")) liftOnly = java.util.regex.Pattern.compile(args[i + 1]);
             else if (args[i].equals("--lift-lib")) liftLib = java.util.regex.Pattern.compile(args[i + 1]);
+            // the Lean package to write: Gen (the subject) or the name of a second codebase's
+            else if (args[i].equals("--package")) Emit.PKG = args[i + 1];
             else usage();
         }
-        Analysis a = analyse(classes, libs, root.resolve("Gen/ids.tsv"), true);
+        Analysis a = analyse(classes, libs, root.resolve(Emit.PKG + "/ids.tsv"), true);
         Emit e = new Emit(a, root, readExclusions(exclude));
         e.liftOnly = liftOnly;
         e.liftLib = liftLib;
         e.writeAll(label);
         long defs = a.program.stream().filter(m -> m != null && m.inProgram).count();
         System.out.println("program: " + defs + " methods and " + a.classOrder.size() + " classes written under "
-            + root.resolve("Gen"));
+            + root.resolve(Emit.PKG));
     }
 
     private static void census(String[] args) throws Exception {
