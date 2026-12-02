@@ -692,14 +692,6 @@
 },
 {
 "file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "cmp:slt→ult",
-"src": "bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h",
-"col": 5,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
 "def": "allocMulti",
 "op": "const:0→1 (32)",
 "src": "| .arr (.prim k), [n], h => (.addr h.size, h.alloc (.iarr k (Array.replicate n 0#32)))",
@@ -989,14 +981,6 @@
 {
 "file": "JVM/Semantics.lean",
 "def": "arrStore",
-"op": "sys:arrayIndex→nullPointer",
-"src": "else .sys .arrayIndex (aioobeMsg i data.size) h",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
 "op": "sys:arrayIndex→nullPointer",
 "src": "else .sys .arrayIndex (aioobeMsg i data.size) h",
 "col": 5,
@@ -1748,22 +1732,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "F64.isZero",
-"op": "bit:and→or",
-"src": "def F64.isZero (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = 0#64)",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "F64.isInf",
-"op": "bit:and→or",
-"src": "def F64.isInf (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = f64PosInf)",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "bit:or→and",
 "src": "((h.ask.setFieldOf P lib \"handle\" (.long (env.answer h.asked \"library handle\" [] ||| 1#64))).setFieldOf P lib \"jniVersion\" (.int 65537#32))",
@@ -1772,186 +1740,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "writeOut",
-"op": "cmp:slt→sle",
-"src": "else bif n.slt 0#32 then .error \"Stream Closed\"",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "fdNum",
-"op": "cmp:slt→sle",
-"src": "| .addr a => (match h.field? P a \"fd\" with | some (.int n) => bif n.slt 0#32 then none else some n.toNat | _ => none)",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "cmp:slt→sle",
-"src": "let h1 := h.connectAnswer env n (timeout.slt 0#64)",
-"col": 40,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→sle",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→sle",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→sle",
-"src": "else bif created.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→sle",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
-"col": 10,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→sle",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
-"col": 35,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→sle",
-"src": "bif off.slt 0#64 then .ret (some (.long (BitVec.ofNat 64 pos))) h",
-"col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "cmp:slt→sle",
-"src": "let h2 := (h1.setFieldOf P info \"totalTime\" (.long (bif cpu.slt 0#64 then (-1 : BitVec 64) else cpu))).ask",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sleepNanos",
-"op": "cmp:slt→ult",
-"src": "def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "fdNum",
-"op": "cmp:slt→ult",
-"src": "| .addr a => (match h.field? P a \"fd\" with | some (.int n) => bif n.slt 0#32 then none else some n.toNat | _ => none)",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "cmp:slt→ult",
-"src": ".ret none (((h.sset n \"state\" 2).ssetQueue n []).sset n \"backlog\" (bif backlog.slt 1#32 then 1 else backlog.toNat))",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "cmp:slt→ult",
-"src": "let h1 := h.connectAnswer env n (timeout.slt 0#64)",
-"col": 40,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→ult",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→ult",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→ult",
-"src": "else bif created.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→ult",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
-"col": 10,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "cmp:slt→ult",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
-"col": 35,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "cmp:slt→ult",
-"src": "(match ds.toList.find? (fun d => d.slt 0#32) with",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "cmp:slt→ult",
-"src": "let h2 := (h1.setFieldOf P info \"totalTime\" (.long (bif cpu.slt 0#64 then (-1 : BitVec 64) else cpu))).ask",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "newArrayOf",
 "op": "const:0→1 (32)",
 "src": "| .prim k => some (.iarr k (Array.replicate n 0#32))",
 "col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "writeOut",
-"op": "const:0→1 (32)",
-"src": "else bif n.slt 0#32 then .error \"Stream Closed\"",
-"col": 15,
 "status": "not caught"
 },
 {
@@ -2020,14 +1812,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "fdNum",
-"op": "const:0→1 (32)",
-"src": "| .addr a => (match h.field? P a \"fd\" with | some (.int n) => bif n.slt 0#32 then none else some n.toNat | _ => none)",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "groupChange",
 "op": "const:0→1 (32)",
 "src": "bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))",
@@ -2048,14 +1832,6 @@
 "op": "const:0→1 (32)",
 "src": "let of := bif decide (remote = 0#32) then some n else h.sget n \"peer\"",
 "col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "let h2 := bif decide (blocking = 0#32) then (h1.sset r.1 \"nonblocking\" 1).sset w.1 \"nonblocking\" 1 else h1",
-"col": 33,
 "status": "not caught"
 },
 {
@@ -2168,14 +1944,6 @@
 "op": "const:0→1 (32)",
 "src": "else bif decide (blocking = 0#32) then .ret (some (.int (-1 : BitVec 32))) h.ask",
 "col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "((h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray))).fsForget",
-"col": 91,
 "status": "not caught"
 },
 {
@@ -2318,14 +2086,6 @@
 "file": "JVM/Native.lean",
 "def": "netCall",
 "op": "const:1→0 (32)",
-"src": ".ret none (((h.sset n \"state\" 2).ssetQueue n []).sset n \"backlog\" (bif backlog.slt 1#32 then 1 else backlog.toNat))",
-"col": 83,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
 "src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
 "col": 28,
 "status": "not caught"
@@ -2380,30 +2140,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "F64.isZero",
-"op": "const:0→1 (64)",
-"src": "def F64.isZero (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = 0#64)",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "const:0→1 (64)",
-"src": "| \"acos\" => bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else bif decide (v = f64One) then some 0#64 else none",
-"col": 112,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "const:0→1 (64)",
-"src": "else bif v.isInf then some f64PosInf else bif decide (v = f64One) then some 0#64 else none",
-"col": 76,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.fdWrite",
 "op": "const:0→1 (64)",
 "src": "let pos := bif (h.named.lookup (key ++ \" append\")).isSome then d.size else (p.getD 0 0#64).toNat",
@@ -2452,50 +2188,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (64)",
-"src": "let h1 := h.connectAnswer env n (timeout.slt 0#64)",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "else bif created.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (64)",
 "src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
 "col": 15,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
-"col": 40,
 "status": "not reached"
 },
 {
@@ -2520,14 +2216,6 @@
 "op": "const:0→1 (64)",
 "src": "let i := (pos.getD 0 0#64).toNat",
 "col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "bif off.slt 0#64 then .ret (some (.long (BitVec.ofNat 64 pos))) h",
-"col": 12,
 "status": "not caught"
 },
 {
@@ -2566,14 +2254,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "const:0→1 (64)",
-"src": "let h2 := (h1.setFieldOf P info \"totalTime\" (.long (bif cpu.slt 0#64 then (-1 : BitVec 64) else cpu))).ask",
-"col": 64,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "const:0→1 (64)",
 "src": "| .error _ => .ret (some (.long 0#64)) h1.ask)",
 "col": 32,
 "status": "not reached"
@@ -2601,46 +2281,6 @@
 "src": "def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t",
 "col": 53,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "F64.isZero",
-"op": "bool:negate decide",
-"src": "def F64.isZero (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = 0#64)",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "F64.isInf",
-"op": "bool:negate decide",
-"src": "def F64.isInf (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = f64PosInf)",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:negate decide",
-"src": "| \"acos\" => bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else bif decide (v = f64One) then some 0#64 else none",
-"col": 82,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:negate decide",
-"src": "else bif v.isInf then some f64PosInf else bif decide (v = f64One) then some 0#64 else none",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:negate decide",
-"src": "bif v.isZero then some v else bif decide (v = f64NegOne) then some f64NegInf",
-"col": 34,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2761,14 +2401,6 @@
 "src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
 "col": 8,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unixErrorText",
-"op": "bool:negate decide",
-"src": "else bif is \"XATTR_NOT_FOUND\" then (bif decide (n = 93) then \"Attribute not found\" else \"No data available\")",
-"col": 40,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -2905,14 +2537,6 @@
 "src": "else bif decide (x = 1) then .made ((h.ask.sockBound env n target).sockToEnv env n dst port)",
 "col": 9,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "bool:negate decide",
-"src": "bif decide (x = 0) then .refused h.ask",
-"col": 4,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -3071,14 +2695,6 @@
 "def": "netCall",
 "op": "bool:negate decide",
 "src": "let of := bif decide (remote = 0#32) then some n else h.sget n \"peer\"",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let h2 := bif decide (blocking = 0#32) then (h1.sset r.1 \"nonblocking\" 1).sset w.1 \"nonblocking\" 1 else h1",
 "col": 14,
 "status": "not caught"
 },
@@ -4308,38 +3924,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:or→and",
-"src": "| \"asin\" => bif v.isZero then some v else bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else none",
-"col": 62,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:or→and",
-"src": "| \"acos\" => bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else bif decide (v = f64One) then some 0#64 else none",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:or→and",
-"src": "| \"cbrt\" => bif v.isZero || v.isInf then some v else none",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "libmExact",
-"op": "bool:or→and",
-"src": "| \"sinh\" => bif v.isZero || v.isInf then some v else none",
-"col": 24,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "slotGet",
 "op": "bool:or→and",
 "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
@@ -4468,14 +4052,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockWriteBytes",
-"op": "bool:or→and",
-"src": "bif h.sstate m == some 5 || (h.sget m \"shutrd\").isSome then lost h",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "bool:or→and",
 "src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
@@ -4511,22 +4087,6 @@
 "def": "netCall",
 "op": "bool:or→and",
 "src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 19,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "bool:or→and",
-"src": "(bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported \"a time of a file before 1970\"))",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "bool:or→and",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
 "col": 19,
 "status": "not reached"
 },
@@ -4592,22 +4152,6 @@
 "op": "bool:or→and",
 "src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
 "col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "writeOut",
-"op": "bounds:negative size check",
-"src": "else bif n.slt 0#32 then .error \"Stream Closed\"",
-"col": 5,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "fdNum",
-"op": "bounds:negative size check",
-"src": "| .addr a => (match h.field? P a \"fd\" with | some (.int n) => bif n.slt 0#32 then none else some n.toNat | _ => none)",
-"col": 62,
 "status": "not caught"
 },
 {
@@ -5188,14 +4732,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:%→/",
-"src": "let bytes := ((data.toList.drop posn.toNat).take count.toNat).map fun b => b.toNat % 256",
-"col": 82,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "managementCall",
 "op": "fp:%→/",
 "src": "bif key.endsWith \":()Z\" then .ret (boolVal (decide (a.toNat % 2 = 0))) h.ask",
@@ -5672,14 +5208,6 @@
 "op": "fp:<→≤",
 "src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
 "col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "byteLoc",
-"op": "fp:≤→<",
-"src": "bif decide (memBase ≤ off) then",
-"col": 19,
 "status": "not caught"
 },
 {
@@ -6344,22 +5872,6 @@
 "op": "env:same answer every time",
 "src": "match sockConnecting env (bif mayBeLater then h.ask else h) n remote port with",
 "col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.connectAnswer",
-"op": "env:same answer every time",
-"src": "else bif agrees (env.answer h.asked \"connection answered\" []) then h.ask.sset n \"connecting\" (k + 2)",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.connectAnswer",
-"op": "env:same answer every time",
-"src": "else h.ask",
-"col": 5,
 "status": "not caught"
 },
 {
@@ -7083,6 +6595,10 @@
 {
 "commit": "14f9dd1",
 "left": 880
+},
+{
+"commit": "4562b92",
+"left": 819
 }
 ],
 "listed at first": 1258

@@ -2344,7 +2344,7 @@ def Heap.fsKeep (h : Heap) (key : String) (v : Nat) : Heap :=
 def Heap.fsModifiedAt (h : Heap) (ident : Nat) (p : List Nat) (modification : Nat) : Heap :=
   let h1 := h.fsKeep (fsAbout "mtime" ident p) modification
   match h.named.lookup (fsAbout "btime" ident p) with
-  | some made => bif decide (made ≤ modification) then h1 else h1.fsKeep (fsAbout "btime" ident p) modification
+  | some made => h1.fsKeep (fsAbout "btime" ident p) (min made modification)
   | none => h1
 
 /-- The times the program gives a file (`futimens`: of the last access and of the last
@@ -3348,6 +3348,10 @@ def noDirectory : NativeResult :=
 /-- What a call by an open directory says when `dirPath` gives no path. -/
 def dirError (refl : Meta) (h : Heap) (e : String) : NativeResult :=
   bif e.isEmpty then noDirectory else throwUnix refl e h
+
+/-- A number the system knows or does not (`ProcessHandle.Info`): -1 stands for "not known",
+    as every negative answer of the environment does. -/
+def knownOrNot (a : I64) : I64 := bif a.slt 0#64 then -1#64 else a
 
 /-- Is descriptor `n` the program's standard output (1) or standard error (2)? -/
 def isOutFd (n : Nat) : Bool := decide (n = 1) || decide (n = 2)
@@ -4505,7 +4509,8 @@ def sockWriteBytes (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bytes : List 
   -- write of bytes to it fails with EPIPE — write(2): "an attempt is made to write to a pipe
   -- that is not open for reading by any process".)
   let lost := fun (h' : Heap) =>
-    bif (h.sget n "pipe").isSome && !bytes.isEmpty then
+    -- (the JDK asks for no write of no bytes: `IOUtil.write` answers 0 itself)
+    bif (h.sget n "pipe").isSome then
       throwNamed refl "ioException" (utf16 "Broken pipe") (h'.sdel n "writing")
     else
     let x := choice 3 (env.answer h'.asked "write to a closed connection" [])
@@ -7615,7 +7620,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/lang/ProcessHandleImpl$Info.info0:(J)V", [.ref (.addr info), .long pid] =>
     let h1 := (h.setFieldOf P info "startTime" (.long (lowBits 47 (env.answer h.asked "process start time" [pid])))).ask
     let cpu := env.answer h1.asked "process processor time" [pid]
-    let h2 := (h1.setFieldOf P info "totalTime" (.long (bif cpu.slt 0#64 then (-1 : BitVec 64) else cpu))).ask
+    let h2 := (h1.setFieldOf P info "totalTime" (.long (knownOrNot cpu))).ask
     let h3 := match env.text h2.asked "process command" [pid.toNat] with
       | .ok r => ((h2.ask.newStringUnits r).2).setFieldOf P info "command" (.ref (.addr (h2.ask.newStringUnits r).1))
       | .error _ => h2.ask

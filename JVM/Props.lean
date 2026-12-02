@@ -1131,4 +1131,24 @@ theorem utimensat_epoch : utimens 0#64 0#64 = some false := by decide
 theorem listed_single : listed (sayEnv 3) 5 [[97, 98]] = [[97, 98]] := by decide
 theorem order_single : (envOrder (sayEnv 3) 5 #[[97, 98]]).toList = [[97, 98]] := by decide
 
+/-- What the system knows of a process, or -1. -/
+theorem known_zero : knownOrNot 0#64 = 0#64 := by decide
+theorem known_some : knownOrNot 7#64 = 7#64 := by decide
+theorem known_not : knownOrNot (-5#64) = -1#64 := by decide
+
+/-- An environment whose answer is the number of the question. -/
+def countEnv : Env := { answer := fun k _ _ => BitVec.ofNat 64 k, hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What kind of socket standard input is: none (-1) where the environment says so — its
+    answer to this question, not to an earlier one —, and outside the model otherwise. -/
+def inputKind (env : Env) (h : Heap) : String × Nat :=
+  match nioCall env netMeta oneClass "sun/nio/ch/InheritedChannel.soType0:(I)I" [.int 3#32] h with
+  | some (.ret (some (.int v)) h') => (toString v.toInt, h'.asked)
+  | some (.fail (.unsupported _)) => ("outside", 0)
+  | _ => ("other", 0)
+theorem input_no_socket : inputKind (sayEnv 0) {} = ("-1", 1) := by decide
+theorem input_socket : inputKind (sayEnv 1) {} = ("outside", 0) := by decide
+theorem input_asked_now : inputKind countEnv (({} : Heap).ask) = ("outside", 0) := by decide
+theorem input_asked_later : inputKind countEnv ((({} : Heap).ask).ask) = ("-1", 3) := by decide
+
 end JVM.Props
