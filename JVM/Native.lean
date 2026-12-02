@@ -403,7 +403,11 @@ def libmExact (name : String) (v : F64) : Option F64 :=
   | "cos" => bif v.isZero then some f64One else bif v.isInf then some f64NaN else none
   | "asin" => bif v.isZero then some v else bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else none
   | "acos" => bif F64.ltD f64One v || F64.ltD v f64NegOne then some f64NaN else bif decide (v = f64One) then some 0#64 else none
-  | "atan" => bif v.isZero then some v else none
+  -- ("If the argument is infinite, then the result is the closest value to pi/2 with the same
+  -- sign as the input")
+  | "atan" =>
+    bif v.isZero then some v
+    else bif v.isInf then some (bif v.isNeg then 0xBFF921FB54442D18#64 else 0x3FF921FB54442D18#64) else none
   | "exp" => bif v.isZero then some f64One else bif v.isInf then some (bif v.isNeg then 0#64 else f64PosInf) else none
   | "log" =>
     bif v.isZero then some f64NegInf else bif v.isNeg then some f64NaN
@@ -419,6 +423,37 @@ def libmExact (name : String) (v : F64) : Option F64 :=
   | "log1p" =>
     bif v.isZero then some v else bif decide (v = f64NegOne) then some f64NegInf
     else bif F64.ltD v f64NegOne then some f64NaN else bif v.isInf then some f64PosInf else none
+  | _ => none
+
+/-- The result of `Math.hypot(a, b)` and `Math.atan2(a, b)` where their Javadoc fixes it
+    exactly.  `hypot`: "If either argument is infinite, then the result is positive infinity.
+    If either argument is NaN and neither argument is infinite, then the result is NaN.  If
+    both arguments are zero, the result is positive zero."  `atan2(y, x)`: NaN if either is
+    NaN; a zero of the sign of `y` for `y` zero and `x` positive, or `y` finite and `x`
+    positive infinity; "the double value closest to pi" (of the sign of `y`) for `y` zero and
+    `x` negative, or `y` finite and `x` negative infinity; "closest to pi/2" for `y` not zero
+    and `x` zero, or `y` infinite and `x` finite; "closest to pi/4" and "to 3*pi/4" where both
+    are infinite.  (Two zeros: the Javadoc speaks of a second argument that is "positive" or
+    "negative" — not said of a zero.) -/
+def libmExact2 (name : String) (a b : F64) : Option F64 :=
+  let signed := fun (neg : Bool) (v : F64) => bif neg then v ||| 0x8000000000000000#64 else v
+  let finite := fun (v : F64) => !F64.isNaN v && !v.isInf
+  match name with
+  | "hypot" =>
+    bif a.isInf || b.isInf then some f64PosInf
+    else bif F64.isNaN a || F64.isNaN b then some f64NaN
+    else bif a.isZero && b.isZero then some 0#64 else none
+  | "atan2" =>
+    bif F64.isNaN a || F64.isNaN b then some f64NaN
+    -- (`a` is y, `b` is x)
+    else bif a.isInf && b.isInf then
+      some (signed a.isNeg (bif b.isNeg then 0x4002D97C7F3321D2#64 else 0x3FE921FB54442D18#64))
+    else bif a.isInf then some (signed a.isNeg 0x3FF921FB54442D18#64)
+    else bif b.isInf then some (signed a.isNeg (bif b.isNeg then 0x400921FB54442D18#64 else 0#64))
+    else bif a.isZero && b.isZero then none
+    else bif a.isZero && finite b then some (signed a.isNeg (bif b.isNeg then 0x400921FB54442D18#64 else 0#64))
+    else bif b.isZero then some (signed a.isNeg 0x3FF921FB54442D18#64)
+    else none
   | _ => none
 
 /-- Name of the `java.lang.Math` method a key `java/lang/Math.<name>:(D)D` or `(DD)D` names. -/
@@ -8016,8 +8051,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match mathName key with
      | some name =>
        bif inexactMath.contains name then
-         bif F64.isNaN a && F64.isNaN b then .ret (some (.double f64NaN)) h
-         else askDouble env ("Math." ++ name) [a, b] h
+         (match libmExact2 name a b with
+          | some r => .ret (some (.double r)) h
+          | none => askDouble env ("Math." ++ name) [a, b] h)
        else .fail (.unsupported ("native method " ++ key))
      | none => .fail (.unsupported ("native method " ++ key)))
   | _, _ => .fail (.unsupported ("native method " ++ key))

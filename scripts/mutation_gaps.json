@@ -4588,14 +4588,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bool:and→or",
-"src": "bif F64.isNaN a && F64.isNaN b then .ret (some (.double f64NaN)) h",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "arraycopyKindMsg",
 "op": "bool:or→and",
 "src": "| some t => bif P.isHiddenTy t || P.isRuntimeTy t then SysMsg.opaque else .text (pre ++ P.typeName t ++ \" is not an array\")",
