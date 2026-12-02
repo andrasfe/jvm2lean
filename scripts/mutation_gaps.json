@@ -6068,14 +6068,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "unsafeCall",
-"op": "fp:≤→<",
-"src": "bif decide (n.toNat ≤ 2 ^ 28) then",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "keyChar",
 "op": "fp:≤→<",
 "src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",

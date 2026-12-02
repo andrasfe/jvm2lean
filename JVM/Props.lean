@@ -828,4 +828,111 @@ theorem stream_one : streamAsks [[97]] = 0 := by decide
 theorem stream_two : streamAsks [[97], [98]] = 1 := by decide
 theorem stream_none : streamAsks [] = 0 := by decide
 
+/-! ### Permissions of what is made, times once given, what the system says of itself -/
+
+/-- What the mask of the process leaves of the permissions asked for: the usual mask takes
+    writing away from the group and from others; only the nine permission bits count. -/
+theorem made_file : madeMode twoEnv 438 = 420 := by decide
+theorem made_dir : madeMode twoEnv 511 = 493 := by decide
+theorem made_more_bits : madeMode twoEnv 1023 = 493 := by decide
+theorem made_no_mask : madeMode { twoEnv with umask := 0 } 438 = 438 := by decide
+theorem made_mask_bits : madeMode { twoEnv with umask := 530 } 438 = 420 := by decide
+theorem made_all_masked : madeMode { twoEnv with umask := 511 } 511 = 0 := by decide
+
+/-- The times of the last modification and of the making that the environment gives at a
+    `stat` are kept for the file (seconds and nanoseconds, as nanoseconds) — not for a file
+    that is mapped into memory, and not in place of a time that is kept already. -/
+theorem stat_keeps_modified :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some 1000000006 := by decide
+theorem stat_keeps_made :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "btime@5") = some 3000000008 := by decide
+theorem stat_keeps_not_access :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "atime@5") = none := by decide
+theorem stat_mapped :
+    ((({ named := [("mapped@5", 0)] } : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = none := by decide
+theorem stat_kept_already :
+    ((({ named := [("mtime@5", 77)] } : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some 77 := by decide
+theorem stat_keeps_by_path :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .dir 0).named.lookup "mtime /a") = some 1000000006 := by decide
+
+/-- 2^28 bytes are held one by one; one more is outside the model. -/
+theorem long_most : tooLong (2 ^ 28) = false := by decide
+theorem long_more : tooLong (2 ^ 28 + 1) = true := by decide
+
+/-- An environment that says of the system's load what `says` (an even number: it has
+    numbers), and gives the number `bits` at every question for one. -/
+def loadEnv (says bits : Nat) : Env :=
+  { answer := fun k what _ => if what = "load average" then BitVec.ofNat 64 says else BitVec.ofNat 64 (bits + k),
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What asking for `n` numbers into an array of `size` comes to: the result, the array, and
+    the number of questions. -/
+def loads (says bits : Nat) (n : I32) (size : Nat) : Option (Value × List I64 × Nat) :=
+  match loadAverage (loadEnv says bits) (({} : Heap).alloc (.larr true (Array.replicate size 9#64))) 0 n with
+  | .ret (some v) h => (match h.get? 0 with | some (.larr _ d) => some (v, d.toList, h.asked) | _ => none)
+  | _ => none
+
+/-- Up to three numbers, as many as are asked for and as the array takes, each at a question
+    of its own after the first; or none. -/
+theorem loads_three : loads 0 100 3#32 4 = some (.int 3#32, [101#64, 102#64, 103#64, 9#64], 4) := by decide
+theorem loads_one : loads 0 100 1#32 4 = some (.int 1#32, [101#64, 9#64, 9#64, 9#64], 2) := by decide
+theorem loads_more : loads 0 100 7#32 4 = some (.int 3#32, [101#64, 102#64, 103#64, 9#64], 4) := by decide
+theorem loads_short : loads 0 100 3#32 2 = some (.int 2#32, [101#64, 102#64], 3) := by decide
+theorem loads_none : loads 1 100 3#32 4 = some (.int (-1#32), [9#64, 9#64, 9#64, 9#64], 1) := by decide
+/-- A number is not negative and not infinite: the sign goes, and of the largest exponent a bit. -/
+theorem loads_sign : loads 0 (2 ^ 63 + 4) 1#32 1 = some (.int 1#32, [5#64], 2) := by decide
+theorem loads_infinite : loads 0 (2047 * 2 ^ 52 - 1) 1#32 1 = some (.int 1#32, [BitVec.ofNat 64 (2046 * 2 ^ 52)], 2) := by decide
+theorem loads_largest : loads 0 (2047 * 2 ^ 52 - 2) 1#32 1 = some (.int 1#32, [BitVec.ofNat 64 (2047 * 2 ^ 52 - 1)], 2) := by decide
+theorem loads_no_array : (match loadAverage (loadEnv 0 0) ({} : Heap) 0 3#32 with | .fail _ => true | _ => false) = true := by decide
+
+/-- An environment that knows users and groups by name: `ids` for "id of user", nothing else. -/
+def idEnv (ids : Except (List Nat) (List Nat)) : Env :=
+  { answer := fun _ _ _ => 0#64, hash := fun _ => 0#32, vmProps := [], platformProps := [],
+    text := fun _ what _ => if what = "id of user" ∨ what = "id of group" then ids else .error [] }
+
+/-- The number the program gets for a name (the name is in memory, as the JDK passes it), and
+    the number of questions. -/
+def idOf (key : String) (ids : Except (List Nat) (List Nat)) : Option (Value × Nat) :=
+  (allocated 3).bind fun x => (x.1.writeBytes 0 0 [114, 0]).bind fun h =>
+    match nioCall (idEnv ids) netMeta oneClass key [.long x.2] h with
+    | some (.ret (some v) h') => some (v, h'.asked)
+    | _ => none
+
+/-- The number the environment has for the name; -1 if it has none, or more than one; a
+    number that would read as -1 is the one below it. -/
+theorem id_user : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [501]) = some (.int 501#32, 1) := by decide
+theorem id_root : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [0]) = some (.int 0#32, 1) := by decide
+theorem id_none : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.error []) = some (.int (-1#32), 1) := by decide
+theorem id_two : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [1, 2]) = some (.int (-1#32), 1) := by decide
+theorem id_last : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 32 - 1]) = some (.int (-2#32), 1) := by decide
+theorem id_nobody : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 32 - 2]) = some (.int (-2#32), 1) := by decide
+theorem id_wraps : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 32 + 7]) = some (.int 7#32, 1) := by decide
+theorem id_wraps_last : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 33 - 1]) = some (.int (-2#32), 1) := by decide
+theorem id_group : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.ok [20]) = some (.int 20#32, 1) := by decide
+theorem id_group_none : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.error []) = some (.int (-1#32), 1) := by decide
+theorem id_group_last : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.ok [2 ^ 32 - 1]) = some (.int (-2#32), 1) := by decide
+theorem id_group_wraps : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.ok [2 ^ 32 + 7]) = some (.int 7#32, 1) := by decide
+
+/-- The channel a process was started with: a copy of descriptor 0 is looked at, and of no
+    other; it is no socket where the environment says so (one question), and a process that
+    has one is outside the model. -/
+def inherited (key : String) (args : List Value) (says : Nat) : String × Nat :=
+  match nioCall (loadEnv says 0) netMeta oneClass key args ({} : Heap) with
+  | some (.ret (some (.int v)) h) => (toString v.toInt, h.asked)
+  | some (.ret none h) => ("done", h.asked)
+  | some (.fail (.unsupported what)) => (what, 0)
+  | _ => ("other", 0)
+theorem inherited_copy : inherited "sun/nio/ch/InheritedChannel.dup:(I)I" [.int 0#32] 0 = ("3", 0) := by decide
+theorem inherited_copy_other :
+    inherited "sun/nio/ch/InheritedChannel.dup:(I)I" [.int 1#32] 0 = ("InheritedChannel.dup of another descriptor than standard input", 0) := by decide
+theorem inherited_closed : inherited "sun/nio/ch/InheritedChannel.close0:(I)V" [.int 3#32] 0 = ("done", 0) := by decide
+
+/-- The largest packet of an interface: one question; no hardware address where the
+    environment has none. -/
+theorem mtu_asks :
+    (match netCall twoEnv netMeta oneClass "java/net/NetworkInterface.getMTU0:(Ljava/lang/String;I)I" [.ref .null, .int 1#32] ({} : Heap) with
+     | some (.ret (some (.int v)) h) => some (v, h.asked)
+     | _ => none) = some (2#32, 1) := by decide
+theorem mac_unknown : macOf { twoEnv with text := fun _ _ _ => .error [] } = some (none, 1) := by decide
+
 end JVM.Props

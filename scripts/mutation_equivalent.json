@@ -192,6 +192,12 @@
    "def": "utf8Go",
    "src": "else bif decide (55296 ≤ u) && decide (u < 56320) then utf8OfCode hi ++ utf8Go (some u) rest",
    "reason": "The line is the branch for a unit that is no low surrogate (the test before it, `56320 ≤ u && u < 57344`, has failed): `u` is not 56320, the only unit for which `u ≤ 56320` and `u < 56320` differ."
+  },
+  {
+   "op": "cmp:slt→ult",
+   "def": "keepAliveSet",
+   "src": "else bif !v.slt 1#32 && v.slt 32768#32 then .ret none (h.sset fd.toNat what v.toNat)",
+   "reason": "Of the second comparison only (`v.slt 32768`; the mutant of the first is caught by a statement of JVM/Props.lean, keep_negative): where it is reached the first has held, so `v` is at least 1, and for a number that is not negative `slt` and `ult` are the same."
   }
  ]
 }

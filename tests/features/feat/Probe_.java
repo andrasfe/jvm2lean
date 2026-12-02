@@ -91,6 +91,9 @@ public class Probe_ {
             } catch (IOException | RuntimeException e) {
                 sb.append(' ').append(of(e));
             }
+            raf.setLength(0);
+            sb.append(' ').append(raf.length()).append(raf.getFilePointer());
+            raf.write("again".getBytes());
         }
         try (FileChannel ch = FileChannel.open(f.toPath(), StandardOpenOption.WRITE, StandardOpenOption.READ)) {
             ch.position(15);
@@ -165,6 +168,18 @@ public class Probe_ {
         return sb.append(' ').append(java.util.Arrays.toString(names)).toString();
     }
 
+    /** A file renamed by {@code java.io.File} onto itself, and onto a name that another file
+     *  has in another case of its letters. */
+    public static String renamedOnto(int a) throws IOException {
+        Path base = Files.createDirectory(Path.of("onto" + (a & 7)));
+        File lower = new File(base.toFile(), "abc" + (a & 7)), other = new File(base.toFile(), "other"), upper = new File(base.toFile(), "ABC" + (a & 7));
+        Files.writeString(lower.toPath(), "lower");
+        Files.writeString(other.toPath(), "other");
+        boolean self = lower.renameTo(lower);
+        boolean onto = other.renameTo(upper);
+        return self + " " + onto + " " + Files.readString(lower.toPath()) + " " + other.exists() + " " + base.toFile().list().length;
+    }
+
     /** Links that go up, links to links, links that go round. */
     public static String linkPaths(int a) throws IOException {
         Path base = Files.createDirectory(Path.of("links" + (a & 7)));
@@ -190,6 +205,11 @@ public class Probe_ {
             sb.append(' ').append(loop1.toRealPath().getFileName());
         } catch (IOException e) {
             sb.append(' ').append(e.getClass().getSimpleName());
+        }
+        try {
+            sb.append(' ').append(Files.getLastModifiedTime(loop1));
+        } catch (java.nio.file.FileSystemException e) {
+            sb.append(' ').append(e.getReason());
         }
         sb.append(' ').append(Files.readString(abs.resolve("file"))).append(' ').append(Files.isDirectory(abs)).append(Files.isDirectory(abs, LinkOption.NOFOLLOW_LINKS))
           .append(' ').append(new File(up.toFile(), "file").length()).append(' ').append(new File(base.toFile(), "loop1").exists())

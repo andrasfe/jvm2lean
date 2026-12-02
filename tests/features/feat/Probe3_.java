@@ -133,8 +133,55 @@ public class Probe3_ {
         boolean ownerKept = got.substring(0, 3).equals(perms.substring(0, 3)) && gotDir.substring(0, 3).equals(perms.substring(0, 3));
         Files.setPosixFilePermissions(f, PosixFilePermissions.fromString("rw-r--r--"));
         Files.setPosixFilePermissions(d, PosixFilePermissions.fromString("rwxr-xr-x"));
+        // (without a request: what the mask of the process leaves of rw-rw-rw- and rwxrwxrwx)
+        File byFile = new File(base.toFile(), "byFile"), byFileDir = new File(base.toFile(), "byFileDir");
+        byFile.createNewFile();
+        byFileDir.mkdir();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(base.toFile(), "byStream"))) {
+            out.write(1);
+        }
         return ownerKept + " " + got.equals(gotDir) + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(f))
-            + " " + f.toFile().canExecute() + d.toFile().canExecute() + " " + Files.isExecutable(d);
+            + " " + f.toFile().canExecute() + d.toFile().canExecute() + " " + Files.isExecutable(d)
+            + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(Files.createFile(base.resolve("plain"))))
+            + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(Files.createDirectory(base.resolve("plainDir"))))
+            + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(byFile.toPath()))
+            + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(byFileDir.toPath()))
+            + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(base.resolve("byStream")));
+    }
+
+    /** The times of a file that nobody changes are the same whenever they are asked for. */
+    public static String sameTimes(int a) throws IOException {
+        Path base = Files.createDirectory(Path.of("same" + (a & 7)));
+        Path f = Files.writeString(base.resolve("f"), "x" + (a & 7));
+        BasicFileAttributes one = Files.readAttributes(f, BasicFileAttributes.class), two = Files.readAttributes(f, BasicFileAttributes.class);
+        BasicFileAttributes dir = Files.readAttributes(base, BasicFileAttributes.class);
+        long byFile = f.toFile().lastModified(), byFileDir = base.toFile().lastModified();
+        StringBuilder sb = new StringBuilder();
+        sb.append(one.lastModifiedTime().equals(two.lastModifiedTime())).append(one.creationTime().equals(two.creationTime()))
+          .append(Files.getLastModifiedTime(f).toMillis() == byFile).append(byFile == f.toFile().lastModified())
+          .append(Files.getLastModifiedTime(base).equals(dir.lastModifiedTime())).append(byFileDir == base.toFile().lastModified())
+          .append(dir.lastModifiedTime().toMillis() == byFileDir);
+        File fresh = new File(base.toFile(), "fresh");
+        fresh.createNewFile();
+        long first = fresh.lastModified();
+        sb.append(' ').append(first == fresh.lastModified()).append(Files.getLastModifiedTime(fresh.toPath()).toMillis() == first)
+          .append(first > 0);
+        return sb.toString();
+    }
+
+    /** What a directory that is open says of a link in it: of the link, or of what it leads to. */
+    public static String byDirectory(int a) throws IOException {
+        Path base = Files.createDirectory(Path.of("bydir" + (a & 7)));
+        Files.writeString(base.resolve("file"), "12345" + (a & 7));
+        Files.createSymbolicLink(base.resolve("link"), Path.of("file"));
+        try (java.nio.file.DirectoryStream<Path> ds = Files.newDirectoryStream(base)) {
+            java.nio.file.SecureDirectoryStream<Path> sds = (java.nio.file.SecureDirectoryStream<Path>) ds;
+            BasicFileAttributes followed = sds.getFileAttributeView(Path.of("link"), java.nio.file.attribute.BasicFileAttributeView.class).readAttributes();
+            BasicFileAttributes itself = sds.getFileAttributeView(Path.of("link"), java.nio.file.attribute.BasicFileAttributeView.class,
+                LinkOption.NOFOLLOW_LINKS).readAttributes();
+            return followed.isSymbolicLink() + "" + followed.isRegularFile() + followed.size() + " " + itself.isSymbolicLink()
+                + itself.isRegularFile() + itself.size();
+        }
     }
 
     /** A time the program gave a file is the file's until the file changes: by a write at a

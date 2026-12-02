@@ -518,6 +518,10 @@ def ElemKind.bytes : ElemKind → Nat
     value (they are bytes, sign-extended). -/
 def notWritten : I32 := 256#32
 
+/-- More bytes than the model holds one by one (a file made long with nothing in it, a block
+    of memory): 2^28 are held, one more is outside the model. -/
+def tooLong (n : Nat) : Bool := decide (2 ^ 28 < n)
+
 /-- Byte `p` of the contents of a primitive array (elements little-endian); none for a byte
     of memory that was not written. -/
 def HeapObj.byteAt? : HeapObj → Nat → Option Nat
@@ -912,7 +916,7 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
      | none => some (.fail .stuck))
   -- memory outside the Java heap
   | "allocateMemory0", [_, .long n] =>
-    bif decide (n.toNat ≤ 2 ^ 28) then
+    bif !tooLong n.toNat then
       some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size)))) (h.alloc (.iarr .byte (Array.replicate n.toNat notWritten))))
     else some (.fail (.unsupported "a very large block of memory outside the Java heap"))
   | "freeMemory0", [_, .long a] =>
@@ -924,7 +928,7 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
      | some (b, 0) =>
        (match h.get? b with
         | some (.iarr .byte d) =>
-          bif decide (n.toNat ≤ 2 ^ 28) then
+          bif !tooLong n.toNat then
             some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size))))
               ((h.alloc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) notWritten).toArray))).put b (.opaque "freed memory")))
           else some (.fail (.unsupported "a very large block of memory outside the Java heap"))
@@ -5242,7 +5246,8 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     (match env.text h.asked "hardware address of interface" [i.toNat] with
      | .ok bs =>
        bif decide (bs.length = 6) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then
-         some (.ret (some (.ref (.addr (h.ask.newBytes bs).1))) (h.ask.newBytes bs).2)
+         let made := h.ask.newBytes bs
+         some (.ret (some (.ref (.addr made.1))) made.2)
        else some (.ret (some (.ref .null)) h.ask)
      | .error _ => some (.ret (some (.ref .null)) h.ask))
   -- the resolver: the addresses of a host, as the environment gives them (lengths and bytes:
@@ -5522,12 +5527,11 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int mode] =>
     -- (links without end: the system's error, with or without O_NOFOLLOW; a name the model
     -- cannot resolve: said to be one)
-    bif (match cstring h pa.toNat with
-         | some bs => (match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true with | .error true => true | _ => false)
-         | none => false) then some (throwUnix refl "ELOOP" h) else
-    bif (match cstring h pa.toNat with
-         | some bs => (match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) false with | .error false => true | _ => false)
-         | none => false) then some unclearName else
+    bif ((cstring h pa.toNat).bind fun bs => (h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true).toOption).isNone &&
+        ((cstring h pa.toNat).map fun bs => match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true with | .error loop => loop | .ok _ => false) == some true then
+      some (throwUnix refl "ELOOP" h) else
+    bif ((cstring h pa.toNat).map fun bs => match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) false with | .error loop => !loop | .ok _ => false) == some true then
+      some unclearName else
     openNamed env refl h flags mode.toNat fun last => bif last then pathAt env h pa else linkPathAt env h pa
   | "sun/nio/fs/UnixNativeDispatcher.openat0:(IJII)I", [.int dfd, .long pa, .int flags, .int mode] =>
     (dirPath env.volumeFolds h dfd pa false).bind fun r =>
@@ -5852,7 +5856,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       else .ret (some (.long off)) (h.setPosition pc off.toNat)
   | "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I", [.ref d, .long n] =>
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
-      bif n.slt 0#64 || decide (2 ^ 28 < n.toNat) then .fail (.unsupported "a file cut to a length that is none, or made very long")
+      bif tooLong n.toNat then .fail (.unsupported "a file made very long")
       else
       .ret (some (.int 0#32))
         ((h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray))).fsForget
@@ -6219,6 +6223,24 @@ def keepAliveGet (env : Env) (h : Heap) (fd : I32) (what : String) : NativeResul
     else .ret (some (.int (BitVec.ofNat 32 (choice 2147483648 (env.answer h.asked what []))))) h.ask
   | none, _ => .fail (.unsupported "a descriptor that is no socket of the model")
 
+/-- `Unsafe.getLoadAverage0(loads, n)`: how busy the system was of late — up to three numbers,
+    none negative, into the `double[]` at `a` —, or that it does not say (-1): the
+    environment's, the numbers each at a question of its own. -/
+def loadAverage (env : Env) (h : Heap) (a : Nat) (n : I32) : NativeResult :=
+  match h.get? a with
+  | some (.larr true d) =>
+    bif !agrees (env.answer h.asked "load average" [n.zeroExtend 64]) then .ret (some (.int (-1#32))) h.ask
+    else
+      let count := min (min n.toNat 3) d.size
+      -- (a number that is not negative and not infinite: the sign taken away, and of the
+      -- largest exponent one bit)
+      let load := fun (i : Nat) =>
+        let x := (env.answer (h.asked + 1 + i) "load" [BitVec.ofNat 64 i]).toNat % 2 ^ 63
+        BitVec.ofNat 64 (bif decide (x / 2 ^ 52 = 2047) then x - 2 ^ 52 else x)
+      .ret (some (.int (BitVec.ofNat 32 count)))
+        ((h.asks (1 + count)).put a (.larr true ((List.range count).foldl (fun (acc : Array I64) i => acc.setIfInBounds i (load i)) d)))
+  | o => .fail (badObj o)
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif key == objectInit then created refl h args else
@@ -6248,24 +6270,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         | none => .fail (.unsupported "an exception the model cannot throw (throwIt)"))
      | [_, .ref .null], _ => .sys .nullPointer .none h
      | _, _ => .fail .stuck) else
-  -- getLoadAverage0(loads, n): how busy the system was of late — up to three numbers, none
-  -- negative —, or that it does not say (-1): the environment's
   bif key == "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I" then
     (match args with
-     | [_, .ref (.addr a), .int n] =>
-       (match h.get? a with
-        | some (.larr true d) =>
-          bif !agrees (env.answer h.asked "load average" [n.zeroExtend 64]) then .ret (some (.int (-1#32))) h.ask
-          else
-            let count := min (min n.toNat 3) d.size
-            -- (a number that is not negative and not infinite: the sign taken away, and of
-            -- the largest exponent one bit)
-            let load := fun (i : Nat) =>
-              let x := (env.answer (h.asked + 1 + i) "load" [BitVec.ofNat 64 i]).toNat % 2 ^ 63
-              BitVec.ofNat 64 (bif decide (x / 2 ^ 52 = 2047) then x - 2 ^ 52 else x)
-            .ret (some (.int (BitVec.ofNat 32 count)))
-              ((h.asks (1 + count)).put a (.larr true ((List.range count).foldl (fun (acc : Array I64) i => acc.setIfInBounds i (load i)) d)))
-        | o => .fail (badObj o))
+     | [_, .ref (.addr a), .int n] => loadAverage env h a n
      | _ => .fail .stuck) else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
@@ -7742,7 +7749,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/io/RandomAccessFile.setLength0:(J)V", [.ref (.addr s), .long n] =>
     withFile refl P h s fun pc dc pos d =>
       bif n.slt 0#64 then throwNamed refl "ioException" (utf16 "Invalid argument") h
-      else bif decide (2 ^ 28 < n.toNat) then .fail (.unsupported "a very long file")
+      else bif tooLong n.toNat then .fail (.unsupported "a very long file")
       else
       .ret none ((((h.put dc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).setPosition pc
         (min pos n.toNat))).fsForget ("mtime@" ++ toString dc))
