@@ -3255,16 +3255,21 @@ def renamePath (env : Env) (refl : Meta) (h : Heap) (p q : List Nat) : NativeRes
      | none => .fail (.unsupported "renaming a directory that the program did not make, or onto one"))
   | (.other, _) => .fail (.unsupported "renaming something that is neither a file nor a directory")
 
+/-- The names of a directory in the order in which the file system gives them: any order
+    (by their names, by when they were made, by a number it computes from them — a file
+    system has its own), which is the environment's to choose (`envOrder`). -/
+def listed {α : Type} (env : Env) (k : Nat) (names : List α) : List α :=
+  bif decide (names.length ≤ 1) then names else (envOrder env k names.toArray).toList
+
 /-- A new stream of the names in the directory at `p` (`opendir`): an array of the names, with
     a cell that says how far it has been read (the handle is the address of the array).  Their
-    order is the environment's: where it starts in the order the model has them in. -/
+    order is the environment's (`listed`). -/
 def dirStream (env : Env) (h : Heap) (p : List Nat) : NativeResult :=
   -- (the directory is read: a time of access the program had set for it is the system's again)
   match (h.fsForget (fsKey "atime" p)).fsEntries env p with
   | (names, h2) =>
-    let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length])
     let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
-    let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
+    let r := (listed env h2.asked names).foldl (fun (acc : Array Ref × Heap) n =>
       (acc.1.push (.addr (acc.2.newBytes (utf8Of n)).1), (acc.2.newBytes (utf8Of n)).2)) (#[], h3)
     .ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64]))
 
@@ -7850,9 +7855,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           (match (h1.fsForget (fsKey "atime" p)).fsEntries env p with
            | (names, h2) =>
              bif names.any (fun n => !plainName n) then composedNames else
-             let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked "directory order" [BitVec.ofNat 64 names.length])
              let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask
-             let r := (names.drop k ++ names.take k).foldl (fun (acc : Array Ref × Heap) n =>
+             let r := (listed env h2.asked names).foldl (fun (acc : Array Ref × Heap) n =>
                (acc.1.push (.addr (acc.2.newStringUnits n).1), (acc.2.newStringUnits n).2)) (#[], h3)
              .ret (some (.ref (.addr r.2.size))) (r.2.alloc (.rarr (.cls Cls.string) r.1)))
         | (_, h1) => .ret (some (.ref .null)) h1)

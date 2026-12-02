@@ -3118,14 +3118,6 @@
 "file": "JVM/Native.lean",
 "def": "dirStream",
 "op": "bool:negate decide",
-"src": "let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked \"directory order\" [BitVec.ofNat 64 names.length])",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dirStream",
-"op": "bool:negate decide",
 "src": "let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask",
 "col": 14,
 "status": "not caught"
@@ -3553,14 +3545,6 @@
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 24,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bool:negate decide",
-"src": "let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked \"directory order\" [BitVec.ofNat 64 names.length])",
-"col": 13,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -6110,14 +6094,6 @@
 "file": "JVM/Native.lean",
 "def": "dirStream",
 "op": "fp:≤→<",
-"src": "let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked \"directory order\" [BitVec.ofNat 64 names.length])",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dirStream",
-"op": "fp:≤→<",
 "src": "let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask",
 "col": 34,
 "status": "not caught"
@@ -6216,14 +6192,6 @@
 "op": "fp:≤→<",
 "src": "bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h",
 "col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:≤→<",
-"src": "let k := bif decide (names.length ≤ 1) then 0 else choice names.length (env.answer h2.asked \"directory order\" [BitVec.ofNat 64 names.length])",
-"col": 33,
 "status": "not caught"
 },
 {

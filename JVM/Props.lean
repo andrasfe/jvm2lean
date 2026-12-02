@@ -803,4 +803,29 @@ theorem walk_plain : walked [120, 47, 46, 47, 121, 47, 46, 46, 47, 122] true = (
 /-- The number of the error EPERM is 1, whatever constants the program has. -/
 theorem eperm : unixConst netMeta "EPERM" = some 1 := by decide
 
+/-! ### The order of a directory's names (`listed`)
+
+A file system gives the names of a directory in an order of its own; the tests see the order
+of one, and sort what they print. -/
+
+/-- Any order, as the environment chooses: also one that is not the model's own order begun
+    somewhere else. -/
+theorem listed_other : listed (orderEnv [2, 0, 0]) 0 [1, 2, 3] = [2, 1, 3] := by decide
+theorem listed_as_is : listed (orderEnv [2, 1, 0]) 0 [1, 2, 3] = [1, 2, 3] := by decide
+theorem listed_reversed : listed (orderEnv [0, 1, 0]) 0 [1, 2, 3] = [3, 2, 1] := by decide
+/-- One name, or none, is in its order. -/
+theorem listed_one : listed (orderEnv [5]) 0 [7] = [7] := by decide
+theorem listed_none : listed (orderEnv []) 0 ([] : List Nat) = [] := by decide
+theorem listed_two : listed (orderEnv [0, 0]) 0 [1, 2] = [2, 1] := by decide
+
+/-- How many questions a new stream of the names in a directory of the program's asks: one
+    for the order of two names or more, none for the order of one. -/
+def streamAsks (names : List (List Nat)) : Nat :=
+  match dirStream twoEnv ((namesHeap names []).fsRecord [47, 100] "dir" 0) [47, 100] with
+  | .ret _ h => h.asked
+  | _ => 99
+theorem stream_one : streamAsks [[97]] = 0 := by decide
+theorem stream_two : streamAsks [[97], [98]] = 1 := by decide
+theorem stream_none : streamAsks [] = 0 := by decide
+
 end JVM.Props
