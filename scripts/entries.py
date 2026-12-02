@@ -28,7 +28,11 @@ def wanted():
     """The signatures the specifications ask for, in a fixed order, with where each was asked."""
     out = {}
     for reg in sorted(glob.glob(os.path.join(ROOT, "Specs", "*", "registry.json"))):
-        for claim in json.load(open(reg, encoding="utf-8")).get("claims", []):
+        r = json.load(open(reg, encoding="utf-8"))
+        # (the registry of another subject, whose program is another package: scripts/lang3.lock)
+        if "sources" in r:
+            continue
+        for claim in r.get("claims", []):
             if claim.get("method"):
                 out.setdefault(claim["method"], os.path.relpath(reg, ROOT))
     for lst in sorted(glob.glob(os.path.join(ROOT, "Specs", "*", "entries.txt"))):
