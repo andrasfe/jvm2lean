@@ -325,6 +325,24 @@ MAIN_PLAN = '''      -- (scripts/schemata.py) JVMRUN_MUTBOOT=<file>: the switche
         return 0
       | none => pure ()
 '''
+MAIN_PROPS = '''  -- (scripts/schemata.py) JVMRUN_PROPS: the statements of JVM/Props.lean that `decide` proves,
+  -- evaluated — with the switch of JVMRUN_MUTANT on, if there is one: those that do not hold
+  if (← IO.getEnv "JVMRUN_PROPS").isSome then
+    let out ← IO.getStdout
+    for (name, check) in JVM.Props.propChecks do
+      let ok ← IO.lazyPure fun _ => check ()
+      unless ok do
+        out.putStrLn s!"fails {name}"
+        out.flush
+    mutRecord.set false
+    match (← IO.getEnv "JVMRUN_MUTBOOT") with
+    | some bootFile =>
+      let hits ← mutHits.get
+      IO.FS.writeFile bootFile (" ".intercalate (((List.range hits.size).filter fun i => hits.get! i != 0).map toString) ++ "\\n")
+    | none => pure ()
+    out.putStrLn "props done"
+    return 0
+'''
 MAIN_HELPER = '''/-- (scripts/schemata.py) A case with the switch of a mutant on.  The number of the switch is
     an argument so that two runs of one case with two switches are two computations for the
     compiler, which takes `runCase` for a function of its arguments alone. -/
@@ -384,6 +402,46 @@ def without_proof(lines, first, last):
     new = text[:cut].rstrip() + " := by sorry"
     new += "\n" * (text.count("\n") - new.count("\n"))
     return new.split("\n")
+
+
+PROP = re.compile(r"\Atheorem\s+([\w.']+)\s*:\s*(.*?)\s*:=\s*by\s+decide\s*\Z", re.S)
+
+
+def prop_checks(text):
+    """JVM/Props.lean as a module of the copy: every statement that `decide` proves (one
+    without variables) as a function that evaluates it, and the list of them.  What the
+    kernel does once for the model, the copy's interpreter does for a mutant: a statement that
+    comes out false is one whose proof the mutant breaks.  Returns (text, names, left out)."""
+    text = re.sub(r"/--.*?-/\n", "", text, flags=re.S)        # (documentation of what is left out)
+    lines = text.split("\n")
+    out, names, left = [], [], []
+    k = 0
+    while k < len(lines):
+        if not THEOREM.match(lines[k]):
+            out.append(lines[k])
+            k += 1
+            continue
+        e = k + 1
+        while e < len(lines) and lines[e].strip() and not TOP.match(lines[e]):
+            e += 1
+        m = PROP.match("\n".join(lines[k:e]).strip())
+        if m:
+            name = m.group(1)
+            names.append(name)
+            out.append(f"@[noinline] def chk_{name} (_ : Unit) : Bool := decide ({m.group(2)})")
+        else:
+            left.append(lines[k].split()[1])
+        k = e
+    text = "\n".join(out)
+    end = "end JVM.Props"
+    assert text.count(end) == 1, "JVM/Props.lean is not as this script knows it"
+    listed = "def propChecks : List (String × (Unit → Bool)) :=\n  [" + ",\n   ".join(f'("{n}", chk_{n})' for n in names) + "]\n\n"
+    text = text.replace(end, listed + end)
+    imp = "import JVM.Native\n"
+    assert text.count(imp) == 1, "JVM/Props.lean is not as this script knows it"
+    # (a check is computed when it is called, not when the program starts)
+    text = text.replace(imp, imp + "\nset_option compiler.extract_closed false\n")
+    return text, names, left
 
 
 def stamp_of(ms):
@@ -446,11 +504,18 @@ def write_copy(ms, excluded, sorried=None):
                 text = text.replace(b, MAIN_PLAN + b)
                 c = "def main (args : List String) : IO UInt32 := do\n"
                 assert text.count(c) == 1, "Run/Main.lean is not as this script knows it"
-                text = text.replace(c, MAIN_HELPER + c)
+                text = text.replace(c, MAIN_HELPER + c + MAIN_PROPS)
+                i = "import Run.Text\n"
+                assert text.count(i) == 1, "Run/Main.lean is not as this script knows it"
+                text = text.replace(i, i + "import Run.PropChecks\n")
             path = os.path.join(WORK, rel)
             if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
                 open(path, "w", encoding="utf-8").write(text)
     shutil.copy(os.path.join(ROOT, "scripts", "schemata", "Mutant.lean"), os.path.join(WORK, "JVM", "Mutant.lean"))
+    checks, _, _ = prop_checks(open(os.path.join(ROOT, "JVM", "Props.lean"), encoding="utf-8").read())
+    path = os.path.join(WORK, "Run", "PropChecks.lean")
+    if not os.path.exists(path) or open(path, encoding="utf-8").read() != checks:
+        open(path, "w", encoding="utf-8").write(checks)
     return why_all
 
 
@@ -918,6 +983,71 @@ def cmd_judge(args):
     return cmd_report([])
 
 
+def cmd_props(args):
+    """The statements of JVM/Props.lean under the mutants (all with a switch; `--gaps`: those on
+    the list of what is not caught; `--only N,N`): a mutant under which one of them is false
+    — or is not computed at all — is caught "by properties", as `scripts/mutate.py`, which
+    has the kernel check them against the mutant, counts it."""
+    st = load_state()
+    ms = mutate.mutants(ROOT)
+    assert st.get("stamp") == stamp_of(ms), "the model has changed since the copy was built: `build` first"
+    _, names, left = prop_checks(open(os.path.join(ROOT, "JVM", "Props.lean"), encoding="utf-8").read())
+    only = None
+    for k, a in enumerate(args):
+        if a == "--only":
+            only = {int(x) for x in args[k + 1].split(",")}
+    if "--gaps" in args:
+        listed = mutate.known_gaps()
+        only = {i for i, m in enumerate(ms) if mutate.gap_key(m) in listed}
+    g = the_guard()
+    os.makedirs(COVER, exist_ok=True)
+    hitsf = os.path.join(COVER, "props.boot")
+
+    def run(n, extra=""):
+        cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_PROPS=1 {extra}{f'JVMRUN_MUTANT={n} ' if n else ''}exec nice -n 19 '{RUN}'"
+        p = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                             start_new_session=True)
+        g.add(p.pid)
+        try:
+            outp, _ = p.communicate(timeout=120)
+            how = None
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            outp, _ = p.communicate()
+            how = "timeout"
+        g.remove(p.pid)
+        if g.was_over(p.pid):
+            how = "memory"
+        elif how is None and (p.returncode != 0 or "props done" not in outp):
+            how = "crash"
+        return [l[len("fails "):] for l in outp.split("\n") if l.startswith("fails ")], how
+
+    fails, how = run(0, f"JVMRUN_MUTBOOT='{hitsf}' JVMRUN_MUTSITES={len(ms)} ")
+    if fails or how:
+        print(f"the copy is not the model: with no switch on, {how or 'statements fail'}: {fails[:10]}")
+        return 1
+    hits = {int(x) for x in open(hitsf).read().split()}
+    todo = [i for i in st["switches"] if i + 1 in hits and (only is None or i in only)]
+    print(f"{len(names)} statements are evaluated ({len(left)} are not: they have variables, or another proof than `decide`); "
+          f"they come by {len(hits)} switches; {len(todo)} mutants to judge", flush=True)
+    vp = os.path.join(OUT, "verdicts.json")
+    verdicts = json.load(open(vp)) if os.path.exists(vp) else {}
+    from concurrent.futures import ThreadPoolExecutor
+    caught = 0
+    with ThreadPoolExecutor(max_workers=JOBS) as pool:
+        for i, (fails, how) in zip(todo, pool.map(lambda i: run(i + 1), todo)):
+            if g.panic:
+                sys.exit("the machine ran short of memory: the interpreters were stopped")
+            if fails or how:
+                caught += 1
+                if verdicts.get(str(i), {}).get("status") != "killed":
+                    verdicts[str(i)] = {"status": "killed", "by": "properties", "how": how or "false",
+                                        "statements": fails[:5], "cases": verdicts.get(str(i), {}).get("cases", 0)}
+    json.dump(verdicts, open(vp, "w"), indent=0)
+    print(f"properties: {caught} of {len(todo)} mutants are caught by a statement")
+    return 0
+
+
 def cmd_report(args):
     st = load_state()
     ms = mutate.mutants(ROOT)
@@ -953,6 +1083,10 @@ def cmd_gaps(args):
         path = os.path.join(ROOT, "scripts", "mutation_gaps.json")
         doc = json.load(open(path, encoding="utf-8"))
         caught = {mutate.gap_key(ms[int(i)]) for i, v in verdicts.items() if v["status"] == "killed" and int(i) < len(ms)}
+        # (a mutant without a switch of its own, because it is the same change as another)
+        for i, w in st.get("why", {}).items():
+            if isinstance(w, list) and verdicts.get(str(w[1]), {}).get("status") == "killed":
+                caught.add(mutate.gap_key(ms[int(i)]))
         have = {mutate.gap_key(m) for m in ms}
         before = len(doc["gaps"])
         key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
@@ -998,7 +1132,7 @@ def cmd_gaps(args):
 
 
 if __name__ == "__main__":
-    cmds = {"build": cmd_build, "cover": cmd_cover, "judge": cmd_judge, "report": cmd_report, "gaps": cmd_gaps}
+    cmds = {"build": cmd_build, "cover": cmd_cover, "judge": cmd_judge, "props": cmd_props, "report": cmd_report, "gaps": cmd_gaps}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     sys.exit(cmds[sys.argv[1]](sys.argv[2:]))

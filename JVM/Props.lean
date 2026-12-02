@@ -259,4 +259,103 @@ theorem wrongName_pieces_own : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 
 theorem wrongName_pieces_other : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 1, 67, 8, 6] = none := by decide
 theorem wrongName_pieces_short : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 2, 67] = none := by decide
 
+/-! ### Peers outside the program (`Heap.foreignArrival`)
+
+Nobody outside the program connects or sends to it while the tests run: that somebody does
+is an answer only the model's other environments give, and what the model makes of it —
+which peers a socket hears, what is noted of a datagram and of a connection — no run shows. -/
+
+/-- An environment in which somebody comes when the question's numbers add up to an odd
+    number (the port, and 1 for a datagram socket), named by `d` at the question after that
+    one, and in which this machine's address towards a peer is `towards`. -/
+def peerEnv (d towards : List Nat) : Env :=
+  { answer := fun _ what args => if what = "foreign arrival" then args.foldl (· + ·) 0#64 else 0#64,
+    hash := fun _ => 0#32, vmProps := [], platformProps := [],
+    text := fun k what _ =>
+      if what = "foreign peer" then (if k = 1 then .ok d else .error [])
+      else if what = "local address towards" then .ok towards else .error [] }
+
+/-- A socket (descriptor 7) with a port, which the program has not closed: for datagrams, or
+    listening; for IPv4 alone, or for IPv6 too; with or without an address of its own. -/
+def portHeap (dgram v6 : Bool) (port : Nat) (own : List Nat) : Heap :=
+  let h := (((({} : Heap).sset 7 "state" (bif dgram then 1 else 2)).sset 7 "dgram" (bif dgram then 1 else 0)).sset 7 "port" port).sset 7 "ipv6"
+    (bif v6 then 1 else 0)
+  bif own.isEmpty then h else h.ssetAddr 7 "addr" own
+
+/-- What has come to the socket after the environment was asked: the bytes noted of each
+    datagram, and how many questions were asked. -/
+def arrivals (d : List Nat) (dgram v6 : Bool) (port : Nat) (own : List Nat) : List (List Nat) × Nat :=
+  let h := (portHeap dgram v6 port own).foreignArrival (peerEnv d [192, 168, 0, 5]) 7
+  ((h.squeue 7).map h.bytesAt, h.asked)
+
+/-- A datagram from 10.0.0.9, port 258, with two bytes: noted as the peer's address, its
+    port in two bytes, the bytes; two questions (does somebody come; who). -/
+theorem arrival_datagram : arrivals [4, 10, 0, 0, 9, 1, 2, 65, 66] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 2, 65, 66]], 2) := by decide
+/-- The question says what kind of socket asks (here somebody comes when the numbers add up
+    to an odd one): with an odd port nobody comes to a datagram socket, and somebody does to
+    a listening one; with an even port it is the other way round. -/
+theorem arrival_none : arrivals [4, 10, 0, 0, 9, 1, 2, 65, 66] true false 4001 [] = ([], 1) := by decide
+theorem arrival_stream_even : arrivals [4, 10, 0, 0, 9, 1, 2] false false 4000 [] = ([], 1) := by decide
+theorem arrival_stream_odd : (arrivals [4, 10, 0, 0, 9, 1, 2] false false 4001 []).1.length = 1 := by decide
+/-- A datagram without bytes is one; a peer whose description is cut short is none. -/
+theorem arrival_empty : arrivals [4, 10, 0, 0, 9, 1, 2] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 2]], 2) := by decide
+theorem arrival_short : arrivals [4, 10, 0, 0, 9, 1] true false 4000 [] = ([], 2) := by decide
+/-- The port is two bytes, the high one first; no peer has port 0. -/
+theorem arrival_port : arrivals [4, 10, 0, 0, 9, 200, 7, 1] true false 4000 [] = ([[4, 10, 0, 0, 9, 200, 7, 1]], 2) := by decide
+theorem arrival_port_low : arrivals [4, 10, 0, 0, 9, 0, 1] true false 4000 [] = ([[4, 10, 0, 0, 9, 0, 1]], 2) := by decide
+theorem arrival_port_high : arrivals [4, 10, 0, 0, 9, 1, 0] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 0]], 2) := by decide
+theorem arrival_port_zero : arrivals [4, 10, 0, 0, 9, 0, 0, 1] true false 4000 [] = ([], 2) := by decide
+/-- Bytes are bytes; an address is of four bytes, or of sixteen for a socket that has IPv6;
+    nobody has the address 0.0.0.0. -/
+theorem arrival_byte : arrivals [4, 10, 0, 0, 9, 1, 2, 255] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 2, 255]], 2) := by decide
+theorem arrival_no_byte : arrivals [4, 10, 0, 0, 9, 1, 2, 256] true false 4000 [] = ([], 2) := by decide
+theorem arrival_family : arrivals [5, 10, 0, 0, 9, 1, 1, 2, 3] true true 4000 [] = ([], 2) := by decide
+theorem arrival_six :
+    arrivals ([16, 32] ++ List.replicate 14 0 ++ [1, 1, 2, 9]) true true 4000 [] = ([[16, 32] ++ List.replicate 14 0 ++ [1, 1, 2, 9]], 2) := by
+  decide
+theorem arrival_six_four : arrivals ([16, 32] ++ List.replicate 14 0 ++ [1, 1, 2, 9]) true false 4000 [] = ([], 2) := by decide
+theorem arrival_any : arrivals [4, 0, 0, 0, 0, 1, 2, 9] true false 4000 [] = ([], 2) := by decide
+/-- An address of IPv4 in the form of IPv6 is the address of IPv4. -/
+theorem arrival_mapped :
+    arrivals ([16] ++ List.replicate 10 0 ++ [255, 255, 10, 0, 0, 9, 1, 2, 9]) true true 4000 [] = ([[4, 10, 0, 0, 9, 1, 2, 9]], 2) := by decide
+/-- A socket with the loopback address hears the loopback network alone. -/
+theorem arrival_loopback_far : arrivals [4, 10, 0, 0, 9, 1, 2, 9] true false 4000 [127, 0, 0, 1] = ([], 2) := by decide
+theorem arrival_loopback_near : arrivals [4, 127, 0, 0, 5, 1, 2, 9] true false 4000 [127, 0, 0, 1] = ([[4, 127, 0, 0, 5, 1, 2, 9]], 2) := by decide
+
+/-- The address of this end of a connection from outside, and how many moments the
+    environment was asked about (does somebody come; who; this machine's address towards them,
+    asked or not; what they will send; how much they will take). -/
+def accepted (d towards : List Nat) (v6 : Bool) (own : List Nat) : List (Option (List Nat)) × Nat :=
+  let h := (portHeap false v6 4001 own).foreignArrival (peerEnv d towards) 7
+  ((h.squeue 7).map fun m => h.saddr m "addr", h.asked)
+
+/-- From the loopback network: the loopback address of the peer's protocol. -/
+theorem accepted_loopback : accepted [4, 127, 0, 0, 5, 1, 2] [9, 9, 9, 9] false [] = ([some [127, 0, 0, 1]], 5) := by decide
+theorem accepted_loopback_six :
+    accepted ([16] ++ List.replicate 15 0 ++ [1, 1, 2]) [9, 9, 9, 9] true [] = ([some (List.replicate 15 0 ++ [1])], 5) := by decide
+/-- From elsewhere: the address the environment says, if it is one of the peer's protocol. -/
+theorem accepted_towards : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0, 5] false [] = ([some [192, 168, 0, 5]], 5) := by decide
+theorem accepted_towards_byte : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0, 255] false [] = ([some [192, 168, 0, 255]], 5) := by decide
+theorem accepted_towards_length : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0] false [] = ([], 3) := by decide
+theorem accepted_towards_no_byte : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0, 256] false [] = ([], 3) := by decide
+theorem accepted_towards_any : accepted [4, 10, 0, 0, 9, 1, 2] [0, 0, 0, 0] false [] = ([], 3) := by decide
+/-- A socket with an address of its own: that address. -/
+theorem accepted_own : accepted [4, 127, 0, 0, 5, 1, 2] [9, 9, 9, 9] false [127, 0, 0, 1] = ([some [127, 0, 0, 1]], 5) := by decide
+
+/-- What may come from outside: a socket with a port that listens, or that is for datagrams
+    and has no peer; not one the program is closing. -/
+theorem takes_listening : (portHeap false false 80 []).takesForeign 7 = true := by decide
+theorem takes_datagrams : (portHeap true false 80 []).takesForeign 7 = true := by decide
+theorem takes_no_port : ((({} : Heap).sset 7 "state" 2).takesForeign 7) = false := by decide
+theorem takes_new : ((portHeap false false 80 []).sset 7 "state" 1).takesForeign 7 = false := by decide
+theorem takes_connected : ((portHeap true false 80 []).sset 7 "rport" 9).takesForeign 7 = false := by decide
+theorem takes_closing : ((portHeap false false 80 []).sset 7 "preclosed" 1).takesForeign 7 = false := by decide
+theorem takes_closing_datagrams : ((portHeap true false 80 []).sset 7 "preclosed" 1).takesForeign 7 = false := by decide
+theorem takes_other : (portHeap true false 80 []).takesForeign 8 = false := by decide
+
+theorem loopbackNet_four : isLoopbackNet [127, 9, 9, 9] = true := by decide
+theorem loopbackNet_six : isLoopbackNet (List.replicate 15 0 ++ [1]) = true := by decide
+theorem loopbackNet_other : isLoopbackNet [128, 0, 0, 1] = false := by decide
+theorem loopbackNet_length : isLoopbackNet [127, 0, 0, 1, 0] = false := by decide
+
 end JVM.Props

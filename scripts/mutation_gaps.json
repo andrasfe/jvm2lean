@@ -468,22 +468,6 @@
 },
 {
 "file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "arith:+→-",
-"src": "else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10",
-"col": 70,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "arith:+→-",
-"src": "else c.toNat - 'A'.toNat + 10",
-"col": 24,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
 "def": "unitsOfHex",
 "op": "arith:+→-",
 "src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
@@ -548,50 +532,10 @@
 },
 {
 "file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "bool:negate decide",
-"src": "bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "bool:negate decide",
-"src": "bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "bool:negate decide",
-"src": "else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10",
-"col": 9,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "bool:negate decide",
-"src": "else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
 "def": "placeText",
 "op": "bool:negate decide",
 "src": "else bif (w.1.startsWith \"java.\" && decide (w.2 ≤ 1)) || (w.1.startsWith \"jdk.\" && decide (w.2 ≤ 2)) then",
 "col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "bool:true→false",
-"src": "| 0, _ => true",
-"col": 7,
 "status": "not reached"
 },
 {
@@ -625,22 +569,6 @@
 "src": "| .cls c => (match P c with | some C => C.runtime | none => false)",
 "col": 57,
 "status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "bool:and→or",
-"src": "bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "bool:and→or",
-"src": "else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10",
-"col": 25,
-"status": "not caught"
 },
 {
 "file": "JVM/Instr.lean",
@@ -712,38 +640,6 @@
 "op": "fp:%→/",
 "src": "| .arr e => T.modifiersOf e % 8 + 0x410",
 "col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "fp:≤→<",
-"src": "bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "fp:≤→<",
-"src": "bif decide ('0' ≤ c) && decide (c ≤ '9') then c.toNat - '0'.toNat",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "fp:≤→<",
-"src": "else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "hexDigit",
-"op": "fp:≤→<",
-"src": "else bif decide ('a' ≤ c) && decide (c ≤ 'f') then c.toNat - 'a'.toNat + 10",
-"col": 38,
 "status": "not caught"
 },
 {
@@ -1660,22 +1556,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.ask",
-"op": "arith:+→-",
-"src": "def Heap.ask (h : Heap) : Heap := { h with asked := h.asked + 1 }",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.asks",
-"op": "arith:+→-",
-"src": "def Heap.asks (h : Heap) (k : Nat) : Heap := { h with asked := h.asked + k }",
-"col": 70,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "copyInRange",
 "op": "arith:+→-",
 "src": "decide (srcPos.toNat + len.toNat ≤ srcLen) && decide (dstPos.toNat + len.toNat ≤ dstLen)",
@@ -1756,14 +1636,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "hexOf",
-"op": "arith:+→-",
-"src": "let digit := fun (n : Nat) => Char.ofNat (bif decide (n < 10) then 48 + n else 87 + n)",
-"col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "arith:+→-",
 "src": "bif decide (d.size < off.toNat + len.toNat) then",
@@ -1793,22 +1665,6 @@
 "src": "| n + 1, t => .arr (arrTimes n t)",
 "col": 3,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8OfCode",
-"op": "arith:+→-",
-"src": "else [240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64]",
-"col": 9,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8OfCode",
-"op": "arith:+→-",
-"src": "else [240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64]",
-"col": 71,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1996,46 +1852,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "arith:+→-",
-"src": "let sport := (d.drop (1 + alen)).headD 0 * 256 + (d.drop (2 + alen)).headD 0",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "arith:+→-",
-"src": "let sport := (d.drop (1 + alen)).headD 0 * 256 + (d.drop (2 + alen)).headD 0",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "arith:+→-",
-"src": "let sport := (d.drop (1 + alen)).headD 0 * 256 + (d.drop (2 + alen)).headD 0",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "arith:+→-",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 75,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "arith:+→-",
-"src": "let o := h2.newBytes ([src.length] ++ src ++ [sport / 256, sport % 256] ++ d.drop (3 + alen))",
-"col": 84,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockWriteBytes",
 "op": "arith:+→-",
 "src": "bif decide (done + k = bytes.length) then NativeResult.ret (ioCount long bytes.length) (h'.sdel n \"writing\")",
@@ -2056,38 +1872,6 @@
 "op": "arith:+→-",
 "src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
 "col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollRecord",
-"op": "arith:+→-",
-"src": "(b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1)",
-"col": 3,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollRecord",
-"op": "arith:+→-",
-"src": "(b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1)",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollRecord",
-"op": "arith:+→-",
-"src": "(b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollRecord",
-"op": "arith:+→-",
-"src": "(b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1)",
-"col": 47,
 "status": "not caught"
 },
 {
@@ -2284,22 +2068,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "lowBits",
-"op": "arith:-→+",
-"src": "def lowBits (bits : Nat) (a : I64) : I64 := a &&& BitVec.ofNat 64 (2 ^ bits - 1)",
-"col": 75,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nanBits",
-"op": "arith:-→+",
-"src": "sign * 2 ^ (w - 1) + (2 ^ (w - 1 - m) - 1) * 2 ^ m + (bif decide (payload = 0) then 2 ^ (m - 1) else payload)",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "HeapObj.setByte?",
 "op": "arith:-→+",
 "src": "some (.larr dbl (d.setIfInBounds (p / 8) (BitVec.ofNat 64 (v.toNat - ((v.toNat / sh) % 256) * sh + b * sh))))",
@@ -2393,14 +2161,6 @@
 "src": "| .needDict _ => r.used - taken.size",
 "col": 23,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "endsWithSync",
-"op": "arith:-→+",
-"src": "decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])",
-"col": 47,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -2508,14 +2268,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "storeBlockSize",
-"op": "arith:*→+",
-"src": "def storeBlockSize (a : I64) : Nat := 512 * 2 ^ (a.toNat % 8)",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "HeapObj.setByte?",
 "op": "arith:*→+",
 "src": "let new := old - ((old / sh) % 256) * sh + b * sh",
@@ -2569,22 +2321,6 @@
 "src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
 "col": 40,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "arith:*→+",
-"src": "let sport := (d.drop (1 + alen)).headD 0 * 256 + (d.drop (2 + alen)).headD 0",
-"col": 40,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollRecord",
-"op": "arith:*→+",
-"src": "(b0 + 256 * b1 + 65536 * b2 + 16777216 * b3, e0 + 256 * e1)",
-"col": 53,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -2680,14 +2416,6 @@
 "op": "bit:and→or",
 "src": "def F64.isInf (v : F64) : Bool := decide (v &&& 0x7FFFFFFFFFFFFFFF#64 = f64PosInf)",
 "col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "lowBits",
-"op": "bit:and→or",
-"src": "def lowBits (bits : Nat) (a : I64) : I64 := a &&& BitVec.ofNat 64 (2 ^ bits - 1)",
-"col": 46,
 "status": "not caught"
 },
 {
@@ -3660,14 +3388,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "const:0→1 (64)",
-"src": "bif agrees (env.answer h.asked \"foreign arrival\" [BitVec.ofNat 64 port, bif h.isDgram n then 1#64 else 0#64]) then h.ask",
-"col": 103,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "netCall",
 "op": "const:0→1 (64)",
 "src": "let h1 := h.connectAnswer env n (timeout.slt 0#64)",
@@ -3816,14 +3536,6 @@
 "op": "const:0→1 (64)",
 "src": "bif ms.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
 "col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "byteOf",
-"op": "ext:sign→zero (32)",
-"src": "def byteOf (b : Nat) : I32 := (BitVec.ofNat 8 b).signExtend 32",
-"col": 49,
 "status": "not caught"
 },
 {
@@ -4004,14 +3716,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "hexOf",
-"op": "bool:negate decide",
-"src": "let digit := fun (n : Nat) => Char.ofNat (bif decide (n < 10) then 48 + n else 87 + n)",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "bool:negate decide",
 "src": "| .addr la => bif decide (k = 3) then h.named.lookup (\"group of loader \" ++ toString la) else none",
@@ -4080,30 +3784,6 @@
 "op": "bool:negate decide",
 "src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",
 "col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsKind",
-"op": "bool:negate decide",
-"src": "(bif decide (x = 0) then .absent else bif decide (x = 1) then .other else bif decide (x = 2) then .file else .dir,",
-"col": 5,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsKind",
-"op": "bool:negate decide",
-"src": "(bif decide (x = 0) then .absent else bif decide (x = 1) then .other else bif decide (x = 2) then .file else .dir,",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsKind",
-"op": "bool:negate decide",
-"src": "(bif decide (x = 0) then .absent else bif decide (x = 1) then .other else bif decide (x = 2) then .file else .dir,",
-"col": 78,
 "status": "not caught"
 },
 {
@@ -4244,14 +3924,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "endsWithSync",
-"op": "bool:negate decide",
-"src": "decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])",
-"col": 0,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:negate decide",
 "src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
@@ -4353,70 +4025,6 @@
 "src": "| some k => decide (k ≤ 2)",
 "col": 12,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 33,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 63,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 111,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "!isAnyAddr src && decide (0 < sport) && (isAnyAddr own || isLoopbackNet src)",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "else bif isLoopbackNet src then some (bif decide (src.length = 4) then [127, 0, 0, 1] else List.replicate 15 0 ++ [1])",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "| .ok bs => bif decide (bs.length = src.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 16,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:negate decide",
-"src": "| .ok bs => bif decide (bs.length = src.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 68,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -4537,14 +4145,6 @@
 "src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
 "col": 71,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfacesOk",
-"op": "bool:negate decide",
-"src": "bif decide (n = 4) || decide (n = 16) then",
-"col": 22,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -5180,14 +4780,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "interfacesOk",
-"op": "bool:false→true",
-"src": "| [] => false",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "netCall",
 "op": "bool:false→true",
 "src": "| _, _ => false",
@@ -5414,22 +5006,6 @@
 "file": "JVM/Native.lean",
 "def": "wrongName",
 "op": "bool:and→or",
-"src": "| some C => bif piece.isPrefixOf file && !(utf16 C.name == internal) then some (utf16 C.name) else none",
-"col": 37,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "wrongName",
-"op": "bool:and→or",
-"src": "bif decide (own.length = 256 * a + b) && !(own == internal) &&",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "wrongName",
-"op": "bool:and→or",
 "src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
 "col": 32,
 "status": "not caught"
@@ -5518,22 +5094,6 @@
 "file": "JVM/Native.lean",
 "def": "utf8Go",
 "op": "bool:and→or",
-"src": "bif decide (55296 ≤ u) && decide (u < 56320) then utf8Go (some u) rest else utf8OfCode u ++ utf8Go none rest",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8Go",
-"op": "bool:and→or",
-"src": "bif decide (56320 ≤ u) && decide (u < 57344) then",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8Go",
-"op": "bool:and→or",
 "src": "else bif decide (55296 ≤ u) && decide (u < 56320) then utf8OfCode hi ++ utf8Go (some u) rest",
 "col": 27,
 "status": "not caught"
@@ -5608,14 +5168,6 @@
 "op": "bool:and→or",
 "src": "else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])",
 "col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "canonAddr",
-"op": "bool:and→or",
-"src": "bif b.length == 16 && b.take 12 == List.replicate 10 0 ++ [255, 255] then b.drop 12 else b",
-"col": 18,
 "status": "not caught"
 },
 {
@@ -5785,94 +5337,6 @@
 "src": "let later := mayBeLater && !agrees (env.answer h.asked \"connect at once\" [])",
 "col": 23,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesForeign",
-"op": "bool:and→or",
-"src": "(h.sget n \"port\").isSome && !(h.sget n \"preclosed\").isSome &&",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesForeign",
-"op": "bool:and→or",
-"src": "(h.sstate n == some 2 || (h.isDgram n && h.sstate n == some 1 && !(h.sget n \"rport\").isSome))",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesForeign",
-"op": "bool:and→or",
-"src": "(h.sstate n == some 2 || (h.isDgram n && h.sstate n == some 1 && !(h.sget n \"rport\").isSome))",
-"col": 61,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isLoopbackNet",
-"op": "bool:and→or",
-"src": "isLoopbackAddr (canonAddr a) || ((canonAddr a).length == 4 && (canonAddr a).headD 0 == 127)",
-"col": 58,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 51,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 91,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "!isAnyAddr src && decide (0 < sport) && (isAnyAddr own || isLoopbackNet src)",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "!isAnyAddr src && decide (0 < sport) && (isAnyAddr own || isLoopbackNet src)",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "| .ok bs => bif decide (bs.length = src.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 47,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:and→or",
-"src": "| .ok bs => bif decide (bs.length = src.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 85,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -6048,30 +5512,6 @@
 "op": "bool:and→or",
 "src": "bif (decide (b = 0) || decide (b = 4)) && decide (b ≤ more.length) && (rest.take n).all (fun x => decide (x < 256)) &&",
 "col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfacesOk",
-"op": "bool:and→or",
-"src": "bif decide (n ≤ 16) && (rest.take n).all (fun x => decide (x < 128)) then",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfacesOk",
-"op": "bool:and→or",
-"src": "bif decide (v ≤ 1) && decide (count ≤ 8) then (List.range count).foldl addr (some more) else none",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfacesOk",
-"op": "bool:and→or",
-"src": "| count :: rest => decide (count ≤ 8) && (List.range count).foldl iface (some rest) == some []",
-"col": 37,
 "status": "not caught"
 },
 {
@@ -6452,38 +5892,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.takesForeign",
-"op": "bool:or→and",
-"src": "(h.sstate n == some 2 || (h.isDgram n && h.sstate n == some 1 && !(h.sget n \"rport\").isSome))",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isLoopbackNet",
-"op": "bool:or→and",
-"src": "isLoopbackAddr (canonAddr a) || ((canonAddr a).length == 4 && (canonAddr a).headD 0 == 127)",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:or→and",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "bool:or→and",
-"src": "!isAnyAddr src && decide (0 < sport) && (isAnyAddr own || isLoopbackNet src)",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockAccept",
 "op": "bool:or→and",
 "src": "bif (h.sget n \"preclosed\").isSome || decide (h.arrived n = 0) then .ret (some (.int (-2#32))) h",
@@ -6764,14 +6172,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nanBits",
-"op": "fp:/→*",
-"src": "let sign := (answer.toNat / 2 ^ m) % 2",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "HeapObj.byteAt?",
 "op": "fp:/→*",
 "src": "| .iarr k d, p => (d[p / k.bytes]?).map fun v => (v.toNat / 256 ^ (p % k.bytes)) % 256",
@@ -6916,34 +6316,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "hexOf",
-"op": "fp:/→*",
-"src": "String.ofList (bs.flatMap fun b => [digit ((b / 16) % 16), digit (b % 16)])",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "fp:/→*",
 "src": "((env.answer h.asked \"name of a hidden class\" []).toNat / 256 ^ i) % 256)) else us",
 "col": 55,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8OfCode",
-"op": "fp:/→*",
-"src": "else [240 + c / 262144, 128 + (c / 4096) % 64, 128 + (c / 64) % 64, 128 + c % 64]",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "fileTime",
-"op": "fp:/→*",
-"src": "BitVec.ofNat 64 (((env.answer n \"file time\" (BitVec.ofNat 64 which :: path)).toNat / 2147483648) % 1000000000))",
-"col": 82,
 "status": "not caught"
 },
 {
@@ -7016,14 +6392,6 @@
 "op": "fp:/→*",
 "src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
 "col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "fp:/→*",
-"src": "let o := h2.newBytes ([src.length] ++ src ++ [sport / 256, sport % 256] ++ d.drop (3 + alen))",
-"col": 51,
 "status": "not caught"
 },
 {
@@ -7196,22 +6564,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "choice",
-"op": "fp:%→/",
-"src": "def choice (n : Nat) (a : I64) : Nat := a.toNat % n",
-"col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nanBits",
-"op": "fp:%→/",
-"src": "let sign := (answer.toNat / 2 ^ m) % 2",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "HeapObj.byteAt?",
 "op": "fp:%→/",
 "src": "| .larr _ d, p => (d[p / 8]?).map fun v => (v.toNat / 256 ^ (p % 8)) % 256",
@@ -7356,34 +6708,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "hexOf",
-"op": "fp:%→/",
-"src": "String.ofList (bs.flatMap fun b => [digit ((b / 16) % 16), digit (b % 16)])",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "hexOf",
-"op": "fp:%→/",
-"src": "String.ofList (bs.flatMap fun b => [digit ((b / 16) % 16), digit (b % 16)])",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "fp:%→/",
 "src": "((env.answer h.asked \"name of a hidden class\" []).toNat / 256 ^ i) % 256)) else us",
 "col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "fileTime",
-"op": "fp:%→/",
-"src": "BitVec.ofNat 64 (((env.answer n \"file time\" (BitVec.ofNat 64 which :: path)).toNat / 2147483648) % 1000000000))",
-"col": 96,
 "status": "not caught"
 },
 {
@@ -7473,14 +6801,6 @@
 "src": "let b := bs.toList.map fun x => x.toNat % 256",
 "col": 39,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "fp:%→/",
-"src": "let o := h2.newBytes ([src.length] ++ src ++ [sport / 256, sport % 256] ++ d.drop (3 + alen))",
-"col": 64,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -7708,14 +7028,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "wrongName",
-"op": "fp:==→!=",
-"src": "| some C => bif piece.isPrefixOf file && !(utf16 C.name == internal) then some (utf16 C.name) else none",
-"col": 55,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineClass",
 "op": "fp:==→!=",
 "src": "(fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none",
@@ -7745,14 +7057,6 @@
 "src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
 "col": 23,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isLoopbackAddr",
-"op": "fp:==→!=",
-"src": "def isLoopbackAddr (b : List Nat) : Bool := b == [127, 0, 0, 1] || b == List.replicate 15 0 ++ [1]",
-"col": 68,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -7800,30 +7104,6 @@
 "op": "fp:==→!=",
 "src": ".made ((h.ask.sockBound env n (bif dst.length == 4 then [0, 0, 0, 0] else List.replicate 16 0)).sockToEnv env n dst port)",
 "col": 45,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesForeign",
-"op": "fp:==→!=",
-"src": "(h.sstate n == some 2 || (h.isDgram n && h.sstate n == some 1 && !(h.sget n \"rport\").isSome))",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isLoopbackNet",
-"op": "fp:==→!=",
-"src": "isLoopbackAddr (canonAddr a) || ((canonAddr a).length == 4 && (canonAddr a).headD 0 == 127)",
-"col": 53,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isLoopbackNet",
-"op": "fp:==→!=",
-"src": "isLoopbackAddr (canonAddr a) || ((canonAddr a).length == 4 && (canonAddr a).headD 0 == 127)",
-"col": 83,
 "status": "not reached"
 },
 {
@@ -8004,22 +7284,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "cutShort",
-"op": "fp:<→≤",
-"src": "known.any fun f => decide (file.length < f.length) && file.isPrefixOf f",
-"col": 38,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "cutLong",
-"op": "fp:<→≤",
-"src": "known.any fun f => decide (f.length < file.length) && f.isPrefixOf file",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "wrongName",
 "op": "fp:<→≤",
 "src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
@@ -8032,14 +7296,6 @@
 "op": "fp:<→≤",
 "src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
 "col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "hexOf",
-"op": "fp:<→≤",
-"src": "let digit := fun (n : Nat) => Char.ofNat (bif decide (n < 10) then 48 + n else 87 + n)",
-"col": 55,
 "status": "not caught"
 },
 {
@@ -8072,30 +7328,6 @@
 "op": "fp:<→≤",
 "src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",
 "col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8OfCode",
-"op": "fp:<→≤",
-"src": "bif decide (c < 128) then [c]",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8OfCode",
-"op": "fp:<→≤",
-"src": "else bif decide (c < 65536) then [224 + c / 4096, 128 + (c / 64) % 64, 128 + c % 64]",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf8Go",
-"op": "fp:<→≤",
-"src": "bif decide (55296 ≤ u) && decide (u < 56320) then utf8Go (some u) rest else utf8OfCode u ++ utf8Go none rest",
-"col": 35,
 "status": "not caught"
 },
 {
@@ -8152,30 +7384,6 @@
 "op": "fp:<→≤",
 "src": "bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then connected h2.ask bs",
 "col": 65,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "fp:<→≤",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 120,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "fp:<→≤",
-"src": "!isAnyAddr src && decide (0 < sport) && (isAnyAddr own || isLoopbackNet src)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "fp:<→≤",
-"src": "| .ok bs => bif decide (bs.length = src.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 77,
 "status": "not reached"
 },
 {
@@ -8444,14 +7652,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "endsWithSync",
-"op": "fp:≤→<",
-"src": "decide (4 ≤ out.size) && (out.extract (out.size - 4) out.size == #[0, 0, 255, 255])",
-"col": 9,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "fp:≤→<",
 "src": "decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&",
@@ -8476,14 +7676,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "fp:≤→<",
-"src": "let ok := (decide (alen = 4) || (decide (alen = 16) && v6)) && decide (alen + 3 ≤ d.length) && d.all (fun x => decide (x < 256)) &&",
-"col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "isGroupAddr",
 "op": "fp:≤→<",
 "src": "(c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)",
@@ -8503,14 +7695,6 @@
 "def": "interfacesOk",
 "op": "fp:≤→<",
 "src": "bif decide (n ≤ 16) && (rest.take n).all (fun x => decide (x < 128)) then",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfacesOk",
-"op": "fp:≤→<",
-"src": "bif decide (v ≤ 1) && decide (count ≤ 8) then (List.range count).foldl addr (some more) else none",
 "col": 13,
 "status": "not caught"
 },
@@ -8620,46 +7804,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "storeBlockSize",
-"op": "fp:const 2→1",
-"src": "def storeBlockSize (a : I64) : Nat := 512 * 2 ^ (a.toNat % 8)",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "lowBits",
-"op": "fp:const 2→1",
-"src": "def lowBits (bits : Nat) (a : I64) : I64 := a &&& BitVec.ofNat 64 (2 ^ bits - 1)",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nanBits",
-"op": "fp:const 2→1",
-"src": "let payload := answer.toNat % 2 ^ m",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nanBits",
-"op": "fp:const 2→1",
-"src": "let sign := (answer.toNat / 2 ^ m) % 2",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nanBits",
-"op": "fp:const 2→1",
-"src": "sign * 2 ^ (w - 1) + (2 ^ (w - 1 - m) - 1) * 2 ^ m + (bif decide (payload = 0) then 2 ^ (m - 1) else payload)",
-"col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "zsetDictionary",
 "op": "fp:const 2→1",
 "src": "(match (Zip.inflate false none (2 ^ 62) taken).status with",
@@ -8716,14 +7860,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "lowBits",
-"op": "fp:const -1→-2",
-"src": "def lowBits (bits : Nat) (a : I64) : I64 := a &&& BitVec.ofNat 64 (2 ^ bits - 1)",
-"col": 75,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "envOrder",
 "op": "fp:const -1→-2",
 "src": "let i := xs.size - 1 - t",
@@ -8752,14 +7888,6 @@
 "op": "fp:const -1→-2",
 "src": ".ret (some (.long (BitVec.ofInt 64 ((choice 4194305 (env.answer h.asked \"parent process id\" [pid]) : Nat) - 1)))) h.ask",
 "col": 105,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.ask",
-"op": "fp:const +1→+2",
-"src": "def Heap.ask (h : Heap) : Heap := { h with asked := h.asked + 1 }",
-"col": 59,
 "status": "not caught"
 },
 {
@@ -9172,14 +8300,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "declaredExecs",
-"op": "env:same answer every time",
-"src": "| none => none) (some (#[], h.ask))",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "askText",
 "op": "env:same answer every time",
 "src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
@@ -9208,14 +8328,6 @@
 "op": "env:same answer every time",
 "src": "(agrees (env.answer h.asked \"file access\" (BitVec.ofNat 64 mode :: BitVec.ofNat 64 bits :: p.map (BitVec.ofNat 64))), h.ask)",
 "col": 118,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsKind",
-"op": "env:same answer every time",
-"src": "h.ask)",
-"col": 0,
 "status": "not caught"
 },
 {
@@ -9292,14 +8404,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.sockToEnv",
-"op": "env:same answer every time",
-"src": "let h1 := h.ask",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "env:same answer every time",
 "src": "(bif agrees (env.answer h.asked \"connection to port 0 has no address\" []) then .unassignable h.ask else .refused h.ask)",
@@ -9368,14 +8472,6 @@
 "op": "env:same answer every time",
 "src": "else h.ask",
 "col": 5,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.foreignArrival",
-"op": "env:same answer every time",
-"src": "let h1 := h.ask",
-"col": 10,
 "status": "not caught"
 },
 {
@@ -10073,6 +9169,16 @@
 "src": "bif decide (n = 1#32) || decide (n = 2#32) then .ok (.ret none { h with out := (n.toNat, bytes) :: h.out })",
 "col": 79,
 "status": "not judged"
+}
+],
+"updated": [
+{
+"commit": "f1da70b",
+"left": 1188
+},
+{
+"commit": "f1da70b",
+"left": 1145
 }
 ]
 }
