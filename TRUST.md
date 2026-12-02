@@ -260,8 +260,8 @@ specification or, where that is silent, from what HotSpot does.
     that the program sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's
     until it is read or written again (a directory: until it is listed, or something in it
     is made, removed or renamed; a file that is mapped into memory: never again); a time of creation that the program sets (macOS:
-    `fsetattrlist`) is the file's until the program sets the other two (a system may then
-    move it). Of the time of creation the JDK on macOS reports the seconds. Attributes of
+    `fsetattrlist`) is the file's from then on, and is moved back to a time of modification
+    the program sets that is earlier (macOS: no file was modified before it was made). Of the time of creation the JDK on macOS reports the seconds. Attributes of
     the user's own (`fsetxattr`) are kept with the contents of a file or with the path of
     a directory: the model has those the program has set, not what a system adds of its own;
   - what the operating system can do is what the JDK whose classes the program has finds

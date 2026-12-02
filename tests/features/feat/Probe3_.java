@@ -179,9 +179,110 @@ public class Probe3_ {
             BasicFileAttributes followed = sds.getFileAttributeView(Path.of("link"), java.nio.file.attribute.BasicFileAttributeView.class).readAttributes();
             BasicFileAttributes itself = sds.getFileAttributeView(Path.of("link"), java.nio.file.attribute.BasicFileAttributeView.class,
                 LinkOption.NOFOLLOW_LINKS).readAttributes();
+            // (permissions set through the directory: of what the link leads to, or of the link)
+            java.nio.file.attribute.PosixFileAttributeView ofTarget = sds.getFileAttributeView(Path.of("link"), java.nio.file.attribute.PosixFileAttributeView.class);
+            java.nio.file.attribute.PosixFileAttributeView ofLink = sds.getFileAttributeView(Path.of("link"), java.nio.file.attribute.PosixFileAttributeView.class,
+                LinkOption.NOFOLLOW_LINKS);
+            StringBuilder sb = new StringBuilder();
+            ofTarget.setPermissions(PosixFilePermissions.fromString("rw-------"));
+            sb.append(PosixFilePermissions.toString(Files.getPosixFilePermissions(base.resolve("file"))));
+            try {
+                ofLink.setPermissions(PosixFilePermissions.fromString("r--r-----"));
+                sb.append(' ').append(PosixFilePermissions.toString(Files.getPosixFilePermissions(base.resolve("file"))))
+                  .append(' ').append(PosixFilePermissions.toString(Files.getPosixFilePermissions(base.resolve("link"), LinkOption.NOFOLLOW_LINKS)));
+            } catch (IOException e) {
+                sb.append(' ').append(e.getClass().getSimpleName());
+            }
             return followed.isSymbolicLink() + "" + followed.isRegularFile() + followed.size() + " " + itself.isSymbolicLink()
-                + itself.isRegularFile() + itself.size();
+                + itself.isRegularFile() + itself.size() + " " + sb;
         }
+    }
+
+    /** Times at the start of 1970, and before it. */
+    public static String epochs(int a) throws IOException {
+        Path base = Files.createDirectory(Path.of("epochs" + (a & 15)));
+        Path f = Files.writeString(base.resolve("f"), "x");
+        java.nio.file.attribute.BasicFileAttributeView view = Files.getFileAttributeView(f, java.nio.file.attribute.BasicFileAttributeView.class);
+        FileTime zero = FileTime.fromMillis(0);
+        view.setTimes(zero, zero, zero);
+        BasicFileAttributes at = view.readAttributes();
+        StringBuilder sb = new StringBuilder();
+        sb.append(at.lastModifiedTime().toMillis()).append(at.lastAccessTime().toMillis()).append(at.creationTime().toMillis()).append(f.toFile().lastModified());
+        Files.writeString(f, "y");
+        sb.append(' ').append(f.toFile().setLastModified(0)).append(f.toFile().lastModified()).append(Files.getLastModifiedTime(f).toMillis());
+        try (java.nio.file.DirectoryStream<Path> ds = Files.newDirectoryStream(base)) {
+            java.nio.file.attribute.BasicFileAttributeView inDir = ((java.nio.file.SecureDirectoryStream<Path>) ds)
+                .getFileAttributeView(Path.of("f"), java.nio.file.attribute.BasicFileAttributeView.class);
+            inDir.setTimes(FileTime.fromMillis(5000), zero, null);
+            sb.append(' ').append(inDir.readAttributes().lastModifiedTime().toMillis()).append(inDir.readAttributes().lastAccessTime().toMillis());
+            inDir.setTimes(zero, FileTime.fromMillis(7000), zero);
+            sb.append(inDir.readAttributes().lastModifiedTime().toMillis()).append(inDir.readAttributes().lastAccessTime().toMillis())
+              .append(inDir.readAttributes().creationTime().toMillis());
+            FileTime before = FileTime.fromMillis(-1000L * (1 + ((a >> 2) & 3)));
+            switch (a & 3) {
+                case 1 -> view.setTimes(before, null, null);
+                case 2 -> view.setTimes(null, before, null);
+                case 3 -> view.setTimes(null, null, before);
+                default -> { }
+            }
+            if ((a & 3) != 0 && (a & 16) != 0) inDir.setTimes(before, before, null);
+        }
+        at = view.readAttributes();
+        return sb.append(' ').append(at.lastModifiedTime().toMillis()).append(',').append(at.lastAccessTime().toMillis()).append(',')
+            .append(at.creationTime().toMillis()).toString();
+    }
+
+    /** The time a file was made, when the time of its last modification is set to before
+     *  it, and to after it. */
+    public static String madeBefore(int a) throws IOException {
+        Path base = Files.createDirectory(Path.of("made" + (a & 7)));
+        Path f = Files.writeString(base.resolve("f"), "x");
+        java.nio.file.attribute.BasicFileAttributeView view = Files.getFileAttributeView(f, java.nio.file.attribute.BasicFileAttributeView.class);
+        StringBuilder sb = new StringBuilder();
+        view.setTimes(null, null, FileTime.fromMillis(10000));
+        sb.append(view.readAttributes().creationTime().toMillis());
+        view.setTimes(FileTime.fromMillis(20000 + (a & 7)), null, null);
+        sb.append(' ').append(view.readAttributes().creationTime().toMillis());
+        view.setTimes(FileTime.fromMillis(10000), FileTime.fromMillis(3000), null);
+        sb.append(' ').append(view.readAttributes().creationTime().toMillis());
+        f.toFile().setLastModified(15000);
+        sb.append(' ').append(view.readAttributes().creationTime().toMillis());
+        boolean earlier = (a & 8) != 0;
+        if (earlier) view.setTimes(FileTime.fromMillis(5000), null, null); else f.toFile().setLastModified(6000);
+        long made = view.readAttributes().creationTime().toMillis();
+        return sb.append(' ').append(made == (earlier ? 5000 : 6000) ? "moved" : made == 10000 ? "kept" : "other")
+            .append(view.readAttributes().lastModifiedTime().toMillis()).toString();
+    }
+
+    /** A channel sent back to a place: what is read and written from there. */
+    public static String rewound(int a) throws IOException {
+        Path base = Files.createDirectory(Path.of("rewound" + (a & 7)));
+        StringBuilder sb = new StringBuilder();
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(base.resolve("f"), java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.READ, java.nio.file.StandardOpenOption.WRITE)) {
+            ch.write(java.nio.ByteBuffer.wrap(("abcdef" + (a & 7)).getBytes()));
+            java.nio.ByteBuffer in = java.nio.ByteBuffer.allocate(3);
+            sb.append(ch.position()).append(ch.read(in));
+            ch.position(0);
+            sb.append(' ').append(ch.position()).append(ch.read(in)).append(new String(in.array())).append(ch.position());
+            ch.position(0);
+            ch.write(java.nio.ByteBuffer.wrap("X".getBytes()));
+            ch.position(ch.position() + 1);
+            in.clear();
+            sb.append(' ').append(ch.read(in)).append(new String(in.array())).append(ch.position());
+            ch.position(100);
+            in.clear();
+            sb.append(' ').append(ch.read(in)).append(ch.size()).append(ch.position());
+            ch.position(9);
+            ch.write(java.nio.ByteBuffer.wrap("Z".getBytes()));
+            sb.append(' ').append(ch.size()).append(ch.position());
+            try {
+                ch.position(-1);
+            } catch (IllegalArgumentException e) {
+                sb.append(" negative");
+            }
+        }
+        return sb.append(' ').append(Files.readString(base.resolve("f")).replace('\0', '.')).toString();
     }
 
     /** A time the program gave a file is the file's until the file changes: by a write at a

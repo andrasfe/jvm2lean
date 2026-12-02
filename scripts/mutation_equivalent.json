@@ -198,6 +198,42 @@
    "def": "keepAliveSet",
    "src": "else bif !v.slt 1#32 && v.slt 32768#32 then .ret none (h.sset fd.toNat what v.toNat)",
    "reason": "Of the second comparison only (`v.slt 32768`; the mutant of the first is caught by a statement of JVM/Props.lean, keep_negative): where it is reached the first has held, so `v` is at least 1, and for a number that is not negative `slt` and `ult` are the same."
+  },
+  {
+   "op": "cmp:slt→sle",
+   "def": "sleepNanos",
+   "src": "def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat",
+   "reason": "The two differ for 0 only, and for 0 both branches give 0."
+  },
+  {
+   "op": "fp:≤→<",
+   "def": "listed",
+   "src": "bif decide (names.length ≤ 1) then names else (envOrder env k names.toArray).toList",
+   "reason": "The two differ for a directory with one name only, and one name has one order (JVM/Props.lean: order_single, listed_single)."
+  },
+  {
+   "op": "cmp:slt→sle",
+   "def": "netCall",
+   "src": ".ret none (((h.sset n \"state\" 2).ssetQueue n []).sset n \"backlog\" (bif backlog.slt 1#32 then 1 else backlog.toNat))",
+   "reason": "The two differ for a backlog of 1 only, and for 1 both branches give 1 (JVM/Props.lean: listen_one)."
+  },
+  {
+   "op": "cmp:slt→ult",
+   "def": "copyInRange",
+   "src": "!srcPos.slt 0#32 && !dstPos.slt 0#32 && !len.slt 0#32 &&",
+   "reason": "Of each of the three sign tests of the line. A negative number, read as one without sign, is at least 2^31 — more than any array has elements — so the comparison with the length that follows fails for it just as the sign test did. (The lengths are those of arrays: below 2^31.)"
+  },
+  {
+   "op": "cmp:slt→ult",
+   "def": "nativeCall",
+   "src": "bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then",
+   "reason": "Of both sign tests of the line (FileOutputStream.writeBytes, RandomAccessFile.writeBytes0). A negative number, read as one without sign, is at least 2^31 — more than any array has elements — so the comparison with the length that follows fails for it just as the sign test did."
+  },
+  {
+   "op": "cmp:slt→ult",
+   "def": "nativeCall",
+   "src": "bif ms.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
+   "reason": "UnixFileSystem.setLastModifiedTime0 is called by java.io.File.setLastModified only, which throws IllegalArgumentException(\"Negative time\") for a negative time before it calls: no program gives this native a negative number, the only ones for which `slt 0` and `ult 0` differ."
   }
  ]
 }

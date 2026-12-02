@@ -112,6 +112,92 @@ public class Probe4_ {
         return sb.toString();
     }
 
+    /** Every way the arguments of a reflective call can be wrong, one after the other. */
+    public static String everyCall(int a) throws Exception {
+        Method plain = Holder.class.getDeclaredMethod("plain", String.class, int.class);
+        Method takesArray = Probe4_.class.getDeclaredMethod("first", int[].class, Object.class, long.class);
+        StringBuilder sb = new StringBuilder();
+        Object[][] args = {{"s", a & 7}, {"s"}, {"s", "t"}, {1, 1}, {"s", null}, {null, 2}, {"s", (short) 3}, {"s", 4L}, null, {"s", 'c'}, {}, {null, null}};
+        for (Object[] given : args) {
+            try {
+                sb.append(plain.invoke(new Holder(), given)).append(';');
+            } catch (Exception e) {
+                sb.append(of(e)).append(';');
+            }
+        }
+        Object[][] more = {{new int[] {a & 7}, "o", 1L}, {null, null, 2}, {null, null, null}, {new long[1], null, 1L}, {"x", null, 1L}, {new int[0], 5, (byte) 1},
+                           {new int[2], null, 1.5f}, {new int[2], null, true}, {new int[2], null, 'c'}};
+        for (Object[] given : more) {
+            try {
+                sb.append(takesArray.invoke(null, given)).append(';');
+            } catch (Exception e) {
+                sb.append(of(e)).append(';');
+            }
+        }
+        return sb.toString();
+    }
+
+    static String first(int[] xs, Object o, long n) {
+        return (xs == null ? "null" : xs.length == 0 ? "empty" : "" + xs[0]) + o + n;
+    }
+
+    /** Parts of arrays copied where there is no such part, and arrays made with sizes that are none. */
+    public static String corners(int a) {
+        int[] src = {1, 2, 3, a & 7}, dst = new int[3];
+        int[][] tries = {{-1, 0, 1}, {0, -1, 1}, {0, 0, -1}, {3, 0, 2}, {0, 2, 2}, {4, 3, 0}, {5, 0, 0}, {0, 4, 0}, {1, 1, 2}, {0, 0, 4},
+                         {Integer.MAX_VALUE, 0, 1}, {0, Integer.MAX_VALUE, 1}, {1, 0, Integer.MAX_VALUE}, {-1, -1, -1}, {Integer.MIN_VALUE, 0, 0}};
+        StringBuilder sb = new StringBuilder();
+        for (int[] t : tries) {
+            try {
+                System.arraycopy(src, t[0], dst, t[1], t[2]);
+                sb.append(dst[1]).append(dst[2]).append(';');
+            } catch (RuntimeException e) {
+                sb.append(e.getMessage()).append(';');
+            }
+        }
+        Object[] others = {new long[2], "text", null, new Object[2], new Integer[2]};
+        for (Object o : others) {
+            try {
+                System.arraycopy(o, 0, new Integer[] {7, 8}, 0, 2);
+                sb.append("copied;");
+            } catch (RuntimeException e) {
+                sb.append(of(e)).append(';');
+            }
+            try {
+                System.arraycopy(new Object[] {1, "s"}, 0, o, 0, 2);
+                sb.append("into;");
+            } catch (RuntimeException e) {
+                sb.append(of(e)).append(';');
+            }
+        }
+        int[][] sizes = {{0, 3}, {2, -1}, {-1, 2}, {0, -1}, {}, {1, 0, 2}, {-2}, {0}, {2, 2, -3}};
+        for (int[] dims : sizes) {
+            try {
+                Object made = Array.newInstance(int.class, dims);
+                sb.append(made.getClass().getSimpleName()).append(Array.getLength(made)).append(';');
+            } catch (RuntimeException e) {
+                sb.append(of(e)).append(';');
+            }
+        }
+        try {
+            Array.newInstance(void.class, 1);
+        } catch (RuntimeException e) {
+            sb.append(of(e)).append(';');
+        }
+        try {
+            Array.newInstance(int.class, new int[256]);
+        } catch (RuntimeException e) {
+            sb.append(of(e)).append(';');
+        }
+        try {
+            sb.append(Array.newInstance(String[].class, 1, 1).getClass().getSimpleName());
+            Array.newInstance(null, 1);
+        } catch (RuntimeException e) {
+            sb.append(of(e)).append(';');
+        }
+        return sb.toString();
+    }
+
     /** Arrays by reflection: elements of another type, places that are not there, what is no array. */
     public static String arrays(int a) {
         Object[] targets = {new int[] {1, 2}, new long[] {3}, new String[] {"s"}, new boolean[] {true}, new double[] {1.5}, "no array", new char[] {'c'},

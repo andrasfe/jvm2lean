@@ -1006,4 +1006,129 @@ theorem math_two_other : libmExact2 "pow" 0x7FF8000000000000#64 0x0#64 = none :=
 theorem unix_name_most : unixNameTooLong (List.replicate 102 122) = false := by decide
 theorem unix_name_more : unixNameTooLong (List.replicate 103 122) = true := by decide
 
+/-! ### Descriptors as objects -/
+
+/-- A class table whose one class has the field `fd` (as `java.io.FileDescriptor` has, and
+    the streams that hold one). -/
+def fdTable : ClassTable :=
+  fun c => if c = 0 then some { name := "java/io/FileDescriptor", supers := [], fields := #[.int 0#32], fieldNames := ["fd"] } else none
+
+/-- A heap with a descriptor object at 0 whose number is `n`, and a stream at 1 that holds it. -/
+def fdHeap (h : Heap) (n : I32) : Heap := (h.alloc (.obj 0 #[.int n])).alloc (.obj 0 #[.ref (.addr 0)])
+
+/-- The number of a descriptor: none once it is closed (-1). -/
+theorem fd_number : fdNum fdTable (fdHeap {} 5#32) (.addr 0) = some 5 := by decide
+theorem fd_zero : fdNum fdTable (fdHeap {} 0#32) (.addr 0) = some 0 := by decide
+theorem fd_closed : fdNum fdTable (fdHeap {} (-1#32)) (.addr 0) = none := by decide
+theorem fd_null : fdNum fdTable (fdHeap {} 5#32) .null = none := by decide
+
+/-- Standard output and standard error are descriptors 1 and 2, and no others. -/
+theorem out_fds : [0, 1, 2, 3].map isOutFd = [false, true, true, false] := by decide
+
+/-- A stream writes to standard output or error; one that is closed says so; standard input
+    is no closed stream. -/
+def written (n : I32) : String × List (Nat × List Nat) :=
+  match writeOut fdTable (fdHeap {} n) (.addr 1) [65] with
+  | .ok (.ret _ h) => ("written", h.out)
+  | .ok _ => ("other", [])
+  | .error e => (e, [])
+theorem write_out : written 1#32 = ("written", [(1, [65])]) := by decide
+theorem write_err : written 2#32 = ("written", [(2, [65])]) := by decide
+theorem write_closed : written (-1#32) = ("Stream Closed", []) := by decide
+theorem write_in : (written 0#32).1 ≠ "Stream Closed" := by decide
+
+/-- A time to sleep: as many nanoseconds as asked for, none for a negative number. -/
+theorem sleep_some : sleepNanos 7#64 = 7 := by decide
+theorem sleep_negative : sleepNanos (-1#64) = 0 := by decide
+
+/-- A time the environment gives is kept for what is no file, and for a file whose contents
+    the heap has — unless it is mapped into memory. -/
+theorem keeps_directory : ({} : Heap).keepsTime false 0 [47, 97] = true := by decide
+theorem keeps_unread : ({} : Heap).keepsTime true 0 [47, 97] = false := by decide
+theorem keeps_file : ((({} : Heap).alloc (.iarr .byte #[])).fsRecord [47, 97] "file" 0).keepsTime true 5 [47, 97] = true := by decide
+theorem keeps_not_recorded : ({} : Heap).keepsTime true 5 [47, 97] = false := by decide
+theorem keeps_mapped :
+    ((({ named := [("mapped@5", 0)] } : Heap).alloc (.iarr .byte #[])).fsRecord [47, 97] "file" 0).keepsTime true 5 [47, 97] = false := by decide
+
+/-- An environment that answers `x` to everything. -/
+def sayEnv (x : Nat) : Env := { answer := fun _ _ _ => BitVec.ofNat 64 x, hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- `listen`: the socket listens, with room for as many connections as asked for — one at
+    least. -/
+def listens (backlog : I32) : Option Nat × Option Nat :=
+  match netCall twoEnv netMeta fdTable "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V" [.ref (.addr 0), .int backlog]
+      (fdHeap ((newSocket false false).sset 7 "port" 8080) 7#32) with
+  | some (.ret _ h) => (h.sstate 7, h.sget 7 "backlog")
+  | _ => (none, none)
+theorem listen_some : listens 50#32 = (some 2, some 50) := by decide
+theorem listen_one : listens 1#32 = (some 2, some 1) := by decide
+theorem listen_none : listens 0#32 = (some 2, some 1) := by decide
+theorem listen_negative : listens (-5#32) = (some 2, some 1) := by decide
+
+/-- Waiting for the answer to a connection that is being made (`connecting` 1): a caller that
+    waits without limit (-1) has it, without a question; one that does not wait (0), or waits
+    for a time, has it if the environment says it has come — one question. -/
+def polled (says : Nat) (timeout : I64) : Option (Option Value × Option Nat × Nat) :=
+  match netCall (sayEnv says) netMeta fdTable "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z" [.ref (.addr 0), .long timeout]
+      (fdHeap ((newSocket false false).sset 7 "connecting" 1) 7#32) with
+  | some (.ret v h) => some (v, h.sget 7 "connecting", h.asked)
+  | _ => none
+theorem poll_waits : polled 1 (-1#64) = some (some (.int 1#32), none, 0) := by decide
+theorem poll_looks_no : polled 1 0#64 = some (some (.int 0#32), some 1, 1) := by decide
+theorem poll_looks_yes : polled 0 0#64 = some (some (.int 1#32), none, 1) := by decide
+theorem poll_time_no : polled 1 5#64 = some (some (.int 0#32), some 1, 1) := by decide
+
+/-- The time a file was made, when the time of its last modification is set: it stays if it
+    is not later, and is that time otherwise; a file whose time of making is not known has
+    none afterwards either. -/
+def madeAfter (made : Option Nat) (modification : Nat) : Option Nat × Option Nat :=
+  let h : Heap := match made with | some t => ({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) t | none => {}
+  let h' := h.fsModifiedAt 5 [47, 97] modification
+  (h'.named.lookup (fsAbout "btime" 5 [47, 97]), h'.named.lookup (fsAbout "mtime" 5 [47, 97]))
+theorem made_later : madeAfter (some 100) 200 = (some 100, some 200) := by decide
+theorem made_same : madeAfter (some 100) 100 = (some 100, some 100) := by decide
+theorem made_earlier : madeAfter (some 100) 99 = (some 99, some 99) := by decide
+theorem made_unknown : madeAfter none 99 = (none, some 99) := by decide
+/-- `futimens`: both times, and the time of making as above. -/
+theorem stamp_both :
+    ((({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) 100).fsStamp 5 [47, 97] 7 50).named.lookup (fsAbout "atime" 5 [47, 97]) = some 7 := by decide
+theorem stamp_made :
+    ((({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) 100).fsStamp 5 [47, 97] 7 50).named.lookup (fsAbout "btime" 5 [47, 97]) = some 50 := by decide
+
+/-! ### Times before 1970 are outside the model; the start of 1970 is not -/
+
+/-- Is the call refused as one with a time before 1970? -/
+def before1970 (refl : Meta) (key : String) (args : List Value) (h : Heap) : Bool :=
+  match nioCall twoEnv refl oneClass key args h with
+  | some (.fail (.unsupported what)) => what == "a time of a file before 1970"
+  | _ => false
+
+theorem futimens_access_before :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long (-1#64), .long 0#64] {} = true := by decide
+theorem futimens_modification_before :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long (-1#64)] {} = true := by decide
+theorem futimens_epoch :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long 0#64] {} = false := by decide
+
+/-- A platform on which the attribute "time of creation" has the number 512. -/
+def crtimeMeta : Meta := { netMeta with platformConst := fun name => if name = "sun/nio/fs/UnixConstants.ATTR_CMN_CRTIME" then some 512 else none }
+theorem fsetattrlist_before :
+    before1970 crtimeMeta "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V"
+      [.int 3#32, .int 512#32, .long 0#64, .long 0#64, .long (-1#64), .long 0#64] {} = true := by decide
+theorem fsetattrlist_epoch :
+    before1970 crtimeMeta "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V"
+      [.int 3#32, .int 512#32, .long 0#64, .long 0#64, .long 0#64, .long 0#64] {} = false := by decide
+
+/-- `utimensat` of the path `/r` (in memory, as the JDK passes it). -/
+def utimens (access modification : I64) : Option Bool :=
+  (allocated 3).bind fun x => (x.1.writeBytes 0 0 [47, 114, 0]).map fun h =>
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V" [.int 0#32, .long x.2, .long access, .long modification, .int 0#32] h
+theorem utimensat_access_before : utimens (-1#64) 0#64 = some true := by decide
+theorem utimensat_modification_before : utimens 0#64 (-1#64) = some true := by decide
+theorem utimensat_epoch : utimens 0#64 0#64 = some false := by decide
+
+/-- The names of a directory with one name in it have one order, whatever the environment says. -/
+theorem listed_single : listed (sayEnv 3) 5 [[97, 98]] = [[97, 98]] := by decide
+theorem order_single : (envOrder (sayEnv 3) 5 #[[97, 98]]).toList = [[97, 98]] := by decide
+
 end JVM.Props

@@ -12,6 +12,10 @@
 #     standard output and standard error (or, if the method returns, its string and the same).
 #   scripts/direct.sh [jvmrun-binary]
 set -euo pipefail
+# The reference JVM is started with nothing on its standard input: what descriptor 0 is (a
+# terminal, a pipe, a socket of whoever started the script) is something a program can see
+# (System.inheritedChannel, System.console), and must not differ from run to run.
+exec < /dev/null
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 RUN="${1:-.lake/build/bin/jvmrun}"

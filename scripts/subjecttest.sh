@@ -2,6 +2,10 @@
 # Differential test of the transcribed subject methods: real JVM vs Lean model.
 #   scripts/subjecttest.sh [seed] [cases-per-method] [jvmrun-binary]
 set -euo pipefail
+# The reference JVM is started with nothing on its standard input: what descriptor 0 is (a
+# terminal, a pipe, a socket of whoever started the script) is something a program can see
+# (System.inheritedChannel, System.console), and must not differ from run to run.
+exec < /dev/null
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${1:-20261126}"; K="${2:-120}"; RUN="${3:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/diff"

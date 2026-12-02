@@ -1340,8 +1340,8 @@ def reflMisfit (refl : Meta) (P : ClassTable) (h : Heap) (args : Ref) (e : ExecM
     bif !decide (rs.length = ts.length) then some (some "wrong number of arguments")
     else
       ((rs.zip ts).find? fun p => (reflArg refl P h p.1 p.2).isNone).map fun p =>
-        bif decide (p.1 = .null) && !(match p.2 with | .cls _ => true | .arr _ => true | _ => false) then none
-        else some "argument type mismatch"
+        -- (a `null` that does not fit: for a primitive type — `reflArg` takes it for any other)
+        bif decide (p.1 = .null) then none else some "argument type mismatch"
   | _, _ => none
 
 /-- What a reflective call calls (`Reflection::invoke`): the method itself if it is static,
@@ -2336,13 +2336,21 @@ def Heap.fsForget (h : Heap) (key : String) : Heap :=
 def Heap.fsKeep (h : Heap) (key : String) (v : Nat) : Heap :=
   { h with named := (key, v) :: h.named.filter fun e => !(e.1 == key) }
 
+/-- The program gives a file the time `modification` of its last modification (nanoseconds
+    since 1970).  A time of creation the file has (set by the program, or the environment's
+    once it was given) stays if it is not later; one that is later becomes the time of
+    modification: no file of macOS (the system the model is of) was modified before it was
+    made.  (The tests see both on the JVM's machine: `Probe3_.madeBefore`.) -/
+def Heap.fsModifiedAt (h : Heap) (ident : Nat) (p : List Nat) (modification : Nat) : Heap :=
+  let h1 := h.fsKeep (fsAbout "mtime" ident p) modification
+  match h.named.lookup (fsAbout "btime" ident p) with
+  | some made => bif decide (made ≤ modification) then h1 else h1.fsKeep (fsAbout "btime" ident p) modification
+  | none => h1
+
 /-- The times the program gives a file (`futimens`: of the last access and of the last
     modification, in nanoseconds since 1970). -/
 def Heap.fsStamp (h : Heap) (ident : Nat) (p : List Nat) (access modification : Nat) : Heap :=
-  -- (a time of creation the program had set is the system's again: a system may move it to
-  -- the time of modification, if that is earlier — macOS, the BSDs)
-  ((h.fsKeep (fsAbout "atime" ident p) access).fsKeep (fsAbout "mtime" ident p) modification).fsForget
-    (fsAbout "btime" ident p)
+  ((h.fsKeep (fsAbout "atime" ident p) access).fsModifiedAt ident p modification)
 
 /-- A time that the program has set and that is still the file's (`which`: `atime`, `mtime`,
     `btime`).  Once a file is mapped into memory, the times of its last access and
@@ -3340,6 +3348,17 @@ def noDirectory : NativeResult :=
 /-- What a call by an open directory says when `dirPath` gives no path. -/
 def dirError (refl : Meta) (h : Heap) (e : String) : NativeResult :=
   bif e.isEmpty then noDirectory else throwUnix refl e h
+
+/-- Is descriptor `n` the program's standard output (1) or standard error (2)? -/
+def isOutFd (n : Nat) : Bool := decide (n = 1) || decide (n = 2)
+
+/-- Is a time the environment gives for what is at `p` its time from now on (as `stat` keeps
+    it — `Heap.statInto`)?  Of what is no file with contents (`ident` 0); of a file whose
+    contents the heap has (`ident`), unless it is mapped into memory: its times are the
+    system's at any time. -/
+def Heap.keepsTime (h : Heap) (isFile : Bool) (ident : Nat) (p : List Nat) : Bool :=
+  bif decide (ident = 0) then !isFile
+  else (h.named.lookup (fsKey "file" p)).isSome && !(h.named.lookup ("mapped@" ++ toString ident)).isSome
 
 /-- The descriptor number in the `java.io.FileDescriptor` at `d`. -/
 def fdNum (P : ClassTable) (h : Heap) (d : Ref) : Option Nat :=
@@ -5577,8 +5596,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int mode] =>
     -- (links without end: the system's error, with or without O_NOFOLLOW; a name the model
     -- cannot resolve: said to be one)
-    bif ((cstring h pa.toNat).bind fun bs => (h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true).toOption).isNone &&
-        ((cstring h pa.toNat).map fun bs => match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true with | .error loop => loop | .ok _ => false) == some true then
+    bif ((cstring h pa.toNat).map fun bs => match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true with | .error loop => loop | .ok _ => false) == some true then
       some (throwUnix refl "ELOOP" h) else
     bif ((cstring h pa.toNat).map fun bs => match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) false with | .error loop => !loop | .ok _ => false) == some true then
       some unclearName else
@@ -5936,7 +5954,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/UnixFileDispatcherImpl.write0:(Ljava/io/FileDescriptor;JI)I", [.ref d, .long addr, .int len] =>
     (match fdNum P h d, (byteLoc h .null addr.toNat).bind fun (a, p) => h.readBytes a p len.toNat with
      | some n, some bytes =>
-       bif decide (n = 1) || decide (n = 2) then some (.ret (some (.int len)) { h with out := (n, bytes) :: h.out })
+       bif isOutFd n then some (.ret (some (.int len)) { h with out := (n, bytes) :: h.out })
        else bif (h.named.lookup ("descriptor " ++ toString n ++ " readonly")).isSome then some (throwNamed refl "ioException" (utf16 "Bad file descriptor") h)
        else (h.fdWrite n bytes).map fun h' => .ret (some (.int len)) h'
      | _, _ => none)
@@ -5945,7 +5963,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/UnixFileDispatcherImpl.writev0:(Ljava/io/FileDescriptor;JI)J", [.ref d, .long addr, .int count] =>
     (match fdNum P h d, (iovecs h addr.toNat count.toNat).bind h.gather with
      | some n, some bytes =>
-       bif decide (n = 1) || decide (n = 2) then
+       bif isOutFd n then
          some (.ret (some (.long (BitVec.ofNat 64 bytes.length))) { h with out := (n, bytes) :: h.out })
        else bif (h.named.lookup ("descriptor " ++ toString n ++ " readonly")).isSome then some (throwNamed refl "ioException" (utf16 "Bad file descriptor") h)
        else (h.fdWrite n bytes).map fun h' => .ret (some (.long (BitVec.ofNat 64 bytes.length))) h'
@@ -6318,7 +6336,9 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        (match refl.declared b "throwIt:(Ljava/lang/Throwable;)V" with
         | some g => .call (.static b g) [.ref (.addr t)] h
         | none => .fail (.unsupported "an exception the model cannot throw (throwIt)"))
-     | [_, .ref .null], _ => .sys .nullPointer .none h
+     -- (HotSpot hands the reference to JNI's `Throw` unchecked: with `null` the JVM of the tests
+     -- ends with a fault — SIGSEGV — and not with an exception)
+     | [_, .ref .null], _ => .fail (.unsupported "Unsafe.throwException(null): the JVM itself fails")
      | _, _ => .fail .stuck) else
   bif key == "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I" then
     (match args with
@@ -7844,8 +7864,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
              -- (the time the environment gives is the file's from now on, as for `stat` —
              -- `Heap.statInto` —: of a file whose contents the heap has, and of what is no file)
              let t := fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))
-             let known := bif decide (ident = 0) then !(k == .file)
-               else (h1.named.lookup (fsKey "file" p)).isSome && !(h1.named.lookup ("mapped@" ++ toString ident)).isSome
+             let known := h1.keepsTime (k == .file) ident p
              .ret (some (.long (1000#64 * t.1 + BitVec.ofNat 64 (t.2.toNat / 1000000))))
                (bif known then h1.ask.fsKeep (fsAbout "mtime" ident p) (t.1.toNat * 1000000000 + t.2.toNat) else h1.ask)))
      | none => .fail (badObj (h.get? f)))
@@ -7960,10 +7979,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           | (.file, h1) =>
             (match h1.fsData env p with
              | .ok (a, h2) =>
-               .ret (boolVal true) ((h2.fsKeep (fsAbout "mtime" a p) (ms.toNat * 1000000)).fsForget (fsAbout "btime" a p))
+               .ret (boolVal true) (h2.fsModifiedAt a p (ms.toNat * 1000000))
              | .error _ => .ret (boolVal false) h1.ask)
           | (.dir, h1) =>
-            .ret (boolVal true) ((h1.fsKeep (fsAbout "mtime" 0 p) (ms.toNat * 1000000)).fsForget (fsAbout "btime" 0 p))
+            .ret (boolVal true) (h1.fsModifiedAt 0 p (ms.toNat * 1000000))
           | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory"))
      | none => .fail (badObj (h.get? f)))
   -- setReadOnly0(file), setPermission0(file, access, enable, ownerOnly) (libjava: `stat`, then

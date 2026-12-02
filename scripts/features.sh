@@ -3,6 +3,10 @@
 # feature, run on the real JVM and on the Lean model.
 #   scripts/features.sh [cases-per-method] [jvmrun-binary]
 set -euo pipefail
+# The reference JVM is started with nothing on its standard input: what descriptor 0 is (a
+# terminal, a pipe, a socket of whoever started the script) is something a program can see
+# (System.inheritedChannel, System.console), and must not differ from run to run.
+exec < /dev/null
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 K="${1:-12}"; RUN="${2:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/feat"

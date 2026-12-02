@@ -3,6 +3,10 @@
 # class hierarchies, interfaces, static state, exceptions, strings, boxes, lambdas, collections.
 #   scripts/conformance_java.sh <seed> <packages> <cases-per-method> [jvmrun-binary]
 set -euo pipefail
+# The reference JVM is started with nothing on its standard input: what descriptor 0 is (a
+# terminal, a pipe, a socket of whoever started the script) is something a program can see
+# (System.inheritedChannel, System.console), and must not differ from run to run.
+exec < /dev/null
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${1:-11}"; N="${2:-40}"; K="${3:-24}"; RUN="${4:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/rj"

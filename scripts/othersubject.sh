@@ -7,6 +7,10 @@
 # (it runs code nobody has read); with TRUSTED=1 it runs every method, for a codebase that is
 # known.
 set -euo pipefail
+# The reference JVM is started with nothing on its standard input: what descriptor 0 is (a
+# terminal, a pipe, a socket of whoever started the script) is something a program can see
+# (System.inheritedChannel, System.console), and must not differ from run to run.
+exec < /dev/null
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 JAR="$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"; NAME="$2"; K="${3:-6}"; RUN="${4:-$ROOT/.lake/build/bin/jvmrun}"
 shift; shift; [ $# -gt 0 ] && shift; [ $# -gt 0 ] && shift
