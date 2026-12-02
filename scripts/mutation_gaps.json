@@ -2382,14 +2382,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
-"src": "(dirPath h dfd pa (decide (flag = 0#32))).map fun r =>",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
 "src": "(bif decide (flags = 0#32) then pathAt env h pa else linkPathAt env h pa).map fun p =>",
 "col": 21,
 "status": "not reached"
@@ -3534,14 +3526,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "bool:negate decide",
-"src": "(dirPath h dfd pa (decide (flag = 0#32))).map fun r =>",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "bool:negate decide",
 "src": "else bif decide (blocking = 0#32) then .ret (some (.int (-1 : BitVec 32))) h.ask",
 "col": 9,
 "status": "not caught"
@@ -3656,14 +3640,6 @@
 "op": "bool:true→false",
 "src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
 "col": 74,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsWalk",
-"op": "bool:true→false",
-"src": "h.fsWalk fuel last (bif (match to with | 47 :: _ => true | _ => false) then [] else done) (splitSlash to [] ++ rest)",
-"col": 49,
 "status": "not reached"
 },
 {

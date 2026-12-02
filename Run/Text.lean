@@ -731,6 +731,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
   stdin := s.stdin
   callers := s.callers.toList
   cwd := s.cwd
+  -- (the volume of the machine of the tests takes `a` and `A` for one name, as the volumes of
+  -- macOS do by default; the third environment's does not)
+  volumeFolds := decide (seed ≤ 2)
   -- environment variables: a few in one environment, others in the other, none otherwise
   environ := if seed == 1 then [("PATH", "/usr/bin:/bin"), ("HOME", "/home/user"), ("LANG", "en_US.UTF-8")]
              else if seed == 2 then [("PATH", "/bin"), ("USER", "someone")] else []

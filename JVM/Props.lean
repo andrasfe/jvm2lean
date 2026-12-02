@@ -687,4 +687,56 @@ theorem mac_seven : macOf (macEnv [1, 2, 3, 4, 5, 6, 7]) = some (none, 1) := by 
 theorem mac_no_byte : macOf (macEnv [1, 2, 3, 4, 5, 256]) = some (none, 1) := by decide
 theorem mac_none : macOf twoEnv = some (none, 1) := by decide
 
+/-! ### Names of one file (`plainUnit`, `foldUnit`, `Heap.fsSpell`)
+
+Whether two names are names of one file is the volume's: the machine of the tests has one
+volume, which takes `a` and `A` for one name. -/
+
+/-- The plain characters: ASCII; the letters of Latin-1 from `À` on, but not `ß` (which a
+    volume may take for `ss`); the ideographs of the first blocks; the syllables of Hangul. -/
+theorem plain_ascii : ([0, 65, 127].map plainUnit, [128, 160, 181, 191].map plainUnit) = ([true, true, true], [false, false, false, false]) := by decide
+theorem plain_latin : ([192, 214, 215, 222, 224, 255].map plainUnit, [223, 256, 305].map plainUnit) = ([true, true, true, true, true, true], [false, false, false]) := by decide
+theorem plain_ideographs :
+    ([13312, 19893, 19968, 40869].map plainUnit, [13311, 19894, 19967, 40870, 12354, 63744].map plainUnit)
+      = ([true, true, true, true], [false, false, false, false, false, false]) := by decide
+theorem plain_hangul : ([44032, 55203].map plainUnit, [44031, 55204, 4352, 55296].map plainUnit) = ([true, true], [false, false, false, false]) := by decide
+/-- A mark by itself, a ligature, a character with a twin (the Kelvin sign) are not plain. -/
+theorem plain_not : [769, 64257, 8490, 8364].map plainUnit = [false, false, false, false] := by decide
+theorem plain_name : (plainName [99, 97, 102, 233], plainName [99, 97, 102, 101, 769], plainName []) = (true, false, true) := by decide
+
+/-- Capital letters as small ones: `A`–`Z`, `À`–`Þ` without `×`; nothing else changes. -/
+theorem fold_ascii : [64, 65, 90, 91, 97, 122].map foldUnit = [64, 97, 122, 91, 97, 122] := by decide
+theorem fold_latin : [191, 192, 214, 215, 216, 222, 223, 224, 255].map foldUnit = [191, 224, 246, 215, 248, 254, 223, 224, 255] := by decide
+theorem fold_others : [256, 19968, 44032].map foldUnit = [256, 19968, 44032] := by decide
+
+/-- A directory `/d` in which the program has made what the names say, and removed `gone`. -/
+def namesHeap (files : List (List Nat)) (gone : List (List Nat)) : Heap :=
+  let h := files.foldl (fun (acc : Heap) n => acc.fsRecord ([47, 100, 47] ++ n) "file" 0) ({} : Heap)
+  gone.foldl (fun (acc : Heap) n => acc.fsRecord ([47, 100, 47] ++ n) "gone" 0) h
+
+/-- The names the program has made or removed in a directory — not those in another, or below. -/
+theorem own_names : (namesHeap [[97], [98, 99]] [[120]]).fsOwnNames [[100]] = [[120], [98, 99], [97]] := by decide
+theorem own_names_elsewhere : (namesHeap [[97]] []).fsOwnNames [[101]] = [] := by decide
+theorem own_names_above : (namesHeap [[97]] []).fsOwnNames [] = [] := by decide
+theorem own_names_below : ((namesHeap [[97]] []).fsRecord [47, 100, 47, 115, 47, 116] "file" 0).fsOwnNames [[100]] = [[97]] := by decide
+theorem own_names_root : (({} : Heap).fsRecord [47, 114] "dir" 0).fsOwnNames [] = [[114]] := by decide
+
+/-- The very name; a name in a directory where the program has made nothing. -/
+theorem spell_same : (namesHeap [[97, 98]] []).fsSpell true [[100]] [97, 98] = some [97, 98] := by decide
+theorem spell_empty : ({} : Heap).fsSpell true [[100]] [233, 769] = some [233, 769] := by decide
+/-- Another case of the letters: the name that is there, on a volume that takes them for
+    one; a name of its own on another. -/
+theorem spell_case : (namesHeap [[97, 98]] []).fsSpell true [[100]] [65, 66] = some [97, 98] := by decide
+theorem spell_case_exact : (namesHeap [[97, 98]] []).fsSpell false [[100]] [65, 66] = some [65, 66] := by decide
+theorem spell_case_latin : (namesHeap [[99, 233]] []).fsSpell true [[100]] [67, 201] = some [99, 233] := by decide
+theorem spell_case_gone : (namesHeap [] [[97, 98]]).fsSpell true [[100]] [65, 66] = some [97, 98] := by decide
+theorem spell_other : (namesHeap [[97, 98]] []).fsSpell true [[100]] [97, 99] = some [97, 99] := by decide
+theorem spell_ideographs : (namesHeap [[26085, 26412]] []).fsSpell true [[100]] [26085, 35486] = some [26085, 35486] := by decide
+/-- A name with other characters, where the program has made something; a plain name where
+    the program has made something of such a name: the volume's. -/
+theorem spell_mark : (namesHeap [[99, 233]] []).fsSpell true [[100]] [99, 101, 769] = none := by decide
+theorem spell_mark_exact : (namesHeap [[99, 233]] []).fsSpell false [[100]] [99, 101, 769] = none := by decide
+theorem spell_beside_mark : (namesHeap [[99, 101, 769]] []).fsSpell true [[100]] [120] = none := by decide
+theorem spell_kelvin : (namesHeap [[107]] []).fsSpell true [[100]] [8490] = none := by decide
+
 end JVM.Props

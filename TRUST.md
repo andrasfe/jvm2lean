@@ -287,8 +287,19 @@ specification or, where that is silent, from what HotSpot does.
     input delivers "at least one byte";
   - the file system changes only through the program: a file the environment described
     stays as it was described;
-  - memory outside the Java heap (`Unsafe.allocateMemory`, direct buffers) is zero when
-    allocated, and an access outside an allocated block is unsupported.
+  - memory outside the Java heap (`Unsafe.allocateMemory`) holds nothing the model knows
+    until the program writes it: reading it before is unsupported, as is an access outside
+    an allocated block (a direct buffer sets its memory to zero itself);
+  - which names are names of one file is the volume's. The environment says whether names
+    that differ in the case of their letters are one (`Env.volumeFolds`: so they are on the
+    volumes of macOS unless made otherwise, and on the machine of the tests); the model
+    decides this for names of *plain* characters — ASCII, the letters of Latin-1 with their
+    marks, the ideographs of the first blocks of Unicode, the syllables of Hangul — and a
+    run that looks for a name with other characters (a letter and its mark as two
+    characters, a ligature, a character with a twin) next to what the program made is
+    unsupported: a volume compares such names by tables of its own. `java.io` gives names
+    back in composed form; for a name that is not of plain characters that is unsupported
+    too. `java.io.File` follows the symbolic links the program made, as the system does.
   A statement about a run that reads a file it did not write holds for every content, and
   in the differential tests such a run is *environment-dependent* unless its outcome does
   not depend on the answers. The tests run in a directory the harness empties before every
