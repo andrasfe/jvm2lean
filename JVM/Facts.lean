@@ -97,4 +97,41 @@ theorem calls_iff_terminates {P : Program} {c g : Nat} {m : Method} (hm : P.meth
 /-- A terminating run found by evaluation. -/
 theorem Runs.of_run {P : Program} {r : Req} {o : Outcome} (n : Nat) (e : run P n r = some o) : Runs P r o := ⟨n, e⟩
 
+/-! ### A lifted method in any program that contains it
+
+The lifted form of a method and its block certificates (`BlockSim`) are about any program `P`:
+they speak of the method's bytecode `m`, whatever program it is in.  What ties a proof to one
+program is only the glue: that the program has `m` as its method `g`, and what calling into its
+class `c` initialises.  A proof that takes the glue — and what the method's callees do — as
+hypotheses holds in every program that has the same bytecode: the next version of the subject,
+for one, if the method and the ids it refers to did not change (ids are never reused:
+`Gen/ids.tsv`). -/
+
+/-- Program `Q` has the bytecode `m` as its method `g`, and calling into class `c` in heap `h`
+    initialises nothing (`c` has no static state, or it is initialised already). -/
+structure HasGlue (Q : Program) (c g : Nat) (m : Method) (h : Heap) : Prop where
+  method : Q.methods g = some m
+  init : Runs Q (.init c h) (.returned none h)
+
+/-- Calling the method is running its bytecode, in any program that has the glue. -/
+theorem HasGlue.calls_iff {Q : Program} {c g : Nat} {m : Method} {h : Heap} (hg : HasGlue Q c g m h)
+    (hn : m.native = false) (args : List Value) (o : Outcome) :
+    Calls Q c g args h o ↔ Terminates Q m (entryFrame m args) h o :=
+  calls_iff_terminates hg.method hn args hg.init o
+
+/-- A virtual call, given what the class table selects: if the receiver is an object of class
+    `c`, class `c` selects method `g'` for `g` (`Program.select`), and that method's bytecode
+    `m'` ends with `o` on the arguments, the call ends with `o`.  A proof about a caller takes
+    such facts about its callees as hypotheses. -/
+theorem runs_virtual_of_select {Q : Program} {g g' c a : Nat} {fs : Array Value} {m' : Method}
+    {rest : List Value} {h : Heap} {o : Outcome}
+    (hobj : h.get? a = some (.obj c fs)) (hsel : Q.select c g = some g') (hm : Q.methods g' = some m')
+    (hn : m'.native = false) (ht : Terminates Q m' (entryFrame m' (.ref (.addr a) :: rest)) h o) :
+    Runs Q (.invoke (.virtual g) (.ref (.addr a) :: rest) h) o := by
+  obtain ⟨n, hrun⟩ := ht
+  refine ⟨n + 1, ?_⟩
+  rw [run_invoke_succ]
+  simp only [invokeStep, resolve, Heap.dispatchClass, hobj, selectFor, hsel, thenOk, hm, hn, Bool.cond_false]
+  exact hrun
+
 end JVM

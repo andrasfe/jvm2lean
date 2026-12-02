@@ -48,7 +48,11 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
    Lean variables (with the source's variable names), and a `step` function. Lean proves
    every block by symbolic execution of the real semantics (`jvm_sim`), and the generic
    theorem `JVM.lift_entry` turns that into: *the bytecode terminates with outcome `o` iff
-   the lifted system does*.
+   the lifted system does*. Both are about the method's bytecode in any program: the
+   generated `calls_iff_of Q` needs only `JVM.HasGlue Q …` (the program has the bytecode as
+   that method, and entering its class initialises nothing), so a proof that takes what the
+   callees do as hypotheses (`Specs.GCD.gcd_correct_in`) holds in every program with the
+   same bytecode — the next version of the subject, if the method did not change.
 6. **Validate the model**: random verifiable bytecode, random Java programs compiled by
    javac, a suite of hand-written programs (one per language or library feature), and the
    subject's own methods run on HotSpot and in the compiled Lean model. Return values,
@@ -57,7 +61,10 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
    published list of those the tests do not catch yet (`scripts/mutation_gaps.json`,
    numbers in `REPORT.md`), which may only get shorter.
 7. **Specify**: every formal claim cites a quote (file, line) from Javadoc, tests or the JDK
-   documentation. The subject's unit-test assertions become theorems mechanically.
+   documentation. The subject's unit-test assertions become theorems mechanically
+   (`scripts/tests2lean.py`: `assertEquals`, `assertTrue`/`assertFalse`, `assertThrows`,
+   `assertNull`/`assertNotNull` and `assertSame` on a static call whose arguments are literals —
+   numbers, arrays of numbers, string literals (interned, as the JVM makes them) or `null`).
 
 ## Example
 

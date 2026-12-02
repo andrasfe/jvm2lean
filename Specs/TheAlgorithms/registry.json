@@ -471,6 +471,7 @@
    "verdict": "verified",
    "theorems": [
     "Specs.GCD.gcd_correct",
+    "Specs.GCD.gcd_correct_in",
     "Specs.GCD.gcd_correct_by_name"
    ],
    "lemmas": [

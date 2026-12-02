@@ -1362,6 +1362,15 @@ public final class Emit {
                 try {
                     boolean noop = Boolean.TRUE.equals(stateless.get(m.owner));
                     String st = lf.entryState();
+                    // any program that has the bytecode as method `id` (JVM.HasGlue) ...
+                    c.append("/-- In any program that has this bytecode as its method `id`: calling the method in a heap\n"
+                        + "    in which entering its class initialises nothing is running its lifted form. -/\n");
+                    c.append("theorem calls_iff_of (Q : Program)").append(lf.entryBinders()).append(" (h : Heap)")
+                        .append(" (hg : JVM.HasGlue Q ").append(an.cls(m.owner)).append(" id method h) (o : Outcome) :\n");
+                    c.append("    Calls Q ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
+                    c.append("      AReaches Q (step Q) ").append(st).append(" h o :=\n");
+                    c.append("  (hg.calls_iff rfl _ o).trans (correct Q").append(lf.entryNames()).append(" h o)\n");
+                    // ... and this program
                     c.append(noop ? "/-- Calling the method is running its lifted form. -/\n"
                         : "/-- Once the class is initialised, calling the method is running its lifted form. -/\n");
                     c.append("theorem calls_iff (env : JVM.Env)").append(lf.entryBinders()).append(" (h : Heap)");
@@ -1369,11 +1378,10 @@ public final class Emit {
                     c.append(" (o : Outcome) :\n");
                     c.append("    Calls (Prog env) ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
                     c.append("      AReaches (Prog env) (step (Prog env)) ").append(st).append(" h o :=\n");
-                    c.append("  (JVM.calls_iff_terminates (at_prog env) rfl _ ")
-                        .append(noop ? "(" + cns + ".init_noop env h)"
-                            : "(JVM.init_started (P := Prog env) (c := " + an.cls(m.owner) + ") rfl hs)")
-                        .append(" o).trans\n");
-                    c.append("    (correct (Prog env)").append(lf.entryNames()).append(" h o)\n");
+                    c.append("  calls_iff_of (Prog env)").append(lf.entryNames()).append(" h ⟨at_prog env, ")
+                        .append(noop ? cns + ".init_noop env h"
+                            : "JVM.init_started (P := Prog env) (c := " + an.cls(m.owner) + ") rfl hs")
+                        .append("⟩ o\n");
                 } catch (Lifter.LiftFailure e) {
                     throw new IllegalStateException(e);
                 }

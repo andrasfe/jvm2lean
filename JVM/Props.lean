@@ -8,6 +8,7 @@
 -/
 import JVM.Native
 import JVM.Entry
+import JVM.Facts
 
 set_option linter.unusedSimpArgs false
 
@@ -1239,6 +1240,13 @@ theorem sides_B : SidesSpec metaB progB 45 := by
   refine runsEntry_of_run sidesB 10 ?_
   simp only [run, invokeStep, EntryKind.target, resolve, Heap.dispatchClass, h0, selectFor]
   rfl
+
+/-- A virtual call from what the class table says (`runs_virtual_of_select`): the receiver is
+    a `Square`, `Square` selects its own `sides` for `Shape.sides`, and that method returns 4 —
+    so the call returns 4.  A proof about a caller takes these as its hypotheses about `Q`. -/
+theorem virtual_by_table (h : Heap) (h0 : h.get? 0 = some (.obj 9 #[])) :
+    Runs progA (.invoke (.virtual 4) [.ref (.addr 0)] h) (.returned (some (.int 4#32)) h) :=
+  runs_virtual_of_select (g' := 5) (m' := squareSides) h0 rfl rfl rfl ⟨5, rfl⟩
 
 /-- The owner of an entry is what comes before the dot. -/
 theorem owner_plain : entryOwner "Demo.twice:(I)I" = "Demo" := by decide
