@@ -134,7 +134,8 @@ python3 scripts/check_gaps.py
 case "${MUTATION:-sample}" in
   skip) echo "skipped" ;;
   full) python3 scripts/mutate.py ;;
-  *)    python3 scripts/mutate.py --limit "${MUTATION_SAMPLE:-30}" ;;
+  # (which mutants a sample has follows from the commit: another commit, another sample)
+  *)    python3 scripts/mutate.py --limit "${MUTATION_SAMPLE:-30}" --offset "${MUTATION_OFFSET:-$((16#$(git rev-parse HEAD | cut -c1-6)))}" ;;
 esac
 fi
 
