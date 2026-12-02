@@ -226,6 +226,28 @@
     1609
    ],
    "quote": "Returns the {@code char} value at the specified index. An index ranges from {@code 0} to {@code length() - 1}. The first {@code char} value of the sequence is at index {@code 0}, the next at index {@code 1}, and so on, as for array indexing."
+  },
+  {
+   "id": "jdk.String.indexOf.int",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2444,
+    2460
+   ],
+   "quote": "Returns the index within this string of the first occurrence of the specified character. If a character with value {@code ch} occurs in the character sequence represented by this {@code String} object, then the index (in Unicode code units) of the first such occurrence is returned."
+  },
+  {
+   "id": "jdk.String.indexOf.int.absent",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2459,
+    2460
+   ],
+   "quote": "In either case, if no such character occurs in this string, then {@code -1} is returned."
   }
  ],
  "claims": [
@@ -575,6 +597,29 @@
     "Specs.JDKString.latin1At_lt",
     "Specs.JDKString.fieldUnits_lt",
     "Specs.JDKString.ofNat32_inj"
+   ]
+  },
+  {
+   "id": "String.indexOf.int.latin1",
+   "method": "java/lang/String.indexOf:(I)I",
+   "evidence": [
+    "jdk.String.indexOf.int",
+    "jdk.String.indexOf.int.absent"
+   ],
+   "statement": "For a LATIN1 string in its field form (its bytes sign-extended bytes) in a heap in which the string classes are ready: indexOf(ch) returns the index of the first character equal to ch, or -1 if there is none or ch is no character of the string's encoding (outside 0..255). The loop of StringLatin1.indexOfChar is proved by induction with its invariant (the first match from index i among the next k).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.indexOf_latin1_units",
+    "Specs.JDKString.indexOfChar_loop"
+   ],
+   "lemmas": [
+    "Specs.JDKString.indexOfChar_calls",
+    "Specs.JDKString.canEncode_calls",
+    "Specs.JDKString.latin1_indexOf_calls",
+    "Specs.JDKString.indexOf_latin1",
+    "Specs.JDKString.setWidth_signExtend8",
+    "Specs.JDKString.byte_eq_iff",
+    "Specs.JDKString.scanFrom_eq_findIdx"
    ]
   }
  ]
