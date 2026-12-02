@@ -91,6 +91,54 @@ public class Gaps_ {
             + Files.isDirectory(device.toPath()) + Files.exists(device.toPath());
     }
 
+    /** Names of hosts: this machine's own, one nobody knows, and the name of an address. */
+    public static String names(int a) throws Exception {
+        java.net.InetAddress local = java.net.InetAddress.getByName("localhost");
+        String unknown;
+        try {
+            unknown = java.net.InetAddress.getByName("no-such-host-" + (a & 7) + ".invalid").toString();
+        } catch (java.net.UnknownHostException e) {
+            unknown = "unknown";
+        }
+        java.net.InetAddress loop = java.net.InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
+        return local + " " + local.isLoopbackAddress() + " " + unknown + " " + loop.getCanonicalHostName() + " "
+            + (java.net.InetAddress.getLocalHost() != null) + " " + java.net.InetAddress.getAllByName("localhost")[0].getHostAddress();
+    }
+
+    /** A datagram socket connected to an address of another machine: it has an address of this
+     *  machine from then on (which one is the system's), and only that peer. */
+    public static String towards(int a) throws Exception {
+        try (java.net.DatagramSocket s = new java.net.DatagramSocket()) {
+            java.net.InetAddress far = java.net.InetAddress.getByAddress(new byte[] {10, 1, 2, (byte) (1 + (a & 63))});
+            s.connect(far, 9000 + (a & 255));
+            boolean wild = s.getLocalAddress().isAnyLocalAddress();
+            String peer = s.getInetAddress().getHostAddress() + ":" + s.getPort();
+            s.disconnect();
+            return s.isBound() + " " + wild + " " + peer + " " + s.isConnected() + " " + (s.getInetAddress() == null);
+        }
+    }
+
+    /** A group of IPv6 on the loopback interface: joined, left; a source cannot be kept out
+     *  on this system. */
+    public static String group6(int a) throws Exception {
+        java.net.NetworkInterface lo = java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName("::1"));
+        java.net.InetAddress g = java.net.InetAddress.getByName("ff01::" + Integer.toHexString(0x100 + (a & 255)));
+        try (java.nio.channels.DatagramChannel ch = java.nio.channels.DatagramChannel.open(java.net.StandardProtocolFamily.INET6)) {
+            ch.bind(new java.net.InetSocketAddress(0));
+            java.nio.channels.MembershipKey key = ch.join(g, lo);
+            String blocked;
+            try {
+                key.block(java.net.InetAddress.getByName("::1"));
+                blocked = "blocked";
+            } catch (UnsupportedOperationException | java.io.IOException e) {
+                blocked = e.getClass().getSimpleName();
+            }
+            boolean valid = key.isValid();
+            key.drop();
+            return (lo != null) + " " + valid + " " + key.group().isMulticastAddress() + " " + blocked + " " + key.isValid();
+        }
+    }
+
     /** No terminal: the tests do not run on one. */
     public static String console() {
         return String.valueOf(System.console() == null);

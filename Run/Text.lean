@@ -742,7 +742,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     else
     -- the machine has its loopback interface (typically), or another one too
     if what == "network interfaces" then
-      (if seed ≤ 2 then .ok [1, 3, 108, 111, 48, 1, 0, 1, 4, 127, 0, 0, 1, 0, 8, 0]
+      -- (lo0 with its address of IPv4 and its address of IPv6, as the machine of the tests has it)
+      (if seed ≤ 2 then .ok [1, 3, 108, 111, 48, 1, 0, 2, 4, 127, 0, 0, 1, 0, 8, 0,
+                             16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128, 0]
        else .ok [2, 3, 108, 111, 48, 1, 0, 1, 4, 127, 0, 0, 1, 0, 8, 0,
                  3, 101, 110, 48, 4 + random % 4, 0, 1, 4, 10, random % 256, 0, 7, 0, 24, 4, 10, random % 256, 0, 255])
     else
@@ -750,7 +752,8 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
     if what == "host addresses" && seed ≤ 2 then
       (if arg == utf16 "localhost" then .ok [4, 127, 0, 0, 1] else .error [])
     else if what == "host name" && seed ≤ 2 then .ok (utf16 "localhost")
-    else if what == "host of address" && seed ≤ 2 then .error []
+    -- (the loopback address has the name it has in every hosts file; no other address has one)
+    else if what == "host of address" && seed ≤ 2 then (if arg == [127, 0, 0, 1] then .ok (utf16 "localhost") else .error [])
     else if what == "host addresses" then
       (if random % 3 == 0 then .error [] else .ok ([4] ++ (List.range 4).map fun i => (mix (UInt64.ofNat (random + i))).toNat % 256))
     -- the loopback interface (index 1 in the typical description of the interfaces)
