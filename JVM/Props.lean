@@ -1000,4 +1000,10 @@ theorem math_atan2 :
     [some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x3FE921FB54442D18#64, some 0xbfe921fb54442d18#64, some 0x4002D97C7F3321D2#64, some 0xc002d97c7f3321d2#64, some 0x3FF921FB54442D18#64, some 0xbff921fb54442d18#64, some 0x3FF921FB54442D18#64, some 0x0#64, some 0x8000000000000000#64, some 0x400921FB54442D18#64, some 0xc00921fb54442d18#64, some 0x0#64, some 0x8000000000000000#64, some 0x400921FB54442D18#64, some 0xc00921fb54442d18#64, none, none, none, none, some 0x0#64, some 0x8000000000000000#64, some 0x400921FB54442D18#64, some 0xc00921fb54442d18#64, some 0x3FF921FB54442D18#64, some 0xbff921fb54442d18#64, some 0xbff921fb54442d18#64, some 0x3FF921FB54442D18#64, none, none] := by decide
 theorem math_two_other : libmExact2 "pow" 0x7FF8000000000000#64 0x0#64 = none := by decide
 
+/-! ### Names of sockets of the Unix domain; pipes -/
+
+/-- A name of 102 bytes is taken, one of 103 is not. -/
+theorem unix_name_most : unixNameTooLong (List.replicate 102 122) = false := by decide
+theorem unix_name_more : unixNameTooLong (List.replicate 103 122) = true := by decide
+
 end JVM.Props

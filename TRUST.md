@@ -425,7 +425,10 @@ specification or, where that is silent, from what HotSpot does.
   After an end is closed with unread data, or while the other end still writes, whether a
   later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
   environment's choice; so it is for what is written to an end that has shut its input
-  down. An end that shuts its input down while the connection to it is full — its writer
+  down. (Not for a pipe: bytes written to a pipe that nobody reads from are refused at
+  once, `Broken pipe`.) A socket of the Unix domain takes a name of 102 bytes and no more
+  ("Unix domain path too long", from libnio, which leaves two of the 104 bytes of the
+  address of macOS unused): a number of the platform the model is of. An end that shuts its input down while the connection to it is full — its writer
   waits for room — is unsupported: when a system lets that writer go on is its own (on the
   machine of the tests: at once, or not within seconds). An end closed with `SO_LINGER` and no time breaks the connection
   off: the other end reads what had arrived and then gets the error, not the end of the

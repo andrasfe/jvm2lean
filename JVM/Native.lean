@@ -552,6 +552,13 @@ def ElemKind.bytes : ElemKind → Nat
     value (they are bytes, sign-extended). -/
 def notWritten : I32 := 256#32
 
+/-- Is the name of a socket of the Unix domain (its bytes, as the program gave it) longer than
+    the system's address takes?  libnio (`unixSocketAddressToSockaddr`) refuses a name of more
+    bytes than `sizeof(sockaddr_un.sun_path) - 2` before it asks the system: "Unix domain path
+    too long".  The model is of macOS, where `sun_path` has 104 bytes: 102 are taken, 103 are
+    not. -/
+def unixNameTooLong (name : List Nat) : Bool := decide (102 < name.length)
+
 /-- More bytes than the model holds one by one (a file made long with nothing in it, a block
     of memory): 2^28 are held, one more is outside the model. -/
 def tooLong (n : Nat) : Bool := decide (2 ^ 28 < n)
@@ -4475,7 +4482,13 @@ def sockWriteBytes (env : Env) (refl : Meta) (h : Heap) (n : Nat) (bytes : List 
   -- What is written to a connection whose other end is closed is lost; whether the write
   -- fails, and how, depends on what the system knows by then: the environment's choice
   -- among success, EPIPE and ECONNRESET (libnio: IOException with the system's text).
+  -- (A pipe is no connection: the system knows at once that nobody reads from it, and a
+  -- write of bytes to it fails with EPIPE — write(2): "an attempt is made to write to a pipe
+  -- that is not open for reading by any process".)
   let lost := fun (h' : Heap) =>
+    bif (h.sget n "pipe").isSome && !bytes.isEmpty then
+      throwNamed refl "ioException" (utf16 "Broken pipe") (h'.sdel n "writing")
+    else
     let x := choice 3 (env.answer h'.asked "write to a closed connection" [])
     bif decide (x = 0) then NativeResult.ret (ioCount long bytes.length) (h'.ask.sdel n "writing")
     else throwNamed refl "ioException" (utf16 (bif decide (x = 1) then "Broken pipe" else "Connection reset by peer"))
@@ -4922,6 +4935,7 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.ret (some (.int (BitVec.ofNat 32 (h.sockNew false).1))) ((h.sockNew false).2.sset (h.sockNew false).1 "unix" 1))
   | "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", [.ref d, .ref (.addr pa)] =>
     some (sock d fun n =>
+      bif unixNameTooLong (h.bytesAt pa) then throwNet refl "socketException" (utf16 "Unix domain path too long") h else
       match (h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) false).toOption with
       | some p =>
         bif (h.sget n "port").isSome then throwNet refl "socketException" (utf16 "Invalid argument") h
@@ -4938,6 +4952,7 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       | none => .fail (.unsupported "a socket at a name the model cannot follow"))
   | "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I", [.ref d, .ref (.addr pa)] =>
     some (sock d fun n =>
+      bif unixNameTooLong (h.bytesAt pa) then throwNet refl "socketException" (utf16 "Unix domain path too long") h else
       match (h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) true).toOption with
       | some p =>
         (match h.named.lookup (fsKey "socket" p) with
@@ -5035,7 +5050,8 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   | "sun/nio/ch/IOUtil.makePipe:(Z)J", [.int blocking] =>
     let r := h.sockNew false
     let w := r.2.sockNew false
-    let h1 := (((((w.2.sset r.1 "state" 3).sset r.1 "peer" w.1).sset w.1 "state" 3).sset w.1 "peer" r.1).sset r.1 "immediate" 1).sset w.1 "immediate" 1
+    let h1 := ((((((w.2.sset r.1 "state" 3).sset r.1 "peer" w.1).sset w.1 "state" 3).sset w.1 "peer" r.1).sset r.1 "immediate" 1).sset w.1 "immediate" 1).sset w.1
+      "pipe" 1
     let h2 := bif decide (blocking = 0#32) then (h1.sset r.1 "nonblocking" 1).sset w.1 "nonblocking" 1 else h1
     -- (what the pipe holds: the system's)
     let h3 := h2.ask.sset r.1 "capacity" (bufferCapacity env h2)
