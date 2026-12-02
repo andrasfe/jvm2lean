@@ -11,6 +11,9 @@ DEP_2_SHA256=4e0d0896bac5356cead277bac0283f09813e14417e3e84e0c86b573b54d218a3
 # JDK used to compile the subject, to run it, and whose own bytecode (java.base) is transcribed
 # for JDK methods the subject calls. Generated code is only reproducible with this exact version.
 JDK_VERSION=25.0.2
+# ... for this system (`uname -s`, `uname -m`): the classes of a JDK's run-time image, and the
+# native methods behind them, are those of one system — the model's are these.
+JDK_PLATFORM="Darwin arm64"
 # JDK methods that are lifted too, because specifications reason about them (a regex on method keys).
 LIFT_LIB='^java/lang/Math\.(abs|max|min):\((I|II|J|JJ)\)'
 # Seeds and sizes of the differential test campaigns.

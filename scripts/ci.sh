@@ -44,6 +44,13 @@ if [ "$FROM" -gt 1 ]; then
 fi
 
 if step 1 "toolchain"; then
+# The model is of one JDK: the generated program has that JDK's classes, and the suites compare
+# the model with that JDK's runs.  Elsewhere: scripts/ci_portable.sh.
+if [ "$(uname -s) $(uname -m)" != "$JDK_PLATFORM" ]; then
+  echo "this machine is $(uname -s) $(uname -m); the lock file pins the JDK for $JDK_PLATFORM, whose classes and native methods the model is of." >&2
+  echo "What does not depend on that JDK: scripts/ci_portable.sh" >&2
+  exit 1
+fi
 GOT_JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.version = //p')"
 if [ "$GOT_JDK" != "$JDK_VERSION" ]; then
   echo "JDK $GOT_JDK found, the lock file pins $JDK_VERSION (generated code would not be reproducible)" >&2
@@ -91,24 +98,7 @@ if step 6 "kernel-level axiom audit of everything built"; then
 mkdir -p out/audit
 # shellcheck disable=SC2086
 ./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
-# the gate must have teeth: a module with sorry, an axiom and native_decide has to be rejected
-cat > Specs/ZzAuditSelfTest.lean <<'LEAN'
-theorem Specs.selftest_sorry : (1 : Nat) = 2 := by sorry
-axiom Specs.selftest_axiom : (1 : Nat) = 3
-theorem Specs.selftest_uses_axiom : (1 : Nat) = 3 := Specs.selftest_axiom
-theorem Specs.selftest_native : (2 : Nat) = 2 := by native_decide
-LEAN
-cleanup() { rm -f Specs/ZzAuditSelfTest.lean; rm -f .lake/build/lib/lean/Specs/ZzAuditSelfTest.*; }
-trap cleanup EXIT
-./scripts/lake.sh build Specs.ZzAuditSelfTest >/dev/null 2>&1
-if ./scripts/lake.sh exe audit out/audit/selftest.txt Specs.ZzAuditSelfTest > out/audit/selftest.log 2>&1; then
-  echo "audit self-test FAILED: forbidden constructs were not detected" >&2; exit 1
-fi
-for needle in sorryAx "depends on \[Specs.selftest_axiom\]" native_decide; do
-  grep -q "$needle" out/audit/selftest.log || { echo "audit self-test FAILED: $needle not reported" >&2; exit 1; }
-done
-echo "audit self-test: sorry, axiom and native_decide are all rejected"
-cleanup; trap - EXIT
+./scripts/audit_selftest.sh
 fi
 
 if step 7 "the model agrees with the real JVM on random bytecode"; then

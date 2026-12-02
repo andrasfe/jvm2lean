@@ -39,6 +39,9 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out", "schemata")
 WORK = os.path.join(OUT, "work")
+# The model as it was when the copy was built: the mutants, their numbers and the statements
+# are those of this snapshot, whatever happens to the working tree while suites and judges run.
+SNAP = os.path.join(OUT, "snap")
 JOBS = int(os.environ.get("MUTATION_JOBS", "2"))
 
 _spec = importlib.util.spec_from_file_location("mutate", os.path.join(ROOT, "scripts", "mutate.py"))
@@ -569,7 +572,7 @@ def write_copy(ms, excluded, sorried=None):
             if not name.endswith(".lean"):
                 continue
             rel = d + "/" + name
-            text = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+            text = open(os.path.join(SNAP if rel in mutate.FILES else ROOT, rel), encoding="utf-8").read()
             if rel in mutate.FILES:
                 idx = [i for i, m in enumerate(ms) if m["file"] == rel and str(i) not in excluded]
                 events, switch, why = plan_edits(text, [ms[i] for i in idx])
@@ -604,7 +607,7 @@ def write_copy(ms, excluded, sorried=None):
             if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
                 open(path, "w", encoding="utf-8").write(text)
     shutil.copy(os.path.join(ROOT, "scripts", "schemata", "Mutant.lean"), os.path.join(WORK, "JVM", "Mutant.lean"))
-    checks, _, _ = prop_checks(open(os.path.join(ROOT, "JVM", "Props.lean"), encoding="utf-8").read())
+    checks, _, _ = prop_checks(open(os.path.join(SNAP, "JVM", "Props.lean"), encoding="utf-8").read())
     path = os.path.join(WORK, "Run", "PropChecks.lean")
     if not os.path.exists(path) or open(path, encoding="utf-8").read() != checks:
         open(path, "w", encoding="utf-8").write(checks)
@@ -619,9 +622,16 @@ def lake(args, timeout=7200):
                           capture_output=True, text=True)
 
 
+def take_snapshot():
+    os.makedirs(os.path.join(SNAP, "JVM"), exist_ok=True)
+    for f in list(mutate.FILES) + ["JVM/Props.lean"]:
+        shutil.copy(os.path.join(ROOT, f), os.path.join(SNAP, f))
+
+
 def cmd_build(args):
     os.makedirs(OUT, exist_ok=True)
-    ms = mutate.mutants(ROOT)
+    take_snapshot()
+    ms = mutate.mutants(SNAP)
     st = load_state()
     st["mutants"] = len(ms)
     lines_of = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -664,7 +674,7 @@ def cmd_build(args):
                     break
             else:
                 # no switch to blame: a proof about what has switches now
-                src = open(os.path.join(ROOT, f), encoding="utf-8").read().split("\n")
+                src = open(os.path.join(SNAP if f in mutate.FILES else ROOT, f), encoding="utf-8").read().split("\n")
                 th = theorem_at(src, line)
                 if th and list(th) not in st["sorried"].get(f, []):
                     st["sorried"].setdefault(f, []).append(list(th))
@@ -918,7 +928,7 @@ def run_plan(suite, plan, tag, on_result):
 
 def cmd_judge(args):
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     assert len(ms) == st["mutants"], "the model has changed since the copy was built"
     only = None
     for k, a in enumerate(args):
@@ -1081,9 +1091,9 @@ def cmd_props(args):
     — or is not computed at all — is caught "by properties", as `scripts/mutate.py`, which
     has the kernel check them against the mutant, counts it."""
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     assert st.get("stamp") == stamp_of(ms), "the model has changed since the copy was built: `build` first"
-    _, names, left = prop_checks(open(os.path.join(ROOT, "JVM", "Props.lean"), encoding="utf-8").read())
+    _, names, left = prop_checks(open(os.path.join(SNAP, "JVM", "Props.lean"), encoding="utf-8").read())
     only = None
     for k, a in enumerate(args):
         if a == "--only":
@@ -1142,7 +1152,7 @@ def cmd_props(args):
 
 def cmd_report(args):
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp)) if os.path.exists(vp) else {}
     count = collections.Counter(v["status"] for v in verdicts.values())
@@ -1167,7 +1177,7 @@ def cmd_gaps(args):
     `--update`: take out of the list the mutants that the last `judge` caught (after tests
     were written for them: `judge --gaps` on the suites that have the new tests)."""
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     assert len(ms) == st["mutants"], "the model has changed since the copy was built"
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp))
@@ -1179,7 +1189,7 @@ def cmd_gaps(args):
         for i, w in st.get("why", {}).items():
             if isinstance(w, list) and verdicts.get(str(w[1]), {}).get("status") == "killed":
                 caught.add(mutate.gap_key(ms[int(i)]))
-        have = {mutate.gap_key(m) for m in ms}
+        have = {mutate.gap_key(m) for m in mutate.mutants(ROOT)}       # (the model as it is now)
         before = len(doc["gaps"])
         key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
         equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]

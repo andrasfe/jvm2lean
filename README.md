@@ -122,14 +122,28 @@ theorems about the subject are about one thread.
 
 ## Running it
 
-Requirements: JDK 25.0.2 (the class-file API and the pinned `java.base`), Python 3,
+Requirements: Oracle JDK 25.0.2 for macOS on arm64 (the model is of that JDK: the generated
+program has its classes, the model's native methods are those behind them, and the suites
+compare the model with its runs — `scripts/subject.lock`), Python 3,
 [elan](https://github.com/leanprover/elan) (Lean is installed from `lean-toolchain`), git.
 
 ```sh
-scripts/ci.sh                  # everything CI does: a sample of the lifting proofs and of the mutants
+scripts/ci.sh                  # the whole pipeline: a sample of the lifting proofs and of the mutants
 LIFT=full scripts/ci.sh        # ... checking every lifting proof (hours)
 MUTATION=full scripts/ci.sh    # ... with all mutants (many hours)
+scripts/ci_portable.sh         # on any machine: what does not need that JDK
 ```
+
+**What runs where.** The whole pipeline runs on a Mac before anything lands on `main`;
+`REPORT.md` names the commit it ran on and what it found, and the workflow can run it on a
+hosted Mac when asked (`workflow_dispatch`).  On every push and pull request, CI runs the
+gates that do not depend on the JDK (`scripts/ci_portable.sh`, on Linux): the converter and
+the harness compile; no `sorry`, `axiom` or `native_decide` in a written Lean source; the
+model, the statements about it and the interpreter build, every proof checked by the
+kernel; the kernel-level axiom audit of the model, with its self-test; and the list of
+mutants that are not caught names mutants of the model as it is and has not grown.  The
+generated code, the proofs about it and the differential suites are not checked there: a
+JDK for Linux has other classes, so the program generated on such a machine is another.
 
 `Gen/` (about 100 MB of Lean) is not in the repository: `scripts/convert.sh` regenerates it,
 byte for byte, and `Gen.digest` records what it must be.
