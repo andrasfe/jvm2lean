@@ -10,20 +10,8 @@ import JVM
 namespace SpecLib
 open JVM
 
-open Lean Elab Tactic Meta in
-/-- Close a goal `a = b` with `Eq.refl b`, leaving it to the **kernel** to check that `a`
-    evaluates to `b`.  Unlike `decide +kernel` this works under hypotheses and with variables
-    in the goal (an arbitrary environment `env`): the kernel evaluates as far as the term
-    determines, and rejects the proof if that is not all the way to `b`. -/
-elab "kernel_rfl" : tactic => do
-  let g ← getMainGoal
-  let tgt ← instantiateMVars (← g.getType)
-  match tgt.eq? with
-  | some (ty, _, rhs) =>
-    let u ← getLevel ty
-    g.assign (mkApp2 (mkConst ``Eq.refl [u]) ty rhs)
-    replaceMainGoal []
-  | none => throwError "kernel_rfl: the goal is not an equation"
+-- (`kernel_rfl`, the tactic that leaves an equation to the kernel's evaluation, is
+-- `JVM/Entry.lean`'s)
 
 /-- The run `r` returned exactly the value `v`. -/
 def returnsB (r : Option Outcome) (v : Value) : Bool :=

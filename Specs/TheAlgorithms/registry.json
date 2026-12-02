@@ -182,6 +182,28 @@
     20
    ],
    "quote": "Assertions.assertThrows(ArithmeticException.class, () -> GCD.gcd(-5, -3));"
+  },
+  {
+   "id": "jdk.Object.equals.reflexive",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Object.java",
+   "lines": [
+    114,
+    116
+   ],
+   "quote": "It is <i>reflexive</i>: for any non-null reference value {@code x}, {@code x.equals(x)} should return {@code true}."
+  },
+  {
+   "id": "jdk.Object.equals.identity",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Object.java",
+   "lines": [
+    143,
+    147
+   ],
+   "quote": "for any non-null reference values {@code x} and {@code y}, this method returns {@code true} if and only if {@code x} and {@code y} refer to the same object"
   }
  ],
  "claims": [
@@ -448,7 +470,8 @@
    "statement": "For non-negative arguments the method returns their greatest common divisor (in every heap in which java.lang.Math is initialised: the method calls Math.abs).",
    "verdict": "verified",
    "theorems": [
-    "Specs.GCD.gcd_correct"
+    "Specs.GCD.gcd_correct",
+    "Specs.GCD.gcd_correct_by_name"
    ],
    "lemmas": [
     "Specs.GCD.loop",
@@ -466,6 +489,20 @@
    "theorems": [
     "Specs.GCD.gcd_negative_throws",
     "Specs.GCD.negative_reaches_throw"
+   ]
+  },
+  {
+   "id": "Object.equals.by_entry",
+   "method": "java/lang/Object.equals:(Ljava/lang/Object;)Z",
+   "evidence": [
+    "jdk.Object.equals.reflexive",
+    "jdk.Object.equals.identity"
+   ],
+   "statement": "Called through the entry Object.equals (the class of the receiver selects the method): a string is equal to itself (String.equals runs), and two distinct objects of class Object are not equal (Object.equals runs) - on the heaps that hold just those objects, in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.ObjectEquals.string_reflexive",
+    "Specs.ObjectEquals.object_distinct"
    ]
   }
  ]

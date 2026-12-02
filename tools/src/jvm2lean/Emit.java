@@ -1586,6 +1586,8 @@ public final class Emit {
             sb.append(", \"origin\": ").append(js(m.fromJdk ? "jdk" : "subject"));
             sb.append(", \"status\": ").append(js(s.name()));
             sb.append(", \"static\": ").append(m.isStatic);
+            sb.append(", \"private\": ").append(m.isPrivate);
+            sb.append(", \"interface\": ").append(t.classes.get(m.owner) != null && t.classes.get(m.owner).isInterface);
             sb.append(", \"instructions\": ").append(m.code.size());
             sb.append(", \"id\": ").append(m.id);
             sb.append(", \"class\": ").append(an.cls(m.owner));

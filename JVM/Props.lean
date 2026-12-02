@@ -7,6 +7,7 @@
   mutant of the model that breaks one of them as caught.
 -/
 import JVM.Native
+import JVM.Entry
 
 set_option linter.unusedSimpArgs false
 
@@ -1150,5 +1151,127 @@ theorem input_no_socket : inputKind (sayEnv 0) {} = ("-1", 1) := by decide
 theorem input_socket : inputKind (sayEnv 1) {} = ("outside", 0) := by decide
 theorem input_asked_now : inputKind countEnv (({} : Heap).ask) = ("outside", 0) := by decide
 theorem input_asked_later : inputKind countEnv ((({} : Heap).ask).ask) = ("-1", 3) := by decide
+
+/-! ### Methods named by their signature (`JVM/Entry.lean`)
+
+Two small programs that both have the method `Demo.twice:(I)I` and the classes `Shape` and
+`Square`, at other ids.  One statement, written once, holds for both; nothing in it names an
+id.  And a statement about an instance method: the entry `Shape.sides:()I` called on a
+`Square` runs what `Square` declares — the model's dispatch.
+-/
+
+namespace Entries
+
+/-- The bytecode of `static int twice(int x) { return x + x; }`. -/
+def twiceCode : Method := { name := "Demo.twice:(I)I", maxLocals := 1, code := #[.iload 0, .iload 0, .iadd, .ireturn .int] }
+/-- `int sides()` of `Shape`: 0; of `Square`: 4. -/
+def shapeSides : Method := { name := "Shape.sides:()I", maxLocals := 1, code := #[.iconst 0#32, .ireturn .int] }
+def squareSides : Method := { name := "Square.sides:()I", maxLocals := 1, code := #[.iconst 4#32, .ireturn .int] }
+
+/-- What reflection knows of a method: its name, its id, its access flags (9: `public static`;
+    1: `public`). -/
+def execOf (name : String) (g : Nat) (mods : Nat) : ExecMeta :=
+  { name := name, id := some g, params := [], ret := some (.prim .int), exceptions := [], modifiers := mods,
+    signature := none, annotated := false, paramAnnotated := false, hasDefault := false }
+
+/-- A program with classes `Demo`, `Shape` and `Square` at `d`, `s` and `q`, the methods
+    `twice`, `Shape.sides` and `Square.sides` at `t`, `ss` and `qs` — the rest of its tables
+    empty. -/
+def prog (d s q t ss qs : Nat) : Program where
+  methods := fun g => if g = t then some twiceCode else if g = ss then some shapeSides else if g = qs then some squareSides else none
+  classes := fun c =>
+    if c = d then some { name := "Demo", supers := [0], fields := #[] }
+    else if c = s then some { name := "Shape", supers := [0], fields := #[], vtable := [(ss, ss)] }
+    else if c = q then some { name := "Square", super := some s, supers := [s, 0], fields := #[], vtable := [(ss, qs), (qs, qs)] }
+    else none
+  sys := fun _ => none
+  native := fun _ _ _ _ => .fail .stuck
+
+/-- Its reflective data: the classes by name, and what each declares. -/
+def metaOf (d s q t ss qs : Nat) : Meta :=
+  { declared := fun _ _ => none, declaring := fun _ => none, simpleName := fun _ => none, enclosing := fun _ => none,
+    fields := fun _ => [], classFlags := fun _ => 0, nestHost := fun _ => none, imageHas := fun _ _ => false,
+    imageData := fun _ _ => none, otherClass := fun _ => none,
+    classNamed := fun n => if n = "Demo" then some d else if n = "Shape" then some s else if n = "Square" then some q else none,
+    execs := fun c => if c = d then [execOf "twice" t 9] else if c = s then [execOf "sides" ss 1]
+                      else if c = q then [execOf "sides" qs 1] else [] }
+
+/-- Two programs: the same methods, other ids. -/
+def progA : Program := prog 7 8 9 3 4 5
+def metaA : Meta := metaOf 7 8 9 3 4 5
+def progB : Program := prog 120 31 45 2001 17 640
+def metaB : Meta := metaOf 120 31 45 2001 17 640
+
+/-- **The statement, once**: `Demo.twice` returns twice its argument (as an `int`), and leaves
+    the heap as it is. -/
+def TwiceSpec (refl : Meta) (P : Program) : Prop :=
+  ∀ x : I32, RunsEntry refl P "Demo.twice:(I)I" [.int x] {} (.returned (some (.int (x + x))) {})
+
+/-- **And once for an instance method**: `Shape.sides` called on a `Square` returns 4. -/
+def SidesSpec (refl : Meta) (P : Program) (sq : Nat) : Prop :=
+  ∀ h : Heap, h.get? 0 = some (.obj sq #[]) → RunsEntry refl P "Shape.sides:()I" [.ref (.addr 0)] h (.returned (some (.int 4#32)) h)
+
+/-- Where each program has the methods — the lemmas `scripts/entries.py` writes for a
+    generated program, here by hand. -/
+theorem twiceA : Resolves metaA progA "Demo.twice:(I)I" 7 3 .static := Resolves.intro (by kernel_rfl)
+theorem twiceB : Resolves metaB progB "Demo.twice:(I)I" 120 2001 .static := Resolves.intro (by kernel_rfl)
+theorem sidesA : Resolves metaA progA "Shape.sides:()I" 8 4 .virtual := Resolves.intro (by kernel_rfl)
+theorem sidesB : Resolves metaB progB "Shape.sides:()I" 31 17 .virtual := Resolves.intro (by kernel_rfl)
+
+theorem twice_A : TwiceSpec metaA progA := by
+  intro x
+  exact runsEntry_of_run twiceA 10 (by kernel_rfl)
+
+theorem twice_B : TwiceSpec metaB progB := by
+  intro x
+  exact runsEntry_of_run twiceB 10 (by kernel_rfl)
+
+/-- Dispatch: the entry names `Shape.sides`; the receiver is a `Square`; what runs is
+    `Square.sides`. -/
+theorem sides_A : SidesSpec metaA progA 9 := by
+  intro h h0
+  refine runsEntry_of_run sidesA 10 ?_
+  simp only [run, invokeStep, EntryKind.target, resolve, Heap.dispatchClass, h0, selectFor]
+  rfl
+
+theorem sides_B : SidesSpec metaB progB 45 := by
+  intro h h0
+  refine runsEntry_of_run sidesB 10 ?_
+  simp only [run, invokeStep, EntryKind.target, resolve, Heap.dispatchClass, h0, selectFor]
+  rfl
+
+/-- The owner of an entry is what comes before the dot. -/
+theorem owner_plain : entryOwner "Demo.twice:(I)I" = "Demo" := by decide
+theorem owner_nested : entryOwner "a/b/Outer$Inner.<init>:(La/b/Outer;)V" = "a/b/Outer$Inner" := by decide
+
+/-- A class that is an interface. -/
+def ifaceProg : Program :=
+  { prog 7 8 9 3 4 5 with classes := fun c => if c = 8 then some { name := "Shape", isInterface := true, supers := [0], fields := #[] } else none }
+
+/-- The way in follows the access flags (8 static, 2 private) and the name of a constructor;
+    an instance method of an interface is entered by `invokeinterface`; static comes first. -/
+theorem kind_static : entryKind progA 8 (execOf "sides" 4 9) = .static := by decide
+theorem kind_static_private : entryKind progA 8 (execOf "sides" 4 10) = .static := by decide
+theorem kind_constructor : entryKind progA 8 (execOf "<init>" 4 1) = .special := by decide
+theorem kind_private : entryKind progA 8 (execOf "sides" 4 2) = .special := by decide
+theorem kind_virtual : entryKind progA 8 (execOf "sides" 4 1) = .virtual := by decide
+theorem kind_interface : entryKind ifaceProg 8 (execOf "sides" 4 1) = .interface := by decide
+theorem kind_interface_static : entryKind ifaceProg 8 (execOf "sides" 4 9) = .static := by decide
+theorem kind_interface_private : entryKind ifaceProg 8 (execOf "sides" 4 2) = .special := by decide
+
+/-- What each kind calls. -/
+theorem targets : [EntryKind.static, .special, .virtual, .interface].map (·.target 8 4) =
+    [.static 8 4, .special 4, .virtual 4, .interface 8 4] := by decide
+
+/-- A name the program does not have, or has in another class, resolves to nothing; so does
+    one whose method is not part of the program. -/
+theorem unknown_class : entryOf metaA progA "Nothing.twice:(I)I" = none := by decide
+theorem unknown_method : entryOf metaA progA "Demo.thrice:(I)I" = none := by decide
+theorem other_class : entryOf metaA progA "Shape.twice:(I)I" = none := by decide
+theorem not_in_program :
+    entryOf { metaA with execs := fun c => if c = 7 then [{ execOf "twice" 3 9 with id := none }] else [] } progA "Demo.twice:(I)I" = none := by
+  decide
+
+end Entries
 
 end JVM.Props

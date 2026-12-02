@@ -814,6 +814,21 @@ specification or, where that is silent, from what HotSpot does.
   with `o`". The model is deterministic for a fixed environment (`Runs.unique`), so this
   pins the behaviour down.
 
+- **Methods named by signature** (`JVM/Entry.lean`). A statement may name a method as
+  `owner.name:descriptor` instead of by the ids the converter gave the class and the method:
+  `JVM.RunsEntry Gen.refl (Gen.Prog env) "com/thealgorithms/maths/GCD.gcd:(II)I" args h o`.
+  Such a statement reads the same for every program that has the method. What it means is
+  read off the program: the class is the one the program has under the owner's name
+  (`Meta.classNamed`, the table the program's reflection uses), the method the one of its
+  declared methods (`Meta.execs`) whose name in the program is the entry — a function, so
+  one method or none —, and the call is the one the method's access flags give: a static
+  method by `invokestatic`, a constructor or private method by `invokespecial`, any other
+  by `invokevirtual`/`invokeinterface` on the receiver (the first argument), where the
+  model's dispatch decides what runs. `Gen/Entries.lean` (`scripts/entries.py`, for the
+  methods `Specs/*/registry.json` and `Specs/*/entries.txt` name) proves where the program
+  has each; the kernel checks those lemmas by evaluation, so a wrong id there is a build
+  failure, not a wrong statement.
+
 ## What the differential tests compare
 
 The harness (`tools/.../Harness.java`) runs methods of the subject on the real JVM, the

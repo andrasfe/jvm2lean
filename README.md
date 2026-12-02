@@ -182,6 +182,7 @@ real JVM, down to the fields of every object involved.
 | path | contents |
 |---|---|
 | `JVM/Float.lean`, `Basic.lean`, `Instr.lean`, `Semantics.lean`, `Exec.lean`, `Native.lean` | the trusted model |
+| `JVM/Entry.lean` | methods named by signature in statements (`Resolves`, `RunsEntry`); `Gen/Entries.lean` (`scripts/entries.py`) places the methods the specifications name |
 | `JVM/Steps.lean`, `Threads.lean`, `ThreadsOne.lean` | the semantics one step at a time (proved equal to `JVM.run`), the machine with several threads built from those steps (trusted), and the proof that on one thread it is `JVM.run` |
 | `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean`, `Props.lean` | lifting theory, proof automation, properties of the model (kernel-checked) |
 | `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |

@@ -735,6 +735,7 @@ public final class Transcriber {
             MethodIr r = new MethodIr(m.owner.name, m.name, m.desc, m.owner.fromJdk);
             r.isStatic = m.isStatic();
             r.isAbstract = m.isAbstract();
+            r.isPrivate = m.isPrivate();
             return r;
         });
     }

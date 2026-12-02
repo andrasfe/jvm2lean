@@ -260,6 +260,7 @@ public final class Ir {
         public final boolean fromJdk;
         public boolean isStatic;
         public boolean isAbstract;
+        public boolean isPrivate;
         /** No bytecode is transcribed: the Lean model decides ({@code JVM.nativeCall}). */
         public boolean isNative;
         /** {@link #isNative} and the Lean model implements it. */

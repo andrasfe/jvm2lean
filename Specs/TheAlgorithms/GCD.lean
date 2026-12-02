@@ -5,6 +5,7 @@
 import Specs.Lib
 import Specs.JDK
 import Gen.Facts.com_thealgorithms_maths_GCD
+import Gen.Entries
 
 open JVM Gen SpecLib
 open Gen.com_thealgorithms_maths_GCD
@@ -143,5 +144,14 @@ theorem gcd_negative_throws (env : Env) :
     (∃ a h', Calls (Prog env) cls gcd_II_I.id [.int (-5#32), .int (-3#32)] {} (.threw a h') ∧
       IsExn h' a java_lang_ArithmeticException.cls) :=
   ⟨throws_of_run 100000 (by kernel_rfl), throws_of_run 100000 (by kernel_rfl), throws_of_run 100000 (by kernel_rfl)⟩
+
+/-- `gcd_correct`, with the method named by its signature (`JVM.RunsEntry`): the statement
+    names no id of the generated program, and reads the same for any program that has the
+    method. -/
+theorem gcd_correct_by_name (env : Env) (a b : I32) (h : Heap) (hm : MathReady h) (ha : 0 ≤ a.toInt) (hb : 0 ≤ b.toInt) :
+    ∃ r : I32, RunsEntry refl (Prog env) "com/thealgorithms/maths/GCD.gcd:(II)I" [.int a, .int b] h
+        (.returned (some (.int r)) h) ∧ r.toNat = Nat.gcd a.toNat b.toNat := by
+  obtain ⟨r, hc, hg⟩ := gcd_correct env a b h hm ha hb
+  exact ⟨r, (runsEntry_static (Gen.Entries.«com/thealgorithms/maths/GCD.gcd:(II)I» env)).2 hc, hg⟩
 
 end Specs.GCD
