@@ -268,6 +268,168 @@ public class Gaps_ {
             + "," + rawL + "," + direct.get(1) + "," + new String(backC);
     }
 
+    /** Parts of an array written to a file and read from one: the parts there are, and those
+     *  there are not. */
+    public static String streamBounds(int a) throws IOException {
+        int[][] parts = {{0, 4}, {-1, 2}, {1, -1}, {3, 2}, {4, 0}, {5, 0}, {2, 2}, {0, 5}, {Integer.MAX_VALUE, 1}, {1, Integer.MAX_VALUE},
+                         {0, 0}, {3, 1}, {-1, 0}, {0, -1}, {4, 1}, {1, 3}};
+        int[] part = parts[a & 15];
+        byte[] four = {(byte) (65 + (a & 7)), 66, 67, 68};
+        StringBuilder sb = new StringBuilder();
+        File f = new File("bounds" + (a & 15));
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            out.write(four, part[0], part[1]);
+            sb.append("written");
+        } catch (RuntimeException e) {
+            sb.append(of(e));
+        }
+        sb.append(' ').append(f.length());
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "rw")) {
+            raf.seek(1);
+            try {
+                raf.write(four, part[0], part[1]);
+                sb.append(" written");
+            } catch (RuntimeException e) {
+                sb.append(' ').append(of(e));
+            }
+            sb.append(' ').append(raf.length()).append(' ').append(raf.getFilePointer());
+            raf.seek(0);
+            byte[] back = new byte[4];
+            try {
+                sb.append(' ').append(raf.read(back, part[0], part[1]));
+            } catch (RuntimeException e) {
+                sb.append(' ').append(of(e));
+            }
+            sb.append(java.util.Arrays.toString(back));
+        }
+        Files.write(f.toPath(), new byte[] {1, 2, 3, 4, 5, 6});
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] back = new byte[4];
+            try {
+                sb.append(' ').append(in.read(back, part[0], part[1]));
+            } catch (RuntimeException e) {
+                sb.append(' ').append(of(e));
+            }
+            sb.append(java.util.Arrays.toString(back)).append(in.available());
+        }
+        return sb.toString();
+    }
+
+    /** Skipping in a file: forwards past its end, backwards to its beginning and before it. */
+    public static String skips(int a) throws IOException {
+        File f = new File("skips" + (a & 7));
+        Files.write(f.toPath(), new byte[] {10, 11, 12, 13, 14, 15, 16, 17});
+        long[] steps = {-3, -2, -4, 5, 6, 100, 0, -1, 1, Long.MIN_VALUE, -5, 3, 2, -6, 7, 4};
+        StringBuilder sb = new StringBuilder();
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            sb.append(in.read()).append(in.read()).append(in.read()).append(' ').append(in.available());
+            try {
+                sb.append(' ').append(in.skip(steps[a & 15]));
+            } catch (IOException e) {
+                sb.append(' ').append(of(e));
+            }
+            sb.append(' ').append(in.available()).append(' ').append(in.read());
+            try {
+                sb.append(' ').append(in.skip(steps[(a >> 4) & 15]));
+            } catch (IOException e) {
+                sb.append(' ').append(of(e));
+            }
+            sb.append(' ').append(in.available()).append(' ').append(in.read());
+        }
+        return sb.toString();
+    }
+
+    /** Copies between arrays that do not fit, each for one reason: where the copy begins,
+     *  where it ends, or its length. */
+    public static String copies(int a) {
+        int[][] how = {{0, 2, 0, 5}, {0, 2, 0, 3}, {4, 2, 0, 0}, {3, 2, 0, 0}, {0, 2, 3, 0}, {2, 5, 0, 2}, {0, 5, 4, 2}, {0, 2, 0, -1},
+                       {-1, 2, 0, 1}, {0, 2, -1, 1}, {0, 2, 2, 0}, {1, 2, 0, 2}, {3, 2, 2, 0}, {0, 3, 0, 3}, {-1, 2, -1, -1}, {0, 2, 0, Integer.MIN_VALUE}};
+        int[] h = how[a & 15];
+        StringBuilder sb = new StringBuilder();
+        int[] ints = {1 + a, 2, 3};
+        long[] longs = {1L + a, 2, 3};
+        Object[] objects = {"a", "b", "c"};
+        char[] chars = {'x', 'y', 'z'};
+        try {
+            int[] to = new int[h[1]];
+            System.arraycopy(ints, h[0], to, h[2], h[3]);
+            sb.append(java.util.Arrays.toString(to));
+        } catch (RuntimeException e) {
+            sb.append(of(e));
+        }
+        try {
+            long[] to = new long[h[1]];
+            System.arraycopy(longs, h[0], to, h[2], h[3]);
+            sb.append(' ').append(java.util.Arrays.toString(to));
+        } catch (RuntimeException e) {
+            sb.append(' ').append(of(e));
+        }
+        try {
+            Object[] to = new Object[h[1]];
+            System.arraycopy(objects, h[0], to, h[2], h[3]);
+            sb.append(' ').append(java.util.Arrays.toString(to));
+        } catch (RuntimeException e) {
+            sb.append(' ').append(of(e));
+        }
+        try {
+            char[] to = new char[h[1]];
+            System.arraycopy(chars, h[0], to, h[2], h[3]);
+            sb.append(' ').append(new String(to).replace('\0', '.'));
+        } catch (RuntimeException e) {
+            sb.append(' ').append(of(e));
+        }
+        return sb.toString();
+    }
+
+    /** Arrays made by reflection: of no element, of a negative number of them, of as many
+     *  dimensions as an array can have, and of one more. */
+    public static String arraysNew(int a) {
+        int[] sizes = {0, -1, 1, 3, Integer.MIN_VALUE, -2, 2, 0};
+        int n = sizes[a & 7];
+        StringBuilder sb = new StringBuilder();
+        for (Class<?> c : new Class<?>[] {int.class, String.class, long.class, boolean[].class}) {
+            try {
+                Object made = java.lang.reflect.Array.newInstance(c, n);
+                sb.append(made.getClass().getSimpleName()).append(java.lang.reflect.Array.getLength(made)).append(' ');
+            } catch (RuntimeException e) {
+                sb.append(of(e)).append(' ');
+            }
+        }
+        Class<?> deep = int.class;
+        for (int i = 0; i < 253 + (a & 3); i++) {
+            try {
+                deep = deep.arrayType();
+            } catch (RuntimeException e) {
+                sb.append("at ").append(i).append(' ').append(e.getClass().getSimpleName()).append(' ');
+                break;
+            }
+        }
+        try {
+            Object made = java.lang.reflect.Array.newInstance(deep, 0);
+            sb.append(made.getClass().getName().lastIndexOf('[') + 1);
+        } catch (RuntimeException e) {
+            sb.append(of(e));
+        }
+        try {
+            sb.append(' ').append(java.lang.reflect.Array.newInstance(void.class, 1));
+        } catch (RuntimeException e) {
+            sb.append(' ').append(of(e));
+        }
+        return sb.toString();
+    }
+
+    /** The time of a file's last change, set through {@code java.io.File}: to the beginning
+     *  of 1970, to a later moment; of a file, of a directory, of what is not there. */
+    public static String modified(int a) throws IOException {
+        File f = new File("modified" + (a & 3));
+        Files.writeString(f.toPath(), "m");
+        File d = new File("modifiedDir" + (a & 3));
+        d.mkdir();
+        long t = (a & 4) == 0 ? 0 : 1_000L * (a & 0xFFFF) + (a & 8) * 100;
+        return f.setLastModified(t) + " " + f.lastModified() + " " + d.setLastModified(t + 2000) + " " + d.lastModified()
+            + " " + new File("modifiedNone").setLastModified(t) + " " + Files.getLastModifiedTime(f.toPath()).toMillis();
+    }
+
     /** No terminal: the tests do not run on one. */
     public static String console() {
         return String.valueOf(System.console() == null);

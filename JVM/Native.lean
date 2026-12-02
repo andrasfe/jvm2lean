@@ -1007,6 +1007,8 @@ def Heap.fdWrite (h : Heap) (n : Nat) (bytes : List Nat) : Option Heap :=
   | some pc, some dc =>
     (match h.get? pc, h.get? dc with
      | some (.larr _ p), some (.iarr _ d) =>
+       -- (writing no bytes is nothing: not even a file that grows to the position, POSIX `write`)
+       bif bytes.isEmpty then some h else
        let pos := bif (h.named.lookup (key ++ " append")).isSome then d.size else (p.getD 0 0#64).toNat
        let old := d.toList
        let new := old.take pos ++ List.replicate (pos - old.length) 0#32 ++
@@ -3144,6 +3146,7 @@ def Heap.fdReadInto (h : Heap) (d : Array I32) (pos : Nat) (addr len : Nat) : Op
 
 /-- The contents of a file with `bytes` written at `pos`. -/
 def spliceBytes (d : Array I32) (pos : Nat) (bytes : List Nat) : Array I32 :=
+  bif bytes.isEmpty then d else
   (d.toList.take pos ++ List.replicate (pos - d.size) 0#32 ++ bytes.map byteOf ++
     d.toList.drop (pos + bytes.length)).toArray
 
@@ -7343,7 +7346,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
          (match writeOut P h s (((d.toList.drop off.toNat).take len.toNat).map fun x => x.toNat % 256) with
           | .ok r => r
           | .error msg => throwNamed refl "ioException" (utf16 msg) h)
-       else .fail (.unsupported "FileOutputStream.writeBytes outside the array")
+       else throwNamed refl "indexOutOfBounds" [] h
      | o => .fail (badObj o))
   | "java/io/FileOutputStream.write:(IZ)V", [.ref s, .int b, .int _] =>
     (match writeOut P h s [b.toNat % 256] with
