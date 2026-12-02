@@ -248,6 +248,26 @@
     2460
    ],
    "quote": "In either case, if no such character occurs in this string, then {@code -1} is returned."
+  },
+  {
+   "id": "HexToOct.javadoc.hexToDecimal",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/conversions/HexToOct.java",
+   "lines": [
+    13,
+    16
+   ],
+   "quote": "Converts a Hexadecimal number to a Decimal number."
+  },
+  {
+   "id": "HexToOct.javadoc.hexToDecimal.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/conversions/HexToOct.java",
+   "lines": [
+    16,
+    16
+   ],
+   "quote": "@return The Decimal equivalent as an integer."
   }
  ],
  "claims": [
@@ -620,6 +640,25 @@
     "Specs.JDKString.setWidth_signExtend8",
     "Specs.JDKString.byte_eq_iff",
     "Specs.JDKString.scanFrom_eq_findIdx"
+   ]
+  },
+  {
+   "id": "HexToOct.hexToDecimal.value",
+   "method": "com/thealgorithms/conversions/HexToOct.hexToDecimal:(Ljava/lang/String;)I",
+   "evidence": [
+    "HexToOct.javadoc.hexToDecimal",
+    "HexToOct.javadoc.hexToDecimal.return"
+   ],
+   "statement": "For a string whose upper-case form (what toUpperCase() returns: a hypothesis, it depends on the default locale) consists of hexadecimal digits, the method returns their value computed as 16 * value + digit in int arithmetic - the decimal equivalent while it is below 2^31, wrapping above (eight digits or more can give a negative number) - in every environment, given the string classes are ready and the literal it interns is the string of its characters.",
+   "verdict": "characterised",
+   "theorems": [
+    "Specs.HexToOct.hexToDecimal_correct"
+   ],
+   "lemmas": [
+    "Specs.HexToOct.hexChars_findIdx",
+    "Specs.HexToOct.hexChars_lt",
+    "Specs.HexToOct.digitOf_lt",
+    "Specs.HexToOct.loop"
    ]
   }
  ]
