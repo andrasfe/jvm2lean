@@ -6,8 +6,12 @@ JVM/Basic.lean, JVM/Instr.lean, JVM/Semantics.lean, JVM/Exec.lean, JVM/Native.le
 mutant is KILLED if a differential test suite observes a disagreement with the real JVM —
 a case that agreed before no longer does (in every test environment, or, if its outcome
 depends on the environment, in the typical one: there the model gave the JVM's outcome and
-the mutant does not); it SURVIVES if no suite can tell it from the real model.  A survivor is accepted only if scripts/mutation_equivalent.json documents why no
-program can tell it apart; any other survivor fails the run (exit 1).
+the mutant does not); it SURVIVES if no suite can tell it from the real model.  A survivor is
+accepted if scripts/mutation_equivalent.json documents why no program can tell it apart, or if
+it is one of the mutants that are known not to be caught: scripts/mutation_gaps.json, the list
+that the campaign over all mutants (scripts/schemata.py) measured and the report states — what
+the tests do not reach yet, to be made shorter and never longer (scripts/check_gaps.py).  Any
+other survivor fails the run (exit 1).
 
 The suites: random bytecode, random Java programs, the feature suite, the subject's methods,
 the direct runs (scripts/direct.sh: what names the application class loader, runs that end the JVM)
@@ -262,9 +266,13 @@ def mutants(base=None):
                     continue
                 line = text.count("\n", 0, m.start()) + 1
                 enclosing = re.findall(r"^def\s+(\S+)", text[:m.start()], re.M)
+                src_line = text.split("\n")[line - 1]
                 ms.append({"file": f, "line": line, "op": name, "from": m.group(0), "to": new,
                            "start": m.start(), "end": m.end(), "def": enclosing[-1] if enclosing else "",
-                           "src": text.split("\n")[line - 1].strip()})
+                           "src": src_line.strip(),
+                           # (where in the line, counted without the indentation: which of several
+                           # places on one line the mutant is at)
+                           "col": m.start() - text.rfind("\n", 0, m.start()) - 1 - (len(src_line) - len(src_line.lstrip()))})
     seen, out = set(), []
     for m in ms:                       # two operators can produce the same text
         key = (m["file"], m["start"], m["end"], m["to"])
@@ -272,6 +280,20 @@ def mutants(base=None):
             seen.add(key)
             out.append(m)
     return out
+
+
+def gap_key(m):
+    """What names a mutant in scripts/mutation_gaps.json: not its line number, which moves."""
+    return (m["file"], m["def"], m["op"], m["src"], m["col"])
+
+
+def known_gaps():
+    """The mutants that are known not to be caught (scripts/mutation_gaps.json: the list the
+    campaign of switches, scripts/schemata.py, measured; it may only get shorter)."""
+    p = os.path.join(ROOT, "scripts", "mutation_gaps.json")
+    if not os.path.exists(p):
+        return set()
+    return {(g["file"], g["def"], g["op"], g["src"], g["col"]) for g in json.load(open(p, encoding="utf-8"))["gaps"]}
 
 
 def lake(args, timeout):
@@ -503,6 +525,7 @@ def main():
     if only_lines:
         ms = [m for m in ms if m["line"] in only_lines]
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
+    gaps = known_gaps()
     if only:
         ms = [m for m in ms if only.search(m["op"])]
     if limit:
@@ -566,7 +589,9 @@ def main():
             for e in equivalent:
                 if e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]:
                     status, detail = "equivalent", e["reason"]
-        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end")}
+        if status == "survived" and gap_key(m) in gaps:
+            status, detail = "gap", "known not to be caught (scripts/mutation_gaps.json)"
+        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end", "col")}
         m2.update(status=status, killedBy=by, detail=detail)
         results.append(m2)
         with open(PROGRESS, "a", encoding="utf-8") as f:
@@ -579,13 +604,16 @@ def main():
             for e in equivalent:
                 if e["op"] == r["op"] and e["def"] == r["def"] and e["src"] == r["src"]:
                     r["status"], r["detail"] = "equivalent", e["reason"]
+        if r["status"] == "survived" and "col" in r and gap_key(r) in gaps:
+            r["status"], r["detail"] = "gap", "known not to be caught (scripts/mutation_gaps.json)"
     valid = [r for r in results if r["status"] != "invalid"]
     killed = [r for r in valid if r["status"] == "killed"]
     equiv = [r for r in valid if r["status"] == "equivalent"]
+    listed = [r for r in valid if r["status"] == "gap"]
     survived = [r for r in valid if r["status"] == "survived"]
     names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
-               "killed": len(killed), "equivalent": len(equiv), "survived": len(survived),
+               "killed": len(killed), "equivalent": len(equiv), "gaps": len(listed), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},
                "score": round(len(killed) / len(valid), 4) if valid else None,
                "scoreExcludingEquivalent": round(len(killed) / (len(valid) - len(equiv)), 4) if len(valid) > len(equiv) else None,

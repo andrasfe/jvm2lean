@@ -53,7 +53,9 @@ commit. Numbers and findings are in [`REPORT.md`](REPORT.md); what has to be tru
    javac, a suite of hand-written programs (one per language or library feature), and the
    subject's own methods run on HotSpot and in the compiled Lean model. Return values,
    exceptions and their messages, the contents of array arguments and the bytes written to
-   standard output must be identical. Mutants of the model must be caught.
+   standard output must be identical. Mutants of the model must be caught — or be on the
+   published list of those the tests do not catch yet (`scripts/mutation_gaps.json`,
+   numbers in `REPORT.md`), which may only get shorter.
 7. **Specify**: every formal claim cites a quote (file, line) from Javadoc, tests or the JDK
    documentation. The subject's unit-test assertions become theorems mechanically.
 
@@ -143,7 +145,8 @@ byte for byte, and `Gen.digest` records what it must be.
 | model vs. JVM on the subject | `scripts/subjecttest.sh` |
 | unit-test assertions → theorems | `scripts/tests2lean.py ...` (see `scripts/ci.sh`) |
 | citation and counterexample gate | `scripts/check_evidence.py ...` |
-| mutation testing | `scripts/mutate.py [--limit N]` |
+| mutation testing: a sample, each mutant built | `scripts/mutate.py [--limit N]` |
+| ... all mutants as switches in one interpreter (what no test catches) | `scripts/schemata.py build`, `cover`, `judge`, `gaps` |
 
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
 

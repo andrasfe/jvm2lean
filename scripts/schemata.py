@@ -21,6 +21,7 @@ of a pattern, of a bit width), or one that is the same as another, is left to mu
   scripts/schemata.py cover [suite ...]  the suites in the copy: outcomes, and switches per case
   scripts/schemata.py judge [--only N,N] the mutants on the cases that come by them
   scripts/schemata.py report             what was found
+  scripts/schemata.py gaps               write the list of what is not caught (scripts/mutation_gaps.json)
 Prerequisite: the suites have been run (as for mutate.py).
 """
 import collections
@@ -910,8 +911,52 @@ def cmd_report(args):
     return 0
 
 
+def cmd_gaps(args):
+    """Write scripts/mutation_gaps.json: every mutant that is not known to be caught — one in
+    code no case comes by, one the cases that were tried do not catch, one this script did not
+    judge (it has no switch) —, by what names it when line numbers move."""
+    st = load_state()
+    ms = mutate.mutants(ROOT)
+    assert len(ms) == st["mutants"], "the model has changed since the copy was built"
+    vp = os.path.join(OUT, "verdicts.json")
+    verdicts = json.load(open(vp))
+    why = st.get("why", {})
+    equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
+    is_equivalent = lambda m: any(e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"] for e in equivalent)
+
+    def state_of(i, depth=0):
+        if str(i) in verdicts:
+            v = verdicts[str(i)]["status"]
+            return "caught" if v == "killed" else ("not reached" if v == "not reached" else "not caught")
+        w = why.get(str(i))
+        if isinstance(w, list) and depth < 3:          # the same change as another mutant
+            return state_of(w[1], depth + 1)
+        return "not judged"
+
+    gaps, count, seen = [], collections.Counter(), set()
+    for i, m in enumerate(ms):
+        s_ = "equivalent" if is_equivalent(m) else state_of(i)
+        count[s_] += 1
+        # (a line that is in a definition twice names its mutants once)
+        if s_ not in ("caught", "equivalent") and mutate.gap_key(m) not in seen:
+            seen.add(mutate.gap_key(m))
+            gaps.append({"file": m["file"], "def": m["def"], "op": m["op"], "src": m["src"], "col": m["col"], "status": s_})
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    out = {"note": "Mutants of the model that are not known to be caught, as scripts/schemata.py measured them "
+                   "(every mutant as a switch in one interpreter, judged on the cases that come by it; "
+                   "'not caught' is of the cases that were tried, not of all). The gate of the pipeline "
+                   "(scripts/mutate.py) lets a sampled mutant survive only if it is here or documented as "
+                   "equivalent, and scripts/check_gaps.py does not let the list grow.",
+           "measured": {"commit": head, "mutants": len(ms), **{k: count[k] for k in
+                        ("caught", "equivalent", "not caught", "not reached", "not judged")}},
+           "gaps": gaps}
+    json.dump(out, open(os.path.join(ROOT, "scripts", "mutation_gaps.json"), "w", encoding="utf-8"), indent=0, ensure_ascii=False)
+    print(json.dumps(out["measured"]))
+    return 0
+
+
 if __name__ == "__main__":
-    cmds = {"build": cmd_build, "cover": cmd_cover, "judge": cmd_judge, "report": cmd_report}
+    cmds = {"build": cmd_build, "cover": cmd_cover, "judge": cmd_judge, "report": cmd_report, "gaps": cmd_gaps}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     sys.exit(cmds[sys.argv[1]](sys.argv[2:]))

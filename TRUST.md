@@ -87,6 +87,17 @@ specification or, where that is silent, from what HotSpot does.
   called `dup` — and a directory stream was not the `SecureDirectoryStream` it is on a real
   system.) The model therefore has the natives of the JDK it is tested with, macOS's, and
   not those of the JDK for another system.
+  How far the tests go is measured, not assumed: `scripts/schemata.py` puts every mutant
+  of the model into one interpreter as a switch and judges each on the test cases that come
+  by it. A large part of the mutants is not caught — some in code that no test case
+  executes, more in code the cases reach without showing the difference; nearly all of
+  them in the native methods. `scripts/mutation_gaps.json` lists them and `REPORT.md` gives
+  the numbers. **For the listed parts of the model, agreement with the JVM in the tests is
+  weaker evidence than for the rest: a fault there could go unnoticed.** The pipeline's
+  mutation step takes a sample and builds each mutant; it fails if one survives that is
+  neither documented as indistinguishable nor on the list, and `scripts/check_gaps.py`
+  fails if the list is longer than on the branch the work lands on — the list is made
+  shorter by tests, never longer by entries.
   The `Math` cases their Javadoc fixes exactly (NaN, zeros, infinities, and the results of
   `sqrt`, `floor`, `ceil`, `rint`, `round`, `fma`, `abs`, exact powers) are exact in the
   model. `StrictMath` is bytecode and exact.

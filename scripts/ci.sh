@@ -28,7 +28,7 @@ if [ "$FROM" -gt 1 ]; then
   : "${BASE:?FROM needs BASE, the commit on which the steps before it passed}"
   [ "$FROM" -ge 9 ] || { echo "FROM: 9 or later (the steps before it read the same sources as one another)" >&2; exit 1; }
   # what only the steps from 9 on read (and this script, which the run on BASE had as it was then)
-  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md')
+  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/mutation_gaps.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md')
   if ! git diff --quiet "$BASE" HEAD -- . "${LATER[@]}" || [ -n "$(git status --porcelain --untracked-files=no -- . "${LATER[@]}")" ]; then
     echo "FROM=$FROM: the tree differs from $BASE in what the steps before $FROM read:" >&2
     { git diff --stat "$BASE" HEAD -- . "${LATER[@]}"; git status --porcelain --untracked-files=no -- . "${LATER[@]}"; } >&2
@@ -138,6 +138,9 @@ python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/te
 fi
 
 if step 12 "mutation testing of the model"; then
+# the list of mutants that are known not to be caught names mutants of this model, and is not
+# longer than the one on the branch this is to land on
+python3 scripts/check_gaps.py
 case "${MUTATION:-sample}" in
   skip) echo "skipped" ;;
   full) python3 scripts/mutate.py ;;
