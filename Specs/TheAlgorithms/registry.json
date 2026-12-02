@@ -268,6 +268,70 @@
     16
    ],
    "quote": "@return The Decimal equivalent as an integer."
+  },
+  {
+   "id": "jdk.StringBuilder.new",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringBuilder.java",
+   "lines": [
+    101,
+    102
+   ],
+   "quote": "Constructs a string builder with no characters in it and an initial capacity of 16 characters."
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.char",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    878,
+    879
+   ],
+   "quote": "The argument is appended to the contents of this sequence. The length of this sequence increases by {@code 1}."
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.char.return",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    887,
+    887
+   ],
+   "quote": "@return  a reference to this object."
+  },
+  {
+   "id": "jdk.CharSequence.toString",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/CharSequence.java",
+   "lines": [
+    125,
+    127
+   ],
+   "quote": "Returns a string containing the characters in this sequence in the same order as this sequence.  The length of the string will be the length of this sequence."
+  },
+  {
+   "id": "AlternativeStringArrange.javadoc.arrange",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/strings/AlternativeStringArrange.java",
+   "lines": [
+    23,
+    23
+   ],
+   "quote": "Arranges two strings by alternating their characters."
+  },
+  {
+   "id": "AlternativeStringArrange.javadoc.arrange.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/strings/AlternativeStringArrange.java",
+   "lines": [
+    29,
+    29
+   ],
+   "quote": "@return a new string with characters from both strings arranged alternately"
   }
  ],
  "claims": [
@@ -666,6 +730,82 @@
     "Specs.HexToOct.hexChars_lt",
     "Specs.HexToOct.digitOf_lt",
     "Specs.HexToOct.loop"
+   ]
+  },
+  {
+   "id": "StringBuilder.latin1",
+   "method": "java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;",
+   "evidence": [
+    "jdk.StringBuilder.new",
+    "jdk.AbstractStringBuilder.append.char",
+    "jdk.AbstractStringBuilder.append.char.return",
+    "jdk.CharSequence.toString"
+   ],
+   "statement": "In a heap in which the classes the builder uses are ready (SBReady): new StringBuilder() makes an empty builder with an array of 16 bytes; append(c) of a character below 256 to a builder of fewer than 15 characters adds c at the end and returns the builder, changing only the builder and its array; toString() of a builder of 1 to 15 characters returns a new string (LATIN1) of exactly those characters, changing no object that was there before. Through the lifted bytecode of StringBuilder, AbstractStringBuilder, Arrays.copyOfRange and String(AbstractStringBuilder, Void), and the model's System.arraycopy (its branch of the native dispatch, by kernel evaluation) and Object.<init>. Not covered: growth of the array (16 characters or more), characters of 256 or more (UTF16 builders), the empty builder's toString.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.sb_new",
+    "Specs.JDKString.sb_append",
+    "Specs.JDKString.sb_toString"
+   ],
+   "lemmas": [
+    "Specs.JDKString.get?_lt",
+    "Specs.JDKString.get?_alloc_lt",
+    "Specs.JDKString.get?_alloc_self",
+    "Specs.JDKString.size_alloc",
+    "Specs.JDKString.get?_put_ne",
+    "Specs.JDKString.get?_put_self",
+    "Specs.JDKString.size_put",
+    "Specs.JDKString.StringReady.put",
+    "Specs.JDKString.StringReady.alloc",
+    "Specs.JDKString.StrFields.put",
+    "Specs.JDKString.StrFields.alloc",
+    "Specs.JDKString.StrFields.lt",
+    "Specs.JDKString.object_init",
+    "Specs.JDKString.nativeCall_arraycopy",
+    "Specs.JDKString.arraycopy_runs",
+    "Specs.JDKString.min_int",
+    "Specs.JDKString.SBReady.of_statics",
+    "Specs.JDKString.Frame.refl",
+    "Specs.JDKString.Frame.trans",
+    "Specs.JDKString.Frame.alloc",
+    "Specs.JDKString.Frame.put",
+    "Specs.JDKString.runs_special",
+    "Specs.JDKString.StrFields.frame",
+    "Specs.JDKString.coderFromChar_calls",
+    "Specs.JDKString.needsNewBuffer_calls",
+    "Specs.JDKString.isLatin1B_calls",
+    "Specs.JDKString.foldl_size",
+    "Specs.JDKString.copyStep_size",
+    "Specs.JDKString.copyStep_size'",
+    "Specs.JDKString.copyWithin_getElem?",
+    "Specs.JDKString.sb_length",
+    "Specs.JDKString.copyOfRange_calls",
+    "Specs.JDKString.byte_char",
+    "Specs.JDKString.sb_getValue",
+    "Specs.JDKString.sb_isLatin1"
+   ]
+  },
+  {
+   "id": "AlternativeStringArrange.arrange.equal",
+   "method": "com/thealgorithms/strings/AlternativeStringArrange.arrange:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+   "evidence": [
+    "AlternativeStringArrange.javadoc.arrange",
+    "AlternativeStringArrange.javadoc.arrange.return"
+   ],
+   "statement": "For two strings of LATIN1 characters of the same length, 1 to 7, in a heap in which the classes the builder uses are ready: arrange returns a new string of their characters taken in turn (first[0], second[0], first[1], ...), and changes no object that was there before - in every environment. The loop is proved by induction with its invariant (the builder holds the alternation of the first i characters). Not covered: strings of different lengths (the substring branch), length 0, lengths above 7 (the builder's array grows), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.AlternativeStringArrange.arrange_correct"
+   ],
+   "lemmas": [
+    "Specs.AlternativeStringArrange.Frame.weaken",
+    "Specs.AlternativeStringArrange.alternate_take_succ",
+    "Specs.AlternativeStringArrange.alternate_take_length",
+    "Specs.AlternativeStringArrange.sle_self",
+    "Specs.AlternativeStringArrange.latin1_lt",
+    "Specs.AlternativeStringArrange.loop",
+    "Specs.AlternativeStringArrange.sb_made"
    ]
   }
  ]
