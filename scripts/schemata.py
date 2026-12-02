@@ -1090,11 +1090,13 @@ def cmd_gaps(args):
         have = {mutate.gap_key(m) for m in ms}
         before = len(doc["gaps"])
         key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
-        doc["gaps"] = [g for g in doc["gaps"] if key(g) in have and key(g) not in caught]
+        equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
+        documented = lambda g: any(e["op"] == g["op"] and e["def"] == g["def"] and e["src"] == g["src"] for e in equivalent)
+        doc["gaps"] = [g for g in doc["gaps"] if key(g) in have and key(g) not in caught and not documented(g)]
         doc["updated"] = doc.get("updated", []) + [{"commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip(), "left": len(doc["gaps"])}]
         json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
-        print(f"gaps: {before - len(doc['gaps'])} taken out (caught now, or of code that is gone); {len(doc['gaps'])} are left")
+        print(f"gaps: {before - len(doc['gaps'])} taken out (caught now, documented as equivalent, or of code that is gone); {len(doc['gaps'])} are left")
         return 0
     why = st.get("why", {})
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]

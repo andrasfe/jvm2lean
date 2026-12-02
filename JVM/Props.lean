@@ -358,4 +358,100 @@ theorem loopbackNet_six : isLoopbackNet (List.replicate 15 0 ++ [1]) = true := b
 theorem loopbackNet_other : isLoopbackNet [128, 0, 0, 1] = false := by decide
 theorem loopbackNet_length : isLoopbackNet [127, 0, 0, 1, 0] = false := by decide
 
+/-! ### More of the description of the network interfaces (`interfacesOk`) -/
+
+/-- A broadcast address is of four bytes, all there, all bytes; so are the bytes of an address. -/
+theorem interfaces_broadcast :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 4, 127, 255, 255, 255] = true := by decide
+theorem interfaces_broadcast_short :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 4, 127, 255, 255] = false := by decide
+theorem interfaces_broadcast_length :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 2, 127, 255] = false := by decide
+theorem interfaces_broadcast_no_byte :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 4, 127, 255, 255, 256] = false := by decide
+theorem interfaces_address_byte : interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 255, 0, 8, 0] = true := by decide
+theorem interfaces_address_no_byte : interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 256, 0, 8, 0] = false := by decide
+/-- A name has at most sixteen characters, all ASCII. -/
+theorem interfaces_name_sixteen : interfacesOk ([1, 16] ++ List.replicate 16 97 ++ [1, 1, 0]) = true := by decide
+theorem interfaces_name_last : interfacesOk [1, 1, 127, 1, 1, 0] = true := by decide
+theorem interfaces_name_first_other : interfacesOk [1, 1, 128, 1, 1, 0] = false := by decide
+/-- At most eight addresses, at most eight interfaces. -/
+theorem interfaces_eight_addresses :
+    interfacesOk ([1, 2, 108, 111, 1, 1, 8] ++ (List.replicate 8 [4, 10, 0, 0, 1, 0, 8, 0]).flatten) = true := by decide
+theorem interfaces_eight : interfacesOk ([8] ++ (List.replicate 8 [0, 1, 0, 0]).flatten) = true := by decide
+theorem interfaces_nine : interfacesOk ([9] ++ (List.replicate 9 [0, 1, 0, 0]).flatten) = false := by decide
+
+/-! ### More of UTF-8 (`utf8Of`): where the surrogates begin and end -/
+
+theorem utf8_first_pair : utf8Of [55296, 56320] = [240, 144, 128, 128] := by decide
+theorem utf8_last_pair : utf8Of [56319, 57343] = [244, 143, 191, 191] := by decide
+theorem utf8_before_surrogates : utf8Of [55295] = [237, 159, 191] := by decide
+theorem utf8_after_surrogates : utf8Of [57344] = [238, 128, 128] := by decide
+/-- A high surrogate before what is no low one: alone; before another high one: alone, and
+    the other waits for its low one. -/
+theorem utf8_high_then_other : utf8Of [55296, 57344] = [237, 160, 128, 238, 128, 128] := by decide
+theorem utf8_high_then_before : utf8Of [55296, 55295] = [237, 160, 128, 237, 159, 191] := by decide
+theorem utf8_high_high_low : utf8Of [55296, 56319, 56320] = [237, 160, 128, 244, 143, 176, 128] := by decide
+theorem utf8_high_first_high_low : utf8Of [56319, 55296, 56320] = [237, 175, 191, 240, 144, 128, 128] := by decide
+theorem utf8_high_last : utf8Of [97, 56319] = [97, 237, 175, 191] := by decide
+/-- What comes after a lone high surrogate and is no surrogate waits for nothing. -/
+theorem utf8_high_other_low : utf8Of [55296, 97, 56320] = [237, 160, 128, 97, 237, 176, 128] := by decide
+
+/-! ### The order the environment chooses (`envOrder`)
+
+Every order of a class's methods is the environment's to choose; the test environments
+choose in one way each. -/
+
+/-- An environment that answers a question about an order with the number in the question's
+    text: `answers[t]` for "order t". -/
+def orderEnv (answers : List Nat) : Env :=
+  { answer := fun _ what _ => BitVec.ofNat 64 (((List.range answers.length).find? fun t => what = "order " ++ toString t).elim 0 fun t => answers.getD t 0),
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- The last place takes the element the first answer names among all, the place before it
+    the one the second answer names among those before, and so on. -/
+theorem envOrder_as_is : envOrder (orderEnv [3, 2, 1, 0]) 0 #[10, 20, 30, 40] = #[10, 20, 30, 40] := by decide
+theorem envOrder_first : envOrder (orderEnv [0, 0, 0, 0]) 0 #[10, 20, 30, 40] = #[20, 30, 40, 10] := by decide
+theorem envOrder_mixed : envOrder (orderEnv [1, 0, 1, 0]) 0 #[10, 20, 30, 40] = #[30, 40, 10, 20] := by decide
+theorem envOrder_wraps : envOrder (orderEnv [7, 7, 7, 7]) 0 #[10, 20, 30, 40] = #[10, 30, 20, 40] := by decide
+theorem envOrder_one : envOrder (orderEnv [5]) 0 #[10] = #[10] := by decide
+theorem envOrder_none : envOrder (orderEnv []) 0 (#[] : Array Nat) = #[] := by decide
+/-- All the answers are answers to the question whose number it is given. -/
+theorem envOrder_question :
+    envOrder { answer := fun k _ _ => BitVec.ofNat 64 k, hash := fun _ => 0#32, vmProps := [], platformProps := [] } 5 #[10, 20, 30, 40]
+      = #[10, 40, 30, 20] := by decide
+
+/-! ### Addresses and ports that sockets of the program have (`addrOverlap`, `Heap.portTaken`) -/
+
+/-- Two local addresses have an address in common: the same; two wildcard addresses; a
+    wildcard address and an address of its protocol — the wildcard address of a socket for
+    IPv6 stands for the addresses of both protocols. -/
+theorem overlap_same : addrOverlap [127, 0, 0, 1] false [127, 0, 0, 1] false = true := by decide
+theorem overlap_mapped : addrOverlap (List.replicate 10 0 ++ [255, 255, 127, 0, 0, 1]) true [127, 0, 0, 1] false = true := by decide
+theorem overlap_other : addrOverlap [127, 0, 0, 1] false [127, 0, 0, 2] false = false := by decide
+theorem overlap_other_six : addrOverlap [127, 0, 0, 1] true [10, 0, 0, 1] true = false := by decide
+theorem overlap_wildcards : addrOverlap [0, 0, 0, 0] false (List.replicate 16 0) false = true := by decide
+theorem overlap_wildcard_four : addrOverlap [0, 0, 0, 0] false [127, 0, 0, 1] false = true := by decide
+theorem overlap_wildcard_four_six : addrOverlap [0, 0, 0, 0] false (List.replicate 15 0 ++ [1]) true = false := by decide
+theorem overlap_wildcard_six : addrOverlap (List.replicate 16 0) true (List.replicate 15 0 ++ [1]) true = true := by decide
+theorem overlap_four_wildcard : addrOverlap [127, 0, 0, 1] false [0, 0, 0, 0] false = true := by decide
+theorem overlap_six_wildcard_four : addrOverlap (List.replicate 15 0 ++ [1]) true [0, 0, 0, 0] false = false := by decide
+theorem overlap_six_wildcard : addrOverlap (List.replicate 15 0 ++ [1]) true (List.replicate 16 0) true = true := by decide
+
+/-- Two sockets, 7 and 8: socket 8 has port 80 and is in a state (1 new, 2 listening, 5
+    closed, 6 gone to another descriptor) and of a kind; socket 7 is of a kind. -/
+def twoSockets (state : Nat) (dgram8 dgram7 : Bool) : Heap :=
+  (((({} : Heap).sset 8 "state" state).sset 8 "port" 80).sset 8 "dgram" (bif dgram8 then 1 else 0)).sset 7 "state" 1 |>.sset 7 "dgram"
+    (bif dgram7 then 1 else 0)
+
+/-- A port is taken by another open socket of the same kind that has it. -/
+theorem port_taken : (twoSockets 2 false false).portTaken 7 80 = true := by decide
+theorem port_taken_datagrams : (twoSockets 1 true true).portTaken 7 80 = true := by decide
+theorem port_own : (twoSockets 2 false false).portTaken 8 80 = false := by decide
+theorem port_closed : (twoSockets 5 false false).portTaken 7 80 = false := by decide
+theorem port_gone : (twoSockets 6 false false).portTaken 7 80 = false := by decide
+theorem port_other_kind : (twoSockets 1 true false).portTaken 7 80 = false := by decide
+theorem port_other_kind_stream : (twoSockets 2 false true).portTaken 7 80 = false := by decide
+theorem port_other : (twoSockets 2 false false).portTaken 7 81 = false := by decide
+
 end JVM.Props
