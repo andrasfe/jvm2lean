@@ -145,7 +145,9 @@ def enterNext (P : Program) (g : Nat) (args : List Value) (h1 : Heap) : Next :=
     bif gm.native then
       (match P.native P.classes gm.name args h1 with
        | .ret v h2 => .done (.returned v h2)
-       | .sys e msg h2 => .req (.sys e msg h2)
+       -- (an exception the JVM raises in a native method, and what a native method calls,
+       -- have the native method's frame under them: it is in their stack traces)
+       | .sys e msg h2 => .frame (.sys e msg h2)
        | .call t' args' h2 => .frame (.invoke t' args' h2)
        | .init c h2 => .req (.init c h2)
        | .fail o => .done o)

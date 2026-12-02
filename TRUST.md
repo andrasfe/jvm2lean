@@ -700,6 +700,10 @@ specification or, where that is silent, from what HotSpot does.
     frames; an element gets the class, the method, the `SourceFile`, the line by the
     `LineNumberTable` (translated to the model's instruction indices), the module with its
     version, and the loader's name;
+  - a native method has a frame ("Native Method") while what it calls runs and where the
+    JVM raises an exception in it (`System.arraycopy`, `Object.wait0`, `Array.get`), as on
+    the JVM. Not so for a class that is not found: there a JVM's trace has the frames of
+    the class loader that looked for it above `Class.forName0`, and the model's has none;
   - the JVM's fields `backtrace` and `depth` of the throwable are not the JVM's: the
     machine keeps the record outside the heap (so that the heap is the one `JVM.run`
     has) and tells `StackTraceElement.of` how many frames there are;

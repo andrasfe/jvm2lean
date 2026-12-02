@@ -350,12 +350,19 @@ def Config.afterNative (cfg : Config) (r : NativeResult) : Stepped :=
   | .init c h => { cfg with heap := h }.continueWith (.init c h)
   | .fail o => .error o
 
-def Config.raiseSys (cfg : Config) (e : SysExn) (msg : SysMsg) : Stepped :=
-  cfg.continueWith (.sys e msg cfg.heap)
+/-- The running thread is in the native method `own` while something is done for it: the
+    method has a frame, which the stack trace of an exception raised there begins with
+    (`java.lang.Object.wait0(Native Method)`). -/
+def Config.inNative (cfg : Config) (own : String) : Config :=
+  cfg.modifyThread cfg.cur fun t => { t with stack := .fn .done (some (own, nativeSite)) [] :: t.stack }
 
-def Config.raiseInterrupted (cfg : Config) (refl : Meta) (msg : Option String) : Stepped :=
+/-- The JVM raises an exception in the native method `own` of the running thread. -/
+def Config.raiseSys (cfg : Config) (own : String) (e : SysExn) (msg : SysMsg) : Stepped :=
+  (cfg.inNative own).continueWith (.sys e msg cfg.heap)
+
+def Config.raiseInterrupted (cfg : Config) (own : String) (refl : Meta) (msg : Option String) : Stepped :=
   match interruptedReq refl msg cfg.heap with
-  | some r => cfg.continueWith r
+  | some r => (cfg.inNative own).continueWith r
   | none => .error (.unsupported "InterruptedException: its class is not part of the program")
 
 /-- The threads in the wait set of the object at `a`. -/
@@ -1021,7 +1028,7 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Thread.sleepNanos0:(J)V", [.long nanos] =>
     bif h.interrupted P.classes self.obj then
       let cfg1 := cfg.setStatus P me .runnable
-      { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl (some "sleep interrupted")
+      { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted key refl (some "sleep interrupted")
     else
       (match self.status with
        | .sleeping => (cfg.setStatus P me .runnable).returnVoid
@@ -1033,7 +1040,7 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
        -- back from the wait set, and the monitor is free: take it again
        let cfg1 := { cfg with heap := { h with locks := (b, n) :: h.locks.filter fun p => !decide (p.1 = b) } }.setStatus P me .runnable
        bif !notified && cfg1.heap.interrupted P.classes self.obj then
-         { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl none
+         { cfg1 with heap := cfg1.heap.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted key refl none
        else cfg1.returnVoid
      | .waiting b n _ =>
        -- scheduled while waiting: an interrupt, the time-out, or a wake-up without a reason
@@ -1041,9 +1048,9 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
      | _ =>
        bif timeout.slt 0#64 then
          .error (.unsupported "Object.wait with a negative time-out (IllegalArgumentException)")
-       else bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+       else bif decide (h.lockCount a = 0) then cfg.raiseSys key .illegalMonitorState (.text "current thread is not owner")
        else bif h.interrupted P.classes self.obj then
-         { cfg with heap := h.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted refl none
+         { cfg with heap := h.setFieldOf P.classes self.obj "interrupted" (.int 0#32) }.raiseInterrupted key refl none
        else
          .ok (({ cfg with heap := { h with locks := h.locks.filter fun p => !decide (p.1 = a) } }.setStatus P me
                 (.waiting a (h.lockCount a) (decide (timeout ≠ 0#64)))).modifyThread me fun t =>
@@ -1051,11 +1058,11 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   -- Object.notify / notifyAll: the caller must own the monitor; which waiting thread notify
   -- wakes is not specified (the environment is asked when there is a choice)
   | "java/lang/Object.notify:()V", [.ref (.addr a)] =>
-    bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+    bif decide (h.lockCount a = 0) then cfg.raiseSys key .illegalMonitorState (.text "current thread is not owner")
     else bif decide ((cfg.waiters a).length ≤ 1) then (cfg.wake P a (some 0)).returnVoid
     else ({ cfg with heap := h.ask }.wake P a (some (env.answer h.asked "notify" []).toNat)).returnVoid
   | "java/lang/Object.notifyAll:()V", [.ref (.addr a)] =>
-    bif decide (h.lockCount a = 0) then cfg.raiseSys .illegalMonitorState (.text "current thread is not owner")
+    bif decide (h.lockCount a = 0) then cfg.raiseSys key .illegalMonitorState (.text "current thread is not owner")
     else (cfg.wake P a none).returnVoid
   -- Unsafe.park: returns at once if the permit is available (consuming it) or the thread is
   -- interrupted; otherwise the thread is parked until it is scheduled again
@@ -1619,8 +1626,10 @@ def Config.stepInvoke (env : Env) (refl : Meta) (P : Program) (r1 : Config → R
                                                cfg.traces.filter fun e => !decide (e.1 = a) } r none
           | _ => r1 cfg r none)
        else
-         -- (a native method that calls back into the program has a frame of its own)
-         r1 cfg r (bif gm.native && (match ci with | some c => cfg.heap.started c | none => true) then
+         -- (a native method that calls back into the program, or in which the JVM raises an
+         -- exception, has a frame of its own — once its class needs nothing more to be
+         -- initialised: what initialises the class runs before the method has one)
+         r1 cfg r (bif gm.native && (match ci with | some c => cfg.heap.initDone P.classes failDepth c | none => true) then
                           some (gm.name, nativeSite) else none)
      | none => r1 cfg r none)
   | _ => r1 cfg r none
