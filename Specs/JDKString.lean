@@ -770,4 +770,189 @@ theorem indexOf_latin1_units (env : Env) {h : Heap} {a va : Nat} {data : Array I
   simp only [fieldUnits, decide_true, Bool.cond_true]
   simpa using this
 
+/-! ### `indexOf(int)` of a `UTF16` string, and of either -/
+
+
+/-- The first index `j` from `i` on, among the next `k`, whose `UTF16` character is `ch`. -/
+def scanFrom16 (data : Array I32) (ch : I32) (i : Nat) : Nat → Option Nat
+  | 0 => none
+  | k + 1 => bif decide (BitVec.ofNat 32 (utf16At data i) = ch) then some i else scanFrom16 data ch (i + 1) k
+
+/-- **The loop** of `StringUTF16.indexOfChar` (blocks `b2`, `b5`, `b12`). -/
+theorem indexOfChar16_loop (env : Env) {h : Heap} {va : Nat} {data : Array I32} (hr : StringReady h)
+    (harr : h.get? va = some (.iarr .byte data)) (hsmall : data.size < 2 ^ 31) (ch fromIndex : I32) :
+    ∀ (k i : Nat), i + k ≤ data.size / 2 →
+      AReaches (Prog env) (java_lang_StringUTF16.«indexOfChar».step (Prog env))
+        (.b2 (.addr va) ch fromIndex (BitVec.ofNat 32 (i + k)) (BitVec.ofNat 32 i)) h
+        (.returned (some (.int (indexResult (scanFrom16 data ch i k)))) h) := by
+  intro k
+  induction k with
+  | zero =>
+    intro i hik
+    have hle : BitVec.sle (BitVec.ofNat 32 (i + 0)) (BitVec.ofNat 32 i) = true := by simp [BitVec.sle_eq_decide]
+    simp only [AReaches, java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b2, hle,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b14, scanFrom16,
+      indexResult]
+    exact ARun.halt
+  | succ k ih =>
+    intro i hik
+    have hlt : BitVec.sle (BitVec.ofNat 32 (i + (k + 1))) (BitVec.ofNat 32 i) = false := by
+      simp [BitVec.sle_eq_decide, toInt_ofNat_small (show i + (k + 1) < 2 ^ 31 by omega),
+        toInt_ofNat_small (show i < 2 ^ 31 by omega)]
+      omega
+    simp only [AReaches, java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b2, hlt,
+      Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b5]
+    have hi : (BitVec.ofNat 32 i).toNat = i := by simp [BitVec.toNat_ofNat]; omega
+    have hi0 : 0 ≤ (BitVec.ofNat 32 i).toInt := by rw [toInt_ofNat_small (by omega)]; omega
+    have hg := utf16_getChar env hr harr hsmall (BitVec.ofNat 32 i) hi0 (by rw [hi]; omega)
+    rw [hi] at hg
+    refine ARun.callRet hg rfl ?_
+    by_cases he : BitVec.ofNat 32 (utf16At data i) = ch
+    · simp only [he, decide_true, Bool.not_true, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b10, scanFrom16, he,
+        decide_true, Bool.cond_true, indexResult]
+      exact ARun.halt
+    · have hd : decide (BitVec.ofNat 32 (utf16At data i) = ch) = false := decide_eq_false he
+      simp only [hd, Bool.not_false, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b12]
+      have h1 : BitVec.ofNat 32 i + 1#32 = BitVec.ofNat 32 (i + 1) := by
+        apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]
+      have h2 : BitVec.ofNat 32 (i + (k + 1)) = BitVec.ofNat 32 (i + 1 + k) := by congr 1; omega
+      rw [h1, h2]
+      rw [show scanFrom16 data ch i (k + 1) = scanFrom16 data ch (i + 1) k by simp only [scanFrom16, hd, Bool.cond_false]]
+      exact ARun.jump (ih (i + 1) (by omega))
+
+/-- `StringUTF16.indexOf(value, ch, from, to)` for a `ch` below 65536 (or negative). -/
+theorem utf16_indexOf_calls (env : Env) {h : Heap} {va : Nat} {data : Array I32} (hr : StringReady h)
+    (harr : h.get? va = some (.iarr .byte data)) (hsmall : data.size < 2 ^ 31) (ch : I32) (hch : BitVec.sle 65536#32 ch = false)
+    (i max : Nat) (him : i ≤ max) (hmax : max ≤ data.size / 2) :
+    Calls (Prog env) 2320 java_lang_StringUTF16.«indexOf_ABIII_I».id
+      [.ref (.addr va), .int ch, .int (BitVec.ofNat 32 i), .int (BitVec.ofNat 32 max)] h
+      (.returned (some (.int (indexResult (scanFrom16 data ch i (max - i))))) h) := by
+  rw [java_lang_StringUTF16.«indexOf_ABIII_I».calls_iff env (.addr va) ch _ _ h hr.started2320]
+  simp only [AReaches, java_lang_StringUTF16.«indexOf_ABIII_I».step, java_lang_StringUTF16.«indexOf_ABIII_I».step_b0, hch,
+    Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [java_lang_StringUTF16.«indexOf_ABIII_I».step, java_lang_StringUTF16.«indexOf_ABIII_I».step_b3]
+  have hc : Calls (Prog env) 2320 java_lang_StringUTF16.«indexOfChar».id
+      [.ref (.addr va), .int ch, .int (BitVec.ofNat 32 i), .int (BitVec.ofNat 32 max)] h
+      (.returned (some (.int (indexResult (scanFrom16 data ch i (max - i))))) h) := by
+    rw [java_lang_StringUTF16.«indexOfChar».calls_iff env (.addr va) ch _ _ h hr.started2320]
+    simp only [AReaches, java_lang_StringUTF16.«indexOfChar».step, java_lang_StringUTF16.«indexOfChar».step_b0]
+    refine ARun.jump ?_
+    have := indexOfChar16_loop env hr harr hsmall ch (BitVec.ofNat 32 i) (max - i) i (by omega)
+    rw [show i + (max - i) = max by omega] at this
+    exact this
+  exact ARun.callRet hc rfl ARun.halt
+
+/-- `indexOf(ch)` of a `UTF16` string, for a `ch` below 65536 (or negative). -/
+theorem indexOf_utf16 (env : Env) {h : Heap} {a va : Nat} {data : Array I32}
+    (hr : StringReady h) (hf : StrFields h a va 1#32 data) (ch : I32) (hch : BitVec.sle 65536#32 ch = false) :
+    Runs (Prog env) (.invoke (.virtual java_lang_String.«indexOf_I_I».id) [.ref (.addr a), .int ch] h)
+      (.returned (some (.int (indexResult (scanFrom16 data ch 0 (data.size / 2))))) h) := by
+  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
+  refine runs_virtual_of_select hobj rfl (java_lang_String.«indexOf_I_I».at_prog env) rfl
+    ((java_lang_String.«indexOf_I_I».correct (Prog env) _ ch h _).2 ?_)
+  simp only [AReaches, java_lang_String.«indexOf_I_I».step, java_lang_String.«indexOf_I_I».step_b0]
+  refine ARun.callRet (isLatin1_runs env hr hf) rfl ?_
+  refine ARun.jump ?_
+  simp only [java_lang_String.«indexOf_I_I».step, java_lang_String.«indexOf_I_I».step_b12, Heap.withField, Heap.withObj,
+    hobj, h0, RetTy.proj, Heap.withArrLen, hf.arr, half_size hf.small]
+  have := utf16_indexOf_calls env hr hf.arr hf.small ch hch 0 (data.size / 2) (Nat.zero_le _) (Nat.le_refl _)
+  rw [show BitVec.ofNat 32 0 = 0#32 by rfl, Nat.sub_zero] at this
+  refine ARun.callRet this rfl ?_
+  refine ARun.jump ?_
+  simp only [java_lang_String.«indexOf_I_I».step, java_lang_String.«indexOf_I_I».step_b22]
+  exact ARun.halt
+
+theorem utf16At_eq_pairUnits (data : Array I32) (j : Nat) (hj : 2 * j + 1 < data.size) :
+    (fieldUnits 1#32 data)[j]? = some (utf16At data j) := by
+  have hl : j < (fieldUnits 1#32 data).length := by
+    rw [fieldUnits_length (Or.inr rfl)]; simp; omega
+  have := fieldUnits_getElem (coder := 1#32) (data := data) (Or.inr rfl) j hl
+  simpa using this
+
+theorem ofNat_eq_iff_small {u : Nat} {ch : I32} (hu : u < 65536) (hch : BitVec.sle 65536#32 ch = false) :
+    BitVec.ofNat 32 u = ch ↔ u = ch.toNat := by
+  constructor
+  · intro he; rw [← he]; simp [BitVec.toNat_ofNat]; omega
+  · intro he; rw [he]; simp
+
+/-- The search over the `UTF16` characters is the search on the characters of the field form. -/
+theorem scanFrom16_eq_findIdx (data : Array I32) (ch : I32) (hch : BitVec.sle 65536#32 ch = false) :
+    ∀ (k i : Nat), i + k = data.size / 2 →
+    scanFrom16 data ch i k = (((fieldUnits 1#32 data).drop i).findIdx? (· = ch.toNat)).map (· + i) := by
+  intro k
+  induction k with
+  | zero =>
+    intro i hk
+    have : (fieldUnits 1#32 data).drop i = [] := by
+      rw [List.drop_eq_nil_iff, fieldUnits_length (Or.inr rfl)]; simp; omega
+    simp [scanFrom16, this]
+  | succ k ih =>
+    intro i hk
+    have hj : 2 * i + 1 < data.size := by omega
+    have hu := utf16At_eq_pairUnits data i hj
+    have hl : i < (fieldUnits 1#32 data).length := by
+      rw [fieldUnits_length (Or.inr rfl)]; simp; omega
+    have hdrop : (fieldUnits 1#32 data).drop i = utf16At data i :: (fieldUnits 1#32 data).drop (i + 1) := by
+      rw [List.drop_eq_getElem_cons hl]
+      rw [List.getElem?_eq_getElem hl] at hu
+      rw [Option.some.inj hu]
+    have hiff := ofNat_eq_iff_small (utf16At_lt data i) hch
+    simp only [scanFrom16, hdrop]
+    rw [List.findIdx?_cons]
+    by_cases he : utf16At data i = ch.toNat
+    · have hdec : decide (BitVec.ofNat 32 (utf16At data i) = ch) = true := decide_eq_true (hiff.2 he)
+      simp only [hdec, Bool.cond_true]
+      simp [he]
+    · have hdec : decide (BitVec.ofNat 32 (utf16At data i) = ch) = false := decide_eq_false (fun e => he (hiff.1 e))
+      simp only [hdec, Bool.cond_false]
+      rw [ih (i + 1) (by omega)]
+      simp only [he, decide_false, Bool.false_eq_true, ite_false, Option.map_map, Function.comp_def]
+      congr 1
+      funext x
+      omega
+
+/-- **`indexOf(ch)`, on the characters of either encoding**, for a `ch` below 65536 (or
+    negative: no character is): the index of the first occurrence of `ch`, or -1. -/
+theorem indexOf_units (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
+    (hr : StringReady h) (hf : StrFields h a va coder data) (hb : ByteVals data) (ch : I32)
+    (hch : BitVec.sle 65536#32 ch = false) :
+    Runs (Prog env) (.invoke (.virtual java_lang_String.«indexOf_I_I».id) [.ref (.addr a), .int ch] h)
+      (.returned (some (.int (indexResult ((fieldUnits coder data).findIdx? (· = ch.toNat))))) h) := by
+  rcases hf.coder01 with rfl | rfl
+  · have := indexOf_latin1_units env hr hf hb ch
+    cases hc : (!ch.slt 0#32 && !BitVec.slt 255#32 ch)
+    · -- no character of a LATIN1 string is `ch`
+      simp only [hc, Bool.cond_false] at this
+      have hnone : (fieldUnits 0#32 data).findIdx? (· = ch.toNat) = none := by
+        rw [List.findIdx?_eq_none_iff]
+        intro x hx
+        have hx256 : x < 256 := by
+          have := fieldUnits_lt (coder := 0#32) (data := data) (Or.inl rfl) x hx
+          simp only [fieldUnits, decide_true, Bool.cond_true, List.mem_map] at hx
+          obtain ⟨b, -, rfl⟩ := hx
+          exact Nat.mod_lt _ (by decide)
+        have : ¬ (ch.toNat < 256) := by
+          intro hl
+          have hn : 0 ≤ ch.toInt := by
+            have := BitVec.toInt_eq_toNat_of_lt (x := ch) (by omega); omega
+          simp [BitVec.slt_eq_decide] at hc
+          have := BitVec.toInt_eq_toNat_of_lt (x := ch) (by omega)
+          omega
+        simp; omega
+      rw [hnone]
+      simpa [indexResult] using this
+    · simpa [hc] using this
+  · have := indexOf_utf16 env hr hf ch hch
+    rw [scanFrom16_eq_findIdx data ch hch (data.size / 2) 0 (by omega)] at this
+    simpa using this
+
 end Specs.JDKString
