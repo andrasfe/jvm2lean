@@ -437,7 +437,6 @@ def libmExact (name : String) (v : F64) : Option F64 :=
     "negative" — not said of a zero.) -/
 def libmExact2 (name : String) (a b : F64) : Option F64 :=
   let signed := fun (neg : Bool) (v : F64) => bif neg then v ||| 0x8000000000000000#64 else v
-  let finite := fun (v : F64) => !F64.isNaN v && !v.isInf
   match name with
   | "hypot" =>
     bif a.isInf || b.isInf then some f64PosInf
@@ -451,7 +450,7 @@ def libmExact2 (name : String) (a b : F64) : Option F64 :=
     else bif a.isInf then some (signed a.isNeg 0x3FF921FB54442D18#64)
     else bif b.isInf then some (signed a.isNeg (bif b.isNeg then 0x400921FB54442D18#64 else 0#64))
     else bif a.isZero && b.isZero then none
-    else bif a.isZero && finite b then some (signed a.isNeg (bif b.isNeg then 0x400921FB54442D18#64 else 0#64))
+    else bif a.isZero then some (signed a.isNeg (bif b.isNeg then 0x400921FB54442D18#64 else 0#64))
     else bif b.isZero then some (signed a.isNeg 0x3FF921FB54442D18#64)
     else none
   | _ => none
