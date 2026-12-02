@@ -304,6 +304,14 @@ specification or, where that is silent, from what HotSpot does.
   in the differential tests such a run is *environment-dependent* unless its outcome does
   not depend on the answers. The tests run in a directory the harness empties before every
   run (so every test environment knows it is empty) and compare what is in it afterwards.
+  A file or a directory is made with the permissions the program asks for (`open`,
+  `mkdir`; `java.io` asks for `rw-rw-rw-` and `rwxrwxrwx`) without those that the mask of
+  the process takes away (`Env.umask`: 022 on the machine of the tests). The times of a
+  file are the environment's; those of its last modification and of its making, once
+  given, are the file's until the program changes the file (a write, a new length, an
+  open that empties it — then they are the environment's again), and so is a time the
+  program sets. A directory of the program's moves with what it holds (`rename`); links
+  that lead to each other are the system's error (ELOOP).
   What the program sets with `chmod` is what `stat` reports afterwards; whether the program
   may read, write or execute something (`access`) stays the environment's answer (the
   model has no users), which is told the permission bits the program has set — in the test
