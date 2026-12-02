@@ -1,0 +1,12 @@
+{
+ "note": "Mutants of the subject's bytecode that HotSpot tells from the original but that satisfy every check of the specifications (scripts/speccover.py): behaviour the specifications do not pin. The list may only get shorter.",
+ "admitted": [
+  "com/thealgorithms/maths/LeastCommonMultiple.lcm:(II)I@44:IREM->IDIV",
+  "com/thealgorithms/maths/LeastCommonMultiple.lcm:(II)I@55:IADD->ISUB",
+  "com/thealgorithms/maths/LeastCommonMultiple.lcm:(II)I@9:const 0->1",
+  "com/thealgorithms/maths/PowerOfTwoOrNot.checkIfPowerOfTwoOrNot:(I)Z@14:const 0->1",
+  "com/thealgorithms/maths/PowerOfTwoOrNot.checkIfPowerOfTwoOrNot:(I)Z@7:const 1->2",
+  "com/thealgorithms/strings/AlternativeStringArrange.arrange:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;@71:IF_ICMPLE->IF_ICMPGT",
+  "com/thealgorithms/strings/AlternativeStringArrange.arrange:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;@84:IF_ICMPLE->IF_ICMPGT"
+ ]
+}

@@ -26,6 +26,8 @@ public final class Main {
                 System.exit(0);
                 break;
             case "invoke": invoke(args); break;
+            // how strong the specifications are: mutants of the subject's bytecode they admit (SpecCover)
+            case "speccover": SpecCover.main(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), jars(args, 4)); break;
             // record exchanges with other machines, to replay (Recording)
             case "record":
                 Recording.main(Path.of(args[1]), Path.of(args[2]), args[3], args[4], List.of(args).subList(5, args.length));

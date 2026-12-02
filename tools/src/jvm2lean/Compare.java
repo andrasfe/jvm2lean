@@ -124,6 +124,11 @@ public final class Compare {
         throw new IllegalArgumentException("no " + member + " in " + c.getName());
     }
 
+    /** The descriptor of a method or constructor. */
+    static String descriptorOf(Executable e) {
+        return descriptor(e);
+    }
+
     private static String descriptor(Executable e) {
         StringBuilder sb = new StringBuilder("(");
         for (Class<?> p : e.getParameterTypes()) sb.append(p.descriptorString());

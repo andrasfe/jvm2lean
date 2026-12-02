@@ -167,6 +167,7 @@ byte for byte, and `Gen.digest` records what it must be.
 | unit-test assertions → theorems | `scripts/tests2lean.py ...` (see `scripts/ci.sh`) |
 | two versions of a class, through observer methods | `java -cp out/tools jvm2lean.Main compare <description>` (`tools/src/jvm2lean/Compare.java`; example: `tests/compare/*.cmp`, `scripts/compare_selftest.sh`) |
 | citation and counterexample gate | `scripts/check_evidence.py ...` |
+| how strong the specifications are: mutants of the subject's bytecode that HotSpot tells apart but every check of the specifications admits | `scripts/speccover.py` (`scripts/spec_gaps.json`, may only get shorter; `tools/src/jvm2lean/SpecCover.java`) |
 | mutation testing: a sample, each mutant built | `scripts/mutate.py [--limit N]` |
 | ... all mutants as switches in one interpreter (what no test catches) | `scripts/schemata.py build`, `cover`, `judge`, `gaps` |
 | the harness's aliased arguments and sequences of calls find bugs seeded for them | `scripts/harness_selftest.sh` (`scripts/seeded_bugs.json`, `scripts/mutate.py --seeded`) |

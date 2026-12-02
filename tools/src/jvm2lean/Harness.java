@@ -67,7 +67,7 @@ public final class Harness {
         this.deps = deps;
     }
 
-    private static URL[] urls(List<Path> jars) throws java.net.MalformedURLException {
+    static URL[] urls(List<Path> jars) throws java.net.MalformedURLException {
         URL[] u = new URL[jars.size()];
         for (int i = 0; i < u.length; i++) u[i] = jars.get(i).toUri().toURL();
         return u;
@@ -1700,7 +1700,7 @@ public final class Harness {
         return out == null ? "inconclusive " + why[0] : out;
     }
 
-    private static Object parseArg(String spec, Class<?> t) {
+    static Object parseArg(String spec, Class<?> t) {
         String[] f = spec.trim().split("\\s+");
         if (f[0].equals("null")) return null;
         if (f[0].equals("str")) {

@@ -138,6 +138,9 @@ fi
 if step 11 "every specification is tied to quoted evidence; counterexamples reproduce on the JVM"; then
 python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/tests.json out/audit/theorems.txt
 python3 scripts/check_evidence.py Specs/CommonsLang/registry.json out/specs/none.json out/audit/theorems.txt
+# ... and how strong the specifications are: the mutants of the subject's bytecode they admit
+# (scripts/spec_gaps.json, a list that may only get shorter)
+python3 scripts/speccover.py
 fi
 
 if step 12 "mutation testing of the model"; then
