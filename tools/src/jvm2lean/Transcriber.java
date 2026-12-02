@@ -242,6 +242,12 @@ public final class Transcriber {
         "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", "sun/nio/fs/UnixNativeDispatcher.dup:(I)I",
         "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
         "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V",
+        // through a directory that is open (`openat` and its like; `Files.newDirectoryStream` gives a SecureDirectoryStream)
+        "sun/nio/fs/UnixNativeDispatcher.openat0:(IJII)I", "sun/nio/fs/UnixNativeDispatcher.fdopendir:(I)J",
+        "sun/nio/fs/UnixNativeDispatcher.fstatat0:(IJILsun/nio/fs/UnixFileAttributes;)V",
+        "sun/nio/fs/UnixNativeDispatcher.unlinkat0:(IJI)V", "sun/nio/fs/UnixNativeDispatcher.renameat0:(IJIJ)V",
+        "sun/nio/fs/UnixNativeDispatcher.fchmod0:(II)V", "sun/nio/fs/UnixNativeDispatcher.fchmodat0:(IJII)V",
+        "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V",
         "sun/nio/fs/UnixNativeDispatcher.symlink0:(JJ)V", "sun/nio/fs/UnixNativeDispatcher.readlink0:(J)[B",
         "sun/nio/ch/UnixDomainSockets.init:()Z", "sun/nio/ch/UnixDomainSockets.socket0:()I",
         "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I",

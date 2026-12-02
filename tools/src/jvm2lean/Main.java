@@ -42,6 +42,16 @@ public final class Main {
             case "settings":
                 java.nio.file.Files.writeString(Path.of(args[1]), Harness.settings());
                 break;
+            case "modelled":
+                // the native methods (one name a line, on standard input) that the converter does
+                // not take for implemented by the model: scripts/nativecov.py compares with the model
+                for (String key : new String(System.in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                    String k = key.strip();
+                    // (also what is no native method of the JDK and is the model's all the same)
+                    if (!k.isEmpty() && !Transcriber.modelledNative(k) && !Transcriber.INTRINSICS.contains(k)
+                        && !Transcriber.INEXACT_MATH.contains(k) && !k.equals("java/lang/Object.<init>:()V")) System.out.println(k);
+                }
+                break;
             case "randgen":
                 new RandGen(Long.parseLong(args[2])).run(Path.of(args[1]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
                 java.nio.file.Files.writeString(Path.of(args[1]).resolve("conf.env"), Harness.settings());
