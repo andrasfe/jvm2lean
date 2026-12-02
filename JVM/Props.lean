@@ -454,4 +454,101 @@ theorem port_other_kind : (twoSockets 1 true false).portTaken 7 80 = false := by
 theorem port_other_kind_stream : (twoSockets 2 false true).portTaken 7 80 = false := by decide
 theorem port_other : (twoSockets 2 false false).portTaken 7 81 = false := by decide
 
+/-! ### Binding a port (`sockBind`)
+
+Whether a port no socket of the program has is free is the environment's word, and so is
+which options of a socket let it share an address or a port: the test environments say
+what the machine of the tests says. -/
+
+/-- Reflective data of a program that has the model's class for network exceptions (class 0,
+    every method of it method 1), and nothing else. -/
+def netMeta : Meta :=
+  { declared := fun _ _ => some 1, declaring := fun _ => none, simpleName := fun _ => none, enclosing := fun _ => none,
+    fields := fun _ => [], execs := fun _ => [], classFlags := fun _ => 0, nestHost := fun _ => none,
+    imageHas := fun _ _ => false, imageData := fun _ _ => none, otherClass := fun _ => none,
+    classNamed := fun s => if s = "java/net/ModelNet" then some 0 else none }
+
+/-- An environment that answers `x` when asked whether a port is in use.  (The sockets here
+    have no options set by number: which of those lets sockets share a port or reuse an
+    address is not asked.) -/
+def bindEnv (x : Nat) : Env :=
+  { answer := fun _ what _ => if what = "port in use" then BitVec.ofNat 64 x else 0#64,
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What binding socket 7 comes to: how it ends, the port the socket has then, and how many
+    questions the environment was asked. -/
+def bindOutcome (r : NativeResult) : String × Option Nat × Nat :=
+  match r with
+  | .ret _ h => ("bound", h.sget 7 "port", h.asked)
+  | .call _ _ h => ("throws", h.sget 7 "port", h.asked)
+  | .fail (.unsupported what) => (what, none, 0)
+  | _ => ("other", none, 0)
+
+/-- Socket 7, new; `reuse7`: made with `SO_REUSEADDR`. -/
+def newSocket (dgram reuse7 : Bool) : Heap :=
+  let h := (({} : Heap).sset 7 "state" 1).sset 7 "dgram" (bif dgram then 1 else 0)
+  bif reuse7 then h.sset 7 "reuse" 1 else h
+
+/-- The same with socket 8, which has port 8080 at an address, in a state (1 new or for
+    datagrams, 2 listening, 3 connected), made with `SO_REUSEADDR` or not. -/
+def withHolder (h : Heap) (dgram : Bool) (state : Nat) (addr : List Nat) (reuse8 : Bool) : Heap :=
+  let h := ((((h.sset 8 "state" state).sset 8 "dgram" (bif dgram then 1 else 0)).sset 8 "port" 8080).ssetAddr 8 "addr" addr)
+  bif reuse8 then h.sset 8 "reuse" 1 else h
+
+/-- A port nobody in the program has: free, in use, or refused, as the environment says
+    (one of three answers); one question. -/
+theorem bind_free : bindOutcome (sockBind (bindEnv 0) netMeta (newSocket false false) 7 [127, 0, 0, 1] 8080) = ("bound", some 8080, 1) := by decide
+theorem bind_in_use : bindOutcome (sockBind (bindEnv 1) netMeta (newSocket false false) 7 [127, 0, 0, 1] 8080) = ("throws", none, 1) := by decide
+theorem bind_refused :
+    bindOutcome (sockBind (bindEnv 2) netMeta (newSocket false false) 7 [127, 0, 0, 1] 8080)
+      = ("a port the system refuses for another reason than its being in use", none, 0) := by decide
+theorem bind_free_again : bindOutcome (sockBind (bindEnv 3) netMeta (newSocket false false) 7 [0, 0, 0, 0] 8080) = ("bound", some 8080, 1) := by decide
+theorem bind_in_use_again : bindOutcome (sockBind (bindEnv 4) netMeta (newSocket false false) 7 [0, 0, 0, 0] 8080) = ("throws", none, 1) := by decide
+
+/-- A port a listening socket of the program has at the same address: in use, whatever the
+    environment would say of the port. -/
+theorem bind_held : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 2 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+theorem bind_held_reuse : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 2 [127, 0, 0, 1] true) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+/-- Against a socket that does not listen (a datagram socket, a new stream socket), two
+    sockets that both reuse addresses are the system's as well. -/
+theorem bind_datagrams_reuse_both : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket true true) true 1 [127, 0, 0, 1] true) 7 [127, 0, 0, 1] 8080)
+    = ("binding a port that another socket of the program has, with options that leave it to the system", none, 0) := by decide
+theorem bind_datagrams_reuse_one : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket true true) true 1 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+theorem bind_new_reuse_both : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 1 [127, 0, 0, 1] true) 7 [127, 0, 0, 1] 8080)
+    = ("binding a port that another socket of the program has, with options that leave it to the system", none, 0) := by decide
+/-- Two wildcard addresses are one address. -/
+theorem bind_wildcards : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket true true) true 1 (List.replicate 16 0) false) 7 [0, 0, 0, 0] 8080)
+    = ("throws", none, 1) := by decide
+/-- At another address (one of the two the wildcard), a socket that reuses addresses: the
+    system's. -/
+theorem bind_other_reuse : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 2 [127, 0, 0, 1] false) 7 [0, 0, 0, 0] 8080)
+    = ("binding a port that another socket of the program has, with options that leave it to the system", none, 0) := by decide
+/-- Addresses without an address in common, sockets of the other kind, and closed sockets are
+    not in the way: the environment's word. -/
+theorem bind_apart : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 2 [127, 0, 0, 1] false) 7 (List.replicate 15 0 ++ [1]) 8080)
+    = ("bound", some 8080, 1) := by decide
+theorem bind_other_kind : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) true 1 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 1) := by decide
+theorem bind_closed : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 5 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 1) := by decide
+theorem bind_gone : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 6 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 1) := by decide
+/-- If only connections have the port (their listener is closed), a socket that reuses
+    addresses may have it where the system lets it: the environment's word, at a second
+    question. -/
+theorem bind_connections : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 3 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 2) := by decide
+theorem bind_connections_in_use : bindOutcome (sockBind (bindEnv 1) netMeta (withHolder (newSocket false true) false 3 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 2) := by decide
+theorem bind_connections_no_reuse : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 3 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+/-- Only the wildcard address and the loopback address; a socket is bound once. -/
+theorem bind_elsewhere : bindOutcome (sockBind (bindEnv 0) netMeta (newSocket false false) 7 [10, 0, 0, 1] 8080)
+    = ("binding a socket to an address other than the wildcard and the loopback address", none, 0) := by decide
+theorem bind_twice : bindOutcome (sockBind (bindEnv 0) netMeta ((newSocket false false).sset 7 "port" 9) 7 [127, 0, 0, 1] 8080)
+    = ("binding a socket that is bound", none, 0) := by decide
+
 end JVM.Props

@@ -66,7 +66,8 @@ def the_guard():
 #   ("not", start, end)            the condition at [start, end) becomes  (mutNot% n (cond))
 #   ("token", start, end, text)    the token at [start, end) becomes `text` (with {n} for the number)
 #   ("method", start, end, f, g)   the method call `.f ` at [start, end) may call g instead
-# `None`: this script has no switch for the mutant.
+#   ("insert", at, at, text)       `text` (with {n}) is put in at a position
+# A mutant may need several (`special_edits`).  `None`: this script has no switch for the mutant.
 
 INFIX = {"arith:+→-": ("+", "-"), "arith:-→+": ("-", "+"), "arith:*→+": ("*", "+"), "fp:/→*": ("/", "*"),
          "fp:%→/": ("%", "/"), "fp:==→!=": ("==", "!="), "fp:!=→==": ("!=", "=="), "fp:≥→>": ("≥", ">"),
@@ -85,6 +86,8 @@ WHOLE = {"mask:31→63", "mask:63→31", "mask:31→32", "const:0→1 (32)", "co
          "string:never interned", "string:coder", "monitor:no entry", "monitor:no exit", "dispatch:no selection",
          "init:skip what comes first", "handler:first row always", "array:no narrowing on store",
          "sys:drop message", "fp:no canonicalisation", "operands:swap (binary helper)", "cond:swap operands",
+         "call:argument order", "call:long takes one slot", "call:double takes one slot", "lcmp:swap result",
+         "out:wrong stream",
          "cond:swap operands (sle)", "cond:swap operands (gt)", "cond:swap operands (ge)"}
 # (regex of the part of the match that is a term, what the mutant puts there: text, or a function of the regex match)
 PART = {
@@ -162,15 +165,88 @@ def edit_of(m):
     return None
 
 
+TOKEN = re.compile(r"[\w'.]+|::|\S")
+SWAPS = {"stack:swap adjacent", "operands:swap (pattern)", "operands:swap (long pattern)",
+         "fp:operands swap (float pattern)", "fp:operands swap (double pattern)"}
+ARMS = {"type:array covariance off", "call:drop return value", "call:exception swallowed", "locals:set wrong slot"}
+WIDTH = re.compile(r"\(([\w.]+)\.setWidth (8|16)\)\.(signExtend|setWidth) 32")
+
+
+def special_edits(m, text):
+    """The edits of a mutant that changes more than one term, or a pattern (None: no switch)."""
+    op, s, e, frm, to = m["op"], m["start"], m["end"], m["from"], m["to"]
+    ls = text.rfind("\n", 0, s) + 1
+    le = text.find("\n", s)
+    line = text[ls:le]
+    if op in ("type:subclass test reversed", "type:subtype test reversed") and frm.startswith("."):
+        g = re.search(r"[\w.]+$", text[ls:s])          # the term the method is called on
+        return [("wrap", s - len(g.group(0)), e, g.group(0) + to)] if g else None
+    if op in ("width:8→16", "width:16→8"):
+        for g in WIDTH.finditer(line):
+            if g.start() <= s - ls and e - ls <= g.end():
+                other = "16" if g.group(2) == "8" else "8"
+                return [("wrap", ls + g.start(), ls + g.end(), f"({g.group(1)}.setWidth {other}).{g.group(3)} 32")]
+        return None
+    if op in ("branch:swap targets", "switch:jump to default on match"):
+        if not (frm.startswith("then ") and to.startswith("then ") and frm.count(" else ") == 1 and to.count(" else ") == 1):
+            return None
+        (a, b), (c, d) = frm[5:].split(" else "), to[5:].split(" else ")
+        out = []
+        if a != c:
+            out.append(("wrap", s + 5, s + 5 + len(a), c))
+        if b != d:
+            out.append(("wrap", e - len(b), e, d))
+        return out or None
+    if op in ARMS:
+        f, t = re.match(r"\| (.*?) => (.*)$", frm, re.S), re.match(r"\| (.*?) => (.*)$", to, re.S)
+        if not f or not t or "\n" in frm:
+            return None
+        pf, pt = TOKEN.findall(f.group(1)), TOKEN.findall(t.group(1))
+        if len(pf) != len(pt) or any(x != y and "_" not in (x, y) for x, y in zip(pf, pt)):
+            return None
+        out = [("wrap", s + f.start(2), e, t.group(2))]
+        if pf != pt:
+            # the pattern that names what either body uses
+            spans = [g.span() for g in TOKEN.finditer(f.group(1))]
+            for (a, b), x, y in zip(spans, pf, pt):
+                if x != y and x == "_":
+                    out.append(("token", s + f.start(1) + a, s + f.start(1) + b, y, ""))
+        return out
+    if op in SWAPS:
+        ft, tt = list(TOKEN.finditer(frm)), TOKEN.findall(to)
+        if len(ft) != len(tt):
+            return None
+        d = [i for i, (x, y) in enumerate(zip(ft, tt)) if x.group(0) != y]
+        if len(d) != 2 or ft[d[0]].group(0) != tt[d[1]] or ft[d[1]].group(0) != tt[d[0]]:
+            return None
+        x, y = ft[d[0]].group(0), ft[d[1]].group(0)
+        if not (re.fullmatch(r"[A-Za-z_]\w*'?", x) and re.fullmatch(r"[A-Za-z_]\w*'?", y)):
+            return None
+        arrow = line.find("=>")
+        if line.lstrip().startswith("|") and 0 <= s - ls < arrow:
+            # in a pattern: the two names are bound the other way round — what follows the
+            # arrow sees them exchanged
+            return [("insert", ls + arrow + 2, ls + arrow + 2,
+                     f" let {x}_ := mutC% {{n}} {x} {y}; let {y} := mutC% {{n}} {y} {x}; let {x} := {x}_;")]
+        return [("wrap", s + ft[d[0]].start(), s + ft[d[0]].end(), y), ("wrap", s + ft[d[1]].start(), s + ft[d[1]].end(), x)]
+    return None
+
+
 def plan_edits(text, ms):
     """The edits of one file: (mutants with a switch: number -> index in ms; text of the copy;
     for every mutant why it has none, or the number of the mutant it is the same as)."""
     edits = []
     why = {}
+    several = {}                        # mutants with more than one edit, or an edit of their own kind
     for k, m in enumerate(ms):
         e = edit_of(m)
         if e is None:
-            why[k] = "no switch for this kind of mutant"
+            es = special_edits(m, text)
+            if not es:
+                why[k] = "no switch for this kind of mutant"
+                continue
+            several[k] = es
+            edits.extend((k, x) for x in es)
             continue
         if e[0] == "method" and (e[1] < 2 or not re.match(r"[\w)\]]", text[e[1] - 2])):
             why[k] = "a method that is not called on a term before it"
@@ -183,6 +259,9 @@ def plan_edits(text, ms):
     same = {}
     kept = []
     for k, e in edits:
+        if k in several:
+            kept.append((k, e))
+            continue
         key = (e[0], e[1], e[2]) + ((e[3],) if e[0] == "wrap" else (e[4],) if e[0] in ("token", "method") else ())
         if key in same:
             why[k] = ("same as", same[key])
@@ -212,12 +291,23 @@ def plan_edits(text, ms):
                 why[k] = "overlaps another mutant's text"
             continue
         ok_spans.append((a, b))
+    # a mutant with several edits has all of them, or no switch
+    for k, es in several.items():
+        if not all((x[1], x[2]) in ok_spans and (k, x) in by_span[(x[1], x[2])] for x in es):
+            why[k] = "overlaps another mutant's text"
+            for x in es:
+                by_span[(x[1], x[2])] = [y for y in by_span[(x[1], x[2])] if y[0] != k]
+    ok_spans = [sp for sp in ok_spans if by_span[sp]]
     switch = {}
-    events = collections.defaultdict(lambda: {"close": [], "open": [], "replace": None})
+    events = collections.defaultdict(lambda: {"close": [], "open": [], "replace": None, "insert": []})
     for a, b in ok_spans:
         group = by_span[(a, b)]
         kind = group[0][1][0]
-        if kind == "token":
+        if kind == "insert":
+            for k, e in group:
+                switch[k] = e
+                events[a]["insert"].append((k, e[3]))
+        elif kind == "token":
             k, e = group[0]
             switch[k] = e
             events[a]["replace"] = (b, ("token", k, e[3]))
@@ -246,6 +336,8 @@ def render(text, events, number):
         for length, k, kind, to in sorted(ev["close"], key=lambda c: (c[0], -c[1])):
             out.append(f") ({to}))" if kind == "wrap" else "))")
         # what begins here: the outermost first
+        for k, what in ev["insert"]:
+            out.append(what.replace("{n}", str(number[k])))
         for length, k, kind in sorted(ev["open"], key=lambda c: (-c[0], c[1])):
             out.append(f"(mutC% {number[k]} (" if kind == "wrap" else f"(mutNot% {number[k]} (")
         if ev["replace"]:
