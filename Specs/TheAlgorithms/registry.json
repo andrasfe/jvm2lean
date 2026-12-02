@@ -204,6 +204,28 @@
     147
    ],
    "quote": "for any non-null reference values {@code x} and {@code y}, this method returns {@code true} if and only if {@code x} and {@code y} refer to the same object"
+  },
+  {
+   "id": "jdk.String.length",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    1575,
+    1577
+   ],
+   "quote": "Returns the length of this string. The length is equal to the number of <a href=\"Character.html#unicode\">Unicode code units</a> in the string."
+  },
+  {
+   "id": "jdk.String.charAt",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    1605,
+    1609
+   ],
+   "quote": "Returns the {@code char} value at the specified index. An index ranges from {@code 0} to {@code length() - 1}. The first {@code char} value of the sequence is at index {@code 0}, the next at index {@code 1}, and so on, as for array indexing."
   }
  ],
  "claims": [
@@ -504,6 +526,55 @@
    "theorems": [
     "Specs.ObjectEquals.string_reflexive",
     "Specs.ObjectEquals.object_distinct"
+   ]
+  },
+  {
+   "id": "String.observers.field_form",
+   "method": "java/lang/String.charAt:(I)C",
+   "evidence": [
+    "jdk.String.length",
+    "jdk.String.charAt"
+   ],
+   "statement": "For a string in its field form (value, coder) in a heap in which String, StringLatin1, StringUTF16 and Preconditions are initialised with the JDK's values on this platform, length() returns the number of UTF-16 code units the model's decoder reads and charAt(i) the i-th of them, for every index in range; conversely, what length() and charAt() return is the decoded contents. Two strings are observed to be the same exactly when their contents are.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.strUnits_iff_observed",
+    "Specs.JDKString.same_observations_iff",
+    "Specs.JDKString.observed_of_fields",
+    "Specs.JDKString.fields_of_observed",
+    "Specs.JDKString.length_runs",
+    "Specs.JDKString.charAt_runs"
+   ],
+   "lemmas": [
+    "Specs.JDKString.StringReady.started1",
+    "Specs.JDKString.StringReady.started5466",
+    "Specs.JDKString.StringReady.started2320",
+    "Specs.JDKString.coder_runs",
+    "Specs.JDKString.strUnits_of_fields",
+    "Specs.JDKString.pairUnits_length",
+    "Specs.JDKString.fieldUnits_length",
+    "Specs.JDKString.checkIndex_pre",
+    "Specs.JDKString.checkIndex_string",
+    "Specs.JDKString.isLatin1_runs",
+    "Specs.JDKString.latin1_charAt",
+    "Specs.JDKString.charAt_latin1",
+    "Specs.JDKString.or_shift8",
+    "Specs.JDKString.toInt_ofNat_small",
+    "Specs.JDKString.half_size",
+    "Specs.JDKString.utf16_length",
+    "Specs.JDKString.utf16_checkIndex",
+    "Specs.JDKString.shl_one",
+    "Specs.JDKString.utf16_getChar",
+    "Specs.JDKString.utf16At_lt",
+    "Specs.JDKString.utf16_charAt",
+    "Specs.JDKString.charAt_utf16",
+    "Specs.JDKString.pairUnits_getElem",
+    "Specs.JDKString.fieldUnits_getElem",
+    "Specs.JDKString.length_entry",
+    "Specs.JDKString.charAt_entry",
+    "Specs.JDKString.latin1At_lt",
+    "Specs.JDKString.fieldUnits_lt",
+    "Specs.JDKString.ofNat32_inj"
    ]
   }
  ]
