@@ -819,7 +819,10 @@ specification or, where that is silent, from what HotSpot does.
 The harness (`tools/.../Harness.java`) runs methods of the subject on the real JVM, the
 interpreter (`Run/`) runs the same cases on the model, and the outcomes must be the same
 text.  A case is a method with arguments; static methods and instance methods are both
-run.
+run.  The scripts start the JVM with nothing on its standard input (`/dev/null`), in a
+directory of its own: what descriptor 0 is — a terminal, a pipe, a socket of whoever
+started the script — is something a program can see (`System.inheritedChannel`,
+`System.console`), and the test environments say what such a start gives.
 
 - **Arguments.** Numbers, strings and arrays of primitives are generated (boundary values,
   then random ones). An object — the receiver of an instance method, or an argument of a
