@@ -5258,7 +5258,11 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
            | .ok (a, h2) => .ret none (h2.fsStamp a p access.toNat modification.toNat)
            | .error _ => throwUnix refl "EACCES" h1.ask)
         | (.dir, h1) => .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
-        | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory")
+        -- (a link of the program's, when the call is for the link itself: its own times,
+        -- which `lstat` reports)
+        | (_, h1) =>
+          bif (h1.fsLink p).isSome then .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
+          else .fail (.unsupported "the times of what is neither a file nor a directory")
   -- Attributes of the user's own on an open file (`fsetxattr`, `fgetxattr`, `fremovexattr`,
   -- `flistxattr`): a name and bytes, kept with the file's contents.  The model has those the
   -- program has set; what a system adds of its own it does not have.
