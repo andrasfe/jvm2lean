@@ -1247,6 +1247,8 @@ inductive Arg where
   | larr (dbl : Bool) (data : Array I64)
   /-- A `String` (a fresh object, not interned). -/
   | str (s : String)
+  /-- The interned `String` with these contents: what a string literal is (JVMS §5.1). -/
+  | istr (s : String)
   /-- A new object of class `cls`, made by its constructor `ctor` on these arguments (the
       arguments are built first, then the class is initialised, as for `new` by reflection). -/
   | obj (cls ctor : Nat) (args : List Arg)
@@ -1278,6 +1280,7 @@ def parseArg (toks : List String) : Option Arg :=
   | ["double", v] => (i64? v).map .double
   | ["null"] => some .null
   | ["str", s] => (unhex s).map .str
+  | ["istr", s] => (unhex s).map .istr
   | "iarr" :: k :: _n :: vs => do
     let k ← parseKind k
     let vs ← vs.mapM i32?
@@ -1477,6 +1480,7 @@ partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value →
   | .iarr kind d => k (h.alloc (.iarr kind d)) (.ref (.addr h.size))
   | .larr dbl d => k (h.alloc (.larr dbl d)) (.ref (.addr h.size))
   | .str s => k (h.newString s).2 (.ref (.addr (h.newString s).1))
+  | .istr s => k (h.intern s).2 (.ref (.addr (h.intern s).1))
   | .obj cls ctor args =>
     scriptArgs P args h fun h1 vs =>
       .ok (.init cls h1) fun h2 =>

@@ -73,9 +73,12 @@ if step 4 "build the model and the interpreter; regenerate the test-derived theo
 ./scripts/lake.sh build JVM jvmrun
 python3 scripts/tests2lean.py "subjects/$SUBJECT_NAME" out/gen/manifest.json .lake/build/bin/jvmrun \
   Specs/TheAlgorithms/Tests.lean out/specs/tests.json
+# the forms the subject's tests do not use (assertSame, assertNotNull): a fixture of assertions on
+# methods of the JDK, run on the JVM first (scripts/tests2lean_selftest.sh)
+./scripts/tests2lean_selftest.sh out/gen/manifest.json .lake/build/bin/jvmrun
 # the committed theorems are the generated ones
-git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithms/Tests
-test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests)"
+git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithms/Tests Specs/Fixture
+test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests Specs/Fixture)"
 fi
 
 if step 5 "check proofs: the program, the specifications, and lifting equivalences"; then
