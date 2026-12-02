@@ -469,6 +469,33 @@ public class Gaps_ {
             + lo.isVirtual() + " " + port + any.implies(one) + one.implies(any) + range.implies(any) + any.implies(range);
     }
 
+    /** Names of files that are not ASCII: the system keeps them with their letters and marks
+     *  apart, and gives them back composed. */
+    public static String accents(int a) throws IOException {
+        String[] names = {"caf\u00e9", "cafe\u0301", "\u00c5ngstr\u00f6m", "\u03b1\u03b2\u03b3", "\ud55c\uae00", "\u65e5\u672c\u8a9e",
+                          "a\u0308\u0323", "\u1e9b\u0323", "\ufb01n", "\u2126", "\u00df", "\ud83d\ude00", "x\u00a0y", "\u0130i", "\u0958", "\uf900"};
+        String name = names[a & 15];
+        Path dir = Files.createDirectory(Path.of("accents" + (a & 15)));
+        Path p = dir.resolve(name + ".txt");
+        Files.writeString(p, "x");
+        StringBuilder sb = new StringBuilder();
+        for (char c : p.getFileName().toString().toCharArray()) sb.append(Integer.toHexString(c)).append(' ');
+        sb.append('|');
+        try (java.util.stream.Stream<Path> in = Files.list(dir)) {
+            for (Path q : (Iterable<Path>) in::iterator) {
+                for (char c : q.getFileName().toString().toCharArray()) sb.append(' ').append(Integer.toHexString(c));
+                sb.append(' ').append(q.equals(p)).append(Files.isSameFile(p, q));
+            }
+        }
+        String[] listed = dir.toFile().list();
+        sb.append(" | ").append(listed.length);
+        for (char c : listed[0].toCharArray()) sb.append(' ').append(Integer.toHexString(c));
+        sb.append(' ').append(Files.exists(dir.resolve(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD) + ".txt")))
+          .append(Files.exists(dir.resolve(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC) + ".txt")))
+          .append(new File(dir.toFile(), name + ".txt").exists());
+        return sb.toString();
+    }
+
     /** No terminal: the tests do not run on one. */
     public static String console() {
         return String.valueOf(System.console() == null);
