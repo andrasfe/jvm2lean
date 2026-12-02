@@ -674,8 +674,10 @@ def cmd_build(args):
                     break
             else:
                 # no switch to blame: a proof about what has switches now
-                src = open(os.path.join(SNAP if f in mutate.FILES else ROOT, f), encoding="utf-8").read().split("\n")
-                th = theorem_at(src, line)
+                at = os.path.join(SNAP if f in mutate.FILES else ROOT, f)
+                # (an error in a file the copy alone has — the statements as checks — is not a proof to leave out)
+                src = open(at, encoding="utf-8").read().split("\n") if os.path.exists(at) else []
+                th = theorem_at(src, line) if src else None
                 if th and list(th) not in st["sorried"].get(f, []):
                     st["sorried"].setdefault(f, []).append(list(th))
                     newly += 1

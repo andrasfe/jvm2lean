@@ -551,4 +551,81 @@ theorem bind_elsewhere : bindOutcome (sockBind (bindEnv 0) netMeta (newSocket fa
 theorem bind_twice : bindOutcome (sockBind (bindEnv 0) netMeta ((newSocket false false).sset 7 "port" 9) 7 [127, 0, 0, 1] 8080)
     = ("binding a socket that is bound", none, 0) := by decide
 
+/-! ### Memory outside the Java heap that was not written (`notWritten`)
+
+A JVM promises nothing about new memory; a program that reads it before writing it reads
+what the model does not know, and the model says so. -/
+
+/-- The result of `Unsafe.allocateMemory(n)` on the empty heap: the heap, and the address. -/
+def allocated (n : Nat) : Option (Heap × I64) :=
+  match unsafeCall netMeta oneClass "allocateMemory0" [.ref .null, .long (BitVec.ofNat 64 n)] ({} : Heap) with
+  | some (.ret (some (.long a)) h) => some (h, a)
+  | _ => none
+
+/-- A byte read from new memory, as a number; `none` where the model has no answer. -/
+def readByte (h : Heap) (a : I64) : Option Value :=
+  match unsafeGet netMeta oneClass h .byte .null a with
+  | .ok v => some v
+  | .error _ => none
+
+/-- New memory has no byte the model knows — neither its first nor its last. -/
+theorem memory_new : ((allocated 4).bind fun x => readByte x.1 x.2) = none := by decide
+theorem memory_new_last : ((allocated 4).bind fun x => readByte x.1 (x.2 + 3#64)) = none := by decide
+/-- A byte that was written is there; the bytes beside it are still not. -/
+theorem memory_written :
+    ((allocated 4).bind fun x => match unsafePut netMeta oneClass x.1 .byte .null (x.2 + 1#64) (.int 200#32) with
+      | .ok h => some (readByte h (x.2 + 1#64), readByte h x.2, readByte h (x.2 + 2#64))
+      | .error _ => none) = some (some (.int 0xFFFFFFC8#32), none, none) := by decide
+/-- A number of several bytes is there when all its bytes were written. -/
+theorem memory_part :
+    ((allocated 4).bind fun x => match unsafePut netMeta oneClass x.1 .short .null x.2 (.int 0x1234#32) with
+      | .ok h => some (match unsafeGet netMeta oneClass h .short .null x.2 with | .ok v => some v | .error _ => none,
+                       match unsafeGet netMeta oneClass h .int .null x.2 with | .ok v => some v | .error _ => none)
+      | .error _ => none) = some (some (.int 0x1234#32), none) := by decide
+/-- A block ends where it was asked to end. -/
+theorem memory_end :
+    ((allocated 4).map fun x => (match unsafePut netMeta oneClass x.1 .byte .null (x.2 + 3#64) (.int 1#32) with | .ok _ => true | .error _ => false,
+                                 match unsafePut netMeta oneClass x.1 .byte .null (x.2 + 4#64) (.int 1#32) with | .ok _ => true | .error _ => false))
+      = some (true, false) := by decide
+/-- The address of a block tells the block: the second block of a program is not the first. -/
+theorem memory_second :
+    ((allocated 4).bind fun x =>
+      match unsafeCall netMeta oneClass "allocateMemory0" [.ref .null, .long 4#64] x.1 with
+      | some (.ret (some (.long a)) _) => some (x.2.toNat, a.toNat)
+      | _ => none) = some (2 ^ 52, 2 ^ 52 + 2 ^ 32) := by decide
+/-- A block that is made longer: the heap, the new address and the old one. -/
+def longer : Option (Heap × I64 × I64) :=
+  (allocated 2).bind fun x =>
+    match unsafePut netMeta oneClass x.1 .byte .null x.2 (.int 7#32) with
+    | .ok h =>
+      (match unsafeCall netMeta oneClass "reallocateMemory0" [.ref .null, .long x.2, .long 5#64] h with
+       | some (.ret (some (.long a)) h') => some (h', a, x.2)
+       | _ => none)
+    | .error _ => none
+
+/-- It keeps what was written; what is new in it was not written; the old block is gone. -/
+theorem memory_longer :
+    (longer.map fun x => [readByte x.1 x.2.1, readByte x.1 (x.2.1 + 1#64), readByte x.1 (x.2.1 + 4#64), readByte x.1 x.2.2])
+      = some [some (.int 7#32), none, none, none] := by decide
+/-- It is as long as was asked. -/
+theorem memory_longer_end :
+    (longer.map fun x => (match unsafePut netMeta oneClass x.1 .byte .null (x.2.1 + 4#64) (.int 1#32) with | .ok _ => true | .error _ => false,
+                          match unsafePut netMeta oneClass x.1 .byte .null (x.2.1 + 5#64) (.int 1#32) with | .ok _ => true | .error _ => false))
+      = some (true, false) := by decide
+/-- The mark is no byte: in an array of the program it is a number like any other. -/
+theorem memory_mark_bytes : (HeapObj.iarr .byte #[notWritten, 5#32]).byteAt? 0 = none := by decide
+theorem memory_mark_beside : (HeapObj.iarr .byte #[notWritten, 5#32]).byteAt? 1 = some 5 := by decide
+theorem memory_mark_int : (HeapObj.iarr .int #[notWritten]).byteAt? 1 = some 1 := by decide
+theorem memory_mark_short : (HeapObj.iarr .short #[notWritten]).byteAt? 0 = some 0 := by decide
+/-- The bytes of the elements of a `long[]`, the low one first. -/
+theorem bytes_of_longs_low : (HeapObj.larr false #[0x0807060504030201#64, 0x100F0E0D0C0B0A09#64]).byteAt? 7 = some 8 := by decide
+theorem bytes_of_longs_next : (HeapObj.larr false #[0x0807060504030201#64, 0x100F0E0D0C0B0A09#64]).byteAt? 9 = some 10 := by decide
+theorem bytes_of_longs_end : (HeapObj.larr false #[0x0807060504030201#64, 0x100F0E0D0C0B0A09#64]).byteAt? 16 = none := by decide
+/-- A string that ends before memory that was not written is a string; one that runs into
+    such memory is none. -/
+theorem memory_string :
+    ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 0]).bind fun h => cstring h x.2.toNat) = some [65] := by decide
+theorem memory_string_open :
+    ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 66]).bind fun h => cstring h x.2.toNat) = none := by decide
+
 end JVM.Props

@@ -452,14 +452,6 @@
 },
 {
 "file": "JVM/Basic.lean",
-"def": "setLocal",
-"op": "locals:set wrong slot",
-"src": "| _ :: vs, 0, x => x :: vs",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Basic.lean",
 "def": "waitedTo",
 "op": "fp:≤→<",
 "src": "def waitedTo (h : Heap) (t : Nat) : Heap := bif decide (t ≤ h.waited) then h else { h with waited := t }",
@@ -660,46 +652,6 @@
 },
 {
 "file": "JVM/Instr.lean",
-"def": "subTy",
-"op": "type:subclass test reversed",
-"src": "| .cls c, .cls d => T.isSub c d",
-"col": 21,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "subTy",
-"op": "type:subclass test reversed",
-"src": "| .arr (.cls c), .arr (.cls d) => T.isSub c d",
-"col": 35,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "isSub",
-"op": "type:subclass test reversed",
-"src": "def isSub (P : Program) (c d : Nat) : Bool := P.classes.isSub c d",
-"col": 55,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "subTy",
-"op": "type:subtype test reversed",
-"src": "def subTy (P : Program) (s t : Ty) : Bool := P.classes.subTy s t",
-"col": 54,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "subTy",
-"op": "type:array covariance off",
-"src": "| .arr (.cls c), .arr (.cls d) => T.isSub c d",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
 "def": "canFail",
 "op": "init:skip what comes first",
 "src": "| some C => C.clinit.isSome || !C.statics.isEmpty || C.initFirst.any (T.canFail fuel)",
@@ -756,14 +708,6 @@
 },
 {
 "file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "rem→div",
-"src": "else .next (fr.advance (.long (a.srem b) :: st)) h",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
 "def": "negOr",
 "op": "cmp:slt→sle",
 "src": "| c :: cs => bif c.slt 0#32 then onNeg c else negOr onNeg ok cs",
@@ -812,49 +756,9 @@
 },
 {
 "file": "JVM/Semantics.lean",
-"def": "storeNorm",
-"op": "width:8→16",
-"src": "| .byte, v => (v.setWidth 8).signExtend 32",
-"col": 17,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
 "def": "stepInstr",
 "op": "width:8→16",
 "src": "| .i2b => iun (fun a => .int ((a.setWidth 8).signExtend 32)) fr h",
-"col": 33,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "storeNorm",
-"op": "width:16→8",
-"src": "| .char, v => (v.setWidth 16).setWidth 32",
-"col": 17,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "storeNorm",
-"op": "width:16→8",
-"src": "| .short, v => (v.setWidth 16).signExtend 32",
-"col": 18,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "width:16→8",
-"src": "| .i2c => iun (fun a => .int ((a.setWidth 16).setWidth 32)) fr h",
-"col": 33,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "width:16→8",
-"src": "| .i2s => iun (fun a => .int ((a.setWidth 16).signExtend 32)) fr h",
 "col": 33,
 "status": "not judged"
 },
@@ -900,226 +804,10 @@
 },
 {
 "file": "JVM/Semantics.lean",
-"def": "branch",
-"op": "branch:swap targets",
-"src": "bif b then .next (fr.jump t st) h else .next (fr.advance st) h",
-"col": 6,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "switchStep",
-"op": "switch:jump to default on match",
-"src": "| (c, t) :: rest, d => bif decide (v = c) then .next (fr.jump t st) h else switchStep v st fr h rest d",
-"col": 42,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v1 :: v2 :: v1 :: st)",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v1 :: v2 :: v1 :: st)",
-"col": 68,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v1 :: v2 :: st =>",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "bif v2.isCat2 then some (v1 :: v2 :: v1 :: st) else",
-"col": 25,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v3 :: st' => bif v3.isCat2 then none else some (v1 :: v2 :: v3 :: v1 :: st')",
-"col": 50,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v3 :: st' => bif v3.isCat2 then none else some (v1 :: v2 :: v3 :: v1 :: st')",
-"col": 62,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v2 :: st' => bif v2.isCat2 then none else some (v1 :: v2 :: v1 :: v2 :: st')",
-"col": 50,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v2 :: st' => bif v2.isCat2 then none else some (v1 :: v2 :: v1 :: v2 :: st')",
-"col": 62,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "bif v1.isCat2 then (bif v2.isCat2 then none else some (v1 :: v2 :: v1 :: st)) else",
-"col": 55,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v3 :: st' => bif v3.isCat2 then none else some (v1 :: v2 :: v3 :: v1 :: v2 :: st')",
-"col": 50,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v3 :: st' => bif v3.isCat2 then none else some (v1 :: v2 :: v3 :: v1 :: v2 :: st')",
-"col": 62,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "(bif v2.isCat2 then some (v1 :: v2 :: v1 :: st) else",
-"col": 26,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "bif v3.isCat2 then some (v1 :: v2 :: v3 :: v1 :: v2 :: st') else",
-"col": 25,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "bif v3.isCat2 then some (v1 :: v2 :: v3 :: v1 :: v2 :: st') else",
-"col": 37,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v4 :: st'' => bif v4.isCat2 then none else some (v1 :: v2 :: v3 :: v4 :: v1 :: v2 :: st'')",
-"col": 51,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v4 :: st'' => bif v4.isCat2 then none else some (v1 :: v2 :: v3 :: v4 :: v1 :: v2 :: st'')",
-"col": 63,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v4 :: st'' => bif v4.isCat2 then none else some (v1 :: v2 :: v3 :: v4 :: v1 :: v2 :: st'')",
-"col": 75,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v2 :: v1 :: st)",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "stack:swap adjacent",
-"src": "| v1 :: v2 :: st => bif v1.isCat2 || v2.isCat2 then none else some (v2 :: v1 :: st)",
-"col": 68,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
 "def": "lshift",
 "op": "operands:swap (binary helper)",
 "src": "| .int b :: .long a :: st => .next (fr.advance (.long (f a b) :: st)) h",
 "col": 54,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "ibin",
-"op": "operands:swap (pattern)",
-"src": "| .int b :: .int a :: st => .next (fr.advance (.int (f a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "operands:swap (pattern)",
-"src": "| .int b :: .int a :: st =>",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "operands:swap (pattern)",
-"src": "| .int b :: .int a :: st => branch (c.eval a b) t st fr h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "lbin",
-"op": "operands:swap (long pattern)",
-"src": "| .long b :: .long a :: st => .next (fr.advance (.long (f a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "operands:swap (long pattern)",
-"src": "| .long b :: .long a :: st =>",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "operands:swap (long pattern)",
-"src": "| .long b :: .long a :: st => .next (fr.advance (.int (lcmpVal a b) :: st)) h",
-"col": 2,
 "status": "not judged"
 },
 {
@@ -1172,38 +860,6 @@
 },
 {
 "file": "JVM/Semantics.lean",
-"def": "splitArgs",
-"op": "call:argument order",
-"src": "| n+1, v :: st, acc => splitArgs n st (v :: acc)",
-"col": 23,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "mkLocals",
-"op": "call:long takes one slot",
-"src": "| n+2, .long v :: vs => .long v :: .top :: mkLocals n vs",
-"col": 24,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "RetTy.pushTo",
-"op": "call:drop return value",
-"src": "| .int, v, st => .int v :: st",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "lcmpVal",
-"op": "lcmp:swap result",
-"src": "bif a.slt b then 4294967295#32 else bif decide (a = b) then 0#32 else 1#32",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
 "def": "inBounds",
 "op": "fp:<→≤",
 "src": "def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)",
@@ -1252,49 +908,9 @@
 },
 {
 "file": "JVM/Semantics.lean",
-"def": "fbin",
-"op": "fp:operands swap (float pattern)",
-"src": "| .float b :: .float a :: st => .next (fr.advance (.float (f a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "fp:operands swap (float pattern)",
-"src": "| .float b :: .float a :: st => .next (fr.advance (.int (F32.cmpl a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "fp:operands swap (float pattern)",
-"src": "| .float b :: .float a :: st => .next (fr.advance (.int (F32.cmpg a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
 "def": "dbin",
 "op": "fp:operands swap (double pattern)",
 "src": "| .double b :: .double a :: st => .next (fr.advance (.double (f a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "fp:operands swap (double pattern)",
-"src": "| .double b :: .double a :: st => .next (fr.advance (.int (F64.cmpl a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "fp:operands swap (double pattern)",
-"src": "| .double b :: .double a :: st => .next (fr.advance (.int (F64.cmpg a b) :: st)) h",
 "col": 2,
 "status": "not judged"
 },
@@ -1353,14 +969,6 @@
 "src": "| some (.larr d data) => bif decide (d = dbl) then k a data else onBad .stuck",
 "col": 25,
 "status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "mkLocals",
-"op": "call:double takes one slot",
-"src": "| n+2, .double v :: vs => .double v :: .top :: mkLocals n vs",
-"col": 26,
-"status": "not judged"
 },
 {
 "file": "JVM/Semantics.lean",
@@ -1441,14 +1049,6 @@
 "src": ".next (fr.advance st) (h.put a (.obj c (fs.setIfInBounds idx v')))",
 "col": 43,
 "status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "withAssignable",
-"op": "type:subtype test reversed",
-"src": "| some s => k (P.subTy s t)",
-"col": 16,
-"status": "not judged"
 },
 {
 "file": "JVM/Semantics.lean",
@@ -2060,14 +1660,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "unsafeCall",
-"op": "arith:-→+",
-"src": "((h.alloc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).put b (.opaque \"freed memory\")))",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "utf16OfCode",
 "op": "arith:-→+",
 "src": "bif decide (c < 65536) then [c] else [55296 + (c - 65536) / 1024, 56320 + (c - 65536) % 1024]",
@@ -2616,22 +2208,6 @@
 "op": "const:0→1 (32)",
 "src": "| .prim k => some (.iarr k (Array.replicate n 0#32))",
 "col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeCall",
-"op": "const:0→1 (32)",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size)))) (h.alloc (.iarr .byte (Array.replicate n.toNat 0#32))))",
-"col": 119,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeCall",
-"op": "const:0→1 (32)",
-"src": "((h.alloc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).put b (.opaque \"freed memory\")))",
-"col": 84,
 "status": "not caught"
 },
 {
@@ -3713,14 +3289,6 @@
 "src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
 "col": 9,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:negate decide",
-"src": "else bif decide (x = 1) then inUse h'.ask",
-"col": 9,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -4846,46 +4414,6 @@
 "file": "JVM/Native.lean",
 "def": "sockBind",
 "op": "bool:and→or",
-"src": "m != n && h.sstate m != some 5 && h.sstate m != some 6 && h.isDgram m == h.isDgram n &&",
-"col": 6,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "m != n && h.sstate m != some 5 && h.sstate m != some 6 && h.isDgram m == h.isDgram n &&",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "bif !r n && !s n then inUse h1",
-"col": 8,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "bif canonAddr (addrOf m) == canonAddr addr || (isAnyAddr addr && isAnyAddr (addrOf m)) then",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "(bif !h.isDgram m && h.sstate m == some 2 then !(s n && s m) else !(s n && s m) && !(r n && r m))",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
 "src": "(bif !h.isDgram m && h.sstate m == some 2 then !(s n && s m) else !(s n && s m) && !(r n && r m))",
 "col": 52,
 "status": "not caught"
@@ -4897,22 +4425,6 @@
 "src": "(bif !h.isDgram m && h.sstate m == some 2 then !(s n && s m) else !(s n && s m) && !(r n && r m))",
 "col": 71,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "(bif !h.isDgram m && h.sstate m == some 2 then !(s n && s m) else !(s n && s m) && !(r n && r m))",
-"col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "else !r n && !(s n && s m)) then inUse h1",
-"col": 9,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -5468,14 +4980,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:or→and",
-"src": "let bound := holders.filter fun m => h.isDgram m || h.sstate m == some 1 || h.sstate m == some 2",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockAccept",
 "op": "bool:or→and",
 "src": "bif (h.sget n \"preclosed\").isSome || decide (h.arrived n = 0) then .ret (some (.int (-2#32))) h",
@@ -5676,14 +5180,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "unsafeCall",
-"op": "array:length+1",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size)))) (h.alloc (.iarr .byte (Array.replicate n.toNat 0#32))))",
-"col": 95,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "array:arraylength+1",
 "src": "| some n => .ret (some (.int (BitVec.ofNat 32 n))) h'",
@@ -5744,22 +5240,6 @@
 "op": "fp:/→*",
 "src": "def ExecMeta.isPrivate (e : ExecMeta) : Bool := decide ((e.modifiers / 2) % 2 = 1)",
 "col": 68,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "HeapObj.byteAt?",
-"op": "fp:/→*",
-"src": "| .iarr k d, p => (d[p / k.bytes]?).map fun v => (v.toNat / 256 ^ (p % k.bytes)) % 256",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "HeapObj.byteAt?",
-"op": "fp:/→*",
-"src": "| .iarr k d, p => (d[p / k.bytes]?).map fun v => (v.toNat / 256 ^ (p % k.bytes)) % 256",
-"col": 57,
 "status": "not caught"
 },
 {
@@ -6448,14 +5928,6 @@
 "op": "fp:==→!=",
 "src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
 "col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "fp:==→!=",
-"src": "let bound := holders.filter fun m => h.isDgram m || h.sstate m == some 1 || h.sstate m == some 2",
-"col": 62,
 "status": "not caught"
 },
 {
@@ -7412,26 +6884,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "assignable",
-"op": "type:subtype test reversed",
-"src": "def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t",
-"col": 72,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "reflArg",
 "op": "type:subtype test reversed",
 "src": "| .addr a => (h.tyOf? a).bind fun s => bif P.subTy s t then some (.ref (.addr a)) else none)",
 "col": 44,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "type:subtype test reversed",
-"src": "| some s => .ret (boolVal (P.subTy s t)) h",
-"col": 28,
 "status": "not judged"
 },
 {
@@ -7544,14 +7000,6 @@
 "op": "env:same answer every time",
 "src": "(match zoutput h.ask dst doff (out'.extract d (d + w0 + w1)).toList with",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "env:same answer every time",
-"src": "let h1 := h.ask",
-"col": 10,
 "status": "not caught"
 },
 {
@@ -8313,14 +7761,6 @@
 "src": ".ret (some (.long (BitVec.ofNat 64 (1 + choice 4096 (env.answer h.asked \"longest file name\" []))))) h.ask",
 "col": 100,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "writeOut",
-"op": "out:wrong stream",
-"src": "bif decide (n = 1#32) || decide (n = 2#32) then .ok (.ret none { h with out := (n.toNat, bytes) :: h.out })",
-"col": 79,
-"status": "not judged"
 }
 ],
 "updated": [
@@ -8343,6 +7783,10 @@
 {
 "commit": "be06ef7",
 "left": 1039
+},
+{
+"commit": "1ac84bf",
+"left": 969
 }
 ]
 }
