@@ -386,6 +386,15 @@ def without_proof(lines, first, last):
     return new.split("\n")
 
 
+def stamp_of(ms):
+    """What tells one model's mutants from another's: the numbers of the switches go by it."""
+    import hashlib
+    h = hashlib.sha256()
+    for m in ms:
+        h.update(repr((m["file"], m["start"], m["end"], m["to"])).encode())
+    return h.hexdigest()[:16]
+
+
 def load_state():
     p = os.path.join(OUT, "state.json")
     return json.load(open(p)) if os.path.exists(p) else {"excluded": {}}
@@ -478,6 +487,7 @@ def cmd_build(args):
         if r.returncode == 0:
             with_switch = [i for i in range(len(ms)) if str(i) not in st["excluded"] and i not in why]
             st["switches"] = with_switch
+            st["stamp"] = stamp_of(ms)
             save_state(st)
             print(f"{len(ms)} mutants: {len(with_switch)} are switches, {len(st['excluded'])} do not compile as one, "
                   f"{len(why)} have none (or are the same as another)")
@@ -524,7 +534,10 @@ COVER = os.path.join(OUT, "cover")
 
 def suites(names=None):
     out = []
-    for name, sub, prefix in mutate.SOURCES:
+    # SCHEMATA_EXTRA="name:directory under out/:prefix,...": further suites — the cases of tests
+    # that were written for what is not caught, run by themselves
+    extra = [tuple(x.split(":")) for x in os.environ.get("SCHEMATA_EXTRA", "").split(",") if x]
+    for name, sub, prefix in list(mutate.SOURCES) + extra:
         d = os.path.join(ROOT, "out", sub)
         if names and name not in names:
             continue
@@ -598,6 +611,7 @@ def cmd_cover(args):
             mine.update(compare.load(f"{COVER}/{name}.{k}.actual"))
         strip = lambda x: x[len("envdep "):] if x.startswith("envdep ") else x
         differ = [c for c in real if c in mine and strip(real[c]) != strip(mine[c])]
+        open(f"{COVER}/{name}.stamp", "w").write(st.get("stamp", ""))
         print(f"{name}: {len(mine)} of {len(cases)} cases in {round(time.time() - t0)} s (exit {rc}); "
               f"{len(differ)} outcomes are not the model's", flush=True)
         for c in differ[:5]:
@@ -609,8 +623,13 @@ def load_cover(names=None):
     """Per suite: the cases (id -> milliseconds it took, fuel, status with the model), the JVM's
     outcomes, the switches the start-up comes by, and for every switch the cases that come by it."""
     out = {}
+    stamp = load_state().get("stamp", "")
     for name, d, prefix in suites(names):
         if not os.path.exists(f"{COVER}/{name}.0.cover"):
+            continue
+        sp = f"{COVER}/{name}.stamp"
+        if not os.path.exists(sp) or open(sp).read() != stamp:
+            print(f"(suite {name}: its switches were recorded for another model — run `cover {name}` again; left out)")
             continue
         exp = compare.load(os.path.join(d, prefix + ".expected"))
         real = compare.load(os.path.join(d, prefix + ".actual"))
@@ -748,7 +767,14 @@ def cmd_judge(args):
     for k, a in enumerate(args):
         if a == "--only":
             only = {int(x) for x in args[k + 1].split(",")}
-    cov = load_cover()
+    if "--gaps" in args:            # the mutants on the list of what is not caught, and no others
+        listed = mutate.known_gaps()
+        only = {i for i, m in enumerate(ms) if mutate.gap_key(m) in listed}
+    names = None
+    for k, a in enumerate(args):    # --suites a,b: on these suites only
+        if a == "--suites":
+            names = args[k + 1].split(",")
+    cov = load_cover(names)
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp)) if os.path.exists(vp) else {}
     boot = set()
@@ -760,6 +786,7 @@ def cmd_judge(args):
     # by the switch: what catches a mutant may be one input in thousands (a NaN, an overflow)
     rounds = [(3, 300), (25, 3_000), (150, 60_000), (20_000, 100)]
     order = ["bytecode", "direct", "java", "preview", "features", "subject"]
+    order += [n for n in cov if n not in order]
     for r, (per, max_ms) in enumerate(rounds):
         for name in [n for n in order if n in cov]:
             s = cov[name]
@@ -806,7 +833,7 @@ def cmd_judge(args):
     samples = {}
     for name in [n for n in order if n in cov]:
         s = cov[name]
-        per = {"bytecode": 150, "java": 150, "direct": 40, "preview": 30, "features": 60, "subject": 60}[name]
+        per = {"bytecode": 150, "java": 150, "direct": 40, "preview": 30, "features": 60, "subject": 60}.get(name, 400)
         seen, pick = set(), []
         for c in sorted((c for c, v in s["cases"].items() if v[2] in ("agree", "typical") and v[0] <= 2_000),
                         key=lambda c: s["cases"][c][0]):
@@ -914,12 +941,27 @@ def cmd_report(args):
 def cmd_gaps(args):
     """Write scripts/mutation_gaps.json: every mutant that is not known to be caught — one in
     code no case comes by, one the cases that were tried do not catch, one this script did not
-    judge (it has no switch) —, by what names it when line numbers move."""
+    judge (it has no switch) —, by what names it when line numbers move.
+    `--update`: take out of the list the mutants that the last `judge` caught (after tests
+    were written for them: `judge --gaps` on the suites that have the new tests)."""
     st = load_state()
     ms = mutate.mutants(ROOT)
     assert len(ms) == st["mutants"], "the model has changed since the copy was built"
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp))
+    if "--update" in args:
+        path = os.path.join(ROOT, "scripts", "mutation_gaps.json")
+        doc = json.load(open(path, encoding="utf-8"))
+        caught = {mutate.gap_key(ms[int(i)]) for i, v in verdicts.items() if v["status"] == "killed" and int(i) < len(ms)}
+        have = {mutate.gap_key(m) for m in ms}
+        before = len(doc["gaps"])
+        key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
+        doc["gaps"] = [g for g in doc["gaps"] if key(g) in have and key(g) not in caught]
+        doc["updated"] = doc.get("updated", []) + [{"commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip(), "left": len(doc["gaps"])}]
+        json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
+        print(f"gaps: {before - len(doc['gaps'])} taken out (caught now, or of code that is gone); {len(doc['gaps'])} are left")
+        return 0
     why = st.get("why", {})
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
     is_equivalent = lambda m: any(e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"] for e in equivalent)
