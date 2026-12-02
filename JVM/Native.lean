@@ -6153,7 +6153,13 @@ def dgramReceiveKey : String := "sun/nio/ch/DatagramChannelImpl.receive0:(Ljava/
 def dgramReadKey : String := "sun/nio/ch/DatagramDispatcher.read0:(Ljava/io/FileDescriptor;JI)I"
 def dgramReadvKey : String := "sun/nio/ch/DatagramDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J"
 
+/-- `ScopedMemoryAccess.closeScope0(session, error)`: the JVM's handshake before a shared
+    memory session is closed — every other thread that is inside an access of the session
+    (a method marked `@Scoped`) gets `error` when it goes on. -/
+def closeScopeKey : String := "jdk/internal/misc/ScopedMemoryAccess.closeScope0:(Ljdk/internal/foreign/MemorySessionImpl;Ljdk/internal/misc/ScopedMemoryAccess$ScopedAccessError;)V"
+
 def isThreadNative (key : String) : Bool :=
+  key == closeScopeKey ||
   key == "java/lang/Thread.start0:()V" || key == "java/lang/Thread.yield0:()V" || key == "java/lang/Runtime.gc:()V" ||
   key == "java/lang/Thread.sleepNanos0:(J)V" || key == "java/lang/Object.wait0:(J)V" ||
   key == "java/lang/Object.notify:()V" || key == "java/lang/Object.notifyAll:()V" ||
@@ -6349,6 +6355,8 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     (match args with
      | [_, .ref (.addr a), .int n] => loadAverage env h a n
      | _ => .fail .stuck) else
+  -- (on `JVM.run` there is one thread: no other thread is inside an access of the session)
+  bif key == closeScopeKey then .ret none h else
   bif key.startsWith "jdk/internal/misc/Unsafe." then
     (match unsafeCall refl P (String.ofList ((key.toList.drop 25).takeWhile fun c => c != ':')) args h with
      | some r => r

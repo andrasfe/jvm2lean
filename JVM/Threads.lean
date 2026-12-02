@@ -991,6 +991,15 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   match cfg.threads[me]? with
   | none => .error .stuck
   | some self =>
+  -- the handshake before a shared memory session is closed: with no other thread alive there is
+  -- nobody to stop; with others, whether one is inside an access of the session (a method
+  -- marked `@Scoped`, which would then fail) is what the model does not keep track of
+  bif key == closeScopeKey then
+    (bif (List.range cfg.threads.size).all fun j => decide (j = me) ||
+           (match cfg.threads[j]? with | some t => decide (t.status = .terminated) | none => true) then
+       cfg.returnVoid
+     else .error (.unsupported "closing a shared memory session while other threads run (the JVM's handshake)"))
+  else
   match key, args with
   -- Runtime.gc(): a collection; the references it cleared are put in their queues by the
   -- thread that asked (ModelRefs, tools/rt: `Reference.enqueue` of each) before it goes on —

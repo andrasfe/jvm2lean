@@ -508,7 +508,10 @@ specification or, where that is silent, from what HotSpot does.
   The **foreign memory API** (`java.lang.foreign`: arenas, segments on the heap and off it,
   layouts and their `VarHandle`s, bounds, alignment, read-only and lifetime checks) is the
   JDK's own code over the memory the model has for `Unsafe`; the differential tests compare
-  it (`tests/features/feat/Foreign_.java`).
+  it (`tests/features/feat/Foreign_.java`, `Probe16_.java`). Closing a shared arena makes the
+  JVM stop every other thread that is inside an access of it (`ScopedMemoryAccess.closeScope0`):
+  with no other thread alive the model does nothing; with others it says `unsupported` (which
+  of them is inside such an access is not kept track of).
   **Calls of native code** (`java.lang.foreign.Linker`): the model has no native code. It
   has some functions of the C library — `strlen`, `strcmp`, `memcpy`, `abs`, `toupper`,
   `strtol`, `malloc`, `sqrt`, `getpid` and their like, about forty — each written in Java
