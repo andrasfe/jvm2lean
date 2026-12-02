@@ -1822,14 +1822,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "arith:*→+",
-"src": ".ret (some (.long (1000#64 * (fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))).1 +",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:*→+",
 "src": ".ret (boolVal true) ((h1.fsKeep (fsAbout \"mtime\" 0 p) (ms.toNat * 1000000)).fsForget (fsAbout \"btime\" 0 p))",
 "col": 63,
 "status": "not reached"
@@ -5296,14 +5288,6 @@
 "op": "fp:/→*",
 "src": "let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal",
 "col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:/→*",
-"src": "BitVec.ofNat 64 ((fileTime env h1.asked 1 (p.map (BitVec.ofNat 64))).2.toNat / 1000000)))) h1.ask))",
-"col": 76,
 "status": "not caught"
 },
 {

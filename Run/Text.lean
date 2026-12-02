@@ -739,6 +739,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
   -- (the volume of the machine of the tests takes `a` and `A` for one name, as the volumes of
   -- macOS do by default; the third environment's does not)
   volumeFolds := decide (seed ≤ 2)
+  -- (the mask of a process as it is started on the machine of the tests; the third
+  -- environment's takes other permissions away)
+  umask := if seed ≤ 2 then 18 else (mix (UInt64.ofNat (seed * 0x9E3779B97F4A7C15 + 77))).toNat % 512
   -- environment variables: a few in one environment, others in the other, none otherwise
   environ := if seed == 1 then [("PATH", "/usr/bin:/bin"), ("HOME", "/home/user"), ("LANG", "en_US.UTF-8")]
              else if seed == 2 then [("PATH", "/bin"), ("USER", "someone")] else []
