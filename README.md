@@ -165,6 +165,7 @@ byte for byte, and `Gen.digest` records what it must be.
 | model vs. JVM on the feature suite | `scripts/features.sh` |
 | model vs. JVM on the subject | `scripts/subjecttest.sh` |
 | unit-test assertions → theorems | `scripts/tests2lean.py ...` (see `scripts/ci.sh`) |
+| two versions of a class, through observer methods | `java -cp out/tools jvm2lean.Main compare <description>` (`tools/src/jvm2lean/Compare.java`; example: `tests/compare/*.cmp`, `scripts/compare_selftest.sh`) |
 | citation and counterexample gate | `scripts/check_evidence.py ...` |
 | mutation testing: a sample, each mutant built | `scripts/mutate.py [--limit N]` |
 | ... all mutants as switches in one interpreter (what no test catches) | `scripts/schemata.py build`, `cover`, `judge`, `gaps` |

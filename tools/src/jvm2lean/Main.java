@@ -26,6 +26,8 @@ public final class Main {
                 System.exit(0);
                 break;
             case "invoke": invoke(args); break;
+            // two versions of a class compared through observer methods (Compare.java)
+            case "compare": System.exit(Compare.run(Path.of(args[1]))); break;
             case "randjava":
                 new RandJava(Long.parseLong(args[3])).run(Path.of(args[1]), Path.of(args[2]), Integer.parseInt(args[4]));
                 break;
@@ -67,6 +69,7 @@ public final class Main {
         System.err.println("       jvm2lean ir <classes-dir> <out.ir> [dep.jar ...]");
         System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
+        System.err.println("       jvm2lean compare <description>   (two versions of a class, through observer methods: Compare.java)");
         System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>] [--lift-lib <regex>]");
         System.exit(2);
     }

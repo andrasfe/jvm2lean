@@ -5,7 +5,7 @@
 # The whole pipeline (scripts/ci.sh) — the generated program and its digest, the proofs about
 # it, the differential suites against that JDK's runs, mutation testing — runs where that JDK
 # runs; REPORT.md names the commit it ran on and what it found.  Here:
-#   1. the converter and the harness compile
+#   1. the converter and the harness compile; `jvm2lean compare` passes its self-test
 #   2. no sorry / axiom / native_decide in any written Lean source
 #   3. the model, the statements about it (JVM/Props.lean, JVM/Steps.lean) and the interpreter
 #      build: the kernel checks every proof of the model
@@ -25,6 +25,8 @@ if [ "$GOT_JDK" != "$JDK_VERSION" ]; then
 fi
 ./scripts/build_tools.sh
 for f in scripts/*.py; do python3 -m py_compile "$f"; done
+# two versions of a class compared through observer methods (jvm2lean compare)
+./scripts/compare_selftest.sh
 
 printf '\n=== 2. no sorry / axiom / native_decide in any written Lean source ===\n'
 python3 scripts/forbid.py

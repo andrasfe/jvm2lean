@@ -270,7 +270,7 @@ public final class Harness {
         "", "a", "abc", "hello", "Hello, World", "racecar", "12345", "-42", "3.14", " ", "aA", "zzz", "é", "中文",
         "a b c", "0", "madam", "listen", "silent", "()[]{}", "A man a plan", "\uD83D\uDE00", "x\ny", "TRUE"};
 
-    private static Object genArg(Class<?> t, SplittableRandom r, int k) {
+    static Object genArg(Class<?> t, SplittableRandom r, int k) {
         if (t == String.class) return k % 11 == 10 ? null : k < STRS.length ? STRS[k] : STRS[r.nextInt(STRS.length)];
         if (t == int.class) return genInt(r, k);
         if (t == long.class) return genLong(r, k);
