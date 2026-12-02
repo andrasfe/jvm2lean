@@ -1,5 +1,15 @@
 name: verify
 
+# The model is of one JDK (scripts/subject.lock: Oracle JDK 25.0.2 for macOS on arm64): the
+# generated program has that JDK's classes, and the differential suites compare the model with
+# that JDK's runs.  So there are two jobs:
+#   portable   on every push and pull request, on Linux: what does not depend on that JDK
+#              (scripts/ci_portable.sh) — the converter compiles, no forbidden construct in a
+#              written Lean source, every proof of the model checked by the kernel, the axiom
+#              audit of the model, the list of mutants that are not caught;
+#   pipeline   when asked for (workflow_dispatch), on a Mac: the whole of scripts/ci.sh, as it
+#              is run before every landing on main (REPORT.md names the commit and the results).
+
 on:
   push:
     branches: [main]
@@ -17,19 +27,29 @@ on:
         default: quick
 
 concurrency:
-  group: verify-${{ github.ref }}
+  group: verify-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  verify:
+  portable:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # a push checks a sample of the lifting proofs and of the mutants; `full` runs take hours
-    timeout-minutes: ${{ (github.event.inputs.lift == 'full' || github.event.inputs.mutation == 'full') && 355 || 150 }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      - name: The commit this push or pull request is measured against
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
+             && git fetch -q --depth=1 origin "$base"; then
+            echo "GAPS_BASE=$base" >> "$GITHUB_ENV"
+          else
+            echo "GAPS_BASE=HEAD" >> "$GITHUB_ENV"
+          fi
 
       - name: JDK (exact version pinned in scripts/subject.lock)
         uses: actions/setup-java@v4
@@ -43,9 +63,53 @@ jobs:
           sh elan-init.sh -y --no-modify-path --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      # Compiled Lean modules are reused as long as their sources are byte-identical, and the
-      # generated code is (Gen.digest): a push that does not change the model or the
-      # converter rebuilds almost nothing.
+      # Compiled Lean modules are reused as long as their sources are byte-identical: a push
+      # that does not change the model rebuilds nothing of it.
+      - name: Cache Lean build
+        uses: actions/cache@v4
+        with:
+          path: .lake
+          key: lake-portable-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'JVM.lean', 'JVM/**', 'Run/**', 'Audit/**') }}
+          restore-keys: |
+            lake-portable-${{ runner.os }}-
+
+      - name: Verify (portable gates)
+        env:
+          JVM2LEAN_THREADS: "2"
+        run: ./scripts/ci_portable.sh
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-portable
+          path: |
+            out/audit/audit.log
+            out/audit/selftest.log
+          if-no-files-found: ignore
+
+  pipeline:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    # a sample of the lifting proofs and of the mutants; `full` runs take hours
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: JDK (exact version pinned in scripts/subject.lock)
+        uses: actions/setup-java@v4
+        with:
+          distribution: oracle
+          java-version: "25.0.2"
+
+      - name: Lean toolchain (version pinned in lean-toolchain)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
       - name: Cache Lean build
         uses: actions/cache@v4
         with:
@@ -57,12 +121,13 @@ jobs:
 
       # The gate: generation is reproducible, no forbidden constructs, proofs, axiom audit (with
       # a self-test), differential tests against this JVM, evidence check, mutation testing.
-      - name: Verify
+      - name: Verify (the whole pipeline)
         env:
-          # a hosted runner has 2 cores and 7 GB: one Lean process at a time checks the
-          # kernel-evaluated theorems
+          # a hosted runner has few cores and little memory: one Lean process at a time checks
+          # the kernel-evaluated theorems
           JVM2LEAN_THREADS: "2"
           KERNEL_JOBS: "1"
+          MUTATION_JOBS: "2"
           LIFT: ${{ github.event.inputs.lift || 'sample' }}
           LIFT_SAMPLE: "20"
           MUTATION: ${{ github.event.inputs.mutation || 'sample' }}
