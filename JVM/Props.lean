@@ -259,4 +259,373 @@ theorem wrongName_pieces_own : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 
 theorem wrongName_pieces_other : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 1, 67, 8, 6] = none := by decide
 theorem wrongName_pieces_short : wrongName [(0, [[9], [8, 7]])] oneClass [66] [9, 1, 0, 2, 67] = none := by decide
 
+/-! ### Peers outside the program (`Heap.foreignArrival`)
+
+Nobody outside the program connects or sends to it while the tests run: that somebody does
+is an answer only the model's other environments give, and what the model makes of it —
+which peers a socket hears, what is noted of a datagram and of a connection — no run shows. -/
+
+/-- An environment in which somebody comes when the question's numbers add up to an odd
+    number (the port, and 1 for a datagram socket), named by `d` at the question after that
+    one, and in which this machine's address towards a peer is `towards`. -/
+def peerEnv (d towards : List Nat) : Env :=
+  { answer := fun _ what args => if what = "foreign arrival" then args.foldl (· + ·) 0#64 else 0#64,
+    hash := fun _ => 0#32, vmProps := [], platformProps := [],
+    text := fun k what _ =>
+      if what = "foreign peer" then (if k = 1 then .ok d else .error [])
+      else if what = "local address towards" then .ok towards else .error [] }
+
+/-- A socket (descriptor 7) with a port, which the program has not closed: for datagrams, or
+    listening; for IPv4 alone, or for IPv6 too; with or without an address of its own. -/
+def portHeap (dgram v6 : Bool) (port : Nat) (own : List Nat) : Heap :=
+  let h := (((({} : Heap).sset 7 "state" (bif dgram then 1 else 2)).sset 7 "dgram" (bif dgram then 1 else 0)).sset 7 "port" port).sset 7 "ipv6"
+    (bif v6 then 1 else 0)
+  bif own.isEmpty then h else h.ssetAddr 7 "addr" own
+
+/-- What has come to the socket after the environment was asked: the bytes noted of each
+    datagram, and how many questions were asked. -/
+def arrivals (d : List Nat) (dgram v6 : Bool) (port : Nat) (own : List Nat) : List (List Nat) × Nat :=
+  let h := (portHeap dgram v6 port own).foreignArrival (peerEnv d [192, 168, 0, 5]) 7
+  ((h.squeue 7).map h.bytesAt, h.asked)
+
+/-- A datagram from 10.0.0.9, port 258, with two bytes: noted as the peer's address, its
+    port in two bytes, the bytes; two questions (does somebody come; who). -/
+theorem arrival_datagram : arrivals [4, 10, 0, 0, 9, 1, 2, 65, 66] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 2, 65, 66]], 2) := by decide
+/-- The question says what kind of socket asks (here somebody comes when the numbers add up
+    to an odd one): with an odd port nobody comes to a datagram socket, and somebody does to
+    a listening one; with an even port it is the other way round. -/
+theorem arrival_none : arrivals [4, 10, 0, 0, 9, 1, 2, 65, 66] true false 4001 [] = ([], 1) := by decide
+theorem arrival_stream_even : arrivals [4, 10, 0, 0, 9, 1, 2] false false 4000 [] = ([], 1) := by decide
+theorem arrival_stream_odd : (arrivals [4, 10, 0, 0, 9, 1, 2] false false 4001 []).1.length = 1 := by decide
+/-- A datagram without bytes is one; a peer whose description is cut short is none. -/
+theorem arrival_empty : arrivals [4, 10, 0, 0, 9, 1, 2] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 2]], 2) := by decide
+theorem arrival_short : arrivals [4, 10, 0, 0, 9, 1] true false 4000 [] = ([], 2) := by decide
+/-- The port is two bytes, the high one first; no peer has port 0. -/
+theorem arrival_port : arrivals [4, 10, 0, 0, 9, 200, 7, 1] true false 4000 [] = ([[4, 10, 0, 0, 9, 200, 7, 1]], 2) := by decide
+theorem arrival_port_low : arrivals [4, 10, 0, 0, 9, 0, 1] true false 4000 [] = ([[4, 10, 0, 0, 9, 0, 1]], 2) := by decide
+theorem arrival_port_high : arrivals [4, 10, 0, 0, 9, 1, 0] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 0]], 2) := by decide
+theorem arrival_port_zero : arrivals [4, 10, 0, 0, 9, 0, 0, 1] true false 4000 [] = ([], 2) := by decide
+/-- Bytes are bytes; an address is of four bytes, or of sixteen for a socket that has IPv6;
+    nobody has the address 0.0.0.0. -/
+theorem arrival_byte : arrivals [4, 10, 0, 0, 9, 1, 2, 255] true false 4000 [] = ([[4, 10, 0, 0, 9, 1, 2, 255]], 2) := by decide
+theorem arrival_no_byte : arrivals [4, 10, 0, 0, 9, 1, 2, 256] true false 4000 [] = ([], 2) := by decide
+theorem arrival_family : arrivals [5, 10, 0, 0, 9, 1, 1, 2, 3] true true 4000 [] = ([], 2) := by decide
+theorem arrival_six :
+    arrivals ([16, 32] ++ List.replicate 14 0 ++ [1, 1, 2, 9]) true true 4000 [] = ([[16, 32] ++ List.replicate 14 0 ++ [1, 1, 2, 9]], 2) := by
+  decide
+theorem arrival_six_four : arrivals ([16, 32] ++ List.replicate 14 0 ++ [1, 1, 2, 9]) true false 4000 [] = ([], 2) := by decide
+theorem arrival_any : arrivals [4, 0, 0, 0, 0, 1, 2, 9] true false 4000 [] = ([], 2) := by decide
+/-- An address of IPv4 in the form of IPv6 is the address of IPv4. -/
+theorem arrival_mapped :
+    arrivals ([16] ++ List.replicate 10 0 ++ [255, 255, 10, 0, 0, 9, 1, 2, 9]) true true 4000 [] = ([[4, 10, 0, 0, 9, 1, 2, 9]], 2) := by decide
+/-- A socket with the loopback address hears the loopback network alone. -/
+theorem arrival_loopback_far : arrivals [4, 10, 0, 0, 9, 1, 2, 9] true false 4000 [127, 0, 0, 1] = ([], 2) := by decide
+theorem arrival_loopback_near : arrivals [4, 127, 0, 0, 5, 1, 2, 9] true false 4000 [127, 0, 0, 1] = ([[4, 127, 0, 0, 5, 1, 2, 9]], 2) := by decide
+
+/-- The address of this end of a connection from outside, and how many moments the
+    environment was asked about (does somebody come; who; this machine's address towards them,
+    asked or not; what they will send; how much they will take). -/
+def accepted (d towards : List Nat) (v6 : Bool) (own : List Nat) : List (Option (List Nat)) × Nat :=
+  let h := (portHeap false v6 4001 own).foreignArrival (peerEnv d towards) 7
+  ((h.squeue 7).map fun m => h.saddr m "addr", h.asked)
+
+/-- From the loopback network: the loopback address of the peer's protocol. -/
+theorem accepted_loopback : accepted [4, 127, 0, 0, 5, 1, 2] [9, 9, 9, 9] false [] = ([some [127, 0, 0, 1]], 5) := by decide
+theorem accepted_loopback_six :
+    accepted ([16] ++ List.replicate 15 0 ++ [1, 1, 2]) [9, 9, 9, 9] true [] = ([some (List.replicate 15 0 ++ [1])], 5) := by decide
+/-- From elsewhere: the address the environment says, if it is one of the peer's protocol. -/
+theorem accepted_towards : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0, 5] false [] = ([some [192, 168, 0, 5]], 5) := by decide
+theorem accepted_towards_byte : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0, 255] false [] = ([some [192, 168, 0, 255]], 5) := by decide
+theorem accepted_towards_length : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0] false [] = ([], 3) := by decide
+theorem accepted_towards_no_byte : accepted [4, 10, 0, 0, 9, 1, 2] [192, 168, 0, 256] false [] = ([], 3) := by decide
+theorem accepted_towards_any : accepted [4, 10, 0, 0, 9, 1, 2] [0, 0, 0, 0] false [] = ([], 3) := by decide
+/-- A socket with an address of its own: that address. -/
+theorem accepted_own : accepted [4, 127, 0, 0, 5, 1, 2] [9, 9, 9, 9] false [127, 0, 0, 1] = ([some [127, 0, 0, 1]], 5) := by decide
+
+/-- What may come from outside: a socket with a port that listens, or that is for datagrams
+    and has no peer; not one the program is closing. -/
+theorem takes_listening : (portHeap false false 80 []).takesForeign 7 = true := by decide
+theorem takes_datagrams : (portHeap true false 80 []).takesForeign 7 = true := by decide
+theorem takes_no_port : ((({} : Heap).sset 7 "state" 2).takesForeign 7) = false := by decide
+theorem takes_new : ((portHeap false false 80 []).sset 7 "state" 1).takesForeign 7 = false := by decide
+theorem takes_connected : ((portHeap true false 80 []).sset 7 "rport" 9).takesForeign 7 = false := by decide
+theorem takes_closing : ((portHeap false false 80 []).sset 7 "preclosed" 1).takesForeign 7 = false := by decide
+theorem takes_closing_datagrams : ((portHeap true false 80 []).sset 7 "preclosed" 1).takesForeign 7 = false := by decide
+theorem takes_other : (portHeap true false 80 []).takesForeign 8 = false := by decide
+
+theorem loopbackNet_four : isLoopbackNet [127, 9, 9, 9] = true := by decide
+theorem loopbackNet_six : isLoopbackNet (List.replicate 15 0 ++ [1]) = true := by decide
+theorem loopbackNet_other : isLoopbackNet [128, 0, 0, 1] = false := by decide
+theorem loopbackNet_length : isLoopbackNet [127, 0, 0, 1, 0] = false := by decide
+
+/-! ### More of the description of the network interfaces (`interfacesOk`) -/
+
+/-- A broadcast address is of four bytes, all there, all bytes; so are the bytes of an address. -/
+theorem interfaces_broadcast :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 4, 127, 255, 255, 255] = true := by decide
+theorem interfaces_broadcast_short :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 4, 127, 255, 255] = false := by decide
+theorem interfaces_broadcast_length :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 2, 127, 255] = false := by decide
+theorem interfaces_broadcast_no_byte :
+    interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 1, 0, 8, 4, 127, 255, 255, 256] = false := by decide
+theorem interfaces_address_byte : interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 255, 0, 8, 0] = true := by decide
+theorem interfaces_address_no_byte : interfacesOk [1, 2, 108, 111, 1, 1, 1, 4, 127, 0, 0, 256, 0, 8, 0] = false := by decide
+/-- A name has at most sixteen characters, all ASCII. -/
+theorem interfaces_name_sixteen : interfacesOk ([1, 16] ++ List.replicate 16 97 ++ [1, 1, 0]) = true := by decide
+theorem interfaces_name_last : interfacesOk [1, 1, 127, 1, 1, 0] = true := by decide
+theorem interfaces_name_first_other : interfacesOk [1, 1, 128, 1, 1, 0] = false := by decide
+/-- At most eight addresses, at most eight interfaces. -/
+theorem interfaces_eight_addresses :
+    interfacesOk ([1, 2, 108, 111, 1, 1, 8] ++ (List.replicate 8 [4, 10, 0, 0, 1, 0, 8, 0]).flatten) = true := by decide
+theorem interfaces_eight : interfacesOk ([8] ++ (List.replicate 8 [0, 1, 0, 0]).flatten) = true := by decide
+theorem interfaces_nine : interfacesOk ([9] ++ (List.replicate 9 [0, 1, 0, 0]).flatten) = false := by decide
+
+/-! ### More of UTF-8 (`utf8Of`): where the surrogates begin and end -/
+
+theorem utf8_first_pair : utf8Of [55296, 56320] = [240, 144, 128, 128] := by decide
+theorem utf8_last_pair : utf8Of [56319, 57343] = [244, 143, 191, 191] := by decide
+theorem utf8_before_surrogates : utf8Of [55295] = [237, 159, 191] := by decide
+theorem utf8_after_surrogates : utf8Of [57344] = [238, 128, 128] := by decide
+/-- A high surrogate before what is no low one: alone; before another high one: alone, and
+    the other waits for its low one. -/
+theorem utf8_high_then_other : utf8Of [55296, 57344] = [237, 160, 128, 238, 128, 128] := by decide
+theorem utf8_high_then_before : utf8Of [55296, 55295] = [237, 160, 128, 237, 159, 191] := by decide
+theorem utf8_high_high_low : utf8Of [55296, 56319, 56320] = [237, 160, 128, 244, 143, 176, 128] := by decide
+theorem utf8_high_first_high_low : utf8Of [56319, 55296, 56320] = [237, 175, 191, 240, 144, 128, 128] := by decide
+theorem utf8_high_last : utf8Of [97, 56319] = [97, 237, 175, 191] := by decide
+/-- What comes after a lone high surrogate and is no surrogate waits for nothing. -/
+theorem utf8_high_other_low : utf8Of [55296, 97, 56320] = [237, 160, 128, 97, 237, 176, 128] := by decide
+
+/-! ### The order the environment chooses (`envOrder`)
+
+Every order of a class's methods is the environment's to choose; the test environments
+choose in one way each. -/
+
+/-- An environment that answers a question about an order with the number in the question's
+    text: `answers[t]` for "order t". -/
+def orderEnv (answers : List Nat) : Env :=
+  { answer := fun _ what _ => BitVec.ofNat 64 (((List.range answers.length).find? fun t => what = "order " ++ toString t).elim 0 fun t => answers.getD t 0),
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- The last place takes the element the first answer names among all, the place before it
+    the one the second answer names among those before, and so on. -/
+theorem envOrder_as_is : envOrder (orderEnv [3, 2, 1, 0]) 0 #[10, 20, 30, 40] = #[10, 20, 30, 40] := by decide
+theorem envOrder_first : envOrder (orderEnv [0, 0, 0, 0]) 0 #[10, 20, 30, 40] = #[20, 30, 40, 10] := by decide
+theorem envOrder_mixed : envOrder (orderEnv [1, 0, 1, 0]) 0 #[10, 20, 30, 40] = #[30, 40, 10, 20] := by decide
+theorem envOrder_wraps : envOrder (orderEnv [7, 7, 7, 7]) 0 #[10, 20, 30, 40] = #[10, 30, 20, 40] := by decide
+theorem envOrder_one : envOrder (orderEnv [5]) 0 #[10] = #[10] := by decide
+theorem envOrder_none : envOrder (orderEnv []) 0 (#[] : Array Nat) = #[] := by decide
+/-- All the answers are answers to the question whose number it is given. -/
+theorem envOrder_question :
+    envOrder { answer := fun k _ _ => BitVec.ofNat 64 k, hash := fun _ => 0#32, vmProps := [], platformProps := [] } 5 #[10, 20, 30, 40]
+      = #[10, 40, 30, 20] := by decide
+
+/-! ### Addresses and ports that sockets of the program have (`addrOverlap`, `Heap.portTaken`) -/
+
+/-- Two local addresses have an address in common: the same; two wildcard addresses; a
+    wildcard address and an address of its protocol — the wildcard address of a socket for
+    IPv6 stands for the addresses of both protocols. -/
+theorem overlap_same : addrOverlap [127, 0, 0, 1] false [127, 0, 0, 1] false = true := by decide
+theorem overlap_mapped : addrOverlap (List.replicate 10 0 ++ [255, 255, 127, 0, 0, 1]) true [127, 0, 0, 1] false = true := by decide
+theorem overlap_other : addrOverlap [127, 0, 0, 1] false [127, 0, 0, 2] false = false := by decide
+theorem overlap_other_six : addrOverlap [127, 0, 0, 1] true [10, 0, 0, 1] true = false := by decide
+theorem overlap_wildcards : addrOverlap [0, 0, 0, 0] false (List.replicate 16 0) false = true := by decide
+theorem overlap_wildcard_four : addrOverlap [0, 0, 0, 0] false [127, 0, 0, 1] false = true := by decide
+theorem overlap_wildcard_four_six : addrOverlap [0, 0, 0, 0] false (List.replicate 15 0 ++ [1]) true = false := by decide
+theorem overlap_wildcard_six : addrOverlap (List.replicate 16 0) true (List.replicate 15 0 ++ [1]) true = true := by decide
+theorem overlap_four_wildcard : addrOverlap [127, 0, 0, 1] false [0, 0, 0, 0] false = true := by decide
+theorem overlap_six_wildcard_four : addrOverlap (List.replicate 15 0 ++ [1]) true [0, 0, 0, 0] false = false := by decide
+theorem overlap_six_wildcard : addrOverlap (List.replicate 15 0 ++ [1]) true (List.replicate 16 0) true = true := by decide
+
+/-- Two sockets, 7 and 8: socket 8 has port 80 and is in a state (1 new, 2 listening, 5
+    closed, 6 gone to another descriptor) and of a kind; socket 7 is of a kind. -/
+def twoSockets (state : Nat) (dgram8 dgram7 : Bool) : Heap :=
+  (((({} : Heap).sset 8 "state" state).sset 8 "port" 80).sset 8 "dgram" (bif dgram8 then 1 else 0)).sset 7 "state" 1 |>.sset 7 "dgram"
+    (bif dgram7 then 1 else 0)
+
+/-- A port is taken by another open socket of the same kind that has it. -/
+theorem port_taken : (twoSockets 2 false false).portTaken 7 80 = true := by decide
+theorem port_taken_datagrams : (twoSockets 1 true true).portTaken 7 80 = true := by decide
+theorem port_own : (twoSockets 2 false false).portTaken 8 80 = false := by decide
+theorem port_closed : (twoSockets 5 false false).portTaken 7 80 = false := by decide
+theorem port_gone : (twoSockets 6 false false).portTaken 7 80 = false := by decide
+theorem port_other_kind : (twoSockets 1 true false).portTaken 7 80 = false := by decide
+theorem port_other_kind_stream : (twoSockets 2 false true).portTaken 7 80 = false := by decide
+theorem port_other : (twoSockets 2 false false).portTaken 7 81 = false := by decide
+
+/-! ### Binding a port (`sockBind`)
+
+Whether a port no socket of the program has is free is the environment's word, and so is
+which options of a socket let it share an address or a port: the test environments say
+what the machine of the tests says. -/
+
+/-- Reflective data of a program that has the model's class for network exceptions (class 0,
+    every method of it method 1), and nothing else. -/
+def netMeta : Meta :=
+  { declared := fun _ _ => some 1, declaring := fun _ => none, simpleName := fun _ => none, enclosing := fun _ => none,
+    fields := fun _ => [], execs := fun _ => [], classFlags := fun _ => 0, nestHost := fun _ => none,
+    imageHas := fun _ _ => false, imageData := fun _ _ => none, otherClass := fun _ => none,
+    classNamed := fun s => if s = "java/net/ModelNet" then some 0 else none }
+
+/-- An environment that answers `x` when asked whether a port is in use.  (The sockets here
+    have no options set by number: which of those lets sockets share a port or reuse an
+    address is not asked.) -/
+def bindEnv (x : Nat) : Env :=
+  { answer := fun _ what _ => if what = "port in use" then BitVec.ofNat 64 x else 0#64,
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What binding socket 7 comes to: how it ends, the port the socket has then, and how many
+    questions the environment was asked. -/
+def bindOutcome (r : NativeResult) : String × Option Nat × Nat :=
+  match r with
+  | .ret _ h => ("bound", h.sget 7 "port", h.asked)
+  | .call _ _ h => ("throws", h.sget 7 "port", h.asked)
+  | .fail (.unsupported what) => (what, none, 0)
+  | _ => ("other", none, 0)
+
+/-- Socket 7, new; `reuse7`: made with `SO_REUSEADDR`. -/
+def newSocket (dgram reuse7 : Bool) : Heap :=
+  let h := (({} : Heap).sset 7 "state" 1).sset 7 "dgram" (bif dgram then 1 else 0)
+  bif reuse7 then h.sset 7 "reuse" 1 else h
+
+/-- The same with socket 8, which has port 8080 at an address, in a state (1 new or for
+    datagrams, 2 listening, 3 connected), made with `SO_REUSEADDR` or not. -/
+def withHolder (h : Heap) (dgram : Bool) (state : Nat) (addr : List Nat) (reuse8 : Bool) : Heap :=
+  let h := ((((h.sset 8 "state" state).sset 8 "dgram" (bif dgram then 1 else 0)).sset 8 "port" 8080).ssetAddr 8 "addr" addr)
+  bif reuse8 then h.sset 8 "reuse" 1 else h
+
+/-- A port nobody in the program has: free, in use, or refused, as the environment says
+    (one of three answers); one question. -/
+theorem bind_free : bindOutcome (sockBind (bindEnv 0) netMeta (newSocket false false) 7 [127, 0, 0, 1] 8080) = ("bound", some 8080, 1) := by decide
+theorem bind_in_use : bindOutcome (sockBind (bindEnv 1) netMeta (newSocket false false) 7 [127, 0, 0, 1] 8080) = ("throws", none, 1) := by decide
+theorem bind_refused :
+    bindOutcome (sockBind (bindEnv 2) netMeta (newSocket false false) 7 [127, 0, 0, 1] 8080)
+      = ("a port the system refuses for another reason than its being in use", none, 0) := by decide
+theorem bind_free_again : bindOutcome (sockBind (bindEnv 3) netMeta (newSocket false false) 7 [0, 0, 0, 0] 8080) = ("bound", some 8080, 1) := by decide
+theorem bind_in_use_again : bindOutcome (sockBind (bindEnv 4) netMeta (newSocket false false) 7 [0, 0, 0, 0] 8080) = ("throws", none, 1) := by decide
+
+/-- A port a listening socket of the program has at the same address: in use, whatever the
+    environment would say of the port. -/
+theorem bind_held : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 2 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+theorem bind_held_reuse : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 2 [127, 0, 0, 1] true) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+/-- Against a socket that does not listen (a datagram socket, a new stream socket), two
+    sockets that both reuse addresses are the system's as well. -/
+theorem bind_datagrams_reuse_both : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket true true) true 1 [127, 0, 0, 1] true) 7 [127, 0, 0, 1] 8080)
+    = ("binding a port that another socket of the program has, with options that leave it to the system", none, 0) := by decide
+theorem bind_datagrams_reuse_one : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket true true) true 1 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+theorem bind_new_reuse_both : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 1 [127, 0, 0, 1] true) 7 [127, 0, 0, 1] 8080)
+    = ("binding a port that another socket of the program has, with options that leave it to the system", none, 0) := by decide
+/-- Two wildcard addresses are one address. -/
+theorem bind_wildcards : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket true true) true 1 (List.replicate 16 0) false) 7 [0, 0, 0, 0] 8080)
+    = ("throws", none, 1) := by decide
+/-- At another address (one of the two the wildcard), a socket that reuses addresses: the
+    system's. -/
+theorem bind_other_reuse : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 2 [127, 0, 0, 1] false) 7 [0, 0, 0, 0] 8080)
+    = ("binding a port that another socket of the program has, with options that leave it to the system", none, 0) := by decide
+/-- Addresses without an address in common, sockets of the other kind, and closed sockets are
+    not in the way: the environment's word. -/
+theorem bind_apart : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 2 [127, 0, 0, 1] false) 7 (List.replicate 15 0 ++ [1]) 8080)
+    = ("bound", some 8080, 1) := by decide
+theorem bind_other_kind : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) true 1 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 1) := by decide
+theorem bind_closed : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 5 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 1) := by decide
+theorem bind_gone : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 6 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 1) := by decide
+/-- If only connections have the port (their listener is closed), a socket that reuses
+    addresses may have it where the system lets it: the environment's word, at a second
+    question. -/
+theorem bind_connections : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false true) false 3 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("bound", some 8080, 2) := by decide
+theorem bind_connections_in_use : bindOutcome (sockBind (bindEnv 1) netMeta (withHolder (newSocket false true) false 3 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 2) := by decide
+theorem bind_connections_no_reuse : bindOutcome (sockBind (bindEnv 0) netMeta (withHolder (newSocket false false) false 3 [127, 0, 0, 1] false) 7 [127, 0, 0, 1] 8080)
+    = ("throws", none, 1) := by decide
+/-- Only the wildcard address and the loopback address; a socket is bound once. -/
+theorem bind_elsewhere : bindOutcome (sockBind (bindEnv 0) netMeta (newSocket false false) 7 [10, 0, 0, 1] 8080)
+    = ("binding a socket to an address other than the wildcard and the loopback address", none, 0) := by decide
+theorem bind_twice : bindOutcome (sockBind (bindEnv 0) netMeta ((newSocket false false).sset 7 "port" 9) 7 [127, 0, 0, 1] 8080)
+    = ("binding a socket that is bound", none, 0) := by decide
+
+/-! ### Memory outside the Java heap that was not written (`notWritten`)
+
+A JVM promises nothing about new memory; a program that reads it before writing it reads
+what the model does not know, and the model says so. -/
+
+/-- The result of `Unsafe.allocateMemory(n)` on the empty heap: the heap, and the address. -/
+def allocated (n : Nat) : Option (Heap × I64) :=
+  match unsafeCall netMeta oneClass "allocateMemory0" [.ref .null, .long (BitVec.ofNat 64 n)] ({} : Heap) with
+  | some (.ret (some (.long a)) h) => some (h, a)
+  | _ => none
+
+/-- A byte read from new memory, as a number; `none` where the model has no answer. -/
+def readByte (h : Heap) (a : I64) : Option Value :=
+  match unsafeGet netMeta oneClass h .byte .null a with
+  | .ok v => some v
+  | .error _ => none
+
+/-- New memory has no byte the model knows — neither its first nor its last. -/
+theorem memory_new : ((allocated 4).bind fun x => readByte x.1 x.2) = none := by decide
+theorem memory_new_last : ((allocated 4).bind fun x => readByte x.1 (x.2 + 3#64)) = none := by decide
+/-- A byte that was written is there; the bytes beside it are still not. -/
+theorem memory_written :
+    ((allocated 4).bind fun x => match unsafePut netMeta oneClass x.1 .byte .null (x.2 + 1#64) (.int 200#32) with
+      | .ok h => some (readByte h (x.2 + 1#64), readByte h x.2, readByte h (x.2 + 2#64))
+      | .error _ => none) = some (some (.int 0xFFFFFFC8#32), none, none) := by decide
+/-- A number of several bytes is there when all its bytes were written. -/
+theorem memory_part :
+    ((allocated 4).bind fun x => match unsafePut netMeta oneClass x.1 .short .null x.2 (.int 0x1234#32) with
+      | .ok h => some (match unsafeGet netMeta oneClass h .short .null x.2 with | .ok v => some v | .error _ => none,
+                       match unsafeGet netMeta oneClass h .int .null x.2 with | .ok v => some v | .error _ => none)
+      | .error _ => none) = some (some (.int 0x1234#32), none) := by decide
+/-- A block ends where it was asked to end. -/
+theorem memory_end :
+    ((allocated 4).map fun x => (match unsafePut netMeta oneClass x.1 .byte .null (x.2 + 3#64) (.int 1#32) with | .ok _ => true | .error _ => false,
+                                 match unsafePut netMeta oneClass x.1 .byte .null (x.2 + 4#64) (.int 1#32) with | .ok _ => true | .error _ => false))
+      = some (true, false) := by decide
+/-- The address of a block tells the block: the second block of a program is not the first. -/
+theorem memory_second :
+    ((allocated 4).bind fun x =>
+      match unsafeCall netMeta oneClass "allocateMemory0" [.ref .null, .long 4#64] x.1 with
+      | some (.ret (some (.long a)) _) => some (x.2.toNat, a.toNat)
+      | _ => none) = some (2 ^ 52, 2 ^ 52 + 2 ^ 32) := by decide
+/-- A block that is made longer: the heap, the new address and the old one. -/
+def longer : Option (Heap × I64 × I64) :=
+  (allocated 2).bind fun x =>
+    match unsafePut netMeta oneClass x.1 .byte .null x.2 (.int 7#32) with
+    | .ok h =>
+      (match unsafeCall netMeta oneClass "reallocateMemory0" [.ref .null, .long x.2, .long 5#64] h with
+       | some (.ret (some (.long a)) h') => some (h', a, x.2)
+       | _ => none)
+    | .error _ => none
+
+/-- It keeps what was written; what is new in it was not written; the old block is gone. -/
+theorem memory_longer :
+    (longer.map fun x => [readByte x.1 x.2.1, readByte x.1 (x.2.1 + 1#64), readByte x.1 (x.2.1 + 4#64), readByte x.1 x.2.2])
+      = some [some (.int 7#32), none, none, none] := by decide
+/-- It is as long as was asked. -/
+theorem memory_longer_end :
+    (longer.map fun x => (match unsafePut netMeta oneClass x.1 .byte .null (x.2.1 + 4#64) (.int 1#32) with | .ok _ => true | .error _ => false,
+                          match unsafePut netMeta oneClass x.1 .byte .null (x.2.1 + 5#64) (.int 1#32) with | .ok _ => true | .error _ => false))
+      = some (true, false) := by decide
+/-- The mark is no byte: in an array of the program it is a number like any other. -/
+theorem memory_mark_bytes : (HeapObj.iarr .byte #[notWritten, 5#32]).byteAt? 0 = none := by decide
+theorem memory_mark_beside : (HeapObj.iarr .byte #[notWritten, 5#32]).byteAt? 1 = some 5 := by decide
+theorem memory_mark_int : (HeapObj.iarr .int #[notWritten]).byteAt? 1 = some 1 := by decide
+theorem memory_mark_short : (HeapObj.iarr .short #[notWritten]).byteAt? 0 = some 0 := by decide
+/-- The bytes of the elements of a `long[]`, the low one first. -/
+theorem bytes_of_longs_low : (HeapObj.larr false #[0x0807060504030201#64, 0x100F0E0D0C0B0A09#64]).byteAt? 7 = some 8 := by decide
+theorem bytes_of_longs_next : (HeapObj.larr false #[0x0807060504030201#64, 0x100F0E0D0C0B0A09#64]).byteAt? 9 = some 10 := by decide
+theorem bytes_of_longs_end : (HeapObj.larr false #[0x0807060504030201#64, 0x100F0E0D0C0B0A09#64]).byteAt? 16 = none := by decide
+/-- A string that ends before memory that was not written is a string; one that runs into
+    such memory is none. -/
+theorem memory_string :
+    ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 0]).bind fun h => cstring h x.2.toNat) = some [65] := by decide
+theorem memory_string_open :
+    ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 66]).bind fun h => cstring h x.2.toNat) = none := by decide
+
 end JVM.Props

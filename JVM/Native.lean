@@ -504,9 +504,18 @@ def unsafeBase : Nat := 16
 def ElemKind.bytes : ElemKind → Nat
   | .bool => 1 | .byte => 1 | .char => 2 | .short => 2 | .int => 4 | .float => 4
 
-/-- Byte `p` of the contents of a primitive array (elements little-endian). -/
+/-- What a byte of memory outside the Java heap holds until the program writes it: a JVM
+    promises nothing about new memory (`Unsafe.allocateMemory`), so a program that reads it
+    reads what the model does not know.  No element of a `byte[]` of the program is this
+    value (they are bytes, sign-extended). -/
+def notWritten : I32 := 256#32
+
+/-- Byte `p` of the contents of a primitive array (elements little-endian); none for a byte
+    of memory that was not written. -/
 def HeapObj.byteAt? : HeapObj → Nat → Option Nat
-  | .iarr k d, p => (d[p / k.bytes]?).map fun v => (v.toNat / 256 ^ (p % k.bytes)) % 256
+  | .iarr k d, p =>
+    (d[p / k.bytes]?).bind fun v =>
+      bif decide (k = .byte) && decide (v = notWritten) then none else some ((v.toNat / 256 ^ (p % k.bytes)) % 256)
   | .larr _ d, p => (d[p / 8]?).map fun v => (v.toNat / 256 ^ (p % 8)) % 256
   | _, _ => none
 
@@ -651,9 +660,10 @@ def slotPut (fk k : UKind) (old v : Value) : Option Value :=
 
 `Unsafe.allocateMemory` gives a block of bytes that is addressed by a number.  In the model a
 block is a `byte[]` of the heap, and its address is `memBase + 2^32 *` the heap address of
-that array: blocks do not overlap, and an address tells its block.  New memory is zero (a JVM
-promises nothing about its contents); freed memory is no longer a block, and an access
-outside a block is outside the model. -/
+that array: blocks do not overlap, and an address tells its block.  New memory holds nothing
+the model knows (`notWritten`: a JVM promises nothing about its contents), and reading it
+before writing it is outside the model; freed memory is no longer a block, and an access
+outside a block is outside the model too. -/
 
 def memBase : Nat := 2 ^ 52
 
@@ -693,7 +703,7 @@ def Heap.writeBytes (h : Heap) (a p : Nat) (bytes : List Nat) : Option Heap :=
   | none => none
 
 def unsafeOutside : NativeResult :=
-  .fail (.unsupported "Unsafe access to memory outside the Java heap that is not allocated")
+  .fail (.unsupported "Unsafe access to memory outside the Java heap that is not allocated, or reading such memory before it was written")
 
 /-- `Unsafe.get<K>(o, offset)`. -/
 def unsafeGet (refl : Meta) (P : ClassTable) (h : Heap) (k : UKind) (o : Ref) (off : I64) : Except NativeResult Value :=
@@ -895,7 +905,7 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
   -- memory outside the Java heap
   | "allocateMemory0", [_, .long n] =>
     bif decide (n.toNat ≤ 2 ^ 28) then
-      some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size)))) (h.alloc (.iarr .byte (Array.replicate n.toNat 0#32))))
+      some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size)))) (h.alloc (.iarr .byte (Array.replicate n.toNat notWritten))))
     else some (.fail (.unsupported "a very large block of memory outside the Java heap"))
   | "freeMemory0", [_, .long a] =>
     (match byteLoc h .null a.toNat with
@@ -908,7 +918,7 @@ def unsafeCall (refl : Meta) (P : ClassTable) (name : String) (args : List Value
         | some (.iarr .byte d) =>
           bif decide (n.toNat ≤ 2 ^ 28) then
             some (.ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * h.size))))
-              ((h.alloc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).put b (.opaque "freed memory")))
+              ((h.alloc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) notWritten).toArray))).put b (.opaque "freed memory")))
           else some (.fail (.unsupported "a very large block of memory outside the Java heap"))
         | _ => some (.fail .stuck))
      | _ => some (.fail (.unsupported "reallocating memory that is not the start of an allocated block")))
@@ -2778,7 +2788,10 @@ def cstring (h : Heap) (addr : Nat) : Option (List Nat) :=
   match byteLoc h .null addr with
   | some (a, p) =>
     (match h.get? a with
-     | some (.iarr .byte d) => some (((d.toList.drop p).takeWhile fun b => b != 0#32).map fun b => b.toNat % 256)
+     | some (.iarr .byte d) =>
+       let bs := (d.toList.drop p).takeWhile fun b => b != 0#32
+       -- (a string that runs into memory that was not written has no end the model knows)
+       bif bs.any (fun b => b == notWritten) then none else some (bs.map fun b => b.toNat % 256)
      | _ => none)
   | none => none
 
@@ -5258,7 +5271,11 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
            | .ok (a, h2) => .ret none (h2.fsStamp a p access.toNat modification.toNat)
            | .error _ => throwUnix refl "EACCES" h1.ask)
         | (.dir, h1) => .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
-        | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory")
+        -- (a link of the program's, when the call is for the link itself: its own times,
+        -- which `lstat` reports)
+        | (_, h1) =>
+          bif (h1.fsLink p).isSome then .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
+          else .fail (.unsupported "the times of what is neither a file nor a directory")
   -- Attributes of the user's own on an open file (`fsetxattr`, `fgetxattr`, `fremovexattr`,
   -- `flistxattr`): a name and bytes, kept with the file's contents.  The model has those the
   -- program has set; what a system adds of its own it does not have.

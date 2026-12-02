@@ -39,6 +39,9 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out", "schemata")
 WORK = os.path.join(OUT, "work")
+# The model as it was when the copy was built: the mutants, their numbers and the statements
+# are those of this snapshot, whatever happens to the working tree while suites and judges run.
+SNAP = os.path.join(OUT, "snap")
 JOBS = int(os.environ.get("MUTATION_JOBS", "2"))
 
 _spec = importlib.util.spec_from_file_location("mutate", os.path.join(ROOT, "scripts", "mutate.py"))
@@ -66,7 +69,8 @@ def the_guard():
 #   ("not", start, end)            the condition at [start, end) becomes  (mutNot% n (cond))
 #   ("token", start, end, text)    the token at [start, end) becomes `text` (with {n} for the number)
 #   ("method", start, end, f, g)   the method call `.f ` at [start, end) may call g instead
-# `None`: this script has no switch for the mutant.
+#   ("insert", at, at, text)       `text` (with {n}) is put in at a position
+# A mutant may need several (`special_edits`).  `None`: this script has no switch for the mutant.
 
 INFIX = {"arith:+→-": ("+", "-"), "arith:-→+": ("-", "+"), "arith:*→+": ("*", "+"), "fp:/→*": ("/", "*"),
          "fp:%→/": ("%", "/"), "fp:==→!=": ("==", "!="), "fp:!=→==": ("!=", "=="), "fp:≥→>": ("≥", ">"),
@@ -85,6 +89,8 @@ WHOLE = {"mask:31→63", "mask:63→31", "mask:31→32", "const:0→1 (32)", "co
          "string:never interned", "string:coder", "monitor:no entry", "monitor:no exit", "dispatch:no selection",
          "init:skip what comes first", "handler:first row always", "array:no narrowing on store",
          "sys:drop message", "fp:no canonicalisation", "operands:swap (binary helper)", "cond:swap operands",
+         "call:argument order", "call:long takes one slot", "call:double takes one slot", "lcmp:swap result",
+         "out:wrong stream",
          "cond:swap operands (sle)", "cond:swap operands (gt)", "cond:swap operands (ge)"}
 # (regex of the part of the match that is a term, what the mutant puts there: text, or a function of the regex match)
 PART = {
@@ -162,15 +168,88 @@ def edit_of(m):
     return None
 
 
+TOKEN = re.compile(r"[\w'.]+|::|\S")
+SWAPS = {"stack:swap adjacent", "operands:swap (pattern)", "operands:swap (long pattern)",
+         "fp:operands swap (float pattern)", "fp:operands swap (double pattern)"}
+ARMS = {"type:array covariance off", "call:drop return value", "call:exception swallowed", "locals:set wrong slot"}
+WIDTH = re.compile(r"\(([\w.]+)\.setWidth (8|16)\)\.(signExtend|setWidth) 32")
+
+
+def special_edits(m, text):
+    """The edits of a mutant that changes more than one term, or a pattern (None: no switch)."""
+    op, s, e, frm, to = m["op"], m["start"], m["end"], m["from"], m["to"]
+    ls = text.rfind("\n", 0, s) + 1
+    le = text.find("\n", s)
+    line = text[ls:le]
+    if op in ("type:subclass test reversed", "type:subtype test reversed") and frm.startswith("."):
+        g = re.search(r"[\w.]+$", text[ls:s])          # the term the method is called on
+        return [("wrap", s - len(g.group(0)), e, g.group(0) + to)] if g else None
+    if op in ("width:8→16", "width:16→8"):
+        for g in WIDTH.finditer(line):
+            if g.start() <= s - ls and e - ls <= g.end():
+                other = "16" if g.group(2) == "8" else "8"
+                return [("wrap", ls + g.start(), ls + g.end(), f"({g.group(1)}.setWidth {other}).{g.group(3)} 32")]
+        return None
+    if op in ("branch:swap targets", "switch:jump to default on match"):
+        if not (frm.startswith("then ") and to.startswith("then ") and frm.count(" else ") == 1 and to.count(" else ") == 1):
+            return None
+        (a, b), (c, d) = frm[5:].split(" else "), to[5:].split(" else ")
+        out = []
+        if a != c:
+            out.append(("wrap", s + 5, s + 5 + len(a), c))
+        if b != d:
+            out.append(("wrap", e - len(b), e, d))
+        return out or None
+    if op in ARMS:
+        f, t = re.match(r"\| (.*?) => (.*)$", frm, re.S), re.match(r"\| (.*?) => (.*)$", to, re.S)
+        if not f or not t or "\n" in frm:
+            return None
+        pf, pt = TOKEN.findall(f.group(1)), TOKEN.findall(t.group(1))
+        if len(pf) != len(pt) or any(x != y and "_" not in (x, y) for x, y in zip(pf, pt)):
+            return None
+        out = [("wrap", s + f.start(2), e, t.group(2))]
+        if pf != pt:
+            # the pattern that names what either body uses
+            spans = [g.span() for g in TOKEN.finditer(f.group(1))]
+            for (a, b), x, y in zip(spans, pf, pt):
+                if x != y and x == "_":
+                    out.append(("token", s + f.start(1) + a, s + f.start(1) + b, y, ""))
+        return out
+    if op in SWAPS:
+        ft, tt = list(TOKEN.finditer(frm)), TOKEN.findall(to)
+        if len(ft) != len(tt):
+            return None
+        d = [i for i, (x, y) in enumerate(zip(ft, tt)) if x.group(0) != y]
+        if len(d) != 2 or ft[d[0]].group(0) != tt[d[1]] or ft[d[1]].group(0) != tt[d[0]]:
+            return None
+        x, y = ft[d[0]].group(0), ft[d[1]].group(0)
+        if not (re.fullmatch(r"[A-Za-z_]\w*'?", x) and re.fullmatch(r"[A-Za-z_]\w*'?", y)):
+            return None
+        arrow = line.find("=>")
+        if line.lstrip().startswith("|") and 0 <= s - ls < arrow:
+            # in a pattern: the two names are bound the other way round — what follows the
+            # arrow sees them exchanged
+            return [("insert", ls + arrow + 2, ls + arrow + 2,
+                     f" let {x}_ := mutC% {{n}} {x} {y}; let {y} := mutC% {{n}} {y} {x}; let {x} := {x}_;")]
+        return [("wrap", s + ft[d[0]].start(), s + ft[d[0]].end(), y), ("wrap", s + ft[d[1]].start(), s + ft[d[1]].end(), x)]
+    return None
+
+
 def plan_edits(text, ms):
     """The edits of one file: (mutants with a switch: number -> index in ms; text of the copy;
     for every mutant why it has none, or the number of the mutant it is the same as)."""
     edits = []
     why = {}
+    several = {}                        # mutants with more than one edit, or an edit of their own kind
     for k, m in enumerate(ms):
         e = edit_of(m)
         if e is None:
-            why[k] = "no switch for this kind of mutant"
+            es = special_edits(m, text)
+            if not es:
+                why[k] = "no switch for this kind of mutant"
+                continue
+            several[k] = es
+            edits.extend((k, x) for x in es)
             continue
         if e[0] == "method" and (e[1] < 2 or not re.match(r"[\w)\]]", text[e[1] - 2])):
             why[k] = "a method that is not called on a term before it"
@@ -183,6 +262,9 @@ def plan_edits(text, ms):
     same = {}
     kept = []
     for k, e in edits:
+        if k in several:
+            kept.append((k, e))
+            continue
         key = (e[0], e[1], e[2]) + ((e[3],) if e[0] == "wrap" else (e[4],) if e[0] in ("token", "method") else ())
         if key in same:
             why[k] = ("same as", same[key])
@@ -212,12 +294,23 @@ def plan_edits(text, ms):
                 why[k] = "overlaps another mutant's text"
             continue
         ok_spans.append((a, b))
+    # a mutant with several edits has all of them, or no switch
+    for k, es in several.items():
+        if not all((x[1], x[2]) in ok_spans and (k, x) in by_span[(x[1], x[2])] for x in es):
+            why[k] = "overlaps another mutant's text"
+            for x in es:
+                by_span[(x[1], x[2])] = [y for y in by_span[(x[1], x[2])] if y[0] != k]
+    ok_spans = [sp for sp in ok_spans if by_span[sp]]
     switch = {}
-    events = collections.defaultdict(lambda: {"close": [], "open": [], "replace": None})
+    events = collections.defaultdict(lambda: {"close": [], "open": [], "replace": None, "insert": []})
     for a, b in ok_spans:
         group = by_span[(a, b)]
         kind = group[0][1][0]
-        if kind == "token":
+        if kind == "insert":
+            for k, e in group:
+                switch[k] = e
+                events[a]["insert"].append((k, e[3]))
+        elif kind == "token":
             k, e = group[0]
             switch[k] = e
             events[a]["replace"] = (b, ("token", k, e[3]))
@@ -246,6 +339,8 @@ def render(text, events, number):
         for length, k, kind, to in sorted(ev["close"], key=lambda c: (c[0], -c[1])):
             out.append(f") ({to}))" if kind == "wrap" else "))")
         # what begins here: the outermost first
+        for k, what in ev["insert"]:
+            out.append(what.replace("{n}", str(number[k])))
         for length, k, kind in sorted(ev["open"], key=lambda c: (-c[0], c[1])):
             out.append(f"(mutC% {number[k]} (" if kind == "wrap" else f"(mutNot% {number[k]} (")
         if ev["replace"]:
@@ -325,6 +420,24 @@ MAIN_PLAN = '''      -- (scripts/schemata.py) JVMRUN_MUTBOOT=<file>: the switche
         return 0
       | none => pure ()
 '''
+MAIN_PROPS = '''  -- (scripts/schemata.py) JVMRUN_PROPS: the statements of JVM/Props.lean that `decide` proves,
+  -- evaluated — with the switch of JVMRUN_MUTANT on, if there is one: those that do not hold
+  if (← IO.getEnv "JVMRUN_PROPS").isSome then
+    let out ← IO.getStdout
+    for (name, check) in JVM.Props.propChecks do
+      let ok ← IO.lazyPure fun _ => check ()
+      unless ok do
+        out.putStrLn s!"fails {name}"
+        out.flush
+    mutRecord.set false
+    match (← IO.getEnv "JVMRUN_MUTBOOT") with
+    | some bootFile =>
+      let hits ← mutHits.get
+      IO.FS.writeFile bootFile (" ".intercalate (((List.range hits.size).filter fun i => hits.get! i != 0).map toString) ++ "\\n")
+    | none => pure ()
+    out.putStrLn "props done"
+    return 0
+'''
 MAIN_HELPER = '''/-- (scripts/schemata.py) A case with the switch of a mutant on.  The number of the switch is
     an argument so that two runs of one case with two switches are two computations for the
     compiler, which takes `runCase` for a function of its arguments alone. -/
@@ -386,6 +499,55 @@ def without_proof(lines, first, last):
     return new.split("\n")
 
 
+PROP = re.compile(r"\Atheorem\s+([\w.']+)\s*:\s*(.*?)\s*:=\s*by\s+decide\s*\Z", re.S)
+
+
+def prop_checks(text):
+    """JVM/Props.lean as a module of the copy: every statement that `decide` proves (one
+    without variables) as a function that evaluates it, and the list of them.  What the
+    kernel does once for the model, the copy's interpreter does for a mutant: a statement that
+    comes out false is one whose proof the mutant breaks.  Returns (text, names, left out)."""
+    text = re.sub(r"/--.*?-/\n", "", text, flags=re.S)        # (documentation of what is left out)
+    lines = text.split("\n")
+    out, names, left = [], [], []
+    k = 0
+    while k < len(lines):
+        if not THEOREM.match(lines[k]):
+            out.append(lines[k])
+            k += 1
+            continue
+        e = k + 1
+        while e < len(lines) and lines[e].strip() and not TOP.match(lines[e]):
+            e += 1
+        m = PROP.match("\n".join(lines[k:e]).strip())
+        if m:
+            name = m.group(1)
+            names.append(name)
+            out.append(f"@[noinline] def chk_{name} (_ : Unit) : Bool := decide ({m.group(2)})")
+        else:
+            left.append(lines[k].split()[1])
+        k = e
+    text = "\n".join(out)
+    end = "end JVM.Props"
+    assert text.count(end) == 1, "JVM/Props.lean is not as this script knows it"
+    listed = "def propChecks : List (String × (Unit → Bool)) :=\n  [" + ",\n   ".join(f'("{n}", chk_{n})' for n in names) + "]\n\n"
+    text = text.replace(end, listed + end)
+    imp = "import JVM.Native\n"
+    assert text.count(imp) == 1, "JVM/Props.lean is not as this script knows it"
+    # (a check is computed when it is called, not when the program starts)
+    text = text.replace(imp, imp + "\nset_option compiler.extract_closed false\n")
+    return text, names, left
+
+
+def stamp_of(ms):
+    """What tells one model's mutants from another's: the numbers of the switches go by it."""
+    import hashlib
+    h = hashlib.sha256()
+    for m in ms:
+        h.update(repr((m["file"], m["start"], m["end"], m["to"])).encode())
+    return h.hexdigest()[:16]
+
+
 def load_state():
     p = os.path.join(OUT, "state.json")
     return json.load(open(p)) if os.path.exists(p) else {"excluded": {}}
@@ -410,7 +572,7 @@ def write_copy(ms, excluded, sorried=None):
             if not name.endswith(".lean"):
                 continue
             rel = d + "/" + name
-            text = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+            text = open(os.path.join(SNAP if rel in mutate.FILES else ROOT, rel), encoding="utf-8").read()
             if rel in mutate.FILES:
                 idx = [i for i, m in enumerate(ms) if m["file"] == rel and str(i) not in excluded]
                 events, switch, why = plan_edits(text, [ms[i] for i in idx])
@@ -437,11 +599,18 @@ def write_copy(ms, excluded, sorried=None):
                 text = text.replace(b, MAIN_PLAN + b)
                 c = "def main (args : List String) : IO UInt32 := do\n"
                 assert text.count(c) == 1, "Run/Main.lean is not as this script knows it"
-                text = text.replace(c, MAIN_HELPER + c)
+                text = text.replace(c, MAIN_HELPER + c + MAIN_PROPS)
+                i = "import Run.Text\n"
+                assert text.count(i) == 1, "Run/Main.lean is not as this script knows it"
+                text = text.replace(i, i + "import Run.PropChecks\n")
             path = os.path.join(WORK, rel)
             if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
                 open(path, "w", encoding="utf-8").write(text)
     shutil.copy(os.path.join(ROOT, "scripts", "schemata", "Mutant.lean"), os.path.join(WORK, "JVM", "Mutant.lean"))
+    checks, _, _ = prop_checks(open(os.path.join(SNAP, "JVM", "Props.lean"), encoding="utf-8").read())
+    path = os.path.join(WORK, "Run", "PropChecks.lean")
+    if not os.path.exists(path) or open(path, encoding="utf-8").read() != checks:
+        open(path, "w", encoding="utf-8").write(checks)
     return why_all
 
 
@@ -453,9 +622,16 @@ def lake(args, timeout=7200):
                           capture_output=True, text=True)
 
 
+def take_snapshot():
+    os.makedirs(os.path.join(SNAP, "JVM"), exist_ok=True)
+    for f in list(mutate.FILES) + ["JVM/Props.lean"]:
+        shutil.copy(os.path.join(ROOT, f), os.path.join(SNAP, f))
+
+
 def cmd_build(args):
     os.makedirs(OUT, exist_ok=True)
-    ms = mutate.mutants(ROOT)
+    take_snapshot()
+    ms = mutate.mutants(SNAP)
     st = load_state()
     st["mutants"] = len(ms)
     lines_of = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -478,6 +654,7 @@ def cmd_build(args):
         if r.returncode == 0:
             with_switch = [i for i in range(len(ms)) if str(i) not in st["excluded"] and i not in why]
             st["switches"] = with_switch
+            st["stamp"] = stamp_of(ms)
             save_state(st)
             print(f"{len(ms)} mutants: {len(with_switch)} are switches, {len(st['excluded'])} do not compile as one, "
                   f"{len(why)} have none (or are the same as another)")
@@ -497,8 +674,10 @@ def cmd_build(args):
                     break
             else:
                 # no switch to blame: a proof about what has switches now
-                src = open(os.path.join(ROOT, f), encoding="utf-8").read().split("\n")
-                th = theorem_at(src, line)
+                at = os.path.join(SNAP if f in mutate.FILES else ROOT, f)
+                # (an error in a file the copy alone has — the statements as checks — is not a proof to leave out)
+                src = open(at, encoding="utf-8").read().split("\n") if os.path.exists(at) else []
+                th = theorem_at(src, line) if src else None
                 if th and list(th) not in st["sorried"].get(f, []):
                     st["sorried"].setdefault(f, []).append(list(th))
                     newly += 1
@@ -524,7 +703,10 @@ COVER = os.path.join(OUT, "cover")
 
 def suites(names=None):
     out = []
-    for name, sub, prefix in mutate.SOURCES:
+    # SCHEMATA_EXTRA="name:directory under out/:prefix,...": further suites — the cases of tests
+    # that were written for what is not caught, run by themselves
+    extra = [tuple(x.split(":")) for x in os.environ.get("SCHEMATA_EXTRA", "").split(",") if x]
+    for name, sub, prefix in list(mutate.SOURCES) + extra:
         d = os.path.join(ROOT, "out", sub)
         if names and name not in names:
             continue
@@ -598,6 +780,7 @@ def cmd_cover(args):
             mine.update(compare.load(f"{COVER}/{name}.{k}.actual"))
         strip = lambda x: x[len("envdep "):] if x.startswith("envdep ") else x
         differ = [c for c in real if c in mine and strip(real[c]) != strip(mine[c])]
+        open(f"{COVER}/{name}.stamp", "w").write(st.get("stamp", ""))
         print(f"{name}: {len(mine)} of {len(cases)} cases in {round(time.time() - t0)} s (exit {rc}); "
               f"{len(differ)} outcomes are not the model's", flush=True)
         for c in differ[:5]:
@@ -609,8 +792,13 @@ def load_cover(names=None):
     """Per suite: the cases (id -> milliseconds it took, fuel, status with the model), the JVM's
     outcomes, the switches the start-up comes by, and for every switch the cases that come by it."""
     out = {}
+    stamp = load_state().get("stamp", "")
     for name, d, prefix in suites(names):
         if not os.path.exists(f"{COVER}/{name}.0.cover"):
+            continue
+        sp = f"{COVER}/{name}.stamp"
+        if not os.path.exists(sp) or open(sp).read() != stamp:
+            print(f"(suite {name}: its switches were recorded for another model — run `cover {name}` again; left out)")
             continue
         exp = compare.load(os.path.join(d, prefix + ".expected"))
         real = compare.load(os.path.join(d, prefix + ".actual"))
@@ -742,13 +930,20 @@ def run_plan(suite, plan, tag, on_result):
 
 def cmd_judge(args):
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     assert len(ms) == st["mutants"], "the model has changed since the copy was built"
     only = None
     for k, a in enumerate(args):
         if a == "--only":
             only = {int(x) for x in args[k + 1].split(",")}
-    cov = load_cover()
+    if "--gaps" in args:            # the mutants on the list of what is not caught, and no others
+        listed = mutate.known_gaps()
+        only = {i for i, m in enumerate(ms) if mutate.gap_key(m) in listed}
+    names = None
+    for k, a in enumerate(args):    # --suites a,b: on these suites only
+        if a == "--suites":
+            names = args[k + 1].split(",")
+    cov = load_cover(names)
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp)) if os.path.exists(vp) else {}
     boot = set()
@@ -760,6 +955,7 @@ def cmd_judge(args):
     # by the switch: what catches a mutant may be one input in thousands (a NaN, an overflow)
     rounds = [(3, 300), (25, 3_000), (150, 60_000), (20_000, 100)]
     order = ["bytecode", "direct", "java", "preview", "features", "subject"]
+    order += [n for n in cov if n not in order]
     for r, (per, max_ms) in enumerate(rounds):
         for name in [n for n in order if n in cov]:
             s = cov[name]
@@ -806,7 +1002,7 @@ def cmd_judge(args):
     samples = {}
     for name in [n for n in order if n in cov]:
         s = cov[name]
-        per = {"bytecode": 150, "java": 150, "direct": 40, "preview": 30, "features": 60, "subject": 60}[name]
+        per = {"bytecode": 150, "java": 150, "direct": 40, "preview": 30, "features": 60, "subject": 60}.get(name, 400)
         seen, pick = set(), []
         for c in sorted((c for c, v in s["cases"].items() if v[2] in ("agree", "typical") and v[0] <= 2_000),
                         key=lambda c: s["cases"][c][0]):
@@ -891,9 +1087,74 @@ def cmd_judge(args):
     return cmd_report([])
 
 
+def cmd_props(args):
+    """The statements of JVM/Props.lean under the mutants (all with a switch; `--gaps`: those on
+    the list of what is not caught; `--only N,N`): a mutant under which one of them is false
+    — or is not computed at all — is caught "by properties", as `scripts/mutate.py`, which
+    has the kernel check them against the mutant, counts it."""
+    st = load_state()
+    ms = mutate.mutants(SNAP)
+    assert st.get("stamp") == stamp_of(ms), "the model has changed since the copy was built: `build` first"
+    _, names, left = prop_checks(open(os.path.join(SNAP, "JVM", "Props.lean"), encoding="utf-8").read())
+    only = None
+    for k, a in enumerate(args):
+        if a == "--only":
+            only = {int(x) for x in args[k + 1].split(",")}
+    if "--gaps" in args:
+        listed = mutate.known_gaps()
+        only = {i for i, m in enumerate(ms) if mutate.gap_key(m) in listed}
+    g = the_guard()
+    os.makedirs(COVER, exist_ok=True)
+    hitsf = os.path.join(COVER, "props.boot")
+
+    def run(n, extra=""):
+        cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_PROPS=1 {extra}{f'JVMRUN_MUTANT={n} ' if n else ''}exec nice -n 19 '{RUN}'"
+        p = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                             start_new_session=True)
+        g.add(p.pid)
+        try:
+            outp, _ = p.communicate(timeout=120)
+            how = None
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            outp, _ = p.communicate()
+            how = "timeout"
+        g.remove(p.pid)
+        if g.was_over(p.pid):
+            how = "memory"
+        elif how is None and (p.returncode != 0 or "props done" not in outp):
+            how = "crash"
+        return [l[len("fails "):] for l in outp.split("\n") if l.startswith("fails ")], how
+
+    fails, how = run(0, f"JVMRUN_MUTBOOT='{hitsf}' JVMRUN_MUTSITES={len(ms)} ")
+    if fails or how:
+        print(f"the copy is not the model: with no switch on, {how or 'statements fail'}: {fails[:10]}")
+        return 1
+    hits = {int(x) for x in open(hitsf).read().split()}
+    todo = [i for i in st["switches"] if i + 1 in hits and (only is None or i in only)]
+    print(f"{len(names)} statements are evaluated ({len(left)} are not: they have variables, or another proof than `decide`); "
+          f"they come by {len(hits)} switches; {len(todo)} mutants to judge", flush=True)
+    vp = os.path.join(OUT, "verdicts.json")
+    verdicts = json.load(open(vp)) if os.path.exists(vp) else {}
+    from concurrent.futures import ThreadPoolExecutor
+    caught = 0
+    with ThreadPoolExecutor(max_workers=JOBS) as pool:
+        for i, (fails, how) in zip(todo, pool.map(lambda i: run(i + 1), todo)):
+            if g.panic:
+                sys.exit("the machine ran short of memory: the interpreters were stopped")
+            if fails or how:
+                caught += 1
+                if verdicts.get(str(i), {}).get("status") != "killed":
+                    verdicts[str(i)] = {"status": "killed", "by": "properties", "how": how or "false",
+                                        "statements": fails[:5], "cases": verdicts.get(str(i), {}).get("cases", 0)}
+    json.dump(verdicts, open(vp, "w"), indent=0)
+    print(f"properties: {caught} of {len(todo)} mutants are caught by a statement")
+    return 0
+
+
 def cmd_report(args):
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp)) if os.path.exists(vp) else {}
     count = collections.Counter(v["status"] for v in verdicts.values())
@@ -914,12 +1175,33 @@ def cmd_report(args):
 def cmd_gaps(args):
     """Write scripts/mutation_gaps.json: every mutant that is not known to be caught — one in
     code no case comes by, one the cases that were tried do not catch, one this script did not
-    judge (it has no switch) —, by what names it when line numbers move."""
+    judge (it has no switch) —, by what names it when line numbers move.
+    `--update`: take out of the list the mutants that the last `judge` caught (after tests
+    were written for them: `judge --gaps` on the suites that have the new tests)."""
     st = load_state()
-    ms = mutate.mutants(ROOT)
+    ms = mutate.mutants(SNAP)
     assert len(ms) == st["mutants"], "the model has changed since the copy was built"
     vp = os.path.join(OUT, "verdicts.json")
     verdicts = json.load(open(vp))
+    if "--update" in args:
+        path = os.path.join(ROOT, "scripts", "mutation_gaps.json")
+        doc = json.load(open(path, encoding="utf-8"))
+        caught = {mutate.gap_key(ms[int(i)]) for i, v in verdicts.items() if v["status"] == "killed" and int(i) < len(ms)}
+        # (a mutant without a switch of its own, because it is the same change as another)
+        for i, w in st.get("why", {}).items():
+            if isinstance(w, list) and verdicts.get(str(w[1]), {}).get("status") == "killed":
+                caught.add(mutate.gap_key(ms[int(i)]))
+        have = {mutate.gap_key(m) for m in mutate.mutants(ROOT)}       # (the model as it is now)
+        before = len(doc["gaps"])
+        key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
+        equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
+        documented = lambda g: any(e["op"] == g["op"] and e["def"] == g["def"] and e["src"] == g["src"] for e in equivalent)
+        doc["gaps"] = [g for g in doc["gaps"] if key(g) in have and key(g) not in caught and not documented(g)]
+        doc["updated"] = doc.get("updated", []) + [{"commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip(), "left": len(doc["gaps"])}]
+        json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
+        print(f"gaps: {before - len(doc['gaps'])} taken out (caught now, documented as equivalent, or of code that is gone); {len(doc['gaps'])} are left")
+        return 0
     why = st.get("why", {})
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
     is_equivalent = lambda m: any(e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"] for e in equivalent)
@@ -956,7 +1238,7 @@ def cmd_gaps(args):
 
 
 if __name__ == "__main__":
-    cmds = {"build": cmd_build, "cover": cmd_cover, "judge": cmd_judge, "report": cmd_report, "gaps": cmd_gaps}
+    cmds = {"build": cmd_build, "cover": cmd_cover, "judge": cmd_judge, "props": cmd_props, "report": cmd_report, "gaps": cmd_gaps}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         sys.exit(__doc__)
     sys.exit(cmds[sys.argv[1]](sys.argv[2:]))

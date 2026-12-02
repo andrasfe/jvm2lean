@@ -11,6 +11,7 @@ this check keeps the list honest:
     or the commit given): a gap is closed by a test, not opened by an entry.
 
 Usage: scripts/check_gaps.py [base commit]     (exit 1 if the list does not pass)
+       scripts/check_gaps.py --prune           take out the entries of code that is gone
 """
 import json
 import os
@@ -32,6 +33,11 @@ def main():
     doc = json.load(open(path, encoding="utf-8"))
     gaps = [(g["file"], g["def"], g["op"], g["src"], g["col"]) for g in doc["gaps"]]
     stale = [g for g in gaps if g not in have]
+    if "--prune" in sys.argv:
+        doc["gaps"] = [g for g in doc["gaps"] if (g["file"], g["def"], g["op"], g["src"], g["col"]) in have]
+        json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
+        print(f"check_gaps: {len(stale)} entries of code that is gone taken out; {len(doc['gaps'])} are left")
+        return 0
     base = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
     r = subprocess.run(["git", "show", f"{base}:scripts/mutation_gaps.json"], cwd=ROOT, capture_output=True, text=True)
     before = len(json.loads(r.stdout)["gaps"]) if r.returncode == 0 else None
