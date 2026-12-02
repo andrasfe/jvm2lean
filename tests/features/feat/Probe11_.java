@@ -214,8 +214,13 @@ public class Probe11_ {
                     SelectionKey both = peer.register(selector, SelectionKey.OP_READ | SelectionKey.OP_WRITE);
                     sb.append(' ').append(selector.selectNow()).append(both.isWritable()).append(both.isReadable()).append(both.readyOps());
                     client.write(ByteBuffer.wrap(new byte[] {5}));
-                    selector.selectedKeys().clear();
-                    sb.append(selector.select(2000)).append(both.readyOps());
+                    // (the byte is on its way: the key is ready for reading once it has come)
+                    int rounds = 0;
+                    do {
+                        selector.selectedKeys().clear();
+                        selector.select(2000);
+                    } while (!both.isReadable() && ++rounds < 1000);
+                    sb.append(rounds < 1000).append(both.readyOps());
                     both.interestOps(0);
                     selector.selectedKeys().clear();
                     sb.append(selector.selectNow()).append(both.interestOps());
