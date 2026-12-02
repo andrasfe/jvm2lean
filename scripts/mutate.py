@@ -30,10 +30,15 @@ out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from t
 
 Usage: scripts/mutate.py [--limit N [--offset K]] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
 (--offset K: the sample of N starts at the K-th mutant instead of the first: another sample)
+       scripts/mutate.py --proofs [--listed] [--file ...] [--only ...]
+(--proofs: no suite is run — which of the mutants does the build refuse?  --listed: of the
+ mutants on the list of what is not caught, scripts/mutation_gaps.json.  What is refused is
+ written to out/mutation/proofs.json for `scripts/check_gaps.py --drop`.)
 Prerequisite: the suites have been run (scripts/conformance.sh, conformance_java.sh, direct.sh,
 features.sh, preview.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
 import hashlib
+import collections
 import json
 import os
 import re
@@ -331,7 +336,19 @@ def snapshot_digest():
     return digest_of(paths)
 
 
-def prepare():
+def refused(b, m):
+    """A mutant with which the build fails.  It does not compile itself: no mutant (invalid).
+    Or it compiles, and something that depends on what it changes does not — a proof
+    (Run/Fast.lean: the interpreter of the tests is the model's; JVM/Steps.lean, JVM/Threads.lean:
+    the machines agree), or a type: the mutant is caught before any test runs."""
+    files = set(re.findall(r"^error: (?:\./)?([\w/]+\.lean):\d+", b.stdout + b.stderr, re.M))
+    if not files or m["file"] in files:
+        return "invalid", None, "does not compile"
+    by = "properties" if files == {"JVM/Props.lean"} else "proofs"
+    return "killed", by, "the build refuses it: " + ", ".join(sorted(files))
+
+
+def prepare(suites=True):
     """Copy the model and the suites, and build the interpreter of the unchanged model."""
     for d in (WORK, SNAP, SUITEDIR):
         shutil.rmtree(d, ignore_errors=True)
@@ -342,6 +359,12 @@ def prepare():
         shutil.copy(os.path.join(ROOT, f), SNAP)
     for d in ["JVM", "Run"]:
         shutil.copytree(os.path.join(ROOT, d), os.path.join(SNAP, d))
+    if not suites:
+        shutil.copytree(SNAP, WORK)
+        r = lake(["build", "jvmrun", "JVM.Props"], 3600)
+        if r.returncode != 0:
+            sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
+        return
     for name, sub, prefix in SOURCES:
         d = os.path.join(SUITEDIR, name)
         os.makedirs(d)
@@ -487,6 +510,39 @@ def killed_by(stage, base, timeout):
     return bad > 0, f"{bad} of {counts['cases']} cases differ"
 
 
+def proofs_only(only, only_file, only_lines, listed):
+    """Which of the mutants does the build refuse — a proof about what they change, a
+    statement of JVM/Props.lean, a type?  No suite is run: a mutant the build takes is not
+    judged here."""
+    prepare(suites=False)
+    ms = mutants(SNAP)
+    gaps = known_gaps()
+    if listed:
+        ms = [m for m in ms if gap_key(m) in gaps]
+    if only_file:
+        ms = [m for m in ms if m["file"] == only_file]
+    if only_lines:
+        ms = [m for m in ms if m["line"] in only_lines]
+    if only:
+        ms = [m for m in ms if only.search(m["op"])]
+    print(f"{len(ms)} mutants", flush=True)
+    out, count = [], collections.Counter()
+    for i, m in enumerate(ms):
+        path = os.path.join(WORK, m["file"])
+        orig = open(os.path.join(SNAP, m["file"]), encoding="utf-8").read()
+        open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
+        b = lake(["build", "jvmrun", "JVM.Props"], 1800)
+        status, by, detail = refused(b, m) if b.returncode != 0 else ("builds", None, "")
+        open(path, "w", encoding="utf-8").write(orig)
+        count[by or status] += 1
+        out.append({"key": list(gap_key(m)), "line": m["line"], "status": status, "by": by, "detail": detail})
+        json.dump(out, open(os.path.join(MUT, "proofs.json"), "w"), indent=0, ensure_ascii=False)
+        print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({by or ''}: {detail})", flush=True)
+    lake(["build", "jvmrun", "JVM.Props"], 3600)
+    print(json.dumps(dict(count)))
+    return 0
+
+
 def main():
     limit = None
     offset = 0
@@ -494,7 +550,9 @@ def main():
     only_file = None
     resume = False
     only_lines = None
-    args = sys.argv[1:]
+    proofs = "--proofs" in sys.argv[1:]
+    listed = "--listed" in sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a not in ("--proofs", "--listed")]
     while args:
         a = args.pop(0)
         if a == "--limit":
@@ -511,6 +569,8 @@ def main():
             only_lines = {int(x) for x in args.pop(0).split(",")}
     if resume and not (os.path.isdir(SNAP) and os.path.isdir(WORK) and os.path.exists(PROGRESS)):
         sys.exit("nothing to resume: no interrupted campaign in out/mutation/")
+    if proofs:
+        return proofs_only(only, only_file, only_lines, listed)
     if not resume:
         prepare()
     else:
@@ -571,7 +631,7 @@ def main():
         open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
         b = lake(["build", "jvmrun"], 1800)
         if b.returncode != 0:
-            status, by, detail = "invalid", None, "does not compile"
+            status, by, detail = refused(b, m)
         else:
             status, by, detail = "survived", None, ""
             for stage in STAGES:
@@ -611,7 +671,7 @@ def main():
     equiv = [r for r in valid if r["status"] == "equivalent"]
     listed = [r for r in valid if r["status"] == "gap"]
     survived = [r for r in valid if r["status"] == "survived"]
-    names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties"]
+    names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties", "proofs"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "gaps": len(listed), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},

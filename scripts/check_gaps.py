@@ -12,6 +12,7 @@ this check keeps the list honest:
 
 Usage: scripts/check_gaps.py [base commit]     (exit 1 if the list does not pass)
        scripts/check_gaps.py --prune           take out the entries of code that is gone
+       scripts/check_gaps.py --drop FILE       take out what `mutate.py --proofs` found the build to refuse
 """
 import json
 import os
@@ -33,6 +34,18 @@ def main():
     doc = json.load(open(path, encoding="utf-8"))
     gaps = [(g["file"], g["def"], g["op"], g["src"], g["col"]) for g in doc["gaps"]]
     stale = [g for g in gaps if g not in have]
+    if "--drop" in sys.argv:
+        # the mutants that `scripts/mutate.py --proofs` found the build to refuse: they are caught
+        found = json.load(open(sys.argv[sys.argv.index("--drop") + 1], encoding="utf-8"))
+        caught = {tuple(r["key"]) for r in found if r["status"] == "killed"}
+        invalid = {tuple(r["key"]) for r in found if r["status"] == "invalid"}
+        before = len(doc["gaps"])
+        key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
+        doc["gaps"] = [g for g in doc["gaps"] if key(g) not in caught and key(g) not in invalid]
+        json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
+        print(f"check_gaps: {before - len(doc['gaps'])} entries taken out ({len(caught)} mutants the build refuses, "
+              f"{len(invalid)} that do not compile: no mutants); {len(doc['gaps'])} are left")
+        return 0
     if "--prune" in sys.argv:
         doc["gaps"] = [g for g in doc["gaps"] if (g["file"], g["def"], g["op"], g["src"], g["col"]) in have]
         json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)

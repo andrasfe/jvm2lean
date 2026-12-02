@@ -285,8 +285,12 @@ def main():
               "`MUTATION=full scripts/ci.sh`.)*")
             w("")
         w(f"**Mutation testing of the model.** {s['mutants']} single-change mutants of the model's source "
-          f"({s['invalid']} do not compile). Of the {s['valid']} valid ones the differential suites "
-          f"**kill {s['killed']}**; {s.get('equivalent', 0)} survive and are documented as indistinguishable "
+          f"({s['invalid']} do not compile). Of the {s['valid']} valid ones "
+          f"**{s['killed']} are caught**"
+          + (lambda kb: f" ({kb.get('proofs', 0)} by a proof about what they change — the build refuses them —, "
+                        f"{kb.get('properties', 0)} by a statement of `JVM/Props.lean`, the others by the differential suites)"
+             if kb.get('proofs', 0) or kb.get('properties', 0) else " by the differential suites")(s.get("killedBy", {}))
+          + f"; {s.get('equivalent', 0)} survive and are documented as indistinguishable "
           f"(`scripts/mutation_equivalent.json`); {s.get('gaps', 0)} survive and are on the list of mutants "
           f"known not to be caught (below); **{s['survived']} other survivors**.")
         w("")
