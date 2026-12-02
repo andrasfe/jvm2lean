@@ -660,6 +660,13 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
       | "file store blocks in use" => 30000000
       | "file store blocks kept back" => 5000000
       | "change of owner allowed" => (if seed == 1 then 1 else 0)
+      -- (the system's own keep-alive values, and the largest packet of the loopback interface,
+      -- as on the machine of the tests)
+      | "keep-alive options" => 0
+      | "keep-alive idle" => 7200
+      | "keep-alive interval" => 75
+      | "keep-alive probes" => 8
+      | "interface MTU" => 16384
       | "time since the collector looked at every object" => 0
       | "option keeps group datagrams from coming back" =>
         (if args == [0, 11, 0] || args == [41, 11, 0] || args == [0, 34, 0] || args == [41, 19, 0] then 1 else 0)

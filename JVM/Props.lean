@@ -628,4 +628,63 @@ theorem memory_string :
 theorem memory_string_open :
     ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 66]).bind fun h => cstring h x.2.toNat) = none := by decide
 
+/-! ### Keep-alive options and hardware addresses
+
+Which keep-alive values a system refuses, and what hardware address an interface has, are
+the system's: the tests see the values of one machine. -/
+
+/-- What setting a keep-alive option of socket 7 comes to: the value the socket has then, or
+    why the model has none. -/
+def keepSet (h : Heap) (v : I32) : String × Option Nat :=
+  match keepAliveSet h 7#32 "keep-alive idle" v with
+  | .ret _ h' => ("set", h'.sget 7 "keep-alive idle")
+  | .fail (.unsupported what) => (what, none)
+  | _ => ("other", none)
+
+/-- The values from 1 to 32767 are set; others are the system's to refuse. -/
+theorem keep_least : keepSet (newSocket false false) 1#32 = ("set", some 1) := by decide
+theorem keep_most : keepSet (newSocket false false) 32767#32 = ("set", some 32767) := by decide
+theorem keep_none : keepSet (newSocket false false) 0#32 = ("a keep-alive value that a system may refuse", none) := by decide
+theorem keep_negative : keepSet (newSocket false false) (-1#32) = ("a keep-alive value that a system may refuse", none) := by decide
+theorem keep_more : keepSet (newSocket false false) 32768#32 = ("a keep-alive value that a system may refuse", none) := by decide
+/-- Of a connection socket: not of a datagram socket, not of what is no socket. -/
+theorem keep_datagrams :
+    keepSet (newSocket true false) 5#32 = ("a keep-alive option of a socket that is no connection socket", none) := by decide
+theorem keep_no_socket : keepSet ({} : Heap) 5#32 = ("a descriptor that is no socket of the model", none) := by decide
+
+/-- A keep-alive option read: the value and the number of questions asked. -/
+def keepGet (h : Heap) : String × Option Value × Nat :=
+  match keepAliveGet twoEnv h 7#32 "keep-alive idle" with
+  | .ret v h' => ("read", v, h'.asked)
+  | .fail (.unsupported what) => (what, none, 0)
+  | _ => ("other", none, 0)
+
+/-- What the program has set, without a question; the environment's, with one. -/
+theorem keep_read_set : keepGet ((newSocket false false).sset 7 "keep-alive idle" 60) = ("read", some (.int 60#32), 0) := by decide
+theorem keep_read_own : keepGet (newSocket false false) = ("read", some (.int 2#32), 1) := by decide
+theorem keep_read_datagrams :
+    keepGet (newSocket true false) = ("a keep-alive option of a socket that is no connection socket", none, 0) := by decide
+theorem keep_read_no_socket : keepGet ({} : Heap) = ("a descriptor that is no socket of the model", none, 0) := by decide
+
+/-- An environment in which every interface has the hardware address `mac`. -/
+def macEnv (mac : List Nat) : Env :=
+  { answer := fun _ _ _ => 0#64, hash := fun _ => 0#32, vmProps := [], platformProps := [],
+    text := fun _ what _ => if what = "hardware address of interface" then .ok mac else .error [] }
+
+/-- The hardware address the program gets (none: `null`), and the number of questions. -/
+def macOf (env : Env) : Option (Option (List Nat) × Nat) :=
+  match netCall env netMeta oneClass "java/net/NetworkInterface.getMacAddr0:([BLjava/lang/String;I)[B"
+      [.ref .null, .ref .null, .int 1#32] ({} : Heap) with
+  | some (.ret (some (.ref (.addr a))) h) => some (some (h.bytesAt a), h.asked)
+  | some (.ret (some (.ref .null)) h) => some (none, h.asked)
+  | _ => none
+
+/-- Six bytes that are not all zero are a hardware address; anything else is none. -/
+theorem mac_six : macOf (macEnv [0, 27, 99, 255, 1, 2]) = some (some [0, 27, 99, 255, 1, 2], 1) := by decide
+theorem mac_zero : macOf (macEnv [0, 0, 0, 0, 0, 0]) = some (none, 1) := by decide
+theorem mac_five : macOf (macEnv [1, 2, 3, 4, 5]) = some (none, 1) := by decide
+theorem mac_seven : macOf (macEnv [1, 2, 3, 4, 5, 6, 7]) = some (none, 1) := by decide
+theorem mac_no_byte : macOf (macEnv [1, 2, 3, 4, 5, 256]) = some (none, 1) := by decide
+theorem mac_none : macOf twoEnv = some (none, 1) := by decide
+
 end JVM.Props

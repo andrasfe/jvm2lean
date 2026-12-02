@@ -430,6 +430,45 @@ public class Gaps_ {
             + " " + new File("modifiedNone").setLastModified(t) + " " + Files.getLastModifiedTime(f.toPath()).toMillis();
     }
 
+    /** The keep-alive options of a connection socket: the system's own values, and those the
+     *  program sets. */
+    public static String keepAlive(int a) throws IOException {
+        int[] values = {1, 5, 60, 127, 128, 600, 7200, 32767};
+        int v = values[a & 7], w = values[(a >> 3) & 7], x = values[(a >> 6) & 7];
+        try (java.net.Socket s = new java.net.Socket(); java.net.ServerSocket server = new java.net.ServerSocket()) {
+            StringBuilder sb = new StringBuilder();
+            sb.append(s.supportedOptions().contains(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(server.supportedOptions().contains(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT))
+              .append(' ').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT));
+            s.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE, v);
+            s.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL, w);
+            s.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT, x);
+            server.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE, w);
+            sb.append(' ').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT))
+              .append(',').append(server.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(',').append(server.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL))
+              .append(' ').append(s.getOption(java.net.StandardSocketOptions.SO_KEEPALIVE));
+            return sb.toString();
+        }
+    }
+
+    /** The loopback interface: no hardware address, the largest packet it carries; and the
+     *  ports the system gives out, as a permission for "a port of the system's choice" has them. */
+    @SuppressWarnings("removal")
+    public static String loopback(int a) throws Exception {
+        java.net.NetworkInterface lo = java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName("127.0.0.1"));
+        java.net.SocketPermission any = new java.net.SocketPermission("localhost:0", "listen");
+        int port = 40000 + (a & 0x7FFF);
+        java.net.SocketPermission one = new java.net.SocketPermission("localhost:" + port, "listen");
+        java.net.SocketPermission range = new java.net.SocketPermission("localhost:" + port + "-", "listen");
+        return lo.getName() + " " + (lo.getHardwareAddress() == null) + " " + lo.getMTU() + " " + lo.isLoopback() + lo.isUp() + lo.isPointToPoint()
+            + lo.isVirtual() + " " + port + any.implies(one) + one.implies(any) + range.implies(any) + any.implies(range);
+    }
+
     /** No terminal: the tests do not run on one. */
     public static String console() {
         return String.valueOf(System.console() == null);

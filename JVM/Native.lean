@@ -5066,6 +5066,17 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.ret (boolVal (agrees (env.answer h.asked "interface has multicast" [i.zeroExtend 64]))) h.ask)
   | "java/net/NetworkInterface.isP2P0:(Ljava/lang/String;I)Z", [.ref _, .int i] =>
     some (.ret (boolVal (!agrees (env.answer h.asked "interface is point to point" [i.zeroExtend 64]))) h.ask)
+  -- the largest packet of an interface, and its hardware address — six bytes that are not all
+  -- zero, or none (the loopback interface has none): the environment's
+  | "java/net/NetworkInterface.getMTU0:(Ljava/lang/String;I)I", [.ref _, .int i] =>
+    some (.ret (some (.int (BitVec.ofNat 32 (choice 2147483648 (env.answer h.asked "interface MTU" [i.zeroExtend 64]))))) h.ask)
+  | "java/net/NetworkInterface.getMacAddr0:([BLjava/lang/String;I)[B", [.ref _, .ref _, .int i] =>
+    (match env.text h.asked "hardware address of interface" [i.toNat] with
+     | .ok bs =>
+       bif decide (bs.length = 6) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then
+         some (.ret (some (.ref (.addr (h.ask.newBytes bs).1))) (h.ask.newBytes bs).2)
+       else some (.ret (some (.ref .null)) h.ask)
+     | .error _ => some (.ret (some (.ref .null)) h.ask))
   -- the resolver: the addresses of a host, as the environment gives them (lengths and bytes:
   -- 4, b, b, b, b, 16, b, ...), of the families the lookup asks for (1 IPv4, 2 IPv6)
   | "java/net/ModelNet.addressesOf:(Ljava/lang/String;I)[[B", [.ref (.addr host), .int ch] =>
@@ -5935,6 +5946,27 @@ def created (refl : Meta) (h : Heap) (args : List Value) : NativeResult :=
        else .ret none h
      | _ => .ret none h)
   | _ => .fail .stuck
+
+/-- A keep-alive option of the connection socket `fd` is set to `v` (`TCP_KEEPALIVE`,
+    `TCP_KEEPINTVL`, `TCP_KEEPCNT`).  Which values a system takes is its own: the model has
+    those from 1 to 32767 and nothing else. -/
+def keepAliveSet (h : Heap) (fd : I32) (what : String) (v : I32) : NativeResult :=
+  match h.sstate fd.toNat with
+  | some _ =>
+    bif h.isDgram fd.toNat then .fail (.unsupported "a keep-alive option of a socket that is no connection socket")
+    else bif !v.slt 1#32 && v.slt 32768#32 then .ret none (h.sset fd.toNat what v.toNat)
+    else .fail (.unsupported "a keep-alive value that a system may refuse")
+  | none => .fail (.unsupported "a descriptor that is no socket of the model")
+
+/-- A keep-alive option is read: what the program has set; if it has set nothing, the
+    system's own value, which is the environment's. -/
+def keepAliveGet (env : Env) (h : Heap) (fd : I32) (what : String) : NativeResult :=
+  match h.sstate fd.toNat, h.sget fd.toNat what with
+  | some _, some v => .ret (some (.int (BitVec.ofNat 32 v))) h
+  | some _, none =>
+    bif h.isDgram fd.toNat then .fail (.unsupported "a keep-alive option of a socket that is no connection socket")
+    else .ret (some (.int (BitVec.ofNat 32 (choice 2147483648 (env.answer h.asked what []))))) h.ask
+  | none, _ => .fail (.unsupported "a descriptor that is no socket of the model")
 
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
 def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
@@ -7182,6 +7214,17 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
     .ret (boolVal (agrees (env.answer h.asked "keep-alive options" []))) h.ask
   | "jdk/net/MacOSXSocketOptions.ipDontFragmentSupported0:()Z", [] =>
     .ret (boolVal (agrees (env.answer h.asked "don't-fragment option" []))) h.ask
+  -- the keep-alive options of a connection: how long it is idle before the first probe, the
+  -- time between probes (seconds), the number of probes
+  | "jdk/net/MacOSXSocketOptions.setTcpKeepAliveTime0:(II)V", [.int fd, .int v] => keepAliveSet h fd "keep-alive idle" v
+  | "jdk/net/MacOSXSocketOptions.setTcpKeepAliveIntvl0:(II)V", [.int fd, .int v] => keepAliveSet h fd "keep-alive interval" v
+  | "jdk/net/MacOSXSocketOptions.setTcpKeepAliveProbes0:(II)V", [.int fd, .int v] => keepAliveSet h fd "keep-alive probes" v
+  | "jdk/net/MacOSXSocketOptions.getTcpKeepAliveTime0:(I)I", [.int fd] => keepAliveGet env h fd "keep-alive idle"
+  | "jdk/net/MacOSXSocketOptions.getTcpKeepAliveIntvl0:(I)I", [.int fd] => keepAliveGet env h fd "keep-alive interval"
+  | "jdk/net/MacOSXSocketOptions.getTcpKeepAliveProbes0:(I)I", [.int fd] => keepAliveGet env h fd "keep-alive probes"
+  -- the ports the system gives to sockets that ask for none (`Heap.sockBound`)
+  | "sun/net/PortConfig.getLower0:()I", [] => .ret (some (.int 49152#32)) h
+  | "sun/net/PortConfig.getUpper0:()I", [] => .ret (some (.int 65535#32)) h
   -- "don't fragment": what the program has set; the system's, if it has set nothing
   | "jdk/net/MacOSXSocketOptions.setIpDontFragment0:(IZZ)V", [.int fd, .int v, .int _] =>
     bif (h.sstate fd.toNat).isSome then .ret none (h.sset fd.toNat "don't fragment" v.toNat)
