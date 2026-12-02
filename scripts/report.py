@@ -304,8 +304,10 @@ def main():
           f"**{open_} are not known to be caught** — {g['not reached']} are in code that no test case executes, "
           f"{g['not caught']} are reached but not caught by the cases that were tried (a part of the cases "
           f"that reach them, so some would be caught by the others), {g['not judged']} could not be judged "
-          "this way. " + (f"Since that measurement tests were written that catch {open_ - len(gaps['gaps'])} "
-                           f"of them (counting each place once); " if gaps.get("updated") else "")
+          "this way. " + (f"The list had {gaps.get('listed at first', open_)} entries then (a place that is in a "
+                           f"definition twice is listed once); tests and statements written since catch "
+                           f"{gaps.get('listed at first', open_) - len(gaps['gaps'])} of them, or the code is gone. "
+                           if gaps.get("updated") else "")
           + f"The {len(gaps['gaps'])} that are open are listed in `scripts/mutation_gaps.json`; nearly all are in the model's native "
           "methods (`JVM/Native.lean`). For these parts of the model the agreement with the JVM reported "
           "above says less than it does for the rest: a fault there could go unnoticed. The pipeline lets a "
