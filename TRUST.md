@@ -56,7 +56,9 @@ specification or, where that is silent, from what HotSpot does.
 - **The environment.** Some things neither the program nor the specifications of the JVM
   and the JDK determine: the clock, identity hash codes, the bit pattern of a NaN, the
   number of processors, and the result of the `java.lang.Math` functions that are specified
-  "within 1 ulp" (`sin`, `log`, `pow`, ...). The model takes them from a parameter
+  "within 1 ulp" (`sin`, `log`, `pow`, ...) — except where their Javadoc fixes the result
+  (at NaN, zeros, infinities, 1; `JVM/Native.lean`: `libmExact`, `libmExact2`, `pow?`),
+  which the model gives itself. The model takes them from a parameter
   (`JVM.Env`) about which **nothing is assumed**, so a statement proved for every `env`
   holds on every machine. Each question gets its own answer, so nothing follows from asking
   twice. The differential tester runs every case in three environments (two with the
