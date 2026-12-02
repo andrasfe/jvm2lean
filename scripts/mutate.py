@@ -29,6 +29,10 @@ is not disturbed by later changes to the repository.  Every finished mutant is a
 out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
 
 Usage: scripts/mutate.py [--limit N [--offset K]] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
+       scripts/mutate.py --seeded scripts/seeded_bugs.json
+(--seeded: instead of the operators' mutants, the bugs of the file — each an exact piece of the
+ model and what replaces it — in out/mutation-seeded/, with the cases each changes: what the
+ harness's self-test, scripts/harness_selftest.sh, checks)
 (--offset K: the sample of N starts at the K-th mutant instead of the first: another sample)
        scripts/mutate.py --proofs [--listed] [--file ...] [--only ...]
 (--proofs: no suite is run — which of the mutants does the build refuse?  --listed: of the
@@ -49,7 +53,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MUT = os.path.join(ROOT, "out", "mutation")
+MUT = os.path.join(ROOT, "out", "mutation-seeded" if "--seeded" in sys.argv else "mutation")
 WORK = os.path.join(MUT, "work")
 SNAP = os.path.join(MUT, "snap")        # the model as it was when the campaign started
 SUITEDIR = os.path.join(MUT, "suites")  # the suites' inputs as they were then
@@ -70,6 +74,10 @@ LONG = os.path.join(ROOT, "tests", "features", "long.txt")
 # MUTATION_SUITES="bytecode java ...": only these suites (for a look at the sample where a suite
 # has not been run, as in a worktree without the generated program: the subject's).  Such a
 # campaign is never the one the report shows.
+# (the harness's self-test suite, out/harness: only when asked for)
+if "harness" in os.environ.get("MUTATION_SUITES", "").split():
+    SOURCES = SOURCES + [("harness", "harness", "subject")]
+    STAGES = STAGES + [("harness", "harness", None)]
 if os.environ.get("MUTATION_SUITES"):
     SOURCES = [s for s in SOURCES if s[0] in os.environ["MUTATION_SUITES"].split()]
     STAGES = [s for s in STAGES if s[1] in os.environ["MUTATION_SUITES"].split()]
@@ -510,6 +518,29 @@ def killed_by(stage, base, timeout):
     return bad > 0, f"{bad} of {counts['cases']} cases differ"
 
 
+def seeded_mutants(bugs):
+    """The seeded bugs as mutants: each replaces one exact piece of a file of the model."""
+    out = []
+    for b in bugs:
+        orig = open(os.path.join(SNAP, b["file"]), encoding="utf-8").read()
+        if orig.count(b["find"]) != 1:
+            sys.exit(f"seeded bug {b['name']}: the piece it replaces is not exactly once in {b['file']}")
+        i = orig.index(b["find"])
+        out.append({"file": b["file"], "line": orig.count("\n", 0, i) + 1, "def": b["name"], "op": "seeded:" + b["name"],
+                    "from": b["find"], "to": b["replace"], "src": b["find"], "start": i, "end": i + len(b["find"]),
+                    "col": i - orig.rfind("\n", 0, i) - 1})
+    return out
+
+
+def differing(stage):
+    """The cases of the stage on which the interpreter in WORK no longer gives the JVM's outcome."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    from compare import agree, load
+    d, tag, _ = stage_files(stage)
+    exp, act = load(f"{d}/{tag}.expected"), load(os.path.join(WORK, "actual"))
+    return sorted(cid for cid, e in exp.items() if cid not in act or not agree(e, act[cid]))
+
+
 def proofs_only(only, only_file, only_lines, listed):
     """Which of the mutants does the build refuse — a proof about what they change, a
     statement of JVM/Props.lean, a type?  No suite is run: a mutant the build takes is not
@@ -550,6 +581,7 @@ def main():
     only_file = None
     resume = False
     only_lines = None
+    seeded = None
     proofs = "--proofs" in sys.argv[1:]
     listed = "--listed" in sys.argv[1:]
     args = [a for a in sys.argv[1:] if a not in ("--proofs", "--listed")]
@@ -567,6 +599,8 @@ def main():
             resume = True
         elif a == "--lines":
             only_lines = {int(x) for x in args.pop(0).split(",")}
+        elif a == "--seeded":
+            seeded = json.load(open(args.pop(0), encoding="utf-8"))["bugs"]
     if resume and not (os.path.isdir(SNAP) and os.path.isdir(WORK) and os.path.exists(PROGRESS)):
         sys.exit("nothing to resume: no interrupted campaign in out/mutation/")
     if proofs:
@@ -579,7 +613,7 @@ def main():
         r = lake(["build", "jvmrun"], 3600)
         if r.returncode != 0:
             sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
-    ms = mutants(SNAP)
+    ms = mutants(SNAP) if seeded is None else seeded_mutants(seeded)
     if only_file:
         ms = [m for m in ms if m["file"] == only_file]
     if only_lines:
@@ -643,6 +677,8 @@ def main():
                 killed, detail = killed_by(stage, base[stage[0]], timeouts[stage[0]])
                 if killed:
                     status, by = "killed", stage[0]
+                    if seeded is not None:
+                        m["differs"] = differing(stage)
                     break
         open(path, "w", encoding="utf-8").write(orig)
         if status == "survived":
@@ -651,7 +687,7 @@ def main():
                     status, detail = "equivalent", e["reason"]
         if status == "survived" and gap_key(m) in gaps:
             status, detail = "gap", "known not to be caught (scripts/mutation_gaps.json)"
-        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end", "col")}
+        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end", "col", "differs") if k in m}
         m2.update(status=status, killedBy=by, detail=detail)
         results.append(m2)
         with open(PROGRESS, "a", encoding="utf-8") as f:

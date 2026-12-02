@@ -26,6 +26,11 @@ public final class Main {
                 System.exit(0);
                 break;
             case "invoke": invoke(args); break;
+            // record exchanges with other machines, to replay (Recording)
+            case "record":
+                Recording.main(Path.of(args[1]), Path.of(args[2]), args[3], args[4], List.of(args).subList(5, args.length));
+                System.exit(0);
+                break;
             // two versions of a class compared through observer methods (Compare.java)
             case "compare": System.exit(Compare.run(Path.of(args[1]))); break;
             case "randjava":
@@ -140,7 +145,15 @@ public final class Main {
         List<Path> deps = jars(args, 5);
         java.nio.file.Files.createDirectories(out);
         Analysis a = analyse(classes, deps);
-        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings(true));
+        // a recording of exchanges with other machines to replay (Recording): the model's
+        // environments answer with it, and on HotSpot it is served from the loopback interface
+        String rec = System.getProperty("jvm2lean.recording");
+        Recording recording = rec == null ? null : Recording.read(Path.of(rec));
+        if (recording != null) {
+            Recording.active = recording;
+            recording.serve();
+        }
+        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings(true) + (recording == null ? "" : recording.settings()));
         // the program the cases refer to (the same text `convert` writes as program.ir)
         java.nio.file.Files.writeString(out.resolve("subject.ir"), Emit.irText(a, "subject"));
         new Harness(classes, a, seed, per, deps).run(out.resolve("subject.cases"), out.resolve("subject.expected"),

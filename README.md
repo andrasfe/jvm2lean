@@ -169,14 +169,52 @@ byte for byte, and `Gen.digest` records what it must be.
 | citation and counterexample gate | `scripts/check_evidence.py ...` |
 | mutation testing: a sample, each mutant built | `scripts/mutate.py [--limit N]` |
 | ... all mutants as switches in one interpreter (what no test catches) | `scripts/schemata.py build`, `cover`, `judge`, `gaps` |
+| the harness's aliased arguments and sequences of calls find bugs seeded for them | `scripts/harness_selftest.sh` (`scripts/seeded_bugs.json`, `scripts/mutate.py --seeded`) |
+| a client of a remote service, replayed from a recording in the model and on HotSpot | `scripts/replay_test.sh` (`--record` to record again; `tools/src/jvm2lean/Recording.java`) |
 
 `scripts/lake.sh` runs Lean at low priority with `JVM2LEAN_THREADS` (default 2) threads.
+
+The harness's cases: for each method, cases of single calls on arguments it generates
+(primitives, strings, arrays, objects made by constructors); then cases whose arguments share
+an object (`m<id>_a<k>`: the same object in two places, or one reachable from another,
+`same <i>` in the case file) and cases of two calls on the same objects (`m<id>_s<k>`: the
+method and another of its class, or the method again, `then` lines), whose outcome is the last
+call's and the arguments as all the calls left them (`-Djvm2lean.extra=N` cases of each kind;
+0: none). With `-Djvm2lean.recording=<file>` a run replays recorded exchanges with other
+machines: the model's environments answer the host lookups and connections with them, and on
+HotSpot the recorded hosts are the loopback address, where the harness serves the replies
+(one exchange per endpoint; plain bytes, not TLS).
 
 Other codebases, without proofs: `scripts/others.sh` runs the libraries pinned in
 `scripts/other.lock` (Apache Commons Lang, Collections, Math, Codec and Text, Gson, Guava,
 Joda-Time: jars of Maven Central) method by method on HotSpot and in the model, as the
 subject's methods are; `REPORT.md` has the numbers. `scripts/othersubject.sh <jar> <name>`
 does it for any jar.
+
+A client and a stand-in for its service in one program, inside the model: start the
+stand-in as an `HttpServer` (`jdk.httpserver`) on `InetAddress.getLoopbackAddress()`, port 0,
+and point the client at `http://127.0.0.1:<its port>`; the connection is then made inside the
+model, and both ends run as the JDK's own code. `tests/features/feat/Http_.java`
+(`java.net.http.HttpClient`) and `HttpServer_.java` (raw sockets, `HttpURLConnection`) are such
+pairs, run on HotSpot and in the model by the feature suite; the model gives HotSpot's
+outcome in the typical environment. What to expect:
+- *The machine with threads.* The server's dispatcher and the client's executor are threads,
+  and a socket `read`, `accept` or `poll` waits only there: the pair runs on
+  `JVM/Threads.lean`, the scheduler chosen by the environment, never on `JVM.run`.
+- *Timing is the environment's.* How much of what one end sent has arrived when the other
+  looks, and which thread runs when, are the environment's choices; an outcome that
+  depends on them (a time-out, a partial read, the order of log lines of two threads) is
+  reported as depending on the environment (`envdep`), not as the program's.
+- *The selector.* The system's own provider on macOS and the BSDs (kqueue) and the JDK's
+  portable one (`-Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.PollSelectorProvider`)
+  are modelled; Linux's epoll is not: there, run with the portable provider.
+- *Length.* A request and its response are some 10^7 to 10^8 instructions, TLS 10^8 and more
+  (`tests/features/long.txt` lists such classes; mutation samples leave them out).
+- *Proofs.* None about such a pair yet: theorems are about `JVM.run`, on which a socket read
+  or accept is `unsupported`. A statement such as "the client's `get()` returns the
+  server's greeting" has to hold for every schedule of the machine with threads, which needs
+  proof support for reasoning over its interleavings (#14); what the client sent is not yet
+  in any record a statement can name (#4, stage 2).
 
 A second subject with proofs: a slice of Apache Commons Lang (`scripts/lang3.lock`; the
 classes `StringUtils`, `Strings`, `CharSequenceUtils`) is converted by

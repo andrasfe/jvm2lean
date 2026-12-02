@@ -386,6 +386,11 @@ structure Settings where
   /-- Classes of the JDK to initialise before the cases run (line `warm <hex name>`): in the
       JVM that the outcomes are compared with they are initialised once, not in every run. -/
   warm : Array String := #[]
+  /-- Recorded exchanges with other machines (jvm2lean.Recording): the addresses of a host
+      (lines `host <hex name> <bytes>`, the answer to `"host addresses"`), and what comes back
+      on a connection to an address and port (lines `peer <a,b,c,d,port> <bytes>`). -/
+  hosts : Std.HashMap String (List Nat) := {}
+  peers : Std.HashMap String (List Nat) := {}
 
 /-- SplitMix64's output function: the pseudo-random answers of the test environments. -/
 def mix (z : UInt64) : UInt64 :=
@@ -465,6 +470,10 @@ def Settings.place (s : Settings) (path : List Nat) : Nat :=
       far away would only show that the outcome depends on it). -/
 def Settings.env (s : Settings) (seed : Nat) : Env where
   answer := fun k what args =>
+    -- a recorded endpoint (jvm2lean.Recording) takes the connection, in every environment
+    -- (the arguments: the port, then the address)
+    if what == "connection" && s.peers.contains (",".intercalate ((args.drop 1 ++ args.take 1).map (toString ·.toNat))) then 1
+    else
     -- (the scheduler's question comes at every step of a program with several threads: first,
     -- and before anything is computed that it does not need)
     if what == "schedule" then
@@ -765,6 +774,12 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
                              16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128, 0]
        else .ok [2, 3, 108, 111, 48, 1, 0, 1, 4, 127, 0, 0, 1, 0, 8, 0,
                  3, 101, 110, 48, 4 + random % 4, 0, 1, 4, 10, random % 256, 0, 7, 0, 24, 4, 10, random % 256, 0, 255])
+    else
+    -- a recorded exchange: the host's addresses, the reply on a connection (jvm2lean.Recording)
+    if what == "host addresses" && s.hosts.contains (String.ofList (arg.map Char.ofNat)) then
+      .ok ((s.hosts.get? (String.ofList (arg.map Char.ofNat))).getD [])
+    else if what == "peer bytes" && s.peers.contains (",".intercalate (arg.map toString)) then
+      .ok ((s.peers.get? (",".intercalate (arg.map toString))).getD [])
     else
     -- the resolver knows localhost; the machine is called localhost
     if what == "host addresses" && seed ≤ 2 then
@@ -1206,6 +1221,14 @@ def parseSettings (text : String) : Except String Settings := do
       match unhex n, unhexBytes (if d == "-" then "" else d) with
       | some n, some bs => out := { out with files := out.files.insert n bs }
       | _, _ => throw s!"bad file line"
+    | ["host", n, d] =>
+      match unhex n, unhexBytes (if d == "-" then "" else d) with
+      | some n, some bs => out := { out with hosts := out.hosts.insert n bs }
+      | _, _ => throw s!"bad host line"
+    | ["peer", k, d] =>
+      match unhexBytes (if d == "-" then "" else d) with
+      | some bs => out := { out with peers := out.peers.insert k bs }
+      | none => throw s!"bad peer line"
     | ["sandbox", v] =>
       match unhex v with
       | some d => out := { out with sandbox := some d }
@@ -1260,6 +1283,17 @@ inductive Arg where
   | call (cls method : Nat) (args : List Arg)
   /-- A new array of references with this element type. -/
   | rarr (elem : Ty) (elems : List Arg)
+  /-- The value of the case's argument number `i` (counted over all its calls), already built:
+      the same object twice, or an object reachable from another argument. -/
+  | same (i : Nat)
+deriving Inhabited
+
+/-- A call after the first of a case, on the heap the one before it left. -/
+structure Call where
+  cls : Nat
+  method : Nat
+  kind : Nat := 0
+  args : Array Arg
 deriving Inhabited
 
 structure Case where
@@ -1271,6 +1305,21 @@ structure Case where
       (`invokevirtual`); 2: likewise, `invokespecial` (a private method). -/
   kind : Nat := 0
   args : Array Arg
+  /-- The calls that follow, each on what the one before it left (a sequence of calls). -/
+  next : Array Call := #[]
+
+/-- The arguments of all the calls of the case, numbered in order. -/
+def Case.allArgs (c : Case) : Array Arg := c.next.foldl (fun acc k => acc ++ k.args) c.args
+
+/-- What argument `i` is, through `same`. -/
+def Case.argKind (c : Case) (i : Nat) : Option Arg :=
+  go c.allArgs.size i
+where
+  go : Nat → Nat → Option Arg
+    | 0, _ => none
+    | n + 1, i => match c.allArgs[i]? with
+      | some (.same j) => if j < i then go n j else none
+      | a => a
 
 def parseArg (toks : List String) : Option Arg :=
   match toks with
@@ -1279,6 +1328,7 @@ def parseArg (toks : List String) : Option Arg :=
   | ["float", v] => (i32? v).map .float
   | ["double", v] => (i64? v).map .double
   | ["null"] => some .null
+  | ["same", i] => i.toNat?.map .same
   | ["str", s] => (unhex s).map .str
   | ["istr", s] => (unhex s).map .istr
   | "iarr" :: k :: _n :: vs => do
@@ -1361,10 +1411,26 @@ def parseCasesFile (text : String) : Except String (Array Case) := do
   let mut cur : Option Case := none
   let mut lines : Array (List String) := #[]
   let mut lineNo := 0
-  let finish := fun (c : Case) (ls : Array (List String)) =>
-    match parseArgLines ls.toList #[] with
-    | some args => Except.ok { c with args := args }
-    | none => Except.error s!"case {c.id}: bad argument lines"
+  let finish := fun (c : Case) (ls : Array (List String)) => do
+    -- the argument lines of the first call, then for each `then <class> <method> [kind]` those
+    -- of the next call
+    let mut groups : Array (Option Call × Array (List String)) := #[(none, #[])]
+    for toks in ls do
+      match toks with
+      | "then" :: cl :: m :: kind =>
+        match cl.toNat?, m.toNat? with
+        | some cl, some m =>
+          groups := groups.push (some { cls := cl, method := m, args := #[],
+                                        kind := if kind == ["virtual"] then 1 else if kind == ["special"] then 2 else 0 }, #[])
+        | _, _ => throw s!"case {c.id}: bad `then` line"
+      | _ => groups := groups.modify (groups.size - 1) fun (k, xs) => (k, xs.push toks)
+    let mut c := c
+    for (k, xs) in groups do
+      match parseArgLines xs.toList #[], k with
+      | some args, none => c := { c with args := args }
+      | some args, some k => c := { c with next := c.next.push { k with args := args } }
+      | none, _ => throw s!"case {c.id}: bad argument lines"
+    pure c
   for line in text.splitOn "\n" do
     lineNo := lineNo + 1
     match tokens line with
@@ -1470,8 +1536,11 @@ instance : Inhabited Next := ⟨.done .stuck⟩
 
 mutual
 /-- Build argument `a` in `h`, then go on with the heap and the value. -/
-partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value → Next) : Next :=
+partial def scriptArg (P : Program) (tops : Array Value) (a : Arg) (h : Heap) (k : Heap → Value → Next) : Next :=
   match a with
+  | .same i => match tops[i]? with
+    | some v => k h v
+    | none => .done .stuck
   | .int v => k h (.int v)
   | .long v => k h (.long v)
   | .float v => k h (.float v)
@@ -1482,7 +1551,7 @@ partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value →
   | .str s => k (h.newString s).2 (.ref (.addr (h.newString s).1))
   | .istr s => k (h.intern s).2 (.ref (.addr (h.intern s).1))
   | .obj cls ctor args =>
-    scriptArgs P args h fun h1 vs =>
+    scriptArgs P tops args h fun h1 vs =>
       .ok (.init cls h1) fun h2 =>
         .ok (.invoke (.special ctor) (.ref (.addr h2.size) :: vs) (h2.alloc (.obj cls (P.fieldsOf cls)))) fun h3 =>
           k h3 (.ref (.addr h2.size))
@@ -1492,43 +1561,66 @@ partial def scriptArg (P : Program) (a : Arg) (h : Heap) (k : Heap → Value →
       | some i, some st => (match st[i]? with | some v => k h1 v | none => .done .stuck)
       | _, _ => .done .stuck
   | .call cls m args =>
-    scriptArgs P args h fun h1 vs =>
+    scriptArgs P tops args h fun h1 vs =>
       .sub (.invoke (.static cls m) vs h1) (fun o =>
         match o with
         | .returned (some v) h2 => k h2 v
         | .returned none _ => .done .stuck
         | o => .done o) vs
   | .rarr elem elems =>
-    scriptArgs P elems h fun h1 vs =>
+    scriptArgs P tops elems h fun h1 vs =>
       k (h1.alloc (.rarr elem (vs.map fun v => match v with | .ref r => r | _ => .null).toArray)) (.ref (.addr h1.size))
 
-partial def scriptArgs (P : Program) (as : List Arg) (h : Heap) (k : Heap → List Value → Next) : Next :=
+partial def scriptArgs (P : Program) (tops : Array Value) (as : List Arg) (h : Heap) (k : Heap → List Value → Next) : Next :=
   match as with
   | [] => k h []
-  | a :: rest => scriptArg P a h fun h1 v => scriptArgs P rest h1 fun h2 vs => k h2 (v :: vs)
+  | a :: rest => scriptArg P tops a h fun h1 v => scriptArgs P tops rest h1 fun h2 vs => k h2 (v :: vs)
 end
+
+/-- The arguments of a call, each of which may be one built before it (`same`): those of the
+    calls before (`tops`), then those of this call before it. -/
+partial def scriptTops (P : Program) (tops : Array Value) (as : List Arg) (h : Heap) (k : Heap → List Value → Next) : Next :=
+  match as with
+  | [] => k h []
+  | a :: rest => scriptArg P tops a h fun h1 v => scriptTops P (tops.push v) rest h1 fun h2 vs => k h2 (v :: vs)
 
 /-- The name under which the heap of a case records where its argument number `i` is. -/
 def argName (i : Nat) : String := s!"case argument {i}"
 
 /-- The case as a step tree in the heap `h0`.  The arguments that are arrays or objects are
-    recorded by name in the heap the call starts in, to show them after the call. -/
-def caseScript (P : Program) (c : Case) (h0 : Heap) : Next :=
-  scriptArgs P c.args.toList h0 fun h vs =>
-    let named := (vs.zipIdx.filterMap fun (v, i) =>
-      match v, c.args[i]? with
-      | .ref (.addr a), some (.iarr _ _) => some (argName i, a)
-      | .ref (.addr a), some (.larr _ _) => some (argName i, a)
-      | .ref (.addr a), some (.obj _ _ _) => some (argName i, a)
-      | .ref (.addr a), some (.static _ _) => some (argName i, a)
-      | .ref (.addr a), some (.call _ _ _) => some (argName i, a)
-      | .ref (.addr a), some (.rarr _ _) => some (argName i, a)
-      | _, _ => none)
-    let h' := { h with named := named ++ h.named }
-    .tail (match c.kind with
-           | 0 => .invoke (.static c.cls c.method) vs h'
-           | 1 => .invoke (.virtual c.method) vs h'
-           | _ => .invoke (.special c.method) vs h')
+    recorded by name in the heap the call starts in, to show them after the call.  The calls
+    of a sequence run one after the other, each building its arguments on the heap the one
+    before it left (an argument may be one of an earlier call: `same`); the outcome is the
+    last call's, or that of the first that does not return. -/
+partial def caseScript (P : Program) (c : Case) (h0 : Heap) : Next :=
+  let calls : List (Nat × Nat × Nat × Array Arg) :=
+    (c.cls, c.method, c.kind, c.args) :: c.next.toList.map fun k => (k.cls, k.method, k.kind, k.args)
+  go calls #[] h0
+where
+  go : List (Nat × Nat × Nat × Array Arg) → Array Value → Heap → Next
+  | [], _, _ => .done .stuck
+  | (cls, method, kind, args) :: rest, tops, h0 =>
+    scriptTops P tops args.toList h0 fun h vs =>
+      let base := tops.size
+      let named := (vs.zipIdx.filterMap fun (v, i) =>
+        match v, c.argKind (base + i) with
+        | .ref (.addr a), some (.iarr _ _) => some (argName (base + i), a)
+        | .ref (.addr a), some (.larr _ _) => some (argName (base + i), a)
+        | .ref (.addr a), some (.obj _ _ _) => some (argName (base + i), a)
+        | .ref (.addr a), some (.static _ _) => some (argName (base + i), a)
+        | .ref (.addr a), some (.call _ _ _) => some (argName (base + i), a)
+        | .ref (.addr a), some (.rarr _ _) => some (argName (base + i), a)
+        | _, _ => none)
+      let h' := { h with named := named ++ h.named }
+      let r : Req := match kind with
+        | 0 => .invoke (.static cls method) vs h'
+        | 1 => .invoke (.virtual method) vs h'
+        | _ => .invoke (.special method) vs h'
+      match rest with
+      | [] => .tail r
+      | _ => .sub r (fun o => match o with
+          | .returned _ h2 => go rest (tops ++ vs.toArray) h2
+          | o => .done o) (tops.toList ++ vs)
 
 /-! ### What an object looks like
 
@@ -1645,8 +1737,8 @@ partial def dumpVal (P : Program) (refl : Meta) (h : Heap) (depth : Nat) (st : D
 /-- The arguments of the case that are arrays or objects, as the heap `h` has them: ` | a<i>
     <array>` (as before the dump existed), ` | o<i> <dump>`. -/
 def showArgs (P : Program) (refl : Meta) (c : Case) (h : Heap) (st : DumpSt) : String :=
-  ((List.range c.args.size).foldl (fun (acc : String × DumpSt) i =>
-    match h.named.lookup (argName i), c.args[i]? with
+  ((List.range c.allArgs.size).foldl (fun (acc : String × DumpSt) i =>
+    match h.named.lookup (argName i), c.argKind i with
     | some a, some (.iarr _ _) => (acc.1 ++ s!" | a{i} " ++ showAt P h 0 a, acc.2)
     | some a, some (.larr _ _) => (acc.1 ++ s!" | a{i} " ++ showAt P h 0 a, acc.2)
     | some a, some _ =>

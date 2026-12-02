@@ -123,6 +123,10 @@ if step 9 "... on the feature suite (tests/features)"; then
 ./scripts/direct.sh
 # ... and the preview features of this JDK, compiled and run with --enable-preview
 ./scripts/preview.sh "$FEATURE_CASES"
+# ... the harness's own self-test: its aliased and sequence cases find bugs seeded for them
+./scripts/harness_selftest.sh
+# ... a client of a public endpoint, replayed from a recording in the model and on HotSpot
+./scripts/replay_test.sh
 fi
 
 if step 10 "... and on the subject's methods"; then

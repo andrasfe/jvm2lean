@@ -1,0 +1,21 @@
+{
+ "note": "Bugs seeded into the model for the harness's self-test (scripts/harness_selftest.sh), in native methods (the proofs of JVM/Steps.lean cover the steps of the interpreter, so a bug there is refused by the build): each must be caught, by no case of a single call on independent arguments, and by a case of the kind it needs - `_a` (arguments that share an object: an aliased case, or a sequence that aliases) or `_s` (two calls: only sequences).",
+ "bugs": [
+  {
+   "name": "arraycopy-in-place",
+   "needs": "_a",
+   "file": "JVM/Native.lean",
+   "why": "System.arraycopy of a primitive array onto itself copies element by element, forwards: right only if the regions do not overlap or the copy goes backwards",
+   "find": ".ret none (h.put d (.iarr k2 (copyWithin a1 srcPos.toNat a2 dstPos.toNat len.toNat)))",
+   "replace": ".ret none (h.put d (.iarr k2 (bif decide (s = d) then (List.range len.toNat).foldl (fun acc i => copyWithin acc (srcPos.toNat + i) acc (dstPos.toNat + i) 1) a2 else copyWithin a1 srcPos.toNat a2 dstPos.toNat len.toNat)))"
+  },
+  {
+   "name": "forName-reprepares",
+   "needs": "_s",
+   "file": "JVM/Native.lean",
+   "why": "Class.forName of an initialised class that has static fields but no static initialiser sets its fields back to their initial values",
+   "find": "     | some (.cls c) => .init c h\n     | some _ => .ret none h          -- array and primitive types have nothing to initialise",
+   "replace": "     | some (.cls c) => .init c (match P c with | some C => bif C.clinit.isNone && !C.statics.isEmpty && h.started c then h.setStatics c C.statics else h | none => h)\n     | some _ => .ret none h          -- array and primitive types have nothing to initialise"
+  }
+ ]
+}
