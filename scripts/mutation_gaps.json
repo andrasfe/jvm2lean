@@ -1262,14 +1262,6 @@
 "file": "JVM/Native.lean",
 "def": "Heap.fsWalk",
 "op": "arith:+→-",
-"src": "| _ + 1, _, done, [] => some done",
-"col": 3,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsWalk",
-"op": "arith:+→-",
 "src": "| fuel + 1, last, done, c :: rest =>",
 "col": 6,
 "status": "not judged"
@@ -6383,14 +6375,6 @@
 "def": "arrTimes",
 "op": "fp:const +1→+2",
 "src": "| n + 1, t => .arr (arrTimes n t)",
-"col": 3,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsWalk",
-"op": "fp:const +1→+2",
-"src": "| _ + 1, _, done, [] => some done",
 "col": 3,
 "status": "not judged"
 },

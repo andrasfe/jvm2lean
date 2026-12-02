@@ -2178,6 +2178,10 @@ def keyUnit (c : Char) : Nat := bif decide (983040 ≤ c.toNat) then c.toNat - 9
 
 def fsKey (kind : String) (p : List Nat) : String := kind ++ " " ++ String.ofList (p.map keyChar)
 
+/-- Does the text begin with `pre`?  (By their characters one by one, which the kernel
+    computes — statements about the file system are checked by it, `JVM/Props.lean`.) -/
+def beginsWith (s pre : String) : Bool := pre.toList.isPrefixOf s.toList
+
 /-- The characters of which the model knows what a file system makes of them: those of ASCII,
     the letters of Latin-1 with their marks (one character each: `é`, not `e` and a mark), the
     ideographs of the first two blocks of Unicode (as far as they were there from the start)
@@ -2214,7 +2218,7 @@ def Heap.fsOwn (h : Heap) (p : List Nat) : Option FsKind :=
     record of such a descriptor is a `char[]` with the path, which is emptied here). -/
 def Heap.dirForget (h : Heap) (p : List Nat) : Heap :=
   h.named.foldl (fun (acc : Heap) e =>
-    bif e.1.startsWith "descriptor " then
+    bif beginsWith e.1 "descriptor " then
       (match acc.get? e.2 with
        | some (.iarr .char d) => bif d.toList.map (·.toNat) == p then acc.put e.2 (.iarr .char #[]) else acc
        | _ => acc)
@@ -2231,7 +2235,7 @@ def Heap.fsRecord (h : Heap) (p : List Nat) (kind : String) (a : Nat) : Heap :=
       h.named.filter fun e => !(e.1 == fsKey "file" p || e.1 == fsKey "dir" p || e.1 == fsKey "gone" p ||
                                 e.1 == fsKey "mode" p || e.1 == fsKey "link" p || e.1 == fsKey "socket" p ||
                                 e.1 == fsKey "owner" p || e.1 == fsKey "atime" p || e.1 == fsKey "mtime" p ||
-                                e.1 == fsKey "btime" p || e.1.startsWith (fsKey "xattr/" p ++ "//") ||
+                                e.1 == fsKey "btime" p || beginsWith e.1 (fsKey "xattr/" p ++ "//") ||
                                 e.1 == fsKey "mtime" (parentPath p)) }
 
 /-- The names the program has for the file at `p` (as the keys of its records end): every path
@@ -2348,9 +2352,9 @@ def Heap.fsEntries (env : Env) (h : Heap) (p : List Nat) : List (List Nat) × He
   let pre := fsKey "" (bif decide (p = [47]) then [] else p) ++ "/"
   -- (records are `<kind> <path>`: those of the children of `p`)
   let child := fun (kind : String) (key : String) =>
-    bif key.startsWith (kind ++ pre) then
-      let rest := (key.drop (kind ++ pre).length).toString
-      bif rest.isEmpty || rest.contains '/' then none else some (rest.toList.map keyUnit)
+    bif beginsWith key (kind ++ pre) then
+      let rest := key.toList.drop (kind ++ pre).toList.length
+      bif rest.isEmpty || rest.contains '/' then none else some (rest.map keyUnit)
     else none
   let made := h.named.filterMap fun e =>
     (((child "file" e.1).orElse fun _ => child "dir" e.1).orElse fun _ => child "link" e.1).orElse fun _ => child "socket" e.1
@@ -2855,17 +2859,18 @@ def Heap.fsLink (h : Heap) (p : List Nat) : Option (List Nat) :=
     is left of the name): `.` stays, `..` goes up, and a symbolic link the program made is
     replaced by what it points to — at the end of the name only if `last` (`stat` against
     `lstat`).  Links that were there before the program are the environment's: it answers for
-    the name as it is.  `none`: links without end (`ELOOP`). -/
-def Heap.fsWalk (h : Heap) (fold : Bool) : Nat → Bool → List (List Nat) → List (List Nat) → Option (List (List Nat))
-  | 0, _, _, _ => none
-  | _ + 1, _, done, [] => some done
+    the name as it is.  The error: links without end (`ELOOP`: true), or a
+    name of which the model cannot say what the file system takes it for (false). -/
+def Heap.fsWalk (h : Heap) (fold : Bool) : Nat → Bool → List (List Nat) → List (List Nat) → Except Bool (List (List Nat))
+  | 0, _, _, _ => .error true
+  | _ + 1, _, done, [] => .ok done
   | fuel + 1, last, done, c :: rest =>
     bif c.isEmpty || decide (c = [46]) then h.fsWalk fold fuel last done rest
     else bif decide (c = [46, 46]) then h.fsWalk fold fuel last done.dropLast rest
     else
       -- (the name as the file system has it: `Heap.fsSpell`)
       match h.fsSpell fold done c with
-      | none => none
+      | none => .error false
       | some c =>
         match (bif rest.isEmpty && !last then none else h.fsLink (joinSlash (done ++ [c]))) with
         | some target =>
@@ -2874,23 +2879,23 @@ def Heap.fsWalk (h : Heap) (fold : Bool) : Nat → Bool → List (List Nat) → 
         | none => h.fsWalk fold fuel last (done ++ [c]) rest
 
 /-- The absolute path that the name `p` stands for in the working directory `cwd`. -/
-def Heap.fsPath (h : Heap) (fold : Bool) (cwd p : List Nat) (last : Bool) : Option (List Nat) :=
+def Heap.fsPath (h : Heap) (fold : Bool) (cwd p : List Nat) (last : Bool) : Except Bool (List Nat) :=
   (h.fsWalk fold 4096 last [] (splitSlash (bif (match p with | 47 :: _ => true | _ => false) then p else cwd ++ 47 :: p) [])).map joinSlash
 
 /-- The absolute path that the C string at `addr` names (links followed). -/
 def pathAt (env : Env) (h : Heap) (addr : I64) : Option (List Nat) :=
-  (cstring h addr.toNat).bind fun bs => h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 bs) true
+  (cstring h addr.toNat).bind fun bs => (h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 bs) true).toOption
 
 /-- The same, with a link at the end of the name taken as the link it is (`lstat`, `unlink`). -/
 def linkPathAt (env : Env) (h : Heap) (addr : I64) : Option (List Nat) :=
-  (cstring h addr.toNat).bind fun bs => h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 bs) false
+  (cstring h addr.toNat).bind fun bs => (h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 bs) false).toOption
 
 /-- The absolute path that a name given to `java.io` stands for, as the system finds it: the
     symbolic links of the program on the way are followed (`last`: also one at the end of the
     name), and names are those the file system has (`Heap.fsSpell`).  `none`: the model cannot
     tell (links without end; names of which the volume says whether they are one). -/
 def Heap.ioPath (env : Env) (h : Heap) (name : List Nat) (last : Bool) : Option (List Nat) :=
-  h.fsPath env.volumeFolds (utf16 env.cwd) name last
+  (h.fsPath env.volumeFolds (utf16 env.cwd) name last).toOption
 
 /-- `java.io` gives names that come from the file system — a listing, a canonical path — in
     composed form (libjava for macOS: `newStringPlatform`).  A name of plain characters
@@ -2906,6 +2911,9 @@ def Heap.newBytes (h : Heap) (bs : List Nat) : Nat × Heap :=
   (h.size, h.alloc (.iarr .byte (bs.map byteOf).toArray))
 
 def unixConst (refl : Meta) (name : String) : Option Nat :=
+  -- (EPERM is no constant of `sun.nio.fs.UnixConstants`: the JDK never asks for it by name.
+  -- It is error 1 of every Unix.)
+  bif name == "EPERM" then some 1 else
   (refl.platformConst ("sun/nio/fs/UnixConstants." ++ name)).map Int.toNat
 
 /-- The native method fails with the error `name` of the operating system (`ENOENT`, ...):
@@ -3134,6 +3142,63 @@ def unlinkPath (env : Env) (refl : Meta) (h : Heap) (p : List Nat) : NativeResul
   | (.dir, _) => .fail (.unsupported "unlink of a directory")
   | (_, h1) => .ret none (h1.fsRecord p "gone" 0)
 
+/-- The kinds of record the model keeps by a path (`fsKey`). -/
+def fsKinds : List String :=
+  ["file", "dir", "gone", "mode", "link", "socket", "owner", "atime", "mtime", "btime", "mount", "xattr/"]
+
+/-- What the model has recorded by the path `p` and by the paths below it, recorded by `q`
+    and the paths below it instead: a directory, with all it holds, under a new name.  The
+    descriptors that are open on directories below it are emptied (what they name has
+    another path: `unsupported` when they are used). -/
+def Heap.fsMoveTree (h : Heap) (p q : List Nat) : Heap :=
+  let from_ := p.map keyChar
+  let moved := fun (key : String) =>
+    fsKinds.findSome? fun kind =>
+      let pre := kind.toList ++ [' ']
+      bif pre.isPrefixOf key.toList then
+        let rest := key.toList.drop pre.length
+        bif from_.isPrefixOf rest && ((rest.drop from_.length).isEmpty || (rest.drop from_.length).head? == some '/') then
+          some (String.ofList (pre ++ q.map keyChar ++ rest.drop from_.length))
+        else none
+      else none
+  let h1 := h.named.foldl (fun (acc : Heap) e =>
+    bif beginsWith e.1 "descriptor " then
+      (match acc.get? e.2 with
+       | some (.iarr .char d) =>
+         bif (p ++ [47]).isPrefixOf (d.toList.map fun (x : I32) => x.toNat) then acc.put e.2 (.iarr .char #[]) else acc
+       | _ => acc)
+    else acc) h
+  { h1 with named := h1.named.map fun e => ((moved e.1).getD e.1, e.2) }
+
+/-- `rename` of the directory at `p` to `q` (JLS: none; POSIX `rename`): the heap after it, or
+    the system's error and the heap then.  A directory moves with what it holds — to a name
+    that is free, or onto a directory that is empty, which it replaces; not into itself.
+    `none`: outside the model — the directory, or the one it would replace, is not one the
+    program made (what the environment has in a directory, it has there by its path). -/
+def renameDir (env : Env) (h : Heap) (p q : List Nat) : Option (Except (String × Heap) Heap) :=
+  bif decide (p = q) then some (.ok h)
+  else bif (p ++ [47]).isPrefixOf q then some (.error ("EINVAL", h))
+  else
+    -- (nothing is recorded by the name `q` any more — not that something was removed there)
+    let cleared := fun (h' : Heap) =>
+      { h'.fsRecord q "gone" 0 with named := (h'.fsRecord q "gone" 0).named.filter fun e => !(e.1 == fsKey "gone" q) }
+    match h.fsOwn p with
+    | some .dir =>
+      (match h.fsKind env q with
+       | (.absent, h1) =>
+         (match h1.fsKind env (parentPath q) with
+          | (.dir, h2) => some (.ok (((cleared h2).fsMoveTree p q).fsRecord p "gone" 0))
+          | (.absent, h2) => some (.error ("ENOENT", h2))
+          | (_, h2) => some (.error ("ENOTDIR", h2)))
+       | (.dir, h1) =>
+         (match h1.fsOwn q, h1.fsEntries env q with
+          -- (the empty directory goes, with what the model kept about it, and the other takes its name)
+          | some .dir, ([], h2) => some (.ok (((cleared h2).fsMoveTree p q).fsRecord p "gone" 0))
+          | some .dir, (_, h2) => some (.error ("ENOTEMPTY", h2))
+          | _, _ => none)
+       | (_, h1) => some (.error ("ENOTDIR", h1)))
+    | _ => none
+
 /-- `rename` of the absolute path `p` to `q`. -/
 def renamePath (env : Env) (refl : Meta) (h : Heap) (p q : List Nat) : NativeResult :=
   match h.fsKind env p with
@@ -3149,13 +3214,10 @@ def renamePath (env : Env) (refl : Meta) (h : Heap) (p q : List Nat) : NativeRes
         | (.absent, h4) => throwUnix refl "ENOENT" h4
         | (_, h4) => throwUnix refl "ENOTDIR" h4))
   | (.dir, h1) =>
-    -- an empty directory the program made can move; one with contents is outside the model
-    (match h1.fsOwn p, h1.fsEntries env p, h1.fsKind env q with
-     | some .dir, ([], h2), (.absent, _) =>
-       (match h2.fsKind env (parentPath q) with
-        | (.dir, h3) => .ret none ((h3.fsRecord p "gone" 0).fsRecord q "dir" 0)
-        | (_, h3) => throwUnix refl "ENOENT" h3)
-     | _, _, _ => .fail (.unsupported "renaming a directory with contents, or onto something"))
+    (match renameDir env h1 p q with
+     | some (.ok h2) => .ret none h2
+     | some (.error (e, h2)) => throwUnix refl e h2
+     | none => .fail (.unsupported "renaming a directory that the program did not make, or onto one"))
   | (.other, _) => .fail (.unsupported "renaming something that is neither a file nor a directory")
 
 /-- A new stream of the names in the directory at `p` (`opendir`): an array of the names, with
@@ -3180,8 +3242,8 @@ def dirPath (fold : Bool) (h : Heap) (dfd : I32) (addr : I64) (last : Bool) : Op
     bif bs.isEmpty then .error "ENOENT"
     else
       match (match utf16OfUtf8 bs, h.fdDir dfd.toNat with
-             | 47 :: name, _ => h.fsPath fold [] (47 :: name) last
-             | name, some (c :: cs) => h.fsPath fold (c :: cs) name last
+             | 47 :: name, _ => (h.fsPath fold [] (47 :: name) last).toOption
+             | name, some (c :: cs) => (h.fsPath fold (c :: cs) name last).toOption
              | _, _ => none) with
       | some p => .ok p
       | none => .error ""
@@ -4782,7 +4844,7 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.ret (some (.int (BitVec.ofNat 32 (h.sockNew false).1))) ((h.sockNew false).2.sset (h.sockNew false).1 "unix" 1))
   | "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", [.ref d, .ref (.addr pa)] =>
     some (sock d fun n =>
-      match h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) false with
+      match (h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) false).toOption with
       | some p =>
         bif (h.sget n "port").isSome then throwNet refl "socketException" (utf16 "Invalid argument") h
         else
@@ -4798,7 +4860,7 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       | none => .fail (.unsupported "a socket at a name the model cannot follow"))
   | "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I", [.ref d, .ref (.addr pa)] =>
     some (sock d fun n =>
-      match h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) true with
+      match (h.fsPath env.volumeFolds (utf16 env.cwd) (utf16OfUtf8 (h.bytesAt pa)) true).toOption with
       | some p =>
         (match h.named.lookup (fsKey "socket" p) with
          | some m =>
@@ -5175,14 +5237,23 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
 /-- The native methods of `sun.nio.fs` and `sun.nio.ch` for files. -/
 def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : Option NativeResult :=
   let cwd := utf16 env.cwd
-  -- (a name, given as the address of its bytes, that the model cannot resolve: `Heap.fsSpell`)
-  let unclear := fun (v : Value) =>
-    match v with
-    | .long a => (match cstring h a.toNat with
-                  | some bs => !bs.isEmpty && (h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) false).isNone
-                  | none => false)
-    | _ => false
-  bif key.startsWith "sun/nio/fs/" && args.any unclear then some unclearName else
+  -- the path a native method is given (`last`: with a link at its end followed): links without
+  -- end are the system's error ELOOP, whatever the call; a name the model cannot resolve
+  -- (`Heap.fsSpell`) is said to be one
+  let resolved := fun (a : I64) (last : Bool) (k : List Nat → NativeResult) =>
+    (cstring h a.toNat).map fun bs =>
+      match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) last with
+      | .ok p => k p
+      | .error true => throwUnix refl "ELOOP" h
+      | .error false => unclearName
+  -- (`stat0` and `access0` answer with the number of the error)
+  let resolvedNo := fun (a : I64) (k : List Nat → NativeResult) =>
+    (cstring h a.toNat).map fun bs =>
+      match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true, unixConst refl "ELOOP" with
+      | .ok p, _ => k p
+      | .error true, some n => .ret (some (.int (BitVec.ofNat 32 n))) h
+      | .error true, none => .fail (.unsupported "an error of the operating system whose number the program does not have")
+      | .error false, _ => unclearName
   match key, args with
   -- what the operating system can do (that of the JDK the program has the classes of, macOS):
   -- the calls by an open directory (`openat`: 2), attributes of the user's own (8), the time a
@@ -5197,7 +5268,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- stat0 answers with the error number, 0 for none; lstat0 (which does not follow a link at
   -- the end of the name) and fstat0 throw
   | "sun/nio/fs/UnixNativeDispatcher.stat0:(JLsun/nio/fs/UnixFileAttributes;)I", [.long pa, .ref (.addr attrs)] =>
-    (pathAt env h pa).map fun p =>
+    resolvedNo pa fun p =>
       match statPath env P h p attrs with
       | .ok h' => .ret (some (.int 0#32)) h'
       | .error (e, h') =>
@@ -5205,7 +5276,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
          | some n => .ret (some (.int (BitVec.ofNat 32 n))) h'
          | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
   | "sun/nio/fs/UnixNativeDispatcher.lstat0:(JLsun/nio/fs/UnixFileAttributes;)V", [.long pa, .ref (.addr attrs)] =>
-    (linkPathAt env h pa).map fun p =>
+    resolved pa false fun p =>
       match h.fsLink p with
       -- (a link of the program's: its size is the length of what it points to)
       | some target => .ret none (h.statInto env P attrs p .other target.length 0 true)
@@ -5236,7 +5307,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- access0(path, mode): the error number, 0 for none.  Whether something is there is the
   -- model's (mode 0); whether the program may read, write or execute it is the environment's.
   | "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I", [.long pa, .int mode] =>
-    (pathAt env h pa).map fun p =>
+    resolvedNo pa fun p =>
       match h.fsKind env p with
       | (.absent, h1) =>
         (match unixConst refl "ENOENT" with
@@ -5251,7 +5322,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
            | none => .fail (.unsupported "an error of the operating system whose number the program does not have"))
   -- chmod0(path, mode): the permission bits `stat` reports from now on
   | "sun/nio/fs/UnixNativeDispatcher.chmod0:(JI)V", [.long pa, .int mode] =>
-    (pathAt env h pa).map fun p =>
+    resolved pa true fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (_, h1) => .ret none (h1.fsSetMode p mode.toNat)
@@ -5303,7 +5374,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | _, _ => none)
   -- chown0(path, uid, gid), lchown0 (the link itself), fchown0(fd, uid, gid)
   | "sun/nio/fs/UnixNativeDispatcher.chown0:(JII)V", [.long pa, .int uid, .int gid] =>
-    (pathAt env h pa).map fun p =>
+    resolved pa true fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (.file, h1) =>
@@ -5312,7 +5383,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
          | .error _ => h1.ask.fsChown env refl 0 p uid gid)
       | (_, h1) => h1.fsChown env refl 0 p uid gid
   | "sun/nio/fs/UnixNativeDispatcher.lchown0:(JII)V", [.long pa, .int uid, .int gid] =>
-    (linkPathAt env h pa).map fun p =>
+    resolved pa false fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (.file, h1) =>
@@ -5409,6 +5480,14 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- open0(path, flags, mode): a new descriptor; openat0(dfd, path, flags, mode): the name is
   -- one in the open directory `dfd`
   | "sun/nio/fs/UnixNativeDispatcher.open0:(JII)I", [.long pa, .int flags, .int _] =>
+    -- (links without end: the system's error, with or without O_NOFOLLOW; a name the model
+    -- cannot resolve: said to be one)
+    bif (match cstring h pa.toNat with
+         | some bs => (match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) true with | .error true => true | _ => false)
+         | none => false) then some (throwUnix refl "ELOOP" h) else
+    bif (match cstring h pa.toNat with
+         | some bs => (match h.fsPath env.volumeFolds cwd (utf16OfUtf8 bs) false with | .error false => true | _ => false)
+         | none => false) then some unclearName else
     openNamed env refl h flags fun last => bif last then pathAt env h pa else linkPathAt env h pa
   | "sun/nio/fs/UnixNativeDispatcher.openat0:(IJII)I", [.int dfd, .long pa, .int flags, .int _] =>
     (dirPath env.volumeFolds h dfd pa false).bind fun r =>
@@ -5443,7 +5522,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- other — the model lists those the program has asked about, each with the device, type and
   -- options the environment gives it; statvfs0: its size.  All of it the environment's.
   | "sun/nio/fs/BsdNativeDispatcher.getmntonname0:(J)[B", [.long pa] =>
-    (pathAt env h pa).map fun p =>
+    resolved pa true fun p =>
       match env.text h.asked "mount point" p with
       | .ok m =>
         let h1 := h.ask
@@ -5470,7 +5549,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | _ => some (.fail (.unsupported "a list of mounted file systems the model has no record of")))
   | "sun/nio/fs/BsdNativeDispatcher.endfsstat:(J)V", [.long _] => some (.ret none h)
   | "sun/nio/fs/UnixNativeDispatcher.statvfs0:(JLsun/nio/fs/UnixFileStoreAttributes;)V", [.long pa, .ref (.addr attrs)] =>
-    (pathAt env h pa).map fun p =>
+    resolved pa true fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (_, h1) =>
@@ -5509,7 +5588,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- readlink0(path): what a link points to.  The model knows the links the program made; of
   -- anything else it says what `lstat0` says: no link (EINVAL).
   | "sun/nio/fs/UnixNativeDispatcher.readlink0:(J)[B", [.long pa] =>
-    (linkPathAt env h pa).map fun p =>
+    resolved pa false fun p =>
       match h.fsLink p with
       | some target => .ret (some (.ref (.addr (h.newBytes target).1))) (h.newBytes target).2
       | none =>
@@ -5517,7 +5596,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
         | (.absent, h1) => throwUnix refl "ENOENT" h1
         | (_, h1) => throwUnix refl "EINVAL" h1
   | "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", [.long pa, .int _] =>
-    (linkPathAt env h pa).map fun p =>
+    resolved pa false fun p =>
       match h.fsKind env p with
       | (.absent, h1) =>
         (match h1.fsKind env (parentPath p) with
@@ -5526,9 +5605,9 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
          | (_, h2) => throwUnix refl "ENOTDIR" h2)
       | (_, h1) => throwUnix refl "EEXIST" h1
   | "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V", [.long pa] =>
-    (linkPathAt env h pa).map fun p => rmdirPath env refl h p
+    resolved pa false fun p => rmdirPath env refl h p
   | "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", [.long pa] =>
-    (linkPathAt env h pa).map fun p => unlinkPath env refl h p
+    resolved pa false fun p => unlinkPath env refl h p
   | "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V", [.long fa, .long ta] =>
     (match linkPathAt env h fa, linkPathAt env h ta with
      | some p, some q => some (renamePath env refl h p q)
@@ -5548,7 +5627,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | _, _ => none)
   -- realpath0: the path must exist; `.` and `..` are resolved in the name, links by the environment
   | "sun/nio/fs/UnixNativeDispatcher.realpath0:(J)[B", [.long pa] =>
-    (pathAt env h pa).map fun p =>
+    resolved pa true fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (_, h1) =>
@@ -5558,7 +5637,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
   -- directories: the stream is an array of the names, with a cell that says how far it has
   -- been read (the handle is the address of the array)
   | "sun/nio/fs/UnixNativeDispatcher.opendir0:(J)J", [.long pa] =>
-    (pathAt env h pa).map fun p =>
+    resolved pa true fun p =>
       match h.fsKind env p with
       | (.absent, h1) => throwUnix refl "ENOENT" h1
       | (.dir, h1) => dirStream env h1 p
@@ -5700,6 +5779,8 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
       else .ret (some (.long off)) (h.setPosition pc off.toNat)
   | "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I", [.ref d, .long n] =>
     ((fdNum P h d).bind h.fdState).map fun (_, dc, _, data) =>
+      bif n.slt 0#64 || decide (2 ^ 28 < n.toNat) then .fail (.unsupported "a file cut to a length that is none, or made very long")
+      else
       .ret (some (.int 0#32))
         ((h.put dc (.iarr .byte ((data.toList.take n.toNat ++ List.replicate (n.toNat - data.size) 0#32).toArray))).fsForget
           ("mtime@" ++ toString dc))
@@ -6915,6 +6996,7 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   | "java/io/UnixFileSystem.getBooleanAttributes0:(Ljava/io/File;)I", [.ref _, .ref (.addr f)] =>
     (match filePath? P h f with
      | some name =>
+       bif (match h.fsPath env.volumeFolds (utf16 env.cwd) name true with | .error true => true | _ => false) then .ret (some (.int 0#32)) h else
        (h.ioPath env name true).elim unclearName fun p =>
        (match h.fsKind env p with
         | (.absent, h1) => .ret (some (.int 0#32)) h1
@@ -7522,8 +7604,13 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
       else .ret (some (.long n)) (h.setPosition pc (BitVec.ofNat 64 pos + n).toNat)
   -- RandomAccessFile.setLength0(n) (ftruncate): cut, or extended with zeros; a position past
   -- the new end moves to it
+  -- setLength0: a length that is no length is the system's error (`ftruncate`: EINVAL); a file
+  -- of more bytes than the model would hold one by one is outside it
   | "java/io/RandomAccessFile.setLength0:(J)V", [.ref (.addr s), .long n] =>
     withFile refl P h s fun pc dc pos d =>
+      bif n.slt 0#64 then throwNamed refl "ioException" (utf16 "Invalid argument") h
+      else bif decide (2 ^ 28 < n.toNat) then .fail (.unsupported "a very long file")
+      else
       .ret none (((h.put dc (.iarr .byte ((d.toList.take n.toNat ++ List.replicate (n.toNat - d.size) 0#32).toArray))).setPosition pc
         (min pos n.toNat)))
   -- is the descriptor open on a regular file?  One the model opened is; for standard input
@@ -7659,7 +7746,12 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
              (match h3.fsKind env (parentPath q) with
               | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
               | (_, h4) => .ret (boolVal false) h4))
-        | (_, _) => .fail (.unsupported "renaming a directory"))
+        | (.dir, h1) =>
+          (match renameDir env h1 p q with
+           | some (.ok h2) => .ret (boolVal true) h2
+           | some (.error (_, h2)) => .ret (boolVal false) h2
+           | none => .fail (.unsupported "renaming a directory that the program did not make, or onto one"))
+        | (_, _) => .fail (.unsupported "renaming something that is neither a file nor a directory"))
      | _, _ => .fail .stuck)
   -- setLastModifiedTime0(file, milliseconds): false if nothing is there (libjava: the time of
   -- the last access stays what it is — the environment's, unless the program has set it)

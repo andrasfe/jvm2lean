@@ -739,4 +739,68 @@ theorem spell_mark_exact : (namesHeap [[99, 233]] []).fsSpell false [[100]] [99,
 theorem spell_beside_mark : (namesHeap [[99, 101, 769]] []).fsSpell true [[100]] [120] = none := by decide
 theorem spell_kelvin : (namesHeap [[107]] []).fsSpell true [[100]] [8490] = none := by decide
 
+/-! ### A directory under a new name (`Heap.fsMoveTree`, `renameDir`), links without end -/
+
+/-- The paths of the records of one kind, as lists of characters. -/
+def recorded (h : Heap) (kind : String) : List (List Char) :=
+  h.named.filterMap fun e => bif (kind.toList ++ [' ']).isPrefixOf e.1.toList then some (e.1.toList.drop (kind.toList.length + 1)) else none
+
+/-- The directory `/d` with a file `f`, a directory `s` with a file `g` in it, and beside it
+    `/d2` and `/e` (all of the program's making), as the model records them. -/
+def treeHeap : Heap :=
+  { named := [("mode /d/s", 448), ("dir /e", 0), ("dir /d2", 0), ("file /d/s/g", 0), ("dir /d/s", 0), ("file /d/f", 0), ("dir /d", 0)] }
+
+/-- What is recorded by the directory's path and below it goes to the new path — the
+    directory, what it holds at any depth, what is kept about them; a name that only begins
+    like the directory's stays. -/
+theorem move_dirs : recorded (treeHeap.fsMoveTree [47, 100] [47, 101, 47, 120]) "dir" = ["/e".toList, "/d2".toList, "/e/x/s".toList, "/e/x".toList] := by decide
+theorem move_files : recorded (treeHeap.fsMoveTree [47, 100] [47, 101, 47, 120]) "file" = ["/e/x/s/g".toList, "/e/x/f".toList] := by decide
+theorem move_modes : recorded (treeHeap.fsMoveTree [47, 100] [47, 101, 47, 120]) "mode" = ["/e/x/s".toList] := by decide
+theorem move_inner : recorded (treeHeap.fsMoveTree [47, 100, 47, 115] [47, 116]) "file" = ["/t/g".toList, "/d/f".toList] := by decide
+
+/-- What moving the directory `p` to `q` comes to: the directories and files there are then,
+    or the system's error; `none`: outside the model. -/
+def moved (h : Heap) (p q : List Nat) : Option (String ⊕ (List (List Char) × List (List Char) × List (List Char))) :=
+  (renameDir twoEnv h p q).map fun r =>
+    match r with
+    | .ok h' => .inr (recorded h' "dir", recorded h' "file", recorded h' "gone")
+    | .error (e, _) => .inl e
+
+/-- To a free name; onto an empty directory of the program's; not onto one that holds
+    something, not into itself; to its own name: nothing happens. -/
+theorem rename_free : moved treeHeap [47, 100, 47, 115] [47, 101, 47, 116] = some (.inr (["/e".toList, "/d2".toList, "/e/t".toList, "/d".toList], ["/e/t/g".toList, "/d/f".toList], ["/d/s".toList])) := by decide
+theorem rename_onto_empty : moved treeHeap [47, 100, 47, 115] [47, 101] = some (.inr (["/d2".toList, "/e".toList, "/d".toList], ["/e/g".toList, "/d/f".toList], ["/d/s".toList])) := by decide
+theorem rename_onto_full : moved treeHeap [47, 101] [47, 100] = some (.inl "ENOTEMPTY") := by decide
+theorem rename_into_itself : moved treeHeap [47, 100] [47, 100, 47, 115, 47, 122] = some (.inl "EINVAL") := by decide
+theorem rename_beside : (moved treeHeap [47, 100] [47, 100, 50, 47, 122]).map (fun r => r.isRight) = some true := by decide
+theorem rename_same : moved treeHeap [47, 100] [47, 100] = some (.inr (["/e".toList, "/d2".toList, "/d/s".toList, "/d".toList], ["/d/s/g".toList, "/d/f".toList], [])) := by decide
+theorem rename_onto_file : moved treeHeap [47, 101] [47, 100, 47, 102] = some (.inl "ENOTDIR") := by decide
+theorem rename_no_parent : moved treeHeap [47, 101] [47, 100, 47, 110, 47, 122] = some (.inl "ENOENT") := by decide
+/-- A directory the program did not make holds what the environment says, by its path. -/
+theorem rename_not_own : moved ({} : Heap) [47, 100] [47, 101] = none := by decide
+
+/-- A walk through links that lead to each other has no end (the system's ELOOP); a walk
+    that comes to a name the model cannot spell says so; another gives the path. -/
+def linksHeap : Heap :=
+  let a := (({} : Heap).newBytes [98]).2          -- "b" at 0
+  let b := (a.newBytes [97]).2                    -- "a" at 1
+  ((b.fsRecord [47, 97] "link" 0).fsRecord [47, 98] "link" 1).fsRecord [47, 99, 233] "file" 0
+/-- Where a walk from the root comes to (`last`: with a link at the end followed), or why
+    it comes nowhere (true: links without end). -/
+def walked (name : List Nat) (last : Bool) : Option (List Nat) × Option Bool :=
+  match linksHeap.fsPath true [47] name last with
+  | .ok p => (some p, none)
+  | .error loop => (none, some loop)
+
+/-- (Links that lead to each other: however far the walk goes — here forty steps; a path is
+    given 4096 —, it is not at an end.) -/
+theorem walk_loop :
+    (match linksHeap.fsWalk true 40 true [] [[97]] with | .ok _ => none | .error loop => some loop) = some true := by decide
+theorem walk_link_itself : walked [97] false = (some [47, 97], none) := by decide
+theorem walk_unclear : walked [99, 101, 769] true = (none, some false) := by decide
+theorem walk_plain : walked [120, 47, 46, 47, 121, 47, 46, 46, 47, 122] true = (some [47, 120, 47, 122], none) := by decide
+
+/-- The number of the error EPERM is 1, whatever constants the program has. -/
+theorem eperm : unixConst netMeta "EPERM" = some 1 := by decide
+
 end JVM.Props

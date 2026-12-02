@@ -13,6 +13,12 @@ three test environments but is not the JVM's is run again in twelve more environ
 outcome is not the same in all of them, it depends on the environment (the three agreed by
 chance — a random number from a clock-seeded generator has few possible values) and the case
 is reported as `envdep`, like any other such case.
+
+The interpreters are watched (scripts/guard.py): one that takes more memory than
+JVM2LEAN_SUITE_MEMORY_MB (default 12000) is stopped — a program of a suite that makes the model
+run without end must not take the machine with it —, and so are all of them if the machine
+runs short.  The case it was on is named, its outcome and those after it are missing, and
+the run fails.
 """
 import os
 import subprocess
@@ -70,6 +76,10 @@ def main():
         elif cur is not None:
             cur.append(line)
     jobs = max(1, min(jobs, len(cases)))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import guard
+    cap = int(os.environ.get("JVM2LEAN_SUITE_MEMORY_MB", "12000"))
+    watch = guard.Guard(cap_mb=cap)
     procs = []
     for k in range(jobs):
         part = cases[k::jobs]
@@ -78,11 +88,24 @@ def main():
             f.write("".join("".join(c) for c in part))
         # (JVMRUN_TIMES=1: how long each case took, in <out>.part<k>.times)
         times = f" 2> '{out}.part{k}.times'" if os.environ.get("JVMRUN_TIMES") else ""
-        cmd = f"ulimit -s 65520 2>/dev/null; nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}' > '{out}.part{k}'{times}"
-        procs.append(subprocess.Popen(["bash", "-c", cmd]))
+        cmd = f"ulimit -s 65520 2>/dev/null; exec nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}' > '{out}.part{k}'{times}"
+        p = subprocess.Popen(["bash", "-c", cmd], start_new_session=True)
+        watch.add(p.pid)
+        procs.append(p)
     rc = 0
-    for p in procs:
-        rc = max(rc, p.wait())
+    for k, p in enumerate(procs):
+        r = p.wait()
+        watch.remove(p.pid)
+        if watch.was_over(p.pid):
+            done = [l.split(" ", 1)[0] for l in open(f"{out}.part{k}", encoding="utf-8", errors="replace") if l.strip()]
+            ids = [c[0].split(" ", 2)[1] for c in cases[k::jobs]]
+            at = ids[len(done)] if len(done) < len(ids) else "?"
+            print(f"runcases: an interpreter was stopped for the memory it took "
+                  f"({'the machine ran short' if watch.panic else 'more than ' + str(cap) + ' MB'}) while on case {at}; "
+                  f"{len(ids) - len(done)} cases of its share have no outcome", file=sys.stderr)
+            r = r or 1
+        rc = max(rc, abs(r))
+    watch.stop()
     lines = {}
     for k in range(jobs):
         for line in open(f"{out}.part{k}", encoding="utf-8"):
