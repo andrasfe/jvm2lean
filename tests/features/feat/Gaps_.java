@@ -139,6 +139,135 @@ public class Gaps_ {
         }
     }
 
+    private static sun.misc.Unsafe unsafe() throws Exception {
+        java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        return (sun.misc.Unsafe) f.get(null);
+    }
+
+    /** The bytes of arrays of every primitive kind, read and written through accessors of
+     *  other kinds, as the JDK's own classes do (a byte of an {@code int}, an {@code int}
+     *  across elements of a {@code byte[]}). */
+    public static String rawArrays(int a) throws Exception {
+        sun.misc.Unsafe u = unsafe();
+        int[] ints = {0x01020304 + a, -2};
+        long[] longs = {0x0102030405060708L * (1 + (a & 3)), -1L};
+        double[] doubles = {1.5 + a, -0.0};
+        short[] shorts = {(short) (0x1234 + a), (short) 0xFEDC};
+        char[] chars = {(char) (0x4142 + (a & 15)), '\uFFFE'};
+        boolean[] bools = {true, false, true};
+        float[] floats = {1.25f, a};
+        byte[] bytes = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 2};
+        long ib = u.arrayBaseOffset(int[].class), lb = u.arrayBaseOffset(long[].class), db = u.arrayBaseOffset(double[].class);
+        long hb = u.arrayBaseOffset(short[].class), cb = u.arrayBaseOffset(char[].class), zb = u.arrayBaseOffset(boolean[].class);
+        long fb = u.arrayBaseOffset(float[].class), yb = u.arrayBaseOffset(byte[].class);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 8; i++) sb.append(u.getByte(ints, ib + i)).append(',');
+        for (int i = 0; i < 16; i++) sb.append(u.getByte(longs, lb + i)).append(',');
+        for (int i = 0; i < 16; i++) sb.append(u.getByte(doubles, db + i)).append(',');
+        for (int i = 0; i < 4; i++) sb.append(u.getByte(shorts, hb + i)).append(',').append(u.getByte(chars, cb + i)).append(',');
+        for (int i = 0; i < 8; i++) sb.append(u.getByte(floats, fb + i)).append(',');
+        for (int i = 0; i < 3; i++) sb.append(u.getByte(bools, zb + i)).append(',');
+        // a byte written into each
+        u.putByte(ints, ib + (a & 3), (byte) (0x80 + a));
+        u.putByte(ints, ib + 4 + ((a >> 2) & 3), (byte) 7);
+        u.putByte(longs, lb + (a & 7), (byte) (0xF0 + a));
+        u.putByte(longs, lb + 8 + ((a >> 3) & 7), (byte) 0);
+        u.putByte(doubles, db + 15, (byte) 0x40);
+        u.putByte(doubles, db + (a & 7), (byte) 1);
+        u.putByte(shorts, hb + (a & 1), (byte) 0xAB);
+        u.putByte(shorts, hb + 2 + ((a >> 1) & 1), (byte) 0);
+        u.putByte(chars, cb + 2 + (a & 1), (byte) 0x30);
+        u.putByte(bools, zb + 1, (byte) 1);
+        u.putByte(bools, zb + 2, (byte) 0);
+        u.putByte(floats, fb + 3, (byte) 0xC0);
+        sb.append(' ').append(Integer.toHexString(ints[0])).append(',').append(Integer.toHexString(ints[1]))
+          .append(',').append(Long.toHexString(longs[0])).append(',').append(Long.toHexString(longs[1]))
+          .append(',').append(doubles[0]).append(',').append(doubles[1])
+          .append(',').append(Integer.toHexString(shorts[0] & 0xFFFF)).append(',').append(Integer.toHexString(shorts[1] & 0xFFFF))
+          .append(',').append(Integer.toHexString(chars[0])).append(',').append(Integer.toHexString(chars[1]))
+          .append(',').append(bools[0]).append(bools[1]).append(bools[2]).append(',').append(floats[0]).append(',').append(floats[1]);
+        // wider accessors, at any position
+        u.putShort(bytes, yb + 1, (short) 0xBEEF);
+        u.putInt(bytes, yb + 5, 0x11223344 + a);
+        u.putChar(bytes, yb + 10, (char) (0xFF00 + (a & 255)));
+        sb.append(' ').append(java.util.Arrays.toString(bytes))
+          .append(',').append(Integer.toHexString(u.getInt(bytes, yb + 2))).append(',').append(Long.toHexString(u.getLong(bytes, yb + 3)))
+          .append(',').append(u.getShort(bytes, yb + 1)).append(',').append((int) u.getChar(bytes, yb + 1))
+          .append(',').append(u.getBoolean(bytes, yb)).append(u.getBoolean(bytes, yb + 14)).append(u.getBoolean(bytes, yb + 15))
+          .append(',').append(u.getShort(ints, ib + 1)).append(',').append(Integer.toHexString(u.getInt(longs, lb + 2)))
+          .append(',').append(Long.toHexString(u.getLong(ints, ib))).append(',').append(Integer.toHexString(u.getInt(shorts, hb)))
+          .append(',').append(Long.toHexString(u.getLong(doubles, db))).append(',').append(Integer.toHexString(u.getInt(floats, fb + 4)))
+          .append(',').append(u.getDouble(longs, lb + 8) == 0 ? "zero" : "other").append(',').append(u.getFloat(ints, ib + 4) != 0);
+        u.putLong(doubles, db, Double.doubleToRawLongBits(2.5));
+        u.putInt(floats, fb + 4, Float.floatToRawIntBits(-0.5f));
+        u.putLong(ints, ib, 0x0A0B0C0D01020304L);
+        u.putInt(longs, lb + 12, 0x7FFFFFFF);
+        u.putInt(shorts, hb, 0x00010002);
+        return sb.append(' ').append(doubles[0]).append(',').append(floats[1]).append(',').append(Integer.toHexString(ints[0]))
+          .append(',').append(Integer.toHexString(ints[1])).append(',').append(Long.toHexString(longs[1]))
+          .append(',').append(shorts[0]).append(',').append(shorts[1]).toString();
+    }
+
+    /** Memory outside the Java heap: bytes as numbers of every kind, a block set to one byte,
+     *  copied, grown. */
+    public static String rawMemory(int a) throws Exception {
+        sun.misc.Unsafe u = unsafe();
+        long p = u.allocateMemory(24);
+        u.setMemory(p, 24, (byte) (0xA5 + (a & 7)));
+        byte filled = u.getByte(p + 23);
+        u.putByte(p, (byte) 200);
+        u.putByte(p + 1, (byte) (a & 1));
+        u.putByte(p + 2, (byte) 2);
+        u.putShort(p + 4, (short) (0xFFEE - a));
+        u.putInt(p + 8, 0x80000001 + a);
+        u.putLong(p + 16, Long.MIN_VALUE + a);
+        StringBuilder sb = new StringBuilder();
+        sb.append(filled).append(',').append(u.getByte(p)).append(',').append(u.getBoolean(null, p)).append(u.getBoolean(null, p + 1))
+          .append(u.getBoolean(null, p + 2)).append(',').append(u.getShort(p + 4)).append(',').append((int) u.getChar(p + 4))
+          .append(',').append(u.getInt(p + 8)).append(',').append(u.getLong(p + 16)).append(',').append(u.getShort(p))
+          .append(',').append(Integer.toHexString(u.getInt(p + 3))).append(',').append(Long.toHexString(u.getLong(p + 5)));
+        u.copyMemory(p + 16, p, 8);
+        u.copyMemory(null, p + 8, new byte[0], 0, 0);
+        long q = u.reallocateMemory(p, 40);
+        u.setMemory(q + 24, 16, (byte) 0);
+        u.putDouble(q + 32, 0.5 + a);
+        u.putFloat(q + 24, -1.5f * a);
+        sb.append(' ').append(u.getLong(q)).append(',').append(u.getInt(q + 8)).append(',').append(u.getDouble(q + 32))
+          .append(',').append(u.getFloat(q + 24)).append(',').append(u.getInt(q + 28)).append(',').append(u.getByte(q + 23));
+        u.freeMemory(q);
+        return sb.toString();
+    }
+
+    /** Numbers in the other byte order, many at once, through a buffer outside the heap. */
+    public static String swapped(int a) {
+        java.nio.ByteOrder other = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.BIG_ENDIAN
+            ? java.nio.ByteOrder.LITTLE_ENDIAN : java.nio.ByteOrder.BIG_ENDIAN;
+        java.nio.ByteBuffer direct = java.nio.ByteBuffer.allocateDirect(128).order(other);
+        int[] ints = new int[9];
+        long[] longs = new long[7];
+        char[] chars = new char[11];
+        for (int i = 0; i < ints.length; i++) ints[i] = 0x01020304 * (i + 1) + a;
+        for (int i = 0; i < longs.length; i++) longs[i] = 0x0102030405060708L * (i + 1) - a;
+        for (int i = 0; i < chars.length; i++) chars[i] = (char) (0x4100 + i + (a & 15));
+        direct.asIntBuffer().put(ints);
+        int first = direct.getInt(0), last = direct.getInt(32);
+        byte raw = direct.get(3);
+        int[] back = new int[9];
+        direct.asIntBuffer().get(back);
+        direct.clear();
+        direct.asLongBuffer().put(longs);
+        long[] backL = new long[7];
+        direct.asLongBuffer().get(backL);
+        byte rawL = direct.get(7);
+        direct.clear();
+        direct.asCharBuffer().put(chars);
+        char[] backC = new char[11];
+        direct.asCharBuffer().get(backC);
+        return first + "," + last + "," + raw + "," + java.util.Arrays.equals(ints, back) + "," + java.util.Arrays.equals(longs, backL)
+            + "," + rawL + "," + direct.get(1) + "," + new String(backC);
+    }
+
     /** No terminal: the tests do not run on one. */
     public static String console() {
         return String.valueOf(System.console() == null);
