@@ -297,6 +297,13 @@ def mutants(base=None):
     return out
 
 
+def equivalent_to(e, m):
+    """Is mutant `m` the one entry `e` of scripts/mutation_equivalent.json documents?  An entry
+    with a column names one occurrence of the operator in the line; one without, every one."""
+    return (e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]
+            and e.get("col", m.get("col")) == m.get("col"))
+
+
 def gap_key(m):
     """What names a mutant in scripts/mutation_gaps.json: not its line number, which moves."""
     return (m["file"], m["def"], m["op"], m["src"], m["col"])
@@ -695,7 +702,7 @@ def main():
         open(path, "w", encoding="utf-8").write(orig)
         if status == "survived":
             for e in equivalent:
-                if e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]:
+                if equivalent_to(e, m):
                     status, detail = "equivalent", e["reason"]
         if status == "survived" and gap_key(m) in gaps:
             status, detail = "gap", "known not to be caught (scripts/mutation_gaps.json)"
@@ -710,7 +717,7 @@ def main():
     for r in results:
         if r["status"] == "survived":
             for e in equivalent:
-                if e["op"] == r["op"] and e["def"] == r["def"] and e["src"] == r["src"]:
+                if equivalent_to(e, r):
                     r["status"], r["detail"] = "equivalent", e["reason"]
         if r["status"] == "survived" and "col" in r and gap_key(r) in gaps:
             r["status"], r["detail"] = "gap", "known not to be caught (scripts/mutation_gaps.json)"

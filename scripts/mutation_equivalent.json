@@ -234,6 +234,20 @@
    "def": "nativeCall",
    "src": "bif ms.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
    "reason": "UnixFileSystem.setLastModifiedTime0 is called by java.io.File.setLastModified only, which throws IllegalArgumentException(\"Negative time\") for a negative time before it calls: no program gives this native a negative number, the only ones for which `slt 0` and `ult 0` differ."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "memberAccess",
+   "src": "(isStatic || decide (k = c) || decide (d = c) || P.isSub k c || P.isSub c k) then some true",
+   "col": 27,
+   "reason": "The text after the change reads `isStatic || (decide (k = c) && decide (d = c)) || P.isSub k c || P.isSub c k` (`&&` binds tighter than `||`). `k = c` implies `P.isSub k c` (isSub is reflexive, JVM/Instr.lean), so the dropped disjunct `k = c` and the new one `k = c && d = c` are both covered by `P.isSub k c`: the condition is the same on every input."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "memberAccess",
+   "src": "(isStatic || decide (k = c) || decide (d = c) || P.isSub k c || P.isSub c k) then some true",
+   "col": 45,
+   "reason": "The text after the change reads `isStatic || decide (k = c) || (decide (d = c) && P.isSub k c) || P.isSub c k`. The enclosing condition already requires `P.isSub k d`, so `d = c` implies `P.isSub k c`: dropping `d = c` as a disjunct of its own changes nothing on any input."
   }
  ]
 }

@@ -1199,7 +1199,7 @@ def cmd_gaps(args):
         before = len(doc["gaps"])
         key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
         equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
-        documented = lambda g: any(e["op"] == g["op"] and e["def"] == g["def"] and e["src"] == g["src"] for e in equivalent)
+        documented = lambda g: any(mutate.equivalent_to(e, g) for e in equivalent)
         doc["gaps"] = [g for g in doc["gaps"] if key(g) in have and key(g) not in caught and not documented(g)]
         doc["updated"] = doc.get("updated", []) + [{"commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip(), "left": len(doc["gaps"])}]
@@ -1208,7 +1208,7 @@ def cmd_gaps(args):
         return 0
     why = st.get("why", {})
     equivalent = json.load(open(os.path.join(ROOT, "scripts", "mutation_equivalent.json")))["equivalent"]
-    is_equivalent = lambda m: any(e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"] for e in equivalent)
+    is_equivalent = lambda m: any(mutate.equivalent_to(e, m) for e in equivalent)
 
     def state_of(i, depth=0):
         if str(i) in verdicts:
