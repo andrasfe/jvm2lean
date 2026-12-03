@@ -2743,6 +2743,8 @@ public final class Transcriber {
         ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        // (calls of VarHandle through the JDK's generic linker form: Desugar.polymorphic)
+        classes.addSynthetic(modelClass("java/lang/invoke/ModelLinkers"), true).module = "java.base";
         classes.addSynthetic(modelClass(MODEL_REFS), true).module = "java.base";
         classes.addSynthetic(modelClass("jdk/internal/foreign/abi/ModelNative"), true).module = "java.base";
         classes.addSynthetic(modelClass("java.management", MODEL_MANAGEMENT), true).module = "java.management";

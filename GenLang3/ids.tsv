@@ -4709,6 +4709,9 @@ C	java/lang/invoke/MethodType$OffsetHolder	10893
 C	java/lang/invoke/MethodTypeForm	2703
 C	java/lang/invoke/ModelHandles	10894
 C	java/lang/invoke/ModelHandles$$Indy$1	10895
+C	java/lang/invoke/ModelLinkers	11763
+C	java/lang/invoke/ModelLinkers$$Indy$1	11764
+C	java/lang/invoke/ModelLinkers$$Indy$2	11765
 C	java/lang/invoke/NativeMethodHandle	2704
 C	java/lang/invoke/NativeMethodHandle$Lazy	10896
 C	java/lang/invoke/ResolvedMethodName	7123
@@ -37695,6 +37698,10 @@ M	java/lang/invoke/ModelHandles.callV:(Ljava/lang/invoke/MemberName;I[Ljava/lang
 M	java/lang/invoke/ModelHandles.fieldAccess:(Ljava/lang/invoke/MemberName;[Ljava/lang/Object;)Ljava/lang/Object;	60001
 M	java/lang/invoke/ModelHandles.invokeBoxed:(Ljava/lang/invoke/MethodHandle;[Ljava/lang/Object;)Ljava/lang/Object;	60002
 M	java/lang/invoke/ModelHandles.invokeFunction:(Ljava/lang/invoke/LambdaForm$NamedFunction;[Ljava/lang/Object;)Ljava/lang/Object;	60003
+M	java/lang/invoke/ModelLinkers$$Indy$1.concat:(Ljava/lang/String;)Ljava/lang/String;	66380
+M	java/lang/invoke/ModelLinkers$$Indy$2.concat:(Ljava/lang/String;)Ljava/lang/String;	66381
+M	java/lang/invoke/ModelLinkers.toInt:(Ljava/lang/Object;)I	66382
+M	java/lang/invoke/ModelLinkers.varHandle:(Ljava/lang/invoke/MethodType;[Ljava/lang/Object;)Ljava/lang/Object;	66383
 M	java/lang/invoke/NativeMethodHandle$Lazy.<clinit>:()V	60004
 M	java/lang/invoke/NativeMethodHandle.<clinit>:()V	60005
 M	java/lang/invoke/NativeMethodHandle.<init>:(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;Ljdk/internal/foreign/abi/NativeEntryPoint;)V	60006

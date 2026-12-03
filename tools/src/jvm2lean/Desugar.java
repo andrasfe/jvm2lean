@@ -109,6 +109,14 @@ public final class Desugar {
      * from then on calls that method with the receiver, the arguments and the appendix.
      * The generated class does the same; the call itself is the native method {@code $linked}
      * (the model: {@code JVM.callMember}).
+     * <p>For a call of {@code VarHandle} that the JDK links to its generic invoker (no method of
+     * {@code VarHandleGuards} has the shape of the call), what {@code linkMethod} answers is the
+     * entry point of bytecode the JDK generates from a lambda form, which in the model is null
+     * (the model generates no bytecode: tools/rt, java.lang.invoke.ModelHandles).  The call is
+     * then that form, run by the JDK's interpreter of lambda forms on the receiver, the
+     * arguments and the appendix ({@code ModelLinkers.varHandle}), the arguments boxed and the
+     * result unboxed by their basic types as the JDK's interpreter entry points do.  (Whether
+     * the call has been linked is then whether its {@code MethodType} has been kept.)
      */
     public static Site polymorphic(String synthName, String callerClass, String owner, String name, String desc) {
         ClassDesc self = ClassDesc.ofInternalName(synthName);
@@ -116,16 +124,19 @@ public final class Desugar {
         MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(desc);
         MethodTypeDesc callType = mt.insertParameterTypes(0, recv);
         MethodTypeDesc linkedType = callType.insertParameterTypes(callType.parameterCount(), ConstantDescs.CD_Object, CD_MemberName);
+        boolean generic = owner.equals("java/lang/invoke/VarHandle");
         byte[] bytes = ClassFile.of().build(self, clb -> {
             clb.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER | ClassFile.ACC_SYNTHETIC);
             clb.withField("LINKER", CD_MemberName, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
             clb.withField("APPENDIX", ConstantDescs.CD_Object, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
+            if (generic) clb.withField("TYPE", ConstantDescs.CD_MethodType, ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC);
             clb.withMethod("$linked", linkedType, ClassFile.ACC_STATIC | ClassFile.ACC_NATIVE, mb -> { });
             clb.withMethodBody("call", callType, ClassFile.ACC_STATIC, cb -> {
                 int tmp = 0;
                 for (ClassDesc p : callType.parameterList()) tmp += TypeKind.from(p).slotSize();
                 Label have = cb.newLabel();
-                cb.getstatic(self, "LINKER", CD_MemberName).ifnonnull(have);
+                if (generic) cb.getstatic(self, "TYPE", ConstantDescs.CD_MethodType).ifnonnull(have);
+                else cb.getstatic(self, "LINKER", CD_MemberName).ifnonnull(have);
                 cb.iconst_1().anewarray(ConstantDescs.CD_Object).astore(tmp);
                 cb.ldc(ClassDesc.ofInternalName(callerClass)).iconst_5().ldc(recv).ldc(name);
                 pushClass(cb, mt.returnType());
@@ -137,13 +148,21 @@ public final class Desugar {
                 }
                 cb.invokestatic(CD_MHN, "findMethodHandleType", MethodTypeDesc.of(ConstantDescs.CD_MethodType,
                     ConstantDescs.CD_Class, ConstantDescs.CD_Class.arrayType()));
+                if (generic) cb.dup().astore(tmp + 1);
                 cb.aload(tmp);
                 cb.invokestatic(CD_MHN, "linkMethod", MethodTypeDesc.of(CD_MemberName, ConstantDescs.CD_Class,
                     ConstantDescs.CD_int, ConstantDescs.CD_Class, ConstantDescs.CD_String, ConstantDescs.CD_Object,
                     ConstantDescs.CD_Object.arrayType()));
                 cb.putstatic(self, "LINKER", CD_MemberName);
                 cb.aload(tmp).iconst_0().aaload().putstatic(self, "APPENDIX", ConstantDescs.CD_Object);
+                if (generic) cb.aload(tmp + 1).putstatic(self, "TYPE", ConstantDescs.CD_MethodType);
                 cb.labelBinding(have);
+                if (generic) {
+                    Label linked = cb.newLabel();
+                    cb.getstatic(self, "LINKER", CD_MemberName).ifnonnull(linked);
+                    genericCall(cb, self, callType, mt.returnType());
+                    cb.labelBinding(linked);
+                }
                 int slot = 0;
                 for (ClassDesc p : callType.parameterList()) {
                     TypeKind k = TypeKind.from(p);
@@ -156,6 +175,50 @@ public final class Desugar {
             });
         });
         return new Site(synthName, "call", callType.descriptorString(), bytes);
+    }
+
+    private static final ClassDesc CD_ModelLinkers = ClassDesc.of("java.lang.invoke.ModelLinkers");
+
+    /** The call through the generic linker form (see {@link #polymorphic}): box the receiver,
+     *  the arguments and the appendix, run the form, unbox the result and return it. */
+    private static void genericCall(CodeBuilder cb, ClassDesc self, MethodTypeDesc callType, ClassDesc ret) {
+        int n = callType.parameterCount();
+        cb.getstatic(self, "TYPE", ConstantDescs.CD_MethodType);
+        cb.loadConstant(n + 1).anewarray(ConstantDescs.CD_Object);
+        int slot = 0;
+        for (int i = 0; i < n; i++) {
+            ClassDesc p = callType.parameterType(i);
+            TypeKind k = TypeKind.from(p);
+            cb.dup().loadConstant(i).loadLocal(k, slot);
+            slot += k.slotSize();
+            if (p.isPrimitive()) {
+                char c = p.descriptorString().charAt(0);
+                box(cb, "ZBCS".indexOf(c) >= 0 ? 'I' : c);   // (by the basic type)
+            }
+            cb.aastore();
+        }
+        cb.dup().loadConstant(n).getstatic(self, "APPENDIX", ConstantDescs.CD_Object).aastore();
+        cb.invokestatic(CD_ModelLinkers, "varHandle", MethodTypeDesc.of(ConstantDescs.CD_Object,
+            ConstantDescs.CD_MethodType, ConstantDescs.CD_Object.arrayType()));
+        char r = ret.descriptorString().charAt(0);
+        switch (r) {
+            case 'V' -> { cb.pop(); cb.return_(); return; }
+            case 'Z', 'B', 'C', 'S', 'I' -> {
+                cb.invokestatic(CD_ModelLinkers, "toInt", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_Object));
+                if (r == 'Z') cb.iconst_1().iand();
+                else if (r == 'B') cb.i2b();
+                else if (r == 'C') cb.i2c();
+                else if (r == 'S') cb.i2s();
+            }
+            case 'J', 'F', 'D' -> {
+                cb.checkcast(ClassDesc.ofInternalName(wrapperOf(r)));
+                unbox(cb, wrapperOf(r), r);
+            }
+            default -> {
+                if (!ret.equals(ConstantDescs.CD_Object)) cb.checkcast(ret);
+            }
+        }
+        cb.return_(TypeKind.from(ret));
     }
 
     private static final ClassDesc CD_MethodHandle = ClassDesc.of("java.lang.invoke.MethodHandle");

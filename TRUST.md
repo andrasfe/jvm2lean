@@ -497,7 +497,12 @@ specification or, where that is silent, from what HotSpot does.
     the field it names, or, for the JVM's own linkers (`linkToStatic`, ..., `invokeBasic`),
     does what the JVM specification says they do;
   - `LambdaForm.prepare` and `compileToBytecode`, which would generate the bytecode, do
-    nothing.
+    nothing;
+  - a call of a `VarHandle` method that the JDK links to its generic linker form (when no
+    method of `VarHandleGuards` has the call's shape) gets a null entry point from
+    `MethodHandleNatives.linkMethod`, since no bytecode was generated; the generated call site
+    then runs that form with the interpreter, the arguments boxed and the result unboxed by
+    their basic types (`Desugar.polymorphic`; `tools/rt/.../ModelLinkers.java`).
   What you trust here: that the JDK's interpreter computes what the bytecode generated from
   the same lambda form computes. The classes of handles that carry values
   (`BoundMethodHandle$Species_*`) are defined at run time like proxy classes: generated
