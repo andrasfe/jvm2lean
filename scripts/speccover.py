@@ -21,6 +21,8 @@ import json
 import os
 import subprocess
 import sys
+# (JVM2LEAN_NICE: the niceness of the processes started here; 0 unless set)
+NICE = os.environ.get("JVM2LEAN_NICE", "0")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAPS = os.path.join(ROOT, "scripts", "spec_gaps.json")
@@ -102,7 +104,7 @@ def main():
     lock = dict(l.strip().split("=", 1) for l in open(os.path.join(ROOT, "scripts", "subject.lock")) if "=" in l and not l.startswith("#"))
     deps = [os.path.join(ROOT, "subjects", "deps", os.path.basename(lock[k])) for k in ("DEP_1", "DEP_2")]
     report = os.path.join(out, "report.json")
-    r = subprocess.run(["nice", "-n", "19", "java", "-Xmx4g", "-XX:ActiveProcessorCount=3", "--add-opens", "java.base/java.lang=ALL-UNNAMED",
+    r = subprocess.run(["nice", "-n", NICE, "java", "-Xmx4g", "-XX:ActiveProcessorCount=3", "--add-opens", "java.base/java.lang=ALL-UNNAMED",
                         "--add-opens", "java.base/jdk.internal.util=ALL-UNNAMED",
                         "-cp", os.path.join(ROOT, "out", "tools"), "jvm2lean.Main", "speccover", classes_dir,
                         os.path.join(out, "checks.tsv"), report] + deps, stdin=subprocess.DEVNULL)

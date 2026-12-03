@@ -19,5 +19,5 @@ rm -rf "$CLS"; mkdir -p "$CLS"
 # shellcheck disable=SC2086
 ( cd "$CLS" && unzip -q "$ROOT/$JAR" $CLASSES )
 rm -rf "$PACKAGE"/*/ "$PACKAGE"/*.lean "$PACKAGE.lean"
-nice -n 19 java -Xmx6g -XX:ActiveProcessorCount=3 --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED -cp out/tools jvm2lean.Main convert "$CLS" . \
+nice -n "${JVM2LEAN_NICE:-0}" java -Xmx6g -XX:ActiveProcessorCount=3 --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED -cp out/tools jvm2lean.Main convert "$CLS" . \
   "$NAME@$VERSION" --lib "$JAR" --lift-only "$LIFT_ONLY|$LIFT_LIB" --lift-lib "$LIFT_LIB" --package "$PACKAGE"

@@ -20,7 +20,7 @@ if [ "${1:-}" = "--record" ]; then
   exit 0
 fi
 RUN="${1:-$ROOT/.lake/build/bin/jvmrun}"
-JAVA=(nice -n 19 java --enable-native-access=ALL-UNNAMED -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true
+JAVA=(nice -n "${JVM2LEAN_NICE:-0}" java --enable-native-access=ALL-UNNAMED -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true
       --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED -cp "$CP")
 ( cd -P "$OUT/cwd" && "${JAVA[@]}" -Djvm2lean.recording="$REC" -Djvm2lean.sandbox="$PWD" -Djava.io.tmpdir="$PWD" -Djvm2lean.defined="$OUT/defined" -Djvm2lean.subjectOnly=1 -Djvm2lean.trusted=1 -Djvm2lean.extra=0 jvm2lean.Main harness "$OUT/classes" "$OUT" 7 1 )
 python3 scripts/runcases.py "$RUN" "$OUT/subject.ir" "$OUT/subject.cases" "$OUT/subject.env" "$OUT/subject.actual" --expected "$OUT/subject.expected"

@@ -51,21 +51,21 @@ PY
 javac -nowarn -cp "$OUT/classes" -d "$OUT/main" "$OUT/main/DirectMain.java"
 FLAGS=(-XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations
        --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true -Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.PollSelectorProvider)
-( cd "$OUT/cwd" && nice -n 19 java "${FLAGS[@]}" -cp "$OUT/classes:$OUT/main" DirectMain ) > "$OUT/hotspot.txt"
+( cd "$OUT/cwd" && nice -n "${JVM2LEAN_NICE:-0}" java "${FLAGS[@]}" -cp "$OUT/classes:$OUT/main" DirectMain ) > "$OUT/hotspot.txt"
 # the calls that end the JVM: one JVM each
 k=0
 while read -r first _; do
   case "$first" in ''|'#'*) continue ;; esac
   if [ "$first" = exit ]; then
     status=0
-    ( cd "$OUT/cwd" && nice -n 19 java "${FLAGS[@]}" -Ddirect.out="$OUT/exit/$k.ret" -cp "$OUT/classes:$OUT/main" DirectMain "$k" \
+    ( cd "$OUT/cwd" && nice -n "${JVM2LEAN_NICE:-0}" java "${FLAGS[@]}" -Ddirect.out="$OUT/exit/$k.ret" -cp "$OUT/classes:$OUT/main" DirectMain "$k" \
         > "$OUT/exit/$k.out" 2> "$OUT/exit/$k.err" < /dev/null ) || status=$?
     echo "$status" > "$OUT/exit/$k.status"
   fi
   k=$((k + 1))
 done < "$CALLS"
 # the program, its test environment and the numbers of its methods: from the harness
-( cd -P "$OUT/cwd" && nice -n 19 java -Xmx4g -XX:ActiveProcessorCount=3 "${FLAGS[@]}" \
+( cd -P "$OUT/cwd" && nice -n "${JVM2LEAN_NICE:-0}" java -Xmx4g -XX:ActiveProcessorCount=3 "${FLAGS[@]}" \
     --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED \
     --add-opens java.base/java.lang.invoke=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED \
     --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED \
@@ -128,6 +128,6 @@ open(out + '/direct.expected', 'w').write('\n'.join(lines) + '\n')
 PY
 cp "$OUT/subject.ir" "$OUT/direct.ir"
 cp "$OUT/subject.env" "$OUT/direct.env"
-( ulimit -s 65520 2>/dev/null || true; nice -n 19 "$RUN" "$OUT/direct.ir" "$OUT/direct.cases" "$OUT/direct.env" ) > "$OUT/direct.actual" 2> "$OUT/model.err" || true
+( ulimit -s 65520 2>/dev/null || true; nice -n "${JVM2LEAN_NICE:-0}" "$RUN" "$OUT/direct.ir" "$OUT/direct.cases" "$OUT/direct.env" ) > "$OUT/direct.actual" 2> "$OUT/model.err" || true
 python3 "$ROOT/scripts/compare.py" "$OUT/direct.expected" "$OUT/direct.actual" --no-unsupported
 echo "direct: $(wc -l < "$OUT/direct.expected" | tr -d ' ') calls compared"

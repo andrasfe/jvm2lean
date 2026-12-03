@@ -50,6 +50,8 @@ _spec.loader.exec_module(mutate)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import compare  # noqa: E402
 import guard as guard_mod  # noqa: E402
+# (JVM2LEAN_NICE: the niceness of the processes started here; 0 unless set)
+NICE = os.environ.get("JVM2LEAN_NICE", "0")
 
 # Every interpreter this script starts is registered here: one that takes more memory than it
 # may is killed at once (scripts/guard.py) — a mutant can allocate without end.
@@ -618,7 +620,7 @@ def lake(args, timeout=7200):
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     env["LEAN_NUM_THREADS"] = os.environ.get("JVM2LEAN_THREADS", "3")
-    return subprocess.run(["nice", "-n", "19", "lake"] + args, cwd=WORK, timeout=timeout, env=env,
+    return subprocess.run(["nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout, env=env,
                           capture_output=True, text=True)
 
 
@@ -760,7 +762,7 @@ def cmd_cover(args):
             open(pc, "w", encoding="utf-8").write("".join(t for _, t in cases[k::JOBS]))
             boot = f"JVMRUN_MUTBOOT='{COVER}/{name}.boot' " if k == 0 else ""
             cmd = (f"ulimit -s 65520 2>/dev/null; {boot}JVMRUN_MUTCOVER='{COVER}/{name}.{k}.cover' JVMRUN_MUTSITES={n} "
-                   f"exec nice -n 19 '{RUN}' '{d}/{prefix}.ir' '{pc}' '{d}/{prefix}.env' > '{COVER}/{name}.{k}.actual'")
+                   f"exec nice -n {NICE} '{RUN}' '{d}/{prefix}.ir' '{pc}' '{d}/{prefix}.env' > '{COVER}/{name}.{k}.actual'")
             procs.append(subprocess.Popen(["bash", "-c", cmd], start_new_session=True))
             g.add(procs[-1].pid)
         while any(p.poll() is None for p in procs):
@@ -858,7 +860,7 @@ def run_plan(suite, plan, tag, on_result):
         pf = os.path.join(OUT, f"plan.{tag}.{s['k']}")
         open(pf, "w").write("".join(f"{m} {c} {fuel} {1 if stop else 0}\n" for m, c, fuel, _, stop in s["todo"]))
         cmd = (f"ulimit -s 65520 2>/dev/null; JVMRUN_MUTPLAN='{pf}' JVMRUN_MUTBASE='{suite['model file']}' "
-               f"exec nice -n 19 '{RUN}' '{d}/{prefix}.ir' '{d}/{prefix}.cases' '{d}/{prefix}.env'")
+               f"exec nice -n {NICE} '{RUN}' '{d}/{prefix}.ir' '{d}/{prefix}.cases' '{d}/{prefix}.env'")
         s["proc"] = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      text=True, bufsize=1, start_new_session=True)
         g.add(s["proc"].pid)
@@ -1017,7 +1019,7 @@ def cmd_judge(args):
         open(pc, "w", encoding="utf-8").write("".join(text[c] for c in pick))
         # (one test environment, the typical one: the start-up is a third of three; the model's
         # outcomes in it are what the mutant's are compared with)
-        r = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS=1 nice -n 19 '{RUN}' "
+        r = subprocess.run(["bash", "-c", f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS=1 nice -n {NICE} '{RUN}' "
                             f"'{s['dir']}/{s['prefix']}.ir' '{pc}' '{s['dir']}/{s['prefix']}.env'"],
                            capture_output=True, text=True)
         model = dict(line.split(" ", 1) for line in r.stdout.split("\n") if " " in line)
@@ -1031,7 +1033,7 @@ def cmd_judge(args):
         for name in [x for x in order if x in samples]:
             s = cov[name]
             pc, pick, model = samples[name]
-            cmd = (f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS=1 JVMRUN_MUTANT={n} exec nice -n 19 '{RUN}' "
+            cmd = (f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS=1 JVMRUN_MUTANT={n} exec nice -n {NICE} '{RUN}' "
                    f"'{s['dir']}/{s['prefix']}.ir' '{pc}' '{s['dir']}/{s['prefix']}.env'")
             p = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                  start_new_session=True)
@@ -1108,7 +1110,7 @@ def cmd_props(args):
     hitsf = os.path.join(COVER, "props.boot")
 
     def run(n, extra=""):
-        cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_PROPS=1 {extra}{f'JVMRUN_MUTANT={n} ' if n else ''}exec nice -n 19 '{RUN}'"
+        cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_PROPS=1 {extra}{f'JVMRUN_MUTANT={n} ' if n else ''}exec nice -n {NICE} '{RUN}'"
         p = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                              start_new_session=True)
         g.add(p.pid)

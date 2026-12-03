@@ -12,7 +12,7 @@ K="${1:-12}"; RUN="${2:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/feat"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/cwd"
 javac -d "$OUT/classes" "$ROOT"/tests/features/feat/*.java
-JAVA=(nice -n 19 java --enable-native-access=ALL-UNNAMED -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true
+JAVA=(nice -n "${JVM2LEAN_NICE:-0}" java --enable-native-access=ALL-UNNAMED -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true
       --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED -cp "$ROOT/out/tools")
 # The classes the programs make at run time are part of the translated program only once the
 # model has reported them (scripts/learn.py): those of earlier runs are in tests/features/defined;

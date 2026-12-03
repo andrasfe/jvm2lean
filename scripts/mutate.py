@@ -51,6 +51,8 @@ import signal
 import subprocess
 import sys
 import time
+# (JVM2LEAN_NICE: the niceness of the processes started here; 0 unless set)
+NICE = os.environ.get("JVM2LEAN_NICE", "0")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MUT = os.path.join(ROOT, "out", "mutation-seeded" if "--seeded" in sys.argv else "mutation")
@@ -313,7 +315,7 @@ def lake(args, timeout):
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     env["LEAN_NUM_THREADS"] = os.environ.get("JVM2LEAN_THREADS", "2")
-    return sh(["nice", "-n", "19", "lake"] + args, cwd=WORK, timeout=timeout, env=env)
+    return sh(["nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout, env=env)
 
 
 def read_cases(path):
@@ -434,7 +436,7 @@ def run_stage(stage, timeout, cap=True):
     procs = []
     for k in range(jobs):
         actual = os.path.join(WORK, f"actual.{k}")
-        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}exec nice -n 19 .lake/build/bin/jvmrun "
+        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}exec nice -n {NICE} .lake/build/bin/jvmrun "
                f"{d}/all.ir {d}/{tag}.{k}.cases {d}/all.env > {actual}")
         # own process group, so that a mutant that never terminates is really killed on timeout
         procs.append(subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL,

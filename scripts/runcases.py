@@ -23,6 +23,8 @@ the run fails.
 import os
 import subprocess
 import sys
+# (JVM2LEAN_NICE: the niceness of the processes started here; 0 unless set)
+NICE = os.environ.get("JVM2LEAN_NICE", "0")
 
 
 MORE_SEEDS = "1 4 5 6 7 8 9 10 11 12 13 14 15"
@@ -42,7 +44,7 @@ def recheck(jvmrun, ir, cases, settings, out, expected_path):
     pc = out + ".recheck.cases"
     with open(pc, "w", encoding="utf-8") as f:
         f.write("".join("".join(by_id[cid]) for cid in suspects))
-    cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS='{MORE_SEEDS}' nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}'"
+    cmd = f"ulimit -s 65520 2>/dev/null; JVMRUN_SEEDS='{MORE_SEEDS}' nice -n {NICE} '{jvmrun}' '{ir}' '{pc}' '{settings}'"
     r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True)
     os.remove(pc)
     again = dict(l.split(" ", 1) for l in r.stdout.strip().split("\n") if " " in l)
@@ -88,7 +90,7 @@ def main():
             f.write("".join("".join(c) for c in part))
         # (JVMRUN_TIMES=1: how long each case took, in <out>.part<k>.times)
         times = f" 2> '{out}.part{k}.times'" if os.environ.get("JVMRUN_TIMES") else ""
-        cmd = f"ulimit -s 65520 2>/dev/null; exec nice -n 19 '{jvmrun}' '{ir}' '{pc}' '{settings}' > '{out}.part{k}'{times}"
+        cmd = f"ulimit -s 65520 2>/dev/null; exec nice -n {NICE} '{jvmrun}' '{ir}' '{pc}' '{settings}' > '{out}.part{k}'{times}"
         p = subprocess.Popen(["bash", "-c", cmd], start_new_session=True)
         watch.add(p.pid)
         procs.append(p)
