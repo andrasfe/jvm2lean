@@ -315,7 +315,10 @@ def lake(args, timeout):
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     env["LEAN_NUM_THREADS"] = os.environ.get("JVM2LEAN_THREADS", "2")
-    return sh(["nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout, env=env)
+    # (every process of the build under the memory guard, stopped after `timeout` seconds:
+    # a mutant can make the evaluation in a proof of JVM/Props.lean allocate without end)
+    return sh([sys.executable, os.path.join(ROOT, "scripts", "guarded.py"), "--timeout", str(timeout),
+               "nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout + 300, env=env)
 
 
 def read_cases(path):
@@ -351,6 +354,9 @@ def refused(b, m):
     Or it compiles, and something that depends on what it changes does not — a proof
     (Run/Fast.lean: the interpreter of the tests is the model's; JVM/Steps.lean, JVM/Threads.lean:
     the machines agree), or a type: the mutant is caught before any test runs."""
+    if b.returncode in (124, 137):
+        # stopped (scripts/guarded.py): which module it was is not known; not counted as caught
+        return "invalid", None, "the build was stopped: " + ("too long" if b.returncode == 124 else "too much memory")
     files = set(re.findall(r"^error: (?:\./)?([\w/]+\.lean):\d+", b.stdout + b.stderr, re.M))
     if not files or m["file"] in files:
         return "invalid", None, "does not compile"
@@ -673,8 +679,12 @@ def main():
             for stage in STAGES:
                 if stage[0] == "java":
                     # the cheap stages are done: the properties, then the complete suites
-                    if lake(["build", "JVM.Props"], 900).returncode != 0:
-                        status, by, detail = "killed", "properties", "a statement of JVM/Props.lean fails"
+                    pr = lake(["build", "JVM.Props"], 900)
+                    if pr.returncode != 0:
+                        status, by = "killed", "properties"
+                        detail = {124: "the check of JVM/Props.lean takes too long",
+                                  137: "the check of JVM/Props.lean takes too much memory"}.get(
+                                      pr.returncode, "a statement of JVM/Props.lean fails")
                         break
                 killed, detail = killed_by(stage, base[stage[0]], timeouts[stage[0]])
                 if killed:

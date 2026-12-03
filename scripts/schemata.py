@@ -620,7 +620,9 @@ def lake(args, timeout=7200):
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     env["LEAN_NUM_THREADS"] = os.environ.get("JVM2LEAN_THREADS", "3")
-    return subprocess.run(["nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout, env=env,
+    # (every process of the build under the memory guard: scripts/guarded.py)
+    return subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "guarded.py"), "--timeout", str(timeout),
+                           "nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout + 300, env=env,
                           capture_output=True, text=True)
 
 

@@ -13,6 +13,10 @@ script is to stop (`panic`).
     guard.add(p.pid)                   # the process itself is the interpreter (`exec`)
     ...
     guard.remove(p.pid); guard.was_over(p.pid)
+
+A command with processes of its own (lake, which starts a lean process per module) is watched
+as a tree: `add_tree(pid)` caps every process descended from `pid`, and one over the cap stops
+the whole tree (scripts/guarded.py runs a command so).
 """
 import os
 import re
@@ -31,7 +35,7 @@ KEEP_GB = int(os.environ.get("JVM2LEAN_KEEP_GB", "24"))
 def available_gb():
     """Memory the system can give out without swapping (free, inactive, speculative, purgeable)."""
     try:
-        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, errors="replace", timeout=5).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     page = re.search(r"page size of (\d+) bytes", out)
@@ -51,6 +55,7 @@ class Guard:
         self.keep_gb = keep_gb
         self.interval = interval
         self.pids = set()
+        self.trees = set()
         self.over = set()
         self.panic = False
         self.lock = threading.Lock()
@@ -65,6 +70,12 @@ class Guard:
     def remove(self, pid):
         with self.lock:
             self.pids.discard(pid)
+            self.trees.discard(pid)
+
+    def add_tree(self, pid):
+        """Watch `pid` and every process descended from it."""
+        with self.lock:
+            self.trees.add(pid)
 
     def was_over(self, pid):
         return pid in self.over
@@ -81,31 +92,85 @@ class Guard:
                 pass
 
     def _watch(self):
-        last_system = 0.0
+        # (the watch must not end while there is something to watch: an error of one round is
+        # passed over, and the next round looks again)
+        last_system = [0.0]
         while not self.stopped:
             time.sleep(self.interval)
-            with self.lock:
-                pids = list(self.pids)
-            if not pids:
-                continue
             try:
-                out = subprocess.run(["ps", "-o", "pid=,rss=", "-p", ",".join(map(str, pids))],
-                                     capture_output=True, text=True, timeout=5).stdout
-            except (OSError, subprocess.TimeoutExpired):
-                continue
+                self._round(last_system)
+            except Exception:   # noqa: BLE001
+                pass
+
+    def _round(self, last_system):
+        with self.lock:
+            pids = list(self.pids)
+            trees = list(self.trees)
+        if not pids and not trees:
+            return
+        if trees:
+            self._watch_trees(trees)
+        if pids:
+            out = subprocess.run(["ps", "-o", "pid=,rss=", "-p", ",".join(map(str, pids))],
+                                 capture_output=True, text=True, errors="replace", timeout=5).stdout
             for line in out.split("\n"):
                 f = line.split()
                 if len(f) == 2 and f[1].isdigit() and int(f[1]) > self.cap_kb:
                     self.over.add(int(f[0]))
                     self._kill(int(f[0]))
-            if time.time() - last_system > 1.0:
-                last_system = time.time()
-                free = available_gb()
-                if free is not None and free < self.keep_gb:
-                    self.panic = True
-                    for pid in pids:
-                        self.over.add(pid)
-                        self._kill(pid)
+        if time.time() - last_system[0] > 1.0:
+            last_system[0] = time.time()
+            free = available_gb()
+            if free is not None and free < self.keep_gb:
+                self.panic = True
+                for pid in pids:
+                    self.over.add(pid)
+                    self._kill(pid)
+                for root in trees:
+                    self._kill_tree(root)
+
+    @staticmethod
+    def _processes():
+        """(children by parent, resident size in KB by process) of every process of the machine."""
+        out = subprocess.run(["ps", "-axo", "pid=,ppid=,rss="], capture_output=True, text=True, errors="replace",
+                             timeout=5).stdout
+        children, rss = {}, {}
+        for line in out.split("\n"):
+            f = line.split()
+            if len(f) == 3 and all(x.isdigit() for x in f):
+                children.setdefault(int(f[1]), []).append(int(f[0]))
+                rss[int(f[0])] = int(f[2])
+        return children, rss
+
+    @staticmethod
+    def _descendants(root, children):
+        seen, todo = [], [root]
+        while todo:
+            p = todo.pop()
+            seen.append(p)
+            todo.extend(children.get(p, []))
+        return seen
+
+    def _kill_tree(self, root):
+        try:
+            children, _ = self._processes()
+        except (OSError, subprocess.TimeoutExpired):
+            children = {}
+        self.over.add(root)
+        for p in reversed(self._descendants(root, children)):     # the leaves first
+            try:
+                os.kill(p, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def _watch_trees(self, trees):
+        try:
+            children, rss = self._processes()
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        for root in trees:
+            if any(rss.get(p, 0) > self.cap_kb for p in self._descendants(root, children)):
+                self._kill_tree(root)
 
 
 def check_before_start(need_gb=KEEP_GB + 8):
