@@ -26,6 +26,15 @@ public final class Main {
                 System.exit(0);
                 break;
             case "invoke": invoke(args); break;
+            // how strong the specifications are: mutants of the subject's bytecode they admit (SpecCover)
+            case "speccover": SpecCover.main(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), jars(args, 4)); break;
+            // record exchanges with other machines, to replay (Recording)
+            case "record":
+                Recording.main(Path.of(args[1]), Path.of(args[2]), args[3], args[4], List.of(args).subList(5, args.length));
+                System.exit(0);
+                break;
+            // two versions of a class compared through observer methods (Compare.java)
+            case "compare": System.exit(Compare.run(Path.of(args[1]))); break;
             case "randjava":
                 new RandJava(Long.parseLong(args[3])).run(Path.of(args[1]), Path.of(args[2]), Integer.parseInt(args[4]));
                 break;
@@ -42,6 +51,16 @@ public final class Main {
             case "settings":
                 java.nio.file.Files.writeString(Path.of(args[1]), Harness.settings());
                 break;
+            case "modelled":
+                // the native methods (one name a line, on standard input) that the converter does
+                // not take for implemented by the model: scripts/nativecov.py compares with the model
+                for (String key : new String(System.in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                    String k = key.strip();
+                    // (also what is no native method of the JDK and is the model's all the same)
+                    if (!k.isEmpty() && !Transcriber.modelledNative(k) && !Transcriber.INTRINSICS.contains(k)
+                        && !Transcriber.INEXACT_MATH.contains(k) && !k.equals("java/lang/Object.<init>:()V")) System.out.println(k);
+                }
+                break;
             case "randgen":
                 new RandGen(Long.parseLong(args[2])).run(Path.of(args[1]), Integer.parseInt(args[3]), Integer.parseInt(args[4]));
                 java.nio.file.Files.writeString(Path.of(args[1]).resolve("conf.env"), Harness.settings());
@@ -57,7 +76,8 @@ public final class Main {
         System.err.println("       jvm2lean ir <classes-dir> <out.ir> [dep.jar ...]");
         System.err.println("       jvm2lean invoke <classes-dir> <requests-file> [dep.jar ...]   (lines: <key><TAB><arg>;<arg>...)");
         System.err.println("       jvm2lean harness <classes-dir> <out-dir> <seed> <cases-per-method> [dep.jar ...]");
-        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>] [--lift-lib <regex>]");
+        System.err.println("       jvm2lean compare <description>   (two versions of a class, through observer methods: Compare.java)");
+        System.err.println("       jvm2lean convert <classes-dir> <repo-root> <label> [--exclude <file>] [--lib <dep.jar>]... [--lift-only <regex>] [--lift-lib <regex>] [--package <Lean package>]");
         System.exit(2);
     }
 
@@ -127,7 +147,15 @@ public final class Main {
         List<Path> deps = jars(args, 5);
         java.nio.file.Files.createDirectories(out);
         Analysis a = analyse(classes, deps);
-        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings(true));
+        // a recording of exchanges with other machines to replay (Recording): the model's
+        // environments answer with it, and on HotSpot it is served from the loopback interface
+        String rec = System.getProperty("jvm2lean.recording");
+        Recording recording = rec == null ? null : Recording.read(Path.of(rec));
+        if (recording != null) {
+            Recording.active = recording;
+            recording.serve();
+        }
+        java.nio.file.Files.writeString(out.resolve("subject.env"), Harness.settings(true) + (recording == null ? "" : recording.settings()));
         // the program the cases refer to (the same text `convert` writes as program.ir)
         java.nio.file.Files.writeString(out.resolve("subject.ir"), Emit.irText(a, "subject"));
         new Harness(classes, a, seed, per, deps).run(out.resolve("subject.cases"), out.resolve("subject.expected"),
@@ -147,16 +175,18 @@ public final class Main {
             else if (args[i].equals("--lib")) libs.add(Path.of(args[i + 1]));
             else if (args[i].equals("--lift-only")) liftOnly = java.util.regex.Pattern.compile(args[i + 1]);
             else if (args[i].equals("--lift-lib")) liftLib = java.util.regex.Pattern.compile(args[i + 1]);
+            // the Lean package to write: Gen (the subject) or the name of a second codebase's
+            else if (args[i].equals("--package")) Emit.PKG = args[i + 1];
             else usage();
         }
-        Analysis a = analyse(classes, libs, root.resolve("Gen/ids.tsv"), true);
+        Analysis a = analyse(classes, libs, root.resolve(Emit.PKG + "/ids.tsv"), true);
         Emit e = new Emit(a, root, readExclusions(exclude));
         e.liftOnly = liftOnly;
         e.liftLib = liftLib;
         e.writeAll(label);
         long defs = a.program.stream().filter(m -> m != null && m.inProgram).count();
         System.out.println("program: " + defs + " methods and " + a.classOrder.size() + " classes written under "
-            + root.resolve("Gen"));
+            + root.resolve(Emit.PKG));
     }
 
     private static void census(String[] args) throws Exception {

@@ -36,6 +36,14 @@ public final class Emit {
     public java.util.regex.Pattern liftOnly;
     /** JDK and library methods whose key matches are lifted too (the ones specifications reason about). */
     public java.util.regex.Pattern liftLib;
+    /** The Lean package (module prefix and namespace) the program is written to: {@code Gen} for
+     *  the subject, another name for a second codebase converted next to it. */
+    public static String PKG = "Gen";
+
+    /** Where the program's IR and manifest go: {@code out/gen}, or {@code out/gen-<package>}. */
+    static String outDir() {
+        return PKG.equals("Gen") ? "out/gen" : "out/gen-" + PKG;
+    }
     private final Map<String, String> classNs = new HashMap<>();
     private final Map<String, String> methodNs = new HashMap<>();
     private final Map<String, String> codeModule = new HashMap<>();
@@ -123,7 +131,7 @@ public final class Emit {
     /** Fully qualified Lean namespace of a method, e.g. {@code Gen.Foo.bar}. */
     public String leanName(String key) {
         MethodIr m = an.methods.get(key);
-        return "Gen." + classNs.get(m.owner) + "." + methodNs.get(m.key());
+        return PKG + "." + classNs.get(m.owner) + "." + methodNs.get(m.key());
     }
 
     private static void write(Path p, String s) throws IOException {
@@ -793,13 +801,13 @@ public final class Emit {
             c.append("]");
         }
         c.append(m.isNative ? ", native := true" : "").append(" }\n");
-        c.append("/-- Method id in `Gen.Prog`. -/\nabbrev id : Nat := ").append(m.id).append("\n");
+        c.append("/-- Method id in `" + PKG + ".Prog`. -/\nabbrev id : Nat := ").append(m.id).append("\n");
         c.append("end ").append(methodNs.get(m.key())).append("\n");
         return c.toString();
     }
 
     public void writeAll(String subjectLabel) throws IOException {
-        Path gen = root.resolve("Gen");
+        Path gen = root.resolve(PKG);
         clean(gen.resolve("Code"));
         clean(gen.resolve("Lift"));
         clean(gen.resolve("Closed"));
@@ -815,25 +823,25 @@ public final class Emit {
         int libIndex = 0;
         for (Map.Entry<String, List<MethodIr>> e : byClass.entrySet()) {
             String ns = classNs.get(e.getKey());
-            StringBuilder c = new StringBuilder("\nnamespace Gen.").append(ns).append("\n");
+            StringBuilder c = new StringBuilder("\nnamespace " + PKG + ".").append(ns).append("\n");
             int instrs = 0;
             for (MethodIr m : e.getValue()) {
                 c.append(methodLean(m));
                 instrs += m.code.size();
             }
-            c.append("\nend Gen.").append(ns).append("\n");
+            c.append("\nend " + PKG + ".").append(ns).append("\n");
             if (!e.getValue().get(0).fromJdk) {
                 write(gen.resolve("Code").resolve(ns + ".lean"), banner + "import JVM.Instr\n" + c);
-                codeModules.add("Gen.Code." + ns);
-                codeModule.put(e.getKey(), "Gen.Code." + ns);
+                codeModules.add(PKG + ".Code." + ns);
+                codeModule.put(e.getKey(), PKG + ".Code." + ns);
             } else {
                 if (lib == null) lib = new StringBuilder(banner).append("import JVM.Instr\n");
                 lib.append(c);
                 libInstrs += instrs;
-                codeModule.put(e.getKey(), "Gen.Code.Lib" + libIndex);
+                codeModule.put(e.getKey(), PKG + ".Code.Lib" + libIndex);
                 if (libInstrs >= LIB_MODULE_INSTRS) {
                     write(gen.resolve("Code").resolve("Lib" + libIndex + ".lean"), lib.toString());
-                    codeModules.add("Gen.Code.Lib" + libIndex);
+                    codeModules.add(PKG + ".Code.Lib" + libIndex);
                     libIndex++;
                     lib = null;
                     libInstrs = 0;
@@ -842,7 +850,7 @@ public final class Emit {
         }
         if (lib != null) {
             write(gen.resolve("Code").resolve("Lib" + libIndex + ".lean"), lib.toString());
-            codeModules.add("Gen.Code.Lib" + libIndex);
+            codeModules.add(PKG + ".Code.Lib" + libIndex);
         }
 
         // ---- lifted form + proofs
@@ -853,7 +861,7 @@ public final class Emit {
             l.append("import JVM.Tactics\nimport ").append(codeModule.get(e.getKey())).append("\n\nopen JVM\n\n");
             l.append("set_option linter.unusedVariables false\nset_option linter.unusedSimpArgs false\n");
             l.append("set_option maxRecDepth 100000\nset_option maxHeartbeats 2000000\n\n");
-            l.append("namespace Gen.").append(ns).append("\n");
+            l.append("namespace " + PKG + ".").append(ns).append("\n");
             int line = (int) l.chars().filter(ch -> ch == '\n').count() + 1;
             boolean any = false;
             for (MethodIr m : e.getValue()) {
@@ -898,10 +906,10 @@ public final class Emit {
                 liftStatus.put(m.key(), "lifted");
                 any = true;
             }
-            l.append("\nend Gen.").append(ns).append("\n");
+            l.append("\nend " + PKG + ".").append(ns).append("\n");
             if (any) {
                 write(gen.resolve("Lift").resolve(ns + ".lean"), l.toString());
-                liftModules.add("Gen.Lift." + ns);
+                liftModules.add(PKG + ".Lift." + ns);
             }
         }
 
@@ -910,13 +918,13 @@ public final class Emit {
         int classRows = (nClasses + ROW - 1) / ROW;
         for (int r = 0; r < classRows; r++) {
             // (a class with some hundred constants of its own is a deep term: the Xerces table of names)
-            StringBuilder c = new StringBuilder(banner).append("import JVM.Instr\n\nset_option maxRecDepth 100000\n\nnamespace Gen\n\n");
+            StringBuilder c = new StringBuilder(banner).append("import JVM.Instr\n\nset_option maxRecDepth 100000\n\nnamespace " + PKG + "\n\n");
             c.append("def classRow").append(r).append(" : Array (Option JVM.Class) := #[");
             for (int i = r * ROW; i < Math.min(nClasses, (r + 1) * ROW); i++) {
                 String cn = an.classOrder.get(i);
                 c.append(i == r * ROW ? "\n  " : ",\n  ").append(cn == null ? "none" : "some " + classLean(cn));
             }
-            c.append("]\n\nend Gen\n");
+            c.append("]\n\nend " + PKG + "\n");
             write(gen.resolve("Classes").resolve("C" + r + ".lean"), c.toString());
         }
 
@@ -924,14 +932,14 @@ public final class Emit {
         // process of its own, which bounds the memory any one of them needs.
         StringBuilder metaImports = new StringBuilder();
         StringBuilder p = new StringBuilder(banner).append("import JVM.Native\n");
-        for (int r = 0; r < classRows; r++) p.append("import Gen.Classes.C").append(r).append("\n");
+        for (int r = 0; r < classRows; r++) p.append("import " + PKG + ".Classes.C").append(r).append("\n");
         p.append("%%META_IMPORTS%%");
-        p.append("\nnamespace Gen\n\n");
+        p.append("\nnamespace " + PKG + "\n\n");
         int nMethods = an.program.size();
         int methodRows = (nMethods + ROW - 1) / ROW;
         StringBuilder mm = new StringBuilder(banner).append("import JVM.Instr\n");
         for (String mod : codeModules) mm.append("import ").append(mod).append("\n");
-        mm.append("\nnamespace Gen\n\n");
+        mm.append("\nnamespace " + PKG + "\n\n");
         for (int r = 0; r < methodRows; r++) {
             mm.append("def methodRow").append(r).append(" : Array (Option JVM.Method) := #[");
             for (int i = r * ROW; i < Math.min(nMethods, (r + 1) * ROW); i++) {
@@ -944,9 +952,9 @@ public final class Emit {
         mm.append("\n/-- All methods, by method id, in rows of ").append(ROW).append(". -/\n");
         mm.append("def methodTable : Array (Array (Option JVM.Method)) := #[");
         for (int r = 0; r < methodRows; r++) mm.append(r == 0 ? "" : ", ").append("methodRow").append(r);
-        mm.append("]\n\nend Gen\n");
+        mm.append("]\n\nend " + PKG + "\n");
         write(gen.resolve("Meta").resolve("Methods.lean"), mm.toString());
-        metaImports.append("import Gen.Meta.Methods\n");
+        metaImports.append("import " + PKG + ".Meta.Methods\n");
         p.append("/-- All classes, by class id, in rows of ").append(ROW).append(". -/\n");
         p.append("def classTable : Array (Array (Option JVM.Class)) := #[");
         for (int r = 0; r < classRows; r++) p.append(r == 0 ? "" : ", ").append("classRow").append(r);
@@ -1010,7 +1018,7 @@ public final class Emit {
             if (!c.memberClasses().isEmpty()) mems.add("(" + id + ", " + idList(c.memberClasses(), false) + ")");
             if (!c.nestMembers().isEmpty()) nms.add("(" + id + ", " + idList(c.nestMembers(), false) + ")");
         }
-        StringBuilder shape = new StringBuilder(banner).append("import JVM.Native\n\nset_option maxRecDepth 100000\n\nnamespace Gen\n\n");
+        StringBuilder shape = new StringBuilder(banner).append("import JVM.Native\n\nset_option maxRecDepth 100000\n\nnamespace " + PKG + "\n\n");
         table(shape, "interfacesTable", "Nat × List Nat", ifs);
         table(shape, "permittedTable", "Nat × List (Option Nat)", perm);
         table(shape, "recordsTable", "Nat × List JVM.RecordMeta", recs);
@@ -1108,16 +1116,16 @@ public final class Emit {
         table(shape, "methodParamsTable", "(Nat × Nat) × List (Option String × Nat)", mps);
         shape.append("/-- The class-file version of all classes that are not in `classVersionTable`. -/\n");
         shape.append("def commonClassVersion : Nat := ").append(Integer.toUnsignedString(commonVersion)).append("\n\n");
-        write(gen.resolve("Meta").resolve("Shape.lean"), shape.append("end Gen\n").toString());
-        metaImports.append("import Gen.Meta.Shape\n");
-        StringBuilder nest = new StringBuilder(banner).append("namespace Gen\n\n");
+        write(gen.resolve("Meta").resolve("Shape.lean"), shape.append("end " + PKG + "\n").toString());
+        metaImports.append("import " + PKG + ".Meta.Shape\n");
+        StringBuilder nest = new StringBuilder(banner).append("namespace " + PKG + "\n\n");
         table(nest, "nestHostTable", "Nat × Option Nat", nhs);
         table(nest, "enumValuesTable", "Nat × String × Nat", ev);
         table(nest, "declaringTable", "Nat × Nat", dc);
         table(nest, "simpleNameTable", "Nat × String", sn);
         table(nest, "enclosingTable", "Nat × Nat × Option (String × String)", en);
-        write(gen.resolve("Meta").resolve("Nesting.lean"), nest.append("end Gen\n").toString());
-        metaImports.append("import Gen.Meta.Nesting\n");
+        write(gen.resolve("Meta").resolve("Nesting.lean"), nest.append("end " + PKG + "\n").toString());
+        metaImports.append("import " + PKG + ".Meta.Nesting\n");
         List<String> fl = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn == null) continue;
@@ -1163,7 +1171,7 @@ public final class Emit {
         }
         int execMods = Math.max(1, (ex.size() + 149) / 150);
         for (int k = 0; k < execMods; k++) {
-            StringBuilder em = new StringBuilder(banner).append("import JVM.Native\n\nnamespace Gen\n\n");
+            StringBuilder em = new StringBuilder(banner).append("import JVM.Native\n\nnamespace " + PKG + "\n\n");
             List<String> part = ex.subList(k * 150, Math.min(ex.size(), (k + 1) * 150));
             for (int q = 0; q * 15 < part.size(); q++) {
                 em.append("def execs").append(k).append("_").append(q).append(" : List (Nat × List JVM.ExecMeta) := [")
@@ -1172,11 +1180,11 @@ public final class Emit {
             em.append("def execs").append(k).append(" : List (Nat × List JVM.ExecMeta) := ");
             for (int q = 0; q * 15 < part.size(); q++) em.append(q == 0 ? "" : " ++ ").append("execs").append(k).append("_").append(q);
             if (part.isEmpty()) em.append("[]");
-            em.append("\n\nend Gen\n");
+            em.append("\n\nend " + PKG + "\n");
             write(gen.resolve("Meta").resolve("E" + k + ".lean"), em.toString());
         }
         // contents of resources of the run-time image, in a module of their own
-        StringBuilder rm = new StringBuilder(banner).append("namespace Gen\n\n");
+        StringBuilder rm = new StringBuilder(banner).append("namespace " + PKG + "\n\n");
         List<String[]> rc = resourceContents();
         for (int k = 0; k < rc.size(); k++) {
             rm.append("def imageData").append(k).append(" : String × String × String :=\n  (").append(Ir.leanString(rc.get(k)[0]))
@@ -1185,20 +1193,20 @@ public final class Emit {
         rm.append("\n/-- Resources of the run-time image with their contents: module, name, bytes in hexadecimal. -/\n");
         rm.append("def imageDataTable : List (String × String × String) := [");
         for (int k = 0; k < rc.size(); k++) rm.append(k == 0 ? "" : ", ").append("imageData").append(k);
-        rm.append("]\n\nend Gen\n");
+        rm.append("]\n\nend " + PKG + "\n");
         write(gen.resolve("Meta").resolve("Res.lean"), rm.toString());
         p.append("def execsTable : List (Nat × List JVM.ExecMeta) := ");
-        metaImports.append("import Gen.Meta.Res\n");
+        metaImports.append("import " + PKG + ".Meta.Res\n");
         for (int k = 0; k < execMods; k++) {
             p.append(k == 0 ? "" : " ++ ").append("execs").append(k);
-            metaImports.append("import Gen.Meta.E").append(k).append("\n");
+            metaImports.append("import " + PKG + ".Meta.E").append(k).append("\n");
         }
         p.append("\n\n");
         List<String> cflags = new ArrayList<>();
         for (String cn : an.classOrder) {
             if (cn != null) cflags.add("(" + an.cls(cn) + ", " + (t.classes.get(cn).cm.flags().flagsMask() & 0xFFFF) + ")");
         }
-        StringBuilder names = new StringBuilder(banner).append("namespace Gen\n\n");
+        StringBuilder names = new StringBuilder(banner).append("namespace " + PKG + "\n\n");
         table(names, "classFlagsTable", "Nat × Nat", cflags);
         List<String> cnames = new ArrayList<>();
         for (String cn : an.classOrder) if (cn != null) cnames.add("(" + Ir.leanString(cn) + ", " + an.cls(cn) + ")");
@@ -1245,8 +1253,8 @@ public final class Emit {
         table(names, "bootPackagesTable", "String × String", bps);
         table(names, "exportsTable", "(String × String) × List String", exps);
         table(names, "readsTable", "String × List String", rds);
-        write(gen.resolve("Meta").resolve("Names.lean"), names.append("end Gen\n").toString());
-        metaImports.append("import Gen.Meta.Names\n");
+        write(gen.resolve("Meta").resolve("Names.lean"), names.append("end " + PKG + "\n").toString());
+        metaImports.append("import " + PKG + ".Meta.Names\n");
         // line numbers: per class, per method
         List<String> lns = new ArrayList<>();
         for (Map.Entry<Integer, Map<String, List<Integer>>> ce : lineTables().entrySet()) {
@@ -1309,20 +1317,20 @@ public final class Emit {
         for (Map.Entry<String, String> e : Transcriber.SYS_EXN.entrySet()) {
             p.append("    | .").append(e.getKey()).append(" => some ").append(sysInfo(e.getValue(), false)).append("\n");
         }
-        p.append("\nend Gen\n");
+        p.append("\nend " + PKG + "\n");
         write(gen.resolve("Program.lean"), p.toString().replace("%%META_IMPORTS%%", metaImports.toString()));
 
         // ---- facts about the concrete program
         // Gen/Base.lean: class ids, and the classes whose initialisation does nothing (no static
         // state, here and in what is initialised first).  Needs the program, not the lifted code.
-        StringBuilder f = new StringBuilder(banner).append("import JVM\nimport Gen.Program\n");
-        f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n");
+        StringBuilder f = new StringBuilder(banner).append("import JVM\nimport " + PKG + ".Program\n");
+        f.append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace " + PKG + "\n");
         Map<String, Boolean> stateless = new HashMap<>();
         List<String> order = new ArrayList<>();
         for (MethodIr m : an.program) {
             if (m != null && lifters.containsKey(m.key())) noState(m.owner, stateless, order);
         }
-        f.append("\n/-! Class ids in `Gen.Prog`. -/\n");
+        f.append("\n/-! Class ids in `" + PKG + ".Prog`. -/\n");
         for (String cn : an.classOrder) {
             if (cn == null || t.classes.get(cn).hidden) continue;
             f.append("abbrev ").append(classNs.get(cn)).append(".cls : Nat := ").append(an.cls(cn)).append("\n");
@@ -1341,7 +1349,7 @@ public final class Emit {
             first.append("True.intro").append(")".repeat(close));
             f.append("  JVM.init_noop (P := Prog env) (c := ").append(an.cls(cn)).append(") rfl rfl rfl ").append(close == 0 ? "True.intro" : first).append(" h\n");
         }
-        f.append("\nend Gen\n");
+        f.append("\nend " + PKG + "\n");
         write(gen.resolve("Base.lean"), f.toString());
 
         // Gen/Facts/<class>.lean: what a call of each lifted method of the class is.  One module
@@ -1351,8 +1359,8 @@ public final class Emit {
             if (m == null || !lifters.containsKey(m.key())) continue;
             String cns = classNs.get(m.owner);
             StringBuilder c = perClass.computeIfAbsent(cns, k -> new StringBuilder(banner)
-                .append("import Gen.Base\nimport Gen.Lift.").append(k).append("\n")
-                .append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace Gen\n"));
+                .append("import " + PKG + ".Base\nimport " + PKG + ".Lift.").append(k).append("\n")
+                .append("\nopen JVM\n\nset_option linter.unusedVariables false\nset_option maxRecDepth 100000\n\nnamespace " + PKG + "\n"));
             String ns = cns + "." + methodNs.get(m.key());
             Lifter lf = lifters.get(m.key());
             c.append("\nnamespace ").append(ns).append("\n");
@@ -1362,6 +1370,15 @@ public final class Emit {
                 try {
                     boolean noop = Boolean.TRUE.equals(stateless.get(m.owner));
                     String st = lf.entryState();
+                    // any program that has the bytecode as method `id` (JVM.HasGlue) ...
+                    c.append("/-- In any program that has this bytecode as its method `id`: calling the method in a heap\n"
+                        + "    in which entering its class initialises nothing is running its lifted form. -/\n");
+                    c.append("theorem calls_iff_of (Q : Program)").append(lf.entryBinders()).append(" (h : Heap)")
+                        .append(" (hg : JVM.HasGlue Q ").append(an.cls(m.owner)).append(" id method h) (o : Outcome) :\n");
+                    c.append("    Calls Q ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
+                    c.append("      AReaches Q (step Q) ").append(st).append(" h o :=\n");
+                    c.append("  (hg.calls_iff rfl _ o).trans (correct Q").append(lf.entryNames()).append(" h o)\n");
+                    // ... and this program
                     c.append(noop ? "/-- Calling the method is running its lifted form. -/\n"
                         : "/-- Once the class is initialised, calling the method is running its lifted form. -/\n");
                     c.append("theorem calls_iff (env : JVM.Env)").append(lf.entryBinders()).append(" (h : Heap)");
@@ -1369,28 +1386,27 @@ public final class Emit {
                     c.append(" (o : Outcome) :\n");
                     c.append("    Calls (Prog env) ").append(an.cls(m.owner)).append(" id [").append(lf.entryValues()).append("] h o ↔\n");
                     c.append("      AReaches (Prog env) (step (Prog env)) ").append(st).append(" h o :=\n");
-                    c.append("  (JVM.calls_iff_terminates (at_prog env) rfl _ ")
-                        .append(noop ? "(" + cns + ".init_noop env h)"
-                            : "(JVM.init_started (P := Prog env) (c := " + an.cls(m.owner) + ") rfl hs)")
-                        .append(" o).trans\n");
-                    c.append("    (correct (Prog env)").append(lf.entryNames()).append(" h o)\n");
+                    c.append("  calls_iff_of (Prog env)").append(lf.entryNames()).append(" h ⟨at_prog env, ")
+                        .append(noop ? cns + ".init_noop env h"
+                            : "JVM.init_started (P := Prog env) (c := " + an.cls(m.owner) + ") rfl hs")
+                        .append("⟩ o\n");
                 } catch (Lifter.LiftFailure e) {
                     throw new IllegalStateException(e);
                 }
             }
             c.append("end ").append(ns).append("\n");
         }
-        StringBuilder all = new StringBuilder(banner).append("import Gen.Base\n");
+        StringBuilder all = new StringBuilder(banner).append("import " + PKG + ".Base\n");
         for (Map.Entry<String, StringBuilder> e : perClass.entrySet()) {
-            write(gen.resolve("Facts").resolve(e.getKey() + ".lean"), e.getValue().append("\nend Gen\n").toString());
-            all.append("import Gen.Facts.").append(e.getKey()).append("\n");
+            write(gen.resolve("Facts").resolve(e.getKey() + ".lean"), e.getValue().append("\nend " + PKG + "\n").toString());
+            all.append("import " + PKG + ".Facts.").append(e.getKey()).append("\n");
         }
         write(gen.resolve("Facts.lean"), all.toString());
 
-        write(root.resolve("Gen.lean"), banner + "import Gen.Facts\n");
+        write(root.resolve(PKG + ".lean"), banner + "import " + PKG + ".Facts\n");
 
-        write(root.resolve("out/gen/program.ir"), irText(an, subjectLabel));
-        write(root.resolve("out/gen/manifest.json"), manifest());
+        write(root.resolve(outDir() + "/program.ir"), irText(an, subjectLabel));
+        write(root.resolve(outDir() + "/manifest.json"), manifest());
     }
 
     /** A list constant, written in pieces of 200 entries. */
@@ -1417,10 +1433,10 @@ public final class Emit {
         p.append("def ").append(name).append(" : List (").append(type).append(") := ");
         for (int k = 0; k < mods; k++) {
             // (a long list literal is a deep term)
-            StringBuilder m = new StringBuilder(banner).append("import JVM.Native\n\nset_option maxRecDepth 100000\n\nnamespace Gen\n\n");
+            StringBuilder m = new StringBuilder(banner).append("import JVM.Native\n\nset_option maxRecDepth 100000\n\nnamespace " + PKG + "\n\n");
             table(m, name + "_" + k + "_", type, rows.subList(Math.min(rows.size(), k * perModule), Math.min(rows.size(), (k + 1) * perModule)));
-            write(gen.resolve("Meta").resolve(file + k + ".lean"), m.append("end Gen\n").toString());
-            imports.append("import Gen.Meta.").append(file).append(k).append("\n");
+            write(gen.resolve("Meta").resolve(file + k + ".lean"), m.append("end " + PKG + "\n").toString());
+            imports.append("import " + PKG + ".Meta.").append(file).append(k).append("\n");
             p.append(k == 0 ? "" : " ++ ").append(name).append("_").append(k).append("_");
         }
         p.append("\n\n");
@@ -1586,12 +1602,14 @@ public final class Emit {
             sb.append(", \"origin\": ").append(js(m.fromJdk ? "jdk" : "subject"));
             sb.append(", \"status\": ").append(js(s.name()));
             sb.append(", \"static\": ").append(m.isStatic);
+            sb.append(", \"private\": ").append(m.isPrivate);
+            sb.append(", \"interface\": ").append(t.classes.get(m.owner) != null && t.classes.get(m.owner).isInterface);
             sb.append(", \"instructions\": ").append(m.code.size());
             sb.append(", \"id\": ").append(m.id);
             sb.append(", \"class\": ").append(an.cls(m.owner));
             if (!m.inProgram) sb.append(", \"skip\": ").append(js(m.isAbstract ? "abstract method" : "left out (size limit)"));
             if (m.inProgram) {
-                sb.append(", \"lean\": ").append(js("Gen." + classNs.get(m.owner) + "." + methodNs.get(m.key())));
+                sb.append(", \"lean\": ").append(js(PKG + "." + classNs.get(m.owner) + "." + methodNs.get(m.key())));
                 sb.append(", \"module\": ").append(js(classNs.get(m.owner)));
                 sb.append(", \"lift\": ").append(js(liftStatus.getOrDefault(m.key(), "not lifted")));
                 int[] ln = liftLines.get(m.key());

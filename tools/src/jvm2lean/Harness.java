@@ -67,7 +67,7 @@ public final class Harness {
         this.deps = deps;
     }
 
-    private static URL[] urls(List<Path> jars) throws java.net.MalformedURLException {
+    static URL[] urls(List<Path> jars) throws java.net.MalformedURLException {
         URL[] u = new URL[jars.size()];
         for (int i = 0; i < u.length; i++) u[i] = jars.get(i).toUri().toURL();
         return u;
@@ -270,7 +270,7 @@ public final class Harness {
         "", "a", "abc", "hello", "Hello, World", "racecar", "12345", "-42", "3.14", " ", "aA", "zzz", "é", "中文",
         "a b c", "0", "madam", "listen", "silent", "()[]{}", "A man a plan", "\uD83D\uDE00", "x\ny", "TRUE"};
 
-    private static Object genArg(Class<?> t, SplittableRandom r, int k) {
+    static Object genArg(Class<?> t, SplittableRandom r, int k) {
         if (t == String.class) return k % 11 == 10 ? null : k < STRS.length ? STRS[k] : STRS[r.nextInt(STRS.length)];
         if (t == int.class) return genInt(r, k);
         if (t == long.class) return genLong(r, k);
@@ -619,12 +619,21 @@ public final class Harness {
         final String factory;
         /** An array with elements of class {@code cls} (the elements are {@code args}). */
         final boolean array;
+        /** The case's argument number {@code same} (over all its calls), already built: the
+         *  same object again ({@code target} is its recipe); -1 otherwise. */
+        final int same;
+        final Recipe target;
 
         private Recipe(Object value, String cls, String ctorDesc, Recipe[] args, String constant) {
             this(value, cls, ctorDesc, args, constant, null, false);
         }
 
         private Recipe(Object value, String cls, String ctorDesc, Recipe[] args, String constant, String factory, boolean array) {
+            this(value, cls, ctorDesc, args, constant, factory, array, -1, null);
+        }
+
+        private Recipe(Object value, String cls, String ctorDesc, Recipe[] args, String constant, String factory, boolean array,
+                       int same, Recipe target) {
             this.value = value;
             this.cls = cls;
             this.ctorDesc = ctorDesc;
@@ -632,6 +641,19 @@ public final class Harness {
             this.constant = constant;
             this.factory = factory;
             this.array = array;
+            this.same = same;
+            this.target = target;
+        }
+
+        /** The object argument number {@code i} of the case is (an alias). */
+        static Recipe same(int i, Recipe target) {
+            return new Recipe(null, null, null, null, null, null, false, i, target);
+        }
+
+        /** Whether it stands for an object, an array or a string (something an alias may share). */
+        boolean isShareable() {
+            if (same >= 0) return target.isShareable();
+            return cls != null && constant == null || value != null && (value instanceof String || value.getClass().isArray());
         }
 
         /** What the static method {@code cls.name desc} returns on these arguments. */
@@ -657,7 +679,33 @@ public final class Harness {
         }
 
         boolean isObject() {
-            return cls != null;
+            return same >= 0 ? target.isObject() : cls != null;
+        }
+
+        /** Make the argument; {@code same} refers to the arguments built before it ({@code tops}). */
+        Object build(ClassLoader cl, List<Object> tops) throws ReflectiveOperationException {
+            if (same >= 0) return tops.get(same);
+            if (cls == null || constant != null) return build(cl);
+            // (an object whose constructor arguments may refer to earlier arguments)
+            if (array) {
+                Object[] es = new Object[args.length];
+                for (int i = 0; i < es.length; i++) es[i] = args[i].build(cl, tops);
+                Object arr = java.lang.reflect.Array.newInstance(Class.forName(cls.replace('/', '.'), false, cl), es.length);
+                for (int i = 0; i < es.length; i++) java.lang.reflect.Array.set(arr, i, es[i]);
+                return arr;
+            }
+            Class<?> c = Class.forName(cls.replace('/', '.'), false, cl);
+            Class<?>[] ps = paramTypes(ctorDesc, cl);
+            Object[] as = new Object[ps.length];
+            for (int i = 0; i < ps.length; i++) as[i] = args[i].build(cl, tops);
+            if (factory != null) {
+                Method f = c.getDeclaredMethod(factory, ps);
+                f.setAccessible(true);
+                return f.invoke(null, as);
+            }
+            java.lang.reflect.Constructor<?> k = c.getDeclaredConstructor(ps);
+            k.setAccessible(true);
+            return k.newInstance(as);
         }
 
         /**
@@ -709,6 +757,10 @@ public final class Harness {
 
         /** The lines of a cases file that describe the argument, for a parameter of type {@code t}. */
         void lines(Class<?> t, Analysis an, ClassLoader cl, List<String> out) throws ClassNotFoundException {
+            if (same >= 0) {
+                out.add("same " + same);
+                return;
+            }
             if (cls == null) {
                 // (a string may stand for a parameter of a more general type)
                 out.add(value instanceof String str ? "str " + Ir.hex(str) : showArg(value, t));
@@ -784,6 +836,61 @@ public final class Harness {
                 why[0] = "large-array";
                 return null;
             }
+        } catch (TooLarge e) {
+            why[0] = "large-array";
+            return null;
+        } catch (VirtualMachineError e) {
+            why[0] = "resource:" + e.getClass().getSimpleName();
+            return null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            why[0] = (e instanceof LinkageError ? "linkage:" : "harness:") + e;
+            return null;
+        }
+    }
+
+    /**
+     * A case of several calls (a sequence), or of arguments that are the same object (aliases):
+     * each call's arguments are built before it, after the calls before it, and may be
+     * arguments built before (Recipe.same); the outcome is that of the last call, or of the
+     * first that does not return, then the arguments of all the calls as they are then.  As
+     * Run/Text.lean's caseScript does.
+     */
+    static String runCalls(Method[] ms, Recipe[][] rs, ClassLoader cl, String[] why) {
+        List<Object> tops = new ArrayList<>();
+        List<Recipe> topRecipes = new ArrayList<>();
+        try {
+            Object v = null;
+            for (int c = 0; c < ms.length; c++) {
+                int before = tops.size();
+                Object[] built = new Object[rs[c].length];
+                try {
+                    for (int i = 0; i < built.length; i++) {
+                        built[i] = rs[c][i].build(cl, tops);
+                        tops.add(built[i]);
+                        topRecipes.add(rs[c][i]);
+                    }
+                } catch (InvocationTargetException e) {
+                    Throwable t = e.getCause();
+                    why[0] = notComparable(t);
+                    if (why[0] != null) return null;
+                    // (the arguments of the calls before: those of this call are not all there)
+                    return showThrown(t) + showAfter(tops.subList(0, before).toArray(),
+                        topRecipes.subList(0, before).toArray(new Recipe[0]), new Dump());
+                }
+                boolean st = Modifier.isStatic(ms[c].getModifiers());
+                Object recv = st ? null : built[0];
+                Object[] args = st ? built : java.util.Arrays.copyOfRange(built, 1, built.length);
+                try {
+                    v = ms[c].invoke(recv, args);
+                } catch (InvocationTargetException e) {
+                    Throwable t = e.getCause();
+                    why[0] = notComparable(t);
+                    if (why[0] != null) return null;
+                    return showThrown(t) + showAfter(tops.toArray(), topRecipes.toArray(new Recipe[0]), new Dump());
+                }
+            }
+            Dump d = new Dump();
+            return showReturn(v, ms[ms.length - 1].getReturnType(), d) + showAfter(tops.toArray(), topRecipes.toArray(new Recipe[0]), d);
         } catch (TooLarge e) {
             why[0] = "large-array";
             return null;
@@ -1254,6 +1361,102 @@ public final class Harness {
         return Recipe.make(internal(c), descriptor(ctor), as);
     }
 
+    /** Cases per method whose arguments share an object, and as many of two calls in sequence
+     *  (-Djvm2lean.extra=N; 0: none). */
+    static final int EXTRA = Integer.getInteger("jvm2lean.extra", 2);
+
+    /** An earlier argument (of {@code ps}) that a parameter of type {@code t} can take, or -1. */
+    private static int sharable(Recipe[] rs, Class<?>[] ps, Class<?> t, SplittableRandom r) {
+        if (t.isPrimitive()) return -1;
+        List<Integer> js = new ArrayList<>();
+        for (int j = 0; j < rs.length; j++) if (rs[j] != null && rs[j].isShareable() && t.isAssignableFrom(ps[j])) js.add(j);
+        return js.isEmpty() ? -1 : js.get(r.nextInt(js.size()));
+    }
+
+    /**
+     * Make two arguments share an object: a later argument is an earlier one, or (if no
+     * parameter can take an earlier argument) an argument of the constructor of a later
+     * argument is.  False if neither is possible.
+     */
+    private boolean alias(Recipe[] rs, Class<?>[] ps, SplittableRandom r) {
+        List<int[]> pairs = new ArrayList<>();
+        for (int i = 1; i < rs.length; i++) {
+            if (ps[i].isPrimitive()) continue;
+            for (int j = 0; j < i; j++) if (rs[j] != null && rs[j].isShareable() && ps[i].isAssignableFrom(ps[j])) pairs.add(new int[] {j, i});
+        }
+        if (!pairs.isEmpty()) {
+            int[] p = pairs.get(r.nextInt(pairs.size()));
+            rs[p[1]] = Recipe.same(p[0], rs[p[0]]);
+            return true;
+        }
+        // an object reachable from another argument: an argument of a constructor
+        for (int i = 1; i < rs.length; i++) {
+            Recipe x = rs[i];
+            if (x == null || x.cls == null || x.ctorDesc == null || x.array || x.constant != null || x.factory != null) continue;
+            Class<?>[] cps;
+            try {
+                cps = paramTypes(x.ctorDesc, scan);
+            } catch (ClassNotFoundException | LinkageError e) {
+                continue;
+            }
+            for (int q = 0; q < cps.length; q++) {
+                int j = sharable(java.util.Arrays.copyOf(rs, i), java.util.Arrays.copyOf(ps, i), cps[q], r);
+                if (j < 0) continue;
+                Recipe[] as = x.args.clone();
+                as[q] = Recipe.same(j, rs[j]);
+                rs[i] = Recipe.make(x.cls, x.ctorDesc, as);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The method as the harness invokes it, or null if it does not test it (the reason in
+     *  {@code notTested}, unless it is no method the summary lists). */
+    private Method eligible(MethodIr m, Map<String, String> notTested) {
+        String key = m.key();
+        if (!m.inProgram || m.isNative && !m.isModelled) return null;
+        if (!m.isStatic) {
+            if (m.fromJdk || m.isNative) return null;
+            if (m.name.equals("<init>")) {
+                notTested.put(key, "constructor (run where the harness makes an object)");
+                return null;
+            }
+        }
+        if (m.name.equals("<clinit>")) return null;
+        if (SKIP != null && SKIP.matcher(key).find()) return null;
+        if (m.fromJdk && (SUBJECT_ONLY || !an.locallyClean(m))) return null;
+        // JDK-internal classes are not API: their methods may rely on the caller for memory
+        // safety (jdk.internal.util.DecimalDigits.uncheckedGetCharsUTF16 writes through
+        // Unsafe without a bounds check; random arguments crash the JVM)
+        if (m.fromJdk && classesOfJdk(m.owner) && !m.owner.startsWith("java/") && !m.owner.startsWith("javax/")) return null;
+        String why0 = unsafe(m);
+        if (why0 != null) {
+            notTested.put(key, why0);
+            return null;
+        }
+        Method probe;
+        try {
+            probe = find(m, m.fromJdk ? ClassLoader.getPlatformClassLoader() : scan);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            notTested.put(key, "cannot be invoked reflectively: " + e.getClass().getSimpleName());
+            return null;
+        }
+        if (probe == null) {
+            if (!m.fromJdk) notTested.put(key, "signature outside the harness's input generators");
+            return null;
+        }
+        // the types of the arguments of a case: for an instance method, the receiver first
+        Class<?>[] ps = probe.getParameterTypes();
+        if (!m.isStatic) {
+            if (genRecipe(probe.getDeclaringClass(), new SplittableRandom(0), 0, 2, true) == null) {
+                notTested.put(key, "instance method of a class the harness cannot make an object of");
+                return null;
+            }
+        }
+        return probe;
+    }
+
     public void run(Path casesOut, Path expectedOut, Path summaryOut) throws Exception {
         ClassLoader depLoader = new URLClassLoader(urls(deps), Harness.class.getClassLoader());
         scan = new SubjectLoader(classesDir, depLoader, false);
@@ -1282,47 +1485,25 @@ public final class Harness {
             System.setOut(sink);
             System.setErr(sink);
             System.setIn(java.io.InputStream.nullInputStream());
+            // the methods a sequence may call after another: of the same class, tested themselves
+            Map<String, List<MethodIr>> partners = new TreeMap<>();
+            Map<MethodIr, Method> probes = new HashMap<>();
+            if (EXTRA > 0) {
+                for (MethodIr x : an.program) {
+                    if (x == null || x.fromJdk) continue;
+                    Method px = eligible(x, new TreeMap<>());
+                    if (px == null) continue;
+                    probes.put(x, px);
+                    partners.computeIfAbsent(x.owner, o -> new ArrayList<>()).add(x);
+                }
+            }
             for (MethodIr m : an.program) {
                 if (m == null) continue;
                 String key = m.key();
-                if (!m.inProgram || m.isNative && !m.isModelled) continue;
-                if (!m.isStatic) {
-                    if (m.fromJdk || m.isNative) continue;
-                    if (m.name.equals("<init>")) {
-                        notTested.put(key, "constructor (run where the harness makes an object)");
-                        continue;
-                    }
-                }
-                if (m.name.equals("<clinit>")) continue;
-                if (SKIP != null && SKIP.matcher(key).find()) continue;
-                if (m.fromJdk && (SUBJECT_ONLY || !an.locallyClean(m))) continue;
-                // JDK-internal classes are not API: their methods may rely on the caller for memory
-                // safety (jdk.internal.util.DecimalDigits.uncheckedGetCharsUTF16 writes through
-                // Unsafe without a bounds check; random arguments crash the JVM)
-                if (m.fromJdk && classesOfJdk(m.owner) && !m.owner.startsWith("java/") && !m.owner.startsWith("javax/")) continue;
-                String why0 = unsafe(m);
-                if (why0 != null) {
-                    notTested.put(key, why0);
-                    continue;
-                }
-                Method probe;
-                try {
-                    probe = find(m, m.fromJdk ? ClassLoader.getPlatformClassLoader() : scan);
-                } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-                    notTested.put(key, "cannot be invoked reflectively: " + e.getClass().getSimpleName());
-                    continue;
-                }
-                if (probe == null) {
-                    if (!m.fromJdk) notTested.put(key, "signature outside the harness's input generators");
-                    continue;
-                }
-                // the types of the arguments of a case: for an instance method, the receiver first
+                Method probe = eligible(m, notTested);
+                if (probe == null) continue;
                 Class<?>[] ps = probe.getParameterTypes();
                 if (!m.isStatic) {
-                    if (genRecipe(probe.getDeclaringClass(), new SplittableRandom(0), 0, 2, true) == null) {
-                        notTested.put(key, "instance method of a class the harness cannot make an object of");
-                        continue;
-                    }
                     Class<?>[] withReceiver = new Class<?>[ps.length + 1];
                     withReceiver[0] = probe.getDeclaringClass();
                     System.arraycopy(ps, 0, withReceiver, 1, ps.length);
@@ -1390,6 +1571,92 @@ public final class Harness {
                     ew.println(id + " " + outcome);
                     emitted++;
                 }
+                // cases whose arguments share an object, and cases of two calls on the same objects
+                if (!m.fromJdk && EXTRA > 0) {
+                    SplittableRandom xr = new SplittableRandom(seed ^ (0x2545F4914F6CDD1DL * key.hashCode()) ^ 0x51L);
+                    for (int k = 0; k < 2 * EXTRA; k++) {
+                        boolean seq = k % 2 == 1;
+                        Recipe[] first = new Recipe[ps.length];
+                        for (int i = 0; i < ps.length; i++) first[i] = genRecipe(ps[i], xr, 1000 + 64 * k + i, 2, i == 0 && !m.isStatic);
+                        List<MethodIr> irs = new ArrayList<>(List.of(m));
+                        List<Recipe[]> calls = new ArrayList<>();
+                        List<Class<?>[]> types = new ArrayList<>();
+                        calls.add(first);
+                        types.add(ps);
+                        if (!seq) {
+                            if (!alias(first, ps, xr)) continue;   // nothing two parameters can share
+                        } else {
+                            List<MethodIr> cands = new ArrayList<>();
+                            for (MethodIr x : partners.getOrDefault(m.owner, List.of())) if (x.isStatic == m.isStatic) cands.add(x);
+                            MethodIr m2 = cands.isEmpty() || xr.nextInt(2) == 0 ? m : cands.get(xr.nextInt(cands.size()));
+                            Method p2 = m2 == m ? probe : probes.get(m2);
+                            if (p2 == null) continue;
+                            Class<?>[] ps2 = p2.getParameterTypes();
+                            if (!m2.isStatic) {
+                                Class<?>[] w = new Class<?>[ps2.length + 1];
+                                w[0] = p2.getDeclaringClass();
+                                System.arraycopy(ps2, 0, w, 1, ps2.length);
+                                ps2 = w;
+                            }
+                            Recipe[] second = new Recipe[ps2.length];
+                            for (int i = 0; i < ps2.length; i++) {
+                                if (i == 0 && !m2.isStatic) {
+                                    second[0] = Recipe.same(0, first[0]);          // the same receiver
+                                    continue;
+                                }
+                                int j = xr.nextInt(2) == 0 ? sharable(first, ps, ps2[i], xr) : -1;
+                                second[i] = j >= 0 ? Recipe.same(j, first[j]) : genRecipe(ps2[i], xr, 1000 + 64 * k + 32 + i, 2, false);
+                            }
+                            irs.add(m2);
+                            calls.add(second);
+                            types.add(ps2);
+                        }
+                        String[] why = new String[1];
+                        String preflight;
+                        String outcome;
+                        Recipe[][] rs = calls.toArray(new Recipe[0][]);
+                        try {
+                            ClassLoader instrL = new SubjectLoader(classesDir, depLoader, true);
+                            Method[] ims = new Method[irs.size()];
+                            for (int c = 0; c < ims.length; c++) ims[c] = find(irs.get(c), instrL);
+                            Budget.reset(TICKS);
+                            preflight = runCallsInThread(ims, rs, instrL, why);
+                            if (preflight == null) {
+                                skipped++;
+                                skipWhy.merge(why[0], 1, Integer::sum);
+                                if ("time".equals(why[0])) break;
+                                continue;
+                            }
+                            ClassLoader plainL = new SubjectLoader(classesDir, depLoader, false);
+                            Method[] pms = new Method[irs.size()];
+                            for (int c = 0; c < pms.length; c++) pms[c] = find(irs.get(c), plainL);
+                            outcome = runCallsInThread(pms, rs, plainL, why);
+                        } catch (ReflectiveOperationException | LinkageError e) {
+                            skipped++;
+                            skipWhy.merge("harness:" + e.getClass().getSimpleName(), 1, Integer::sum);
+                            continue;
+                        }
+                        if (outcome == null || !outcome.equals(preflight)) {
+                            skipped++;
+                            skipWhy.merge(outcome == null ? why[0] : "run differs from the instrumented run", 1, Integer::sum);
+                            if (outcome == null && "time".equals(why[0])) break;
+                            continue;
+                        }
+                        String id = "m" + m.id + (seq ? "_s" : "_a") + k;
+                        cw.println("case " + id + " " + an.cls(m.owner) + " " + m.id + " " + FUEL + callKind);
+                        List<String> argLines = new ArrayList<>();
+                        for (int i = 0; i < ps.length; i++) first[i].lines(ps[i], an, scan, argLines);
+                        for (int c = 1; c < calls.size(); c++) {
+                            MethodIr x = irs.get(c);
+                            String kind = x.isStatic ? "" : Modifier.isPrivate((x == m ? probe : probes.get(x)).getModifiers()) ? " special" : " virtual";
+                            argLines.add("then " + an.cls(x.owner) + " " + x.id + kind);
+                            for (int i = 0; i < calls.get(c).length; i++) calls.get(c)[i].lines(types.get(c)[i], an, scan, argLines);
+                        }
+                        for (String l : argLines) cw.println(l);
+                        ew.println(id + " " + outcome);
+                        emitted++;
+                    }
+                }
                 tested++;
                 cases += emitted;
                 inconclusive += skipped;
@@ -1433,7 +1700,7 @@ public final class Harness {
         return out == null ? "inconclusive " + why[0] : out;
     }
 
-    private static Object parseArg(String spec, Class<?> t) {
+    static Object parseArg(String spec, Class<?> t) {
         String[] f = spec.trim().split("\\s+");
         if (f[0].equals("null")) return null;
         if (f[0].equals("str")) {
@@ -1686,7 +1953,7 @@ public final class Harness {
         }
         // the directories of the class path: every test environment has exactly their files
         // (the JDK looks there for resources: the files of services, of resource bundles)
-        for (String entry : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+        for (String entry : programClassPath()) {
             if (entry.isEmpty()) continue;
             Path dir = Path.of(entry).toAbsolutePath().normalize();
             if (!Files.isDirectory(dir)) continue;
@@ -1718,13 +1985,30 @@ public final class Harness {
         if (SANDBOX != null) sb.append("sandbox ").append(Ir.hex(SANDBOX.toString())).append('\n');
         Method vm = raw.getDeclaredMethod("vmProperties");
         vm.setAccessible(true);
-        for (String s : (String[]) vm.invoke(null)) if (s != null) sb.append("vmprop ").append(Ir.hex(s)).append('\n');
+        String[] props = (String[]) vm.invoke(null);
+        for (int i = 0; i < props.length; i++) {
+            String s = props[i];
+            if (s == null) continue;
+            // (the class path as the program would have it: without the harness's replay resolver)
+            if (i > 0 && "java.class.path".equals(props[i - 1])) s = String.join(java.io.File.pathSeparator, programClassPath());
+            sb.append("vmprop ").append(Ir.hex(s)).append('\n');
+        }
         Method pf = raw.getDeclaredMethod("platformProperties");
         pf.setAccessible(true);
         for (String s : (String[]) pf.invoke(null)) sb.append("platprop ").append(s == null ? "null" : Ir.hex(s)).append('\n');
         sb.append("stdin ").append(Ir.hex(STDIN)).append('\n');
         for (String w : WARM) sb.append("warm ").append(Ir.hex(w)).append('\n');
         return sb.toString();
+    }
+
+    /** The entries of this JVM's class path that the program sees: not the directory of the
+     *  resolver of replayed exchanges (out/tools-replay), which only HotSpot's side has. */
+    static List<String> programClassPath() {
+        List<String> out = new ArrayList<>();
+        for (String e : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+            if (!Path.of(e.isEmpty() ? "." : e).getFileName().toString().equals("tools-replay")) out.add(e);
+        }
+        return out;
     }
 
     /** What every run finds on its standard input (the model's test environments are given the same bytes). */
@@ -1758,6 +2042,14 @@ public final class Harness {
 
     private static String runInThread(Method m, Object[] args, Recipe[] recipes, ClassLoader cl, String[] why)
         throws InterruptedException {
+        return runInThread(() -> run(m, args, recipes, cl, why), why);
+    }
+
+    private static String runCallsInThread(Method[] ms, Recipe[][] rs, ClassLoader cl, String[] why) throws InterruptedException {
+        return runInThread(() -> runCalls(ms, rs, cl, why), why);
+    }
+
+    private static String runInThread(java.util.function.Supplier<String> body, String[] why) throws InterruptedException {
         // The JDK sets the property user.timezone when it first needs the default time zone; a
         // run of the model starts before that.  (The harness runs all cases in one JVM.)
         if (!TIME_ZONE_GIVEN) System.clearProperty("user.timezone");
@@ -1781,7 +2073,7 @@ public final class Harness {
         Thread t = new Thread(null, () -> {
             long before = mx.getCurrentThreadAllocatedBytes();
             try {
-                out[0] = run(m, args, recipes, cl, why);
+                out[0] = body.get();
             } catch (Throwable e) {
                 why[0] = "resource:" + e.getClass().getSimpleName();
             }

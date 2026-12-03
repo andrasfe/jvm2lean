@@ -15,7 +15,7 @@ JDK_VERSION=25.0.2
 # native methods behind them, are those of one system — the model's are these.
 JDK_PLATFORM="Darwin arm64"
 # JDK methods that are lifted too, because specifications reason about them (a regex on method keys).
-LIFT_LIB='^java/lang/Math\.(abs|max|min):\((I|II|J|JJ)\)'
+LIFT_LIB='^(java/lang/Math\.(abs|max|min):\((I|II|J|JJ)\)|java/lang/String\.(length:\(\)I|coder:\(\)B|isLatin1:\(\)Z|charAt:\(I\)C|checkIndex:\(II\)V|indexOf:\(I\)I)|java/lang/StringLatin1\.(charAt:\(\[BI\)C|indexOf:\(\[BIII\)I|canEncode:\(I\)Z|indexOfChar:\(\[BIII\)I)|java/lang/StringUTF16\.(charAt:\(\[BI\)C|getChar:\(\[BI\)C|length:\(\[B\)I|checkIndex:\(I\[B\)V|indexOf:\(\[BIII\)I|indexOfChar:\(\[BIII\)I)|jdk/internal/util/Preconditions\.checkIndex:\(IILjava/util/function/BiFunction;\)I|java/lang/StringBuilder\.(length:\(\)I|<init>:\(\)V|append:\(C\)Ljava/lang/StringBuilder;|toString:\(\)Ljava/lang/String;)|java/lang/AbstractStringBuilder\.(<init>:\(I\)V|append:\(C\)Ljava/lang/AbstractStringBuilder;|needsNewBuffer:\(\[BBIB\)Z|ensureCapacityNewCoder:\(\[BBIIB\)\[B|newCapacity:\(\[BBI\)I|isLatin1:\(B\)Z|isLatin1:\(\)Z|getValue:\(\)\[B|length:\(\)I)|java/lang/StringLatin1\.coderFromChar:\(C\)B|jdk/internal/util/ArraysSupport\.newLength:\(III\)I|java/util/Arrays\.(copyOf:\(\[BI\)\[B|copyOfRange:\(\[BII\)\[B)|java/lang/String\.<init>:\(Ljava/lang/AbstractStringBuilder;Ljava/lang/Void;\)V)'
 # Seeds and sizes of the differential test campaigns.
 CONFORMANCE_SEED=7
 CONFORMANCE_CLASSES=600

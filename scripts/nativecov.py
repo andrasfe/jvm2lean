@@ -46,7 +46,23 @@ def main():
           f"{len(seen)} native methods in the test programs, {len(missing)} of the model's in no program")
     for (f, n), k in missing:
         print(f"  {f}:{n}  {k}")
-    return 1 if missing else 0
+    # ... and one the converter knows as the model's: in the generated program a native method
+    # that it does not know is an instruction outside the model, whatever the model has for it.
+    # (The natives of Unsafe, matched by the method's name alone, are the converter's by a pattern.)
+    import os
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    names = sorted(k for k in full if k not in ALLOWED and not k.endswith(":"))
+    r = subprocess.run(["java", "-cp", os.path.join(root, "out", "tools"), "jvm2lean.Main", "modelled"],
+                       input="\n".join(names), capture_output=True, text=True)
+    unknown = [k for k in r.stdout.split("\n") if k.strip()]
+    if r.returncode != 0:
+        print("nativecov: the converter could not be asked (out/tools: scripts/build_tools.sh)\n" + r.stderr[-500:])
+        return 1
+    print(f"nativecov: {len(unknown)} of the model's native methods are not the model's for the converter (Transcriber.MODELED_NATIVES)")
+    for k in unknown:
+        print(f"  {full[k][0]}:{full[k][1]}  {k}")
+    return 1 if missing or unknown else 0
 
 
 if __name__ == "__main__":

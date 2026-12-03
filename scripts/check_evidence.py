@@ -69,11 +69,15 @@ def main():
     tests = json.load(open(tests_path))["assertions"] if os.path.exists(tests_path) else []
     theorems = set(l.strip() for l in open(theorems_path) if l.strip())
     lk = lock()
-    subject_dir = os.path.join(ROOT, "subjects", lk["SUBJECT_NAME"])
-    head = subprocess.run(["git", "-C", subject_dir, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     errors = []
-    if head != lk["SUBJECT_COMMIT"]:
-        errors.append(f"subject checkout is at {head}, lock file says {lk['SUBJECT_COMMIT']}")
+    if "sources" in reg:
+        # another subject: its sources as fetched with their SHA-256 (scripts/convert_lang3.sh)
+        subject_dir = os.path.join(ROOT, reg["sources"])
+    else:
+        subject_dir = os.path.join(ROOT, "subjects", lk["SUBJECT_NAME"])
+        head = subprocess.run(["git", "-C", subject_dir, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        if head != lk["SUBJECT_COMMIT"]:
+            errors.append(f"subject checkout is at {head}, lock file says {lk['SUBJECT_COMMIT']}")
     src_zip = os.path.join(java_home(), "lib", "src.zip")
 
     # 1. evidence quotes
@@ -129,7 +133,13 @@ def main():
         for cx in c.get("counterexamples", []):
             requests.append((c["id"], c["method"], cx))
 
-    # 3. no uncited specification
+    # 3. no uncited specification (a theorem may be cited by the registry of another subject)
+    specs = os.path.dirname(os.path.dirname(os.path.abspath(registry_path)))
+    for d in sorted(os.listdir(specs)):
+        other = os.path.join(specs, d, "registry.json")
+        if os.path.exists(other) and os.path.abspath(other) != os.path.abspath(registry_path):
+            for c in json.load(open(other))["claims"]:
+                cited.update(c.get("theorems", []) + c.get("lemmas", []))
     for th in sorted(theorems):
         if th.startswith("Specs.") and th not in cited:
             errors.append(f"theorem {th} is not cited by any claim or test assertion")
@@ -162,7 +172,8 @@ def main():
               "counterexamplesReproduced": len(requests), "specTheorems": sum(1 for t in theorems if t.startswith("Specs.")),
               "errors": errors}
     os.makedirs(os.path.join(ROOT, "out", "specs"), exist_ok=True)
-    json.dump(report, open(os.path.join(ROOT, "out", "specs", "evidence_report.json"), "w"), indent=1)
+    name = "evidence_report.json" if "sources" not in reg else "evidence_report_" + os.path.basename(os.path.dirname(os.path.abspath(registry_path))) + ".json"
+    json.dump(report, open(os.path.join(ROOT, "out", "specs", name), "w"), indent=1)
     print(json.dumps({k: v for k, v in report.items() if k != "errors"}))
     for e in errors:
         print("ERROR " + e, file=sys.stderr)

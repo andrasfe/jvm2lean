@@ -19,6 +19,10 @@ root = "Run.Main"
 [[lean_lib]]
 name = "Gen"
 
+# The second subject (scripts/lang3.lock): a slice of Apache Commons Lang, generated the same way.
+[[lean_lib]]
+name = "GenLang3"
+
 # Kernel-level axiom audit (CI gate): `lake exe audit <out-file> <root modules...>`.
 [[lean_exe]]
 name = "audit"

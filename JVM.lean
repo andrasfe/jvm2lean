@@ -5,6 +5,7 @@ import JVM.Semantics
 import JVM.Zip
 import JVM.Native
 import JVM.Exec
+import JVM.Entry
 import JVM.Lift
 import JVM.Tactics
 import JVM.Facts
@@ -12,3 +13,4 @@ import JVM.Props
 import JVM.Steps
 import JVM.Threads
 import JVM.ThreadsOne
+import JVM.RelyGuarantee

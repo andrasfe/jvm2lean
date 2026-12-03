@@ -113,12 +113,15 @@ syntax:30 term:30 " ||⟪" num "⟫&& " term:31 : term
 macro_rules | `($a ||⟪$n⟫&& $b) => `(mutOrAnd $n $a (fun _ => $b))
 
 /-- A method of a bit vector with one more argument (`x.slt y`), and those that mutants call
-    in its place. -/
-@[inline] def BitVec.mutM {w : Nat} {γ : Type u} {β : Type v} (x : BitVec w) (alts : List (Nat × (BitVec w → γ → β)))
+    in its place.  Not inlined, and the mutants are asked about one by one with `x` and `y` in
+    hand: a search of the list of mutants — a constant — with a function is something the
+    compiler computes once, before the program runs and with no switch on, and the mutants
+    were then never switched on while cases ran. -/
+@[noinline] def BitVec.mutM {w : Nat} {γ : Type u} {β : Type v} (x : BitVec w) (alts : List (Nat × (BitVec w → γ → β)))
     (f : BitVec w → γ → β) (y : γ) : β :=
-  match alts.find? (fun p => mutantIs p.1) with
-  | some p => p.2 x y
-  | none => f x y
+  match alts with
+  | [] => f x y
+  | p :: rest => match mutantIs p.1 with | true => p.2 x y | false => BitVec.mutM x rest f y
 
 /-- `x.signExtend v`, or — as mutant `n` — `x.setWidth v`; and the other way round. -/
 @[inline] def BitVec.mutSignZero {w : Nat} (x : BitVec w) (n : Nat) (v : Nat) : BitVec v :=

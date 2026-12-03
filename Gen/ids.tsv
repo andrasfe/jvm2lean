@@ -4735,6 +4735,9 @@ C	java/lang/invoke/MethodType$OffsetHolder	9734
 C	java/lang/invoke/MethodTypeForm	2703
 C	java/lang/invoke/ModelHandles	9735
 C	java/lang/invoke/ModelHandles$$Indy$1	9736
+C	java/lang/invoke/ModelLinkers	11776
+C	java/lang/invoke/ModelLinkers$$Indy$1	11777
+C	java/lang/invoke/ModelLinkers$$Indy$2	11778
 C	java/lang/invoke/NativeMethodHandle	2704
 C	java/lang/invoke/NativeMethodHandle$Lazy	9737
 C	java/lang/invoke/ResolvedMethodName	7123
@@ -37913,6 +37916,10 @@ M	java/lang/invoke/ModelHandles.callV:(Ljava/lang/invoke/MemberName;I[Ljava/lang
 M	java/lang/invoke/ModelHandles.fieldAccess:(Ljava/lang/invoke/MemberName;[Ljava/lang/Object;)Ljava/lang/Object;	52389
 M	java/lang/invoke/ModelHandles.invokeBoxed:(Ljava/lang/invoke/MethodHandle;[Ljava/lang/Object;)Ljava/lang/Object;	52390
 M	java/lang/invoke/ModelHandles.invokeFunction:(Ljava/lang/invoke/LambdaForm$NamedFunction;[Ljava/lang/Object;)Ljava/lang/Object;	52391
+M	java/lang/invoke/ModelLinkers$$Indy$1.concat:(Ljava/lang/String;)Ljava/lang/String;	66154
+M	java/lang/invoke/ModelLinkers$$Indy$2.concat:(Ljava/lang/String;)Ljava/lang/String;	66155
+M	java/lang/invoke/ModelLinkers.toInt:(Ljava/lang/Object;)I	66156
+M	java/lang/invoke/ModelLinkers.varHandle:(Ljava/lang/invoke/MethodType;[Ljava/lang/Object;)Ljava/lang/Object;	66157
 M	java/lang/invoke/NativeMethodHandle$Lazy.<clinit>:()V	52392
 M	java/lang/invoke/NativeMethodHandle.<clinit>:()V	52393
 M	java/lang/invoke/NativeMethodHandle.<init>:(Ljava/lang/invoke/MethodType;Ljava/lang/invoke/LambdaForm;Ljdk/internal/foreign/abi/NativeEntryPoint;)V	52394
@@ -65562,6 +65569,7 @@ M	jvm2lean/Boot.define1:(Ljava/lang/ClassLoader;Ljava/lang/String;[BIILjava/secu
 M	jvm2lean/Boot.enumValues:(Ljava/lang/Class;)[Ljava/lang/Object;	36190
 M	jvm2lean/Boot.fileNotFound:(Ljava/lang/String;)V	44742
 M	jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;	38684
+M	jvm2lean/Boot.illegalAccess:(Ljava/lang/String;)V	66150
 M	jvm2lean/Boot.illegalAccessError:(Ljava/lang/String;)V	54490
 M	jvm2lean/Boot.illegalArgument:(Ljava/lang/String;)V	54491
 M	jvm2lean/Boot.illegalArgumentBare:(Ljava/lang/String;)V	54492
@@ -65570,6 +65578,8 @@ M	jvm2lean/Boot.imageHas:(Ljava/lang/String;Ljava/lang/String;)Z	44744
 M	jvm2lean/Boot.incompatibleClassChange:(Ljava/lang/String;)V	54493
 M	jvm2lean/Boot.indexOutOfBounds:(Ljava/lang/String;)V	44745
 M	jvm2lean/Boot.init:(Ljava/lang/Class;)V	36191
+M	jvm2lean/Boot.instantiation:(Ljava/lang/String;)V	66151
+M	jvm2lean/Boot.instantiationBare:(Ljava/lang/String;)V	66152
 M	jvm2lean/Boot.interrupted:(Ljava/lang/String;)V	44746
 M	jvm2lean/Boot.interruptedException:(Ljava/lang/String;)V	44747
 M	jvm2lean/Boot.ioException:(Ljava/lang/String;)V	44748
@@ -65593,6 +65603,7 @@ M	jvm2lean/Boot.reflInit:(Ljava/lang/reflect/Executable;)V	38694
 M	jvm2lean/Boot.reflReturnKind:(Ljava/lang/reflect/Method;)I	38695
 M	jvm2lean/Boot.registerLoaders:(Ljava/lang/ClassLoader;Ljava/lang/ClassLoader;)V	44749
 M	jvm2lean/Boot.setCurrentThread:(Ljava/lang/Thread;)V	36192
+M	jvm2lean/Boot.throwIt:(Ljava/lang/Throwable;)V	66153
 M	jvm2lean/Boot.unixException:(Ljava/lang/String;)V	54499
 M	org/apache/commons/collections4/FluentIterable.<init>:()V	29452
 M	org/apache/commons/collections4/FluentIterable.toString:()Ljava/lang/String;	29453

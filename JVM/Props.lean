@@ -7,6 +7,8 @@
   mutant of the model that breaks one of them as caught.
 -/
 import JVM.Native
+import JVM.Entry
+import JVM.Facts
 
 set_option linter.unusedSimpArgs false
 
@@ -627,5 +629,657 @@ theorem memory_string :
     ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 0]).bind fun h => cstring h x.2.toNat) = some [65] := by decide
 theorem memory_string_open :
     ((allocated 3).bind fun x => (x.1.writeBytes 0 0 [65, 66]).bind fun h => cstring h x.2.toNat) = none := by decide
+
+/-! ### Keep-alive options and hardware addresses
+
+Which keep-alive values a system refuses, and what hardware address an interface has, are
+the system's: the tests see the values of one machine. -/
+
+/-- What setting a keep-alive option of socket 7 comes to: the value the socket has then, or
+    why the model has none. -/
+def keepSet (h : Heap) (v : I32) : String × Option Nat :=
+  match keepAliveSet h 7#32 "keep-alive idle" v with
+  | .ret _ h' => ("set", h'.sget 7 "keep-alive idle")
+  | .fail (.unsupported what) => (what, none)
+  | _ => ("other", none)
+
+/-- The values from 1 to 32767 are set; others are the system's to refuse. -/
+theorem keep_least : keepSet (newSocket false false) 1#32 = ("set", some 1) := by decide
+theorem keep_most : keepSet (newSocket false false) 32767#32 = ("set", some 32767) := by decide
+theorem keep_none : keepSet (newSocket false false) 0#32 = ("a keep-alive value that a system may refuse", none) := by decide
+theorem keep_negative : keepSet (newSocket false false) (-1#32) = ("a keep-alive value that a system may refuse", none) := by decide
+theorem keep_more : keepSet (newSocket false false) 32768#32 = ("a keep-alive value that a system may refuse", none) := by decide
+/-- Of a connection socket: not of a datagram socket, not of what is no socket. -/
+theorem keep_datagrams :
+    keepSet (newSocket true false) 5#32 = ("a keep-alive option of a socket that is no connection socket", none) := by decide
+theorem keep_no_socket : keepSet ({} : Heap) 5#32 = ("a descriptor that is no socket of the model", none) := by decide
+
+/-- A keep-alive option read: the value and the number of questions asked. -/
+def keepGet (h : Heap) : String × Option Value × Nat :=
+  match keepAliveGet twoEnv h 7#32 "keep-alive idle" with
+  | .ret v h' => ("read", v, h'.asked)
+  | .fail (.unsupported what) => (what, none, 0)
+  | _ => ("other", none, 0)
+
+/-- What the program has set, without a question; the environment's, with one. -/
+theorem keep_read_set : keepGet ((newSocket false false).sset 7 "keep-alive idle" 60) = ("read", some (.int 60#32), 0) := by decide
+theorem keep_read_own : keepGet (newSocket false false) = ("read", some (.int 2#32), 1) := by decide
+theorem keep_read_datagrams :
+    keepGet (newSocket true false) = ("a keep-alive option of a socket that is no connection socket", none, 0) := by decide
+theorem keep_read_no_socket : keepGet ({} : Heap) = ("a descriptor that is no socket of the model", none, 0) := by decide
+
+/-- An environment in which every interface has the hardware address `mac`. -/
+def macEnv (mac : List Nat) : Env :=
+  { answer := fun _ _ _ => 0#64, hash := fun _ => 0#32, vmProps := [], platformProps := [],
+    text := fun _ what _ => if what = "hardware address of interface" then .ok mac else .error [] }
+
+/-- The hardware address the program gets (none: `null`), and the number of questions. -/
+def macOf (env : Env) : Option (Option (List Nat) × Nat) :=
+  match netCall env netMeta oneClass "java/net/NetworkInterface.getMacAddr0:([BLjava/lang/String;I)[B"
+      [.ref .null, .ref .null, .int 1#32] ({} : Heap) with
+  | some (.ret (some (.ref (.addr a))) h) => some (some (h.bytesAt a), h.asked)
+  | some (.ret (some (.ref .null)) h) => some (none, h.asked)
+  | _ => none
+
+/-- Six bytes that are not all zero are a hardware address; anything else is none. -/
+theorem mac_six : macOf (macEnv [0, 27, 99, 255, 1, 2]) = some (some [0, 27, 99, 255, 1, 2], 1) := by decide
+theorem mac_zero : macOf (macEnv [0, 0, 0, 0, 0, 0]) = some (none, 1) := by decide
+theorem mac_five : macOf (macEnv [1, 2, 3, 4, 5]) = some (none, 1) := by decide
+theorem mac_seven : macOf (macEnv [1, 2, 3, 4, 5, 6, 7]) = some (none, 1) := by decide
+theorem mac_no_byte : macOf (macEnv [1, 2, 3, 4, 5, 256]) = some (none, 1) := by decide
+theorem mac_none : macOf twoEnv = some (none, 1) := by decide
+
+/-! ### Names of one file (`plainUnit`, `foldUnit`, `Heap.fsSpell`)
+
+Whether two names are names of one file is the volume's: the machine of the tests has one
+volume, which takes `a` and `A` for one name. -/
+
+/-- The plain characters: ASCII; the letters of Latin-1 from `À` on, but not `ß` (which a
+    volume may take for `ss`); the ideographs of the first blocks; the syllables of Hangul. -/
+theorem plain_ascii : ([0, 65, 127].map plainUnit, [128, 160, 181, 191].map plainUnit) = ([true, true, true], [false, false, false, false]) := by decide
+theorem plain_latin : ([192, 214, 215, 222, 224, 255].map plainUnit, [223, 256, 305].map plainUnit) = ([true, true, true, true, true, true], [false, false, false]) := by decide
+theorem plain_ideographs :
+    ([13312, 19893, 19968, 40869].map plainUnit, [13311, 19894, 19967, 40870, 12354, 63744].map plainUnit)
+      = ([true, true, true, true], [false, false, false, false, false, false]) := by decide
+theorem plain_hangul : ([44032, 55203].map plainUnit, [44031, 55204, 4352, 55296].map plainUnit) = ([true, true], [false, false, false, false]) := by decide
+/-- A mark by itself, a ligature, a character with a twin (the Kelvin sign) are not plain. -/
+theorem plain_not : [769, 64257, 8490, 8364].map plainUnit = [false, false, false, false] := by decide
+theorem plain_name : (plainName [99, 97, 102, 233], plainName [99, 97, 102, 101, 769], plainName []) = (true, false, true) := by decide
+
+/-- Capital letters as small ones: `A`–`Z`, `À`–`Þ` without `×`; nothing else changes. -/
+theorem fold_ascii : [64, 65, 90, 91, 97, 122].map foldUnit = [64, 97, 122, 91, 97, 122] := by decide
+theorem fold_latin : [191, 192, 214, 215, 216, 222, 223, 224, 255].map foldUnit = [191, 224, 246, 215, 248, 254, 223, 224, 255] := by decide
+theorem fold_others : [256, 19968, 44032].map foldUnit = [256, 19968, 44032] := by decide
+
+/-- A directory `/d` in which the program has made what the names say, and removed `gone`. -/
+def namesHeap (files : List (List Nat)) (gone : List (List Nat)) : Heap :=
+  let h := files.foldl (fun (acc : Heap) n => acc.fsRecord ([47, 100, 47] ++ n) "file" 0) ({} : Heap)
+  gone.foldl (fun (acc : Heap) n => acc.fsRecord ([47, 100, 47] ++ n) "gone" 0) h
+
+/-- The names the program has made or removed in a directory — not those in another, or below. -/
+theorem own_names : (namesHeap [[97], [98, 99]] [[120]]).fsOwnNames [[100]] = [[120], [98, 99], [97]] := by decide
+theorem own_names_elsewhere : (namesHeap [[97]] []).fsOwnNames [[101]] = [] := by decide
+theorem own_names_above : (namesHeap [[97]] []).fsOwnNames [] = [] := by decide
+theorem own_names_below : ((namesHeap [[97]] []).fsRecord [47, 100, 47, 115, 47, 116] "file" 0).fsOwnNames [[100]] = [[97]] := by decide
+theorem own_names_root : (({} : Heap).fsRecord [47, 114] "dir" 0).fsOwnNames [] = [[114]] := by decide
+
+/-- The very name; a name in a directory where the program has made nothing. -/
+theorem spell_same : (namesHeap [[97, 98]] []).fsSpell true [[100]] [97, 98] = some [97, 98] := by decide
+theorem spell_empty : ({} : Heap).fsSpell true [[100]] [233, 769] = some [233, 769] := by decide
+/-- Another case of the letters: the name that is there, on a volume that takes them for
+    one; a name of its own on another. -/
+theorem spell_case : (namesHeap [[97, 98]] []).fsSpell true [[100]] [65, 66] = some [97, 98] := by decide
+theorem spell_case_exact : (namesHeap [[97, 98]] []).fsSpell false [[100]] [65, 66] = some [65, 66] := by decide
+theorem spell_case_latin : (namesHeap [[99, 233]] []).fsSpell true [[100]] [67, 201] = some [99, 233] := by decide
+theorem spell_case_gone : (namesHeap [] [[97, 98]]).fsSpell true [[100]] [65, 66] = some [97, 98] := by decide
+theorem spell_other : (namesHeap [[97, 98]] []).fsSpell true [[100]] [97, 99] = some [97, 99] := by decide
+theorem spell_ideographs : (namesHeap [[26085, 26412]] []).fsSpell true [[100]] [26085, 35486] = some [26085, 35486] := by decide
+/-- A name with other characters, where the program has made something; a plain name where
+    the program has made something of such a name: the volume's. -/
+theorem spell_mark : (namesHeap [[99, 233]] []).fsSpell true [[100]] [99, 101, 769] = none := by decide
+theorem spell_mark_exact : (namesHeap [[99, 233]] []).fsSpell false [[100]] [99, 101, 769] = none := by decide
+theorem spell_beside_mark : (namesHeap [[99, 101, 769]] []).fsSpell true [[100]] [120] = none := by decide
+theorem spell_kelvin : (namesHeap [[107]] []).fsSpell true [[100]] [8490] = none := by decide
+
+/-! ### A directory under a new name (`Heap.fsMoveTree`, `renameDir`), links without end -/
+
+/-- The paths of the records of one kind, as lists of characters. -/
+def recorded (h : Heap) (kind : String) : List (List Char) :=
+  h.named.filterMap fun e => bif (kind.toList ++ [' ']).isPrefixOf e.1.toList then some (e.1.toList.drop (kind.toList.length + 1)) else none
+
+/-- The directory `/d` with a file `f`, a directory `s` with a file `g` in it, and beside it
+    `/d2` and `/e` (all of the program's making), as the model records them. -/
+def treeHeap : Heap :=
+  { named := [("mode /d/s", 448), ("dir /e", 0), ("dir /d2", 0), ("file /d/s/g", 0), ("dir /d/s", 0), ("file /d/f", 0), ("dir /d", 0)] }
+
+/-- What is recorded by the directory's path and below it goes to the new path — the
+    directory, what it holds at any depth, what is kept about them; a name that only begins
+    like the directory's stays. -/
+theorem move_dirs : recorded (treeHeap.fsMoveTree [47, 100] [47, 101, 47, 120]) "dir" = ["/e".toList, "/d2".toList, "/e/x/s".toList, "/e/x".toList] := by decide
+theorem move_files : recorded (treeHeap.fsMoveTree [47, 100] [47, 101, 47, 120]) "file" = ["/e/x/s/g".toList, "/e/x/f".toList] := by decide
+theorem move_modes : recorded (treeHeap.fsMoveTree [47, 100] [47, 101, 47, 120]) "mode" = ["/e/x/s".toList] := by decide
+theorem move_inner : recorded (treeHeap.fsMoveTree [47, 100, 47, 115] [47, 116]) "file" = ["/t/g".toList, "/d/f".toList] := by decide
+
+/-- What moving the directory `p` to `q` comes to: the directories and files there are then,
+    or the system's error; `none`: outside the model. -/
+def moved (h : Heap) (p q : List Nat) : Option (String ⊕ (List (List Char) × List (List Char) × List (List Char))) :=
+  (renameDir twoEnv h p q).map fun r =>
+    match r with
+    | .ok h' => .inr (recorded h' "dir", recorded h' "file", recorded h' "gone")
+    | .error (e, _) => .inl e
+
+/-- To a free name; onto an empty directory of the program's; not onto one that holds
+    something, not into itself; to its own name: nothing happens. -/
+theorem rename_free : moved treeHeap [47, 100, 47, 115] [47, 101, 47, 116] = some (.inr (["/e".toList, "/d2".toList, "/e/t".toList, "/d".toList], ["/e/t/g".toList, "/d/f".toList], ["/d/s".toList])) := by decide
+theorem rename_onto_empty : moved treeHeap [47, 100, 47, 115] [47, 101] = some (.inr (["/d2".toList, "/e".toList, "/d".toList], ["/e/g".toList, "/d/f".toList], ["/d/s".toList])) := by decide
+theorem rename_onto_full : moved treeHeap [47, 101] [47, 100] = some (.inl "ENOTEMPTY") := by decide
+theorem rename_into_itself : moved treeHeap [47, 100] [47, 100, 47, 115, 47, 122] = some (.inl "EINVAL") := by decide
+theorem rename_beside : (moved treeHeap [47, 100] [47, 100, 50, 47, 122]).map (fun r => r.isRight) = some true := by decide
+theorem rename_same : moved treeHeap [47, 100] [47, 100] = some (.inr (["/e".toList, "/d2".toList, "/d/s".toList, "/d".toList], ["/d/s/g".toList, "/d/f".toList], [])) := by decide
+theorem rename_onto_file : moved treeHeap [47, 101] [47, 100, 47, 102] = some (.inl "ENOTDIR") := by decide
+theorem rename_no_parent : moved treeHeap [47, 101] [47, 100, 47, 110, 47, 122] = some (.inl "ENOENT") := by decide
+/-- A directory the program did not make holds what the environment says, by its path. -/
+theorem rename_not_own : moved ({} : Heap) [47, 100] [47, 101] = none := by decide
+
+/-- A walk through links that lead to each other has no end (the system's ELOOP); a walk
+    that comes to a name the model cannot spell says so; another gives the path. -/
+def linksHeap : Heap :=
+  let a := (({} : Heap).newBytes [98]).2          -- "b" at 0
+  let b := (a.newBytes [97]).2                    -- "a" at 1
+  ((b.fsRecord [47, 97] "link" 0).fsRecord [47, 98] "link" 1).fsRecord [47, 99, 233] "file" 0
+/-- Where a walk from the root comes to (`last`: with a link at the end followed), or why
+    it comes nowhere (true: links without end). -/
+def walked (name : List Nat) (last : Bool) : Option (List Nat) × Option Bool :=
+  match linksHeap.fsPath true [47] name last with
+  | .ok p => (some p, none)
+  | .error loop => (none, some loop)
+
+/-- (Links that lead to each other: however far the walk goes — here forty steps; a path is
+    given 4096 —, it is not at an end.) -/
+theorem walk_loop :
+    (match linksHeap.fsWalk true 40 true [] [[97]] with | .ok _ => none | .error loop => some loop) = some true := by decide
+theorem walk_link_itself : walked [97] false = (some [47, 97], none) := by decide
+theorem walk_unclear : walked [99, 101, 769] true = (none, some false) := by decide
+theorem walk_plain : walked [120, 47, 46, 47, 121, 47, 46, 46, 47, 122] true = (some [47, 120, 47, 122], none) := by decide
+
+/-- The number of the error EPERM is 1, whatever constants the program has. -/
+theorem eperm : unixConst netMeta "EPERM" = some 1 := by decide
+
+/-! ### The order of a directory's names (`listed`)
+
+A file system gives the names of a directory in an order of its own; the tests see the order
+of one, and sort what they print. -/
+
+/-- Any order, as the environment chooses: also one that is not the model's own order begun
+    somewhere else. -/
+theorem listed_other : listed (orderEnv [2, 0, 0]) 0 [1, 2, 3] = [2, 1, 3] := by decide
+theorem listed_as_is : listed (orderEnv [2, 1, 0]) 0 [1, 2, 3] = [1, 2, 3] := by decide
+theorem listed_reversed : listed (orderEnv [0, 1, 0]) 0 [1, 2, 3] = [3, 2, 1] := by decide
+/-- One name, or none, is in its order. -/
+theorem listed_one : listed (orderEnv [5]) 0 [7] = [7] := by decide
+theorem listed_none : listed (orderEnv []) 0 ([] : List Nat) = [] := by decide
+theorem listed_two : listed (orderEnv [0, 0]) 0 [1, 2] = [2, 1] := by decide
+
+/-- How many questions a new stream of the names in a directory of the program's asks: one
+    for the order of two names or more, none for the order of one. -/
+def streamAsks (names : List (List Nat)) : Nat :=
+  match dirStream twoEnv ((namesHeap names []).fsRecord [47, 100] "dir" 0) [47, 100] with
+  | .ret _ h => h.asked
+  | _ => 99
+theorem stream_one : streamAsks [[97]] = 0 := by decide
+theorem stream_two : streamAsks [[97], [98]] = 1 := by decide
+theorem stream_none : streamAsks [] = 0 := by decide
+
+/-! ### Permissions of what is made, times once given, what the system says of itself -/
+
+/-- What the mask of the process leaves of the permissions asked for: the usual mask takes
+    writing away from the group and from others; only the nine permission bits count. -/
+theorem made_file : madeMode twoEnv 438 = 420 := by decide
+theorem made_dir : madeMode twoEnv 511 = 493 := by decide
+theorem made_more_bits : madeMode twoEnv 1023 = 493 := by decide
+theorem made_no_mask : madeMode { twoEnv with umask := 0 } 438 = 438 := by decide
+theorem made_mask_bits : madeMode { twoEnv with umask := 530 } 438 = 420 := by decide
+theorem made_all_masked : madeMode { twoEnv with umask := 511 } 511 = 0 := by decide
+
+/-- The times of the last modification and of the making that the environment gives at a
+    `stat` are kept for the file (seconds and nanoseconds, as nanoseconds) — not for a file
+    that is mapped into memory, and not in place of a time that is kept already. -/
+theorem stat_keeps_modified :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some 1000000006 := by decide
+theorem stat_keeps_made :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "btime@5") = some 3000000008 := by decide
+theorem stat_keeps_not_access :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "atime@5") = none := by decide
+theorem stat_mapped :
+    ((({ named := [("mapped@5", 0)] } : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = none := by decide
+theorem stat_kept_already :
+    ((({ named := [("mtime@5", 77)] } : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some 77 := by decide
+theorem stat_keeps_by_path :
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .dir 0).named.lookup "mtime /a") = some 1000000006 := by decide
+
+/-- 2^28 bytes are held one by one; one more is outside the model. -/
+theorem long_most : tooLong (2 ^ 28) = false := by decide
+theorem long_more : tooLong (2 ^ 28 + 1) = true := by decide
+
+/-- An environment that says of the system's load what `says` (an even number: it has
+    numbers), and gives the number `bits` at every question for one. -/
+def loadEnv (says bits : Nat) : Env :=
+  { answer := fun k what _ => if what = "load average" then BitVec.ofNat 64 says else BitVec.ofNat 64 (bits + k),
+    hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What asking for `n` numbers into an array of `size` comes to: the result, the array, and
+    the number of questions. -/
+def loads (says bits : Nat) (n : I32) (size : Nat) : Option (Value × List I64 × Nat) :=
+  match loadAverage (loadEnv says bits) (({} : Heap).alloc (.larr true (Array.replicate size 9#64))) 0 n with
+  | .ret (some v) h => (match h.get? 0 with | some (.larr _ d) => some (v, d.toList, h.asked) | _ => none)
+  | _ => none
+
+/-- Up to three numbers, as many as are asked for and as the array takes, each at a question
+    of its own after the first; or none. -/
+theorem loads_three : loads 0 100 3#32 4 = some (.int 3#32, [101#64, 102#64, 103#64, 9#64], 4) := by decide
+theorem loads_one : loads 0 100 1#32 4 = some (.int 1#32, [101#64, 9#64, 9#64, 9#64], 2) := by decide
+theorem loads_more : loads 0 100 7#32 4 = some (.int 3#32, [101#64, 102#64, 103#64, 9#64], 4) := by decide
+theorem loads_short : loads 0 100 3#32 2 = some (.int 2#32, [101#64, 102#64], 3) := by decide
+theorem loads_none : loads 1 100 3#32 4 = some (.int (-1#32), [9#64, 9#64, 9#64, 9#64], 1) := by decide
+/-- A number is not negative and not infinite: the sign goes, and of the largest exponent a bit. -/
+theorem loads_sign : loads 0 (2 ^ 63 + 4) 1#32 1 = some (.int 1#32, [5#64], 2) := by decide
+theorem loads_infinite : loads 0 (2047 * 2 ^ 52 - 1) 1#32 1 = some (.int 1#32, [BitVec.ofNat 64 (2046 * 2 ^ 52)], 2) := by decide
+theorem loads_largest : loads 0 (2047 * 2 ^ 52 - 2) 1#32 1 = some (.int 1#32, [BitVec.ofNat 64 (2047 * 2 ^ 52 - 1)], 2) := by decide
+theorem loads_no_array : (match loadAverage (loadEnv 0 0) ({} : Heap) 0 3#32 with | .fail _ => true | _ => false) = true := by decide
+
+/-- An environment that knows users and groups by name: `ids` for "id of user", nothing else. -/
+def idEnv (ids : Except (List Nat) (List Nat)) : Env :=
+  { answer := fun _ _ _ => 0#64, hash := fun _ => 0#32, vmProps := [], platformProps := [],
+    text := fun _ what _ => if what = "id of user" ∨ what = "id of group" then ids else .error [] }
+
+/-- The number the program gets for a name (the name is in memory, as the JDK passes it), and
+    the number of questions. -/
+def idOf (key : String) (ids : Except (List Nat) (List Nat)) : Option (Value × Nat) :=
+  (allocated 3).bind fun x => (x.1.writeBytes 0 0 [114, 0]).bind fun h =>
+    match nioCall (idEnv ids) netMeta oneClass key [.long x.2] h with
+    | some (.ret (some v) h') => some (v, h'.asked)
+    | _ => none
+
+/-- The number the environment has for the name; -1 if it has none, or more than one; a
+    number that would read as -1 is the one below it. -/
+theorem id_user : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [501]) = some (.int 501#32, 1) := by decide
+theorem id_root : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [0]) = some (.int 0#32, 1) := by decide
+theorem id_none : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.error []) = some (.int (-1#32), 1) := by decide
+theorem id_two : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [1, 2]) = some (.int (-1#32), 1) := by decide
+theorem id_last : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 32 - 1]) = some (.int (-2#32), 1) := by decide
+theorem id_nobody : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 32 - 2]) = some (.int (-2#32), 1) := by decide
+theorem id_wraps : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 32 + 7]) = some (.int 7#32, 1) := by decide
+theorem id_wraps_last : idOf "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I" (.ok [2 ^ 33 - 1]) = some (.int (-2#32), 1) := by decide
+theorem id_group : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.ok [20]) = some (.int 20#32, 1) := by decide
+theorem id_group_none : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.error []) = some (.int (-1#32), 1) := by decide
+theorem id_group_last : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.ok [2 ^ 32 - 1]) = some (.int (-2#32), 1) := by decide
+theorem id_group_wraps : idOf "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I" (.ok [2 ^ 32 + 7]) = some (.int 7#32, 1) := by decide
+
+/-- The channel a process was started with: a copy of descriptor 0 is looked at, and of no
+    other; it is no socket where the environment says so (one question), and a process that
+    has one is outside the model. -/
+def inherited (key : String) (args : List Value) (says : Nat) : String × Nat :=
+  match nioCall (loadEnv says 0) netMeta oneClass key args ({} : Heap) with
+  | some (.ret (some (.int v)) h) => (toString v.toInt, h.asked)
+  | some (.ret none h) => ("done", h.asked)
+  | some (.fail (.unsupported what)) => (what, 0)
+  | _ => ("other", 0)
+theorem inherited_copy : inherited "sun/nio/ch/InheritedChannel.dup:(I)I" [.int 0#32] 0 = ("3", 0) := by decide
+theorem inherited_copy_other :
+    inherited "sun/nio/ch/InheritedChannel.dup:(I)I" [.int 1#32] 0 = ("InheritedChannel.dup of another descriptor than standard input", 0) := by decide
+theorem inherited_closed : inherited "sun/nio/ch/InheritedChannel.close0:(I)V" [.int 3#32] 0 = ("done", 0) := by decide
+
+/-- The largest packet of an interface: one question; no hardware address where the
+    environment has none. -/
+theorem mtu_asks :
+    (match netCall twoEnv netMeta oneClass "java/net/NetworkInterface.getMTU0:(Ljava/lang/String;I)I" [.ref .null, .int 1#32] ({} : Heap) with
+     | some (.ret (some (.int v)) h) => some (v, h.asked)
+     | _ => none) = some (2#32, 1) := by decide
+theorem mac_unknown : macOf { twoEnv with text := fun _ _ _ => .error [] } = some (none, 1) := by decide
+
+/-! ### `java.lang.Math` where its Javadoc fixes the result -/
+
+/-- One argument: at zeros, infinities, NaN, 1 and outside the domain the result is the one
+    the Javadoc of the method names; elsewhere there is none (the environment's, within the
+    bound the Javadoc gives). -/
+theorem math_sin :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "sin") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_tan :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "tan") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_cos :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "cos") =
+    [some 0x3FF0000000000000#64, some 0x3FF0000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_asin :
+    [0x0#64, 0x8000000000000000#64, 0x4000000000000000#64, 0xC000000000000000#64, 0x3FF0000000000000#64, 0xBFF0000000000000#64, 0x3FE0000000000000#64, 0x7FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "asin") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, none, none, none, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64] := by decide
+theorem math_acos :
+    [0x4000000000000000#64, 0xC000000000000000#64, 0x3FF0000000000000#64, 0xBFF0000000000000#64, 0x0#64, 0xFFF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "acos") =
+    [some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x0#64, none, none, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64] := by decide
+theorem math_atan :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "atan") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x3FF921FB54442D18#64, some 0xbff921fb54442d18#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_exp :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "exp") =
+    [some 0x3FF0000000000000#64, some 0x3FF0000000000000#64, some 0x7FF0000000000000#64, some 0x0#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_log :
+    [0x0#64, 0x8000000000000000#64, 0xBFF0000000000000#64, 0xFFF0000000000000#64, 0x7FF0000000000000#64, 0x3FF0000000000000#64, 0x4000000000000000#64, 0x7FF8000000000000#64].map (libmExact "log") =
+    [some 0xFFF0000000000000#64, some 0xFFF0000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF0000000000000#64, some 0x0#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_log10 :
+    [0x0#64, 0x8000000000000000#64, 0xBFF0000000000000#64, 0xFFF0000000000000#64, 0x7FF0000000000000#64, 0x3FF0000000000000#64, 0x4000000000000000#64, 0x7FF8000000000000#64].map (libmExact "log10") =
+    [some 0xFFF0000000000000#64, some 0xFFF0000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF0000000000000#64, some 0x0#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_cbrt :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "cbrt") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x7FF0000000000000#64, some 0xFFF0000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_sinh :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "sinh") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x7FF0000000000000#64, some 0xFFF0000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_cosh :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "cosh") =
+    [some 0x3FF0000000000000#64, some 0x3FF0000000000000#64, some 0x7FF0000000000000#64, some 0x7FF0000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_tanh :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "tanh") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x3FF0000000000000#64, some 0xBFF0000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_expm1 :
+    [0x0#64, 0x8000000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64].map (libmExact "expm1") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0x7FF0000000000000#64, some 0xBFF0000000000000#64, none, some 0x7FF8000000000000#64] := by decide
+theorem math_log1p :
+    [0x0#64, 0x8000000000000000#64, 0xBFF0000000000000#64, 0xC000000000000000#64, 0xFFF0000000000000#64, 0x7FF0000000000000#64, 0x3FF0000000000000#64, 0xBFE0000000000000#64, 0x7FF8000000000000#64].map (libmExact "log1p") =
+    [some 0x0#64, some 0x8000000000000000#64, some 0xFFF0000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF0000000000000#64, none, none, some 0x7FF8000000000000#64] := by decide
+theorem math_other :
+    [0x0#64, 0x3FF0000000000000#64, 0x7FF0000000000000#64].map (libmExact "other") =
+    [none, none, none] := by decide
+
+/-- Two arguments: the length of a side that is infinite is infinite (also with NaN); the
+    angle of a point with an infinity or one zero among its coordinates is a zero or the
+    double closest to a multiple of pi/4, with the sign of the first argument. -/
+theorem math_hypot :
+    ([(0x7FF0000000000000#64, 0x7FF8000000000000#64), (0x7FF8000000000000#64, 0xFFF0000000000000#64), (0xFFF0000000000000#64, 0x3FF0000000000000#64), (0x3FF0000000000000#64, 0x7FF0000000000000#64), (0x7FF8000000000000#64, 0x3FF0000000000000#64), (0x3FF0000000000000#64, 0x7FF8000000000000#64), (0x7FF8000000000000#64, 0x7FF8000000000000#64), (0x0#64, 0x8000000000000000#64), (0x8000000000000000#64, 0x8000000000000000#64), (0x0#64, 0x3FF0000000000000#64), (0x3FF0000000000000#64, 0x0#64), (0x4000000000000000#64, 0x3FF0000000000000#64)] : List (F64 × F64)).map (fun p => libmExact2 "hypot" p.1 p.2) =
+    [some 0x7FF0000000000000#64, some 0x7FF0000000000000#64, some 0x7FF0000000000000#64, some 0x7FF0000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x0#64, some 0x0#64, none, none, none] := by decide
+theorem math_atan2 :
+    ([(0x7FF8000000000000#64, 0x3FF0000000000000#64), (0x3FF0000000000000#64, 0x7FF8000000000000#64), (0x7FF8000000000000#64, 0x7FF0000000000000#64), (0x7FF0000000000000#64, 0x7FF8000000000000#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64), (0xFFF0000000000000#64, 0x7FF0000000000000#64), (0x7FF0000000000000#64, 0xFFF0000000000000#64), (0xFFF0000000000000#64, 0xFFF0000000000000#64), (0x7FF0000000000000#64, 0x3FF0000000000000#64), (0xFFF0000000000000#64, 0x0#64), (0x7FF0000000000000#64, 0x8000000000000000#64), (0x3FF0000000000000#64, 0x7FF0000000000000#64), (0xBFF0000000000000#64, 0x7FF0000000000000#64), (0x3FF0000000000000#64, 0xFFF0000000000000#64), (0xBFF0000000000000#64, 0xFFF0000000000000#64), (0x0#64, 0x7FF0000000000000#64), (0x8000000000000000#64, 0x7FF0000000000000#64), (0x0#64, 0xFFF0000000000000#64), (0x8000000000000000#64, 0xFFF0000000000000#64), (0x0#64, 0x0#64), (0x8000000000000000#64, 0x0#64), (0x0#64, 0x8000000000000000#64), (0x8000000000000000#64, 0x8000000000000000#64), (0x0#64, 0x3FF0000000000000#64), (0x8000000000000000#64, 0x3FF0000000000000#64), (0x0#64, 0xBFF0000000000000#64), (0x8000000000000000#64, 0xBFF0000000000000#64), (0x3FF0000000000000#64, 0x0#64), (0xBFF0000000000000#64, 0x8000000000000000#64), (0xBFF0000000000000#64, 0x0#64), (0x3FF0000000000000#64, 0x8000000000000000#64), (0x3FF0000000000000#64, 0x3FF0000000000000#64), (0xBFF0000000000000#64, 0x4000000000000000#64)] : List (F64 × F64)).map (fun p => libmExact2 "atan2" p.1 p.2) =
+    [some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x7FF8000000000000#64, some 0x3FE921FB54442D18#64, some 0xbfe921fb54442d18#64, some 0x4002D97C7F3321D2#64, some 0xc002d97c7f3321d2#64, some 0x3FF921FB54442D18#64, some 0xbff921fb54442d18#64, some 0x3FF921FB54442D18#64, some 0x0#64, some 0x8000000000000000#64, some 0x400921FB54442D18#64, some 0xc00921fb54442d18#64, some 0x0#64, some 0x8000000000000000#64, some 0x400921FB54442D18#64, some 0xc00921fb54442d18#64, none, none, none, none, some 0x0#64, some 0x8000000000000000#64, some 0x400921FB54442D18#64, some 0xc00921fb54442d18#64, some 0x3FF921FB54442D18#64, some 0xbff921fb54442d18#64, some 0xbff921fb54442d18#64, some 0x3FF921FB54442D18#64, none, none] := by decide
+theorem math_two_other : libmExact2 "pow" 0x7FF8000000000000#64 0x0#64 = none := by decide
+
+/-! ### Names of sockets of the Unix domain; pipes -/
+
+/-- A name of 102 bytes is taken, one of 103 is not. -/
+theorem unix_name_most : unixNameTooLong (List.replicate 102 122) = false := by decide
+theorem unix_name_more : unixNameTooLong (List.replicate 103 122) = true := by decide
+
+/-! ### Descriptors as objects -/
+
+/-- A class table whose one class has the field `fd` (as `java.io.FileDescriptor` has, and
+    the streams that hold one). -/
+def fdTable : ClassTable :=
+  fun c => if c = 0 then some { name := "java/io/FileDescriptor", supers := [], fields := #[.int 0#32], fieldNames := ["fd"] } else none
+
+/-- A heap with a descriptor object at 0 whose number is `n`, and a stream at 1 that holds it. -/
+def fdHeap (h : Heap) (n : I32) : Heap := (h.alloc (.obj 0 #[.int n])).alloc (.obj 0 #[.ref (.addr 0)])
+
+/-- The number of a descriptor: none once it is closed (-1). -/
+theorem fd_number : fdNum fdTable (fdHeap {} 5#32) (.addr 0) = some 5 := by decide
+theorem fd_zero : fdNum fdTable (fdHeap {} 0#32) (.addr 0) = some 0 := by decide
+theorem fd_closed : fdNum fdTable (fdHeap {} (-1#32)) (.addr 0) = none := by decide
+theorem fd_null : fdNum fdTable (fdHeap {} 5#32) .null = none := by decide
+
+/-- Standard output and standard error are descriptors 1 and 2, and no others. -/
+theorem out_fds : [0, 1, 2, 3].map isOutFd = [false, true, true, false] := by decide
+
+/-- A stream writes to standard output or error; one that is closed says so; standard input
+    is no closed stream. -/
+def written (n : I32) : String × List (Nat × List Nat) :=
+  match writeOut fdTable (fdHeap {} n) (.addr 1) [65] with
+  | .ok (.ret _ h) => ("written", h.out)
+  | .ok _ => ("other", [])
+  | .error e => (e, [])
+theorem write_out : written 1#32 = ("written", [(1, [65])]) := by decide
+theorem write_err : written 2#32 = ("written", [(2, [65])]) := by decide
+theorem write_closed : written (-1#32) = ("Stream Closed", []) := by decide
+theorem write_in : (written 0#32).1 ≠ "Stream Closed" := by decide
+
+/-- A time to sleep: as many nanoseconds as asked for, none for a negative number. -/
+theorem sleep_some : sleepNanos 7#64 = 7 := by decide
+theorem sleep_negative : sleepNanos (-1#64) = 0 := by decide
+
+/-- A time the environment gives is kept for what is no file, and for a file whose contents
+    the heap has — unless it is mapped into memory. -/
+theorem keeps_directory : ({} : Heap).keepsTime false 0 [47, 97] = true := by decide
+theorem keeps_unread : ({} : Heap).keepsTime true 0 [47, 97] = false := by decide
+theorem keeps_file : ((({} : Heap).alloc (.iarr .byte #[])).fsRecord [47, 97] "file" 0).keepsTime true 5 [47, 97] = true := by decide
+theorem keeps_not_recorded : ({} : Heap).keepsTime true 5 [47, 97] = false := by decide
+theorem keeps_mapped :
+    ((({ named := [("mapped@5", 0)] } : Heap).alloc (.iarr .byte #[])).fsRecord [47, 97] "file" 0).keepsTime true 5 [47, 97] = false := by decide
+
+/-- An environment that answers `x` to everything. -/
+def sayEnv (x : Nat) : Env := { answer := fun _ _ _ => BitVec.ofNat 64 x, hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- `listen`: the socket listens, with room for as many connections as asked for — one at
+    least. -/
+def listens (backlog : I32) : Option Nat × Option Nat :=
+  match netCall twoEnv netMeta fdTable "sun/nio/ch/Net.listen:(Ljava/io/FileDescriptor;I)V" [.ref (.addr 0), .int backlog]
+      (fdHeap ((newSocket false false).sset 7 "port" 8080) 7#32) with
+  | some (.ret _ h) => (h.sstate 7, h.sget 7 "backlog")
+  | _ => (none, none)
+theorem listen_some : listens 50#32 = (some 2, some 50) := by decide
+theorem listen_one : listens 1#32 = (some 2, some 1) := by decide
+theorem listen_none : listens 0#32 = (some 2, some 1) := by decide
+theorem listen_negative : listens (-5#32) = (some 2, some 1) := by decide
+
+/-- Waiting for the answer to a connection that is being made (`connecting` 1): a caller that
+    waits without limit (-1) has it, without a question; one that does not wait (0), or waits
+    for a time, has it if the environment says it has come — one question. -/
+def polled (says : Nat) (timeout : I64) : Option (Option Value × Option Nat × Nat) :=
+  match netCall (sayEnv says) netMeta fdTable "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z" [.ref (.addr 0), .long timeout]
+      (fdHeap ((newSocket false false).sset 7 "connecting" 1) 7#32) with
+  | some (.ret v h) => some (v, h.sget 7 "connecting", h.asked)
+  | _ => none
+theorem poll_waits : polled 1 (-1#64) = some (some (.int 1#32), none, 0) := by decide
+theorem poll_looks_no : polled 1 0#64 = some (some (.int 0#32), some 1, 1) := by decide
+theorem poll_looks_yes : polled 0 0#64 = some (some (.int 1#32), none, 1) := by decide
+theorem poll_time_no : polled 1 5#64 = some (some (.int 0#32), some 1, 1) := by decide
+
+/-- The time a file was made, when the time of its last modification is set: it stays if it
+    is not later, and is that time otherwise; a file whose time of making is not known has
+    none afterwards either. -/
+def madeAfter (made : Option Nat) (modification : Nat) : Option Nat × Option Nat :=
+  let h : Heap := match made with | some t => ({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) t | none => {}
+  let h' := h.fsModifiedAt 5 [47, 97] modification
+  (h'.named.lookup (fsAbout "btime" 5 [47, 97]), h'.named.lookup (fsAbout "mtime" 5 [47, 97]))
+theorem made_later : madeAfter (some 100) 200 = (some 100, some 200) := by decide
+theorem made_same : madeAfter (some 100) 100 = (some 100, some 100) := by decide
+theorem made_earlier : madeAfter (some 100) 99 = (some 99, some 99) := by decide
+theorem made_unknown : madeAfter none 99 = (none, some 99) := by decide
+/-- `futimens`: both times, and the time of making as above. -/
+theorem stamp_both :
+    ((({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) 100).fsStamp 5 [47, 97] 7 50).named.lookup (fsAbout "atime" 5 [47, 97]) = some 7 := by decide
+theorem stamp_made :
+    ((({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) 100).fsStamp 5 [47, 97] 7 50).named.lookup (fsAbout "btime" 5 [47, 97]) = some 50 := by decide
+
+/-! ### Times before 1970 are outside the model; the start of 1970 is not -/
+
+/-- Is the call refused as one with a time before 1970? -/
+def before1970 (refl : Meta) (key : String) (args : List Value) (h : Heap) : Bool :=
+  match nioCall twoEnv refl oneClass key args h with
+  | some (.fail (.unsupported what)) => what == "a time of a file before 1970"
+  | _ => false
+
+theorem futimens_access_before :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long (-1#64), .long 0#64] {} = true := by decide
+theorem futimens_modification_before :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long (-1#64)] {} = true := by decide
+theorem futimens_epoch :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long 0#64] {} = false := by decide
+
+/-- A platform on which the attribute "time of creation" has the number 512. -/
+def crtimeMeta : Meta := { netMeta with platformConst := fun name => if name = "sun/nio/fs/UnixConstants.ATTR_CMN_CRTIME" then some 512 else none }
+theorem fsetattrlist_before :
+    before1970 crtimeMeta "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V"
+      [.int 3#32, .int 512#32, .long 0#64, .long 0#64, .long (-1#64), .long 0#64] {} = true := by decide
+theorem fsetattrlist_epoch :
+    before1970 crtimeMeta "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V"
+      [.int 3#32, .int 512#32, .long 0#64, .long 0#64, .long 0#64, .long 0#64] {} = false := by decide
+
+/-- `utimensat` of the path `/r` (in memory, as the JDK passes it). -/
+def utimens (access modification : I64) : Option Bool :=
+  (allocated 3).bind fun x => (x.1.writeBytes 0 0 [47, 114, 0]).map fun h =>
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V" [.int 0#32, .long x.2, .long access, .long modification, .int 0#32] h
+theorem utimensat_access_before : utimens (-1#64) 0#64 = some true := by decide
+theorem utimensat_modification_before : utimens 0#64 (-1#64) = some true := by decide
+theorem utimensat_epoch : utimens 0#64 0#64 = some false := by decide
+
+/-- The names of a directory with one name in it have one order, whatever the environment says. -/
+theorem listed_single : listed (sayEnv 3) 5 [[97, 98]] = [[97, 98]] := by decide
+theorem order_single : (envOrder (sayEnv 3) 5 #[[97, 98]]).toList = [[97, 98]] := by decide
+
+/-- What the system knows of a process, or -1. -/
+theorem known_zero : knownOrNot 0#64 = 0#64 := by decide
+theorem known_some : knownOrNot 7#64 = 7#64 := by decide
+theorem known_not : knownOrNot (-5#64) = -1#64 := by decide
+
+/-- An environment whose answer is the number of the question. -/
+def countEnv : Env := { answer := fun k _ _ => BitVec.ofNat 64 k, hash := fun _ => 0#32, vmProps := [], platformProps := [] }
+
+/-- What kind of socket standard input is: none (-1) where the environment says so — its
+    answer to this question, not to an earlier one —, and outside the model otherwise. -/
+def inputKind (env : Env) (h : Heap) : String × Nat :=
+  match nioCall env netMeta oneClass "sun/nio/ch/InheritedChannel.soType0:(I)I" [.int 3#32] h with
+  | some (.ret (some (.int v)) h') => (toString v.toInt, h'.asked)
+  | some (.fail (.unsupported _)) => ("outside", 0)
+  | _ => ("other", 0)
+theorem input_no_socket : inputKind (sayEnv 0) {} = ("-1", 1) := by decide
+theorem input_socket : inputKind (sayEnv 1) {} = ("outside", 0) := by decide
+theorem input_asked_now : inputKind countEnv (({} : Heap).ask) = ("outside", 0) := by decide
+theorem input_asked_later : inputKind countEnv ((({} : Heap).ask).ask) = ("-1", 3) := by decide
+
+/-! ### Methods named by their signature (`JVM/Entry.lean`)
+
+Two small programs that both have the method `Demo.twice:(I)I` and the classes `Shape` and
+`Square`, at other ids.  One statement, written once, holds for both; nothing in it names an
+id.  And a statement about an instance method: the entry `Shape.sides:()I` called on a
+`Square` runs what `Square` declares — the model's dispatch.
+-/
+
+namespace Entries
+
+/-- The bytecode of `static int twice(int x) { return x + x; }`. -/
+def twiceCode : Method := { name := "Demo.twice:(I)I", maxLocals := 1, code := #[.iload 0, .iload 0, .iadd, .ireturn .int] }
+/-- `int sides()` of `Shape`: 0; of `Square`: 4. -/
+def shapeSides : Method := { name := "Shape.sides:()I", maxLocals := 1, code := #[.iconst 0#32, .ireturn .int] }
+def squareSides : Method := { name := "Square.sides:()I", maxLocals := 1, code := #[.iconst 4#32, .ireturn .int] }
+
+/-- What reflection knows of a method: its name, its id, its access flags (9: `public static`;
+    1: `public`). -/
+def execOf (name : String) (g : Nat) (mods : Nat) : ExecMeta :=
+  { name := name, id := some g, params := [], ret := some (.prim .int), exceptions := [], modifiers := mods,
+    signature := none, annotated := false, paramAnnotated := false, hasDefault := false }
+
+/-- A program with classes `Demo`, `Shape` and `Square` at `d`, `s` and `q`, the methods
+    `twice`, `Shape.sides` and `Square.sides` at `t`, `ss` and `qs` — the rest of its tables
+    empty. -/
+def prog (d s q t ss qs : Nat) : Program where
+  methods := fun g => if g = t then some twiceCode else if g = ss then some shapeSides else if g = qs then some squareSides else none
+  classes := fun c =>
+    if c = d then some { name := "Demo", supers := [0], fields := #[] }
+    else if c = s then some { name := "Shape", supers := [0], fields := #[], vtable := [(ss, ss)] }
+    else if c = q then some { name := "Square", super := some s, supers := [s, 0], fields := #[], vtable := [(ss, qs), (qs, qs)] }
+    else none
+  sys := fun _ => none
+  native := fun _ _ _ _ => .fail .stuck
+
+/-- Its reflective data: the classes by name, and what each declares. -/
+def metaOf (d s q t ss qs : Nat) : Meta :=
+  { declared := fun _ _ => none, declaring := fun _ => none, simpleName := fun _ => none, enclosing := fun _ => none,
+    fields := fun _ => [], classFlags := fun _ => 0, nestHost := fun _ => none, imageHas := fun _ _ => false,
+    imageData := fun _ _ => none, otherClass := fun _ => none,
+    classNamed := fun n => if n = "Demo" then some d else if n = "Shape" then some s else if n = "Square" then some q else none,
+    execs := fun c => if c = d then [execOf "twice" t 9] else if c = s then [execOf "sides" ss 1]
+                      else if c = q then [execOf "sides" qs 1] else [] }
+
+/-- Two programs: the same methods, other ids. -/
+def progA : Program := prog 7 8 9 3 4 5
+def metaA : Meta := metaOf 7 8 9 3 4 5
+def progB : Program := prog 120 31 45 2001 17 640
+def metaB : Meta := metaOf 120 31 45 2001 17 640
+
+/-- **The statement, once**: `Demo.twice` returns twice its argument (as an `int`), and leaves
+    the heap as it is. -/
+def TwiceSpec (refl : Meta) (P : Program) : Prop :=
+  ∀ x : I32, RunsEntry refl P "Demo.twice:(I)I" [.int x] {} (.returned (some (.int (x + x))) {})
+
+/-- **And once for an instance method**: `Shape.sides` called on a `Square` returns 4. -/
+def SidesSpec (refl : Meta) (P : Program) (sq : Nat) : Prop :=
+  ∀ h : Heap, h.get? 0 = some (.obj sq #[]) → RunsEntry refl P "Shape.sides:()I" [.ref (.addr 0)] h (.returned (some (.int 4#32)) h)
+
+/-- Where each program has the methods — the lemmas `scripts/entries.py` writes for a
+    generated program, here by hand. -/
+theorem twiceA : Resolves metaA progA "Demo.twice:(I)I" 7 3 .static := Resolves.intro (by kernel_rfl)
+theorem twiceB : Resolves metaB progB "Demo.twice:(I)I" 120 2001 .static := Resolves.intro (by kernel_rfl)
+theorem sidesA : Resolves metaA progA "Shape.sides:()I" 8 4 .virtual := Resolves.intro (by kernel_rfl)
+theorem sidesB : Resolves metaB progB "Shape.sides:()I" 31 17 .virtual := Resolves.intro (by kernel_rfl)
+
+theorem twice_A : TwiceSpec metaA progA := by
+  intro x
+  exact runsEntry_of_run twiceA 10 (by kernel_rfl)
+
+theorem twice_B : TwiceSpec metaB progB := by
+  intro x
+  exact runsEntry_of_run twiceB 10 (by kernel_rfl)
+
+/-- Dispatch: the entry names `Shape.sides`; the receiver is a `Square`; what runs is
+    `Square.sides`. -/
+theorem sides_A : SidesSpec metaA progA 9 := by
+  intro h h0
+  refine runsEntry_of_run sidesA 10 ?_
+  simp only [run, invokeStep, EntryKind.target, resolve, Heap.dispatchClass, h0, selectFor]
+  rfl
+
+theorem sides_B : SidesSpec metaB progB 45 := by
+  intro h h0
+  refine runsEntry_of_run sidesB 10 ?_
+  simp only [run, invokeStep, EntryKind.target, resolve, Heap.dispatchClass, h0, selectFor]
+  rfl
+
+/-- A virtual call from what the class table says (`runs_virtual_of_select`): the receiver is
+    a `Square`, `Square` selects its own `sides` for `Shape.sides`, and that method returns 4 —
+    so the call returns 4.  A proof about a caller takes these as its hypotheses about `Q`. -/
+theorem virtual_by_table (h : Heap) (h0 : h.get? 0 = some (.obj 9 #[])) :
+    Runs progA (.invoke (.virtual 4) [.ref (.addr 0)] h) (.returned (some (.int 4#32)) h) :=
+  runs_virtual_of_select (g' := 5) (m' := squareSides) h0 rfl rfl rfl ⟨5, rfl⟩
+
+/-- The owner of an entry is what comes before the dot. -/
+theorem owner_plain : entryOwner "Demo.twice:(I)I" = "Demo" := by decide
+theorem owner_nested : entryOwner "a/b/Outer$Inner.<init>:(La/b/Outer;)V" = "a/b/Outer$Inner" := by decide
+
+/-- A class that is an interface. -/
+def ifaceProg : Program :=
+  { prog 7 8 9 3 4 5 with classes := fun c => if c = 8 then some { name := "Shape", isInterface := true, supers := [0], fields := #[] } else none }
+
+/-- The way in follows the access flags (8 static, 2 private) and the name of a constructor;
+    an instance method of an interface is entered by `invokeinterface`; static comes first. -/
+theorem kind_static : entryKind progA 8 (execOf "sides" 4 9) = .static := by decide
+theorem kind_static_private : entryKind progA 8 (execOf "sides" 4 10) = .static := by decide
+theorem kind_constructor : entryKind progA 8 (execOf "<init>" 4 1) = .special := by decide
+theorem kind_private : entryKind progA 8 (execOf "sides" 4 2) = .special := by decide
+theorem kind_virtual : entryKind progA 8 (execOf "sides" 4 1) = .virtual := by decide
+theorem kind_interface : entryKind ifaceProg 8 (execOf "sides" 4 1) = .interface := by decide
+theorem kind_interface_static : entryKind ifaceProg 8 (execOf "sides" 4 9) = .static := by decide
+theorem kind_interface_private : entryKind ifaceProg 8 (execOf "sides" 4 2) = .special := by decide
+
+/-- What each kind calls. -/
+theorem targets : [EntryKind.static, .special, .virtual, .interface].map (·.target 8 4) =
+    [.static 8 4, .special 4, .virtual 4, .interface 8 4] := by decide
+
+/-- A name the program does not have, or has in another class, resolves to nothing; so does
+    one whose method is not part of the program. -/
+theorem unknown_class : entryOf metaA progA "Nothing.twice:(I)I" = none := by decide
+theorem unknown_method : entryOf metaA progA "Demo.thrice:(I)I" = none := by decide
+theorem other_class : entryOf metaA progA "Shape.twice:(I)I" = none := by decide
+theorem not_in_program :
+    entryOf { metaA with execs := fun c => if c = 7 then [{ execOf "twice" 3 9 with id := none }] else [] } progA "Demo.twice:(I)I" = none := by
+  decide
+
+end Entries
 
 end JVM.Props

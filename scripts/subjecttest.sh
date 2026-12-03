@@ -2,13 +2,17 @@
 # Differential test of the transcribed subject methods: real JVM vs Lean model.
 #   scripts/subjecttest.sh [seed] [cases-per-method] [jvmrun-binary]
 set -euo pipefail
+# The reference JVM is started with nothing on its standard input: what descriptor 0 is (a
+# terminal, a pipe, a socket of whoever started the script) is something a program can see
+# (System.inheritedChannel, System.console), and must not differ from run to run.
+exec < /dev/null
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${1:-20261126}"; K="${2:-120}"; RUN="${3:-$ROOT/.lake/build/bin/jvmrun}"
 OUT="$ROOT/out/diff"
 mkdir -p "$OUT"
 # The harness runs subject code on the real JVM: give it an empty working directory of its own.
 WD="$ROOT/out/harness-cwd"; rm -rf "$WD"; mkdir -p "$WD"
-( cd -P "$WD" && nice -n 19 java -Djvm2lean.sandbox="$PWD" -Djava.io.tmpdir="$PWD" -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true \
+( cd -P "$WD" && nice -n "${JVM2LEAN_NICE:-0}" java -Djvm2lean.sandbox="$PWD" -Djava.io.tmpdir="$PWD" -Xmx4g -XX:ActiveProcessorCount=3 -XX:-OmitStackTraceInFastThrow -XX:-ShowCodeDetailsInExceptionMessages -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations --sun-misc-unsafe-memory-access=allow -Djdk.reflect.useNativeAccessorOnly=true \
     --add-exports java.base/jdk.internal.classfile.components=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang.invoke=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens java.base/jdk.internal.util=ALL-UNNAMED \
     -Djvm2lean.ids="$ROOT/Gen/ids.tsv" -cp "$ROOT/out/tools" jvm2lean.Main harness \
     "$(cd "$ROOT/out/subject-classes" && pwd -P)" "$OUT" "$SEED" "$K" "$ROOT"/subjects/deps/*.jar )

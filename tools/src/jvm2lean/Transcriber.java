@@ -135,6 +135,16 @@ public final class Transcriber {
         "java/net/NetworkInterface.boundInetAddress0:(Ljava/net/InetAddress;)Z", "java/net/NetworkInterface.isUp0:(Ljava/lang/String;I)Z",
         "java/net/NetworkInterface.isLoopback0:(Ljava/lang/String;I)Z", "java/net/NetworkInterface.supportsMulticast0:(Ljava/lang/String;I)Z",
         "java/net/NetworkInterface.isP2P0:(Ljava/lang/String;I)Z",
+        "java/net/NetworkInterface.getMTU0:(Ljava/lang/String;I)I", "java/net/NetworkInterface.getMacAddr0:([BLjava/lang/String;I)[B",
+        "jdk/net/MacOSXSocketOptions.setTcpKeepAliveTime0:(II)V", "jdk/net/MacOSXSocketOptions.setTcpKeepAliveIntvl0:(II)V",
+        "jdk/net/MacOSXSocketOptions.setTcpKeepAliveProbes0:(II)V", "jdk/net/MacOSXSocketOptions.getTcpKeepAliveTime0:(I)I",
+        "jdk/net/MacOSXSocketOptions.getTcpKeepAliveIntvl0:(I)I", "jdk/net/MacOSXSocketOptions.getTcpKeepAliveProbes0:(I)I",
+        "sun/net/PortConfig.getLower0:()I", "sun/net/PortConfig.getUpper0:()I",
+        "jdk/internal/misc/Unsafe.throwException:(Ljava/lang/Throwable;)V", "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I",
+        "sun/nio/ch/UnixFileDispatcherImpl.writev0:(Ljava/io/FileDescriptor;JI)J", "sun/nio/ch/UnixFileDispatcherImpl.readv0:(Ljava/io/FileDescriptor;JI)J",
+        "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I", "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I",
+        "sun/nio/ch/InheritedChannel.open0:(Ljava/lang/String;I)I", "sun/nio/ch/InheritedChannel.dup:(I)I",
+        "sun/nio/ch/InheritedChannel.soType0:(I)I", "sun/nio/ch/InheritedChannel.close0:(I)V",
         "java/net/Inet6AddressImpl.getLocalHostName:()Ljava/lang/String;", "java/net/Inet4AddressImpl.getLocalHostName:()Ljava/lang/String;",
         "java/net/Inet6AddressImpl.getHostByAddr:([B)Ljava/lang/String;", "java/net/Inet4AddressImpl.getHostByAddr:([B)Ljava/lang/String;",
         "java/lang/StackTraceElement.initStackTraceElements:([Ljava/lang/StackTraceElement;Ljava/lang/Object;I)V",
@@ -242,6 +252,12 @@ public final class Transcriber {
         "sun/nio/ch/UnixFileDispatcherImpl.closeIntFD:(I)V", "sun/nio/fs/UnixNativeDispatcher.dup:(I)I",
         "sun/nio/fs/UnixNativeDispatcher.mkdir0:(JI)V", "sun/nio/fs/UnixNativeDispatcher.rmdir0:(J)V",
         "sun/nio/fs/UnixNativeDispatcher.unlink0:(J)V", "sun/nio/fs/UnixNativeDispatcher.rename0:(JJ)V",
+        // through a directory that is open (`openat` and its like; `Files.newDirectoryStream` gives a SecureDirectoryStream)
+        "sun/nio/fs/UnixNativeDispatcher.openat0:(IJII)I", "sun/nio/fs/UnixNativeDispatcher.fdopendir:(I)J",
+        "sun/nio/fs/UnixNativeDispatcher.fstatat0:(IJILsun/nio/fs/UnixFileAttributes;)V",
+        "sun/nio/fs/UnixNativeDispatcher.unlinkat0:(IJI)V", "sun/nio/fs/UnixNativeDispatcher.renameat0:(IJIJ)V",
+        "sun/nio/fs/UnixNativeDispatcher.fchmod0:(II)V", "sun/nio/fs/UnixNativeDispatcher.fchmodat0:(IJII)V",
+        "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V",
         "sun/nio/fs/UnixNativeDispatcher.symlink0:(JJ)V", "sun/nio/fs/UnixNativeDispatcher.readlink0:(J)[B",
         "sun/nio/ch/UnixDomainSockets.init:()Z", "sun/nio/ch/UnixDomainSockets.socket0:()I",
         "sun/nio/ch/UnixDomainSockets.bind0:(Ljava/io/FileDescriptor;[B)V", "sun/nio/ch/UnixDomainSockets.connect0:(Ljava/io/FileDescriptor;[B)I",
@@ -393,6 +409,11 @@ public final class Transcriber {
         "jdk/internal/util/SystemProps.customTmpdir",
         // phases 2 and 3 (Boot.boot)
         "jdk/internal/misc/VM.initLevel", "java/lang/ClassLoader.scl", "java/lang/System.bootLayer",
+        // what nothing writes before the program does: no handler for the exceptions that
+        // nobody catches, no generator for Collections.shuffle yet, nothing read yet about how a
+        // failed setAccessible is reported
+        "java/lang/Thread.defaultUncaughtExceptionHandler", "java/util/Collections.r",
+        "java/lang/reflect/AccessibleObject.printStackPropertiesSet",
         // the objects that wait for a finalizer: none when the program starts (no class of
         // java.base has a finalizer, and the start-up makes objects of no other module's classes)
         "java/lang/ref/Finalizer.unfinalized", "jdk/internal/misc/VM.finalRefCount", "jdk/internal/misc/VM.peakFinalRefCount",
@@ -714,6 +735,7 @@ public final class Transcriber {
             MethodIr r = new MethodIr(m.owner.name, m.name, m.desc, m.owner.fromJdk);
             r.isStatic = m.isStatic();
             r.isAbstract = m.isAbstract();
+            r.isPrivate = m.isPrivate();
             return r;
         });
     }
@@ -2721,6 +2743,8 @@ public final class Transcriber {
         ClassInfo md = classes.addSynthetic(modelClass(MODEL_DOMAINS), true);
         md.module = "java.base";
         classes.addSynthetic(modelClass(MODEL_CONSTANTS), true).module = "java.base";
+        // (calls of VarHandle through the JDK's generic linker form: Desugar.polymorphic)
+        classes.addSynthetic(modelClass("java/lang/invoke/ModelLinkers"), true).module = "java.base";
         classes.addSynthetic(modelClass(MODEL_REFS), true).module = "java.base";
         classes.addSynthetic(modelClass("jdk/internal/foreign/abi/ModelNative"), true).module = "java.base";
         classes.addSynthetic(modelClass("java.management", MODEL_MANAGEMENT), true).module = "java.management";

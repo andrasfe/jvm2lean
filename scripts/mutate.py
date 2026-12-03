@@ -29,11 +29,20 @@ is not disturbed by later changes to the repository.  Every finished mutant is a
 out/mutation/progress.jsonl; `--resume` continues an interrupted campaign from there.
 
 Usage: scripts/mutate.py [--limit N [--offset K]] [--only REGEX] [--file JVM/<File>.lean [--lines N,N,...]] [--resume]
+       scripts/mutate.py --seeded scripts/seeded_bugs.json
+(--seeded: instead of the operators' mutants, the bugs of the file — each an exact piece of the
+ model and what replaces it — in out/mutation-seeded/, with the cases each changes: what the
+ harness's self-test, scripts/harness_selftest.sh, checks)
 (--offset K: the sample of N starts at the K-th mutant instead of the first: another sample)
+       scripts/mutate.py --proofs [--listed] [--file ...] [--only ...]
+(--proofs: no suite is run — which of the mutants does the build refuse?  --listed: of the
+ mutants on the list of what is not caught, scripts/mutation_gaps.json.  What is refused is
+ written to out/mutation/proofs.json for `scripts/check_gaps.py --drop`.)
 Prerequisite: the suites have been run (scripts/conformance.sh, conformance_java.sh, direct.sh,
 features.sh, preview.sh, subjecttest.sh), so that their programs, cases and expected outcomes exist.
 """
 import hashlib
+import collections
 import json
 import os
 import re
@@ -42,9 +51,11 @@ import signal
 import subprocess
 import sys
 import time
+# (JVM2LEAN_NICE: the niceness of the processes started here; 0 unless set)
+NICE = os.environ.get("JVM2LEAN_NICE", "0")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MUT = os.path.join(ROOT, "out", "mutation")
+MUT = os.path.join(ROOT, "out", "mutation-seeded" if "--seeded" in sys.argv else "mutation")
 WORK = os.path.join(MUT, "work")
 SNAP = os.path.join(MUT, "snap")        # the model as it was when the campaign started
 SUITEDIR = os.path.join(MUT, "suites")  # the suites' inputs as they were then
@@ -65,6 +76,10 @@ LONG = os.path.join(ROOT, "tests", "features", "long.txt")
 # MUTATION_SUITES="bytecode java ...": only these suites (for a look at the sample where a suite
 # has not been run, as in a worktree without the generated program: the subject's).  Such a
 # campaign is never the one the report shows.
+# (the harness's self-test suite, out/harness: only when asked for)
+if "harness" in os.environ.get("MUTATION_SUITES", "").split():
+    SOURCES = SOURCES + [("harness", "harness", "subject")]
+    STAGES = STAGES + [("harness", "harness", None)]
 if os.environ.get("MUTATION_SUITES"):
     SOURCES = [s for s in SOURCES if s[0] in os.environ["MUTATION_SUITES"].split()]
     STAGES = [s for s in STAGES if s[1] in os.environ["MUTATION_SUITES"].split()]
@@ -282,6 +297,13 @@ def mutants(base=None):
     return out
 
 
+def equivalent_to(e, m):
+    """Is mutant `m` the one entry `e` of scripts/mutation_equivalent.json documents?  An entry
+    with a column names one occurrence of the operator in the line; one without, every one."""
+    return (e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]
+            and e.get("col", m.get("col")) == m.get("col"))
+
+
 def gap_key(m):
     """What names a mutant in scripts/mutation_gaps.json: not its line number, which moves."""
     return (m["file"], m["def"], m["op"], m["src"], m["col"])
@@ -300,7 +322,10 @@ def lake(args, timeout):
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     env["LEAN_NUM_THREADS"] = os.environ.get("JVM2LEAN_THREADS", "2")
-    return sh(["nice", "-n", "19", "lake"] + args, cwd=WORK, timeout=timeout, env=env)
+    # (every process of the build under the memory guard, stopped after `timeout` seconds:
+    # a mutant can make the evaluation in a proof of JVM/Props.lean allocate without end)
+    return sh([sys.executable, os.path.join(ROOT, "scripts", "guarded.py"), "--timeout", str(timeout),
+               "nice", "-n", NICE, "lake"] + args, cwd=WORK, timeout=timeout + 300, env=env)
 
 
 def read_cases(path):
@@ -331,7 +356,22 @@ def snapshot_digest():
     return digest_of(paths)
 
 
-def prepare():
+def refused(b, m):
+    """A mutant with which the build fails.  It does not compile itself: no mutant (invalid).
+    Or it compiles, and something that depends on what it changes does not — a proof
+    (Run/Fast.lean: the interpreter of the tests is the model's; JVM/Steps.lean, JVM/Threads.lean:
+    the machines agree), or a type: the mutant is caught before any test runs."""
+    if b.returncode in (124, 137):
+        # stopped (scripts/guarded.py): which module it was is not known; not counted as caught
+        return "invalid", None, "the build was stopped: " + ("too long" if b.returncode == 124 else "too much memory")
+    files = set(re.findall(r"^error: (?:\./)?([\w/]+\.lean):\d+", b.stdout + b.stderr, re.M))
+    if not files or m["file"] in files:
+        return "invalid", None, "does not compile"
+    by = "properties" if files == {"JVM/Props.lean"} else "proofs"
+    return "killed", by, "the build refuses it: " + ", ".join(sorted(files))
+
+
+def prepare(suites=True):
     """Copy the model and the suites, and build the interpreter of the unchanged model."""
     for d in (WORK, SNAP, SUITEDIR):
         shutil.rmtree(d, ignore_errors=True)
@@ -342,6 +382,12 @@ def prepare():
         shutil.copy(os.path.join(ROOT, f), SNAP)
     for d in ["JVM", "Run"]:
         shutil.copytree(os.path.join(ROOT, d), os.path.join(SNAP, d))
+    if not suites:
+        shutil.copytree(SNAP, WORK)
+        r = lake(["build", "jvmrun", "JVM.Props"], 3600)
+        if r.returncode != 0:
+            sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
+        return
     for name, sub, prefix in SOURCES:
         d = os.path.join(SUITEDIR, name)
         os.makedirs(d)
@@ -403,7 +449,7 @@ def run_stage(stage, timeout, cap=True):
     procs = []
     for k in range(jobs):
         actual = os.path.join(WORK, f"actual.{k}")
-        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}exec nice -n 19 .lake/build/bin/jvmrun "
+        cmd = (f"ulimit -s 65520 2>/dev/null; {limit}exec nice -n {NICE} .lake/build/bin/jvmrun "
                f"{d}/all.ir {d}/{tag}.{k}.cases {d}/all.env > {actual}")
         # own process group, so that a mutant that never terminates is really killed on timeout
         procs.append(subprocess.Popen(["bash", "-c", cmd], cwd=WORK, stdout=subprocess.DEVNULL,
@@ -487,6 +533,62 @@ def killed_by(stage, base, timeout):
     return bad > 0, f"{bad} of {counts['cases']} cases differ"
 
 
+def seeded_mutants(bugs):
+    """The seeded bugs as mutants: each replaces one exact piece of a file of the model."""
+    out = []
+    for b in bugs:
+        orig = open(os.path.join(SNAP, b["file"]), encoding="utf-8").read()
+        if orig.count(b["find"]) != 1:
+            sys.exit(f"seeded bug {b['name']}: the piece it replaces is not exactly once in {b['file']}")
+        i = orig.index(b["find"])
+        out.append({"file": b["file"], "line": orig.count("\n", 0, i) + 1, "def": b["name"], "op": "seeded:" + b["name"],
+                    "from": b["find"], "to": b["replace"], "src": b["find"], "start": i, "end": i + len(b["find"]),
+                    "col": i - orig.rfind("\n", 0, i) - 1})
+    return out
+
+
+def differing(stage):
+    """The cases of the stage on which the interpreter in WORK no longer gives the JVM's outcome."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    from compare import agree, load
+    d, tag, _ = stage_files(stage)
+    exp, act = load(f"{d}/{tag}.expected"), load(os.path.join(WORK, "actual"))
+    return sorted(cid for cid, e in exp.items() if cid not in act or not agree(e, act[cid]))
+
+
+def proofs_only(only, only_file, only_lines, listed):
+    """Which of the mutants does the build refuse — a proof about what they change, a
+    statement of JVM/Props.lean, a type?  No suite is run: a mutant the build takes is not
+    judged here."""
+    prepare(suites=False)
+    ms = mutants(SNAP)
+    gaps = known_gaps()
+    if listed:
+        ms = [m for m in ms if gap_key(m) in gaps]
+    if only_file:
+        ms = [m for m in ms if m["file"] == only_file]
+    if only_lines:
+        ms = [m for m in ms if m["line"] in only_lines]
+    if only:
+        ms = [m for m in ms if only.search(m["op"])]
+    print(f"{len(ms)} mutants", flush=True)
+    out, count = [], collections.Counter()
+    for i, m in enumerate(ms):
+        path = os.path.join(WORK, m["file"])
+        orig = open(os.path.join(SNAP, m["file"]), encoding="utf-8").read()
+        open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
+        b = lake(["build", "jvmrun", "JVM.Props"], 1800)
+        status, by, detail = refused(b, m) if b.returncode != 0 else ("builds", None, "")
+        open(path, "w", encoding="utf-8").write(orig)
+        count[by or status] += 1
+        out.append({"key": list(gap_key(m)), "line": m["line"], "status": status, "by": by, "detail": detail})
+        json.dump(out, open(os.path.join(MUT, "proofs.json"), "w"), indent=0, ensure_ascii=False)
+        print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({by or ''}: {detail})", flush=True)
+    lake(["build", "jvmrun", "JVM.Props"], 3600)
+    print(json.dumps(dict(count)))
+    return 0
+
+
 def main():
     limit = None
     offset = 0
@@ -494,7 +596,10 @@ def main():
     only_file = None
     resume = False
     only_lines = None
-    args = sys.argv[1:]
+    seeded = None
+    proofs = "--proofs" in sys.argv[1:]
+    listed = "--listed" in sys.argv[1:]
+    args = [a for a in sys.argv[1:] if a not in ("--proofs", "--listed")]
     while args:
         a = args.pop(0)
         if a == "--limit":
@@ -509,8 +614,12 @@ def main():
             resume = True
         elif a == "--lines":
             only_lines = {int(x) for x in args.pop(0).split(",")}
+        elif a == "--seeded":
+            seeded = json.load(open(args.pop(0), encoding="utf-8"))["bugs"]
     if resume and not (os.path.isdir(SNAP) and os.path.isdir(WORK) and os.path.exists(PROGRESS)):
         sys.exit("nothing to resume: no interrupted campaign in out/mutation/")
+    if proofs:
+        return proofs_only(only, only_file, only_lines, listed)
     if not resume:
         prepare()
     else:
@@ -519,7 +628,7 @@ def main():
         r = lake(["build", "jvmrun"], 3600)
         if r.returncode != 0:
             sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
-    ms = mutants(SNAP)
+    ms = mutants(SNAP) if seeded is None else seeded_mutants(seeded)
     if only_file:
         ms = [m for m in ms if m["file"] == only_file]
     if only_lines:
@@ -571,27 +680,33 @@ def main():
         open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
         b = lake(["build", "jvmrun"], 1800)
         if b.returncode != 0:
-            status, by, detail = "invalid", None, "does not compile"
+            status, by, detail = refused(b, m)
         else:
             status, by, detail = "survived", None, ""
             for stage in STAGES:
                 if stage[0] == "java":
                     # the cheap stages are done: the properties, then the complete suites
-                    if lake(["build", "JVM.Props"], 900).returncode != 0:
-                        status, by, detail = "killed", "properties", "a statement of JVM/Props.lean fails"
+                    pr = lake(["build", "JVM.Props"], 900)
+                    if pr.returncode != 0:
+                        status, by = "killed", "properties"
+                        detail = {124: "the check of JVM/Props.lean takes too long",
+                                  137: "the check of JVM/Props.lean takes too much memory"}.get(
+                                      pr.returncode, "a statement of JVM/Props.lean fails")
                         break
                 killed, detail = killed_by(stage, base[stage[0]], timeouts[stage[0]])
                 if killed:
                     status, by = "killed", stage[0]
+                    if seeded is not None:
+                        m["differs"] = differing(stage)
                     break
         open(path, "w", encoding="utf-8").write(orig)
         if status == "survived":
             for e in equivalent:
-                if e["op"] == m["op"] and e["def"] == m["def"] and e["src"] == m["src"]:
+                if equivalent_to(e, m):
                     status, detail = "equivalent", e["reason"]
         if status == "survived" and gap_key(m) in gaps:
             status, detail = "gap", "known not to be caught (scripts/mutation_gaps.json)"
-        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end", "col")}
+        m2 = {k: m[k] for k in ("file", "line", "def", "op", "from", "to", "src", "start", "end", "col", "differs") if k in m}
         m2.update(status=status, killedBy=by, detail=detail)
         results.append(m2)
         with open(PROGRESS, "a", encoding="utf-8") as f:
@@ -602,7 +717,7 @@ def main():
     for r in results:
         if r["status"] == "survived":
             for e in equivalent:
-                if e["op"] == r["op"] and e["def"] == r["def"] and e["src"] == r["src"]:
+                if equivalent_to(e, r):
                     r["status"], r["detail"] = "equivalent", e["reason"]
         if r["status"] == "survived" and "col" in r and gap_key(r) in gaps:
             r["status"], r["detail"] = "gap", "known not to be caught (scripts/mutation_gaps.json)"
@@ -611,7 +726,7 @@ def main():
     equiv = [r for r in valid if r["status"] == "equivalent"]
     listed = [r for r in valid if r["status"] == "gap"]
     survived = [r for r in valid if r["status"] == "survived"]
-    names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties"]
+    names = ["bytecode", "direct", "java", "features", "subject", "preview", "properties", "proofs"]
     summary = {"mutants": len(results), "invalid": len(results) - len(valid), "valid": len(valid),
                "killed": len(killed), "equivalent": len(equiv), "gaps": len(listed), "survived": len(survived),
                "killedBy": {n: sum(1 for r in killed if (r["killedBy"] or "").split(" ")[0] == n) for n in names},

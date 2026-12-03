@@ -56,7 +56,9 @@ specification or, where that is silent, from what HotSpot does.
 - **The environment.** Some things neither the program nor the specifications of the JVM
   and the JDK determine: the clock, identity hash codes, the bit pattern of a NaN, the
   number of processors, and the result of the `java.lang.Math` functions that are specified
-  "within 1 ulp" (`sin`, `log`, `pow`, ...). The model takes them from a parameter
+  "within 1 ulp" (`sin`, `log`, `pow`, ...) — except where their Javadoc fixes the result
+  (at NaN, zeros, infinities, 1; `JVM/Native.lean`: `libmExact`, `libmExact2`, `pow?`),
+  which the model gives itself. The model takes them from a parameter
   (`JVM.Env`) about which **nothing is assumed**, so a statement proved for every `env`
   holds on every machine. Each question gets its own answer, so nothing follows from asking
   twice. The differential tester runs every case in three environments (two with the
@@ -258,8 +260,8 @@ specification or, where that is silent, from what HotSpot does.
     that the program sets (`futimens`, `utimensat`, `File.setLastModified`) are the file's
     until it is read or written again (a directory: until it is listed, or something in it
     is made, removed or renamed; a file that is mapped into memory: never again); a time of creation that the program sets (macOS:
-    `fsetattrlist`) is the file's until the program sets the other two (a system may then
-    move it). Of the time of creation the JDK on macOS reports the seconds. Attributes of
+    `fsetattrlist`) is the file's from then on, and is moved back to a time of modification
+    the program sets that is earlier (macOS: no file was modified before it was made). Of the time of creation the JDK on macOS reports the seconds. Attributes of
     the user's own (`fsetxattr`) are kept with the contents of a file or with the path of
     a directory: the model has those the program has set, not what a system adds of its own;
   - what the operating system can do is what the JDK whose classes the program has finds
@@ -287,12 +289,31 @@ specification or, where that is silent, from what HotSpot does.
     input delivers "at least one byte";
   - the file system changes only through the program: a file the environment described
     stays as it was described;
-  - memory outside the Java heap (`Unsafe.allocateMemory`, direct buffers) is zero when
-    allocated, and an access outside an allocated block is unsupported.
+  - memory outside the Java heap (`Unsafe.allocateMemory`) holds nothing the model knows
+    until the program writes it: reading it before is unsupported, as is an access outside
+    an allocated block (a direct buffer sets its memory to zero itself);
+  - which names are names of one file is the volume's. The environment says whether names
+    that differ in the case of their letters are one (`Env.volumeFolds`: so they are on the
+    volumes of macOS unless made otherwise, and on the machine of the tests); the model
+    decides this for names of *plain* characters — ASCII, the letters of Latin-1 with their
+    marks, the ideographs of the first blocks of Unicode, the syllables of Hangul — and a
+    run that looks for a name with other characters (a letter and its mark as two
+    characters, a ligature, a character with a twin) next to what the program made is
+    unsupported: a volume compares such names by tables of its own. `java.io` gives names
+    back in composed form; for a name that is not of plain characters that is unsupported
+    too. `java.io.File` follows the symbolic links the program made, as the system does.
   A statement about a run that reads a file it did not write holds for every content, and
   in the differential tests such a run is *environment-dependent* unless its outcome does
   not depend on the answers. The tests run in a directory the harness empties before every
   run (so every test environment knows it is empty) and compare what is in it afterwards.
+  A file or a directory is made with the permissions the program asks for (`open`,
+  `mkdir`; `java.io` asks for `rw-rw-rw-` and `rwxrwxrwx`) without those that the mask of
+  the process takes away (`Env.umask`: 022 on the machine of the tests). The times of a
+  file are the environment's; those of its last modification and of its making, once
+  given, are the file's until the program changes the file (a write, a new length, an
+  open that empties it — then they are the environment's again), and so is a time the
+  program sets. A directory of the program's moves with what it holds (`rename`); links
+  that lead to each other are the system's error (ELOOP).
   What the program sets with `chmod` is what `stat` reports afterwards; whether the program
   may read, write or execute something (`access`) stays the environment's answer (the
   model has no users), which is told the permission bits the program has set — in the test
@@ -404,7 +425,10 @@ specification or, where that is silent, from what HotSpot does.
   After an end is closed with unread data, or while the other end still writes, whether a
   later read or write at the other end fails (`Connection reset`, `Broken pipe`) is the
   environment's choice; so it is for what is written to an end that has shut its input
-  down. An end that shuts its input down while the connection to it is full — its writer
+  down. (Not for a pipe: bytes written to a pipe that nobody reads from are refused at
+  once, `Broken pipe`.) A socket of the Unix domain takes a name of 102 bytes and no more
+  ("Unix domain path too long", from libnio, which leaves two of the 104 bytes of the
+  address of macOS unused): a number of the platform the model is of. An end that shuts its input down while the connection to it is full — its writer
   waits for room — is unsupported: when a system lets that writer go on is its own (on the
   machine of the tests: at once, or not within seconds). An end closed with `SO_LINGER` and no time breaks the connection
   off: the other end reads what had arrived and then gets the error, not the end of the
@@ -473,7 +497,12 @@ specification or, where that is silent, from what HotSpot does.
     the field it names, or, for the JVM's own linkers (`linkToStatic`, ..., `invokeBasic`),
     does what the JVM specification says they do;
   - `LambdaForm.prepare` and `compileToBytecode`, which would generate the bytecode, do
-    nothing.
+    nothing;
+  - a call of a `VarHandle` method that the JDK links to its generic linker form (when no
+    method of `VarHandleGuards` has the call's shape) gets a null entry point from
+    `MethodHandleNatives.linkMethod`, since no bytecode was generated; the generated call site
+    then runs that form with the interpreter, the arguments boxed and the result unboxed by
+    their basic types (`Desugar.polymorphic`; `tools/rt/.../ModelLinkers.java`).
   What you trust here: that the JDK's interpreter computes what the bytecode generated from
   the same lambda form computes. The classes of handles that carry values
   (`BoundMethodHandle$Species_*`) are defined at run time like proxy classes: generated
@@ -484,7 +513,10 @@ specification or, where that is silent, from what HotSpot does.
   The **foreign memory API** (`java.lang.foreign`: arenas, segments on the heap and off it,
   layouts and their `VarHandle`s, bounds, alignment, read-only and lifetime checks) is the
   JDK's own code over the memory the model has for `Unsafe`; the differential tests compare
-  it (`tests/features/feat/Foreign_.java`).
+  it (`tests/features/feat/Foreign_.java`, `Probe16_.java`). Closing a shared arena makes the
+  JVM stop every other thread that is inside an access of it (`ScopedMemoryAccess.closeScope0`):
+  with no other thread alive the model does nothing; with others it says `unsupported` (which
+  of them is inside such an access is not kept track of).
   **Calls of native code** (`java.lang.foreign.Linker`): the model has no native code. It
   has some functions of the C library — `strlen`, `strcmp`, `memcpy`, `abs`, `toupper`,
   `strtol`, `malloc`, `sqrt`, `getpid` and their like, about forty — each written in Java
@@ -532,8 +564,15 @@ specification or, where that is silent, from what HotSpot does.
   with its checks in their order and its messages.
 
 - **The model's JVM** — HotSpot started as `java -XX:-ShowCodeDetailsInExceptionMessages
-  -XX:-OmitStackTraceInFastThrow -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations`
-  (the differential tests start it that way): a `NullPointerException` the JVM raises has
+  -XX:-OmitStackTraceInFastThrow -XX:+UnlockExperimentalVMOptions -XX:-VMContinuations
+  -Djdk.reflect.useNativeAccessorOnly=true`
+  (the differential tests start it that way): a reflective call (`Method.invoke`,
+  `Constructor.newInstance`) is carried out by the JVM itself, as it is while the JDK
+  starts, and not through method handles — a program can tell the two apart by the
+  `IllegalArgumentException` of a call whose arguments do not fit (the JVM's own says
+  "wrong number of arguments" and has no cause; the other names the numbers and has the
+  `ClassCastException` as its cause) and by the frames of a stack trace through the call —;
+  a `NullPointerException` the JVM raises has
   no detail message (by default HotSpot computes a "helpful" one from the bytecode), an
   exception the JVM raises is always a new object, and the JVM has no continuations: the
   JDK then runs every virtual thread on a platform thread of its own
@@ -669,6 +708,10 @@ specification or, where that is silent, from what HotSpot does.
     frames; an element gets the class, the method, the `SourceFile`, the line by the
     `LineNumberTable` (translated to the model's instruction indices), the module with its
     version, and the loader's name;
+  - a native method has a frame ("Native Method") while what it calls runs and where the
+    JVM raises an exception in it (`System.arraycopy`, `Object.wait0`, `Array.get`), as on
+    the JVM. Not so for a class that is not found: there a JVM's trace has the frames of
+    the class loader that looked for it above `Class.forName0`, and the model's has none;
   - the JVM's fields `backtrace` and `depth` of the throwable are not the JVM's: the
     machine keeps the record outside the heap (so that the heap is the one `JVM.run`
     has) and tells `StackTraceElement.of` how many frames there are;
@@ -779,12 +822,30 @@ specification or, where that is silent, from what HotSpot does.
   with `o`". The model is deterministic for a fixed environment (`Runs.unique`), so this
   pins the behaviour down.
 
+- **Methods named by signature** (`JVM/Entry.lean`). A statement may name a method as
+  `owner.name:descriptor` instead of by the ids the converter gave the class and the method:
+  `JVM.RunsEntry Gen.refl (Gen.Prog env) "com/thealgorithms/maths/GCD.gcd:(II)I" args h o`.
+  Such a statement reads the same for every program that has the method. What it means is
+  read off the program: the class is the one the program has under the owner's name
+  (`Meta.classNamed`, the table the program's reflection uses), the method the one of its
+  declared methods (`Meta.execs`) whose name in the program is the entry — a function, so
+  one method or none —, and the call is the one the method's access flags give: a static
+  method by `invokestatic`, a constructor or private method by `invokespecial`, any other
+  by `invokevirtual`/`invokeinterface` on the receiver (the first argument), where the
+  model's dispatch decides what runs. `Gen/Entries.lean` (`scripts/entries.py`, for the
+  methods `Specs/*/registry.json` and `Specs/*/entries.txt` name) proves where the program
+  has each; the kernel checks those lemmas by evaluation, so a wrong id there is a build
+  failure, not a wrong statement.
+
 ## What the differential tests compare
 
 The harness (`tools/.../Harness.java`) runs methods of the subject on the real JVM, the
 interpreter (`Run/`) runs the same cases on the model, and the outcomes must be the same
 text.  A case is a method with arguments; static methods and instance methods are both
-run.
+run.  The scripts start the JVM with nothing on its standard input (`/dev/null`), in a
+directory of its own: what descriptor 0 is — a terminal, a pipe, a socket of whoever
+started the script — is something a program can see (`System.inheritedChannel`,
+`System.console`), and the test environments say what such a start gives.
 
 - **Arguments.** Numbers, strings and arrays of primitives are generated (boundary values,
   then random ones). An object — the receiver of an instance method, or an argument of a

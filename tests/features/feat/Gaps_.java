@@ -430,6 +430,147 @@ public class Gaps_ {
             + " " + new File("modifiedNone").setLastModified(t) + " " + Files.getLastModifiedTime(f.toPath()).toMillis();
     }
 
+    /** The keep-alive options of a connection socket: the system's own values, and those the
+     *  program sets. */
+    public static String keepAlive(int a) throws IOException {
+        int[] values = {1, 5, 60, 127, 128, 600, 7200, 32767};
+        int v = values[a & 7], w = values[(a >> 3) & 7], x = values[(a >> 6) & 7];
+        try (java.net.Socket s = new java.net.Socket(); java.net.ServerSocket server = new java.net.ServerSocket()) {
+            StringBuilder sb = new StringBuilder();
+            sb.append(s.supportedOptions().contains(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(server.supportedOptions().contains(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT))
+              .append(' ').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT));
+            s.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE, v);
+            s.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL, w);
+            s.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT, x);
+            server.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE, w);
+            sb.append(' ').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL))
+              .append(',').append(s.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPCOUNT))
+              .append(',').append(server.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE))
+              .append(',').append(server.getOption(jdk.net.ExtendedSocketOptions.TCP_KEEPINTERVAL))
+              .append(' ').append(s.getOption(java.net.StandardSocketOptions.SO_KEEPALIVE));
+            return sb.toString();
+        }
+    }
+
+    /** The loopback interface: no hardware address, the largest packet it carries; and the
+     *  ports the system gives out, as a permission for "a port of the system's choice" has them. */
+    @SuppressWarnings("removal")
+    public static String loopback(int a) throws Exception {
+        java.net.NetworkInterface lo = java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName("127.0.0.1"));
+        java.net.SocketPermission any = new java.net.SocketPermission("localhost:0", "listen");
+        int port = 40000 + (a & 0x7FFF);
+        java.net.SocketPermission one = new java.net.SocketPermission("localhost:" + port, "listen");
+        java.net.SocketPermission range = new java.net.SocketPermission("localhost:" + port + "-", "listen");
+        return lo.getName() + " " + (lo.getHardwareAddress() == null) + " " + lo.getMTU() + " " + lo.isLoopback() + lo.isUp() + lo.isPointToPoint()
+            + lo.isVirtual() + " " + port + any.implies(one) + one.implies(any) + range.implies(any) + any.implies(range);
+    }
+
+    /** Names of files with letters of Latin-1, ideographs and Hangul: found again under
+     *  the same name and — on the volume of the tests — under another case of the letters. */
+    public static String accents(int a) throws IOException {
+        String[] names = {"caf\u00e9", "\u00c5ngstr\u00f6m", "\u65e5\u672c\u8a9e", "\ud55c\uae00", "\u00c0\u00c9\u00ce", "na\u00efve",
+                          "\u00fcber", "gar\u00e7on"};
+        String name = names[a & 7];
+        Path dir = Files.createDirectory(Path.of("accents" + (a & 7)));
+        Path p = dir.resolve(name + ".txt");
+        Files.writeString(p, "x");
+        Files.writeString(dir.resolve("plain.txt"), "y");
+        StringBuilder sb = new StringBuilder();
+        for (char c : p.getFileName().toString().toCharArray()) sb.append(Integer.toHexString(c)).append(' ');
+        sb.append('|');
+        java.util.TreeSet<String> listed = new java.util.TreeSet<>();
+        try (java.util.stream.Stream<Path> in = Files.list(dir)) {
+            for (Path q : (Iterable<Path>) in::iterator) listed.add(q.getFileName().toString());
+        }
+        String[] byFile = dir.toFile().list();
+        java.util.Arrays.sort(byFile);
+        Path upper = dir.resolve(name.toUpperCase(java.util.Locale.ROOT) + ".TXT"), lower = dir.resolve(name.toLowerCase(java.util.Locale.ROOT) + ".txt");
+        sb.append(' ').append(listed).append(' ').append(java.util.Arrays.toString(byFile))
+          .append(' ').append(Files.exists(upper)).append(Files.exists(lower)).append(upper.toFile().exists())
+          .append(' ').append(Files.readString(p)).append(new File(dir.toFile(), name + ".txt").length())
+          .append(' ').append(p.toRealPath().getFileName()).append(' ').append(p.toFile().getCanonicalFile().getName());
+        Files.delete(lower);
+        return sb.append(' ').append(Files.exists(p)).append(java.util.Arrays.toString(dir.toFile().list())).toString();
+    }
+
+    /** A letter and its mark as two characters, and as one: whether the two names are one
+     *  file is the volume's, by its own tables (outside the model). */
+    public static String forms(int a) throws IOException {
+        String[] names = {"cafe\u0301", "\u212b", "\uf900", "\ufb01n"};
+        String name = names[a & 3];
+        Path dir = Files.createDirectory(Path.of("forms" + (a & 3)));
+        Files.writeString(dir.resolve(name), "x");
+        return Files.exists(dir.resolve(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)))
+            + " " + Files.exists(dir.resolve(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)))
+            + " " + java.util.Arrays.toString(dir.toFile().list());
+    }
+
+    /** Names that differ in the case of their letters: whether they are one file is the
+     *  volume's to say. */
+    public static String cases(int a) throws IOException {
+        Path dir = Files.createDirectory(Path.of("cases" + (a & 7)));
+        Path lower = dir.resolve("abc" + (a & 7) + ".txt");
+        Path upper = dir.resolve("ABC" + (a & 7) + ".TXT");
+        Files.writeString(lower, "lower");
+        StringBuilder sb = new StringBuilder();
+        sb.append(Files.exists(upper)).append(upper.toFile().exists()).append(Files.isSameFile(lower, lower));
+        try {
+            sb.append(Files.isSameFile(lower, upper));
+        } catch (IOException e) {
+            sb.append(e.getClass().getSimpleName());
+        }
+        try {
+            sb.append(' ').append(Files.readString(upper));
+        } catch (IOException e) {
+            sb.append(' ').append(e.getClass().getSimpleName());
+        }
+        try {
+            Files.createFile(upper);
+            sb.append(" created");
+        } catch (IOException e) {
+            sb.append(' ').append(e.getClass().getSimpleName());
+        }
+        Files.writeString(upper, "upper");
+        String[] names = dir.toFile().list();
+        java.util.Arrays.sort(names);
+        sb.append(' ').append(Files.readString(lower)).append(' ').append(java.util.Arrays.toString(names))
+          .append(' ').append(upper.toRealPath().getFileName()).append(' ').append(lower.equals(upper));
+        return sb.toString();
+    }
+
+    /** {@code java.io.File} on a name that is a symbolic link the program made: to a file, to
+     *  a directory, to nothing. */
+    public static String throughLinks(int a) throws IOException {
+        Path dir = Files.createDirectory(Path.of("through" + (a & 7)));
+        Path file = Files.writeString(dir.resolve("file"), "content" + (a & 7));
+        Path sub = Files.createDirectory(dir.resolve("sub"));
+        Files.writeString(sub.resolve("inner"), "in");
+        Path toFile = Files.createSymbolicLink(dir.resolve("toFile"), Path.of("file"));
+        Path toDir = Files.createSymbolicLink(dir.resolve("toDir"), Path.of("sub"));
+        Path toNothing = Files.createSymbolicLink(dir.resolve("toNothing"), Path.of("nothing"));
+        File f = toFile.toFile(), d = toDir.toFile(), n = toNothing.toFile();
+        StringBuilder sb = new StringBuilder();
+        sb.append(f.exists()).append(f.isFile()).append(f.isDirectory()).append(' ').append(f.length()).append(' ').append(f.canRead())
+          .append(' ').append(d.exists()).append(d.isFile()).append(d.isDirectory()).append(' ').append(java.util.Arrays.toString(d.list()))
+          .append(' ').append(new File(d, "inner").length())
+          .append(' ').append(n.exists()).append(n.isFile()).append(n.isDirectory()).append(' ').append(n.length()).append(' ').append(n.list() == null);
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            sb.append(' ').append(new String(in.readAllBytes()));
+        }
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f, true)) {
+            out.write('!');
+        }
+        sb.append(' ').append(Files.readString(file)).append(' ').append(f.getCanonicalFile().getName()).append(' ').append(d.getCanonicalFile().getName())
+          .append(' ').append(f.setReadOnly()).append(Files.isWritable(file))
+          .append(' ').append(f.delete()).append(Files.exists(file)).append(Files.exists(toFile, LinkOption.NOFOLLOW_LINKS))
+          .append(' ').append(n.delete()).append(d.delete()).append(Files.exists(sub));
+        return sb.toString();
+    }
+
     /** No terminal: the tests do not run on one. */
     public static String console() {
         return String.valueOf(System.console() == null);

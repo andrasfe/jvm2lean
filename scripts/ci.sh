@@ -63,6 +63,9 @@ fi
 if step 2 "generate the Lean program; it must be the one recorded in Gen.digest"; then
 ./scripts/convert.sh
 python3 scripts/gendigest.py --check
+# ... and the second subject's (scripts/lang3.lock), recorded in GenLang3.digest
+./scripts/convert_lang3.sh
+python3 scripts/gendigest.py --package GenLang3 --check
 fi
 
 if step 3 "no sorry / axiom / native_decide in any Lean source, written or generated"; then
@@ -73,13 +76,18 @@ if step 4 "build the model and the interpreter; regenerate the test-derived theo
 ./scripts/lake.sh build JVM jvmrun
 python3 scripts/tests2lean.py "subjects/$SUBJECT_NAME" out/gen/manifest.json .lake/build/bin/jvmrun \
   Specs/TheAlgorithms/Tests.lean out/specs/tests.json
+# the forms the subject's tests do not use (assertSame, assertNotNull): a fixture of assertions on
+# methods of the JDK, run on the JVM first (scripts/tests2lean_selftest.sh)
+./scripts/tests2lean_selftest.sh out/gen/manifest.json .lake/build/bin/jvmrun
 # the committed theorems are the generated ones
-git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithms/Tests
-test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests)"
+git diff --exit-code --stat -- Specs/TheAlgorithms/Tests.lean Specs/TheAlgorithms/Tests Specs/Fixture
+test -z "$(git status --porcelain -- Specs/TheAlgorithms/Tests Specs/Fixture)"
 fi
 
 if step 5 "check proofs: the program, the specifications, and lifting equivalences"; then
 ./scripts/lake.sh build Gen.Base audit
+# the second subject's program and every lifting proof of it (a few methods)
+./scripts/lake.sh build GenLang3.Base GenLang3
 # the kernel replays the subject's unit tests: a few GB per module, so KERNEL_JOBS (default: as
 # many as JVM2LEAN_THREADS) says how many of them are checked at a time
 JVM2LEAN_THREADS="${KERNEL_JOBS:-${JVM2LEAN_THREADS:-2}}" ./scripts/lake.sh build Specs
@@ -97,7 +105,7 @@ fi
 if step 6 "kernel-level axiom audit of everything built"; then
 mkdir -p out/audit
 # shellcheck disable=SC2086
-./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
+./scripts/lake.sh exe audit out/audit/theorems.txt JVM Run.Fast Gen.Base GenLang3 $SPEC_MODS $LIFT_MODS | tee out/audit/audit.log
 ./scripts/audit_selftest.sh
 fi
 
@@ -115,6 +123,10 @@ if step 9 "... on the feature suite (tests/features)"; then
 ./scripts/direct.sh
 # ... and the preview features of this JDK, compiled and run with --enable-preview
 ./scripts/preview.sh "$FEATURE_CASES"
+# ... the harness's own self-test: its aliased and sequence cases find bugs seeded for them
+./scripts/harness_selftest.sh
+# ... a client of a public endpoint, replayed from a recording in the model and on HotSpot
+./scripts/replay_test.sh
 fi
 
 if step 10 "... and on the subject's methods"; then
@@ -125,6 +137,10 @@ fi
 
 if step 11 "every specification is tied to quoted evidence; counterexamples reproduce on the JVM"; then
 python3 scripts/check_evidence.py Specs/TheAlgorithms/registry.json out/specs/tests.json out/audit/theorems.txt
+python3 scripts/check_evidence.py Specs/CommonsLang/registry.json out/specs/none.json out/audit/theorems.txt
+# ... and how strong the specifications are: the mutants of the subject's bytecode they admit
+# (scripts/spec_gaps.json, a list that may only get shorter)
+python3 scripts/speccover.py
 fi
 
 if step 12 "mutation testing of the model"; then

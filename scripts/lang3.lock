@@ -1,0 +1,16 @@
+# The second subject with lifting and specifications (issue #6): a slice of Apache Commons Lang,
+# the subject's DEP_1 (scripts/subject.lock), converted to its own Lean package GenLang3 next to
+# Gen.  Its ids start from Gen's (GenLang3/ids.tsv was seeded from Gen/ids.tsv), so the classes
+# and methods of the JDK have the same ids in both programs and the heap predicates of
+# Specs/JDKString.lean apply to both.
+NAME=commons-lang3
+VERSION=3.22.0
+PACKAGE=GenLang3
+# the sources, for the evidence of the specifications (Maven Central), with SHA-256
+SOURCES=org/apache/commons/commons-lang3/3.22.0/commons-lang3-3.22.0-sources.jar
+SOURCES_SHA256=29c4bf0ff125a0d02364527a7f8580137d582fa2e0751395c08e193822057dc6
+# the classes of the program (the rest of the jar is a library: what they call is in the program too)
+CLASSES='org/apache/commons/lang3/StringUtils.class org/apache/commons/lang3/Strings*.class org/apache/commons/lang3/CharSequenceUtils.class'
+# the methods that are lifted (a regex on method keys): of the slice, and of the JDK
+LIFT_ONLY='^org/apache/commons/lang3/(StringUtils\.startsWith:\(Ljava/lang/CharSequence;Ljava/lang/CharSequence;\)Z|Strings\.startsWith:\(Ljava/lang/CharSequence;Ljava/lang/CharSequence;\)Z|CharSequenceUtils\.regionMatches:)'
+LIFT_LIB='^(java/lang/String\.(length:\(\)I|coder:\(\)B|isLatin1:\(\)Z|regionMatches:\(ZILjava/lang/String;II\)Z|regionMatches:\(ILjava/lang/String;II\)Z)|jdk/internal/util/ArraysSupport\.mismatch:\(\[BI\[BII\)I)'

@@ -182,6 +182,156 @@
     20
    ],
    "quote": "Assertions.assertThrows(ArithmeticException.class, () -> GCD.gcd(-5, -3));"
+  },
+  {
+   "id": "jdk.Object.equals.reflexive",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Object.java",
+   "lines": [
+    114,
+    116
+   ],
+   "quote": "It is <i>reflexive</i>: for any non-null reference value {@code x}, {@code x.equals(x)} should return {@code true}."
+  },
+  {
+   "id": "jdk.Object.equals.identity",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Object.java",
+   "lines": [
+    143,
+    147
+   ],
+   "quote": "for any non-null reference values {@code x} and {@code y}, this method returns {@code true} if and only if {@code x} and {@code y} refer to the same object"
+  },
+  {
+   "id": "jdk.String.length",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    1575,
+    1577
+   ],
+   "quote": "Returns the length of this string. The length is equal to the number of <a href=\"Character.html#unicode\">Unicode code units</a> in the string."
+  },
+  {
+   "id": "jdk.String.charAt",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    1605,
+    1609
+   ],
+   "quote": "Returns the {@code char} value at the specified index. An index ranges from {@code 0} to {@code length() - 1}. The first {@code char} value of the sequence is at index {@code 0}, the next at index {@code 1}, and so on, as for array indexing."
+  },
+  {
+   "id": "jdk.String.indexOf.int",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2444,
+    2460
+   ],
+   "quote": "Returns the index within this string of the first occurrence of the specified character. If a character with value {@code ch} occurs in the character sequence represented by this {@code String} object, then the index (in Unicode code units) of the first such occurrence is returned."
+  },
+  {
+   "id": "jdk.String.indexOf.int.absent",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2459,
+    2460
+   ],
+   "quote": "In either case, if no such character occurs in this string, then {@code -1} is returned."
+  },
+  {
+   "id": "HexToOct.javadoc.hexToDecimal",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/conversions/HexToOct.java",
+   "lines": [
+    13,
+    16
+   ],
+   "quote": "Converts a Hexadecimal number to a Decimal number."
+  },
+  {
+   "id": "HexToOct.javadoc.hexToDecimal.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/conversions/HexToOct.java",
+   "lines": [
+    16,
+    16
+   ],
+   "quote": "@return The Decimal equivalent as an integer."
+  },
+  {
+   "id": "jdk.StringBuilder.new",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringBuilder.java",
+   "lines": [
+    101,
+    102
+   ],
+   "quote": "Constructs a string builder with no characters in it and an initial capacity of 16 characters."
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.char",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    878,
+    879
+   ],
+   "quote": "The argument is appended to the contents of this sequence. The length of this sequence increases by {@code 1}."
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.char.return",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    887,
+    887
+   ],
+   "quote": "@return  a reference to this object."
+  },
+  {
+   "id": "jdk.CharSequence.toString",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/CharSequence.java",
+   "lines": [
+    125,
+    127
+   ],
+   "quote": "Returns a string containing the characters in this sequence in the same order as this sequence.  The length of the string will be the length of this sequence."
+  },
+  {
+   "id": "AlternativeStringArrange.javadoc.arrange",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/strings/AlternativeStringArrange.java",
+   "lines": [
+    23,
+    23
+   ],
+   "quote": "Arranges two strings by alternating their characters."
+  },
+  {
+   "id": "AlternativeStringArrange.javadoc.arrange.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/strings/AlternativeStringArrange.java",
+   "lines": [
+    29,
+    29
+   ],
+   "quote": "@return a new string with characters from both strings arranged alternately"
   }
  ],
  "claims": [
@@ -448,7 +598,9 @@
    "statement": "For non-negative arguments the method returns their greatest common divisor (in every heap in which java.lang.Math is initialised: the method calls Math.abs).",
    "verdict": "verified",
    "theorems": [
-    "Specs.GCD.gcd_correct"
+    "Specs.GCD.gcd_correct",
+    "Specs.GCD.gcd_correct_in",
+    "Specs.GCD.gcd_correct_by_name"
    ],
    "lemmas": [
     "Specs.GCD.loop",
@@ -466,6 +618,194 @@
    "theorems": [
     "Specs.GCD.gcd_negative_throws",
     "Specs.GCD.negative_reaches_throw"
+   ]
+  },
+  {
+   "id": "Object.equals.by_entry",
+   "method": "java/lang/Object.equals:(Ljava/lang/Object;)Z",
+   "evidence": [
+    "jdk.Object.equals.reflexive",
+    "jdk.Object.equals.identity"
+   ],
+   "statement": "Called through the entry Object.equals (the class of the receiver selects the method): a string is equal to itself (String.equals runs), and two distinct objects of class Object are not equal (Object.equals runs) - on the heaps that hold just those objects, in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.ObjectEquals.string_reflexive",
+    "Specs.ObjectEquals.object_distinct"
+   ]
+  },
+  {
+   "id": "String.observers.field_form",
+   "method": "java/lang/String.charAt:(I)C",
+   "evidence": [
+    "jdk.String.length",
+    "jdk.String.charAt"
+   ],
+   "statement": "For a string in its field form (value, coder) in a heap in which String, StringLatin1, StringUTF16 and Preconditions are initialised with the JDK's values on this platform, length() returns the number of UTF-16 code units the model's decoder reads and charAt(i) the i-th of them, for every index in range; conversely, what length() and charAt() return is the decoded contents. Two strings are observed to be the same exactly when their contents are.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.strUnits_iff_observed",
+    "Specs.JDKString.same_observations_iff",
+    "Specs.JDKString.observed_of_fields",
+    "Specs.JDKString.fields_of_observed",
+    "Specs.JDKString.length_runs",
+    "Specs.JDKString.charAt_runs"
+   ],
+   "lemmas": [
+    "Specs.JDKString.StringReady.started1",
+    "Specs.JDKString.StringReady.started5466",
+    "Specs.JDKString.StringReady.started2320",
+    "Specs.JDKString.coder_runs",
+    "Specs.JDKString.strUnits_of_fields",
+    "Specs.JDKString.pairUnits_length",
+    "Specs.JDKString.fieldUnits_length",
+    "Specs.JDKString.checkIndex_pre",
+    "Specs.JDKString.checkIndex_string",
+    "Specs.JDKString.isLatin1_runs",
+    "Specs.JDKString.latin1_charAt",
+    "Specs.JDKString.charAt_latin1",
+    "Specs.JDKString.or_shift8",
+    "Specs.JDKString.toInt_ofNat_small",
+    "Specs.JDKString.half_size",
+    "Specs.JDKString.utf16_length",
+    "Specs.JDKString.utf16_checkIndex",
+    "Specs.JDKString.shl_one",
+    "Specs.JDKString.utf16_getChar",
+    "Specs.JDKString.utf16At_lt",
+    "Specs.JDKString.utf16_charAt",
+    "Specs.JDKString.charAt_utf16",
+    "Specs.JDKString.pairUnits_getElem",
+    "Specs.JDKString.fieldUnits_getElem",
+    "Specs.JDKString.length_entry",
+    "Specs.JDKString.charAt_entry",
+    "Specs.JDKString.latin1At_lt",
+    "Specs.JDKString.fieldUnits_lt",
+    "Specs.JDKString.ofNat32_inj"
+   ]
+  },
+  {
+   "id": "String.indexOf.int",
+   "method": "java/lang/String.indexOf:(I)I",
+   "evidence": [
+    "jdk.String.indexOf.int",
+    "jdk.String.indexOf.int.absent"
+   ],
+   "statement": "For a string in its field form (LATIN1 or UTF16; its bytes sign-extended bytes) in a heap in which the string classes are ready, and a ch below 65536 (or negative): indexOf(ch) returns the index of the first character equal to ch, or -1 if there is none. The loops of StringLatin1.indexOfChar and StringUTF16.indexOfChar are proved by induction with their invariants. Not covered: supplementary code points (ch >= 65536).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.indexOf_units",
+    "Specs.JDKString.indexOf_latin1_units",
+    "Specs.JDKString.indexOfChar_loop",
+    "Specs.JDKString.indexOfChar16_loop"
+   ],
+   "lemmas": [
+    "Specs.JDKString.byte_eq_iff",
+    "Specs.JDKString.canEncode_calls",
+    "Specs.JDKString.indexOfChar_calls",
+    "Specs.JDKString.indexOf_latin1",
+    "Specs.JDKString.indexOf_utf16",
+    "Specs.JDKString.latin1_indexOf_calls",
+    "Specs.JDKString.ofNat_eq_iff_small",
+    "Specs.JDKString.scanFrom16_eq_findIdx",
+    "Specs.JDKString.scanFrom_eq_findIdx",
+    "Specs.JDKString.setWidth_signExtend8",
+    "Specs.JDKString.utf16At_eq_pairUnits",
+    "Specs.JDKString.utf16_indexOf_calls"
+   ]
+  },
+  {
+   "id": "HexToOct.hexToDecimal.value",
+   "method": "com/thealgorithms/conversions/HexToOct.hexToDecimal:(Ljava/lang/String;)I",
+   "evidence": [
+    "HexToOct.javadoc.hexToDecimal",
+    "HexToOct.javadoc.hexToDecimal.return"
+   ],
+   "statement": "For a string whose upper-case form (what toUpperCase() returns: a hypothesis, it depends on the default locale) consists of hexadecimal digits, the method returns their value computed as 16 * value + digit in int arithmetic - the decimal equivalent while it is below 2^31, wrapping above (eight digits or more can give a negative number) - in every environment, given the string classes are ready and the literal it interns is the string of its characters.",
+   "verdict": "characterised",
+   "theorems": [
+    "Specs.HexToOct.hexToDecimal_correct"
+   ],
+   "lemmas": [
+    "Specs.HexToOct.hexChars_findIdx",
+    "Specs.HexToOct.hexChars_lt",
+    "Specs.HexToOct.digitOf_lt",
+    "Specs.HexToOct.loop"
+   ]
+  },
+  {
+   "id": "StringBuilder.latin1",
+   "method": "java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;",
+   "evidence": [
+    "jdk.StringBuilder.new",
+    "jdk.AbstractStringBuilder.append.char",
+    "jdk.AbstractStringBuilder.append.char.return",
+    "jdk.CharSequence.toString"
+   ],
+   "statement": "In a heap in which the classes the builder uses are ready (SBReady): new StringBuilder() makes an empty builder with an array of 16 bytes; append(c) of a character below 256 to a builder of fewer than 15 characters adds c at the end and returns the builder, changing only the builder and its array; toString() of a builder of 1 to 15 characters returns a new string (LATIN1) of exactly those characters, changing no object that was there before. Through the lifted bytecode of StringBuilder, AbstractStringBuilder, Arrays.copyOfRange and String(AbstractStringBuilder, Void), and the model's System.arraycopy (its branch of the native dispatch, by kernel evaluation) and Object.<init>. Not covered: growth of the array (16 characters or more), characters of 256 or more (UTF16 builders), the empty builder's toString.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.sb_new",
+    "Specs.JDKString.sb_append",
+    "Specs.JDKString.sb_toString"
+   ],
+   "lemmas": [
+    "Specs.JDKString.get?_lt",
+    "Specs.JDKString.get?_alloc_lt",
+    "Specs.JDKString.get?_alloc_self",
+    "Specs.JDKString.size_alloc",
+    "Specs.JDKString.get?_put_ne",
+    "Specs.JDKString.get?_put_self",
+    "Specs.JDKString.size_put",
+    "Specs.JDKString.StringReady.put",
+    "Specs.JDKString.StringReady.alloc",
+    "Specs.JDKString.StrFields.put",
+    "Specs.JDKString.StrFields.alloc",
+    "Specs.JDKString.StrFields.lt",
+    "Specs.JDKString.object_init",
+    "Specs.JDKString.nativeCall_arraycopy",
+    "Specs.JDKString.arraycopy_runs",
+    "Specs.JDKString.min_int",
+    "Specs.JDKString.SBReady.of_statics",
+    "Specs.JDKString.Frame.refl",
+    "Specs.JDKString.Frame.trans",
+    "Specs.JDKString.Frame.alloc",
+    "Specs.JDKString.Frame.put",
+    "Specs.JDKString.runs_special",
+    "Specs.JDKString.StrFields.frame",
+    "Specs.JDKString.coderFromChar_calls",
+    "Specs.JDKString.needsNewBuffer_calls",
+    "Specs.JDKString.isLatin1B_calls",
+    "Specs.JDKString.foldl_size",
+    "Specs.JDKString.copyStep_size",
+    "Specs.JDKString.copyStep_size'",
+    "Specs.JDKString.copyWithin_getElem?",
+    "Specs.JDKString.sb_length",
+    "Specs.JDKString.copyOfRange_calls",
+    "Specs.JDKString.byte_char",
+    "Specs.JDKString.sb_getValue",
+    "Specs.JDKString.sb_isLatin1"
+   ]
+  },
+  {
+   "id": "AlternativeStringArrange.arrange.equal",
+   "method": "com/thealgorithms/strings/AlternativeStringArrange.arrange:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+   "evidence": [
+    "AlternativeStringArrange.javadoc.arrange",
+    "AlternativeStringArrange.javadoc.arrange.return"
+   ],
+   "statement": "For two strings of LATIN1 characters of the same length, 1 to 7, in a heap in which the classes the builder uses are ready: arrange returns a new string of their characters taken in turn (first[0], second[0], first[1], ...), and changes no object that was there before - in every environment. The loop is proved by induction with its invariant (the builder holds the alternation of the first i characters). Not covered: strings of different lengths (the substring branch), length 0, lengths above 7 (the builder's array grows), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.AlternativeStringArrange.arrange_correct"
+   ],
+   "lemmas": [
+    "Specs.AlternativeStringArrange.Frame.weaken",
+    "Specs.AlternativeStringArrange.alternate_take_succ",
+    "Specs.AlternativeStringArrange.alternate_take_length",
+    "Specs.AlternativeStringArrange.sle_self",
+    "Specs.AlternativeStringArrange.latin1_lt",
+    "Specs.AlternativeStringArrange.loop",
+    "Specs.AlternativeStringArrange.sb_made"
    ]
   }
  ]

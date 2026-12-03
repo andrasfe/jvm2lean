@@ -48,6 +48,17 @@ public class Access_ extends feat.far.AccessFar {
         } catch (IllegalAccessException e) {
             instance = refused(e);
         }
-        return r + " | " + sibling + " | " + field + " " + counter + " | " + w + " " + instance;
+        // ... through the class that declares it, and through a subclass of this class: the JVM
+        // lets both pass (the naming class is the declaring class; a relative of this class),
+        // and the lookup then takes only an Access_ for the receiver
+        MethodHandle far = l.findVirtual(feat.far.AccessFar.class, "whisper", st);
+        MethodHandle kid = l.findVirtual(Kid.class, "whisper", st);
+        String relatives = (String) far.invoke(new Access_(), "FAR" + a) + " " + (String) kid.invoke(new Kid(), "KID")
+            + " " + far.type().parameterType(0).getSimpleName() + " " + kid.type().parameterType(0).getSimpleName();
+        return r + " | " + sibling + " | " + field + " " + counter + " | " + w + " " + instance + " | " + relatives;
+    }
+
+    /** A subclass of Access_ (of this package): a relative of Access_ below it. */
+    static class Kid extends Access_ {
     }
 }

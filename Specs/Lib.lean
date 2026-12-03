@@ -10,20 +10,8 @@ import JVM
 namespace SpecLib
 open JVM
 
-open Lean Elab Tactic Meta in
-/-- Close a goal `a = b` with `Eq.refl b`, leaving it to the **kernel** to check that `a`
-    evaluates to `b`.  Unlike `decide +kernel` this works under hypotheses and with variables
-    in the goal (an arbitrary environment `env`): the kernel evaluates as far as the term
-    determines, and rejects the proof if that is not all the way to `b`. -/
-elab "kernel_rfl" : tactic => do
-  let g ← getMainGoal
-  let tgt ← instantiateMVars (← g.getType)
-  match tgt.eq? with
-  | some (ty, _, rhs) =>
-    let u ← getLevel ty
-    g.assign (mkApp2 (mkConst ``Eq.refl [u]) ty rhs)
-    replaceMainGoal []
-  | none => throwError "kernel_rfl: the goal is not an equation"
+-- (`kernel_rfl`, the tactic that leaves an equation to the kernel's evaluation, is
+-- `JVM/Entry.lean`'s)
 
 /-- The run `r` returned exactly the value `v`. -/
 def returnsB (r : Option Outcome) (v : Value) : Bool :=
@@ -84,6 +72,71 @@ macro "ahalt" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
 
 /-- Some environment (to refute a claim it is enough to refute it in one). -/
 def env0 : Env := { answer := fun _ _ _ => 0, hash := fun _ => 0, vmProps := [], platformProps := [] }
+
+/-! ### Strings and references in the outcomes of tests (`scripts/tests2lean.py`) -/
+
+/-- An argument of a test: a value, an array (a new object), or a string literal — the
+    interned `String` with these UTF-16 code units, as the JVM makes a literal (JVMS §5.1). -/
+inductive Given where
+  | val (v : Value)
+  | obj (o : HeapObj)
+  | str (units : List Nat)
+
+/-- The arguments of a test and the heap they are in: built from the empty heap, one after
+    the other (the same literal twice is the same object). -/
+def given (gs : List Given) : List Value × Heap :=
+  gs.foldl (fun (acc : List Value × Heap) g =>
+    match g with
+    | .val v => (acc.1 ++ [v], acc.2)
+    | .obj o => (acc.1 ++ [.ref (.addr acc.2.size)], acc.2.alloc o)
+    | .str u => (acc.1 ++ [.ref (.addr (acc.2.internUnits u).1)], (acc.2.internUnits u).2)) ([], {})
+
+/-- The run `r` returned a `String` with these UTF-16 code units (`assertEquals("...", ...)`:
+    `String.equals` compares contents). -/
+def returnsStrB (r : Option Outcome) (units : List Nat) : Bool :=
+  match r with
+  | some (.returned (some (.ref (.addr a))) h) => decide (h.strUnits? a = some units)
+  | _ => false
+
+/-- The run `r` returned a reference that is not `null` (`assertNotNull`). -/
+def returnsObjB (r : Option Outcome) : Bool :=
+  match r with
+  | some (.returned (some (.ref (.addr _))) _) => true
+  | _ => false
+
+/-- The run `r` returned the interned `String` with these code units — the very object a
+    literal with these contents is (`assertSame("...", ...)`). -/
+def returnsInternedB (r : Option Outcome) (units : List Nat) : Bool :=
+  match r with
+  | some (.returned (some (.ref (.addr a))) h) => decide (h.strings.lookup units = some a)
+  | _ => false
+
+theorem returnsStr_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} {units : List Nat} (n : Nat)
+    (hr : returnsStrB (run P n (.invoke (.static c g) args h)) units = true) :
+    ∃ a h', Calls P c g args h (.returned (some (.ref (.addr a))) h') ∧ h'.strUnits? a = some units := by
+  unfold returnsStrB at hr
+  split at hr
+  · rename_i a h' heq
+    exact ⟨a, h', ⟨n, heq⟩, of_decide_eq_true hr⟩
+  · cases hr
+
+theorem returnsObj_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} (n : Nat)
+    (hr : returnsObjB (run P n (.invoke (.static c g) args h)) = true) :
+    ∃ a h', Calls P c g args h (.returned (some (.ref (.addr a))) h') := by
+  unfold returnsObjB at hr
+  split at hr
+  · rename_i a h' heq
+    exact ⟨a, h', ⟨n, heq⟩⟩
+  · cases hr
+
+theorem returnsInterned_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} {units : List Nat} (n : Nat)
+    (hr : returnsInternedB (run P n (.invoke (.static c g) args h)) units = true) :
+    ∃ a h', Calls P c g args h (.returned (some (.ref (.addr a))) h') ∧ h'.strings.lookup units = some a := by
+  unfold returnsInternedB at hr
+  split at hr
+  · rename_i a h' heq
+    exact ⟨a, h', ⟨n, heq⟩, of_decide_eq_true hr⟩
+  · cases hr
 
 /-- A concrete run with outcome `o` is a terminating call with outcome `o`. -/
 theorem calls_of_run {P : Program} {c g : Nat} {args : List Value} {h : Heap} {o : Outcome} (n : Nat)

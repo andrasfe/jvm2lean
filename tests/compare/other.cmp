@@ -1,0 +1,14 @@
+# compare.Counter: version "same" against version "other" (classes compiled by scripts/compare_selftest.sh)
+a ../../out/compare/same
+b ../../out/compare/other
+class compare.Counter
+make <init>:()V
+make <init>:(I)V
+make of:(I)Lcompare/Counter;
+op add:(I)V
+op half:()I
+observe get:()I
+observe isZero:()Z
+observe describe:()Ljava/lang/String;
+unobservable hash
+cases 300 length 6 seed 11

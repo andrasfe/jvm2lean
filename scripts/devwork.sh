@@ -15,7 +15,7 @@ rsync -a --delete "$SRC/Run/" "$W/Run/"
 cp "$SRC/JVM.lean" "$W/"
 export PATH="$HOME/.elan/bin:$PATH"
 LOG="$W/build.log"
-if ! ( cd "$W" && LEAN_NUM_THREADS="${JVM2LEAN_THREADS:-2}" nice -n 19 lake build jvmrun > "$LOG" 2>&1 ); then
+if ! ( cd "$W" && LEAN_NUM_THREADS="${JVM2LEAN_THREADS:-2}" python3 "$ROOT/scripts/guarded.py" nice -n "${JVM2LEAN_NICE:-0}" lake build jvmrun > "$LOG" 2>&1 ); then
   grep -v "^✔\|^ℹ\|^⚠\|^warning\|^$\|Hint\|apply\]\|Note:\|^trace" "$LOG" >&2
   echo "devwork: BUILD FAILED" >&2
   exit 1
