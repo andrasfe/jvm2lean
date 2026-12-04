@@ -140,7 +140,7 @@ public final class Transcriber {
         "jdk/net/MacOSXSocketOptions.setTcpKeepAliveProbes0:(II)V", "jdk/net/MacOSXSocketOptions.getTcpKeepAliveTime0:(I)I",
         "jdk/net/MacOSXSocketOptions.getTcpKeepAliveIntvl0:(I)I", "jdk/net/MacOSXSocketOptions.getTcpKeepAliveProbes0:(I)I",
         "sun/net/PortConfig.getLower0:()I", "sun/net/PortConfig.getUpper0:()I",
-        "jdk/internal/misc/Unsafe.throwException:(Ljava/lang/Throwable;)V", "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I",
+        "jdk/internal/misc/ScopedMemoryAccess.closeScope0:(Ljdk/internal/foreign/MemorySessionImpl;Ljdk/internal/misc/ScopedMemoryAccess$ScopedAccessError;)V", "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I",
         "sun/nio/ch/UnixFileDispatcherImpl.writev0:(Ljava/io/FileDescriptor;JI)J", "sun/nio/ch/UnixFileDispatcherImpl.readv0:(Ljava/io/FileDescriptor;JI)J",
         "sun/nio/fs/UnixNativeDispatcher.getpwnam0:(J)I", "sun/nio/fs/UnixNativeDispatcher.getgrnam0:(J)I",
         "sun/nio/ch/InheritedChannel.open0:(Ljava/lang/String;I)I", "sun/nio/ch/InheritedChannel.dup:(I)I",

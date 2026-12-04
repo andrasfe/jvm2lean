@@ -6340,17 +6340,6 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
   -- parks alone — for a time, or with the permit it gave itself)
   bif key == "jdk/internal/misc/Unsafe.park:(ZJ)V" then needsThreads "Unsafe.park" else
   bif key == "jdk/internal/misc/Unsafe.unpark:(Ljava/lang/Object;)V" then needsThreads "Unsafe.unpark" else
-  -- throwException(t): the exception, thrown where no `throws` allows it
-  bif key == "jdk/internal/misc/Unsafe.throwException:(Ljava/lang/Throwable;)V" then
-    (match args, refl.classNamed "jvm2lean/Boot" with
-     | [_, .ref (.addr t)], some b =>
-       (match refl.declared b "throwIt:(Ljava/lang/Throwable;)V" with
-        | some g => .call (.static b g) [.ref (.addr t)] h
-        | none => .fail (.unsupported "an exception the model cannot throw (throwIt)"))
-     -- (HotSpot hands the reference to JNI's `Throw` unchecked: with `null` the JVM of the tests
-     -- ends with a fault — SIGSEGV — and not with an exception)
-     | [_, .ref .null], _ => .fail (.unsupported "Unsafe.throwException(null): the JVM itself fails")
-     | _, _ => .fail .stuck) else
   bif key == "jdk/internal/misc/Unsafe.getLoadAverage0:([DI)I" then
     (match args with
      | [_, .ref (.addr a), .int n] => loadAverage env h a n
