@@ -7,7 +7,7 @@
 #   FROM=<n> BASE=<commit>        start at step n (9 or later): for a run that stopped there after
 #                                 the steps before it passed on BASE (its log says so), when only
 #                                 what the later steps read was changed since (tests of the feature
-#                                 suites, the list of equivalent mutants).  Checked: HEAD differs
+#                                 suites, the list of equivalent mutants, a registry's evidence and lemmas).  Checked: HEAD differs
 #                                 from BASE in nothing else, and the tree is as committed.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,7 +28,15 @@ if [ "$FROM" -gt 1 ]; then
   : "${BASE:?FROM needs BASE, the commit on which the steps before it passed}"
   [ "$FROM" -ge 9 ] || { echo "FROM: 9 or later (the steps before it read the same sources as one another)" >&2; exit 1; }
   # what only the steps from 9 on read (and this script, which the run on BASE had as it was then)
-  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/mutation_gaps.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md')
+  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/mutation_gaps.json' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md' ':(glob,exclude)Specs/*/registry.json')
+  # (of a registry, step 2 reads only the methods of the claims, for Gen/Entries.lean (scripts/entries.py):
+  # the rest — evidence, lemmas, verdicts — is step 11's)
+  for reg in $(git ls-files 'Specs/*/registry.json'; git diff --name-only "$BASE" HEAD -- 'Specs/*/registry.json'); do
+    read_by_step2() { python3 -c 'import json,sys; r=json.loads(sys.stdin.read() or "{}"); print("sources" in r, [c.get("method") for c in r.get("claims", [])])'; }
+    if [ "$(git show "$BASE:$reg" 2>/dev/null | read_by_step2)" != "$(git show "HEAD:$reg" 2>/dev/null | read_by_step2)" ]; then
+      echo "FROM=$FROM: $reg differs from $BASE in the methods of its claims, which step 2 reads" >&2; exit 1
+    fi
+  done
   if ! git diff --quiet "$BASE" HEAD -- . "${LATER[@]}" || [ -n "$(git status --porcelain --untracked-files=no -- . "${LATER[@]}")" ]; then
     echo "FROM=$FROM: the tree differs from $BASE in what the steps before $FROM read:" >&2
     { git diff --stat "$BASE" HEAD -- . "${LATER[@]}"; git status --porcelain --untracked-files=no -- . "${LATER[@]}"; } >&2
