@@ -28,7 +28,7 @@ if [ "$FROM" -gt 1 ]; then
   : "${BASE:?FROM needs BASE, the commit on which the steps before it passed}"
   [ "$FROM" -ge 9 ] || { echo "FROM: 9 or later (the steps before it read the same sources as one another)" >&2; exit 1; }
   # what only the steps from 9 on read (and this script, which the run on BASE had as it was then)
-  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/mutation_gaps.json' ':!scripts/check_evidence.py' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md' ':(glob,exclude)Specs/*/registry.json')
+  LATER=(':!tests/features' ':!tests/direct' ':!tests/preview' ':!scripts/mutation_equivalent.json' ':!scripts/mutation_gaps.json' ':!scripts/check_evidence.py' ':!scripts/speccover.py' ':!tools/src/jvm2lean/SpecCover.java' ':!scripts/ci.sh' ':!REPORT.md' ':!README.md' ':!TRUST.md' ':(glob,exclude)Specs/*/registry.json')
   # (of a registry, step 2 reads only the methods of the claims, for Gen/Entries.lean (scripts/entries.py):
   # the rest — evidence, lemmas, verdicts — is step 11's)
   for reg in $(git ls-files 'Specs/*/registry.json'; git diff --name-only "$BASE" HEAD -- 'Specs/*/registry.json'); do

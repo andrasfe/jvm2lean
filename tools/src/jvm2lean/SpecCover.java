@@ -293,13 +293,21 @@ public final class SpecCover {
         return out;
     }
 
+    /** The class of a type of the subject's methods, by the subject's loader (a parameter may be one of its classes). */
+    private static Class<?> classOf(java.lang.constant.ClassDesc d, ClassLoader cl) throws ReflectiveOperationException {
+        if (d.isPrimitive()) return (Class<?>) d.resolveConstantDesc(java.lang.invoke.MethodHandles.lookup());
+        if (d.isArray()) return classOf(d.componentType(), cl).arrayType();
+        String s = d.descriptorString();
+        return Class.forName(s.substring(1, s.length() - 1).replace('/', '.'), false, cl);
+    }
+
     private static Object[] args(Check c, ClassLoader cl) {
         String desc = c.key().substring(c.key().indexOf(':') + 1);
         java.lang.constant.MethodTypeDesc mt = java.lang.constant.MethodTypeDesc.ofDescriptor(desc);
         Object[] out = new Object[c.args().size()];
         try {
             for (int i = 0; i < out.length; i++) {
-                Class<?> t = mt.parameterType(i).resolveConstantDesc(java.lang.invoke.MethodHandles.lookup());
+                Class<?> t = classOf(mt.parameterType(i), cl);
                 out[i] = Harness.parseArg(c.args().get(i), t);
             }
         } catch (ReflectiveOperationException e) {
