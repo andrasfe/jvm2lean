@@ -790,7 +790,7 @@ public final class Harness {
 
     /** Invoke and render the outcome; {@code null} if the run is not comparable (reason in {@code why}). */
     static String run(Method m, Object[] args, String[] why) {
-        return run(m, args, null, null, why);
+        return run(new Method[] {m}, args, null, false, null, why);
     }
 
     /** The reason a throwable makes a run not comparable, or null. */
@@ -802,95 +802,71 @@ public final class Harness {
     }
 
     /**
-     * With {@code recipes}: build the receiver (of an instance method) and the arguments from
-     * them with the classes of {@code cl}, then invoke.  An exception a constructor throws
-     * while they are built is the outcome of the run.
+     * Invoke the methods {@code ms} one after the other and render the outcome; {@code null} if
+     * the run is not comparable (the reason in {@code why}).  One method for every kind of case,
+     * with one call of {@code Method.invoke}: what a stack trace taken in a method under test
+     * ends with is then the same for every case, and the model is given that once
+     * ({@link #callerLines}).
+     *
+     * <p>Without {@code rs}: one method, called with {@code plain}.  With {@code rs} and not
+     * {@code calls}: one method; build the receiver (of an instance method) and the arguments
+     * from {@code rs[0]} with the classes of {@code cl}, then invoke; an exception a constructor
+     * throws while they are built is the outcome of the run.
+     *
+     * <p>With {@code calls}: a case of several calls (a sequence), or of arguments that are the
+     * same object (aliases): each call's arguments are built before it, after the calls before
+     * it, and may be arguments built before (Recipe.same); the outcome is that of the last call,
+     * or of the first that does not return, then the arguments of all the calls as they are
+     * then.  As Run/Text.lean's caseScript does.
      */
-    static String run(Method m, Object[] args, Recipe[] recipes, ClassLoader cl, String[] why) {
-        Object[] built = args;
-        Object recv = null;
-        try {
-            if (recipes != null) {
-                built = new Object[recipes.length];
-                try {
-                    for (int i = 0; i < recipes.length; i++) built[i] = recipes[i].build(cl);
-                } catch (InvocationTargetException e) {
-                    Throwable t = e.getCause();
-                    why[0] = notComparable(t);
-                    return why[0] != null ? null : showThrown(t);
-                }
-                boolean st = Modifier.isStatic(m.getModifiers());
-                recv = st ? null : built[0];
-                args = st ? built : java.util.Arrays.copyOfRange(built, 1, built.length);
-            }
-            Object v = m.invoke(recv, args);
-            Dump d = new Dump();
-            return showReturn(v, m.getReturnType(), d) + showAfter(built, recipes, d);
-        } catch (InvocationTargetException e) {
-            Throwable t = e.getCause();
-            why[0] = notComparable(t);
-            if (why[0] != null) return null;
-            try {
-                return showThrown(t) + showAfter(built, recipes, new Dump());
-            } catch (TooLarge big) {
-                why[0] = "large-array";
-                return null;
-            }
-        } catch (TooLarge e) {
-            why[0] = "large-array";
-            return null;
-        } catch (VirtualMachineError e) {
-            why[0] = "resource:" + e.getClass().getSimpleName();
-            return null;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            why[0] = (e instanceof LinkageError ? "linkage:" : "harness:") + e;
-            return null;
-        }
-    }
-
-    /**
-     * A case of several calls (a sequence), or of arguments that are the same object (aliases):
-     * each call's arguments are built before it, after the calls before it, and may be
-     * arguments built before (Recipe.same); the outcome is that of the last call, or of the
-     * first that does not return, then the arguments of all the calls as they are then.  As
-     * Run/Text.lean's caseScript does.
-     */
-    static String runCalls(Method[] ms, Recipe[][] rs, ClassLoader cl, String[] why) {
+    static String run(Method[] ms, Object[] plain, Recipe[][] rs, boolean calls, ClassLoader cl, String[] why) {
         List<Object> tops = new ArrayList<>();
         List<Recipe> topRecipes = new ArrayList<>();
+        Object[] built = plain;                       // (of the one call, when not calls)
+        Recipe[] recipes = rs == null || calls ? null : rs[0];
         try {
             Object v = null;
             for (int c = 0; c < ms.length; c++) {
                 int before = tops.size();
-                Object[] built = new Object[rs[c].length];
-                try {
-                    for (int i = 0; i < built.length; i++) {
-                        built[i] = rs[c][i].build(cl, tops);
-                        tops.add(built[i]);
-                        topRecipes.add(rs[c][i]);
+                Object recv = null;
+                Object[] args = plain;
+                if (rs != null) {
+                    built = new Object[rs[c].length];
+                    try {
+                        for (int i = 0; i < built.length; i++) {
+                            if (calls) {
+                                built[i] = rs[c][i].build(cl, tops);
+                                tops.add(built[i]);
+                                topRecipes.add(rs[c][i]);
+                            } else {
+                                built[i] = rs[c][i].build(cl);
+                            }
+                        }
+                    } catch (InvocationTargetException e) {
+                        Throwable t = e.getCause();
+                        why[0] = notComparable(t);
+                        if (why[0] != null) return null;
+                        // (of a sequence: the arguments of the calls before; those of this call are not all there)
+                        return !calls ? showThrown(t) : showThrown(t) + showAfter(tops.subList(0, before).toArray(),
+                            topRecipes.subList(0, before).toArray(new Recipe[0]), new Dump());
                     }
-                } catch (InvocationTargetException e) {
-                    Throwable t = e.getCause();
-                    why[0] = notComparable(t);
-                    if (why[0] != null) return null;
-                    // (the arguments of the calls before: those of this call are not all there)
-                    return showThrown(t) + showAfter(tops.subList(0, before).toArray(),
-                        topRecipes.subList(0, before).toArray(new Recipe[0]), new Dump());
+                    boolean st = Modifier.isStatic(ms[c].getModifiers());
+                    recv = st ? null : built[0];
+                    args = st ? built : java.util.Arrays.copyOfRange(built, 1, built.length);
                 }
-                boolean st = Modifier.isStatic(ms[c].getModifiers());
-                Object recv = st ? null : built[0];
-                Object[] args = st ? built : java.util.Arrays.copyOfRange(built, 1, built.length);
                 try {
                     v = ms[c].invoke(recv, args);
                 } catch (InvocationTargetException e) {
                     Throwable t = e.getCause();
                     why[0] = notComparable(t);
                     if (why[0] != null) return null;
-                    return showThrown(t) + showAfter(tops.toArray(), topRecipes.toArray(new Recipe[0]), new Dump());
+                    return showThrown(t) + (calls ? showAfter(tops.toArray(), topRecipes.toArray(new Recipe[0]), new Dump())
+                        : showAfter(built, recipes, new Dump()));
                 }
             }
             Dump d = new Dump();
-            return showReturn(v, ms[ms.length - 1].getReturnType(), d) + showAfter(tops.toArray(), topRecipes.toArray(new Recipe[0]), d);
+            return showReturn(v, ms[ms.length - 1].getReturnType(), d)
+                + (calls ? showAfter(tops.toArray(), topRecipes.toArray(new Recipe[0]), d) : showAfter(built, recipes, d));
         } catch (TooLarge e) {
             why[0] = "large-array";
             return null;
@@ -2042,11 +2018,17 @@ public final class Harness {
 
     private static String runInThread(Method m, Object[] args, Recipe[] recipes, ClassLoader cl, String[] why)
         throws InterruptedException {
-        return runInThread(() -> run(m, args, recipes, cl, why), why);
+        return runInThread(new Method[] {m}, recipes == null ? args : null, recipes == null ? null : new Recipe[][] {recipes}, false, cl, why);
     }
 
     private static String runCallsInThread(Method[] ms, Recipe[][] rs, ClassLoader cl, String[] why) throws InterruptedException {
-        return runInThread(() -> runCalls(ms, rs, cl, why), why);
+        return runInThread(ms, null, rs, true, cl, why);
+    }
+
+    /** (the one place a run's thread is given its body: see {@link #run(Method[], Object[], Recipe[][], boolean, ClassLoader, String[])}) */
+    private static String runInThread(Method[] ms, Object[] plain, Recipe[][] rs, boolean calls, ClassLoader cl, String[] why)
+        throws InterruptedException {
+        return runInThread(() -> run(ms, plain, rs, calls, cl, why), why);
     }
 
     private static String runInThread(java.util.function.Supplier<String> body, String[] why) throws InterruptedException {
