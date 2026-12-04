@@ -155,6 +155,9 @@ if step 12 "mutation testing of the model"; then
 # the list of mutants that are known not to be caught names mutants of this model, and is not
 # longer than the one on the branch this is to land on
 python3 scripts/check_gaps.py
+# (6 interpreter processes a suite: each under the memory guard's cap, scripts/guard.py; at 2 the
+# feature suite's baseline outgrew mutate.py's two hours)
+export MUTATION_JOBS="${MUTATION_JOBS:-6}"
 case "${MUTATION:-sample}" in
   skip) echo "skipped" ;;
   full) python3 scripts/mutate.py ;;
