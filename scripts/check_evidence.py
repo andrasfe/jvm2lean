@@ -12,7 +12,7 @@ This script checks, without any judgement:
      assertion (no specification without a citation);
   4. each counterexample of a refuted claim reproduces on the real JVM.
 
-Usage: scripts/check_evidence.py <registry.json> <tests.json> <audit-theorems.txt>
+Usage: scripts/check_evidence.py <registry.json> <tests.json> <audit-theorems.txt> [<tests.json of another subject>...]
 Exit status 1 if anything fails.
 """
 import json
@@ -59,6 +59,8 @@ def read_source(ev, subject_dir, src_zip):
 
 def main():
     registry_path, tests_path, theorems_path = sys.argv[1:4]
+    # (the test assertions of other subjects: what they cite is cited, as by another registry's claims)
+    others_tests = sys.argv[4:]
     reg = json.load(open(registry_path))
     # claims added by the spec-deriving agent live next to the main registry and face the same checks
     extra = os.path.join(os.path.dirname(registry_path), "registry.agent.json")
@@ -140,6 +142,8 @@ def main():
         if os.path.exists(other) and os.path.abspath(other) != os.path.abspath(registry_path):
             for c in json.load(open(other))["claims"]:
                 cited.update(c.get("theorems", []) + c.get("lemmas", []))
+    for other in others_tests:
+        cited.update(t["theorem"] for t in json.load(open(other))["assertions"] if t["theorem"])
     for th in sorted(theorems):
         if th.startswith("Specs.") and th not in cited:
             errors.append(f"theorem {th} is not cited by any claim or test assertion")
