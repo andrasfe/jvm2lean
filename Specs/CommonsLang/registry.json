@@ -64,7 +64,12 @@
     "Specs.CommonsLang.and1",
     "Specs.CommonsLang.regionMatchesZ_runs",
     "Specs.CommonsLang.csu_regionMatches",
-    "Specs.CommonsLang.strings_startsWith"
+    "Specs.CommonsLang.strings_startsWith",
+    "Specs.CommonsLang.LangReady.str",
+    "Specs.CommonsLang.LangReady.utils",
+    "Specs.CommonsLang.LangReady.csu",
+    "Specs.CommonsLang.LangReady.arrays",
+    "Specs.CommonsLang.LangReady.strings"
    ]
   },
   {

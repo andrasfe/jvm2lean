@@ -680,7 +680,16 @@
     "Specs.JDKString.charAt_entry",
     "Specs.JDKString.latin1At_lt",
     "Specs.JDKString.fieldUnits_lt",
-    "Specs.JDKString.ofNat32_inj"
+    "Specs.JDKString.ofNat32_inj",
+    "Specs.JDKString.StrFields.obj",
+    "Specs.JDKString.StrFields.arr",
+    "Specs.JDKString.StrFields.coder01",
+    "Specs.JDKString.StrFields.small",
+    "Specs.JDKString.StrFields.even",
+    "Specs.JDKString.StringReady.string",
+    "Specs.JDKString.StringReady.latin1",
+    "Specs.JDKString.StringReady.utf16",
+    "Specs.JDKString.StringReady.pre"
    ]
   },
   {
@@ -783,7 +792,21 @@
     "Specs.JDKString.copyOfRange_calls",
     "Specs.JDKString.byte_char",
     "Specs.JDKString.sb_getValue",
-    "Specs.JDKString.sb_isLatin1"
+    "Specs.JDKString.sb_isLatin1",
+    "Specs.JDKString.SBReady.str",
+    "Specs.JDKString.SBReady.sb",
+    "Specs.JDKString.SBReady.asb",
+    "Specs.JDKString.SBReady.arrays",
+    "Specs.JDKString.SBReady.system",
+    "Specs.JDKString.SBReady.math",
+    "Specs.JDKString.Frame.statics",
+    "Specs.JDKString.Frame.below",
+    "Specs.JDKString.Frame.grows",
+    "Specs.JDKString.SB.obj",
+    "Specs.JDKString.SB.arr",
+    "Specs.JDKString.SB.short",
+    "Specs.JDKString.SB.chars",
+    "Specs.JDKString.SB.ne"
    ]
   },
   {
