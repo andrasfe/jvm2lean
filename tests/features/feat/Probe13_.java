@@ -59,8 +59,8 @@ public class Probe13_ {
             () -> { int[] xs = new int[-1]; }, () -> { Object[] os = new String[1]; os[0] = 1; },
             () -> System.arraycopy(new int[1], 0, new int[1], 0, 2), () -> { synchronized (ways()) { ways().notify(); } ways().notify(); },
             () -> List.of(1).get(1), () -> "abc".substring(5), () -> Integer.parseInt("x"), () -> { throw new IllegalStateException("own"); },
-            // (raised by the JVM in a native method: the method has a frame of its own)
-            () -> java.lang.reflect.Array.newInstance(int.class, -1), () -> java.lang.reflect.Array.get(new int[1], 5),
+            // (raised by the JVM in a native method: the method has a frame of its own — but not `Array.newArray`'s, which compiled code replaces by an intrinsic: the frames of that one are not asked)
+            () -> { try { java.lang.reflect.Array.newInstance(int.class, -1); } catch (NegativeArraySizeException e) { throw new IllegalStateException(e.getMessage()); } }, () -> java.lang.reflect.Array.get(new int[1], 5),
             () -> java.lang.reflect.Array.getInt("s", 0), () -> System.arraycopy(null, 0, new int[1], 0, 1), () -> System.arraycopy("s", 0, new int[1], 0, 1),
             () -> { try { ways().wait(1); } catch (InterruptedException e) { throw new IllegalStateException(e); } },
             () -> ways().notifyAll(), () -> java.lang.reflect.Array.setInt(new long[1], 3, 1), () -> java.lang.reflect.Array.getLength(null),
