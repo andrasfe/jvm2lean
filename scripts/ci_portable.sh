@@ -30,6 +30,7 @@ for f in scripts/*.py; do python3 -m py_compile "$f"; done
 
 printf '\n=== 2. no sorry / axiom / native_decide in any written Lean source ===\n'
 python3 scripts/forbid.py
+python3 scripts/check_log.py
 
 printf '\n=== 3. the model, the statements about it and the interpreter: every proof checked by the kernel ===\n'
 ./scripts/lake.sh build JVM jvmrun

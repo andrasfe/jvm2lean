@@ -1212,38 +1212,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "arith:+→-",
-"src": "let pid := 2 + choice 4194303 (env.answer (h.asked + 1) \"child process id\" [])",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "arith:+→-",
-"src": "match env.text (h.asked + k) \"process output\" [pid, fd] with | .ok bs => bs.map (· % 256) | .error _ => []",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.statInto",
-"op": "arith:+→-",
-"src": "| .dir => 2 + choice 64 (env.answer h.asked \"directory links\" path)",
-"col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsChown",
-"op": "arith:+→-",
-"src": ".ret none ((h.asks 2).fsKeep (fsAbout \"owner\" ident p) (u + 65536 * g))",
-"col": 57,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "selectInClasses",
 "op": "arith:+→-",
 "src": "| n + 1, k =>",
@@ -1256,22 +1224,6 @@
 "op": "arith:+→-",
 "src": "finish (e.modifiers % 8192 + 65536 + k * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
 "col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:+→-",
-"src": "let k := choice (inp.length + 1) (env.answer h.asked \"inflater input taken\" [0, BitVec.ofNat 64 inp.length])",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:+→-",
-"src": "(match this, zoutput h.ask dst doff (r.out.extract d (d + w)).toList with",
-"col": 55,
 "status": "not caught"
 },
 {
@@ -1406,22 +1358,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "arith:+→-",
-"src": "let free := blocks - choice (blocks + 1) (env.answer h1.asked \"file store blocks in use\" path)",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
-"src": "let avail := free - choice (free + 1) (env.answer h1.asked \"file store blocks kept back\" path)",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
 "src": "some (.ret (some (.long (BitVec.ofNat 64 (1 + h.thread.getD 0)))) h)",
 "col": 43,
 "status": "not caught"
@@ -1444,22 +1380,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "tidAccess",
-"op": "arith:+→-",
-"src": "let v' := v + BitVec.ofNat 64 (choice 4 (env.answer h.asked \"thread id gap\" []))",
-"col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "tidAccess",
-"op": "arith:+→-",
-"src": "let v := BitVec.ofNat 64 (4 + choice 1000 (env.answer h.asked \"first thread id\" []))",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "arith:+→-",
 "src": ".ret none (((h.setThreadStatusCode P t 225).setThreadStatusCode P t 5).waitedTo (h.waited + sleepNanos n))",
@@ -1470,64 +1390,8 @@
 "file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "arith:+→-",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice 2147483647 (env.answer h.asked \"availableProcessors\" []) + 1)))) h.ask",
-"col": 98,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
-"src": "else BitVec.ofInt 64 (secs * 1000000000 + (now % 1000000000 : Nat))))) h.ask",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
-"src": "let col := fun (what : String) => ks.map fun i => env.answer (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i]",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
-"src": "let col := fun (what : String) => ks.map fun i => env.answer (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i]",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
-"src": "let h1 := fill h (.addr pa) ((col \"process listed\").map fun v => BitVec.ofNat 64 (1 + choice 4194304 v))",
-"col": 83,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
 "src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
 "col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice (rest.length + 1) (env.answer h1.asked \"bytes available\" [BitVec.ofNat 64 rest.length]))))) h1.ask",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:+→-",
-"src": ".ret (some (.long (BitVec.ofNat 64 (1 + choice 4096 (env.answer h.asked \"longest file name\" []))))) h.ask",
-"col": 37,
 "status": "not caught"
 },
 {
@@ -1596,14 +1460,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "arith:-→+",
-"src": "let r := choice (inp.length + 1) (env.answer h.asked \"deflater input taken\" [BitVec.ofNat 64 inp.length, BitVec.ofNat 64 (m - w0)])",
-"col": 123,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.inFlight",
 "op": "arith:-→+",
 "src": "def Heap.inFlight (h : Heap) (n : Nat) : Nat := h.sockSent n - h.arrived n",
@@ -1668,14 +1524,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:-→+",
-"src": ".ret (some (.long (BitVec.ofInt 64 ((choice 4194305 (env.answer h.asked \"parent process id\" [pid]) : Nat) - 1)))) h.ask",
-"col": 105,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMember",
 "op": "arith:*→+",
 "src": "else finish c (4376 + 65536 + 6 * 16777216) true",
@@ -1692,51 +1540,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.fsChown",
-"op": "arith:*→+",
-"src": ".ret none ((h.asks 2).fsKeep (fsAbout \"owner\" ident p) (u + 65536 * g))",
-"col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramConnect",
 "op": "arith:*→+",
 "src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
 "col": 40,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:*→+",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ (choice 5 (env.answer h.asked \"page size\" [])))))) h.ask)",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:*→+",
-"src": ".ret (some (.int (BitVec.ofNat 32 (4096 * 2 ^ (choice 5 (env.answer h.asked \"page size\" [])))))) h.ask",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "arith:*→+",
-"src": "else BitVec.ofInt 64 (secs * 1000000000 + (now % 1000000000 : Nat))))) h.ask",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bit:or→and",
-"src": "((h.ask.setFieldOf P lib \"handle\" (.long (env.answer h.asked \"library handle\" [] ||| 1#64))).setFieldOf P lib \"jniVersion\" (.int 65537#32))",
-"col": 81,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1760,22 +1568,6 @@
 "op": "const:0→1 (32)",
 "src": "| some a => h1.setFieldOf P d \"append\" (.int (bif a then 1#32 else 0#32))",
 "col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "readInto",
-"op": "const:0→1 (32)",
-"src": "let n := bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "readInto",
-"op": "const:0→1 (32)",
-"src": "let h2 := bif decide (fd = 0#32) || h1.isPipe fd.toNat then h1.ask else h1",
-"col": 27,
 "status": "not caught"
 },
 {
@@ -1808,14 +1600,6 @@
 "op": "const:0→1 (32)",
 "src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
 "col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "const:0→1 (32)",
-"src": "bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))",
-"col": 41,
 "status": "not caught"
 },
 {
@@ -1864,14 +1648,6 @@
 "op": "const:0→1 (32)",
 "src": "match (bif decide (flag = 0#32) then none else h.fsLink p) with",
 "col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": ".ret (some (.int 0#32)) (bif decide (mode = 0#32) then h1 else h1.ask)",
-"col": 44,
 "status": "not caught"
 },
 {
@@ -1936,14 +1712,6 @@
 "op": "const:0→1 (32)",
 "src": "| \"sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I\", [.long _, .long _] => some (.ret (some (.int 0#32)) h)",
 "col": 97,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "else bif decide (blocking = 0#32) then .ret (some (.int (-1 : BitVec 32))) h.ask",
-"col": 28,
 "status": "not caught"
 },
 {
@@ -2046,25 +1814,9 @@
 "file": "JVM/Native.lean",
 "def": "forkAndExec",
 "op": "const:1→0 (32)",
-"src": "(BitVec.ofNat 32 (s0.2.pipeIn (text 2 1)).1, (s0.2.pipeIn (text 2 1)).2) else (-1#32, s0.2)",
-"col": 80,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
 "src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
 "col": 41,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "(BitVec.ofNat 32 (s1.2.pipeIn (text 3 2)).1, (s1.2.pipeIn (text 3 2)).2) else (-1#32, s1.2)",
-"col": 80,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2180,14 +1932,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.statInto",
-"op": "const:0→1 (64)",
-"src": "(\"st_dev\", .long (lowBits 32 dev)), (\"st_rdev\", .long 0#64), (\"st_nlink\", .int (BitVec.ofNat 32 links)),",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (64)",
 "src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
@@ -2220,43 +1964,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "threadNumberAlone",
-"op": "const:0→1 (64)",
-"src": "bif decide (id = 0#64) then .ret (some (.long (threadNumberOf env h kind id))) h.ask",
-"col": 17,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "const:0→1 (64)",
 "src": "| \"jdk/internal/misc/CDS.getRandomSeedForDumping:()J\", [] => .ret (some (.long 0#64)) h",
 "col": 79,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "const:0→1 (64)",
-"src": "| some _, none => .ret (boolVal (!agrees (env.answer h.asked \"socket option\" [0#64, 0#64]))) h.ask",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "const:0→1 (64)",
-"src": "| some _, none => .ret (boolVal (!agrees (env.answer h.asked \"socket option\" [0#64, 0#64]))) h.ask",
-"col": 84,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "const:0→1 (64)",
-"src": "| .error _ => .ret (some (.long 0#64)) h1.ask)",
-"col": 32,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2484,22 +2196,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "bool:negate decide",
-"src": "let k := bif decide (kmax ≤ kmin) then kmax",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "bool:negate decide",
-"src": "(bif decide (kmax ≤ kmin) then h else h.ask)",
-"col": 5,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:negate decide",
 "src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
@@ -2528,14 +2224,6 @@
 "op": "bool:negate decide",
 "src": "let h2 := bif decide (h2.inFlight n = 0) then h2",
 "col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "bool:negate decide",
-"src": "else bif decide (x = 1) then .made ((h.ask.sockBound env n target).sockToEnv env n dst port)",
-"col": 9,
 "status": "not caught"
 },
 {
@@ -2574,14 +2262,6 @@
 "file": "JVM/Native.lean",
 "def": "sockWriteBytes",
 "op": "bool:negate decide",
-"src": "bif decide (x = 0) then NativeResult.ret (ioCount long bytes.length) (h'.ask.sdel n \"writing\")",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockWriteBytes",
-"op": "bool:negate decide",
 "src": "else throwNamed refl \"ioException\" (utf16 (bif decide (x = 1) then \"Broken pipe\" else \"Connection reset by peer\"))",
 "col": 47,
 "status": "not reached"
@@ -2600,22 +2280,6 @@
 "op": "bool:negate decide",
 "src": "else (h1.sget n \"interface6\").bind fun i => bif decide (i = 0) then none else some (6, i)",
 "col": 48,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
-"src": "| .ok bs => bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 16,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
-"src": "| .ok bs => bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 68,
 "status": "not reached"
 },
 {
@@ -2780,38 +2444,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)",
-"col": 54,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "bool:negate decide",
-"src": "else bif decide (blocking = 0#32) then .ret (some (.int (-1 : BitVec 32))) h.ask",
-"col": 9,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "threadNumberAlone",
-"op": "bool:negate decide",
-"src": "bif decide (id = 0#64) then .ret (some (.long (threadNumberOf env h kind id))) h.ask",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "bool:negate decide",
 "src": "| some (.ref x) => .ret (boolVal (decide (x = o))) h",
@@ -2830,25 +2462,9 @@
 "file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "bool:negate decide",
-"src": ".ret (some (.int (bif decide (k = 0) then (-1 : I32) else BitVec.ofNat 32 (4 * 2 ^ k / b)))) h.ask",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bool:negate decide",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 24,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "bool:negate decide",
-"src": "let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask",
-"col": 14,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -3096,22 +2712,6 @@
 "op": "bool:false→true",
 "src": "| _, _, _ => false",
 "col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "earlyAsked",
-"op": "bool:false→true",
-"src": "| _ => false)",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "earlyAsked",
-"op": "bool:false→true",
-"src": "| .null => false",
-"col": 8,
 "status": "not caught"
 },
 {
@@ -3436,22 +3036,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.fsEntries",
-"op": "bool:and→or",
-"src": "(((splitSlash names []).filter fun n => !n.isEmpty && !gone.contains n && !made.contains n) ++ made.reverse, h.ask)",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsEntries",
-"op": "bool:and→or",
-"src": "(((splitSlash names []).filter fun n => !n.isEmpty && !gone.contains n && !made.contains n) ++ made.reverse, h.ask)",
-"col": 70,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.fdNext",
 "op": "bool:and→or",
 "src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
@@ -3480,14 +3064,6 @@
 "op": "bool:and→or",
 "src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
 "col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsChown",
-"op": "bool:and→or",
-"src": "bif decide (u = now % 65536) && decide (g = now / 65536 % 65536) then .ret none (h.asks 2)",
-"col": 28,
 "status": "not caught"
 },
 {
@@ -3548,59 +3124,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "(bif !h.isDgram m && h.sstate m == some 2 then !(s n && s m) else !(s n && s m) && !(r n && r m))",
-"col": 52,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "(bif !h.isDgram m && h.sstate m == some 2 then !(s n && s m) else !(s n && s m) && !(r n && r m))",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockBind",
-"op": "bool:and→or",
-"src": "else !r n && !(s n && s m)) then inUse h1",
-"col": 18,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:and→or",
-"src": "bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then connected h2.ask bs",
-"col": 35,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:and→or",
-"src": "bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then connected h2.ask bs",
-"col": 73,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:and→or",
 "src": "else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m \"port\" == some port) then",
 "col": 53,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnect",
-"op": "bool:and→or",
-"src": "let later := mayBeLater && !agrees (env.answer h.asked \"connect at once\" [])",
-"col": 23,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -3620,35 +3148,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "bool:and→or",
-"src": "else bif decide (x = 1) && !source.isEmpty then .ret (some (.int (-2#32))) h.ask",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "bool:and→or",
 "src": "bif decide (dst.length = 4) && !v6 n then (h1.sget n \"interface4\").bind fun a => bif decide (a = 0) then none else some (4, a)",
 "col": 27,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "| .ok bs => bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 47,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "| .ok bs => bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 85,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -3988,22 +3492,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "readInto",
-"op": "bool:or→and",
-"src": "let n := bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "readInto",
-"op": "bool:or→and",
-"src": "let h2 := bif decide (fd = 0#32) || h1.isPipe fd.toNat then h1.ask else h1",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "handleCall",
 "op": "bool:or→and",
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
@@ -4156,14 +3644,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "array:arraylength+1",
-"src": "| some n => .ret (some (.int (BitVec.ofNat 32 n))) h1.ask",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "array:arraylength+1",
 "src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
@@ -4185,14 +3665,6 @@
 "src": "| some g => .call (.static b g) [.ref (.addr h.size)] (h.alloc (.opaque \"the detail message of an error of resolution\"))",
 "col": 39,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "heap:allocation address",
-"src": "| some g => some (.call (.static b g) [.ref (.addr h.size)] (h.ask.alloc (.opaque \"the resolver's message for a host it does not know\")))",
-"col": 45,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -4264,14 +3736,6 @@
 "op": "fp:/→*",
 "src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
 "col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:/→*",
-"src": "((env.answer h.asked \"name of a hidden class\" []).toNat / 256 ^ i) % 256)) else us",
-"col": 55,
 "status": "not caught"
 },
 {
@@ -4420,26 +3884,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)",
-"col": 70,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "fp:/→*",
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
 "col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:/→*",
-"src": ".ret (some (.int (bif decide (k = 0) then (-1 : I32) else BitVec.ofNat 32 (4 * 2 ^ k / b)))) h.ask",
-"col": 84,
 "status": "not caught"
 },
 {
@@ -4528,14 +3976,6 @@
 "op": "fp:%→/",
 "src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
 "col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:%→/",
-"src": "((env.answer h.asked \"name of a hidden class\" []).toNat / 256 ^ i) % 256)) else us",
-"col": 66,
 "status": "not caught"
 },
 {
@@ -4708,22 +4148,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)",
-"col": 74,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "fp:%→/",
 "src": "(match ((h.setPosition pc d.size).fsForget (\"atime@\" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with",
@@ -4732,26 +4156,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "managementCall",
-"op": "fp:%→/",
-"src": "bif key.endsWith \":()Z\" then .ret (boolVal (decide (a.toNat % 2 = 0))) h.ask",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "fp:%→/",
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
 "col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:%→/",
-"src": "else BitVec.ofInt 64 (secs * 1000000000 + (now % 1000000000 : Nat))))) h.ask",
-"col": 46,
 "status": "not caught"
 },
 {
@@ -4844,14 +4252,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "fp:==→!=",
-"src": ".made ((h.ask.sockBound env n (bif dst.length == 4 then [0, 0, 0, 0] else List.replicate 16 0)).sockToEnv env n dst port)",
-"col": 45,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "isGroupAddr",
 "op": "fp:==→!=",
 "src": "(c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)",
@@ -4936,14 +4336,6 @@
 "op": "fp:==→!=",
 "src": "| none => .ret (boolVal (h1.sstate n == some 3 || h1.sstate n == some 4)) h1)",
 "col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:==→!=",
-"src": "bif a.length == 4 then decide (ch.toNat % 2 = 1) else decide (ch.toNat / 2 % 2 = 1)",
-"col": 12,
 "status": "not reached"
 },
 {
@@ -5068,14 +4460,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "fp:<→≤",
-"src": "bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then connected h2.ask bs",
-"col": 65,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockReadInto",
 "op": "fp:<→≤",
 "src": "bif h.sget n \"reset\" == some 2 && decide (d.size < h.arrived n) && !(h.sget n \"preclosed\").isSome then",
@@ -5105,22 +4489,6 @@
 "src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
 "col": 26,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:<→≤",
-"src": "let refusedLen := decide (65507 < bytes.length) ||",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:<→≤",
-"src": "| .ok bs => bif decide (bs.length = dst.length) && bs.all (fun b => decide (b < 256)) && !isAnyAddr bs then some bs else none",
-"col": 77,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -5236,22 +4604,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "fp:≤→<",
-"src": "let k := bif decide (kmax ≤ kmin) then kmax",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "fp:≤→<",
-"src": "(bif decide (kmax ≤ kmin) then h else h.ask)",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "fp:≤→<",
 "src": "decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&",
@@ -5332,14 +4684,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:≤→<",
-"src": "let h3 := bif decide (names.length ≤ 1) then h2 else h2.ask",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.arrived",
 "op": "fp:min→max",
 "src": "| _ => min a (h.sockSent n)",
@@ -5372,30 +4716,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:const 2→1",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ (choice 5 (env.answer h.asked \"page size\" [])))))) h.ask)",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:const 2→1",
-"src": ".ret (some (.int (bif decide (k = 0) then (-1 : I32) else BitVec.ofNat 32 (4 * 2 ^ k / b)))) h.ask",
-"col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:const 2→1",
-"src": ".ret (some (.int (BitVec.ofNat 32 (4096 * 2 ^ (choice 5 (env.answer h.asked \"page size\" [])))))) h.ask",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockAccept",
 "op": "fp:const -1→-2",
 "src": "else .ret (some (.int 1#32)) (((h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)).setFd P newfd m none)",
@@ -5408,14 +4728,6 @@
 "op": "fp:const -1→-2",
 "src": "let h1 := (h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)",
 "col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:const -1→-2",
-"src": ".ret (some (.long (BitVec.ofInt 64 ((choice 4194305 (env.answer h.asked \"parent process id\" [pid]) : Nat) - 1)))) h.ask",
-"col": 105,
 "status": "not caught"
 },
 {
@@ -5444,14 +4756,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "fp:const +1→+2",
-"src": "let pid := 2 + choice 4194303 (env.answer (h.asked + 1) \"child process id\" [])",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "selectInClasses",
 "op": "fp:const +1→+2",
 "src": "| n + 1, k =>",
@@ -5462,24 +4766,8 @@
 "file": "JVM/Native.lean",
 "def": "inflateCall",
 "op": "fp:const +1→+2",
-"src": "let k := choice (inp.length + 1) (env.answer h.asked \"inflater input taken\" [0, BitVec.ofNat 64 inp.length])",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "fp:const +1→+2",
 "src": "let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)",
 "col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:const +1→+2",
-"src": "let r := choice (inp.length + 1) (env.answer h.asked \"deflater input taken\" [BitVec.ofNat 64 inp.length, BitVec.ofNat 64 (m - w0)])",
-"col": 27,
 "status": "not caught"
 },
 {
@@ -5513,46 +4801,6 @@
 "src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
 "col": 73,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:const +1→+2",
-"src": "let free := blocks - choice (blocks + 1) (env.answer h1.asked \"file store blocks in use\" path)",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:const +1→+2",
-"src": "let avail := free - choice (free + 1) (env.answer h1.asked \"file store blocks kept back\" path)",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:const +1→+2",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice 2147483647 (env.answer h.asked \"availableProcessors\" []) + 1)))) h.ask",
-"col": 98,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:const +1→+2",
-"src": "let col := fun (what : String) => ks.map fun i => env.answer (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i]",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "fp:const +1→+2",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice (rest.length + 1) (env.answer h1.asked \"bytes available\" [BitVec.ofNat 64 rest.length]))))) h1.ask",
-"col": 54,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -5716,622 +4964,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "askDouble",
-"op": "env:same answer every time",
-"src": ".ret (some (.double (F64.canon (env.answer h.asked what args)))) h.ask",
-"col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "askText",
-"op": "env:same answer every time",
-"src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
-"col": 36,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "askText",
-"op": "env:same answer every time",
-"src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
-"col": 66,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "askText",
-"op": "env:same answer every time",
-"src": "| .error msg => throwIO refl msg h.ask)",
-"col": 33,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsAccess",
-"op": "env:same answer every time",
-"src": "(agrees (env.answer h.asked \"file access\" (BitVec.ofNat 64 mode :: BitVec.ofNat 64 bits :: p.map (BitVec.ofNat 64))), h.ask)",
-"col": 118,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsEntries",
-"op": "env:same answer every time",
-"src": "(((splitSlash names []).filter fun n => !n.isEmpty && !gone.contains n && !made.contains n) ++ made.reverse, h.ask)",
-"col": 109,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsEntries",
-"op": "env:same answer every time",
-"src": "| .error _ => (made.reverse, h.ask)",
-"col": 29,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "askFile",
-"op": "env:same answer every time",
-"src": "| some us => .ret (some (k (env.answer h.asked what (us.map (BitVec.ofNat 64))))) h.ask",
-"col": 82,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.refill",
-"op": "env:same answer every time",
-"src": "| .error _ => h.ask)",
-"col": 14,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "env:same answer every time",
-"src": "throwNamed refl \"ioException\" (utf16 (\"Exec failed, error: \" ++ toString n ++ \" (\" ++ unixErrorText refl n ++ \") \")) h.ask",
-"col": 117,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "env:same answer every time",
-"src": "(match this, zoutput h.ask dst doff (r.out.extract d (d + w)).toList with",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "env:same answer every time",
-"src": "(bif decide (kmax ≤ kmin) then h else h.ask)",
-"col": 38,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "env:same answer every time",
-"src": "(match zoutput h.ask dst doff (out'.extract d (d + w0 + w1)).toList with",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "env:same answer every time",
-"src": "(bif agrees (env.answer h.asked \"connection to port 0 has no address\" []) then .unassignable h.ask else .refused h.ask)",
-"col": 93,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "env:same answer every time",
-"src": "(bif agrees (env.answer h.asked \"connection to port 0 has no address\" []) then .unassignable h.ask else .refused h.ask)",
-"col": 113,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "env:same answer every time",
-"src": "let h := bif beyond then h.ask else h",
-"col": 25,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "env:same answer every time",
-"src": "bif decide (x = 0) then .refused h.ask",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "env:same answer every time",
-"src": "else bif decide (x = 1) then .made ((h.ask.sockBound env n target).sockToEnv env n dst port)",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "env:same answer every time",
-"src": ".made ((h.ask.sockBound env n (bif dst.length == 4 then [0, 0, 0, 0] else List.replicate 16 0)).sockToEnv env n dst port)",
-"col": 8,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnect",
-"op": "env:same answer every time",
-"src": "match sockConnecting env (bif mayBeLater then h.ask else h) n remote port with",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockReadInto",
-"op": "env:same answer every time",
-"src": "throwNet refl \"connectionReset\" (utf16 \"Connection reset\") h.ask",
-"col": 59,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockReadInto",
-"op": "env:same answer every time",
-"src": "let h := bif (h.sget n \"reset\").isSome then h.ask else h",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "env:same answer every time",
-"src": "let h1 := h.ask",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "env:same answer every time",
-"src": "bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "env:same answer every time",
-"src": "bif decide (x = 0) then .ret (some (.int 0#32)) ((h.ask.newBytes r).2.ssetList n list (others ++ [(h.ask.newBytes r).1]))",
-"col": 99,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "env:same answer every time",
-"src": "else bif decide (x = 1) && !source.isEmpty then .ret (some (.int (-2#32))) h.ask",
-"col": 75,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramRefused",
-"op": "env:same answer every time",
-"src": "bif agrees (env.answer h.asked \"port unreachable\" []) then (false, h.ask)",
-"col": 67,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramRefused",
-"op": "env:same answer every time",
-"src": "else (true, h.ask.sdel n \"unreachable\")",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "env:same answer every time",
-"src": "let h := bif asksLen then h.ask else h",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (agrees (env.answer h.asked \"IPv6 supported\" []))) h.ask)",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (agrees (env.answer h.asked \"reuse port\" []))) h.ask)",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (!agrees (env.answer h.asked \"both IP options\" []))) h.ask)",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (!agrees (env.answer h.asked \"IPv6 socket joins IPv4 group\" []))) h.ask)",
-"col": 86,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (!agrees (env.answer h.asked \"IPv6 join with IPv4 group\" []))) h.ask)",
-"col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (!agrees (env.answer h.asked \"IPv6 options with IPv4 address\" []))) h.ask)",
-"col": 88,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (some (.ref (.addr h.size))) (h.ask.alloc (.iarr .int (d.map fun x => BitVec.ofNat 32 x).toArray)))",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "(((inetBytes P h ia).getD []).map (BitVec.ofNat 64))))) h.ask)",
-"col": 56,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (agrees (env.answer h.asked \"interface is up\" [i.zeroExtend 64]))) h.ask)",
-"col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (agrees (env.answer h.asked \"interface is loopback\" [i.zeroExtend 64]))) h.ask)",
-"col": 93,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (agrees (env.answer h.asked \"interface has multicast\" [i.zeroExtend 64]))) h.ask)",
-"col": 95,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (!agrees (env.answer h.asked \"interface is point to point\" [i.zeroExtend 64]))) h.ask)",
-"col": 100,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "| some g => some (.call (.static b g) [.ref (.addr h.size)] (h.ask.alloc (.opaque \"the resolver's message for a host it does not know\")))",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "env:same answer every time",
-"src": "let made := found.foldl (fun (acc : Array Ref × Heap) a => (acc.1.push (.addr (acc.2.newBytes a).1), (acc.2.newBytes a).2)) (#[], h.ask)",
-"col": 130,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
-"col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "| .error _ => .ret (some (.ref .null)) h.ask",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "let h1 := h.ask",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "| .error _ => throwUnix refl \"ENOENT\" h.ask",
-"col": 38,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "| .ok r => bif r.isEmpty then throwUnix refl \"ENOENT\" h.ask",
-"col": 54,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "else .ret (some (.ref (.addr (h.ask.newBytes (utf8Of r)).1))) (h.ask.newBytes (utf8Of r)).2",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "else .ret (some (.ref (.addr (h.ask.newBytes (utf8Of r)).1))) (h.ask.newBytes (utf8Of r)).2",
-"col": 63,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "| .error _ => throwUnix refl \"ENOENT\" h.ask)",
-"col": 38,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (4096 * 2 ^ (choice 5 (env.answer h.asked \"page size\" [])))))) h.ask)",
-"col": 104,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "some (.ret (boolVal (!agrees (env.answer h.asked \"mapping in memory\" []))) h.ask)",
-"col": 75,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "else bif decide (blocking = 0#32) then .ret (some (.int (-1 : BitVec 32))) h.ask",
-"col": 75,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "env:same answer every time",
-"src": "some (.ret (some (.long (lowBits 47 (env.answer h.asked \"file length\" ((c :: cs).map (BitVec.ofNat 64)))))) h.ask)",
-"col": 108,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "managementCall",
-"op": "env:same answer every time",
-"src": "bif key.endsWith \":()Z\" then .ret (boolVal (decide (a.toNat % 2 = 0))) h.ask",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "managementCall",
-"op": "env:same answer every time",
-"src": "else bif key.endsWith \":()I\" then .ret (some (.int (BitVec.ofNat 32 (a.toNat % 2147483648)))) h.ask",
-"col": 94,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "managementCall",
-"op": "env:same answer every time",
-"src": "else bif key.endsWith \":()J\" then .ret (some (.long (lowBits 63 a))) h.ask",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "managementCall",
-"op": "env:same answer every time",
-"src": "else .ret (some (.double (F64.canon a))) h.ask",
-"col": 41,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "threadNumberAlone",
-"op": "env:same answer every time",
-"src": "bif decide (id = 0#64) then .ret (some (.long (threadNumberOf env h kind id))) h.ask",
-"col": 79,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "tidAccess",
-"op": "env:same answer every time",
-"src": "some (.ret (some (.long v')) (h.ask.put a (.larr false #[v'])))",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "tidAccess",
-"op": "env:same answer every time",
-"src": "let h1 := h.ask.alloc (.larr false #[v])",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "bif F32.isNaN v then .ret (some (.int (BitVec.ofNat 32 (nanBits (env.answer h.asked \"NaN bits\" []) 32 23)))) h.ask",
-"col": 109,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "bif F64.isNaN v then .ret (some (.long (BitVec.ofNat 64 (nanBits (env.answer h.asked \"NaN bits\" []) 64 52)))) h.ask",
-"col": 110,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.int (bif decide (k = 0) then (-1 : I32) else BitVec.ofNat 32 (4 * 2 ^ k / b)))) h.ask",
-"col": 93,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
-"col": 36,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .ok r => .ret (some (.ref (.addr (h.ask.newStringUnits r).1))) (h.ask.newStringUnits r).2",
-"col": 66,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits []).1))) (h.ask.newStringUnits []).2)",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits []).1))) (h.ask.newStringUnits []).2)",
-"col": 70,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 62 (env.answer h.asked \"memory all threads have asked for\" [])))) h.ask",
-"col": 93,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (agrees (env.answer h.asked \"IPv4 available\" []))) h.ask",
-"col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (agrees (env.answer h.asked \"IPv6 supported\" []))) h.ask",
-"col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error msg => throwIO refl msg h.ask)",
-"col": 33,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.int (BitVec.ofNat 32 (4096 * 2 ^ (choice 5 (env.answer h.asked \"page size\" [])))))) h.ask",
-"col": 97,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| \"java/lang/System.nanoTime:()J\", [] => .ret (some (.long (env.answer h.asked \"nanoTime\" [u64 h.waited]))) h.ask",
-"col": 108,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| \"java/lang/System.currentTimeMillis:()J\", [] => .ret (some (.long (env.answer h.asked \"currentTimeMillis\" [u64 h.waited]))) h.ask",
-"col": 126,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeCall",
 "op": "env:same answer every time",
 "src": "| \"java/lang/Object.hashCode:()I\", [.ref (.addr a)] => .ret (some (.int (env.hash a))) h.ask",
@@ -6344,222 +4976,6 @@
 "op": "env:same answer every time",
 "src": "| .addr a => .ret (some (.int (env.hash a))) h.ask)",
 "col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice 2147483647 (env.answer h.asked \"availableProcessors\" []) + 1)))) h.ask",
-"col": 107,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 63 (env.answer h.asked \"maxMemory\" [])))) h.ask",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 63 (env.answer h.asked \"totalMemory\" [])))) h.ask",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error _ => .ret (some (.ref .null)) h.ask)",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "else BitVec.ofInt 64 (secs * 1000000000 + (now % 1000000000 : Nat))))) h.ask",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 47 (env.answer h.asked \"process start time\" [pid])))) h.ask",
-"col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice 256 (env.answer h.asked \"process exit status\" [pid]))))) h.ask",
-"col": 99,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (!agrees (env.answer h.asked \"process signalled\" [pid]))) h.ask",
-"col": 72,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (agrees (env.answer h.asked \"host reachable\" ((h.bytesAt a).map (BitVec.ofNat 64))))) h.ask",
-"col": 100,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits (utf16 \"localhost\")).1))) (h.ask.newStringUnits (utf16 \"localhost\")).2)",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error _ => .ret (some (.ref (.addr (h.ask.newStringUnits (utf16 \"localhost\")).1))) (h.ask.newStringUnits (utf16 \"localhost\")).2)",
-"col": 87,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| .error _ => throwNet refl \"unknownHostBare\" [] h.ask)",
-"col": 49,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "((h.ask.setFieldOf P lib \"handle\" (.long (env.answer h.asked \"library handle\" [] ||| 1#64))).setFieldOf P lib \"jniVersion\" (.int 65537#32))",
-"col": 2,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (agrees (env.answer h.asked \"keep-alive options\" []))) h.ask",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (agrees (env.answer h.asked \"don't-fragment option\" []))) h.ask",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| some _, none => .ret (boolVal (!agrees (env.answer h.asked \"socket option\" [0#64, 0#64]))) h.ask",
-"col": 93,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (!agrees (env.answer h.asked \"terminal\" []))) h.ask",
-"col": 60,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (BitVec.ofInt 64 ((choice 4194305 (env.answer h.asked \"parent process id\" [pid]) : Nat) - 1)))) h.ask",
-"col": 114,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (BitVec.ofNat 64 (1 + choice 4194304 (env.answer h.asked \"process id\" []))))) h.ask",
-"col": 96,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 63 (env.answer h.asked \"time since the collector looked at every object\" [])))) h.ask",
-"col": 107,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "| some us => .ret (some (.long (env.answer h.asked (String.ofList (us.map Char.ofNat)) [about]))) h.ask",
-"col": 98,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (boolVal (agrees (env.answer h.asked \"session with the window system\" []))) h.ask",
-"col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 63 (env.answer h.asked \"freeMemory\" [])))) h.ask",
-"col": 70,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.int (BitVec.ofNat 32 (choice 2 (env.answer h.asked \"append mode\" []))))) h.ask",
-"col": 86,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": "else .ret (boolVal (!agrees (env.answer h.asked \"regular file\" [n.zeroExtend 64]))) h.ask",
-"col": 84,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (lowBits 63 (env.answer h.asked \"disk space\" [t.zeroExtend 64])))) h.ask",
-"col": 85,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeCall",
-"op": "env:same answer every time",
-"src": ".ret (some (.long (BitVec.ofNat 64 (1 + choice 4096 (env.answer h.asked \"longest file name\" []))))) h.ask",
-"col": 100,
 "status": "not caught"
 }
 ],

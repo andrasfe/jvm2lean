@@ -78,6 +78,8 @@ fi
 
 if step 3 "no sorry / axiom / native_decide in any Lean source, written or generated"; then
 python3 scripts/forbid.py
+# (the log of questions, which runT reads, is written only where questions are asked, and read by no part of the model)
+python3 scripts/check_log.py
 fi
 
 if step 4 "build the model and the interpreter; regenerate the test-derived theorems"; then

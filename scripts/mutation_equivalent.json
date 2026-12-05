@@ -130,7 +130,7 @@
   {
    "op": "array:ignore double flag",
    "def": "withLArr",
-   "src": "| some (.larr d data) => bif decide (d = dbl) then k a data else onBad",
+   "src": "| some (.larr d data) => bif decide (d = dbl) then k a data else onBad .stuck",
    "reason": "laload/lastore are only verifiable on a long[] and daload/dastore on a double[]: the flag always matches on bytecode the JVM accepts."
   },
   {
@@ -148,13 +148,13 @@
   {
    "op": "array:double flag",
    "def": "tidAccess",
-   "src": "some (.ret (some (.long v')) (h.ask.put a (.larr false #[v'])))",
+   "src": "some (.ret (some (.long v')) (h.put a (.larr false #[v'])))",
    "reason": "The object is the cell in which the model keeps the JVM's counter of thread identifiers: no array of the program (only `Heap.named` knows its address, under `next thread id`), and `tidAccess` reads it with a pattern that ignores the flag (`.larr _ d`)."
   },
   {
    "op": "array:double flag",
    "def": "tidAccess",
-   "src": "let h1 := h.ask.alloc (.larr false #[v])",
+   "src": "let h1 := h1.alloc (.larr false #[v])",
    "reason": "The object is the cell in which the model keeps the JVM's counter of thread identifiers: no array of the program (only `Heap.named` knows its address, under `next thread id`), and `tidAccess` reads it with a pattern that ignores the flag (`.larr _ d`)."
   },
   {

@@ -332,6 +332,27 @@
     29
    ],
    "quote": "@return a new string with characters from both strings arranged alternately"
+  },
+  {
+   "id": "CoordinateConverter.polarToCartesian.body",
+   "kind": "source",
+   "file": "src/main/java/com/thealgorithms/conversions/CoordinateConverter.java",
+   "lines": [
+    52,
+    54
+   ],
+   "quote": "double theta = Math.toRadians(thetaDegrees);\ndouble x = r * Math.cos(theta);\ndouble y = r * Math.sin(theta);"
+  },
+  {
+   "id": "jdk.Math.cos.sin.ulp",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Math.java",
+   "lines": [
+    181,
+    199
+   ],
+   "quote": "The computed result must be within 1 ulp of the exact result."
   }
  ],
  "claims": [
@@ -829,6 +850,22 @@
     "Specs.AlternativeStringArrange.latin1_lt",
     "Specs.AlternativeStringArrange.loop",
     "Specs.AlternativeStringArrange.sb_made"
+   ]
+  },
+  {
+   "id": "CoordinateConverter.polarToCartesian.questions",
+   "method": "com/thealgorithms/conversions/CoordinateConverter.polarToCartesian:(DD)[D",
+   "evidence": [
+    "CoordinateConverter.polarToCartesian.body",
+    "jdk.Math.cos.sin.ulp"
+   ],
+   "statement": "polarToCartesian(2.0, 90.0), called in the empty heap, ends having asked its environment exactly two questions: the cosine of Math.toRadians(90.0) (pi/2 rounded), then its sine - in every environment. Math.cos and Math.sin may return any value within one ulp of the exact result, so the model leaves both to the environment; which values come back, and so the result, is not stated (it depends on the answers). The first theorem about the order and content of the questions a call asks (GitHub #4, stage 1: runT / Asks, JVM/Trace.lean).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.Questions.polarToCartesian_asks"
+   ],
+   "lemmas": [
+    "Specs.Questions.asks_of_runT"
    ]
   }
  ]
