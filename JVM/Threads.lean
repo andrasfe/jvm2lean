@@ -292,12 +292,12 @@ def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   match cands with
   | [] => none
   | [i] => bif idle then
-             (match cfg.heap.answer env "schedule" [0#64, 0#64, 1#64, 0#64] with
+             (match cfg.heap.answerUnlogged env "schedule" [0#64, 0#64, 1#64, 0#64] with
               | (x, h) => bif agrees x then some ({ cfg with heap := h }.switchTo i) else none)
            else some ((cfg.timeUp (timed.contains i) i).switchTo i)
   | _ =>
     let pos := (ready.idxOf? cfg.cur).getD ready.length
-    let (a, h) := cfg.heap.answer env "schedule" [u64 ready.length, u64 timed.length, u64 spurious.length, u64 pos]
+    let (a, h) := cfg.heap.answerUnlogged env "schedule" [u64 ready.length, u64 timed.length, u64 spurious.length, u64 pos]
     let a := a.toNat
     match cands[a % (cands.length + (bif idle then 1 else 0))]? with
     | some i => some (({ cfg with heap := h }.timeUp (timed.contains i) i).switchTo i)

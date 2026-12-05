@@ -4,7 +4,8 @@
   The model asks its environment (`Env` in `JVM/Native.lean`) where the JVM specification leaves
   something open: the time, a file's contents, a connection's arrival, ...  Every such question
   goes through the helpers next to `Heap.ask` (`Heap.answer`, `Heap.answerText`, ...), which
-  also write it to `Heap.log`.  The model never reads the log (scripts/check_log.py keeps it so:
+  also write it to `Heap.log` — all but the schedule of the machine with threads
+  (`Heap.answerUnlogged`, asked in `Config.pick` only), which `run` never asks.  The model never reads the log (scripts/check_log.py keeps it so:
   `env.answer` and `env.text` are called only in those helpers, and `.log` is read only by them
   and here), so the log changes no outcome but the log itself.
 

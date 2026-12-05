@@ -251,6 +251,15 @@ def Heap.note (h : Heap) (q : Question) : Heap := { h with log := q :: h.log }
 def Heap.answer (h : Heap) (env : Env) (what : String) (args : List (BitVec 64)) : BitVec 64 × Heap :=
   (env.answer h.asked what args, (h.note (.num h.asked what args)).ask)
 
+/-- ... asked and counted, but not logged: only the machine with threads' choice of the thread
+    that moves next (`Config.pick`, JVM/Threads.lean; scripts/check_log.py allows it nowhere
+    else).  It is asked at nearly every move of a program with more than one thread — millions in
+    a TLS handshake (tests/features/feat/Tls_.java), a log that outgrew the interpreter's memory.
+    `runT` (JVM/Trace.lean) is of `run`, which never asks it; a trace of the machine with threads
+    (GitHub #4, stage 2) is to say how a schedule is recorded. -/
+def Heap.answerUnlogged (h : Heap) (env : Env) (what : String) (args : List (BitVec 64)) : BitVec 64 × Heap :=
+  (env.answer h.asked what args, h.ask)
+
 /-- ... the same about a text. -/
 def Heap.answerText (h : Heap) (env : Env) (what : String) (arg : List Nat) :
     Except (List Nat) (List Nat) × Heap :=

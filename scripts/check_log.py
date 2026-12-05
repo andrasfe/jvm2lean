@@ -7,7 +7,9 @@ the model never reads the log.  Both are properties of the text of the model, ch
 
 1. `env.answer` and `env.text` are called only in the helpers next to `Heap.ask`
    (JVM/Native.lean: `Heap.answer`, `Heap.answerText`, `Heap.answerAt`, ...), each of which logs
-   the question it asks — and in the few places listed in ALLOWED, with the reason.
+   the question it asks — and in the few places listed in ALLOWED, with the reason.  The one
+   helper that does not log (`Heap.answerUnlogged`: the schedule of the machine with threads,
+   which `run`, and so `runT`, never asks) is called only in `Config.pick`.
 2. `.log` (the field) is read nowhere in JVM/ but in those helpers (which only add to it) and in
    JVM/Trace.lean.
 
@@ -18,7 +20,10 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HELPERS = ("Heap.note", "Heap.answer", "Heap.answerText", "Heap.answerAt", "Heap.answerTextAt", "Heap.anyAt")
+HELPERS = ("Heap.note", "Heap.answer", "Heap.answerText", "Heap.answerAt", "Heap.answerTextAt", "Heap.anyAt",
+           "Heap.answerUnlogged")
+# the one helper that does not log, and the only definitions that may call it (its doc says why)
+UNLOGGED = ("answerUnlogged", {("JVM/Native.lean", "Heap.answerUnlogged"), ("JVM/Threads.lean", "Config.pick")})
 # (file, definition) where a question is asked without the log, and why
 ALLOWED = {
     ("JVM/Native.lean", "envOrder"): "a pure function with theorems of its own (JVM/Props.lean); asked through Heap.orderAt",
@@ -72,6 +77,8 @@ def main():
             for f, callers in PURE.items():
                 if re.search(r"(?<![\w.])" + f + r"\s+\(?env\b", c) and d not in callers and name != "Props.lean":
                     errors.append(f"{rel}:{i}: {f}, which asks without the log, called outside its logging wrapper ({d})")
+            if re.search(r"\b" + UNLOGGED[0] + r"\b", c) and (rel, d) not in UNLOGGED[1]:
+                errors.append(f"{rel}:{i}: a question asked without the log outside Config.pick ({d})")
             if re.search(r"\.log\b", c) and d not in HELPERS and name != "Trace.lean":
                 errors.append(f"{rel}:{i}: the log of questions read by the model ({d})")
     for e in errors:
