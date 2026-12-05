@@ -292,15 +292,15 @@ def Config.pick (env : Env) (P : Program) (cfg : Config) : Option Config :=
   match cands with
   | [] => none
   | [i] => bif idle then
-             (bif agrees (env.answer cfg.heap.asked "schedule" [0#64, 0#64, 1#64, 0#64]) then
-                some ({ cfg with heap := cfg.heap.ask }.switchTo i)
-              else none)
+             (match cfg.heap.answer env "schedule" [0#64, 0#64, 1#64, 0#64] with
+              | (x, h) => bif agrees x then some ({ cfg with heap := h }.switchTo i) else none)
            else some ((cfg.timeUp (timed.contains i) i).switchTo i)
   | _ =>
     let pos := (ready.idxOf? cfg.cur).getD ready.length
-    let a := (env.answer cfg.heap.asked "schedule" [u64 ready.length, u64 timed.length, u64 spurious.length, u64 pos]).toNat
+    let (a, h) := cfg.heap.answer env "schedule" [u64 ready.length, u64 timed.length, u64 spurious.length, u64 pos]
+    let a := a.toNat
     match cands[a % (cands.length + (bif idle then 1 else 0))]? with
-    | some i => some (({ cfg with heap := cfg.heap.ask }.timeUp (timed.contains i) i).switchTo i)
+    | some i => some (({ cfg with heap := h }.timeUp (timed.contains i) i).switchTo i)
     | none => none
 
 /-! ### What the machine does itself -/
@@ -739,8 +739,9 @@ def Heap.collectStage (env : Env) (P : ClassTable) (rs : RefShape) (fuel kind : 
   let said := (cands.map (·.2)).eraseDups.foldl (fun (acc : Heap × Array Bool × List Nat) x =>
     -- (held meanwhile by one that the collector kept)
     bif acc.2.1.getD x true then acc
-    else bif agrees (env.answer acc.1.asked "collector reclaims" [BitVec.ofNat 64 kind]) then (acc.1.ask, acc.2.1, x :: acc.2.2)
-    else (acc.1.ask, Heap.mark P rs apart acc.1 fuel [x] acc.2.1, acc.2.2)) (st.1, st.2.1, [])
+    else (match acc.1.answer env "collector reclaims" [BitVec.ofNat 64 kind] with
+          | (y, h) => bif agrees y then (h, acc.2.1, x :: acc.2.2)
+                      else (h, Heap.mark P rs apart acc.1 fuel [x] acc.2.1, acc.2.2))) (st.1, st.2.1, [])
   -- (what one of those kept holds is not reclaimed either)
   let gone := said.2.2.filter fun x => !said.2.1.getD x true
   let cleared := (cands.filter fun p => gone.contains p.2).map (·.1)
@@ -759,11 +760,13 @@ def Heap.finalStage (env : Env) (P : ClassTable) (rs : RefShape) (fuel : Nat)
     (st : Heap × Array Bool × List Nat) : Heap × Array Bool × List Nat :=
   (st.1.unheld P rs st.2.1 4).foldl (fun (acc : Heap × Array Bool × List Nat) p =>
     let m := Heap.mark P rs [] acc.1 fuel [p.2] acc.2.1
-    bif agrees (env.answer acc.1.asked "collector reclaims" [4#64]) then
-      (match acc.1.get? p.1, rs.next with
-       | some (.obj c fs), some i => (acc.1.ask.put p.1 (.obj c (fs.setIfInBounds i (.ref (.addr p.1)))), m, acc.2.2 ++ [p.1])
-       | _, _ => (acc.1.ask, m, acc.2.2))
-    else (acc.1.ask, m, acc.2.2)) st
+    match acc.1.answer env "collector reclaims" [4#64] with
+    | (y, h) =>
+      bif agrees y then
+        (match acc.1.get? p.1, rs.next with
+         | some (.obj c fs), some i => (h.put p.1 (.obj c (fs.setIfInBounds i (.ref (.addr p.1)))), m, acc.2.2 ++ [p.1])
+         | _, _ => (h, m, acc.2.2))
+      else (h, m, acc.2.2)) st
 
 /-- A collection: the heap after it, the references to put in their queues (in the order of
     the stages, and of their addresses), and whether one of them is of an object that waits
@@ -828,11 +831,12 @@ def Config.allThreads (cfg : Config) (refl : Meta) (env : Env) : Stepped :=
   let h := cfg.heap
   match refl.classNamed "java/lang/Thread" with
   | some tc =>
-    bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
+    let (x, h1) := h.answer env "threads of the JVM's own listed" []
+    bif !agrees x then
       .error (.unsupported "the JVM's own threads among all threads (Thread.getAllStackTraces, ThreadGroup.enumerate)")
     else
       let alive := (cfg.threads.toList.filter fun x => !(x.status == .terminated) && !cfg.isFinalizer refl x.obj).map fun x => Ref.addr x.obj
-      let h1 := h.ask.alloc (.rarr (.cls tc) alive.toArray)
+      let h1 := h1.alloc (.rarr (.cls tc) alive.toArray)
       { cfg with heap := h1 }.finish (.returned (some (.ref (.addr h.size))) h1)
   | none => .error .stuck
 
@@ -969,7 +973,8 @@ def Config.deadlockNative (cfg : Config) (refl : Meta) (P : Program) (locks : Bo
 def Config.threadNumber (cfg : Config) (refl : Meta) (P : Program) (env : Env) (kind : Nat) (id : I64) : Stepped :=
   let h := cfg.heap
   bif decide (id = 0#64) || (cfg.liveThread refl P id).isSome then
-    { cfg with heap := h.ask }.finish (.returned (some (.long (threadNumberOf env h kind id))) h.ask)
+    let (v, h) := threadNumberOf env h kind id
+    { cfg with heap := h }.finish (.returned (some (.long v)) h)
   else cfg.finish (.returned (some (.long (-1#64))) h)
 
 def Config.threadNumbers (cfg : Config) (refl : Meta) (P : Program) (env : Env) (kind ia ra : Nat) : Stepped :=
@@ -978,7 +983,8 @@ def Config.threadNumbers (cfg : Config) (refl : Meta) (P : Program) (env : Env) 
   | some (.larr _ ids), some (.larr b out) =>
     let st := (List.range (min ids.size out.size)).foldl (fun (acc : Heap × Array I64) i =>
       let id := ids.getD i 0#64
-      bif (cfg.liveThread refl P id).isSome then (acc.1.ask, acc.2.setIfInBounds i (threadNumberOf env acc.1 kind id))
+      bif (cfg.liveThread refl P id).isSome then
+        (match threadNumberOf env acc.1 kind id with | (v, h') => (h', acc.2.setIfInBounds i v))
       else (acc.1, acc.2.setIfInBounds i (-1#64))) (h, out)
     let h1 := st.1.put ra (.larr b st.2)
     { cfg with heap := h1 }.finish (.returned none h1)
@@ -1069,7 +1075,9 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   | "java/lang/Object.notify:()V", [.ref (.addr a)] =>
     bif decide (h.lockCount a = 0) then cfg.raiseSys key .illegalMonitorState (.text "current thread is not owner")
     else bif decide ((cfg.waiters a).length ≤ 1) then (cfg.wake P a (some 0)).returnVoid
-    else ({ cfg with heap := h.ask }.wake P a (some (env.answer h.asked "notify" []).toNat)).returnVoid
+    else
+      let (x, h) := h.answer env "notify" []
+      ({ cfg with heap := h }.wake P a (some x.toNat)).returnVoid
   | "java/lang/Object.notifyAll:()V", [.ref (.addr a)] =>
     bif decide (h.lockCount a = 0) then cfg.raiseSys key .illegalMonitorState (.text "current thread is not owner")
     else (cfg.wake P a none).returnVoid
@@ -1364,12 +1372,13 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
           let listed : Except Outcome (List (Option Nat) × Heap) :=
             match ids with
             | .null =>
-              bif !agrees (env.answer h.asked "threads of the JVM's own listed" []) then
+              let (x, h1) := h.answer env "threads of the JVM's own listed" []
+              bif !agrees x then
                 .error (.unsupported "the JVM's own threads among all threads (ThreadMXBean.dumpAllThreads)")
               else .ok (((List.range cfg.threads.size).filter fun j =>
                   match cfg.threads[j]? with
                   | some t => !decide (t.status = .terminated) && !cfg.isVirtual refl P t.obj && !cfg.isFinalizer refl t.obj
-                  | none => false).map some, h.ask)
+                  | none => false).map some, h1)
             | .addr ia =>
               (match h.get? ia with
                | some (.larr _ d) => .ok (d.toList.map (cfg.liveThread refl P), h)
@@ -1395,8 +1404,8 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
                   let st := found.foldl (fun (acc : Heap × List Ref) ft =>
                     match ft.bind fun j => cfg.threads[j]? with
                     | some t =>
-                      let mine := bif decide (syncs = 0#32) then #[] else (envOrder env acc.1.asked (owned t.obj).toArray)
-                      (((acc.1.asks mine.size).alloc (.rarr (.cls Cls.object) (mine.map Ref.addr))), acc.2 ++ [.addr acc.1.size])
+                      let mine := bif decide (syncs = 0#32) then (#[], acc.1) else acc.1.orderAt env acc.1.asked (owned t.obj).toArray
+                      (((mine.2.asks mine.1.size).alloc (.rarr (.cls Cls.object) (mine.1.map Ref.addr))), acc.2 ++ [.addr acc.1.size])
                     | none => (acc.1, acc.2 ++ [.null])) (h2, [])
                   let h3 := st.1.alloc (.rarr (.cls Cls.object) st.2.toArray)
                   let made := fun (k : Nat) => Value.ref (.addr (base + k))

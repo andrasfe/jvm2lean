@@ -84,6 +84,14 @@ inductive HeapObj where
   | opaque (what : String)
 deriving DecidableEq, Repr, Inhabited
 
+/-- A question the program has asked its environment (`Env` in `JVM/Native.lean`): its number
+    (`Heap.asked` when it was asked; 0 for a fact of the environment, which has no number of its
+    own), its kind, and what it is about — numbers (`Env.answer`) or a text (`Env.text`). -/
+inductive Question where
+  | num (k : Nat) (what : String) (args : List (BitVec 64))
+  | text (k : Nat) (what : String) (arg : List Nat)
+deriving DecidableEq, Repr, Inhabited
+
 /-- The mutable state of the machine.
     * `objs`: the object at address `a` is `objs[a]`; allocation appends.
     * `statics`: static fields of the classes whose initialisation has started (class id ↦ values).
@@ -95,6 +103,9 @@ deriving DecidableEq, Repr, Inhabited
       specification leaves open (the time, an identity hash code, ...): each such question
       gets its own answer (see `Env` in `JVM/Native.lean`).
     * `out`: what has been written to the standard streams (file descriptor, bytes), newest first.
+    * `log`: the questions asked of the environment, newest first.  The model never reads it: it
+      is written by the helpers that ask (`Heap.answer`, ... in `JVM/Native.lean`) and read only
+      by `runT` (`JVM/Trace.lean`), which states what a run asked (scripts/check_log.py keeps it so).
     * `locks`: how often the thread has entered each object's monitor without leaving it
       (address ↦ count; the model has one thread). -/
 structure Heap where
@@ -119,6 +130,7 @@ structure Heap where
   waited : Nat := 0
   asked : Nat := 0
   out : List (Nat × List Nat) := []
+  log : List Question := []
   locks : List (Nat × Nat) := []
 deriving DecidableEq, Repr, Inhabited
 
