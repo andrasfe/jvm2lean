@@ -2,7 +2,8 @@
 """How strong are the subject's specifications? (issue #15; tools/src/jvm2lean/SpecCover.java)
 
 The mutation operators applied to the subject's bytecode, in the classes of the methods the
-claims of Specs/TheAlgorithms/registry.json specify.  A mutant that HotSpot tells from the
+claims of Specs/TheAlgorithms/registry.json specify (but those in NOT_OF_OUTCOMES, which state no
+outcome a check could compare).  A mutant that HotSpot tells from the
 original on generated inputs but that passes every check of the specifications is behaviour
 they do not pin: it is "admitted".  The checks, each a call whose outcome the original gives
 and the specifications fix:
@@ -54,12 +55,21 @@ DOMAINS = {
 }
 
 
+# claims that state no outcome of a call, so that no mutant of their class can fail a check of
+# theirs (they bring no class in), and why
+NOT_OF_OUTCOMES = {
+    "CoordinateConverter.polarToCartesian.questions":
+        "states which questions a call asks its environment (runT, GitHub #4), not what it returns: "
+        "the result depends on the answers (Math.cos and Math.sin, within one ulp), which HotSpot's run cannot show",
+}
+
+
 def checks(registry, specs):
     reg = json.load(open(registry))
     out, classes = [], set()
     for c in reg["claims"]:
         m = c["method"]
-        if not m.startswith("com/thealgorithms/"):
+        if not m.startswith("com/thealgorithms/") or c["id"] in NOT_OF_OUTCOMES:
             continue
         classes.add(m.split(".")[0])
         if c["verdict"] != "refuted":
