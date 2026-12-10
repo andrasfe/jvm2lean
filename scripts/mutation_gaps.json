@@ -622,14 +622,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "const:0→1 (32)",
-"src": "bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
 "src": "| some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h",
 "col": 89,
 "status": "not reached"
@@ -648,14 +640,6 @@
 "op": "const:0→1 (32)",
 "src": "| \"jdk/internal/misc/CDS.getCDSConfigStatus:()I\", [] => .ret (some (.int 0#32)) h",
 "col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| .null => .ret (some (.int 0#32)) h",
-"col": 28,
 "status": "not caught"
 },
 {
@@ -2540,14 +2524,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "array:store index+1",
-"src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
-"col": 42,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMember",
 "op": "heap:allocation address",
 "src": "| some g => .call (.static b g) [.ref (.addr h.size)] (h.alloc (.opaque \"the detail message of an error of resolution\"))",
@@ -3052,14 +3028,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:%→/",
-"src": ".ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat [b.toNat % 256])))) h",
-"col": 66,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMember",
 "op": "fp:==→!=",
 "src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
@@ -3454,14 +3422,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "fp:<→≤",
-"src": "bif decide (0 < h.lockCount a) then .ret none h else .sys .illegalMonitorState (.text \"current thread is not owner\") h",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
 "src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
 "col": 72,
 "status": "not caught"
@@ -3560,14 +3520,6 @@
 "op": "fp:≤→<",
 "src": "bif decide (255 ≤ tyDims e) then throwNamed refl \"illegalArgumentBare\" [] h",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:≤→<",
-"src": "bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h",
-"col": 13,
 "status": "not caught"
 },
 {
@@ -3833,30 +3785,6 @@
 "src": "| none => .sys .nullPointer .none h)",
 "col": 10,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "heap:put wrong address",
-"src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
-"col": 22,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "env:same answer every time",
-"src": "| \"java/lang/Object.hashCode:()I\", [.ref (.addr a)] => .ret (some (.int (env.hash a))) h.ask",
-"col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "env:same answer every time",
-"src": "| .addr a => .ret (some (.int (env.hash a))) h.ask)",
-"col": 45,
-"status": "not caught"
 }
 ],
 "updated": [

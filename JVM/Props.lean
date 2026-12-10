@@ -1472,6 +1472,71 @@ theorem then_hand_on :
 /-- An array is not caught by a handler for a class (it is no instance of one, as far as `catches` asks). -/
 theorem catches_array : Program.catches iProg { objs := #[.iarr .int #[]] } 0 0 = false := by decide
 
+/-! ### Native methods whose behaviour their Javadoc fixes -/
+
+/-- A native method of the model, in the small class table, the environment that answers 2. -/
+def nb (key : String) (args : List Value) (h : Heap := {}) : NativeResult := nativeBody twoEnv netMeta tTable key args h
+
+/-- The exception a native method makes the JVM raise. -/
+def sysOf : NativeResult → Option SysExn
+  | .sys e _ _ => some e
+  | _ => none
+
+/-- A heap with the `Class` object of `int` at 1. -/
+def intMirrorHeap : Heap := (({} : Heap).mirror tTable (.prim .int)).2
+
+/-- `System.identityHashCode(null)` is 0 ("The hash code for the null reference is zero"); an
+    object's hash code is the environment's, a question of its own. -/
+theorem identityHashCode_null :
+    numbered (nb "java/lang/System.identityHashCode:(Ljava/lang/Object;)I" [.ref .null]) = some (some (.int 0#32), #[], [], 0) := by
+  decide +kernel
+theorem hashCode_asks :
+    (numbered (nb "java/lang/Object.hashCode:()I" [.ref (.addr 0)] { objs := #[.obj 0 #[]] })).map (·.2.2.2) = some 1 ∧
+    (numbered (nb "java/lang/System.identityHashCode:(Ljava/lang/Object;)I" [.ref (.addr 0)] { objs := #[.obj 0 #[]] })).map (·.2.2.2) = some 1 := by
+  decide +kernel
+
+/-- `Adler32.update(adler, b)` adds the low eight bits of `b`. -/
+theorem adler32_low_byte :
+    numbered (nb "java/util/zip/Adler32.update:(II)I" [.int 1#32, .int 0x161#32]) = some (some (.int 0x00620062#32), #[], [], 0) := by
+  decide +kernel
+
+/-- `Array.get`: `NullPointerException` for `null`, `ArrayIndexOutOfBoundsException` at the length;
+    `Array.set` stores at the index, in the array given. -/
+theorem array_get_null :
+    sysOf (nb "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;" [.ref .null, .int 0#32]) = some .nullPointer := by
+  decide +kernel
+theorem array_get_length :
+    sysOf (nb "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;" [.ref (.addr 0), .int 2#32]
+      { objs := #[.rarr (.cls 0) #[.null, .null]] }) = some .arrayIndex := by
+  decide +kernel
+theorem array_set_element :
+    numbered (nb "java/lang/reflect/Array.set:(Ljava/lang/Object;ILjava/lang/Object;)V" [.ref (.addr 1), .int 1#32, .ref .null]
+      { objs := #[.rarr (.cls 0) #[.addr 0, .addr 0], .rarr (.cls 0) #[.addr 0, .addr 0]] }) =
+    some (none, #[.rarr (.cls 0) #[.addr 0, .addr 0], .rarr (.cls 0) #[.addr 0, .null]], [], 0) := by
+  decide +kernel
+
+/-- `Array.newArray`: a negative length raises `NegativeArraySizeException`; zero is a length. -/
+theorem newArray_negative :
+    sysOf (nb "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;" [.ref (.addr 1), .int (-1#32)] intMirrorHeap) =
+      some .negativeArraySize := by
+  decide +kernel
+theorem newArray_empty :
+    (match nb "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;" [.ref (.addr 1), .int 0#32] intMirrorHeap with
+     | .ret v h => some (v, h.objs.back?) | _ => none) = some (some (.ref (.addr 2)), some (.iarr .int #[])) := by
+  decide +kernel
+
+/-- `Object.notify` without the monitor raises `IllegalMonitorStateException`; with it, nothing. -/
+theorem notify_not_owner : sysOf (nb "java/lang/Object.notify:()V" [.ref (.addr 0)] { objs := #[.obj 0 #[]] }) = some .illegalMonitorState := by
+  decide +kernel
+theorem notify_owner :
+    numbered (nb "java/lang/Object.notify:()V" [.ref (.addr 0)] { objs := #[.obj 0 #[]], locks := [(0, 1)] }) = some (none, #[.obj 0 #[]], [], 0) := by
+  decide +kernel
+
+/-- `Class.isHidden` of `int.class` is false. -/
+theorem isHidden_int :
+    (numbered (nb "java/lang/Class.isHidden:()Z" [.ref (.addr 1)] intMirrorHeap)).map (·.1) = some (some (.int 0#32)) := by
+  decide +kernel
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/
