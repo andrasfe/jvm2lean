@@ -884,46 +884,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "let isProtected := decide ((modifiers / 4) % 2 = 1)",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "let isStatic := decide ((modifiers / 8) % 2 = 1)",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "bif decide (k = c) || samePackage P k c then some true",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "bif decide (k = d) || isPublic then some true",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMethod",
 "op": "bool:negate decide",
 "src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
@@ -1396,14 +1356,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:true→false",
-"src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
-"col": 74,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockHas",
 "op": "bool:true→false",
 "src": "| some 3 | some 4 => (match h.fdState n with | some (_, _, pos, _) => decide (pos < h.arrived n) | none => true)",
@@ -1692,46 +1644,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "else some false",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some false, _ => some false",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some false, _ => some false",
-"col": 19,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some true, some false => some false",
-"col": 13,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some true, some false => some false",
-"col": 27,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMember",
 "op": "bool:some false→true",
 "src": "| some false => noAccess",
@@ -1816,30 +1728,6 @@
 "op": "bool:and→or",
 "src": "bif cs.getLast? == some ';' && !cs.contains '/' then",
 "col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:and→or",
-"src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:and→or",
-"src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:and→or",
-"src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
-"col": 82,
 "status": "not caught"
 },
 {
@@ -2332,14 +2220,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:or→and",
-"src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMember",
 "op": "bool:or→and",
 "src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
@@ -2548,30 +2428,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:/→*",
-"src": "let isPrivate := decide ((modifiers / 2) % 2 = 1)",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:/→*",
-"src": "let isProtected := decide ((modifiers / 4) % 2 = 1)",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:/→*",
-"src": "let isStatic := decide ((modifiers / 8) % 2 = 1)",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "interfaceMethods",
 "op": "fp:/→*",
 "src": "(!concrete || decide ((e.modifiers / 1024) % 2 = 0))",
@@ -2776,30 +2632,6 @@
 "op": "fp:%→/",
 "src": "else (fk.bitsOf v).map fun bits => k.ofBits (bits % 256 ^ k.bytes)",
 "col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:%→/",
-"src": "let isPrivate := decide ((modifiers / 2) % 2 = 1)",
-"col": 40,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:%→/",
-"src": "let isProtected := decide ((modifiers / 4) % 2 = 1)",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:%→/",
-"src": "let isStatic := decide ((modifiers / 8) % 2 = 1)",
-"col": 39,
 "status": "not caught"
 },
 {

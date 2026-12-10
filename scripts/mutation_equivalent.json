@@ -374,6 +374,27 @@
    "src": "def waitedTo (h : Heap) (t : Nat) : Heap := bif decide (t ≤ h.waited) then h else { h with waited := t }",
    "col": 57,
    "reason": "It differs only at t = h.waited. There `h` and `{ h with waited := t }` are the same heap."
+  },
+  {
+   "op": "bool:negate decide",
+   "def": "memberAccess",
+   "src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
+   "col": 29,
+   "reason": "The loader test is negated. It is read only when mk = mc = \"\" (else `mk != \"\"` decides). There, if it now fails, the next branch, `mc == \"\"` with `mk == \"\"`, still answers some true."
+  },
+  {
+   "op": "bool:true→false",
+   "def": "memberAccess",
+   "src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
+   "col": 74,
+   "reason": "`none => true` (the caller's class not in the table) becomes false. Such a class k ≠ d is a subclass of nothing (`isSub k d` is false), so the conjunction is false either way."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "memberAccess",
+   "src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
+   "col": 25,
+   "reason": "The test `mk != \"\" || <same loader>` becomes `mk != \"\" && <same loader>`. They differ only when mk = mc = \"\" (both in an unnamed module). There the next branch, `mc == \"\"` with `mk == \"\"`, also answers some true."
   }
  ]
 }

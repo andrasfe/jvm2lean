@@ -1537,6 +1537,46 @@ theorem isHidden_int :
     (numbered (nb "java/lang/Class.isHidden:()Z" [.ref (.addr 1)] intMirrorHeap)).map (·.1) = some (some (.int 0#32)) := by
   decide +kernel
 
+/-! ### Access control at resolution (JVMS §5.4.4)
+
+Classes of one module "m": 0 `p/A` and 1 `p/B` in one package and one nest; 2 `q/C` public and
+3 `q/D` not, of another package; 4 `r/S` public, with the subclasses 5 `s/K` and 6 `t/L`;
+7 `u/M` public, of the module "n".  The
+callers are the `Class` objects of 0 (at 1) and of 5 (at 2). -/
+
+def aTable : ClassTable := fun c =>
+  match c with
+  | 0 => some { name := "p/A", supers := [], fields := #[], module := "m" }
+  | 1 => some { name := "p/B", supers := [], fields := #[], module := "m" }
+  | 2 => some { name := "q/C", supers := [], fields := #[], module := "m" }
+  | 3 => some { name := "q/D", supers := [], fields := #[], module := "m" }
+  | 4 => some { name := "r/S", supers := [], fields := #[], module := "m" }
+  | 5 => some { name := "s/K", supers := [4], fields := #[], module := "m" }
+  | 6 => some { name := "t/L", supers := [4], fields := #[], module := "m" }
+  | 7 => some { name := "u/M", supers := [], fields := #[], module := "n" }
+  | _ => none
+def aMeta : Meta :=
+  { netMeta with
+    classFlags := fun c => if c = 2 ∨ c = 4 ∨ c = 6 ∨ c = 7 then 1 else 0
+    nestHost := fun c => if c ≤ 1 then some 0 else none }
+def aHeap : Heap := ((({} : Heap).mirror aTable (.cls 0)).2.mirror aTable (.cls 5)).2
+/-- May the caller refer through class `c` to a member of `d` with these access flags? -/
+def acc (caller : Ref) (c d m : Nat) := memberAccess aMeta aTable aHeap caller c d m
+
+theorem access_cases :
+    [acc .null 3 3 0, acc (.addr 1) 1 1 0, acc (.addr 1) 2 2 1, acc (.addr 1) 2 2 0, acc (.addr 1) 3 3 1,
+     acc (.addr 1) 1 1 2, acc (.addr 1) 2 2 2, acc (.addr 2) 5 4 4, acc (.addr 2) 4 4 4, acc (.addr 2) 6 4 4,
+     acc (.addr 2) 6 4 12, acc (.addr 1) 4 4 4, acc (.addr 1) 1 1 1, acc (.addr 1) 7 7 1] =
+    -- no caller; package access; public member of a public class; package member of another
+    -- package; public member of a class that is not public; private in the nest; private,
+    -- nest unknown; protected through the caller's class, through the declaring class, through
+    -- a sibling subclass (not an instance member), the same when static; protected without
+    -- being a subclass; public in the package; a public class of another module (whether "m"
+    -- reads "n" and "n" exports the package, the model does not know)
+    [some true, some true, some true, some false, some false, some true, none, some true, some true,
+     some false, some true, some false, some true, none] := by
+  decide +kernel
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/
