@@ -255,6 +255,118 @@
    "src": "else [55296 + (n - 65536) / 1024, 56320 + (n - 65536) % 1024]",
    "col": 44,
    "reason": "The low surrogate's `(n - 65536) % 1024` becomes `(n + 65536) % 1024`: the same for every n, since 65536 is a multiple of 1024 (the high surrogate's `-`, which does change the result, is another occurrence: JVM/Props.lean, utf16_pair)."
+  },
+  {
+   "op": "arith:*→+",
+   "def": "sqrt",
+   "src": "roundPack f (2 * s + (if s * s == m2 then 0 else 1)) (e2 / 2 - 1)",
+   "col": 26,
+   "reason": "The sticky bit's test `s * s == m2` becomes `s + s == m2`. For an exact square the sticky bit is then 1 instead of 0, so the root rounds from 2s + 1 instead of 2s. `k` leaves at least three bits below the result's last bit, all zero for 2s, so 2s + 1 is below half the last place and rounds to the same. Otherwise `s + s = m2` does not hold (m2 ≥ 2^k is far above 2s), and the bit is 1 as before."
+  },
+  {
+   "op": "bool:and→or",
+   "def": "exactNat?",
+   "src": "| .fin _ m e => if e ≥ 0 && m <<< e.toNat == n then some b else if e < 0 && m == n <<< (-e).toNat then some b else none",
+   "col": 72,
+   "reason": "`e < 0 && m == n <<< (-e).toNat` becomes `e < 0 || ...`. It differs only for e ≥ 0, where (-e).toNat = 0, so it asks m == n after the first test `m <<< e == n` has failed. For e > 0, m == n would make the float m·2^e = n·2^e, which is not the rounding of n. For e = 0 the two tests are the same. Unreachable."
+  },
+  {
+   "op": "bool:and→or",
+   "def": "pow?",
+   "src": "else if xi == 1 then some (signed f (sa && yOdd) one)",
+   "col": 39,
+   "reason": "This branch (`xi == 1` with a negative integer exponent) is never reached. 1 = 2^0 is a power of two with log2 1 · n = 0, so the branch before it (a power of two) has already returned."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "toIntegral",
+   "src": "if e ≥ 0 || m == 0 then x",
+   "col": 8,
+   "reason": "`e ≥ 0 || m == 0` becomes `e ≥ 0 && m == 0`. In the cases that now fall through (e ≥ 0 with m ≠ 0, or m = 0 with e < 0), the else branch has s = 0 or m = 0, so r = m % 2^s = 0, and it returns x."
+  },
+  {
+   "op": "fp:/→*",
+   "def": "isqrt",
+   "src": "def isqrt (n : Nat) : Nat := isqrtFrom n (Nat.log2 n / 2 + 1) 0",
+   "col": 52,
+   "reason": "The search starts at a higher bit (log2 n · 2 + 1 instead of log2 n / 2 + 1). The bits above the root are tried and rejected, (r + 2^i)^2 > n, so the largest r with r^2 ≤ n is found all the same."
+  },
+  {
+   "op": "fp:≥→>",
+   "def": "toIntegral",
+   "src": "if e ≥ 0 || m == 0 then x",
+   "col": 4,
+   "reason": "`e ≥ 0` becomes `e > 0`. At e = 0 the else branch has s = 0, so r = m % 1 = 0, and it returns x."
+  },
+  {
+   "op": "fp:≥→>",
+   "def": "roundHalfUp",
+   "src": "if e ≥ 0 then sint neg (m <<< e.toNat)",
+   "col": 4,
+   "reason": "`e ≥ 0` becomes `e > 0`. At e = 0 the other branch computes ⌊(2·v + 1) / 2⌋ = v for the integer v = sint neg m, the same value."
+  },
+  {
+   "op": "fp:≥→>",
+   "def": "magInt?",
+   "src": "if e ≥ 0 then some (m <<< e.toNat)",
+   "col": 4,
+   "reason": "`e ≥ 0` becomes `e > 0`. At e = 0 the other branch tests m % 2^0 = 0 (true) and gives m >>> 0 = m, the same value."
+  },
+  {
+   "op": "fp:>→≥",
+   "def": "roundHalfUp",
+   "src": "if v < lo then lo else if v > hi then hi else v",
+   "col": 27,
+   "reason": "The clamp `v > hi then hi` becomes `v ≥ hi then hi`. At v = hi both give hi."
+  },
+  {
+   "op": "fp:>→≥",
+   "def": "pow?",
+   "src": "else if Nat.log2 xi * n > 2 ^ f.ebits then none",
+   "col": 23,
+   "reason": "It differs only when log2 xi · n = 2^ebits. Then xi^n ≥ 2^(2^ebits) is beyond the largest finite value, and `exactNat?` (the else branch) gives none, as this branch does."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "roundHalfUp",
+   "src": "if v < lo then lo else if v > hi then hi else v",
+   "col": 4,
+   "reason": "The clamp `v < lo then lo` becomes `v ≤ lo then lo`. At v = lo both give lo."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "fma",
+   "src": "else signed f (decide (s < 0)) (roundPack f s.natAbs e)",
+   "col": 24,
+   "reason": "`decide (s < 0)` becomes `decide (s ≤ 0)`. s = 0 is handled by the branch before (an exact zero and its sign), so s ≠ 0 here."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "exactNat?",
+   "src": "| .fin _ m e => if e ≥ 0 && m <<< e.toNat == n then some b else if e < 0 && m == n <<< (-e).toNat then some b else none",
+   "col": 68,
+   "reason": "`e < 0` becomes `e ≤ 0` in the second test. It differs only at e = 0, where the second test `m == n <<< 0` is the first test `m <<< 0 == n`, which has already failed."
+  },
+  {
+   "op": "fp:≤→<",
+   "def": "isqrtFrom",
+   "src": "| i+1, r => if (r + 2 ^ i) * (r + 2 ^ i) ≤ n then isqrtFrom n i (r + 2 ^ i) else isqrtFrom n i r",
+   "col": 40,
+   "reason": "With `<` the bit-by-bit root misses the last bit of an exact square: s = r - 1, and the sticky bit is 1, so the root rounds from 2r - 1 instead of 2r. At least three bits lie below the result's last bit. Those of 2r are zero, those of 2r - 1 all one, so both round to the same value. A non-square never meets equality."
+  },
+  {
+   "op": "fp:drop sign",
+   "def": "pow?",
+   "src": "else if xi == 1 then some (signed f (sa && yOdd) one)",
+   "col": 27,
+   "reason": "This branch (`xi == 1` with a negative integer exponent) is never reached. 1 = 2^0 is a power of two, so the branch before it has already returned."
+  },
+  {
+   "op": "fp:const +1→+2",
+   "def": "isqrt",
+   "src": "def isqrt (n : Nat) : Nat := isqrtFrom n (Nat.log2 n / 2 + 1) 0",
+   "col": 56,
+   "reason": "The search starts one bit higher. That bit is tried and rejected, (2^i)^2 > n, so the same root is found."
   }
  ]
 }
