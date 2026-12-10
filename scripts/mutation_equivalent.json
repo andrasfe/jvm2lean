@@ -183,7 +183,7 @@
   },
   {
    "op": "const:0→1 (32)",
-   "def": "nativeCall",
+   "def": "nativeBody",
    "src": "| \"jdk/internal/vm/vector/VectorSupport.registerNatives:()I\", [] => .ret (some (.int 0#32)) h",
    "reason": "The JDK calls `VectorSupport.registerNatives()` once, in the static initialiser of the class, and does nothing with what it returns (`static { registerNatives(); }`): no program sees the number."
   },
@@ -225,13 +225,13 @@
   },
   {
    "op": "cmp:slt→ult",
-   "def": "nativeCall",
+   "def": "nativeBody",
    "src": "bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then",
    "reason": "Of both sign tests of the line (FileOutputStream.writeBytes, RandomAccessFile.writeBytes0). A negative number, read as one without sign, is at least 2^31 — more than any array has elements — so the comparison with the length that follows fails for it just as the sign test did."
   },
   {
    "op": "cmp:slt→ult",
-   "def": "nativeCall",
+   "def": "nativeBody",
    "src": "bif ms.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
    "reason": "UnixFileSystem.setLastModifiedTime0 is called by java.io.File.setLastModified only, which throws IllegalArgumentException(\"Negative time\") for a negative time before it calls: no program gives this native a negative number, the only ones for which `slt 0` and `ult 0` differ."
   },

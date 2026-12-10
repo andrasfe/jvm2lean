@@ -1380,7 +1380,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "arith:+→-",
 "src": ".ret none (((h.setThreadStatusCode P t 225).setThreadStatusCode P t 5).waitedTo (h.waited + sleepNanos n))",
 "col": 89,
@@ -1388,7 +1388,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "arith:+→-",
 "src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
 "col": 50,
@@ -1716,7 +1716,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "| .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h",
 "col": 68,
@@ -1724,7 +1724,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h",
 "col": 10,
@@ -1732,7 +1732,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "| some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h",
 "col": 89,
@@ -1740,7 +1740,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "| some _ => .ret (some (.int 0#32)) h",
 "col": 29,
@@ -1748,7 +1748,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "| \"jdk/internal/misc/CDS.getCDSConfigStatus:()I\", [] => .ret (some (.int 0#32)) h",
 "col": 73,
@@ -1756,7 +1756,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "| .null => .ret (some (.int 0#32)) h",
 "col": 28,
@@ -1764,7 +1764,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
 "col": 17,
@@ -1772,7 +1772,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (32)",
 "src": "bif (h.named.lookup (\"descriptor \" ++ toString n.toNat ++ \" data\")).isSome && !decide (n = 0#32) then .ret (boolVal true) h",
 "col": 91,
@@ -1868,7 +1868,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:1→0 (32)",
 "src": "| some .void => 0#32 | some (.prim .bool) => 1#32 | some (.prim .byte) => 2#32 | some (.prim .char) => 3#32",
 "col": 45,
@@ -1964,7 +1964,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "const:0→1 (64)",
 "src": "| \"jdk/internal/misc/CDS.getRandomSeedForDumping:()J\", [] => .ret (some (.long 0#64)) h",
 "col": 79,
@@ -2444,7 +2444,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:negate decide",
 "src": "| some (.ref x) => .ret (boolVal (decide (x = o))) h",
 "col": 34,
@@ -2452,7 +2452,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:negate decide",
 "src": "| .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h",
 "col": 46,
@@ -2460,7 +2460,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:negate decide",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 24,
@@ -2500,7 +2500,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:drop negation",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 42,
@@ -2508,7 +2508,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:drop negation",
 "src": "| some _, some v => .ret (boolVal (!decide (v = 0))) h",
 "col": 35,
@@ -2788,7 +2788,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:false→true",
 "src": "| some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h",
 "col": 77,
@@ -2796,7 +2796,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:false→true",
 "src": "| .addr a => (match h.tyOf? a with | some s => P.subTy s (.cls c) | none => false)",
 "col": 73,
@@ -2804,7 +2804,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:false→true",
 "src": "| .null => false) then",
 "col": 8,
@@ -3300,7 +3300,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
 "col": 36,
@@ -3308,7 +3308,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
 "col": 62,
@@ -3316,7 +3316,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
 "col": 36,
@@ -3324,7 +3324,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
 "col": 62,
@@ -3332,7 +3332,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "else bif decide (k = 0) && !P.isHiddenTy t then",
 "col": 23,
@@ -3340,7 +3340,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'",
 "col": 33,
@@ -3348,7 +3348,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'",
 "col": 59,
@@ -3356,7 +3356,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 38,
@@ -3364,7 +3364,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then",
 "col": 17,
@@ -3372,7 +3372,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:and→or",
 "src": "bif (h.named.lookup (\"descriptor \" ++ toString n.toNat ++ \" data\")).isSome && !decide (n = 0#32) then .ret (boolVal true) h",
 "col": 74,
@@ -3596,7 +3596,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:or→and",
 "src": "else bif key.startsWith \"java/util/zip/Inflater.\" || key.startsWith \"java/util/zip/Deflater.\" then",
 "col": 49,
@@ -3604,7 +3604,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:or→and",
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
 "col": 17,
@@ -3612,7 +3612,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:or→and",
 "src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
 "col": 35,
@@ -3620,7 +3620,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:or→and",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 19,
@@ -3628,7 +3628,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:or→and",
 "src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
 "col": 50,
@@ -3636,7 +3636,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "bool:or→and",
 "src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
 "col": 22,
@@ -3644,7 +3644,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "array:arraylength+1",
 "src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
 "col": 18,
@@ -3652,7 +3652,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "array:store index+1",
 "src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
 "col": 42,
@@ -3668,7 +3668,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "heap:allocation address",
 "src": "((h.alloc (.opaque \"the JVM's record of a stack trace\")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))",
 "col": 98,
@@ -3884,7 +3884,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:/→*",
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
 "col": 41,
@@ -3892,7 +3892,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:/→*",
 "src": "let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal",
 "col": 33,
@@ -4156,7 +4156,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:%→/",
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
 "col": 49,
@@ -4164,7 +4164,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:%→/",
 "src": ".ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat [b.toNat % 256])))) h",
 "col": 66,
@@ -4348,7 +4348,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:==→!=",
 "src": "(match refl.bootPackage (String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) with",
 "col": 60,
@@ -4540,7 +4540,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:<→≤",
 "src": "bif ds.isEmpty || decide (255 < ds.size) then throwNamed refl \"illegalArgumentBare\" [] h",
 "col": 29,
@@ -4548,7 +4548,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:<→≤",
 "src": "bif decide (240 < us.length) then throwNamed refl \"illegalArgument\" (utf16 \"name too long\") h",
 "col": 15,
@@ -4556,7 +4556,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:<→≤",
 "src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
 "col": 50,
@@ -4564,7 +4564,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:<→≤",
 "src": "bif decide (0 < h.lockCount a) then .ret none h else .sys .illegalMonitorState (.text \"current thread is not owner\") h",
 "col": 13,
@@ -4572,7 +4572,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:<→≤",
 "src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
 "col": 72,
@@ -4668,7 +4668,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:≤→<",
 "src": "bif decide (255 ≤ tyDims e) then throwNamed refl \"illegalArgumentBare\" [] h",
 "col": 15,
@@ -4676,7 +4676,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:≤→<",
 "src": "bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h",
 "col": 13,
@@ -4692,7 +4692,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:min→max",
 "src": "let ks := List.range (min n d.size)",
 "col": 22,
@@ -4804,7 +4804,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:no canonicalisation",
 "src": "| \"java/lang/Float.intBitsToFloat:(I)F\", [.int v] => .ret (some (.float (F32.canon v))) h",
 "col": 72,
@@ -4812,7 +4812,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "fp:no canonicalisation",
 "src": "| \"java/lang/Double.longBitsToDouble:(J)D\", [.long v] => .ret (some (.double (F64.canon v))) h",
 "col": 77,
@@ -4932,7 +4932,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "sys:nullPointer→arrayIndex",
 "src": "bif !m.isStatic && decide (obj = .null) then .sys .nullPointer .none h",
 "col": 45,
@@ -4940,7 +4940,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "sys:nullPointer→arrayIndex",
 "src": "| _, _ => .sys .nullPointer .none h)",
 "col": 10,
@@ -4948,7 +4948,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "sys:nullPointer→arrayIndex",
 "src": "| none => .sys .nullPointer .none h)",
 "col": 10,
@@ -4956,7 +4956,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "heap:put wrong address",
 "src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
 "col": 22,
@@ -4964,7 +4964,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "env:same answer every time",
 "src": "| \"java/lang/Object.hashCode:()I\", [.ref (.addr a)] => .ret (some (.int (env.hash a))) h.ask",
 "col": 87,
@@ -4972,7 +4972,7 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeCall",
+"def": "nativeBody",
 "op": "env:same answer every time",
 "src": "| .addr a => .ret (some (.int (env.hash a))) h.ask)",
 "col": 45,
