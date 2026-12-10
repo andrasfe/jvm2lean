@@ -6478,6 +6478,33 @@ def loadAverage (env : Env) (h : Heap) (a : Nat) (n : I32) : NativeResult :=
         ((r.2.asks (1 + count)).put a (.larr true r.1))
   | o => .fail (badObj o)
 
+/-- `getProcessPids0(pid, pids, ppids, starttimes)`: the processes there are (pid 0), or the
+    children of one: how many, and into the arrays — as far as they reach — which, with their
+    parents and when they started: the environment's.  The questions have the numbers that
+    follow the one about how many, a block of 1 + n (JVM/Props.lean: `processPids_numbers`). -/
+def processPids (env : Env) (h : Heap) (pid : I64) (pa : Nat) (ppr str : Ref) : NativeResult :=
+  (match h.get? pa with
+   | some (.larr _ d) =>
+     let (x, h0) := h.answerAt env h.asked "processes" [pid]
+     let n := choice 8 x
+     let ks := List.range (min n d.size)
+     let col := fun (acc : Heap) (what : String) => ks.foldl (fun (q : List I64 × Heap) i =>
+       match q.2.answerAt env (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i] with | (v, acc) => (q.1 ++ [v], acc)) ([], acc)
+     let fill := fun (h' : Heap) (r : Ref) (vs : List I64) =>
+       match r with
+       | .addr a => (match h'.get? a with
+                     | some (.larr f old) => h'.put a (.larr f ((vs ++ old.toList.drop vs.length).take old.size).toArray)
+                     | _ => h')
+       | .null => h'
+     let c := col h0 "process listed"
+     let h1 := fill c.2 (.addr pa) (c.1.map fun v => BitVec.ofNat 64 (1 + choice 4194304 v))
+     let c := col h1 "parent of process listed"
+     let h2 := fill c.2 ppr (c.1.map fun v => BitVec.ofNat 64 (choice 4194305 v))
+     let c := col h2 "start of process listed"
+     let h3 := fill c.2 str (c.1.map (lowBits 47))
+     .ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))
+   | o => .fail (badObj o))
+
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first), but for
     the record of completed initialisations (`nativeCall`). -/
 def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
@@ -7818,31 +7845,9 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
       | (.ok r, h4) => ((h4.newStringUnits r).2).setFieldOf P info "user" (.ref (.addr (h4.newStringUnits r).1))
       | (.error _, h4) => h4
     .ret none h4
-  -- getProcessPids0(pid, pids, ppids, starttimes): the processes there are (pid 0), or the
-  -- children of one: how many, and into the arrays — as far as they reach — which, with
-  -- their parents and when they started: the environment's
+  -- getProcessPids0(pid, pids, ppids, starttimes): `processPids`
   | "java/lang/ProcessHandleImpl.getProcessPids0:(J[J[J[J)I", [.long pid, .ref (.addr pa), .ref ppr, .ref str] =>
-    (match h.get? pa with
-     | some (.larr _ d) =>
-       let (x, h0) := h.answerAt env h.asked "processes" [pid]
-       let n := choice 8 x
-       let ks := List.range (min n d.size)
-       let col := fun (acc : Heap) (what : String) => ks.foldl (fun (q : List I64 × Heap) i =>
-         match q.2.answerAt env (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i] with | (v, acc) => (q.1 ++ [v], acc)) ([], acc)
-       let fill := fun (h' : Heap) (r : Ref) (vs : List I64) =>
-         match r with
-         | .addr a => (match h'.get? a with
-                       | some (.larr f old) => h'.put a (.larr f ((vs ++ old.toList.drop vs.length).take old.size).toArray)
-                       | _ => h')
-         | .null => h'
-       let c := col h0 "process listed"
-       let h1 := fill c.2 (.addr pa) (c.1.map fun v => BitVec.ofNat 64 (1 + choice 4194304 v))
-       let c := col h1 "parent of process listed"
-       let h2 := fill c.2 ppr (c.1.map fun v => BitVec.ofNat 64 (choice 4194305 v))
-       let c := col h2 "start of process listed"
-       let h3 := fill c.2 str (c.1.map (lowBits 47))
-       .ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))
-     | o => .fail (badObj o))
+    processPids env h pid pa ppr str
   | "java/lang/ProcessHandleImpl.parent0:(JJ)J", [.long pid, .long _] =>
     let (x, h) := h.answer env "parent process id" [pid]
     .ret (some (.long (BitVec.ofInt 64 ((choice 4194305 x : Nat) - 1)))) h

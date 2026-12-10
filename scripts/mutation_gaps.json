@@ -1388,14 +1388,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "arith:+→-",
-"src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "imageClassFile",
 "op": "arith:-→+",
 "src": "(let n := String.ofList (name.toList.take (name.length - 6))",
@@ -3645,14 +3637,6 @@
 {
 "file": "JVM/Native.lean",
 "def": "nativeBody",
-"op": "array:arraylength+1",
-"src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
 "op": "array:store index+1",
 "src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
 "col": 42,
@@ -4688,14 +4672,6 @@
 "op": "fp:min→max",
 "src": "| _ => min a (h.sockSent n)",
 "col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:min→max",
-"src": "let ks := List.range (min n d.size)",
-"col": 22,
 "status": "not caught"
 },
 {

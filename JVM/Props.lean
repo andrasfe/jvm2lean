@@ -1161,6 +1161,57 @@ id.  And a statement about an instance method: the entry `Shape.sides:()I` calle
 `Square` runs what `Square` declares — the model's dispatch.
 -/
 
+/-! ### Blocks of question numbers (twin-2kx.45)
+
+Where a native method asks a varying number of questions, it takes a block of numbers for them
+and asks each at its place in the block, so that the questions after it have the same numbers
+whichever way it went.  No run shows a wrong place: the test environments answer most
+questions without looking at their number.  The log of questions (`Heap.log`) shows them. -/
+
+/-- The outcome's value, objects, log and count of questions. -/
+def numbered : NativeResult → Option (Option Value × Array HeapObj × List Question × Nat)
+  | .ret v h => some (v, h.objs, h.log, h.asked)
+  | _ => none
+
+/-- `getProcessPids0`: how many processes at 0, then each column at 1, 2, ... (as far as the
+    arrays reach: one here, of the two there are); a block of 1 + 2. -/
+theorem processPids_numbers :
+    numbered (processPids twoEnv { objs := #[.larr false #[0], .larr false #[0], .larr false #[0]] } 0#64 0
+      (.addr 1) (.addr 2)) =
+    some (some (.int 2#32), #[.larr false #[3#64], .larr false #[2#64], .larr false #[2#64]],
+      [.num 1 "start of process listed" [0#64, 0#64], .num 1 "parent of process listed" [0#64, 0#64],
+       .num 1 "process listed" [0#64, 0#64], .num 0 "processes" [0#64]], 3) := by
+  decide
+
+/-- ... with arrays that take both processes: the second of each column at 2. -/
+theorem processPids_numbers_both :
+    numbered (processPids twoEnv { objs := #[.larr false #[0, 0], .larr false #[0, 0], .larr false #[0, 0]] } 0#64 0
+      (.addr 1) (.addr 2)) =
+    some (some (.int 2#32), #[.larr false #[3#64, 3#64], .larr false #[2#64, 2#64], .larr false #[2#64, 2#64]],
+      [.num 2 "start of process listed" [0#64, 1#64], .num 1 "start of process listed" [0#64, 0#64],
+       .num 2 "parent of process listed" [0#64, 1#64], .num 1 "parent of process listed" [0#64, 0#64],
+       .num 2 "process listed" [0#64, 1#64], .num 1 "process listed" [0#64, 0#64], .num 0 "processes" [0#64]], 3) := by
+  decide
+
+/-- `getloadavg`: whether there is one at 0, then each of the three numbers; a block of 1 + 3. -/
+theorem loadAverage_numbers :
+    numbered (loadAverage twoEnv { objs := #[.larr true #[0, 0, 0]] } 0 3#32) =
+    some (some (.int 3#32), #[.larr true #[2#64, 2#64, 2#64]],
+      [.num 3 "load" [2#64], .num 2 "load" [1#64], .num 1 "load" [0#64], .num 0 "load average" [3#64]], 4) := by
+  decide
+
+/-- `chown` to another owner: who owns it at 0, whether the change is allowed at 1. -/
+theorem fsChown_numbers :
+    numbered (({} : Heap).fsChown twoEnv netMeta 0 [47, 97] 5#32 6#32) =
+    some (none, #[], [.num 1 "change of owner allowed" [5#64, 6#64], .num 0 "file owner" [47#64, 97#64]], 2) := by
+  decide
+
+/-- ... to the owner it has: only who owns it is asked; the block is still two. -/
+theorem fsChown_same_numbers :
+    numbered (({} : Heap).fsChown twoEnv netMeta 0 [47, 97] (-1#32) (-1#32)) =
+    some (none, #[], [.num 0 "file owner" [47#64, 97#64]], 2) := by
+  decide
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/
