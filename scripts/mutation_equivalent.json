@@ -367,6 +367,13 @@
    "src": "def isqrt (n : Nat) : Nat := isqrtFrom n (Nat.log2 n / 2 + 1) 0",
    "col": 56,
    "reason": "The search starts one bit higher. That bit is tried and rejected, (2^i)^2 > n, so the same root is found."
+  },
+  {
+   "op": "fp:≤→<",
+   "def": "waitedTo",
+   "src": "def waitedTo (h : Heap) (t : Nat) : Heap := bif decide (t ≤ h.waited) then h else { h with waited := t }",
+   "col": 57,
+   "reason": "It differs only at t = h.waited. There `h` and `{ h with waited := t }` are the same heap."
   }
  ]
 }

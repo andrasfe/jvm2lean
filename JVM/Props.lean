@@ -1407,6 +1407,71 @@ theorem f64_div_sticky :
       : List _).all (fun (a, b, r) => F64.div a b == r) = true := by decide +kernel
 theorem f32_sqrt_sticky : F32.sqrt 0x3D702086#32 = 0x3E77EFC1#32 := by decide +kernel
 
+/-! ### The class table and the combinators of the step -/
+
+/-- UTF-16 code units from groups of four hexadecimal digits, of either case. -/
+theorem unitsOfHex_units : unitsOfHex "1234abCDffff".toList = [0x1234, 0xABCD, 0xFFFF] := by decide
+
+/-- A small class table: 0 a plain class; 1 a hidden class (private: modifiers 0x1A); 2 a class
+    defined at run time; 3 a class with a static initialiser; 4 a class after which 3 is
+    initialised; 5 a class after which 0 is; 6 a class with static fields. -/
+def tTable : ClassTable := fun c =>
+  match c with
+  | 0 => some { name := "p/A", supers := [], fields := #[], module := "java.base" }
+  | 1 => some { name := "p/B", supers := [], fields := #[], hidden := true, modifiers := 0x1A }
+  | 2 => some { name := "p/C", supers := [], fields := #[], runtime := true }
+  | 3 => some { name := "p/D", supers := [], fields := #[], clinit := some 7 }
+  | 4 => some { name := "p/E", supers := [], fields := #[], initFirst := [3] }
+  | 5 => some { name := "p/F", supers := [], fields := #[], initFirst := [0] }
+  | 6 => some { name := "p/G", supers := [], fields := #[], statics := #[.int 0] }
+  | _ => none
+
+/-- Whether an initialisation can fail: yes with a static initialiser or static fields, or
+    one before it; no otherwise; yes when the depth is used up or the class is unknown. -/
+theorem canFail_cases :
+    tTable.canFail 3 3 = true ∧ tTable.canFail 3 4 = true ∧ tTable.canFail 3 5 = false ∧
+    tTable.canFail 3 6 = true ∧ tTable.canFail 3 0 = false ∧ tTable.canFail 0 0 = true ∧
+    tTable.canFail 3 9 = true ∧ tTable.canFail 1 4 = true := by decide
+
+/-- An unknown class is a subclass of nothing but itself, and neither hidden nor defined at run time. -/
+theorem unknown_class : tTable.isSub 9 0 = false ∧ tTable.isHiddenTy (.cls 9) = false ∧
+    tTable.isRuntimeTy (.cls 9) = false := by decide
+
+/-- The module and loader of a class, which a hidden class or one defined at run time does not
+    show; the message of an `ArrayStoreException` for such a class is not the JVM's to give. -/
+theorem placeOf_cases : tTable.placeOf (.cls 0) = some ("java.base", 0) ∧ tTable.placeOf (.cls 1) = none ∧
+    tTable.placeOf (.cls 2) = none ∧ tTable.storeMsg (.cls 1) = .opaque ∧ tTable.storeMsg (.cls 2) = .opaque := by
+  decide
+
+/-- An array type's `Class` modifiers: `final abstract` and the visibility of its element type
+    (private here: 0x1A % 8 = 2). -/
+theorem modifiersOf_array : tTable.modifiersOf (.arr (.cls 1)) = 0x412 ∧ tTable.modifiersOf (.arr (.prim .int)) = 0x411 := by decide
+
+/-- HotSpot's place texts: java.* modules of the bootstrap and platform loaders, jdk.* modules
+    of any built-in loader, the unnamed module of the application loader; nothing else. -/
+theorem placeText_cases :
+    ClassTable.placeText ("java.base", 0) = some "module java.base of loader 'bootstrap'" ∧
+    ClassTable.placeText ("java.sql", 2) = none ∧ ClassTable.placeText ("com.x", 2) = none ∧
+    ClassTable.placeText ("jdk.x", 2) = some "module jdk.x of loader 'app'" ∧
+    ClassTable.placeText ("", 2) = some "unnamed module of loader 'app'" := by decide +kernel
+
+/-- Entry 66 of a table in rows of 64 is the third of the second row. -/
+theorem tableGet_rows :
+    tableGet #[(Array.range 64).map (fun i => some i), #[some 100, some 101, some 102]] 66 = some 102 := by decide
+
+/-- `double` is a primitive type. -/
+theorem double_primitive : Ty.isPrimitive .double = true := by decide
+
+/-- An exception or an end of the run is handed on unchanged: after a request that did not
+    return (`thenOk`), that did neither return nor throw (`thenCall`), that did not throw (`thenThrew`). -/
+theorem then_hand_on :
+    thenOk (some (.threw 1 {})) (fun _ => some .stuck) = some (.threw 1 {}) ∧
+    thenCall (some (.exited 3#32 {})) .void (fun _ _ => some .stuck) (fun _ _ => some .stuck) = some (.exited 3#32 {}) ∧
+    thenThrew (some (.returned none {})) (fun _ _ => some .stuck) = some (.returned none {}) := by decide
+
+/-- An array is not caught by a handler for a class (it is no instance of one, as far as `catches` asks). -/
+theorem catches_array : Program.catches iProg { objs := #[.iarr .int #[]] } 0 0 = false := by decide
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/
