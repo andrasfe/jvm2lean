@@ -1212,6 +1212,115 @@ theorem fsChown_same_numbers :
     some (none, #[], [.num 0 "file owner" [47#64, 97#64]], 2) := by
   decide
 
+/-! ### Instructions, as JVMS §6.5 describes them
+
+Single instructions in a small heap.  The differential tests run instructions as the
+interpreter executes them (`Run/Fast.lean`: the stores in place, proved equal to
+`stepInstr`); these state, of `stepInstr` itself, what a mutant of it changes. -/
+
+/-- A program without methods, for single instructions. -/
+def iProg : Program := { methods := fun _ => none, classes := oneClass, sys := fun _ => none, native := fun _ _ _ h => .ret none h }
+
+/-- The operand stack and objects after instruction `i` (in a fresh frame with stack `st`), or
+    the exception the JVM raises. -/
+def stepOut (i : Instr) (st : List Value) (h : Heap := {}) : Option ((List Value × Array HeapObj) ⊕ SysExn) :=
+  match stepInstr iProg i { pc := 0, locals := [], stack := st } h with
+  | .next fr h' => some (.inl (fr.stack, h'.objs))
+  | .sys e _ _ => some (.inr e)
+  | _ => none
+
+/-- `ishl`, `ishr`, `iushr`: only the low five bits of the count are used (a count of 33 is 1). -/
+theorem ishl_count : stepOut .ishl [.int 33#32, .int 1#32] = some (.inl ([.int 2#32], #[])) := by decide
+theorem ishr_count : stepOut .ishr [.int 33#32, .int (-8#32)] = some (.inl ([.int (-4#32)], #[])) := by decide
+theorem iushr_count : stepOut .iushr [.int 33#32, .int 8#32] = some (.inl ([.int 4#32], #[])) := by decide
+
+/-- `idiv`, `irem`: a divisor of zero raises `ArithmeticException`; of one, it does not. -/
+theorem idiv_zero : stepOut .idiv [.int 0#32, .int 5#32] = some (.inr .arithmetic) := by decide
+theorem idiv_one : stepOut .idiv [.int 1#32, .int 5#32] = some (.inl ([.int 5#32], #[])) := by decide
+theorem irem_zero : stepOut .irem [.int 0#32, .int 5#32] = some (.inr .arithmetic) := by decide
+theorem irem_one : stepOut .irem [.int 1#32, .int 5#32] = some (.inl ([.int 0#32], #[])) := by decide
+
+/-- `i2b`: the low eight bits, sign-extended. -/
+theorem i2b_sign : stepOut .i2b [.int 128#32] = some (.inl ([.int (-128#32)], #[])) := by decide
+theorem i2b_low : stepOut .i2b [.int 0x8000#32] = some (.inl ([.int 0#32], #[])) := by decide
+
+/-- `iaload`: an index equal to the length, or negative, raises `ArrayIndexOutOfBoundsException`. -/
+theorem iaload_length : stepOut .iaload [.int 2#32, .ref (.addr 0)] { objs := #[.iarr .int #[7, 8]] } = some (.inr .arrayIndex) := by decide
+theorem iaload_negative : stepOut .iaload [.int (-1#32), .ref (.addr 0)] { objs := #[.iarr .int #[7, 8]] } = some (.inr .arrayIndex) := by decide
+
+/-- `fcmpl`/`dcmpl` give -1 when a value is NaN, `fcmpg`/`dcmpg` give 1. -/
+theorem fcmpl_nan : stepOut .fcmpl [.float 0x3F800000#32, .float 0x7FC00000#32] = some (.inl ([.int (-1#32)], #[])) := by decide
+theorem fcmpg_nan : stepOut .fcmpg [.float 0x3F800000#32, .float 0x7FC00000#32] = some (.inl ([.int 1#32], #[])) := by decide
+theorem dcmpl_nan : stepOut .dcmpl [.double 0x3FF0000000000000#64, .double 0x7FF8000000000000#64] = some (.inl ([.int (-1#32)], #[])) := by decide
+theorem dcmpg_nan : stepOut .dcmpg [.double 0x3FF0000000000000#64, .double 0x7FF8000000000000#64] = some (.inl ([.int 1#32], #[])) := by decide
+
+/-- `laload` reads a `long[]`, `daload` a `double[]`. -/
+theorem laload_long : stepOut .laload [.int 0#32, .ref (.addr 0)] { objs := #[.larr false #[5], .larr true #[6]] } =
+    some (.inl ([.long 5#64], #[.larr false #[5], .larr true #[6]])) := by decide
+theorem daload_double : stepOut .daload [.int 0#32, .ref (.addr 1)] { objs := #[.larr false #[5], .larr true #[6]] } =
+    some (.inl ([.double 6#64], #[.larr false #[5], .larr true #[6]])) := by decide
+
+/-- On `null`, `getfield`, `monitorenter`, `monitorexit`, `arraylength` and `aaload` raise
+    `NullPointerException`. -/
+theorem getfield_null : stepOut (.getfield 0 .int) [.ref .null] = some (.inr .nullPointer) := by decide
+theorem monitorenter_null : stepOut .monitorenter [.ref .null] = some (.inr .nullPointer) := by decide
+theorem monitorexit_null : stepOut .monitorexit [.ref .null] = some (.inr .nullPointer) := by decide
+theorem arraylength_null : stepOut .arraylength [.ref .null] = some (.inr .nullPointer) := by decide
+theorem aaload_null : stepOut .aaload [.int 0#32, .ref .null] = some (.inr .nullPointer) := by decide
+
+/-- The stores write the element at the index, of the array the reference is to (a `byte`
+    narrowed: 300 is 44), and an index out of bounds raises `ArrayIndexOutOfBoundsException`. -/
+theorem iastore_element : stepOut .iastore [.int 7#32, .int 1#32, .ref (.addr 0)] { objs := #[.iarr .int #[0, 0], .iarr .byte #[0, 0]] } =
+    some (.inl ([], #[.iarr .int #[0, 7], .iarr .byte #[0, 0]])) := by decide
+theorem bastore_narrows : stepOut .bastore [.int 300#32, .int 0#32, .ref (.addr 1)] { objs := #[.iarr .int #[0, 0], .iarr .byte #[0, 0]] } =
+    some (.inl ([], #[.iarr .int #[0, 0], .iarr .byte #[44, 0]])) := by decide
+theorem iastore_length : stepOut .iastore [.int 7#32, .int 2#32, .ref (.addr 0)] { objs := #[.iarr .int #[0, 0], .iarr .byte #[0, 0]] } =
+    some (.inr .arrayIndex) := by decide
+theorem lastore_element : stepOut .lastore [.long 7#64, .int 1#32, .ref (.addr 0)] { objs := #[.larr false #[0, 0], .larr true #[0, 0]] } =
+    some (.inl ([], #[.larr false #[0, 7], .larr true #[0, 0]])) := by decide
+theorem dastore_element : stepOut .dastore [.double 7#64, .int 1#32, .ref (.addr 1)] { objs := #[.larr false #[0, 0], .larr true #[0, 0]] } =
+    some (.inl ([], #[.larr false #[0, 0], .larr true #[0, 7]])) := by decide
+theorem fastore_element : stepOut .fastore [.float 7#32, .int 1#32, .ref (.addr 1)] { objs := #[.iarr .int #[0, 0], .iarr .float #[0, 0]] } =
+    some (.inl ([], #[.iarr .int #[0, 0], .iarr .float #[0, 7]])) := by decide
+theorem aastore_element : stepOut .aastore [.ref (.addr 1), .int 1#32, .ref (.addr 0)] { objs := #[.rarr (.cls 0) #[.null, .null], .obj 0 #[]] } =
+    some (.inl ([], #[.rarr (.cls 0) #[.null, .addr 1], .obj 0 #[]])) := by decide
+/-- `aastore` of an object not assignable to the component type raises `ArrayStoreException`. -/
+theorem aastore_incompatible : stepOut .aastore [.ref (.addr 1), .int 1#32, .ref (.addr 0)] { objs := #[.rarr (.cls 5) #[.null, .null], .obj 0 #[]] } =
+    some (.inr .arrayStore) := by decide
+theorem aastore_length : stepOut .aastore [.ref (.addr 1), .int 2#32, .ref (.addr 0)] { objs := #[.rarr (.cls 0) #[.null, .null], .obj 0 #[]] } =
+    some (.inr .arrayIndex) := by decide
+
+/-- `putfield` writes the field at its index, of the object the reference is to. -/
+theorem putfield_field : stepOut (.putfield 0 .int) [.int 7#32, .ref (.addr 1)] { objs := #[.obj 0 #[.int 0#32, .int 0#32], .obj 0 #[.int 0#32, .int 0#32]] } =
+    some (.inl ([], #[.obj 0 #[.int 0#32, .int 0#32], .obj 0 #[.int 7#32, .int 0#32]])) := by decide
+
+/-- A character beyond U+FFFF is two UTF-16 code units, a surrogate pair; U+FFFF is one. -/
+theorem utf16_pair : utf16 (String.singleton (Char.ofNat 0x1F600)) = [55357, 56832] := by decide
+theorem utf16_first_pair : utf16 (String.singleton (Char.ofNat 0x10000)) = [55296, 56320] := by decide
+theorem utf16_last_single : utf16 (String.singleton (Char.ofNat 0xFFFF)) = [65535] := by decide
+
+/-- A string's bytes: `LATIN1` (one byte, sign-extended) while every unit is below 256,
+    otherwise `UTF16` (two bytes, low first); the coder says which. -/
+theorem strBytes_latin1 : strBytes [255] = #[-1#32] := by decide
+theorem strBytes_utf16 : strBytes [256] = #[0#32, 1#32] := by decide
+theorem strCoder_latin1 : strCoder [255] = 0#32 := by decide
+theorem strCoder_utf16 : strCoder [256] = 1#32 := by decide
+
+/-- The bootstrap loader is `null`; another loader is an object. -/
+theorem loaderObj_boot : ({} : Heap).loaderObj 0 = (.null, {}) := by decide
+theorem loaderObj_other : (({} : Heap).loaderObj 1).1 = .addr 0 := by decide
+
+/-- `multianewarray`'s arrays start out zero. -/
+theorem allocMulti_int : Heap.allocMulti (.arr (.prim .int)) [2] {} = (.addr 0, { objs := #[.iarr .int #[0, 0]] }) := by decide
+theorem allocMulti_double : Heap.allocMulti (.arr .double) [2] {} = (.addr 0, { objs := #[.larr true #[0, 0]] }) := by decide
+
+/-- `iaload` on `null` raises `NullPointerException`. -/
+theorem iaload_null : stepOut .iaload [.int 0#32, .ref .null] = some (.inr .nullPointer) := by decide
+
+/-- `dsub` subtracts the top of the stack from the value under it (3.0 - 1.0 = 2.0). -/
+theorem dsub_order : stepOut .dsub [.double 0x3FF0000000000000#64, .double 0x4008000000000000#64] =
+    some (.inl ([.double 0x4000000000000000#64], #[])) := by decide
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/

@@ -248,6 +248,13 @@
    "src": "(isStatic || decide (k = c) || decide (d = c) || P.isSub k c || P.isSub c k) then some true",
    "col": 45,
    "reason": "The text after the change reads `isStatic || decide (k = c) || (decide (d = c) && P.isSub k c) || P.isSub c k`. The enclosing condition already requires `P.isSub k d`, so `d = c` implies `P.isSub k c`: dropping `d = c` as a disjunct of its own changes nothing on any input."
+  },
+  {
+   "op": "arith:-→+",
+   "def": "utf16",
+   "src": "else [55296 + (n - 65536) / 1024, 56320 + (n - 65536) % 1024]",
+   "col": 44,
+   "reason": "The low surrogate's `(n - 65536) % 1024` becomes `(n + 65536) % 1024`: the same for every n, since 65536 is a multiple of 1024 (the high surrogate's `-`, which does change the result, is another occurrence: JVM/Props.lean, utf16_pair)."
   }
  ]
 }
