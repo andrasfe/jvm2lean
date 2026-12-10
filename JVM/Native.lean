@@ -3360,15 +3360,18 @@ def renamePath (env : Env) (refl : Meta) (h : Heap) (p q : List Nat) : NativeRes
   match h.fsKind env p with
   | (.absent, h1) => throwUnix refl "ENOENT" h1
   | (.file, h1) =>
-    (match h1.fsKind env q, h1.fsData env p with
-     | (.dir, h2), _ => throwUnix refl "EISDIR" h2
-     | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
-     | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
-     | (_, _), .ok (a, h3) =>
-       (match h3.fsKind env (parentPath q) with
-        | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
-        | (.absent, h4) => throwUnix refl "ENOENT" h4
-        | (_, h4) => throwUnix refl "ENOTDIR" h4))
+    -- (what is at `q`, then the contents of `p`: each question on the heap the one before leaves)
+    (match h1.fsKind env q with
+     | (.dir, h2) => throwUnix refl "EISDIR" h2
+     | (.other, _) => .fail (.unsupported "renaming a file onto something that is not a file")
+     | (_, h2) =>
+       (match h2.fsData env p with
+        | .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+        | .ok (a, h3) =>
+          (match h3.fsKind env (parentPath q) with
+           | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+           | (.absent, h4) => throwUnix refl "ENOENT" h4
+           | (_, h4) => throwUnix refl "ENOTDIR" h4)))
   | (.dir, h1) =>
     (match renameDir env h1 p q with
      | some (.ok h2) => .ret none h2
@@ -4944,7 +4947,7 @@ def pollLook (env : Env) (fds : List (Nat × Nat)) (untimed : Bool) (h : Heap) :
      | (y, h2) =>
        match pending[choice pending.length y]? with
        | some x => bif connects x then h2.connectAnswer env x.1 true else h2.sockArrive env x.1 true
-       | none => h1)
+       | none => h2)
   else h1
 
 /-- The registrations of the kqueue `kq` as `poll` looks at them: descriptor and events (1:
@@ -5968,8 +5971,8 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | some p, some q, some enoent, some eexist, some enotsup =>
        some (match h.fsKind env p with
         | (.file, h1) =>
-          (match h1.fsKind env q, h1.fsData env p with
-           | (.absent, h2), .ok (a, _) =>
+          (match h1.fsKind env q, (h1.fsKind env q).2.fsData env p with
+           | (.absent, _), .ok (a, h2) =>
              (match h2.fsKind env (parentPath q), h2.get? a with
               | (.dir, h3), some (.iarr _ d) =>
                 let (m, h3) := match h3.named.lookup (fsKey "mode" p) with
@@ -5980,7 +5983,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
                 .ret (some (.int 0#32))
                   (((((h3.alloc (.iarr .byte d)).fsRecord q "file" h3.size).fsSetMode p m).fsCloneAbout a h3.size q m).ask)
               | (_, h3), _ => .ret (some (.int (BitVec.ofNat 32 enoent))) h3)
-           | (.absent, h2), .error _ => .ret (some (.int (BitVec.ofNat 32 enotsup))) h2
+           | (.absent, _), .error (_, h2) => .ret (some (.int (BitVec.ofNat 32 enotsup))) h2
            | (_, h2), _ => .ret (some (.int (BitVec.ofNat 32 eexist))) h2)
         | (.absent, h1) => .ret (some (.int (BitVec.ofNat 32 enoent))) h1
         | (_, h1) => .ret (some (.int (BitVec.ofNat 32 enotsup))) h1)
@@ -8063,9 +8066,9 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         -- (in milliseconds; the time the program has set — `setLastModified`, `futimens` —, or
         -- the environment's, as `stat` gives it)
         | (k, h1) =>
-          let ident := match k with
-            | .file => (match h1.fsData env p with | .ok (a, _) => a | .error _ => 0)
-            | _ => 0
+          let (ident, h1) := match k with
+            | .file => (match h1.fsData env p with | .ok (a, h') => (a, h') | .error (_, h') => (0, h'))
+            | _ => (0, h1)
           (match h1.fsStampOf "mtime" ident p with
            | some ns => .ret (some (.long (BitVec.ofNat 64 (ns / 1000000)))) h1
            | none =>
@@ -8160,14 +8163,16 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        (match h.fsKind env p with
         | (.absent, h1) => .ret (boolVal false) h1
         | (.file, h1) =>
-          (match h1.fsKind env q, h1.fsData env p with
-           | (.dir, h2), _ => .ret (boolVal false) h2
-           | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
-           | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
-           | (_, _), .ok (a, h3) =>
-             (match h3.fsKind env (parentPath q) with
-              | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
-              | (_, h4) => .ret (boolVal false) h4))
+          (match h1.fsKind env q with
+           | (.dir, h2) => .ret (boolVal false) h2
+           | (.other, _) => .fail (.unsupported "renaming a file onto something that is not a file")
+           | (_, h2) =>
+             (match h2.fsData env p with
+              | .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+              | .ok (a, h3) =>
+                (match h3.fsKind env (parentPath q) with
+                 | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+                 | (_, h4) => .ret (boolVal false) h4)))
         | (.dir, h1) =>
           (match renameDir env h1 p q with
            | some (.ok h2) => .ret (boolVal true) h2
