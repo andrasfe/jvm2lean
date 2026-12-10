@@ -203,6 +203,21 @@ inductive NativeResult where
   /-- Outside the model (`unsupported`) or ill-typed (`stuck`). -/
   | fail (o : Outcome)
 
+/-- The result with the record of completed initialisations (`Heap.done`) of `h`, the heap the
+    native method was called with: a native method does not initialise a class (it asks the
+    machine to, `init`) nor make one uninitialised.  (Of an outcome it ends with too: the JVM
+    halts, `exited`.) -/
+def NativeResult.keepDone (r : NativeResult) (h : Heap) : NativeResult :=
+  match r with
+  | .ret v h2 => .ret v { h2 with done := h.done }
+  | .sys e msg h2 => .sys e msg { h2 with done := h.done }
+  | .call t args h2 => .call t args { h2 with done := h.done }
+  | .init c h2 => .init c { h2 with done := h.done }
+  | .fail (.returned v h2) => .fail (.returned v { h2 with done := h.done })
+  | .fail (.threw a h2) => .fail (.threw a { h2 with done := h.done })
+  | .fail (.exited s h2) => .fail (.exited s { h2 with done := h.done })
+  | .fail o => .fail o
+
 /-- The model's Java code for what the JVM does when the initialisation of a class fails
     (`java.lang.ModelInit`, tools/rt): its class, and its static methods
     `failed(Class, Throwable)`, `superFailed(Class, Throwable)` and `erroneous(Class)`. -/

@@ -1021,7 +1021,7 @@ public final class Lifter {
         "arrLoad", "arrStore", "badObj", "boolVal", "branch", "callStep", "catchAt", "clinitDone", "copyInRange",
         "copyWithin", "covering", "dbin", "dispatch", "dun", "entryFrame", "execStep", "fbin", "getLocal", "ibin",
         "initAll", "initStep", "intsOf", "invokeStep", "isLinkageOnly", "iun", "lbin", "lshift", "lun", "mkLocals",
-        "nativeCall", "negOr", "newArrayOf", "pairUnits", "primNamed", "propertyOf", "resolve", "run", "selectFor",
+        "nativeBody", "nativeCall", "negOr", "newArrayOf", "pairUnits", "primNamed", "propertyOf", "resolve", "run", "selectFor",
         "setLocal", "splitArgs", "stackOp", "stepInstr", "strBytes", "strCoder", "switchStep", "sysStep", "tableGet",
         "thenCall", "thenOk", "thenThrew", "utf16", "env", "boot");
 

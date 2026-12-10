@@ -629,6 +629,28 @@
    ]
   },
   {
+   "id": "GCD.gcd.returns_gcd.client",
+   "method": "com/thealgorithms/maths/GCD.gcd:(II)I",
+   "evidence": [
+    "GCD.javadoc.class",
+    "GCD.javadoc.return"
+   ],
+   "statement": "For non-negative arguments the method returns their greatest common divisor, called in any heap a caller of the program can reach: the heap the JVM's start-up leaves, then the outcome of any request of the model issued in such a heap. Nothing is assumed of the heap: java.lang.Math, which the method calls, is initialised in all of them (the kernel follows the start-up to Math's initialisation in every environment, and no request makes a class uninitialised; GitHub #8).",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.Client.gcd_correct_client"
+   ],
+   "lemmas": [
+    "Specs.Client.client_mathReady",
+    "Specs.Client.client_mathDone",
+    "Specs.Client.boot_prefix",
+    "Specs.Client.prog_keeps",
+    "Specs.Client.abs_int_client",
+    "JVM.run_keeps",
+    "JVM.runs_keeps_of_reqRun"
+   ]
+  },
+  {
    "id": "GCD.gcd.negative_rejected",
    "method": "com/thealgorithms/maths/GCD.gcd:(II)I",
    "evidence": [

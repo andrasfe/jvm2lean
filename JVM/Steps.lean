@@ -200,12 +200,12 @@ def initNext (P : Program) (c : Nat) (h : Heap) : Next :=
       initAllNext C.initFirst (bif C.hasState then h.prepare c C else h)
         (fun h2 =>
           match C.clinit with
-          | none => .done (.returned none h2)
+          | none => .done (.returned none (bif C.hasState then h2.markDone c else h2))
           | some g =>
             match P.methods g with
             | none => .done (.unsupported "static initialiser that is not part of the program")
             | some gm =>
-              .call (.exec gm (entryFrame gm []) h2) .void (fun _ h3 => .done (.returned none h3))
+              .call (.exec gm (entryFrame gm []) h2) .void (fun _ h3 => .done (.returned none (h3.markDone c)))
                 (fun a h3 => initFailureNext P (·.failed) c [.ref (.addr a)] h3))
         (fun a h2 =>
           bif P.classes.canFail failDepth c then initFailureNext P (·.superFailed) c [.ref (.addr a)] h2

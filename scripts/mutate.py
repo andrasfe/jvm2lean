@@ -360,7 +360,8 @@ def refused(b, m):
     """A mutant with which the build fails.  It does not compile itself: no mutant (invalid).
     Or it compiles, and something that depends on what it changes does not — a proof
     (Run/Fast.lean: the interpreter of the tests is the model's; JVM/Steps.lean, JVM/Threads.lean:
-    the machines agree), or a type: the mutant is caught before any test runs."""
+    the machines agree; JVM/Done.lean: no request makes a class uninitialised), or a type: the
+    mutant is caught before any test runs."""
     if b.returncode in (124, 137):
         # stopped (scripts/guarded.py): which module it was is not known; not counted as caught
         return "invalid", None, "the build was stopped: " + ("too long" if b.returncode == 124 else "too much memory")
@@ -384,7 +385,7 @@ def prepare(suites=True):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(SNAP, d))
     if not suites:
         shutil.copytree(SNAP, WORK)
-        r = lake(["build", "jvmrun", "JVM.Props"], 3600)
+        r = lake(["build", "jvmrun", "JVM.Done", "JVM.Props"], 3600)
         if r.returncode != 0:
             sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
         return
@@ -424,7 +425,7 @@ def prepare(suites=True):
                 if line.split(" ", 1)[0] in ids:
                     f.write(line)
     shutil.copytree(SNAP, WORK)
-    r = lake(["build", "jvmrun", "JVM.Props"], 3600)
+    r = lake(["build", "jvmrun", "JVM.Done", "JVM.Props"], 3600)
     if r.returncode != 0:
         sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
 
@@ -577,14 +578,14 @@ def proofs_only(only, only_file, only_lines, listed):
         path = os.path.join(WORK, m["file"])
         orig = open(os.path.join(SNAP, m["file"]), encoding="utf-8").read()
         open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
-        b = lake(["build", "jvmrun", "JVM.Props"], 1800)
+        b = lake(["build", "jvmrun", "JVM.Done", "JVM.Props"], 1800)
         status, by, detail = refused(b, m) if b.returncode != 0 else ("builds", None, "")
         open(path, "w", encoding="utf-8").write(orig)
         count[by or status] += 1
         out.append({"key": list(gap_key(m)), "line": m["line"], "status": status, "by": by, "detail": detail})
         json.dump(out, open(os.path.join(MUT, "proofs.json"), "w"), indent=0, ensure_ascii=False)
         print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({by or ''}: {detail})", flush=True)
-    lake(["build", "jvmrun", "JVM.Props"], 3600)
+    lake(["build", "jvmrun", "JVM.Done", "JVM.Props"], 3600)
     print(json.dumps(dict(count)))
     return 0
 
@@ -625,7 +626,7 @@ def main():
     else:
         for f in FILES:                    # a mutant may have been left in place
             shutil.copy(os.path.join(SNAP, f), os.path.join(WORK, f))
-        r = lake(["build", "jvmrun"], 3600)
+        r = lake(["build", "jvmrun", "JVM.Done"], 3600)
         if r.returncode != 0:
             sys.exit("baseline build failed:\n" + r.stdout + r.stderr)
     ms = mutants(SNAP) if seeded is None else seeded_mutants(seeded)
@@ -678,7 +679,7 @@ def main():
         path = os.path.join(WORK, m["file"])
         orig = open(os.path.join(SNAP, m["file"]), encoding="utf-8").read()
         open(path, "w", encoding="utf-8").write(orig[:m["start"]] + m["to"] + orig[m["end"]:])
-        b = lake(["build", "jvmrun"], 1800)
+        b = lake(["build", "jvmrun", "JVM.Done"], 1800)
         if b.returncode != 0:
             status, by, detail = refused(b, m)
         else:
@@ -712,7 +713,7 @@ def main():
         with open(PROGRESS, "a", encoding="utf-8") as f:
             f.write(json.dumps(m2, ensure_ascii=False) + "\n")
         print(f"[{i + 1}/{len(ms)}] {status:8} {m['file']}:{m['line']} {m['op']}  ({by or ''}: {detail})", flush=True)
-    lake(["build", "jvmrun"], 1800)
+    lake(["build", "jvmrun", "JVM.Done"], 1800)
     # survivors recorded earlier may have been documented as equivalent since
     for r in results:
         if r["status"] == "survived":

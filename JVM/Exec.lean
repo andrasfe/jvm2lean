@@ -233,12 +233,12 @@ def initStep (P : Program) (k : Req → Option Outcome) (c : Nat) (h : Heap) : O
                  (bif C.hasState then h.prepare c C else h)) .void
         (fun _ h2 =>
           match C.clinit with
-          | none => some (.returned none h2)
+          | none => some (.returned none (bif C.hasState then h2.markDone c else h2))
           | some g =>
             match P.methods g with
             | none => some (.unsupported "static initialiser that is not part of the program")
             | some gm =>
-              thenCall (k (.exec gm (entryFrame gm []) h2)) .void (fun _ h3 => some (.returned none h3))
+              thenCall (k (.exec gm (entryFrame gm []) h2)) .void (fun _ h3 => some (.returned none (h3.markDone c)))
                 (fun a h3 => initFailure P k (·.failed) c [.ref (.addr a)] h3))
         (fun a h2 =>
           bif P.classes.canFail failDepth c then initFailure P k (·.superFailed) c [.ref (.addr a)] h2

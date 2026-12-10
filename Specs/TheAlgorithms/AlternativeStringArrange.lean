@@ -19,7 +19,7 @@ open Gen.com_thealgorithms_strings_AlternativeStringArrange
 
 /-- A frame for objects below `n` is one for objects below any `m ≤ n`. -/
 theorem Frame.weaken {h h' : Heap} {n m : Nat} (fr : Frame h h' n) (hm : m ≤ n) : Frame h h' m :=
-  ⟨fr.statics, fun a ha => fr.below a (by omega), fr.grows⟩
+  ⟨fr.statics, fr.done, fun a ha => fr.below a (by omega), fr.grows⟩
 
 /-- The characters of `as` and `bs` taken in turn: `a0 b0 a1 b1 …` (as far as both go). -/
 def alternate (as bs : List Nat) : List Nat := (as.zip bs).flatMap fun p => [p.1, p.2]
@@ -77,7 +77,7 @@ theorem loop (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat} {df ds : 
     exact ARun.jump ho
   | succ k ih =>
     intro i H hik hsb fr hsz
-    have hrH := hr.of_statics fr.statics
+    have hrH := hr.of_statics fr.statics fr.done
     have hi1 : i < (fieldUnits 0#32 df).length := by omega
     have hi2 : i < (fieldUnits 0#32 ds).length := by omega
     have hcl : (alternate ((fieldUnits 0#32 df).take i) ((fieldUnits 0#32 ds).take i)).length = 2 * i :=
@@ -87,7 +87,7 @@ theorem loop (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat} {df ds : 
     have hc1m : c1 < 256 := latin1_lt (List.mem_of_getElem? hc1)
     obtain ⟨H1, hap1, hsb1, fr1, hsz1⟩ := sb_append env hrH hsb c1 hc1m (by omega)
     have fr1' : Frame h H1 h.size := fr.trans (by simpa using fr1)
-    have hrH1 := hr.of_statics fr1'.statics
+    have hrH1 := hr.of_statics fr1'.statics fr1'.done
     -- the second string's character
     obtain ⟨c2, hc2, hr2⟩ := charAt_runs env hrH1.str (hs.frame fr1' hss hvs) i hi2
     have hc2m : c2 < 256 := latin1_lt (List.mem_of_getElem? hc2)
@@ -152,10 +152,10 @@ theorem arrange_correct (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat
   obtain ⟨hfs, hvf⟩ := hf.lt
   obtain ⟨hss, hvs⟩ := hs.lt
   obtain ⟨hsb0, fr0, hsz0⟩ := sb_made h
-  have hr0 : SBReady (sbMade h) := hr.of_statics fr0.statics
+  have hr0 : SBReady (sbMade h) := hr.of_statics fr0.statics fr0.done
   obtain ⟨H', hsb', fr', hsz', hcont⟩ := loop env hr hf hs hfs hss hvf hvs L hL1 hL2 hL7 L 0 (sbMade h) (by omega)
     (by simpa [alternate] using hsb0) fr0 hsz0
-  have hrH := hr.of_statics fr'.statics
+  have hrH := hr.of_statics fr'.statics fr'.done
   have hne : alternate (fieldUnits 0#32 df) (fieldUnits 0#32 ds) ≠ [] := by
     intro he
     have := alternate_take_length (fieldUnits 0#32 df) (fieldUnits 0#32 ds) L (by omega) (by omega)

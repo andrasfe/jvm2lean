@@ -78,21 +78,22 @@ theorem object_init (env : Env) (h : Heap) (b c : Nat) (fs : Array Value) (hb : 
   refine ⟨1, ?_⟩
   have hn : (Prog env).native (Prog env).classes "java/lang/Object.<init>:()V" [.ref (.addr b)] h = .ret none h := by
     rw [show (Prog env).native = nativeCall env refl from rfl]
-    unfold nativeCall
+    unfold nativeCall nativeBody
     have : ("java/lang/Object.<init>:()V" == objectInit) = true := by decide
     rw [this, Bool.cond_true]
-    simp only [created, hb, hf, Bool.cond_false]
+    simp only [created, hb, hf, Bool.cond_false, NativeResult.keepDone]
   simp only [run, invokeStep, resolve, thenOk]
   rw [show (Prog env).methods 9330 = some java_lang_Object.«new».method from rfl]
   simp only [java_lang_Object.«new».method, Bool.cond_true]
   rw [hn]
 
 set_option maxHeartbeats 0 in
-/-- The model's `System.arraycopy`, by kernel evaluation: the branch of `nativeCall` it takes. -/
+/-- The model's `System.arraycopy`, by kernel evaluation: the branch of `nativeCall` it takes
+    (`keepDone`: with the record of completed initialisations it was called with). -/
 theorem nativeCall_arraycopy (env : Env) (P : ClassTable) (h : Heap) (src dst : Ref) (srcPos dstPos len : I32) :
     nativeCall env refl P "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V"
       [.ref src, .int srcPos, .ref dst, .int dstPos, .int len] h =
-    (match src, dst with
+    NativeResult.keepDone (match src, dst with
      | .null, _ => .sys .nullPointer .none h
      | _, .null => .sys .nullPointer .none h
      | .addr s, .addr d =>
@@ -124,7 +125,7 @@ theorem nativeCall_arraycopy (env : Env) (P : ClassTable) (h : Heap) (src dst : 
        | some (.opaque w), _ => .fail (.unsupported ("use of " ++ w))
        | _, some (.opaque w) => .fail (.unsupported ("use of " ++ w))
        | some _, some _ => .sys .arrayStore (arraycopyKindMsg P h s d) h
-       | _, _ => .fail .stuck)
+       | _, _ => .fail .stuck : NativeResult) h
     := by kernel_rfl
 
 /-- `System.arraycopy` of the first `n` bytes of one byte array into another. -/
@@ -149,7 +150,8 @@ theorem arraycopy_runs (env : Env) {h : Heap} (hsys : h.started 2322 = true) {s 
     have : (BitVec.ofNat 32 n).slt 0#32 = false := by
       simp [BitVec.slt_eq_decide, toInt_ofNat_small (show n < 2 ^ 31 by omega)]
     simp [this]; omega
-  simp [hs, hd, hr, hnn]
+  simp [hs, hd, hr, hnn, NativeResult.keepDone]
+  rfl
 
 /-- `Math.min(int, int)` once `Math` is initialised. -/
 theorem min_int (env : Env) (a b : I32) {h : Heap} (hs : h.started 2251 = true) :
@@ -172,31 +174,34 @@ structure SBReady (h : Heap) : Prop where
   system : h.started 2322 = true
   math : h.started 2251 = true
 
-theorem SBReady.of_statics {h h' : Heap} (hr : SBReady h) (e : h'.statics = h.statics) : SBReady h' := by
+theorem SBReady.of_statics {h h' : Heap} (hr : SBReady h) (e : h'.statics = h.statics) (ed : h'.done = h.done) :
+    SBReady h' := by
   have hs : ∀ c, h'.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, e]
-  have hst : ∀ c, h'.started c = h.started c := fun c => by simp [Heap.started, hs]
+  have hst : ∀ c, h'.started c = h.started c := fun c => by simp [Heap.started, hs, ed]
   obtain ⟨⟨⟨vs, hv, hv1⟩, hl, ⟨ws, hw, hw0, hw1, x, hx⟩, ⟨us, f, hu, hu0⟩⟩, h1, h2, h3, h4, h5⟩ := hr
   exact ⟨⟨⟨vs, by rw [hs]; exact hv, hv1⟩, by rw [hst]; exact hl, ⟨ws, by rw [hs]; exact hw, hw0, hw1, x, hx⟩,
     ⟨us, f, by rw [hs]; exact hu, hu0⟩⟩, by rw [hst]; exact h1, by rw [hst]; exact h2, by rw [hst]; exact h3,
     by rw [hst]; exact h4, by rw [hst]; exact h5⟩
 
 /-- `h'` comes from `h` by allocating and by storing into objects at `n` or above: the statics
-    are the same, every object below `n` is as it was, and nothing was taken away. -/
+    are the same (and so are the completed initialisations), every object below `n` is as it
+    was, and nothing was taken away. -/
 structure Frame (h h' : Heap) (n : Nat) : Prop where
   statics : h'.statics = h.statics
+  done : h'.done = h.done
   below : ∀ a, a < n → h'.get? a = h.get? a
   grows : h.size ≤ h'.size
 
-theorem Frame.refl (h : Heap) (n : Nat) : Frame h h n := ⟨rfl, fun _ _ => rfl, Nat.le_refl _⟩
+theorem Frame.refl (h : Heap) (n : Nat) : Frame h h n := ⟨rfl, rfl, fun _ _ => rfl, Nat.le_refl _⟩
 
 theorem Frame.trans {h1 h2 h3 : Heap} {n : Nat} (f1 : Frame h1 h2 n) (f2 : Frame h2 h3 n) : Frame h1 h3 n :=
-  ⟨f2.statics.trans f1.statics, fun a ha => (f2.below a ha).trans (f1.below a ha), Nat.le_trans f1.grows f2.grows⟩
+  ⟨f2.statics.trans f1.statics, f2.done.trans f1.done, fun a ha => (f2.below a ha).trans (f1.below a ha), Nat.le_trans f1.grows f2.grows⟩
 
 theorem Frame.alloc (h : Heap) (o : HeapObj) {n : Nat} (hn : n ≤ h.size) : Frame h (h.alloc o) n :=
-  ⟨rfl, fun a ha => get?_alloc_lt (by omega), by rw [size_alloc]; omega⟩
+  ⟨rfl, rfl, fun a ha => get?_alloc_lt (by omega), by rw [size_alloc]; omega⟩
 
 theorem Frame.put (h : Heap) (x : Nat) (o : HeapObj) {n : Nat} (hx : n ≤ x) : Frame h (h.put x o) n :=
-  ⟨rfl, fun a ha => get?_put_ne (by omega), by rw [size_put]; exact Nat.le_refl _⟩
+  ⟨rfl, rfl, fun a ha => get?_put_ne (by omega), by rw [size_put]; exact Nat.le_refl _⟩
 
 /-- A call by `invokespecial` (a constructor, a private method) runs the method's bytecode. -/
 theorem runs_special {Q : Program} {g a : Nat} {m : Method} {rest : List Value} {h : Heap} {o : Outcome}
@@ -250,7 +255,7 @@ theorem sb_new (env : Env) {h : Heap} (hr : SBReady h) :
     ((java_lang_AbstractStringBuilder.«new_I_V».correct (Prog env) _ _ _ _).2 ?_)
   simp only [AReaches, java_lang_AbstractStringBuilder.«new_I_V».step, java_lang_AbstractStringBuilder.«new_I_V».step_b0]
   refine ARun.callRet (object_init env _ h.size 2314 _ hb0 rfl) rfl ?_
-  have hr0 := hr.of_statics (h' := h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])) rfl
+  have hr0 := hr.of_statics (h' := h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])) rfl rfl
   refine ARun.initOk (JVM.init_started (P := Prog env) (c := 1) rfl hr0.str.started1) ?_
   obtain ⟨vs, hvs, hcs⟩ := hr0.str.string
   simp only [Heap.withStatic, Heap.withStatics, hvs, hcs, RetTy.proj]
@@ -610,7 +615,7 @@ theorem sb_toString (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : L
   have hsbA : SB (h.alloc (.obj 1 strZero)) b va cs := by
     refine ⟨⟨fs, by rw [get?_alloc_lt hbs]; exact hobj, hfs4, hf0, hf1, hf3⟩,
       ⟨data, by rw [get?_alloc_lt hvs]; exact harr, h16, hdata⟩, hsb.short, hsb.chars, hsb.ne⟩
-  have hrA : SBReady (h.alloc (.obj 1 strZero)) := hr.of_statics rfl
+  have hrA : SBReady (h.alloc (.obj 1 strZero)) := hr.of_statics rfl rfl
   have hs0 : (h.alloc (.obj 1 strZero)).get? h.size = some (.obj 1 strZero) := get?_alloc_self _ _
   -- the heap after the store of the coder
   let h1 := (h.alloc (.obj 1 strZero)).put h.size
@@ -618,7 +623,7 @@ theorem sb_toString (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : L
   have hs1 : h1.size = h.size + 1 := by simp [h1, size_put, size_alloc]
   have harr1 : h1.get? va = some (.iarr .byte data) := by
     rw [get?_put_ne (by omega), get?_alloc_lt hvs]; exact harr
-  have hr1 : SBReady h1 := hr.of_statics rfl
+  have hr1 : SBReady h1 := hr.of_statics rfl rfl
   have hc := copyOfRange_calls env hr1 harr1 h16 n (by omega)
   rw [hs1] at hc
   refine ⟨sbString h data n, copyWithin data 0 (Array.replicate n 0#32) 0 n, ?_, ?_, ?_, ?_, ?_⟩

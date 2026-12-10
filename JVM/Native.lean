@@ -6475,8 +6475,9 @@ def loadAverage (env : Env) (h : Heap) (a : Nat) (n : I32) : NativeResult :=
         ((r.2.asks (1 + count)).put a (.larr true r.1))
   | o => .fail (badObj o)
 
-/-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first). -/
-def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+/-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first), but for
+    the record of completed initialisations (`nativeCall`). -/
+def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
   bif key == objectInit then created refl h args else
   bif isLinkageOnly key then .ret none h else
   bif key.startsWith "java/lang/invoke/MethodHandle.linkToStatic:" then callMember refl P args false h else
@@ -8301,5 +8302,10 @@ def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        else .fail (.unsupported ("native method " ++ key))
      | none => .fail (.unsupported ("native method " ++ key)))
   | _, _ => .fail (.unsupported ("native method " ++ key))
+
+/-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first): the
+    record of completed initialisations is the one it was called with (`NativeResult.keepDone`). -/
+def nativeCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : List Value) (h : Heap) : NativeResult :=
+  (nativeBody env refl P key args h).keepDone h
 
 end JVM

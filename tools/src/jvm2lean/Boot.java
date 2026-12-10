@@ -220,6 +220,14 @@ public final class Boot {
         cb.aload(2).getfield(CD_Thread, "holder", CD_Holder).loadConstant(5).putfield(CD_Holder, "threadStatus", ConstantDescs.CD_int);
         // java_lang_Thread::set_thread: the object has its JVM thread (eetop is not zero: the thread is alive)
         cb.aload(2).lconst_1().putfield(CD_Thread, "eetop", ConstantDescs.CD_long);
+        // java.lang.Math: HotSpot's start-up initialises it a little later, in the static
+        // initialiser of Module (ImmutableCollections.SetN.probe calls Math.floorMod).  Its
+        // initialiser, and those of Float and Double it initialises, only compute constants:
+        // no program can tell the difference.  Here it comes before anything of the start-up
+        // depends on the environment (ImmutableCollections' salt, from System.nanoTime), so
+        // that the kernel can follow the start-up to it in every environment: the heaps a
+        // client starts from have Math initialised (Specs/Client.lean, GitHub #8).
+        init(cb, ClassDesc.of("java.lang.Math"));
         init(cb, ClassDesc.of("java.lang.Module"));
         init(cb, ClassDesc.of("jdk.internal.misc.UnsafeConstants"));
         init(cb, ClassDesc.of("java.lang.reflect.Method"));

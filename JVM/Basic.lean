@@ -107,7 +107,12 @@ deriving DecidableEq, Repr, Inhabited
       is written by the helpers that ask (`Heap.answer`, ... in `JVM/Native.lean`) and read only
       by `runT` (`JVM/Trace.lean`), which states what a run asked (scripts/check_log.py keeps it so).
     * `locks`: how often the thread has entered each object's monitor without leaving it
-      (address ↦ count; the model has one thread). -/
+      (address ↦ count; the model has one thread).
+    * `done`: the classes whose initialisation has completed (JVMS §5.5: "fully
+      initialized"), newest first; they count as started (`started`).  Such a class stays
+      initialised: no step of the model takes a class off the list (the native methods cannot:
+      the machine keeps the list across a native call, `NativeResult.keepDone`).
+      JVM/Done.lean proves it. -/
 structure Heap where
   objs : Array HeapObj := #[]
   statics : List (Nat × Array Value) := []
@@ -132,6 +137,7 @@ structure Heap where
   out : List (Nat × List Nat) := []
   log : List Question := []
   locks : List (Nat × Nat) := []
+  done : List Nat := []
 deriving DecidableEq, Repr, Inhabited
 
 namespace Heap
@@ -147,8 +153,11 @@ def put (h : Heap) (a : Nat) (o : HeapObj) : Heap := { h with objs := h.objs.set
 def staticsOf? (h : Heap) (c : Nat) : Option (Array Value) := h.statics.lookup c
 /-- A wait that was to end when `waited` is `t` has ended because its time was up. -/
 def waitedTo (h : Heap) (t : Nat) : Heap := bif decide (t ≤ h.waited) then h else { h with waited := t }
-/-- Has the initialisation of class `c` started (JVMS §5.5)? -/
-def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome
+/-- Has the initialisation of class `c` started (JVMS §5.5)?  (Its static fields are there, or
+    it has completed: then they are there too, but `done` says so on its own.) -/
+def started (h : Heap) (c : Nat) : Bool := (h.staticsOf? c).isSome || h.done.contains c
+/-- The initialisation of class `c` has completed. -/
+def markDone (h : Heap) (c : Nat) : Heap := { h with done := c :: h.done }
 /-- Has the initialisation of class `c` failed? -/
 def initFailed (h : Heap) (c : Nat) : Bool := (h.failed.lookup c).isSome
 /-- Replace the static fields of class `c`. -/
