@@ -2056,6 +2056,14 @@ theorem deflate_asks :
     (zRun #[] 0 0 #[] 0 0).map (fun r => (r.1, r.2.1)) = some (zresult 0 0 false false, 9) ∧
     (zRun #[] 0 0 #[1, 2, 3] 4 0).map (·.1) = some (zresult 2 4 false false) := by
   decide +kernel
+/-- The question tells the environment how much room is left once the waiting output is out
+    (here 4 − 1 = 3); an environment that has zlib take that many input bytes (of 3). -/
+theorem deflate_room :
+    (match deflateCall { twoEnv with answer := fun _ what args => if what = "deflater input taken" then args.getD 1 0 else 2#64 }
+        (zHeap #[7] 0 0 #[1, 2, 3]) 0 (.inl (.addr 3)) 0 3 (.inl (.addr 4)) 0 4 0 0 with
+     | .ret (some (.long v)) _ => v.toNat % 2 ^ 31
+     | _ => 99) = 3 := by
+  decide +kernel
 
 /-- `sendto` on datagram socket 7 (port 5000, the wildcard address) to port 6000, where socket 8
     of the program may be (at address `rcv`): how many datagrams then wait for socket 8, and
