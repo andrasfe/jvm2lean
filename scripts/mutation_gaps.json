@@ -87,22 +87,6 @@
 "def": "Heap.sockBound",
 "op": "arith:+→-",
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockBound",
-"op": "arith:+→-",
-"src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockBound",
-"op": "arith:+→-",
-"src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
 "col": 119,
 "status": "not reached"
 },
@@ -420,14 +404,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.zstream?",
-"op": "bool:negate decide",
-"src": "| some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none",
-"col": 52,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:negate decide",
 "src": "else bif decide (x = 1) then",
@@ -436,26 +412,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.connectPending",
-"op": "bool:negate decide",
-"src": "| some k => decide (k ≤ 2)",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockReadInto",
 "op": "bool:negate decide",
 "src": "bif !(decide (st = 3) || decide (st = 4)) then .fail (.unsupported \"reading from a socket that is not connected\")",
 "col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "bool:negate decide",
-"src": "| some 4 => decide (0 < h.sockSpace n)",
-"col": 12,
 "status": "not caught"
 },
 {
@@ -528,54 +488,6 @@
 "op": "bool:drop negation",
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
 "col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockHas",
-"op": "bool:true→false",
-"src": "| some 3 | some 4 => (match h.fdState n with | some (_, _, pos, _) => decide (pos < h.arrived n) | none => true)",
-"col": 104,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockHas",
-"op": "bool:true→false",
-"src": "| _ => true)",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockReady",
-"op": "bool:true→false",
-"src": "(match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => true)",
-"col": 78,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockReady",
-"op": "bool:true→false",
-"src": "| _ => true",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "bool:true→false",
-"src": "| none => true)",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "bool:true→false",
-"src": "| _ => true)",
-"col": 4,
 "status": "not caught"
 },
 {
@@ -1044,22 +956,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "isManagementNumber",
-"op": "bool:or→and",
-"src": "(key.startsWith \"sun/management/VMManagementImpl.\" || key.startsWith \"sun/management/GarbageCollectorImpl.\" ||",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isManagementNumber",
-"op": "bool:or→and",
-"src": "key.startsWith \"com/sun/management/internal/OperatingSystemImpl.\" || key.startsWith \"sun/management/HotspotThread.\") &&",
-"col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "unsafeCall",
 "op": "fp:/→*",
 "src": "h.writeBytes da dp (((List.range (n.toNat / size.toNat)).map fun i => ((bs.drop (i * size.toNat)).take size.toNat).reverse).flatten) with",
@@ -1100,22 +996,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "inetBytes",
-"op": "fp:/→*",
-"src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
-"col": 58,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inetBytes",
-"op": "fp:/→*",
-"src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
-"col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "fp:/→*",
 "src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
@@ -1136,14 +1016,6 @@
 "op": "fp:%→/",
 "src": "| .bool, .int v => some (v.toNat % 2)",
 "col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotGet",
-"op": "fp:%→/",
-"src": "else (fk.bitsOf v).map fun bits => k.ofBits (bits % 256 ^ k.bytes)",
-"col": 49,
 "status": "not caught"
 },
 {
@@ -1177,14 +1049,6 @@
 "src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
 "col": 32,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inetBytes",
-"op": "fp:%→/",
-"src": "| some (.iarr .byte d) => some (d.toList.map fun x => x.toNat % 256)",
-"col": 61,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -1324,14 +1188,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "fp:<→≤",
-"src": "| some 4 => decide (0 < h.sockSpace n)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "fp:<→≤",
 "src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
@@ -1384,14 +1240,6 @@
 "op": "fp:≤→<",
 "src": "let beyond := decide ((h.sget l \"backlog\").getD 1 ≤ (h.squeue l).length)",
 "col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.connectPending",
-"op": "fp:≤→<",
-"src": "| some k => decide (k ≤ 2)",
-"col": 21,
 "status": "not caught"
 },
 {
@@ -1513,14 +1361,6 @@
 "src": ".ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64]))",
 "col": 99,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.zstream?",
-"op": "array:double flag",
-"src": "| some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none",
-"col": 29,
-"status": "not judged"
 },
 {
 "file": "JVM/Native.lean",

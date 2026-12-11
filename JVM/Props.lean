@@ -2406,6 +2406,40 @@ theorem slotPut_merge :
     [some (.int 0x1234567F#32), none, none, some (.int 5#32)] := by
   decide +kernel
 
+/-- Small facts of sockets: a connection is pending until its answer (3); a connection to the
+    environment can be written to while the other end takes more than it has taken; a
+    connected end without a peer of the program, and a socket in another state, can be
+    written to and has something (or its end) to read; a new socket gets the first free
+    ephemeral port from the environment's choice (49157 is taken: 49158). -/
+theorem socket_predicates :
+    [2, 3].map (fun k => (({} : Heap).sset 7 "connecting" k).connectPending 7) = [true, false] ∧
+    [5, 3].map (fun k => (((({} : Heap).sset 7 "state" 4).sset 7 "takes" k).sset 7 "taken" 3).sockWritable 7) = [true, false] ∧
+    [3, 1, 5].map (fun s => (({} : Heap).sset 7 "state" s).sockWritable 7) = [true, true, true] ∧
+    [3, 5].map (fun s => (({} : Heap).sset 7 "state" s).sockHas 7) = [true, true] ∧
+    [3, 5].map (fun s => (({} : Heap).sset 7 "state" s).sockReady 7) = [true, true] ∧
+    ((((({} : Heap).sset 8 "state" 1).sset 8 "port" 49157).sset 7 "state" 1).sockBound (sayEnv 5) 7 [0, 0, 0, 0]).sget 7 "port"
+      = some 49158 := by
+  decide +kernel
+
+/-- `slotGet`: an accessor narrower than the field reads its low bytes.  `isManagementNumber`:
+    the numbers of the four management classes, by their keys.  `inetBytes`: an `Inet4Address`
+    by its `int`, an `Inet6Address` by its bytes. -/
+def inetTable : ClassTable := fun c =>
+  if c = 40 then some { name := "java/net/Inet4Address", supers := [], fieldNames := ["holder"], fields := #[.ref .null] }
+  else if c = 41 then some { name := "java/net/InetAddress$InetAddressHolder", supers := [], fieldNames := ["address"], fields := #[.int 0#32] }
+  else if c = 42 then some { name := "java/net/Inet6Address", supers := [], fieldNames := ["holder6"], fields := #[.ref .null] }
+  else if c = 43 then some { name := "java/net/Inet6Address$Inet6AddressHolder", supers := [], fieldNames := ["ipaddress"], fields := #[.ref .null] }
+  else none
+theorem slot_management_inet :
+    slotGet .int .byte (.int 0x1234#32) = some (.int 0x34#32) ∧
+    ["sun/management/VMManagementImpl.getUptime0:()J", "sun/management/GarbageCollectorImpl.getCollectionCount:()J",
+     "com/sun/management/internal/OperatingSystemImpl.getFreeMemorySize0:()J", "sun/management/HotspotThread.getInternalThreadCount:()I",
+     "java/lang/Runtime.freeMemory:()J"].map isManagementNumber = [true, true, true, true, false] ∧
+    inetBytes inetTable { objs := #[.obj 40 #[.ref (.addr 1)], .obj 41 #[.int 0x01020304#32]] } (.addr 0) = some [1, 2, 3, 4] ∧
+    inetBytes inetTable { objs := #[.obj 42 #[.ref (.addr 1)], .obj 43 #[.ref (.addr 2)], .iarr .byte #[1#32, 2#32, 255#32]] } (.addr 0)
+      = some [1, 2, 255] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
