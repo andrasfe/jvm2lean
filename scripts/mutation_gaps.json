@@ -228,14 +228,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "arith:+→-",
-"src": ".ret none (((h.setThreadStatusCode P t 225).setThreadStatusCode P t 5).waitedTo (h.waited + sleepNanos n))",
-"col": 89,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "byteLoc",
 "op": "arith:-→+",
 "src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
@@ -524,14 +516,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "withFile",
 "op": "const:1→0 (32)",
 "src": "bif decide (fd = -1#32) then throwNamed refl \"ioException\" (utf16 \"Stream Closed\") h",
@@ -608,14 +592,6 @@
 "op": "const:1→0 (32)",
 "src": "some (.ret (some ((h.field? P d \"fd\").getD (.int (-1#32)))) h)",
 "col": 51,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:1→0 (32)",
-"src": "| some .void => 0#32 | some (.prim .bool) => 1#32 | some (.prim .byte) => 2#32 | some (.prim .char) => 3#32",
-"col": 45,
 "status": "not reached"
 },
 {
@@ -1756,14 +1732,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "slotGet",
 "op": "bool:or→and",
 "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
@@ -1904,54 +1872,6 @@
 "op": "bool:or→and",
 "src": "key.startsWith \"com/sun/management/internal/OperatingSystemImpl.\" || key.startsWith \"sun/management/HotspotThread.\") &&",
 "col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "else bif key.startsWith \"java/util/zip/Inflater.\" || key.startsWith \"java/util/zip/Deflater.\" then",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "heap:allocation address",
-"src": "((h.alloc (.opaque \"the JVM's record of a stack trace\")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))",
-"col": 98,
 "status": "not caught"
 },
 {
@@ -2113,22 +2033,6 @@
 "src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
 "col": 28,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:/→*",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:/→*",
-"src": "let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal",
-"col": 33,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -2321,14 +2225,6 @@
 "src": "(match ((h.setPosition pc d.size).fsForget (\"atime@\" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with",
 "col": 129,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:%→/",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 49,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -2628,38 +2524,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif ds.isEmpty || decide (255 < ds.size) then throwNamed refl \"illegalArgumentBare\" [] h",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif decide (240 < us.length) then throwNamed refl \"illegalArgument\" (utf16 \"name too long\") h",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "unsafePut",
 "op": "fp:≤→<",
 "src": "bif decide (staticBase ≤ off.toNat) then",
@@ -2736,14 +2600,6 @@
 "op": "fp:≤→<",
 "src": "| i :: l :: rest, pc => bif decide (i ≤ pc) then (match lineAt rest pc with | -1 => (l : Int) | x => x) else -1",
 "col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:≤→<",
-"src": "bif decide (255 ≤ tyDims e) then throwNamed refl \"illegalArgumentBare\" [] h",
-"col": 15,
 "status": "not caught"
 },
 {
