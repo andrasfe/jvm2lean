@@ -643,6 +643,7 @@
    "lemmas": [
     "Specs.Client.client_mathReady",
     "Specs.Client.client_mathDone",
+    "Specs.Client.Client.brecOn",
     "Specs.Client.boot_prefix",
     "Specs.Client.prog_keeps",
     "Specs.Client.abs_int_client",
@@ -845,6 +846,7 @@
     "Specs.JDKString.Frame.statics",
     "Specs.JDKString.Frame.below",
     "Specs.JDKString.Frame.grows",
+    "Specs.JDKString.Frame.done",
     "Specs.JDKString.SB.obj",
     "Specs.JDKString.SB.arr",
     "Specs.JDKString.SB.short",
