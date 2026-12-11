@@ -1774,6 +1774,91 @@ theorem resolve_methods :
     rErr (rRes 13 "linkToStatic" (65536 + 6 * 16777216)) = some 2 := by
   decide +kernel
 
+/-! ### Finding classes by name -/
+
+/-- `tTable` with `p/H` (20) of loader 2 and a `Reference` class (21). -/
+def fTable : ClassTable := fun c =>
+  if c = 20 then some { name := "p/H", supers := [], fields := #[], loader := 2 }
+  else if c = 21 then some { name := "java/lang/ref/WeakReference", supers := [], fieldNames := ["referent"], fields := #[.ref .null] }
+  else tTable c
+/-- The program has `p/A` (0), the hidden `p/B` (1) and `p/H`; the run-time image has `p/Q` (of
+    the boot loader) and `p/R` (of loader 1) outside the program; `Boot` throws
+    `ClassNotFoundException` with helper 5. -/
+def fMeta : Meta :=
+  { netMeta with
+    classNamed := fun s =>
+      if s = "p/A" then some 0 else if s = "p/B" then some 1 else if s = "p/H" then some 20
+      else if s = "jvm2lean/Boot" then some 12 else none
+    otherClass := fun s => if s = "p/Q" then some 0 else if s = "p/R" then some 1 else none
+    declared := fun c s => if c = 12 ∧ s = "classNotFound:(Ljava/lang/String;)V" then some 5 else none }
+
+/-- 0: `null`; 1: a `Class` object; 2: `ClassNotFoundException`; 3: beyond the model. -/
+def fAns : NativeResult → Nat
+  | .ret (some (.ref .null)) _ => 0
+  | .ret (some (.ref (.addr _))) _ => 1
+  | .call (.static 12 5) _ _ => 2
+  | .fail _ => 3
+  | _ => 4
+/-- Look up name `s` with the loader of number `k` (0: `null`, the bootstrap loader). -/
+def fFind (key : String) (s : String) (k : Nat) : Nat :=
+  let l := ({} : Heap).loaderObj k
+  let n := l.2.newString s
+  let args : List Value :=
+    if key = "boot" then [.ref (.addr n.1)]
+    else if key = "loaded" then [.ref l.1, .ref (.addr n.1)]
+    else [.ref (.addr n.1), .ref l.1]
+  let key :=
+    if key = "boot" then "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;"
+    else if key = "loaded" then "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;"
+    else "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;"
+  fAns (nativeBody twoEnv fMeta fTable key args n.2)
+
+/-- The bootstrap loader finds a class of its own by its binary name (dots), not a hidden class
+    and not a name with slashes; a class loaded before is found likewise.  `Class.forName`: an
+    array name that is not `[L...;` names no class; a class of the image outside the program
+    is beyond the model unless the boot loader may not see it (another loader's) or the name
+    has a slash; a class of a loader above the one asked is beyond the model. -/
+theorem find_classes :
+    [fFind "boot" "p.A" 0, fFind "boot" "p/A" 0, fFind "boot" "p.B" 0,
+     fFind "loaded" "p.A" 0, fFind "loaded" "p/A" 0, fFind "loaded" "p.B" 0,
+     fFind "forName" "[Ip.Q;" 0, fFind "forName" "[Lp.Q;" 0, fFind "forName" "p.R" 0, fFind "forName" "p.Q" 0,
+     fFind "forName" "p/Q" 0, fFind "forName" "p.H" 1] =
+    [1, 0, 0, 1, 0, 0, 2, 3, 2, 3, 2, 3] := by decide +kernel
+
+/-- `Reference.refersTo0`, `PhantomReference.refersTo0`: is the argument the referent? -/
+def refersTo (o : Ref) (cls : String := "Reference") : Option (Option Value) :=
+  match nativeBody twoEnv fMeta fTable ("java/lang/ref/" ++ cls ++ ".refersTo0:(Ljava/lang/Object;)Z") [.ref (.addr 0), .ref o]
+      { objs := #[.obj 21 #[.ref (.addr 1)], .obj 0 #[]] } with
+  | .ret v _ => some v
+  | _ => none
+theorem refersTo0_cases : refersTo (.addr 1) = some (boolVal true) ∧ refersTo .null = some (boolVal false) ∧
+    refersTo (.addr 1) "PhantomReference" = some (boolVal true) ∧ refersTo .null "PhantomReference" = some (boolVal false) := by
+  decide +kernel
+
+/-- `FileInputStream.isRegularFile0`: a descriptor of which the model has the data (other than 0,
+    standard input) is a regular file; for others the environment answers (here: no). -/
+def regTable : ClassTable := fun c =>
+  if c = 22 then some { name := "java/io/FileDescriptor", supers := [], fieldNames := ["fd"], fields := #[.int 0#32] }
+  else fTable c
+def isRegular (n : Nat) : Option (Option Value) :=
+  match nativeBody twoEnv fMeta regTable "java/io/FileInputStream.isRegularFile0:(Ljava/io/FileDescriptor;)Z"
+      [.ref .null, .ref (.addr 0)]
+      { objs := #[.obj 22 #[.int (BitVec.ofNat 32 n)]], named := [("descriptor 3 data", 0), ("descriptor 0 data", 0)] } with
+  | .ret v _ => some v
+  | _ => none
+theorem isRegularFile0_cases :
+    isRegular 3 = some (boolVal true) ∧ isRegular 0 = some (boolVal false) ∧ isRegular 5 = some (boolVal false) := by
+  decide +kernel
+
+/-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
+    dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
+theorem cds_and_nan_bits :
+    nb "jdk/internal/misc/CDS.getCDSConfigStatus:()I" [] matches .ret (some (.int 0#32)) _ ∧
+    nb "jdk/internal/misc/CDS.getRandomSeedForDumping:()J" [] matches .ret (some (.long 0#64)) _ ∧
+    nb "java/lang/Float.intBitsToFloat:(I)F" [.int 0x7F800001#32] matches .ret (some (.float 0x7FC00000#32)) _ ∧
+    nb "java/lang/Double.longBitsToDouble:(J)D" [.long 0x7FF0000000000001#64] matches .ret (some (.double 0x7FF8000000000000#64)) _ := by
+  decide +kernel
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/

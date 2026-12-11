@@ -526,24 +526,8 @@
 "file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "const:0→1 (32)",
-"src": "| \"jdk/internal/misc/CDS.getCDSConfigStatus:()I\", [] => .ret (some (.int 0#32)) h",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
 "src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
 "col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "bif (h.named.lookup (\"descriptor \" ++ toString n.toNat ++ \" data\")).isSome && !decide (n = 0#32) then .ret (boolVal true) h",
-"col": 91,
 "status": "not caught"
 },
 {
@@ -704,14 +688,6 @@
 "op": "const:0→1 (64)",
 "src": "let i := (pos.getD 0 0#64).toNat",
 "col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (64)",
-"src": "| \"jdk/internal/misc/CDS.getRandomSeedForDumping:()J\", [] => .ret (some (.long 0#64)) h",
-"col": 79,
 "status": "not caught"
 },
 {
@@ -1108,22 +1084,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:negate decide",
-"src": "| some (.ref x) => .ret (boolVal (decide (x = o))) h",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:negate decide",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 24,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "slotPut",
 "op": "bool:drop negation",
 "src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
@@ -1152,14 +1112,6 @@
 "op": "bool:drop negation",
 "src": "groupChange env h n (!decide (join = 0#32)) \"members\" (h.bytesAt g) 6 index.toNat",
 "col": 21,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:drop negation",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 42,
 "status": "not reached"
 },
 {
@@ -1806,80 +1758,8 @@
 "file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "else bif decide (k = 0) && !P.isHiddenTy t then",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 38,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
 "src": "bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then",
 "col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif (h.named.lookup (\"descriptor \" ++ toString n.toNat ++ \" data\")).isSome && !decide (n = 0#32) then .ret (boolVal true) h",
-"col": 74,
 "status": "not caught"
 },
 {
@@ -2049,14 +1929,6 @@
 "src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
 "col": 35,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 19,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2969,22 +2841,6 @@
 "src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
 "col": 73,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:no canonicalisation",
-"src": "| \"java/lang/Float.intBitsToFloat:(I)F\", [.int v] => .ret (some (.float (F32.canon v))) h",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:no canonicalisation",
-"src": "| \"java/lang/Double.longBitsToDouble:(J)D\", [.long v] => .ret (some (.double (F64.canon v))) h",
-"col": 77,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
