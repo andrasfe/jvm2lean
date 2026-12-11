@@ -1577,6 +1577,43 @@ theorem access_cases :
      some false, some true, some false, some true, none] := by
   decide +kernel
 
+/-! ### Helpers of the native methods -/
+
+/-- `System.arraycopy`'s bounds: no position or length negative, both ranges inside their arrays. -/
+theorem copyInRange_cases :
+    copyInRange 1#32 0#32 2#32 3 2 = true ∧ copyInRange 2#32 0#32 2#32 3 5 = false ∧ copyInRange 0#32 1#32 2#32 3 2 = false ∧
+    copyInRange (-1#32) 0#32 1#32 3 3 = false ∧ copyInRange 0#32 (-1#32) 1#32 3 3 = false ∧
+    copyInRange 0#32 0#32 (-1#32) 3 3 = false := by decide
+
+/-- UTF-8 to UTF-16: one, two, three and four bytes (the last a surrogate pair); U+FFFF and
+    U+10000 on either side of the pairs. -/
+theorem utf16OfUtf8_cases :
+    utf16OfUtf8 [0x7F] = [127] ∧ utf16OfUtf8 [0xC2, 0x80] = [128] ∧ utf16OfUtf8 [0xE2, 0x82, 0xAC] = [8364] ∧
+    utf16OfUtf8 [0xF0, 0x9F, 0x98, 0x80] = [55357, 56832] := by decide
+theorem utf16OfCode_cases : utf16OfCode 65535 = [65535] ∧ utf16OfCode 65536 = [55296, 56320] := by decide
+
+/-- Multicast addresses: IPv4 224.0.0.0 to 239.255.255.255, IPv6 ff00::/8. -/
+theorem isGroupAddr_cases :
+    isGroupAddr [224, 0, 0, 1] = true ∧ isGroupAddr [239, 255, 255, 255] = true ∧ isGroupAddr [240, 0, 0, 0] = false ∧
+    isGroupAddr [223, 0, 0, 0] = false ∧ isGroupAddr ([255] ++ List.replicate 15 0) = true ∧
+    isGroupAddr ([254] ++ List.replicate 15 0) = false ∧ isGroupAddr [255, 0, 0, 0] = false := by decide
+
+/-- New arrays (`Array.newInstance`) start out zero. -/
+theorem newArrayOf_zero :
+    newArrayOf (.prim .int) 2 = some (.iarr .int #[0, 0]) ∧ newArrayOf .long 2 = some (.larr false #[0, 0]) ∧
+    newArrayOf .double 2 = some (.larr true #[0, 0]) := by decide
+
+/-- The message of an `ArrayStoreException` of `arraycopy` is not the model's to give when
+    either element type is a hidden class or one defined at run time. -/
+theorem arraycopyElemMsg_opaque :
+    arraycopyElemMsg tTable (.cls 1) (.cls 0) = .opaque ∧ arraycopyElemMsg tTable (.cls 2) (.cls 0) = .opaque ∧
+    arraycopyElemMsg tTable (.cls 0) (.cls 1) = .opaque ∧ arraycopyElemMsg tTable (.cls 0) (.cls 2) = .opaque := by decide
+
+/-- Unless a program's reflective data says otherwise, no class has a finalizer and no frame
+    is hidden or native. -/
+theorem meta_defaults : netMeta.finalizes 0 = false ∧ netMeta.hiddenFrame 0 "x" = false ∧ netMeta.nativeFrame 0 "x" = false := by
+  decide
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/

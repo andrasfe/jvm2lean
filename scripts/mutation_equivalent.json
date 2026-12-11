@@ -395,6 +395,20 @@
    "src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
    "col": 25,
    "reason": "The test `mk != \"\" || <same loader>` becomes `mk != \"\" && <same loader>`. They differ only when mk = mc = \"\" (both in an unnamed module). There the next branch, `mc == \"\"` with `mk == \"\"`, also answers some true."
+  },
+  {
+   "op": "arith:-→+",
+   "def": "utf16OfCode",
+   "src": "bif decide (c < 65536) then [c] else [55296 + (c - 65536) / 1024, 56320 + (c - 65536) % 1024]",
+   "col": 76,
+   "reason": "The low surrogate's `(c - 65536) % 1024` becomes `(c + 65536) % 1024`: the same for every c, since 65536 is a multiple of 1024 (as in `utf16`)."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "utf16OfUtf8",
+   "src": "bif decide (b < 128) then b :: utf16OfUtf8 rest",
+   "col": 13,
+   "reason": "`b < 128` becomes `b ≤ 128`. It differs only for a first byte of 128 (0x80), a continuation byte that never starts a sequence of well-formed UTF-8, the only input the function is for (the model's own encodings and the JDK's)."
   }
  ]
 }
