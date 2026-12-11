@@ -28,38 +28,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "finish d (e.modifiers % 8192 + 65536 + 6 * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "(e.modifiers % 8192 + (bif ctor then 131072 else 65536) + k' * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "finish d (f.modifiers + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineModule",
 "op": "arith:+→-",
 "src": "| .addr la => .ret none (h1.recordPackages (1000000 + la) m pkgs)",
@@ -380,22 +348,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:*→+",
-"src": "else finish c (4376 + 65536 + 6 * 16777216) true",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:*→+",
-"src": "finish d (f.modifiers + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramConnect",
 "op": "arith:*→+",
 "src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
@@ -552,14 +504,6 @@
 "op": "const:0→1 (32)",
 "src": "| \"sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I\", [.long _, .long _] => some (.ret (some (.int 0#32)) h)",
 "col": 97,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h",
-"col": 68,
 "status": "not caught"
 },
 {
@@ -800,30 +744,6 @@
 "op": "bool:negate decide",
 "src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
 "col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:negate decide",
-"src": "linkageError (bif decide ((flags / 262144) % 2 = 1) then \"noSuchFieldError\" else \"noSuchMethodError\")",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:negate decide",
-"src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:negate decide",
-"src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
-"col": 16,
 "status": "not caught"
 },
 {
@@ -1198,14 +1118,6 @@
 "file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "bool:negate decide",
-"src": "| .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:negate decide",
 "src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
 "col": 24,
 "status": "not reached"
@@ -1372,30 +1284,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:false→true",
-"src": "bif (match P c with | some C => C.name == \"java/lang/invoke/MethodHandle\" | none => false) &&",
-"col": 81,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:false→true",
-"src": "let dIface := (match P d with | some D => D.isInterface | none => false)",
-"col": 63,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:false→true",
-"src": "let cIface := (match P c with | some C => C.isInterface | none => false)",
-"col": 63,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "matchPieces",
 "op": "bool:false→true",
 "src": "| [], _ => false",
@@ -1532,14 +1420,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:some false→true",
-"src": "| some false => noAccess",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "slotPut",
 "op": "bool:and→or",
 "src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
@@ -1608,14 +1488,6 @@
 "op": "bool:and→or",
 "src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
 "col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:and→or",
-"src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 18,
 "status": "not caught"
 },
 {
@@ -2036,22 +1908,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:or→and",
-"src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:or→and",
-"src": "let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "bool:or→and",
 "src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
@@ -2220,14 +2076,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "heap:allocation address",
-"src": "| some g => .call (.static b g) [.ref (.addr h.size)] (h.alloc (.opaque \"the detail message of an error of resolution\"))",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "heap:allocation address",
 "src": "((h.alloc (.opaque \"the JVM's record of a stack trace\")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))",
@@ -2248,30 +2096,6 @@
 "op": "fp:/→*",
 "src": "(!concrete || decide ((e.modifiers / 1024) % 2 = 0))",
 "col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:/→*",
-"src": "linkageError (bif decide ((flags / 262144) % 2 = 1) then \"noSuchFieldError\" else \"noSuchMethodError\")",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:/→*",
-"src": "bif decide ((flags / 65536) % 2 = 1) || decide ((flags / 131072) % 2 = 1) then     -- IS_METHOD, IS_CONSTRUCTOR",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:/→*",
-"src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
-"col": 36,
 "status": "not caught"
 },
 {
@@ -2460,38 +2284,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "linkageError (bif decide ((flags / 262144) % 2 = 1) then \"noSuchFieldError\" else \"noSuchMethodError\")",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "bif decide ((flags / 65536) % 2 = 1) || decide ((flags / 131072) % 2 = 1) then     -- IS_METHOD, IS_CONSTRUCTOR",
-"col": 64,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "adler32Update",
 "op": "fp:%→/",
 "src": "(adler % 65536, (adler / 65536) % 65536)",
@@ -2665,22 +2457,6 @@
 "src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
 "col": 49,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:==→!=",
-"src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 89,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:==→!=",
-"src": "bif interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 71,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",

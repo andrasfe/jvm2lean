@@ -409,6 +409,13 @@
    "src": "bif decide (b < 128) then b :: utf16OfUtf8 rest",
    "col": 13,
    "reason": "`b < 128` becomes `b ≤ 128`. It differs only for a first byte of 128 (0x80), a continuation byte that never starts a sequence of well-formed UTF-8, the only input the function is for (the model's own encodings and the JDK's)."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "resolveMember",
+   "src": "let cIface := (match P c with | some C => C.isInterface | none => false)",
+   "col": 63,
+   "reason": "`none => false` becomes `none => true`: it matters only when the table has no class `c`. Then `c` has no superclass or superinterfaces in the table, so resolution finds the method in `c` itself (d = c) and `dIface` is false too; `cIface` is only read in `dIface && cIface` and `dIface && !cIface`, both false either way."
   }
  ]
 }

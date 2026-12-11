@@ -1656,6 +1656,124 @@ theorem group_cases :
     (match groupChange (sayEnv 0) gJoined 7 false "members" [224, 0, 0, 1] 4 0 [] with
      | .ret (some (.int x)) _ => x == 0#32 | _ => false) = true := by decide
 
+/-! ### `MethodHandleNatives.resolve` (HotSpot's `MethodHandles::resolve_MemberName`)
+
+A class table with `p/A` (3), an interface `p/I` (4), `p/B` (5: extends `p/A`, implements
+`p/I`), `p/C` (10: its superclass 11 is not in the table), `MemberName` (6), `MethodType` (7),
+`ResolvedMethodName` (8), `MethodHandle` (9) and `jvm2lean/Boot` (12). -/
+
+def rTable : ClassTable := fun c =>
+  match c with
+  | 3 => some { name := "p/A", supers := [], fields := #[] }
+  | 4 => some { name := "p/I", supers := [], fields := #[], isInterface := true }
+  | 5 => some { name := "p/B", super := some 3, supers := [3, 4], fields := #[] }
+  | 6 => some { name := "java/lang/invoke/MemberName", supers := [], fieldNames := ["clazz", "name", "type", "flags", "method"],
+                fields := #[.ref .null, .ref .null, .ref .null, .int 0#32, .ref .null] }
+  | 7 => some { name := "java/lang/invoke/MethodType", supers := [], fieldNames := ["rtype", "ptypes"],
+                fields := #[.ref .null, .ref .null] }
+  | 8 => some { name := "java/lang/invoke/ResolvedMethodName", supers := [], fieldNames := ["vmholder"], fields := #[.ref .null] }
+  | 9 => some { name := "java/lang/invoke/MethodHandle", supers := [], fields := #[] }
+  | 10 => some { name := "p/C", super := some 11, supers := [11], fields := #[] }
+  | 12 => some { name := "jvm2lean/Boot", supers := [], fields := #[] }
+  | _ => none
+
+def rField (name : String) (mods : Nat) (trusted : Bool := false) : FieldMeta :=
+  { name, ty := some (.prim .int), modifiers := mods, trustedFinal := trusted, signature := none, annotated := false }
+def rExec (name : String) (mods : Nat) (cs : Bool := false) : ExecMeta :=
+  { name, id := none, params := [], ret := some .void, exceptions := [], modifiers := mods, signature := none,
+    annotated := false, paramAnnotated := false, hasDefault := false, callerSensitive := cs }
+
+/-- `p/A`: static final `x` (trusted), `y`, static `s`; static caller-sensitive `m`, `public final v`,
+    caller-sensitive `w`, a constructor.  `p/I` declares `q` and `z`, `p/B` declares `z`; class
+    11 declares `u`.  `Boot`'s helpers that throw the errors of resolution: 1 to 4. -/
+def rMeta : Meta :=
+  { netMeta with
+    fields := fun c => match c with
+      | 3 => [rField "x" 24 true, rField "y" 1, rField "s" 8]
+      | 4 => [rField "q" 25, rField "z" 25]
+      | 5 => [rField "z" 1]
+      | _ => []
+    execs := fun c => match c with
+      | 3 => [rExec "m" 9 true, rExec "v" 17, rExec "w" 1 true, rExec "<init>" 1]
+      | 11 => [rExec "u" 1]
+      | _ => []
+    classNamed := fun s =>
+      if s = "jvm2lean/Boot" then some 12 else if s = "java/lang/invoke/ResolvedMethodName" then some 8 else none
+    declared := fun c s =>
+      if c ≠ 12 then none
+      else if s = "noSuchFieldError:(Ljava/lang/String;)V" then some 1
+      else if s = "noSuchMethodError:(Ljava/lang/String;)V" then some 2
+      else if s = "illegalAccessError:(Ljava/lang/String;)V" then some 3
+      else if s = "incompatibleClassChange:(Ljava/lang/String;)V" then some 4 else none }
+
+/-- A heap with a `MemberName` (its address first) for member `name` of class `c` with these
+    flags; its type is `int` for a field, `()V` for a method. -/
+def rHeap (c : Nat) (name : String) (flags : Nat) : Nat × Heap :=
+  let (ca, h1) := ({} : Heap).mirror rTable (.cls c)
+  let (na, h2) := h1.newString name
+  let tyh : Nat × Heap :=
+    bif decide ((flags / 262144) % 2 = 1) then h2.mirror rTable (.prim .int)
+    else
+      let vh := h2.mirror rTable .void
+      let h4 := vh.2.alloc (.rarr (.cls Cls.class_) #[])
+      (h4.size, h4.alloc (.obj 7 #[.ref (.addr vh.1), .ref (.addr vh.2.size)]))
+  (tyh.2.size, tyh.2.alloc (.obj 6 #[.ref (.addr ca), .ref (.addr na), .ref (.addr tyh.1), .int (BitVec.ofNat 32 flags), .ref .null]))
+
+/-- Resolve that `MemberName` (no caller: no access check), speculatively or not, through the
+    native method. -/
+def rRes (c : Nat) (name : String) (flags : Nat) (spec : Bool := false) : NativeResult :=
+  nativeBody twoEnv rMeta rTable
+    "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;"
+    [.ref (.addr (rHeap c name flags).1), .ref .null, .int 0#32, .int (bif spec then 1#32 else 0#32)] (rHeap c name flags).2
+
+/-- The flags and the class of the resolved `MemberName`. -/
+def rOut : NativeResult → Option (Nat × Option Ty)
+  | .ret (some (.ref (.addr a))) h =>
+    (match h.field? rTable a "flags", h.field? rTable a "clazz" with
+     | some (.int f), some (.ref r) => some (f.toNat, h.mirrorTy? r)
+     | _, _ => none)
+  | _ => none
+/-- The helper of `Boot` that throws the `LinkageError`, called with a new message object. -/
+def rErr : NativeResult → Option Nat
+  | .call (.static 12 g) [.ref (.addr a)] h => (match h.get? a with | some (.opaque _) => some g | _ => none)
+  | _ => none
+def rFails : NativeResult → Bool
+  | .fail _ => true
+  | _ => false
+
+
+/-- Fields: the flags are the field's modifiers, `IS_FIELD`, the reference kind (getfield 1,
+    getstatic 2, putfield 3, putstatic 4, by whether the field is static and whether the
+    reference writes) and `TRUSTED_FINAL`; a field of the class itself is found even where an
+    interface declares one of that name; one only an interface declares is beyond the model;
+    no such field: `NoSuchFieldError`, or `null` when resolution is speculative. -/
+theorem resolve_fields :
+    rOut (rRes 3 "x" (262144 + 2 * 16777216)) = some (24 + 262144 + 2 * 16777216 + 2097152, some (.cls 3)) ∧
+    rOut (rRes 3 "x" (262144 + 4 * 16777216)) = some (24 + 262144 + 4 * 16777216 + 2097152, some (.cls 3)) ∧
+    rOut (rRes 3 "y" (262144 + 3 * 16777216)) = some (1 + 262144 + 3 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 5 "z" (262144 + 1 * 16777216)) = some (1 + 262144 + 1 * 16777216, some (.cls 5)) ∧
+    rOut (rRes 3 "s" (262144 + 2 * 16777216)) = some (8 + 262144 + 2 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 5 "y" (262144 + 1 * 16777216)) = some (1 + 262144 + 1 * 16777216, some (.cls 3)) ∧
+    rFails (rRes 5 "q" (262144 + 1 * 16777216)) = true ∧
+    rErr (rRes 5 "nope" (262144 + 1 * 16777216)) = some 1 ∧
+    rErr (rRes 3 "nope" (262144 + 2 * 16777216)) = some 1 ∧
+    (match rRes 3 "nope" (262144 + 2 * 16777216) true with | .ret (some (.ref .null)) _ => true | _ => false) = true := by
+  decide +kernel
+
+/-- Methods: modifiers, `IS_METHOD` or `IS_CONSTRUCTOR`, `CALLER_SENSITIVE`, the reference kind
+    (a final method, a constructor: invokespecial 7; else invokevirtual 5), the declaring class
+    (here one the table does not have); the JVM's linkers; no such method: `NoSuchMethodError`
+    (also for a `linkTo...` of a class the table does not have). -/
+theorem resolve_methods :
+    rOut (rRes 3 "m" (65536 + 6 * 16777216)) = some (9 + 65536 + 6 * 16777216 + 1048576, some (.cls 3)) ∧
+    rOut (rRes 3 "v" (65536 + 5 * 16777216)) = some (17 + 65536 + 7 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 3 "w" (65536 + 5 * 16777216)) = some (1 + 65536 + 5 * 16777216 + 1048576, some (.cls 3)) ∧
+    rOut (rRes 3 "<init>" (131072 + 7 * 16777216)) = some (1 + 131072 + 7 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 10 "u" (65536 + 5 * 16777216)) = some (1 + 65536 + 5 * 16777216, some (.cls 11)) ∧
+    rOut (rRes 9 "linkToStatic" (65536 + 6 * 16777216)) = some (4376 + 65536 + 6 * 16777216, some (.cls 9)) ∧
+    rErr (rRes 13 "linkToStatic" (65536 + 6 * 16777216)) = some 2 := by
+  decide +kernel
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/
