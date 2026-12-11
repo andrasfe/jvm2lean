@@ -2095,6 +2095,47 @@ theorem dgramPush_place :
     [pushAt 0 1, pushAt 0 2, pushAt 0 4, pushAt 0 8, pushAt 1 8] = [none, some 2, some 1, some 3, some 2] := by
   decide +kernel
 
+/-- A pipe of `IOUtil.makePipe` that holds 2 bytes (the environment says so): `write1` puts a
+    byte in while there is room (-2, `UNAVAILABLE`, when it is full), `drain1` takes one out
+    (0 when it is empty), `drain` takes all (was there anything?). -/
+def netOps (env : Env) (h : Heap) : List (String × List Value) → List (Option Value)
+  | [] => []
+  | (k, a) :: rest =>
+    match netCall env netMeta fdTable k a h with
+    | some (.ret v h') => v :: netOps env h' rest
+    | _ => [none]
+def pipeOps : List (Option Value) :=
+  match netCall (sayEnv 1) netMeta fdTable "sun/nio/ch/IOUtil.makePipe:(Z)J" [.int 1#32] {} with
+  | some (.ret (some (.long rw)) h) =>
+    let r := BitVec.ofNat 32 (rw.toNat / 4294967296)
+    let w := BitVec.ofNat 32 (rw.toNat % 4294967296)
+    let wr := ("sun/nio/ch/IOUtil.write1:(IB)I", [.int w, .int 7#32])
+    let d1 := ("sun/nio/ch/IOUtil.drain1:(I)I", [.int r])
+    let d := ("sun/nio/ch/IOUtil.drain:(I)Z", [.int r])
+    netOps (sayEnv 1) h [wr, wr, wr, d1, d1, d1, wr, d, d]
+  | _ => []
+theorem pipe_write_drain :
+    pipeOps = [some (.int 1#32), some (.int 1#32), some (.int (-2#32)), some (.int 1#32), some (.int 1#32), some (.int 0#32),
+               some (.int 1#32), boolVal true, boolVal false] := by
+  decide +kernel
+
+/-- `KQueue.register(kq, fd, filter, flags)`: a registration is `4·fd + 2·oneShot + writing`;
+    adding replaces one of the descriptor for the same direction, deleting removes it (2 if
+    there was none); other filters and flags are not modelled.  `Net.isExclusiveBindAvailable`
+    is -1 (not Windows). -/
+def kreg (cur : List Nat) (fd : Nat) (filter flags : Int) : Option (Int × List Nat) :=
+  match netCall twoEnv netMeta fdTable "sun/nio/ch/KQueue.register:(IIII)I"
+      [.int 3#32, .int (BitVec.ofNat 32 fd), .int (BitVec.ofInt 32 filter), .int (BitVec.ofInt 32 flags)]
+      ((({} : Heap).sset 3 "state" 7).ssetList 3 "registered" cur) with
+  | some (.ret (some (.int v)) h') => some (v.toInt, h'.slist 3 "registered")
+  | _ => none
+theorem kqueue_register :
+    [kreg [] 5 (-1) 1, kreg [20] 5 (-2) 17, kreg [20, 23, 24] 5 (-1) 2, kreg [20, 23] 6 (-1) 2,
+     kreg [] 5 (-1) 0, kreg [] 5 (-1) 33, kreg [] 5 (-3) 1] =
+    [some (0, [20]), some (0, [20, 23]), some (0, [23, 24]), some (2, [20, 23]), none, none, none] ∧
+    netOps twoEnv {} [("sun/nio/ch/Net.isExclusiveBindAvailable:()I", [])] = [some (.int (-1#32))] := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :

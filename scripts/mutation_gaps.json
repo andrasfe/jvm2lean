@@ -156,14 +156,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "arith:+→-",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "arith:+→-",
 "src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
@@ -358,22 +350,6 @@
 "file": "JVM/Native.lean",
 "def": "netCall",
 "op": "const:0→1 (32)",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 119,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "some (.ret (some (.int (bif decide (others.length = cur.length) then 2#32 else 0#32))) (h.ssetList kq.toNat \"registered\" others))",
-"col": 79,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
 "src": "groupChange env h n (!decide (join = 0#32)) \"members\" (h.bytesAt g) 6 index.toNat",
 "col": 37,
 "status": "not reached"
@@ -516,30 +492,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
-"src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 54,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
-"src": "| \"sun/nio/ch/Net.isExclusiveBindAvailable:()I\", [] => some (.ret (some (.int (-1#32))) h)",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:1→0 (32)",
 "src": "some (.ret (some ((h.field? P d \"fd\").getD (.int (-1#32)))) h)",
@@ -624,14 +576,6 @@
 "op": "ext:sign→zero (32)",
 "src": "| .short, n => .int ((BitVec.ofNat 16 n).signExtend 32)",
 "col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "ext:sign→zero (32)",
-"src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
-"col": 69,
 "status": "not caught"
 },
 {
@@ -897,62 +841,6 @@
 "src": "let of := bif decide (remote = 0#32) then some n else h.sget n \"peer\"",
 "col": 14,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif decide (h.sockSpace fd.toNat = 0) then some (.ret (some (.int (-2#32))) h)",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "| some (pc, _, pos, d) => some (.ret (boolVal (decide (pos < d.size))) (h.setPosition pc d.size))",
-"col": 47,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 65,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
-"col": 9,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "some (.ret (some (.int (bif decide (others.length = cur.length) then 2#32 else 0#32))) (h.ssetList kq.toNat \"registered\" others))",
-"col": 28,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -1598,14 +1486,6 @@
 "file": "JVM/Native.lean",
 "def": "netCall",
 "op": "bool:and→or",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 61,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:and→or",
 "src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
 "col": 39,
 "status": "not reached"
@@ -1713,14 +1593,6 @@
 "src": "| none => .ret (boolVal (h1.sstate n == some 3 || h1.sstate n == some 4)) h1)",
 "col": 46,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:or→and",
-"src": "else bif !(decide (filter = -1#32) || decide (filter = -2#32)) || !decide (flags.toNat / 32 = 0) then",
-"col": 62,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1860,30 +1732,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "(h.ssetList kq.toNat \"registered\" (others ++ [4 * fd.toNat + (bif decide (flags.toNat / 16 % 2 = 1) then 2 else 0) + w])))",
-"col": 85,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
-"col": 28,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "UKind.toBits",
 "op": "fp:%→/",
 "src": "| .bool, .int v => some (v.toNat % 2)",
@@ -2009,30 +1857,6 @@
 "src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
 "col": 84,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 74,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "(h.ssetList kq.toNat \"registered\" (others ++ [4 * fd.toNat + (bif decide (flags.toNat / 16 % 2 = 1) then 2 else 0) + w])))",
-"col": 90,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
-"col": 32,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2252,22 +2076,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:<→≤",
-"src": "| some (pc, _, pos, d) => some (.ret (boolVal (decide (pos < d.size))) (h.setPosition pc d.size))",
-"col": 58,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:<→≤",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 15,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "fp:<→≤",
 "src": "else bif decide (size.toNat < names.length) then throwUnix refl \"ERANGE\" h",
@@ -2425,14 +2233,6 @@
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
 "col": 114,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:const +1→+2",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 83,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",

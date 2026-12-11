@@ -416,6 +416,13 @@
    "src": "let cIface := (match P c with | some C => C.isInterface | none => false)",
    "col": 63,
    "reason": "`none => false` becomes `none => true`: it matters only when the table has no class `c`. Then `c` has no superclass or superinterfaces in the table, so resolution finds the method in `c` itself (d = c) and `dIface` is false too; `cIface` is only read in `dIface && cIface` and `dIface && !cIface`, both false either way."
+  },
+  {
+   "op": "ext:sign→zero (32)",
+   "def": "netCall",
+   "src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
+   "col": 69,
+   "reason": "`b` is the `int` argument of `IOUtil.write1` (an `I32`), so `signExtend 32` and `zeroExtend 32` both leave its 32 bits unchanged: the widths are the same."
   }
  ]
 }
