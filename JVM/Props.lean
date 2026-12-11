@@ -2372,6 +2372,40 @@ theorem class_and_socket_queries :
      | _ => none) = some (utf16 "jrt:/java.base") := by
   decide +kernel
 
+/-- `Unsafe` access: to an element of an `Object[]` (at `unsafeBase` + 4·i, by a reference
+    accessor only, inside the array); to an instance field (at 16 + 8·i); to a static field
+    (from `staticBase`, through the `Class` object).  `p/A` (3) has the instance field `x` (7)
+    and the static field `s` (5).  Whether the access is in the model. -/
+def uTable : ClassTable := fun c => if c = 3 then some { name := "p/A", supers := [], fields := #[.int 0#32] } else tTable c
+def uMeta : Meta := { netMeta with fields := fun c => if c = 3 then [rField "x" 1, rField "s" 8] else [] }
+def uG (h : Heap) (k : UKind) (off : Nat) : Bool :=
+  match unsafeGet uMeta uTable h k (.addr 0) (BitVec.ofNat 64 off) with | .ok _ => true | .error _ => false
+def uP (h : Heap) (k : UKind) (off : Nat) (v : Value) : Bool :=
+  match unsafePut uMeta uTable h k (.addr 0) (BitVec.ofNat 64 off) v with | .ok _ => true | .error _ => false
+def uRefs : Heap := { objs := #[.rarr (.cls 0) #[.null, .addr 0]] }
+def uObj : Heap := { objs := #[.obj 3 #[.int 7#32]] }
+theorem unsafe_in_model :
+    [uG uRefs .ref 16, uG uRefs .ref 20, uG uRefs .ref 18, uG uRefs .ref 12, uG uRefs .int 16,
+     uP uRefs .ref 20 (.ref .null), uP uRefs .ref 24 (.ref .null), uP uRefs .ref 18 (.ref .null), uP uRefs .int 16 (.ref .null),
+     uG { objs := #[.iarr .int #[1#32, 2#32]] } .ref 16,
+     uG uObj .int 16, uG uObj .int 8, uP uObj .int 16 (.int 9#32), uP uObj .int 8 (.int 9#32)] =
+    [true, true, false, false, false, true, false, false, false, false, true, false, true, false] ∧
+    (let (a, h) := ({} : Heap).mirror uTable (.cls 3)
+     match unsafePut uMeta uTable { h with statics := [(3, #[.int 5#32])] } .int (.addr a) (BitVec.ofNat 64 staticBase) (.int 6#32) with
+     | .ok h' => h'.staticsOf? 3
+     | .error _ => none) = some #[.int 6#32] := by
+  decide +kernel
+
+
+/-- `slotPut`: a narrower write replaces the low bytes of the slot; a wider one must fit the
+    field (300 does not fit a `byte`, nor 256 a `byte` written as a `short`); only a `boolean`
+    field is limited to 0 and 1. -/
+theorem slotPut_merge :
+    [slotPut .int .byte (.int 0x12345678#32) (.int 0x7F#32), slotPut .byte .int (.int 0#32) (.int 300#32),
+     slotPut .byte .short (.int 0#32) (.int 256#32), slotPut .int .byte (.int 0#32) (.int 5#32)] =
+    [some (.int 0x1234567F#32), none, none, some (.int 5#32)] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

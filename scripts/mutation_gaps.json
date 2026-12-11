@@ -148,22 +148,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "arith:-→+",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "arith:-→+",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "inflateCall",
 "op": "arith:-→+",
 "src": "| .needDict _ => finish (r.used - taken.size) false true h",
@@ -372,14 +356,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:negate decide",
-"src": "let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMethod",
 "op": "bool:negate decide",
 "src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
@@ -536,14 +512,6 @@
 "op": "bool:negate decide",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
 "col": 77,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:drop negation",
-"src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
-"col": 41,
 "status": "not caught"
 },
 {
@@ -777,62 +745,6 @@
 "src": "| .null => false) then",
 "col": 8,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:and→or",
-"src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:and→or",
-"src": "| some r => bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) then .ok r else .error unsafeOut",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
-"col": 56,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "bool:and→or",
-"src": "bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) then",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
-"col": 56,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1088,22 +1000,6 @@
 "op": "bool:or→and",
 "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
 "col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:or→and",
-"src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:or→and",
-"src": "bif decide (k = .ref) || decide (off.toNat < unsafeBase) then .error unsafeOut",
-"col": 21,
 "status": "not caught"
 },
 {
@@ -1380,30 +1276,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "fp:<→≤",
-"src": "let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "fp:<→≤",
-"src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "fp:<→≤",
-"src": "decide ((off.toNat - unsafeBase) / 4 < d.size) then",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "wrongName",
 "op": "fp:<→≤",
 "src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
@@ -1480,14 +1352,6 @@
 "op": "fp:<→≤",
 "src": "((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget (\"atime@\" ++ toString dc))",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "fp:≤→<",
-"src": "bif decide (staticBase ≤ off.toNat) then",
-"col": 22,
 "status": "not caught"
 },
 {

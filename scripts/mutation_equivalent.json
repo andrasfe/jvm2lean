@@ -444,6 +444,34 @@
    "src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
    "col": 33,
    "reason": "The mutated constant is the default of `fds.getD i 0#32`, read only when `fds` has no entry `i`; then the entry is compared with -1, and 0 and 1 both differ from -1, so the branch taken, and everything after it, is the same."
+  },
+  {
+   "op": "arith:-→+",
+   "def": "unsafeGet",
+   "src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
+   "col": 78,
+   "reason": "`(off - unsafeBase) % 4` becomes `(off + unsafeBase) % 4`: unsafeBase is 16, a multiple of 4, so both have the same remainder whenever `unsafeBase ≤ off` (and that is checked in the same conjunction, so when it fails the result is false either way)."
+  },
+  {
+   "op": "arith:-→+",
+   "def": "unsafePut",
+   "src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
+   "col": 78,
+   "reason": "`(off - unsafeBase) % 4` becomes `(off + unsafeBase) % 4`: unsafeBase is 16, a multiple of 4, so both have the same remainder whenever `unsafeBase ≤ off` (and that is checked in the same conjunction, so when it fails the result is false either way)."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "slotPut",
+   "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
+   "col": 27,
+   "reason": "`fk = .ref || k = .ref` becomes `&&` (both equal is the case `fk = k` before it): when only one of them is `.ref`, the mutant goes on to `bitsOf`, which is `none` for a reference (`UKind.toBits` has no case for `.ref`), so the result is `none` either way."
+  },
+  {
+   "op": "fp:<→≤",
+   "def": "slotPut",
+   "src": "let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb",
+   "col": 33,
+   "reason": "`k.bytes < fk.bytes` becomes `≤`: it differs only when the widths are equal, and then `ob - ob % 256 ^ k.bytes + nb` is `nb`, because `ob`, the bits of a value of kind `fk`, is less than `256 ^ fk.bytes`."
   }
  ]
 }
