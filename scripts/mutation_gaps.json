@@ -60,14 +60,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "arith:+→-",
-"src": "finish (e.modifiers % 8192 + 65536 + k * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "inflateCall",
 "op": "arith:+→-",
 "src": "let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)",
@@ -596,22 +588,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:negate decide",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:negate decide",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.zstream?",
 "op": "bool:negate decide",
 "src": "| some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none",
@@ -916,14 +892,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:false→true",
-"src": "let iface := (match P c with | some C => C.isInterface | none => false)",
-"col": 62,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramConnect",
 "op": "bool:false→true",
 "src": "| _ => false",
@@ -1156,14 +1124,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:and→or",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:and→or",
 "src": "bif f == 4 then decide (whole.status = .done) && decide (whole.used = out'.size) && whole.out == taken'",
@@ -1356,22 +1316,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:or→and",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:or→and",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 76,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:or→and",
 "src": "else bif f == 2 || f == 3 then",
@@ -1452,22 +1396,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:/→*",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 61,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:/→*",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 106,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "inetBytes",
 "op": "fp:/→*",
 "src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
@@ -1544,30 +1472,6 @@
 "op": "fp:%→/",
 "src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
 "col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:%→/",
-"src": "bif e.name == \"<init>\" then finish (e.modifiers % 8192 + 131072 + 7 * 16777216) true",
-"col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:%→/",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:%→/",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 112,
 "status": "not caught"
 },
 {

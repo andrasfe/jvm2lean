@@ -2278,6 +2278,44 @@ theorem kqueueAnswer_records :
     (kqOut (kqH.ssetList 3 "registered" [35, 37])).map (·.2.1) = some [37] := by
   decide +kernel
 
+/-- `MethodHandleNatives.init` of a `MemberName` from a `Method` object (class 25): the flags
+    it gets — the modifiers, 65536 (a method), the kind of call × 2^24: 5 virtual, 6 static,
+    7 special (private, final, of a final class; a constructor, with 131072), 9 interface.
+    `p/A` (3) has public `a`, final `b`, private `c`, static `d`, a constructor; the
+    interface `p/I` (4) abstract `q` and final `f`; the final class 13 `g`; class 14, of
+    which the table knows nothing, `h`; caller-sensitive `w` of `p/A` has 1048576 too. -/
+def imTable : ClassTable := fun c =>
+  if c = 25 then some { name := "java/lang/reflect/Method", supers := [], fieldNames := ["clazz", "slot"], fields := #[.ref .null, .int 0#32] }
+  else if c = 13 then some { name := "p/F", supers := [], fields := #[] }
+  else rTable c
+def imMeta : Meta :=
+  { rMeta with
+    execs := fun c => match c with
+      | 3 => [rExec "a" 1, rExec "b" 17, rExec "c" 2, rExec "d" 9, rExec "<init>" 1, rExec "w" 1 true]
+      | 4 => [rExec "q" 1025, rExec "f" 17]
+      | 13 => [rExec "g" 1]
+      | 14 => [rExec "h" 1]
+      | _ => []
+    classFlags := fun c => if c = 13 then 16 else 0 }
+def imFlags (c slot : Nat) : Option Nat :=
+  let (ca, h1) := ({} : Heap).mirror imTable (.cls c)
+  let h2 := h1.alloc (.obj 25 #[.ref (.addr ca), .int (BitVec.ofNat 32 slot)])
+  let h3 := h2.alloc (.obj 6 #[.ref .null, .ref .null, .ref .null, .int 0#32, .ref .null])
+  match initMember imMeta imTable h3 h2.size (.addr h1.size) with
+  | .ret _ h' =>
+    (match h'.get? h2.size with
+     | some (.obj _ fs) => (match (fs[3]? : Option Value) with | some (.int v) => some v.toNat | _ => none)
+     | _ => none)
+  | _ => none
+theorem initMember_kinds :
+    [imFlags 3 0, imFlags 3 1, imFlags 3 2, imFlags 3 3, imFlags 3 4, imFlags 4 0, imFlags 4 1, imFlags 13 0, imFlags 14 0,
+     imFlags 3 5] =
+    [some (1 + 65536 + 5 * 16777216), some (17 + 65536 + 7 * 16777216), some (2 + 65536 + 7 * 16777216),
+     some (9 + 65536 + 6 * 16777216), some (1 + 131072 + 7 * 16777216), some (1025 + 65536 + 9 * 16777216),
+     some (17 + 65536 + 9 * 16777216), some (1 + 65536 + 7 * 16777216), some (1 + 65536 + 5 * 16777216),
+     some (1 + 65536 + 5 * 16777216 + 1048576)] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
