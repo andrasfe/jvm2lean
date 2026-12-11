@@ -1949,6 +1949,64 @@ theorem proxy_names :
     [some [9, 1, 0, 3], some [9, 1, 1, 44], some [9, 1, 0, 3], none, none] := by
   decide +kernel
 
+/-- `Boot.reflAllocate` (`Constructor.newInstance`): an interface or an abstract class (modifier
+    0x400) is not instantiated, another class is (0x800 is not abstract).  `Boot.reflReturnKind`:
+    `boolean` is kind 1.  `p/A` (3) has a constructor and a method returning `boolean`;
+    object `a + 1` stands for one of them (class 25, `clazz` and `slot`). -/
+def instTable (m : Nat) (iface : Bool) : ClassTable := fun c =>
+  if c = 3 then some { name := "p/A", supers := [], fields := #[], modifiers := m, isInterface := iface }
+  else if c = 25 then some { name := "java/lang/reflect/Constructor", supers := [], fieldNames := ["clazz", "slot"], fields := #[.ref .null, .int 0#32] }
+  else tTable c
+def instMeta : Meta := { netMeta with execs := fun c => if c = 3 then [rExec "<init>" 1, { rExec "f" 1 with ret := some (.prim .bool) }] else [] }
+def reflOn (key : String) (m : Nat) (iface : Bool) (slot : I32) : NativeResult :=
+  let (a, h) := ({} : Heap).mirror (instTable m iface) (.cls 3)
+  nativeBody twoEnv instMeta (instTable m iface) key [.ref (.addr h.size)] (h.alloc (.obj 25 #[.ref (.addr a), .int slot]))
+def allocates (m : Nat) (iface : Bool) : Bool :=
+  match reflOn "jvm2lean/Boot.reflAllocate:(Ljava/lang/reflect/Constructor;)Ljava/lang/Object;" m iface 0#32 with
+  | .ret _ _ => true
+  | _ => false
+theorem reflAllocate_abstract :
+    [allocates 0 false, allocates 1024 false, allocates 2048 false, allocates 0 true] = [true, false, true, false] := by
+  decide +kernel
+theorem reflReturnKind_bool :
+    (match reflOn "jvm2lean/Boot.reflReturnKind:(Ljava/lang/reflect/Method;)I" 0 false 1#32 with
+     | .ret (some (.int k)) _ => k.toNat
+     | _ => 99) = 1 := by
+  decide +kernel
+
+/-- `VM.getNanoTimeAdjustment(offset)`: -1 if now (here the epoch) is more than 2^32 seconds
+    from `offset`, otherwise the nanoseconds between them — 2^32 seconds exactly is not more. -/
+def nanoAdj (off : Int) : Option (BitVec 64) :=
+  match nativeBody (sayEnv 0) netMeta tTable "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J" [.long (BitVec.ofInt 64 off)] {} with
+  | .ret (some (.long v)) _ => some v
+  | _ => none
+theorem nanoAdj_bounds :
+    [nanoAdj (-4294967296), nanoAdj (-4294967297), nanoAdj 4294967296, nanoAdj 4294967297] =
+    [some (BitVec.ofInt 64 4294967296000000000), some (-1), some (BitVec.ofInt 64 (-4294967296000000000)), some (-1)] := by
+  decide +kernel
+
+/-- The native methods of `Inflater` and `Deflater` are the model's (`zipCall`): `Inflater.init`
+    makes a stream. -/
+theorem inflater_init :
+    (match nativeBody twoEnv netMeta tTable "java/util/zip/Inflater.init:(Z)J" [.int 0#32] {} with
+     | .ret (some (.long _)) _ => true
+     | _ => false) = true := by
+  decide +kernel
+
+/-- `Throwable.fillInStackTrace`: `backtrace` refers to a new record of the stack. -/
+def btTable : ClassTable := fun c =>
+  if c = 26 then some { name := "java/lang/Throwable", supers := [], fieldNames := ["backtrace"], fields := #[.ref .null] }
+  else tTable c
+theorem fillInStackTrace_record :
+    (match nativeBody twoEnv netMeta btTable "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;" [.ref (.addr 1), .int 0#32]
+        { objs := #[.obj 0 #[], .obj 26 #[.ref .null]] } with
+     | .ret (some (.ref (.addr 1))) h =>
+       (match h.get? 1 with
+        | some (.obj _ #[.ref (.addr b)]) => (match h.get? b with | some (.opaque _) => b == 2 | _ => false)
+        | _ => false)
+     | _ => false) = true := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :
