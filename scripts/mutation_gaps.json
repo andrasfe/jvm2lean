@@ -156,14 +156,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "arith:+→-",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "netCall",
 "op": "arith:+→-",
 "src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
@@ -272,22 +264,6 @@
 "op": "arith:-→+",
 "src": "| some 4 => (h.sget n \"takes\").getD 0 - (h.sget n \"taken\").getD 0",
 "col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "arith:-→+",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "arith:-→+",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 39,
 "status": "not caught"
 },
 {
@@ -846,24 +822,8 @@
 "file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "bool:negate decide",
-"src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
 "src": "else (h1.sget n \"interface6\").bind fun i => bif decide (i = 0) then none else some (6, i)",
 "col": 48,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
-"src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
-"col": 37,
 "status": "not reached"
 },
 {
@@ -1580,30 +1540,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
-"col": 71,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockEvents",
 "op": "bool:and→or",
 "src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
@@ -1764,14 +1700,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:or→and",
-"src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
-"col": 33,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "bool:or→and",
 "src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
@@ -1888,14 +1816,6 @@
 "op": "fp:/→*",
 "src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
 "col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:/→*",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 22,
 "status": "not caught"
 },
 {
@@ -2052,22 +1972,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:%→/",
-"src": "bif decide (x % 2 = 1) then h1",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:%→/",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "fp:%→/",
 "src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
@@ -2192,14 +2096,6 @@
 "op": "fp:==→!=",
 "src": "else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m \"port\" == some port) then",
 "col": 43,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:==→!=",
-"src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
-"col": 61,
 "status": "not reached"
 },
 {
@@ -2340,14 +2236,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:<→≤",
-"src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockEvents",
 "op": "fp:<→≤",
 "src": "| some k => decide (2 < k)",
@@ -2444,14 +2332,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:≤→<",
-"src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
-"col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "netCall",
 "op": "fp:≤→<",
 "src": "let listener := (h.sget n \"port\").bind fun port => bif decide (65536 ≤ port) then h.sget (port - 65536) \"unixpath\" else none",
@@ -2536,14 +2416,6 @@
 "op": "fp:const +1→+2",
 "src": "let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)",
 "col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:const +1→+2",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 53,
 "status": "not caught"
 },
 {

@@ -2057,6 +2057,44 @@ theorem deflate_asks :
     (zRun #[] 0 0 #[1, 2, 3] 4 0).map (·.1) = some (zresult 2 4 false false) := by
   decide +kernel
 
+/-- `sendto` on datagram socket 7 (port 5000, the wildcard address) to port 6000, where socket 8
+    of the program may be (at address `rcv`): how many datagrams then wait for socket 8, and
+    how many questions the environment was asked. -/
+def dsHeap (rcv : Option (List Nat)) : Heap :=
+  let h := (((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "port" 5000).ssetAddr 7 "addr" [0, 0, 0, 0]
+  match rcv with
+  | some a => (((h.sset 8 "state" 1).sset 8 "dgram" 1).sset 8 "port" 6000).ssetAddr 8 "addr" a
+  | none => h
+def dsOut (rcv : Option (List Nat)) (dst : List Nat) (len : Nat) : Option (Nat × Nat) :=
+  match dgramSend twoEnv netMeta (dsHeap rcv) 7 dst 6000 (List.replicate len 1) false (fun _ _ => .fail .stuck) with
+  | .ret _ h => some ((h.squeue 8).length, h.asked)
+  | _ => none
+/-- To the loopback address: a socket at the wildcard address of IPv4 or at that very address
+    takes it, one at another address does not.  To another address: it leaves, unless the
+    program itself receives on that port (not modelled). -/
+theorem dgram_receivers :
+    [dsOut (some [0, 0, 0, 0]) [127, 0, 0, 1] 3, dsOut (some [127, 0, 0, 1]) [127, 0, 0, 1] 3,
+     dsOut (some [127, 0, 0, 2]) [127, 0, 0, 1] 3, dsOut (some [0, 0, 0, 0]) [10, 0, 0, 1] 3, dsOut none [10, 0, 0, 1] 3] =
+    [some (1, 1), some (1, 1), some (0, 0), none, some (0, 0)] := by
+  decide +kernel
+/-- A datagram of more than 508 bytes, up to 65507, may be too long for the system (it is
+    asked); one of more than 65507 is. -/
+theorem dgram_lengths :
+    [dsOut none [10, 0, 0, 1] 508, dsOut none [10, 0, 0, 1] 509, dsOut none [10, 0, 0, 1] 65507,
+     dsOut none [10, 0, 0, 1] 65508] = [some (0, 0), some (0, 1), some (0, 1), none] := by
+  decide +kernel
+
+/-- `Heap.dgramPush`: socket 8 has 3 datagrams waiting (1000–1002), `arr` of them arrived; the
+    environment's answer `x` loses the new one (odd) or puts it (`x / 2` modulo the number not
+    arrived, plus one) places before the end — never before one that has arrived.  Where it
+    is put. -/
+def pushAt (arr x : Nat) : Option Nat :=
+  let h := (((({} : Heap).sset 8 "state" 1).sset 8 "dgram" 1).sset 8 "arrived" arr).ssetQueue 8 [1000, 1001, 1002]
+  ((h.dgramPush (sayEnv x) 8 [127, 0, 0, 1] 5000 [1]).squeue 8).findIdx? (· < 1000)
+theorem dgramPush_place :
+    [pushAt 0 1, pushAt 0 2, pushAt 0 4, pushAt 0 8, pushAt 1 8] = [none, some 2, some 1, some 3, some 2] := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :
