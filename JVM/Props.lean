@@ -2241,6 +2241,35 @@ theorem fsstat_iterate :
         [.long 0#64]).map fun r => (r.1, r.2.get? 1)) = some (some (.ref .null), some (.larr false #[1#64])) := by
   decide +kernel
 
+/-- `sockEvents` for writing (4): a connected socket without a peer of the program can be
+    written to; a new socket that is reset but not connected cannot, nor can a new stream
+    socket; a datagram socket can; a socket that is connecting when the answer has come (3),
+    not before (2). -/
+def evH : Heap :=
+  let h := ((({} : Heap).sset 7 "state" 3).sset 8 "state" 1).sset 8 "reset" 1
+  let h := ((h.sset 9 "state" 1).sset 12 "state" 1).sset 12 "dgram" 1
+  (((h.sset 13 "state" 1).sset 13 "connecting" 2).sset 14 "state" 1).sset 14 "connecting" 3
+theorem sockEvents_writable : [7, 8, 9, 12, 13, 14].map (fun n => sockEvents evH n 4) = [4, 0, 0, 4, 0, 4] := by
+  decide +kernel
+
+/-- `kqueueAnswer`: kqueue 3 has registrations to write on 7, on 8 for one event only, on 9
+    (new: not writable), on 300; memory at `memBase` is object 0.  Three records come — descriptor in
+    8 bytes, then the filter -2 — and the one-shot registration is gone. -/
+def kqH : Heap :=
+  let h : Heap := { objs := #[.iarr .byte (Array.replicate 96 0#32)] }
+  let h := (((h.sset 3 "state" 7).sset 7 "state" 3).sset 8 "state" 3).sset 300 "state" 3
+  (h.sset 9 "state" 1).ssetList 3 "registered" [29, 35, 37, 1201]
+def kqOut (h : Heap) : Option (Nat × List Nat × List (List Nat)) :=
+  (kqueueAnswer h 3 memBase 4).map fun r =>
+    (r.1, r.2.slist 3 "registered", [0, 32, 64].map fun o => ((r.2.bytesAt 0).drop o).take 10)
+/-- (With descriptor 300 too: its number takes two bytes.  When only the one-shot registration
+    comes, it is gone as well.) -/
+theorem kqueueAnswer_records :
+    kqOut kqH = some (3, [29, 37, 1201], [[7, 0, 0, 0, 0, 0, 0, 0, 254, 255], [8, 0, 0, 0, 0, 0, 0, 0, 254, 255],
+      [44, 1, 0, 0, 0, 0, 0, 0, 254, 255]]) ∧
+    (kqOut (kqH.ssetList 3 "registered" [35, 37])).map (·.2.1) = some [37] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

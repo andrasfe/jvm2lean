@@ -716,22 +716,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "bool:negate decide",
-"src": "bif come.any (fun k => decide (k / 2 % 2 = 1)) then",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "bool:negate decide",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollAnswer",
 "op": "bool:negate decide",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
@@ -1284,22 +1268,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "bool:and→or",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 57,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "bool:and→or",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 94,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "bool:and→or",
 "src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
@@ -1328,14 +1296,6 @@
 "op": "bool:and→or",
 "src": "bif nothing && untimed && !pending.isEmpty then",
 "col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "bool:and→or",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 67,
 "status": "not caught"
 },
 {
@@ -1532,30 +1492,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:/→*",
-"src": "(((List.range 8).map fun i => (x.1 / 4) / 256 ^ i % 256) ++ [bif decide (x.1 % 2 = 1) then 254 else 255, 255] ++ List.replicate 22 0))",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:/→*",
-"src": "bif come.any (fun k => decide (k / 2 % 2 = 1)) then",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:/→*",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollAnswer",
 "op": "fp:/→*",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
@@ -1676,22 +1612,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:%→/",
-"src": "bif come.any (fun k => decide (k / 2 % 2 = 1)) then",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:%→/",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 84,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "fp:%→/",
 "src": "(match ((h.setPosition pc d.size).fsForget (\"atime@\" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with",
@@ -1753,22 +1673,6 @@
 "src": "else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m \"port\" == some port) then",
 "col": 43,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "fp:==→!=",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "fp:==→!=",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 108,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1863,14 +1767,6 @@
 "def": "Heap.sockWritable",
 "op": "fp:<→≤",
 "src": "| some 4 => decide (0 < h.sockSpace n)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "fp:<→≤",
-"src": "| some k => decide (2 < k)",
 "col": 21,
 "status": "not caught"
 },
