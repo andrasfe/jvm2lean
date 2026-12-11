@@ -108,30 +108,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:+→-",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 18,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:+→-",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:+→-",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 59,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockWriteBytes",
 "op": "arith:+→-",
 "src": "bif decide (done + k = bytes.length) then NativeResult.ret (ioCount long bytes.length) (h'.sdel n \"writing\")",
@@ -244,14 +220,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:*→+",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 40,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "newField",
 "op": "const:0→1 (32)",
 "src": "let fs := P.setField fieldCls fs \"trustedFinal\" (.int (bif f.trustedFinal then 1#32 else 0#32))",
@@ -305,22 +273,6 @@
 "src": ".ret (some (.int 0#32))",
 "col": 17,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h",
-"col": 89,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| some _ => .ret (some (.int 0#32)) h",
-"col": 29,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -500,22 +452,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:negate decide",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 0,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:negate decide",
-"src": "let h2 := bif decide (h2.inFlight n = 0) then h2",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:negate decide",
 "src": "else bif decide (x = 1) then",
@@ -625,14 +561,6 @@
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
 "col": 47,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:drop negation",
-"src": "| some _, some v => .ret (boolVal (!decide (v = 0))) h",
-"col": 35,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -796,14 +724,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:false→true",
-"src": "| _ => false",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:false→true",
 "src": "| none => false)",
@@ -840,14 +760,6 @@
 "op": "bool:false→true",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
 "col": 53,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:false→true",
-"src": "| some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h",
-"col": 77,
 "status": "not reached"
 },
 {
@@ -1380,14 +1292,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "fp:%→/",
-"src": "let b := bs.toList.map fun x => x.toNat % 256",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "fp:%→/",
 "src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
@@ -1452,14 +1356,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "fp:==→!=",
-"src": "canonAddr ((b.drop 1).take (b.headD 0)) == dst &&",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "fp:==→!=",
 "src": "let target := bif isAnyAddr dst then (bif dst.length == 4 then [127, 0, 0, 1] else List.replicate 15 0 ++ [1]) else dst",
@@ -1480,14 +1376,6 @@
 "op": "fp:==→!=",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
 "col": 36,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:==→!=",
-"src": "(match refl.bootPackage (String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) with",
-"col": 60,
 "status": "not reached"
 },
 {

@@ -2333,6 +2333,45 @@ theorem forkAndExec_pipes :
      some [false, true, false]] := by
   decide +kernel
 
+/-- `connect` of datagram socket 7 to 127.0.0.1:6000 (one of its 5 datagrams has arrived):
+    of those still on their way only the peer's stay — not one from port 6001, nor one from
+    10.0.0.1:6000, nor a record that is no datagram. -/
+def dgBytes (addr : List Nat) (port : Nat) : HeapObj :=
+  .iarr .byte ((addr.length :: addr ++ [port / 256, port % 256, 9]).map (BitVec.ofNat 32)).toArray
+def dgConnQueue : Option (List Nat) :=
+  let h : Heap := { objs := #[dgBytes [10, 0, 0, 2] 7, dgBytes [127, 0, 0, 1] 6000, dgBytes [127, 0, 0, 1] 6001,
+                              dgBytes [10, 0, 0, 1] 6000, .obj 0 #[]] }
+  let h := ((((h.sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "port" 5000).ssetAddr 7 "addr" [0, 0, 0, 0]).sset 7 "arrived" 1
+  match dgramConnect twoEnv (h.ssetQueue 7 [0, 1, 2, 3, 4]) 7 [127, 0, 0, 1] 6000 with
+  | .ret _ h' => some (h'.squeue 7)
+  | _ => none
+theorem dgramConnect_filters : dgConnQueue = some [0, 1] := by decide +kernel
+
+/-- `Class.isRecord0`: 1 for a record class (here `p/A`, 3), 0 for another class and for a
+    primitive type.  `Class.isHidden` of a class the table does not know: false.
+    `getIpDontFragment0`: what the program has set.  `BootLoader.getSystemPackageLocation`:
+    `jrt:/` and the module of a package (by its name with slashes) of the boot loader. -/
+theorem class_and_socket_queries :
+    ([(.cls 3 : Ty), .cls 0, .prim .int].map fun t =>
+      let (a, h) := ({} : Heap).mirror tTable t
+      match nativeBody twoEnv { netMeta with recordComponents := fun c => if c = 3 then some [] else none } tTable
+          "java/lang/Class.isRecord0:()Z" [.ref (.addr a)] h with
+      | .ret v _ => v
+      | _ => none) = [some (.int 1#32), some (.int 0#32), some (.int 0#32)] ∧
+    (let (a, h) := ({} : Heap).mirror tTable (.cls 14)
+     match nb "java/lang/Class.isHidden:()Z" [.ref (.addr a)] h with | .ret v _ => v | _ => none) = boolVal false ∧
+    ([0, 1].map fun v =>
+      match nb "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z" [.int 7#32, .int 0#32]
+          ((({} : Heap).sset 7 "state" 1).sset 7 "don't fragment" v) with
+      | .ret v _ => v
+      | _ => none) = [boolVal false, boolVal true] ∧
+    (let (a, h) := ({} : Heap).newString "java/lang"
+     match nativeBody twoEnv { netMeta with bootPackage := fun s => if s = "java.lang" then some "java.base" else none } tTable
+         "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;" [.ref (.addr a)] h with
+     | .ret (some (.ref (.addr s))) h' => h'.strUnits? s
+     | _ => none) = some (utf16 "jrt:/java.base") := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
