@@ -158,22 +158,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "arith:+→-",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 73,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (1 + h.thread.getD 0)))) h)",
-"col": 43,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
 "src": "else bif decide (data.size < pos.toNat + len.toNat) then .fail (.unsupported \"a mapping beyond the end of the file\")",
 "col": 38,
 "status": "not caught"
@@ -268,14 +252,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:-→+",
-"src": "((fdNum P h d).bind h.fdState).map fun (_, _, pos, data) => .ret (some (.int (BitVec.ofNat 32 (min (data.size - pos) 2147483647)))) h",
-"col": 109,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramConnect",
 "op": "arith:*→+",
 "src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
@@ -358,22 +334,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
-"src": "some (bif decide (size = 0#32) then .ret (some (.int (BitVec.ofNat 32 names.length))) h",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 23,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
 "src": ".ret (some (.int 0#32)) h'",
 "col": 17,
 "status": "not caught"
@@ -384,22 +344,6 @@
 "op": "const:0→1 (32)",
 "src": ".ret (some (.int 0#32))",
 "col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "| \"sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I\", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)",
-"col": 114,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "| \"sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I\", [.long _, .long _] => some (.ret (some (.int 0#32)) h)",
-"col": 97,
 "status": "not caught"
 },
 {
@@ -465,14 +409,6 @@
 "src": "| .made h' => bif later then .ret (some (.int (-2#32))) (h'.sset n \"connecting\" 1) else .ret (some (.int 1#32)) h'",
 "col": 105,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:1→0 (32)",
-"src": "some (.ret (some ((h.field? P d \"fd\").getD (.int (-1#32)))) h)",
-"col": 51,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2092,14 +2028,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:const +1→+2",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 73,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.fdWrite",
 "op": "array:double flag",
 "src": "some ((h'.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))",
@@ -2152,22 +2080,6 @@
 "op": "array:double flag",
 "src": "(.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w))))",
 "col": 0,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "array:double flag",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.alloc (.larr false #[0#64])))",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "array:double flag",
-"src": "some (.ret (some (.ref (names.getD i .null))) (h.put (dir.toNat + 1) (.larr false #[BitVec.ofNat 64 (i + 1)])))",
-"col": 69,
 "status": "not caught"
 },
 {

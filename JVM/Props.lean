@@ -2191,6 +2191,56 @@ def join6 (h : Heap) (join : I32) : Heap :=
   | some (.ret _ h') => h'
   | _ => {}
 def v6Sock : Heap := ((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "ipv6" 1
+/-- Natives of `nioCall`: what they return, and the heap after. -/
+def nioTable : ClassTable := fun c =>
+  if c = 30 then some { name := "sun/nio/fs/UnixMountEntry", supers := [], fieldNames := ["name", "fstype", "opts", "dir", "dev"],
+                        fields := #[.ref .null, .ref .null, .ref .null, .ref .null, .long 0#64] }
+  else fdTable c
+def nio (h : Heap) (key : String) (args : List Value) : Option (Option Value × Heap) :=
+  match nioCall twoEnv netMeta nioTable key args h with
+  | some (.ret v h') => some (v, h')
+  | _ => none
+/-- Descriptor 3, a file of 5 bytes read up to 2 (object 0 is its `FileDescriptor`), with the
+    extended attributes `a` and `bc`; object 3 is of no class with a field `fd`. -/
+def fileHeap : Heap :=
+  { objs := #[.obj 0 #[.int 3#32], .larr false #[2#64], .iarr .byte #[1#32, 2#32, 3#32, 4#32, 5#32], .obj 5 #[]],
+    named := [("descriptor 3", 1), ("descriptor 3 data", 2), ("xattr@2 a", 0), ("xattr@2 bc", 0)] }
+/-- `NativeThread.current0` is one more than the thread's number (0 is no thread); `IOUtil.fdVal`
+    the field `fd`, -1 if there is none; `available0` what is left of a file; `flistxattr` with
+    size 0 the length of the names (each with a NUL); `force0` and `unmap0` succeed. -/
+theorem nio_values :
+    [(nio { thread := some 5 } "sun/nio/ch/NativeThread.current0:()J" []).map (·.1),
+     (nio fileHeap "sun/nio/ch/IOUtil.fdVal:(Ljava/io/FileDescriptor;)I" [.ref (.addr 0)]).map (·.1),
+     (nio fileHeap "sun/nio/ch/IOUtil.fdVal:(Ljava/io/FileDescriptor;)I" [.ref (.addr 3)]).map (·.1),
+     (nio fileHeap "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I" [.ref (.addr 0)]).map (·.1),
+     (nio fileHeap "sun/nio/fs/UnixNativeDispatcher.flistxattr:(IJI)I" [.int 3#32, .long 0#64, .int 0#32]).map (·.1),
+     (nio fileHeap "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I" [.ref (.addr 0), .int 1#32]).map (·.1),
+     (nio fileHeap "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I" [.long 0#64, .long 0#64]).map (·.1)] =
+    [some (some (.long 6#64)), some (some (.int 3#32)), some (some (.int (-1#32))), some (some (.int 3#32)),
+     some (some (.int 5#32)), some (some (.int 0#32)), some (some (.int 0#32))] := by
+  decide +kernel
+
+/-- `getfsstat`, `fsstatEntry`: an iterator over the mounted file systems the program has
+    seen (`/` and `/v`), a cell of a `long` (not a `double`); each entry is 0 and moves it on,
+    after the last -1.  `readdir0`: the next name, the position moves on in a `long` cell. -/
+def fsEntries : Option (List (Option Value) × Option HeapObj) :=
+  match nio { named := [("mount /", 0), ("mount /v", 0)] } "sun/nio/fs/BsdNativeDispatcher.getfsstat:()J" [] with
+  | some (some (.long it), h) =>
+    let h := h.alloc (.obj 30 #[.ref .null, .ref .null, .ref .null, .ref .null, .long 0#64])
+    let e := Value.ref (.addr (h.size - 1))
+    let step := fun (acc : List (Option Value) × Heap) (_ : Unit) =>
+      match nio acc.2 "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I" [.long it, e] with
+      | some (v, h') => (acc.1 ++ [v], h')
+      | none => (acc.1 ++ [none], acc.2)
+    let (vs, h') := [(), (), ()].foldl step ([], h)
+    some (vs, h'.get? it.toNat)
+  | _ => none
+theorem fsstat_iterate :
+    fsEntries = some ([some (.int 0#32), some (.int 0#32), some (.int (-1#32))], some (.larr false #[2#64])) ∧
+    ((nio { objs := #[.rarr (.cls 1) #[.null, .addr 0], .larr false #[0#64]] } "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B"
+        [.long 0#64]).map fun r => (r.1, r.2.get? 1)) = some (some (.ref .null), some (.larr false #[1#64])) := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
