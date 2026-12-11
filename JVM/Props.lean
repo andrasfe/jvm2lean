@@ -1614,6 +1614,48 @@ theorem arraycopyElemMsg_opaque :
 theorem meta_defaults : netMeta.finalizes 0 = false ∧ netMeta.hiddenFrame 0 "x" = false ∧ netMeta.nativeFrame 0 "x" = false := by
   decide
 
+/-- The 4-byte UTF-8 form takes every bit of its last three bytes (U+1F601). -/
+theorem utf16OfUtf8_four : utf16OfUtf8 [0xF0, 0x9F, 0x98, 0x81] = [55357, 56833] := by decide
+
+/-- A resource `X.class` of the image: `X` a class the model knows, or a `module-info`. -/
+theorem imageClassFile_cases :
+    imageClassFile netMeta "java/net/ModelNet.class" = true ∧ imageClassFile netMeta "module-info.class" = true ∧
+    imageClassFile netMeta "java/net/Other.class" = false ∧ imageClassFile netMeta "java/net/ModelNet" = false := by
+  decide +kernel
+
+/-- A type is assignable to itself and to its supertypes only. -/
+theorem assignable_cases : tTable.assignable (.cls 0) (.cls 0) = true ∧ tTable.assignable (.cls 0) (.cls 1) = false := by
+  decide
+
+/-- `dcmpg`-based "less than" is false when an operand is NaN (`dcmpl` would say less). -/
+theorem ltD_nan : F64.ltD 0x7FF8000000000000#64 0x3FF0000000000000#64 = false ∧
+    F64.ltD 0#64 0x3FF0000000000000#64 = true := by decide
+
+/-- `arraycopy` from an object that is no array: the message names its class, unless the class is
+    hidden or one of the run time's own. -/
+theorem arraycopyKindMsg_cases :
+    arraycopyKindMsg tTable { objs := #[.obj 1 #[], .obj 1 #[]] } 0 1 = .opaque ∧
+    arraycopyKindMsg tTable { objs := #[.obj 2 #[], .obj 2 #[]] } 0 1 = .opaque ∧
+    arraycopyKindMsg tTable { objs := #[.obj 0 #[], .obj 0 #[]] } 0 1 ≠ .opaque := by decide
+
+/-- Socket 7 after a change of its group memberships (the system agrees: `sayEnv 0`). -/
+def groupStep (h : Heap) (add : Bool) (list : String) (src : List Nat) : Heap :=
+  match groupChange (sayEnv 0) h 7 add list [224, 0, 0, 1] 4 0 src with
+  | .ret _ h' => h'
+  | _ => {}
+def gJoined : Heap := groupStep {} true "members" []
+
+/-- Joining a group for every sender takes their datagrams there; leaving it (which answers 0)
+    stops that; blocking one sender stops only that sender's. -/
+theorem group_cases :
+    gJoined.takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 9] = true ∧
+    gJoined.takesGroup 7 [224, 0, 0, 2] 4 0 [10, 0, 0, 9] = false ∧
+    (groupStep gJoined false "members" []).takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 9] = false ∧
+    (groupStep gJoined true "blocked" [10, 0, 0, 9]).takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 9] = false ∧
+    (groupStep gJoined true "blocked" [10, 0, 0, 9]).takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 8] = true ∧
+    (match groupChange (sayEnv 0) gJoined 7 false "members" [224, 0, 0, 1] 4 0 [] with
+     | .ret (some (.int x)) _ => x == 0#32 | _ => false) = true := by decide
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/

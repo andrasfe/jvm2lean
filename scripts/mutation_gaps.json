@@ -92,14 +92,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "utf16OfUtf8",
-"op": "arith:+→-",
-"src": "utf16OfCode ((b - 240) * 262144 + (c1 - 128) * 4096 + (c2 - 128) * 64 + (c3 - 128)) ++ utf16OfUtf8 r",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "selectInClasses",
 "op": "arith:+→-",
 "src": "| n + 1, k =>",
@@ -272,14 +264,6 @@
 "op": "arith:+→-",
 "src": ".ret none (((h.setThreadStatusCode P t 225).setThreadStatusCode P t 5).waitedTo (h.waited + sleepNanos n))",
 "col": 89,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "imageClassFile",
-"op": "arith:-→+",
-"src": "(let n := String.ofList (name.toList.take (name.length - 6))",
-"col": 54,
 "status": "not caught"
 },
 {
@@ -464,14 +448,6 @@
 "op": "const:0→1 (32)",
 "src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
 "col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "const:0→1 (32)",
-"src": "else .ret (some (.int 0#32)) (h.ssetList n list others)",
-"col": 22,
 "status": "not caught"
 },
 {
@@ -808,14 +784,6 @@
 "op": "ext:sign→zero (32)",
 "src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
 "col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "assignable",
-"op": "bool:negate decide",
-"src": "def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t",
-"col": 53,
 "status": "not caught"
 },
 {
@@ -2044,30 +2012,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "arraycopyKindMsg",
-"op": "bool:or→and",
-"src": "| some t => bif P.isHiddenTy t || P.isRuntimeTy t then SysMsg.opaque else .text (pre ++ P.typeName t ++ \" is not an array\")",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "imageClassFile",
-"op": "bool:or→and",
-"src": "n.endsWith \"module-info\" || (refl.classNamed n).isSome || (refl.otherClass n).isSome)",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "imageClassFile",
-"op": "bool:or→and",
-"src": "n.endsWith \"module-info\" || (refl.classNamed n).isSome || (refl.otherClass n).isSome)",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "slotGet",
 "op": "bool:or→and",
 "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
@@ -2804,30 +2748,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "fp:==→!=",
-"src": "let others := (h.slist n list).filter fun a => !(h.bytesAt a == r)",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesGroup",
-"op": "fp:==→!=",
-"src": "h.bytesAt a == groupRecord group kind iface [] || h.bytesAt a == groupRecord group kind iface src) &&",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesGroup",
-"op": "fp:==→!=",
-"src": "!((h.slist m \"blocked\").any fun a => h.bytesAt a == groupRecord group kind iface src)",
-"col": 48,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "fp:==→!=",
 "src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
@@ -3184,14 +3104,6 @@
 "op": "fp:min→max",
 "src": "| _ => min a (h.sockSent n)",
 "col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "F64.ltD",
-"op": "fp:op cmpg→cmpl",
-"src": "def F64.ltD (a b : F64) : Bool := decide (F64.cmpg a b = (-1 : BitVec 32))",
-"col": 42,
 "status": "not caught"
 },
 {
