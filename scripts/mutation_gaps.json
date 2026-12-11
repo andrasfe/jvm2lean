@@ -38,14 +38,6 @@
 "file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "arith:+→-",
-"src": "bif decide (d.size < off.toNat + len.toNat) then",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "arith:+→-",
 "src": "(h.moduleOfPackage (1000000 + la) pkg).orElse fun _ =>",
 "col": 27,
 "status": "not caught"
@@ -1756,14 +1748,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:or→and",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "openFile",
 "op": "bool:or→and",
 "src": "bif write && (p == utf16 \"/dev/urandom\" || p == utf16 \"/dev/random\") then",
@@ -2392,22 +2376,6 @@
 "op": "fp:<→≤",
 "src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
 "col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:<→≤",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:<→≤",
-"src": "bif decide (file.length < 8) then throwNamed refl \"classFormatError\" (utf16 \"Truncated class file\") h",
-"col": 23,
 "status": "not caught"
 },
 {

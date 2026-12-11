@@ -2007,6 +2007,26 @@ theorem fillInStackTrace_record :
      | _ => false) = true := by
   decide +kernel
 
+/-- `ClassLoader.defineClass` (`defineNamed`), what it refuses before it reads the file: a
+    range beyond the array; a name with a character beyond ASCII (DEL is ASCII); a file of
+    fewer than 8 bytes; 8 bytes with another magic number.  (Of the boot loader; the message of
+    an exception, or what the model does not cover.) -/
+def defOut (name : List Nat) (bytes : List Nat) (off len : Nat) : String :=
+  let (na, h1) := ({} : Heap).newStringUnits name
+  let (ba, h2) := h1.newBytes bytes
+  match defineNamed twoEnv { fMeta with declared := fun _ _ => some 1 } fTable h2 .null (.addr na) (.addr ba)
+      (BitVec.ofNat 32 off) (BitVec.ofNat 32 len) .null with
+  | .fail (.unsupported s) => s
+  | .call _ [.ref (.addr a)] h => (match h.strUnits? a with | some us => String.ofList (us.map Char.ofNat) | none => "?")
+  | _ => "other"
+theorem defineClass_refusals :
+    [defOut [112, 46, 65] [0, 0, 0, 0, 0, 0, 0, 0] 1 8, defOut [112, 46, 65] [0, 0, 0, 0, 0, 0, 0, 0] 0 8,
+     defOut [112, 46, 65] [0, 0, 0, 0, 0, 0, 0] 0 7, defOut [112, 46, 127] [0, 0, 0, 0, 0, 0, 0] 0 7,
+     defOut [112, 46, 200] [0, 0, 0, 0, 0, 0, 0] 0 7] =
+    ["ClassLoader.defineClass with a range outside the array", "Incompatible magic value 0 in class file p/A",
+     "Truncated class file", "Truncated class file", "ClassLoader.defineClass of a class with a name that is not in ASCII"] := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :
