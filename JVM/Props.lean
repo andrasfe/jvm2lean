@@ -2136,6 +2136,70 @@ theorem kqueue_register :
     netOps twoEnv {} [("sun/nio/ch/Net.isExclusiveBindAvailable:()I", [])] = [some (.int (-1#32))] := by
   decide +kernel
 
+/-- A native of `netCall` on socket `fd` (through a new `FileDescriptor`), and the bytes of the
+    array it returns. -/
+def onFd (env : Env) (h : Heap) (fd : Nat) (key : String) (rest : List Value) : Option (Option Value × Heap) :=
+  match netCall env netMeta fdTable key (.ref (.addr h.size) :: rest) (h.alloc (.obj 0 #[.int (BitVec.ofNat 32 fd)])) with
+  | some (.ret v h') => some (v, h')
+  | _ => none
+def bytesOf : Option (Option Value × Heap) → Option (List Nat)
+  | some (some (.ref (.addr a)), h) => some (h.bytesAt a)
+  | _ => none
+/-- Socket 0 listens at the name `/s`; 7 (named 1, connected to 8, named 2) and 9 (no name)
+    were accepted from it (port 65536 + 0); 10 is connected to the environment, 11 new. -/
+def uHeap : Heap :=
+  let h := (({} : Heap).sset 0 "state" 2).ssetAddr 0 "unixpath" [47, 115]
+  let h := (((h.sset 7 "state" 3).sset 7 "port" 65536).sset 7 "peer" 8).ssetAddr 7 "unixpath" [1]
+  let h := (h.sset 8 "state" 3).ssetAddr 8 "unixpath" [2]
+  (((h.sset 9 "state" 3).sset 9 "port" 65536).sset 10 "state" 4).sset 11 "state" 1
+/-- `UnixDomainSockets.localAddress0`: an end's own name, or that of the socket it was accepted
+    from; `ModelNet.unixPathOf(fd, remote)`: this end's name or its peer's.  `Net.pollConnect`
+    of a socket that is not connecting: is it connected? -/
+theorem unix_names_and_connected :
+    [bytesOf (onFd twoEnv uHeap 7 "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B" []),
+     bytesOf (onFd twoEnv uHeap 9 "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B" []),
+     bytesOf (onFd twoEnv uHeap 7 "java/net/ModelNet.unixPathOf:(Ljava/io/FileDescriptor;Z)[B" [.int 0#32]),
+     bytesOf (onFd twoEnv uHeap 7 "java/net/ModelNet.unixPathOf:(Ljava/io/FileDescriptor;Z)[B" [.int 1#32])] =
+    [some [1], some [47, 115], some [1], some [2]] ∧
+    ([7, 10, 11].map fun n => (onFd twoEnv uHeap n "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z" [.long 0#64]).map (·.1)) =
+    [some (boolVal true), some (boolVal true), some (boolVal false)] := by
+  decide +kernel
+
+/-- `Net.shutdown(fd, 0)` of the reading end of a pipe that holds 2 bytes: not modelled when
+    the pipe is full (when its writer goes on is the system's), done when it is not. -/
+def shutAfter (writes : Nat) : Bool :=
+  match netCall (sayEnv 1) netMeta fdTable "sun/nio/ch/IOUtil.makePipe:(Z)J" [.int 1#32] {} with
+  | some (.ret (some (.long rw)) h) =>
+    let r := rw.toNat / 4294967296
+    let w := BitVec.ofNat 32 (rw.toNat % 4294967296)
+    let h := (List.replicate writes ()).foldl (fun h _ =>
+      match netCall (sayEnv 1) netMeta fdTable "sun/nio/ch/IOUtil.write1:(IB)I" [.int w, .int 7#32] h with
+      | some (.ret _ h') => h'
+      | _ => h) h
+    (onFd (sayEnv 1) h r "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V" [.int 0#32]).isSome
+  | _ => false
+theorem shutdown_full : shutAfter 1 = true ∧ shutAfter 2 = false := by decide +kernel
+
+/-- `ModelNet.addressesOf(host, families)`: the environment's bytes are addresses, each its
+    length (4 or 16) and its bytes, up to one that is not; those of the families asked for
+    (1 IPv4, 2 IPv6).  None: `UnknownHostException` (here a call of `ModelNet`). -/
+def resolveHost (bs : List Nat) (ch : Nat) : Option (List (List Nat)) :=
+  let (a, h) := ({} : Heap).newString "h"
+  match netCall { twoEnv with text := fun _ _ _ => .ok bs } netMeta fdTable "java/net/ModelNet.addressesOf:(Ljava/lang/String;I)[[B"
+      [.ref (.addr a), .int (BitVec.ofNat 32 ch)] h with
+  | some (.ret (some (.ref (.addr r))) h') =>
+    (match h'.get? r with
+     | some (.rarr _ rs) => some (rs.toList.map fun x => match x with | .addr b => h'.bytesAt b | .null => [])
+     | _ => none)
+  | _ => none
+def v6one : List Nat := List.replicate 15 0 ++ [1]
+theorem resolver_addresses :
+    [resolveHost ([4, 1, 2, 3, 4, 16] ++ v6one ++ [4, 9, 9, 9, 9]) 3, resolveHost ([4, 1, 2, 3, 4, 16] ++ v6one ++ [4, 9, 9, 9, 9]) 1,
+     resolveHost ([4, 1, 2, 3, 4, 16] ++ v6one) 2, resolveHost [4, 1, 2, 3] 3, resolveHost [5, 1, 2, 3, 4, 5, 4, 1, 1, 1, 1] 3,
+     resolveHost [4, 1, 2, 3, 4, 7, 4, 1, 1, 1, 1] 3] =
+    [some [[1, 2, 3, 4], v6one, [9, 9, 9, 9]], some [[1, 2, 3, 4], [9, 9, 9, 9]], some [v6one], none, none, some [[1, 2, 3, 4]]] := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :
