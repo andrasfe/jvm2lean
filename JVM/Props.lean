@@ -2027,6 +2027,36 @@ theorem defineClass_refusals :
      "Truncated class file", "Truncated class file", "ClassLoader.defineClass of a class with a name that is not in ASCII"] := by
   decide +kernel
 
+/-- `Deflater.deflate*` (`deflateCall`).  A bare deflater (stream 0, level 9, strategy 0) with
+    output `out` waiting from position `d`; input at 3, a 4-byte buffer at 4.  What the call
+    returns, how much output the stream then has, and its record. -/
+def zHeap (out : Array I32) (d ended : Nat) (inp : Array I32) : Heap :=
+  { objs := #[.iarr .byte #[], .larr false #[2, 1, BitVec.ofNat 64 d, 0, 9, 0, 2, BitVec.ofNat 64 ended], .iarr .byte out,
+      .iarr .byte inp, .iarr .byte #[0, 0, 0, 0]] }
+def zRun (out : Array I32) (d ended : Nat) (inp : Array I32) (m params : Nat) : Option (Value × Nat × List Nat) :=
+  match deflateCall twoEnv (zHeap out d ended inp) 0 (.inl (.addr 3)) 0 inp.size (.inl (.addr 4)) 0 m 0 params with
+  | .ret (some v) h =>
+    (match h.get? 1 with
+     | some (.larr _ c) => some (v, ((h.zbytes? 2).getD #[]).size, c.toList.map BitVec.toNat)
+     | _ => none)
+  | _ => none
+/-- Output waiting goes out first: if it fills the buffer or more is waiting, nothing else
+    happens (and the call's new level and strategy, `params` = 1 + 2·strategy + 8·level, are
+    kept); waiting output that ends a finished stream finishes the call. -/
+theorem deflate_waiting :
+    zRun #[7, 8, 9] 0 0 #[] 2 51 = some (zresult 0 2 false false, 3, [2, 1, 2, 0, 6, 1, 2, 0]) ∧
+    zRun #[7, 8, 9] 0 0 #[] 2 0 = some (zresult 0 2 false false, 3, [2, 1, 2, 0, 9, 0, 2, 0]) ∧
+    zRun #[7, 8] 0 0 #[] 2 0 = some (zresult 0 2 false false, 2, [2, 1, 2, 0, 9, 0, 2, 0]) ∧
+    zRun #[7, 8] 1 1 #[] 4 0 = some (zresult 0 1 true false, 2, [2, 1, 2, 0, 9, 0, 2, 1]) := by
+  decide +kernel
+/-- Otherwise zlib is asked (here: it takes 2 bytes; its output is the 9 numbers of the
+    question): with no room for output either, it still is; zlib may leave input when it
+    fills the buffer. -/
+theorem deflate_asks :
+    (zRun #[] 0 0 #[] 0 0).map (fun r => (r.1, r.2.1)) = some (zresult 0 0 false false, 9) ∧
+    (zRun #[] 0 0 #[1, 2, 3] 4 0).map (·.1) = some (zresult 2 4 false false) := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :

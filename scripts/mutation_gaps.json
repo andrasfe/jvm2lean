@@ -92,22 +92,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "arith:+→-",
-"src": ".ret (some (zresult 0 w0 (ended && decide (d + w0 = out.size)) false))",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "arith:+→-",
-"src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockBound",
 "op": "arith:+→-",
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
@@ -801,22 +785,6 @@
 "src": "| some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none",
 "col": 52,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:negate decide",
-"src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
-"col": 54,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:negate decide",
-"src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
-"col": 9,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1782,14 +1750,6 @@
 "file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:or→and",
-"src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:or→and",
 "src": "else bif f == 2 || f == 3 then",
 "col": 15,
 "status": "not caught"
@@ -1913,22 +1873,6 @@
 "src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
 "col": 106,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:/→*",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 78,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:/→*",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 127,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2092,22 +2036,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:%→/",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:%→/",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 132,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "inetBytes",
 "op": "fp:%→/",
 "src": "| some (.iarr .byte d) => some (d.toList.map fun x => x.toNat % 256)",
@@ -2241,14 +2169,6 @@
 "src": "bif write && (p == utf16 \"/dev/urandom\" || p == utf16 \"/dev/random\") then",
 "col": 44,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:==→!=",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 23,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -2392,22 +2312,6 @@
 "op": "fp:<→≤",
 "src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",
 "col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:<→≤",
-"src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
-"col": 63,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:<→≤",
-"src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
-"col": 24,
 "status": "not caught"
 },
 {
