@@ -423,6 +423,27 @@
    "src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
    "col": 69,
    "reason": "`b` is the `int` argument of `IOUtil.write1` (an `I32`), so `signExtend 32` and `zeroExtend 32` both leave its 32 bits unchanged: the widths are the same."
+  },
+  {
+   "op": "const:0→1 (32)",
+   "def": "forkAndExec",
+   "src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
+   "col": 33,
+   "reason": "The mutated constant is the default of `fds.getD i 0#32`, read only when `fds` has no entry `i`; then the entry is compared with -1, and 0 and 1 both differ from -1, so the branch taken, and everything after it, is the same."
+  },
+  {
+   "op": "const:0→1 (32)",
+   "def": "forkAndExec",
+   "src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
+   "col": 33,
+   "reason": "The mutated constant is the default of `fds.getD i 0#32`, read only when `fds` has no entry `i`; then the entry is compared with -1, and 0 and 1 both differ from -1, so the branch taken, and everything after it, is the same."
+  },
+  {
+   "op": "const:0→1 (32)",
+   "def": "forkAndExec",
+   "src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
+   "col": 33,
+   "reason": "The mutated constant is the default of `fds.getD i 0#32`, read only when `fds` has no entry `i`; then the entry is compared with -1, and 0 and 1 both differ from -1, so the branch taken, and everything after it, is the same."
   }
  ]
 }

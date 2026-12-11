@@ -268,38 +268,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
 "src": "match (bif decide (flag = 0#32) then none else h.fsLink p) with",
@@ -360,38 +328,6 @@
 "op": "const:1→0 (32)",
 "src": "bif decide (fd = -1#32) then throwNamed refl \"ioException\" (utf16 \"Stream Closed\") h",
 "col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 104,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 41,
 "status": "not caught"
 },
 {
@@ -537,38 +473,6 @@
 "src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
 "col": 8,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 50,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1112,14 +1016,6 @@
 "op": "bool:and→or",
 "src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
 "col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:and→or",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 46,
 "status": "not caught"
 },
 {

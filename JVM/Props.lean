@@ -2316,6 +2316,23 @@ theorem initMember_kinds :
      some (1 + 65536 + 5 * 16777216 + 1048576)] := by
   decide +kernel
 
+/-- `ProcessImpl.forkAndExec` (the process starts: `sayEnv 0`; its id is 2): an entry of `fds`
+    that is -1 becomes the program's end of a new pipe, one that names a descriptor given to the
+    process becomes -1; with `redirectErrorStream` there is no pipe for standard error.  Which
+    entries are -1 afterwards. -/
+def forkFds (fds : List Int) (redirect : I32) : Option (List Bool) :=
+  match forkAndExec (sayEnv 0) netMeta { objs := #[.iarr .int (fds.map (BitVec.ofInt 32)).toArray] } .null 0 redirect with
+  | .ret (some (.int 2#32)) h =>
+    (match h.get? 0 with
+     | some (.iarr _ d) => some (d.toList.map fun x => x == -1#32)
+     | _ => none)
+  | _ => none
+theorem forkAndExec_pipes :
+    [forkFds [-1, -1, -1] 0, forkFds [0, 1, 2] 0, forkFds [-1, -1, -1] 1, forkFds [5, -1, 5] 0, forkFds [-1, 5, -1] 0] =
+    [some [false, false, false], some [true, true, true], some [false, false, true], some [true, false, true],
+     some [false, true, false]] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
