@@ -1850,6 +1850,105 @@ theorem isRegularFile0_cases :
     isRegular 3 = some (boolVal true) ∧ isRegular 0 = some (boolVal false) ∧ isRegular 5 = some (boolVal false) := by
   decide +kernel
 
+/-- `FileOutputStream.writeBytes`, `RandomAccessFile.writeBytes0`: a range of the array that is
+    not inside it is `IndexOutOfBoundsException` (`Boot`'s helper 6), whatever the stream. -/
+def ioMeta : Meta :=
+  { fMeta with declared := fun c s => if c = 12 ∧ s = "indexOutOfBounds:(Ljava/lang/String;)V" then some 6 else none }
+def writeOOB (key : String) (rest : List Value) : Bool :=
+  match nativeBody twoEnv ioMeta fTable key ([.ref .null, .ref (.addr 0)] ++ rest) { objs := #[.iarr .byte #[0#32, 0#32]] } with
+  | .call (.static 12 6) _ _ => true
+  | _ => false
+theorem write_bounds :
+    writeOOB "java/io/FileOutputStream.writeBytes:([BIIZ)V" [.int 0#32, .int 5#32, .int 0#32] = true ∧
+    writeOOB "java/io/FileOutputStream.writeBytes:([BIIZ)V" [.int 1#32, .int 1#32, .int 0#32] = false ∧
+    writeOOB "java/io/RandomAccessFile.writeBytes0:([BII)V" [.int 0#32, .int 5#32] = true ∧
+    writeOOB "java/io/RandomAccessFile.writeBytes0:([BII)V" [.int 1#32, .int 1#32] = false := by
+  decide +kernel
+
+/-- `FileInputStream.available0` and `readBytes`: standard input and a pipe deliver as much as
+    the environment says (here 2, of `available`; 1 + 2 bytes, of a read), a regular file all
+    that is left (5 bytes).  Object 0 is the stream, 1 its `FileDescriptor`; descriptor 3 is a
+    file of 5 bytes (or a pipe holding them), and standard input holds 5 bytes. -/
+def inTable : ClassTable := fun c =>
+  if c = 23 then some { name := "java/io/FileInputStream", supers := [], fieldNames := ["fd"], fields := #[.ref .null] }
+  else regTable c
+def inHeap (fd : Nat) (pipe : Bool) : Heap :=
+  { objs := #[.obj 23 #[.ref (.addr 1)], .obj 22 #[.int (BitVec.ofNat 32 fd)],
+      .iarr .byte #[0#32, 0#32, 0#32, 0#32, 0#32, 0#32, 0#32, 0#32], .larr false #[0#64],
+      .iarr .byte #[1#32, 2#32, 3#32, 4#32, 5#32]],
+    named := [("descriptor 3", 3), ("descriptor 3 data", 4)] ++ (if pipe then [("descriptor 3 pipe", 0)] else []) }
+def inCount (key : String) (args : List Value) (fd : Nat) (pipe : Bool) : Option Nat :=
+  match nativeBody { twoEnv with stdin := [65, 66, 67, 68, 69] } fMeta inTable key (.ref (.addr 0) :: args) (inHeap fd pipe) with
+  | .ret (some (.int v)) _ => some v.toNat
+  | _ => none
+theorem stdin_delivers_choice :
+    [inCount "java/io/FileInputStream.available0:()I" [] 0 false,
+     inCount "java/io/FileInputStream.available0:()I" [] 3 false,
+     inCount "java/io/FileInputStream.available0:()I" [] 3 true,
+     inCount "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 2), .int 0#32, .int 8#32] 0 false,
+     inCount "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 2), .int 0#32, .int 8#32] 3 false,
+     inCount "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 2), .int 0#32, .int 8#32] 3 true] =
+    [some 2, some 5, some 2, some 3, some 5, some 3] := by
+  decide +kernel
+
+/-- `Thread.sleepNanos0`: the time the run has waited grows by the time slept (from 10 to 17). -/
+def sleepTable : ClassTable := fun c =>
+  if c = 24 then some { name := "java/lang/Thread", supers := [], fieldNames := ["interrupted"], fields := #[.int 0#32] }
+  else tTable c
+theorem sleep_waits :
+    (match nativeBody twoEnv netMeta sleepTable "java/lang/Thread.sleepNanos0:(J)V" [.long 7#64]
+        { objs := #[.obj 24 #[.int 0#32]], thread := some 0, waited := 10 } with
+     | .ret none h => h.waited
+     | _ => 0) = 17 := by
+  decide +kernel
+
+/-- `Array.newArray`, `Array.multiNewArray`: an array type has at most 255 dimensions — an
+    array of `int` with 254 dimensions has elements of a type that may be; one with 255 does
+    not; 255 lengths make an array type that may be, 256 do not. -/
+def arrNews (d : Nat) : Bool :=
+  let (a, h) := ({} : Heap).mirror tTable (arrTimes d (.prim .int))
+  match nativeBody twoEnv netMeta tTable "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;"
+      [.ref (.addr a), .int 0#32] h with
+  | .ret _ _ => true
+  | _ => false
+def arrMulti (n : Nat) : Bool :=
+  let (a, h) := ({} : Heap).mirror tTable (.prim .int)
+  match nativeBody twoEnv netMeta tTable "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;"
+      [.ref (.addr a), .ref (.addr h.size)] (h.alloc (.iarr .int (Array.replicate n 0#32))) with
+  | .ret _ _ => true
+  | _ => false
+theorem array_dims : arrNews 254 = true ∧ arrNews 255 = false ∧ arrMulti 255 = true ∧ arrMulti 256 = false := by
+  decide +kernel
+
+/-- `System.mapLibraryName`: a name of 240 characters is mapped, one of 241 is too long. -/
+def libName (n : Nat) : Bool :=
+  let (a, h) := ({} : Heap).newStringUnits (List.replicate n 97)
+  match nativeBody twoEnv { netMeta with platformConst := fun s => if s = "java/lang/System.mapLibraryName" then some 0 else none }
+      tTable "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;" [.ref (.addr a)] h with
+  | .ret _ _ => true
+  | _ => false
+theorem libName_length : libName 240 = true ∧ libName 241 = false := by decide +kernel
+
+/-- `Boot.proxyClassFile`: the generated class file with the name in place — its constant-pool
+    entry (tag 1, the length in two bytes, the name in internal form) between the pieces; a
+    name with a character beyond ASCII (or NUL) is not modelled, DEL is ASCII. -/
+def pxMeta : Meta := { netMeta with proxies := [([0], 17, 5)], definable := [(5, [[9], [8]])] }
+def pxFile (name : List Nat) : Option (List Nat) :=
+  let (m, h1) := ({} : Heap).mirror tTable (.cls 0)
+  let (na, h2) := h1.newStringUnits name
+  match nativeBody twoEnv pxMeta tTable "jvm2lean/Boot.proxyClassFile:(Ljava/lang/String;[Ljava/lang/Object;I)[B"
+      [.ref (.addr na), .ref (.addr h2.size), .int 17#32] (h2.alloc (.rarr (.cls 2) #[.addr m])) with
+  | .ret (some (.ref (.addr b))) h =>
+    (match h.get? b with
+     | some (.iarr _ d) => some ((d.toList.take 4).map fun x => x.toNat % 256)
+     | _ => none)
+  | _ => none
+theorem proxy_names :
+    [pxFile [112, 46, 88], pxFile (112 :: 46 :: List.replicate 298 65), pxFile [112, 46, 127],
+     pxFile [112, 46, 200], pxFile [112, 0]] =
+    [some [9, 1, 0, 3], some [9, 1, 1, 44], some [9, 1, 0, 3], none, none] := by
+  decide +kernel
+
 /-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
     dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
 theorem cds_and_nan_bits :
