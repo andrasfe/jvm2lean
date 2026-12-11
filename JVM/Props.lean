@@ -2178,7 +2178,22 @@ def shutAfter (writes : Nat) : Bool :=
       | _ => h) h
     (onFd (sayEnv 1) h r "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V" [.int 0#32]).isSome
   | _ => false
-theorem shutdown_full : shutAfter 1 = true ∧ shutAfter 2 = false := by decide +kernel
+theorem shutdown_full : shutAfter 1 = true ∧ shutAfter 2 = false ∧
+    (onFd twoEnv uHeap 11 "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V" [.int 0#32]).isSome = true := by
+  decide +kernel
+
+/-- `Net.joinOrDrop6(join, fd, group, index, source)` on the IPv6 datagram socket 7: joining
+    ff02::1 (the system agrees) makes it a member, dropping it again does not. -/
+def join6 (h : Heap) (join : I32) : Heap :=
+  let (g, h1) := h.newBytes ([255, 2] ++ List.replicate 13 0 ++ [1])
+  match netCall (sayEnv 0) netMeta fdTable "sun/nio/ch/Net.joinOrDrop6:(ZLjava/io/FileDescriptor;[BI[B)I"
+      [.int join, .ref (.addr h1.size), .ref (.addr g), .int 0#32, .ref .null] (h1.alloc (.obj 0 #[.int 7#32])) with
+  | some (.ret _ h') => h'
+  | _ => {}
+def v6Sock : Heap := ((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "ipv6" 1
+theorem join6_drop6 :
+    ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
+  decide +kernel
 
 /-- `ModelNet.addressesOf(host, families)`: the environment's bytes are addresses, each its
     length (4 or 16) and its bytes, up to one that is not; those of the families asked for

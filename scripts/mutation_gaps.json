@@ -332,14 +332,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "groupChange env h n (!decide (join = 0#32)) \"members\" (h.bytesAt g) 6 index.toNat",
-"col": 37,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
 "src": "match (bif decide (flag = 0#32) then none else h.fsLink p) with",
@@ -836,14 +828,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:drop negation",
-"src": "groupChange env h n (!decide (join = 0#32)) \"members\" (h.bytesAt g) 6 index.toNat",
-"col": 21,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nativeBody",
 "op": "bool:drop negation",
 "src": "| some _, some v => .ret (boolVal (!decide (v = 0))) h",
@@ -1057,14 +1041,6 @@
 "src": "| none => false)",
 "col": 7,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:false→true",
-"src": "| _, _ => false",
-"col": 7,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
