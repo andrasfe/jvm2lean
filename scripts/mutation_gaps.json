@@ -28,22 +28,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "arrTimes",
-"op": "arith:+→-",
-"src": "| n + 1, t => .arr (arrTimes n t)",
-"col": 3,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "arith:+→-",
-"src": "| n + 1, k =>",
-"col": 3,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockBound",
 "op": "arith:+→-",
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
@@ -345,22 +329,6 @@
 "src": "let bits := match h.named.lookup (fsKey \"mode\" p) with | some m => m + 1 | none => 0",
 "col": 68,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "arrTimes",
-"op": "fp:const +1→+2",
-"src": "| n + 1, t => .arr (arrTimes n t)",
-"col": 3,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "fp:const +1→+2",
-"src": "| n + 1, k =>",
-"col": 3,
-"status": "not judged"
 }
 ],
 "updated": [
