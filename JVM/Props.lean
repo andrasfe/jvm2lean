@@ -2868,6 +2868,27 @@ theorem class_file_pieces :
     [0, 128, 66].map (fun x => wrongName [(0, [[9], [7]])] oneClass [65] [9, 1, 0, 1, x, 7]) = [none, none, some [66]] := by
   decide +kernel
 
+/-- `programLoader`: an object of a subclass of `ClassLoader` (31 of 30) is a loader of the
+    program; an array, or `null`, is not.  `Heap.setFd` records whether a descriptor appends.
+    `withFile`: a stream whose descriptor is -1 is closed ("Stream Closed"); descriptor 0
+    without a record is not modelled. -/
+def ldTable : ClassTable := fun c =>
+  if c = 30 then some { name := "java/lang/ClassLoader", supers := [], fields := #[] }
+  else if c = 31 then some { name := "p/L", super := some 30, supers := [30], fields := #[] }
+  else if c = 32 then some { name := "java/io/FileDescriptor", supers := [], fieldNames := ["fd", "append"], fields := #[.int 0#32, .int 0#32] }
+  else none
+def ldMeta : Meta := { netMeta with classNamed := fun s => if s = "java/lang/ClassLoader" then some 30 else none }
+def withFileOn (fd : I32) : String :=
+  match withFile bootMeta inTable { objs := #[.obj 23 #[.ref (.addr 1)], .obj 22 #[.int fd]] } 0 (fun _ _ _ _ => .ret none {}) with
+  | .call _ _ _ => "throws" | .fail _ => "fail" | _ => "other"
+theorem loaders_fds_streams :
+    [programLoader ldMeta ldTable { objs := #[.obj 31 #[], .iarr .byte #[]] } (.addr 0),
+     programLoader ldMeta ldTable { objs := #[.obj 31 #[], .iarr .byte #[]] } (.addr 1),
+     programLoader ldMeta ldTable { objs := #[.obj 31 #[], .iarr .byte #[]] } .null] = [true, false, false] ∧
+    (({ objs := #[.obj 32 #[.int 0#32, .int 7#32]] } : Heap).setFd ldTable 0 5 (some false)).get? 0 = some (.obj 32 #[.int 5#32, .int 0#32]) ∧
+    [withFileOn (-1#32), withFileOn 0#32] = ["throws", "fail"] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

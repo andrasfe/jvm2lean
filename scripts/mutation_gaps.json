@@ -60,14 +60,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.setFd",
-"op": "const:0→1 (32)",
-"src": "| some a => h1.setFieldOf P d \"append\" (.int (bif a then 1#32 else 0#32))",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
 "src": "match (bif decide (flag = 0#32) then none else h.fsLink p) with",
@@ -88,14 +80,6 @@
 "op": "const:0→1 (32)",
 "src": ".ret (some (.int 0#32))",
 "col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "withFile",
-"op": "const:1→0 (32)",
-"src": "bif decide (fd = -1#32) then throwNamed refl \"ioException\" (utf16 \"Stream Closed\") h",
-"col": 18,
 "status": "not caught"
 },
 {
@@ -209,22 +193,6 @@
 "src": "finalizes : Nat → Bool := fun _ => false",
 "col": 32,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "programLoader",
-"op": "bool:false→true",
-"src": "| .addr a, some lc, none => (match h.get? a with | some (.obj c _) => P.isSub c lc | _ => false)",
-"col": 87,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "programLoader",
-"op": "bool:false→true",
-"src": "| _, _, _ => false",
-"col": 10,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
