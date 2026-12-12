@@ -108,22 +108,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.fdWrite",
-"op": "const:0→1 (64)",
-"src": "let pos := bif (h.named.lookup (key ++ \" append\")).isSome then d.size else (p.getD 0 0#64).toNat",
-"col": 85,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdState",
-"op": "const:0→1 (64)",
-"src": "| some (.larr _ p), some (.iarr _ d) => some (pc, dc, (p.getD 0 0#64).toNat, d)",
-"col": 64,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (64)",
 "src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
@@ -436,14 +420,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "slotGet",
-"op": "bool:or→and",
-"src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "handleCall",
 "op": "bool:or→and",
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
@@ -537,38 +513,6 @@
 "src": "| n + 1, k =>",
 "col": 3,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdWrite",
-"op": "array:double flag",
-"src": "some ((h'.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdOpen",
-"op": "array:double flag",
-"src": "let h1 := h.alloc (.larr false #[0#64])",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.setPosition",
-"op": "array:double flag",
-"src": "def Heap.setPosition (h : Heap) (pc pos : Nat) : Heap := h.put pc (.larr false #[BitVec.ofNat 64 pos])",
-"col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dirStream",
-"op": "array:double flag",
-"src": ".ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64]))",
-"col": 99,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",

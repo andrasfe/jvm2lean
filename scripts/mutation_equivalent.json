@@ -521,6 +521,55 @@
    "src": "def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat",
    "col": 44,
    "reason": "`n.slt 0` becomes `n.slt 1`: the two differ only for n = 0, which gives 0 either way (`0` in the one branch, `n.toNat` in the other)."
+  },
+  {
+   "op": "const:0→1 (64)",
+   "def": "Heap.fdWrite",
+   "src": "let pos := bif (h.named.lookup (key ++ \" append\")).isSome then d.size else (p.getD 0 0#64).toNat",
+   "col": 85,
+   "reason": "The default of `p.getD 0 0#64`: a position cell is made with one element (`Heap.fdOpen`, `unread`) and only ever replaced by another with one element (`Heap.setPosition`, `Heap.fdWrite`), so the default is never read."
+  },
+  {
+   "op": "const:0→1 (64)",
+   "def": "Heap.fdState",
+   "src": "| some (.larr _ p), some (.iarr _ d) => some (pc, dc, (p.getD 0 0#64).toNat, d)",
+   "col": 64,
+   "reason": "The default of `p.getD 0 0#64`: a position cell is made with one element (`Heap.fdOpen`, `unread`) and only ever replaced by another with one element (`Heap.setPosition`, `Heap.fdWrite`), so the default is never read."
+  },
+  {
+   "op": "bool:or→and",
+   "def": "slotGet",
+   "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
+   "col": 27,
+   "reason": "`fk = .ref || k = .ref` becomes `&&` (both equal is the case `fk = k` before it): when only one of them is `.ref`, the mutant goes on to `fk.bitsOf v`, which is `none` for a reference (`UKind.toBits` has no case for `.ref`) and, mapped, still `none`."
+  },
+  {
+   "op": "array:double flag",
+   "def": "Heap.fdWrite",
+   "src": "some ((h'.put dc (.iarr .byte new.toArray)).put pc (.larr false #[BitVec.ofNat 64 (pos + bytes.length)]))",
+   "col": 51,
+   "reason": "A position cell is the model's own record of an open descriptor or directory stream: no reference of the program reaches it (it is found through `Heap.named`, or, for a directory stream, by the number `opendir` returned), and every reader of such a cell (`Heap.fdState`, `unread`, `readdir0`, `Heap.fdReadInto`'s callers) matches `.larr _ p`, ignoring the flag; the readers that look at the flag (the type of an array) see only arrays the program refers to."
+  },
+  {
+   "op": "array:double flag",
+   "def": "Heap.fdOpen",
+   "src": "let h1 := h.alloc (.larr false #[0#64])",
+   "col": 18,
+   "reason": "A position cell is the model's own record of an open descriptor or directory stream: no reference of the program reaches it (it is found through `Heap.named`, or, for a directory stream, by the number `opendir` returned), and every reader of such a cell (`Heap.fdState`, `unread`, `readdir0`, `Heap.fdReadInto`'s callers) matches `.larr _ p`, ignoring the flag; the readers that look at the flag (the type of an array) see only arrays the program refers to."
+  },
+  {
+   "op": "array:double flag",
+   "def": "Heap.setPosition",
+   "src": "def Heap.setPosition (h : Heap) (pc pos : Nat) : Heap := h.put pc (.larr false #[BitVec.ofNat 64 pos])",
+   "col": 66,
+   "reason": "A position cell is the model's own record of an open descriptor or directory stream: no reference of the program reaches it (it is found through `Heap.named`, or, for a directory stream, by the number `opendir` returned), and every reader of such a cell (`Heap.fdState`, `unread`, `readdir0`, `Heap.fdReadInto`'s callers) matches `.larr _ p`, ignoring the flag; the readers that look at the flag (the type of an array) see only arrays the program refers to."
+  },
+  {
+   "op": "array:double flag",
+   "def": "dirStream",
+   "src": ".ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64]))",
+   "col": 99,
+   "reason": "A position cell is the model's own record of an open descriptor or directory stream: no reference of the program reaches it (it is found through `Heap.named`, or, for a directory stream, by the number `opendir` returned), and every reader of such a cell (`Heap.fdState`, `unread`, `readdir0`, `Heap.fdReadInto`'s callers) matches `.larr _ p`, ignoring the flag; the readers that look at the flag (the type of an array) see only arrays the program refers to."
   }
  ]
 }
