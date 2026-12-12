@@ -2898,6 +2898,19 @@ theorem more_null_arguments :
       (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true, true, true] := by
   decide +kernel
 
+/-- `connect` that is made at once answers 1; to another machine, the environment's 1 is a
+    connection made.  `getAdler` of a zlib deflater with a dictionary: the dictionary's
+    checksum before any input, that of the input after. -/
+def connH : Heap :=
+  ((((({} : Heap).sset 7 "state" 1).sset 8 "state" 2).sset 8 "port" 80).sset 8 "backlog" 2).ssetAddr 8 "addr" [0, 0, 0, 0]
+def zdH (taken : Array I32) : Heap :=
+  { objs := #[.iarr .byte taken, .larr false #[2, 0, 0, 4, 9, 0, 2, 0], .iarr .byte #[], .iarr .byte #[5#32]] }
+theorem connect_and_adler :
+    (match sockConnect (sayEnv 1) bootMeta connH 7 [127, 0, 0, 1] 80 with | .ret v _ => v | _ => none) = some (.int 1#32) ∧
+    connTo 1 (some [0, 0, 0, 0]) 2 0 [10, 0, 0, 1] 81 = "made" ∧
+    zadler (zdH #[]) 0 = some (Zip.adler32 1 #[5]) ∧ zadler (zdH #[1#32, 2#32]) 0 = some (Zip.adler32 1 #[1, 2]) := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

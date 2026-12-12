@@ -68,14 +68,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockConnect",
-"op": "const:1→0 (32)",
-"src": "| .made h' => bif later then .ret (some (.int (-2#32))) (h'.sset n \"connecting\" 1) else .ret (some (.int 1#32)) h'",
-"col": 105,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (64)",
 "src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
@@ -144,14 +136,6 @@
 "op": "bool:negate decide",
 "src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
 "col": 8,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "bool:negate decide",
-"src": "else bif decide (x = 1) then",
-"col": 9,
 "status": "not reached"
 },
 {
@@ -248,14 +232,6 @@
 "op": "bool:and→or",
 "src": "bif !(which == \"btime\") && !decide (ident = 0) && (h.named.lookup (\"mapped@\" ++ toString ident)).isSome then none",
 "col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "zadler",
-"op": "bool:and→or",
-"src": "else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])",
-"col": 20,
 "status": "not caught"
 },
 {
