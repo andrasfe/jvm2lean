@@ -37,11 +37,20 @@ def main():
     if "--drop" in sys.argv:
         # the mutants that `scripts/mutate.py --proofs` found the build to refuse: they are caught
         found = json.load(open(sys.argv[sys.argv.index("--drop") + 1], encoding="utf-8"))
-        caught = {tuple(r["key"]) for r in found if r["status"] == "killed"}
-        invalid = {tuple(r["key"]) for r in found if r["status"] == "invalid"}
+        # (several mutants can share a key — the same source line in two places: the entry goes
+        # only when every one of them was tried and refused)
+        lines = {}
+        for m in mutate.mutants(ROOT):
+            lines.setdefault(mutate.gap_key(m), set()).add(m["line"])
+        refused = {}
+        for r in found:
+            if r["status"] in ("killed", "invalid"):
+                refused.setdefault(tuple(r["key"]), set()).add(r["line"])
+        caught = {k for k, ls in refused.items() if lines.get(k, set()) <= ls}
+        invalid = {tuple(r["key"]) for r in found if r["status"] == "invalid"} & caught
         before = len(doc["gaps"])
         key = lambda g: (g["file"], g["def"], g["op"], g["src"], g["col"])
-        doc["gaps"] = [g for g in doc["gaps"] if key(g) not in caught and key(g) not in invalid]
+        doc["gaps"] = [g for g in doc["gaps"] if key(g) not in caught]
         json.dump(doc, open(path, "w", encoding="utf-8"), indent=0, ensure_ascii=False)
         print(f"check_gaps: {before - len(doc['gaps'])} entries taken out ({len(caught)} mutants the build refuses, "
               f"{len(invalid)} that do not compile: no mutants); {len(doc['gaps'])} are left")

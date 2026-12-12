@@ -1161,6 +1161,1351 @@ id.  And a statement about an instance method: the entry `Shape.sides:()I` calle
 `Square` runs what `Square` declares — the model's dispatch.
 -/
 
+/-! ### Blocks of question numbers (twin-2kx.45)
+
+Where a native method asks a varying number of questions, it takes a block of numbers for them
+and asks each at its place in the block, so that the questions after it have the same numbers
+whichever way it went.  No run shows a wrong place: the test environments answer most
+questions without looking at their number.  The log of questions (`Heap.log`) shows them. -/
+
+/-- The outcome's value, objects, log and count of questions. -/
+def numbered : NativeResult → Option (Option Value × Array HeapObj × List Question × Nat)
+  | .ret v h => some (v, h.objs, h.log, h.asked)
+  | _ => none
+
+/-- `getProcessPids0`: how many processes at 0, then each column at 1, 2, ... (as far as the
+    arrays reach: one here, of the two there are); a block of 1 + 2. -/
+theorem processPids_numbers :
+    numbered (processPids twoEnv { objs := #[.larr false #[0], .larr false #[0], .larr false #[0]] } 0#64 0
+      (.addr 1) (.addr 2)) =
+    some (some (.int 2#32), #[.larr false #[3#64], .larr false #[2#64], .larr false #[2#64]],
+      [.num 1 "start of process listed" [0#64, 0#64], .num 1 "parent of process listed" [0#64, 0#64],
+       .num 1 "process listed" [0#64, 0#64], .num 0 "processes" [0#64]], 3) := by
+  decide
+
+/-- ... with arrays that take both processes: the second of each column at 2. -/
+theorem processPids_numbers_both :
+    numbered (processPids twoEnv { objs := #[.larr false #[0, 0], .larr false #[0, 0], .larr false #[0, 0]] } 0#64 0
+      (.addr 1) (.addr 2)) =
+    some (some (.int 2#32), #[.larr false #[3#64, 3#64], .larr false #[2#64, 2#64], .larr false #[2#64, 2#64]],
+      [.num 2 "start of process listed" [0#64, 1#64], .num 1 "start of process listed" [0#64, 0#64],
+       .num 2 "parent of process listed" [0#64, 1#64], .num 1 "parent of process listed" [0#64, 0#64],
+       .num 2 "process listed" [0#64, 1#64], .num 1 "process listed" [0#64, 0#64], .num 0 "processes" [0#64]], 3) := by
+  decide
+
+/-- `getloadavg`: whether there is one at 0, then each of the three numbers; a block of 1 + 3. -/
+theorem loadAverage_numbers :
+    numbered (loadAverage twoEnv { objs := #[.larr true #[0, 0, 0]] } 0 3#32) =
+    some (some (.int 3#32), #[.larr true #[2#64, 2#64, 2#64]],
+      [.num 3 "load" [2#64], .num 2 "load" [1#64], .num 1 "load" [0#64], .num 0 "load average" [3#64]], 4) := by
+  decide
+
+/-- `chown` to another owner: who owns it at 0, whether the change is allowed at 1. -/
+theorem fsChown_numbers :
+    numbered (({} : Heap).fsChown twoEnv netMeta 0 [47, 97] 5#32 6#32) =
+    some (none, #[], [.num 1 "change of owner allowed" [5#64, 6#64], .num 0 "file owner" [47#64, 97#64]], 2) := by
+  decide
+
+/-- ... to the owner it has: only who owns it is asked; the block is still two. -/
+theorem fsChown_same_numbers :
+    numbered (({} : Heap).fsChown twoEnv netMeta 0 [47, 97] (-1#32) (-1#32)) =
+    some (none, #[], [.num 0 "file owner" [47#64, 97#64]], 2) := by
+  decide
+
+/-! ### Instructions, as JVMS §6.5 describes them
+
+Single instructions in a small heap.  The differential tests run instructions as the
+interpreter executes them (`Run/Fast.lean`: the stores in place, proved equal to
+`stepInstr`); these state, of `stepInstr` itself, what a mutant of it changes. -/
+
+/-- A program without methods, for single instructions. -/
+def iProg : Program := { methods := fun _ => none, classes := oneClass, sys := fun _ => none, native := fun _ _ _ h => .ret none h }
+
+/-- The operand stack and objects after instruction `i` (in a fresh frame with stack `st`), or
+    the exception the JVM raises. -/
+def stepOut (i : Instr) (st : List Value) (h : Heap := {}) : Option ((List Value × Array HeapObj) ⊕ SysExn) :=
+  match stepInstr iProg i { pc := 0, locals := [], stack := st } h with
+  | .next fr h' => some (.inl (fr.stack, h'.objs))
+  | .sys e _ _ => some (.inr e)
+  | _ => none
+
+/-- `ishl`, `ishr`, `iushr`: only the low five bits of the count are used (a count of 33 is 1). -/
+theorem ishl_count : stepOut .ishl [.int 33#32, .int 1#32] = some (.inl ([.int 2#32], #[])) := by decide
+theorem ishr_count : stepOut .ishr [.int 33#32, .int (-8#32)] = some (.inl ([.int (-4#32)], #[])) := by decide
+theorem iushr_count : stepOut .iushr [.int 33#32, .int 8#32] = some (.inl ([.int 4#32], #[])) := by decide
+
+/-- `idiv`, `irem`: a divisor of zero raises `ArithmeticException`; of one, it does not. -/
+theorem idiv_zero : stepOut .idiv [.int 0#32, .int 5#32] = some (.inr .arithmetic) := by decide
+theorem idiv_one : stepOut .idiv [.int 1#32, .int 5#32] = some (.inl ([.int 5#32], #[])) := by decide
+theorem irem_zero : stepOut .irem [.int 0#32, .int 5#32] = some (.inr .arithmetic) := by decide
+theorem irem_one : stepOut .irem [.int 1#32, .int 5#32] = some (.inl ([.int 0#32], #[])) := by decide
+
+/-- `i2b`: the low eight bits, sign-extended. -/
+theorem i2b_sign : stepOut .i2b [.int 128#32] = some (.inl ([.int (-128#32)], #[])) := by decide
+theorem i2b_low : stepOut .i2b [.int 0x8000#32] = some (.inl ([.int 0#32], #[])) := by decide
+
+/-- `iaload`: an index equal to the length, or negative, raises `ArrayIndexOutOfBoundsException`. -/
+theorem iaload_length : stepOut .iaload [.int 2#32, .ref (.addr 0)] { objs := #[.iarr .int #[7, 8]] } = some (.inr .arrayIndex) := by decide
+theorem iaload_negative : stepOut .iaload [.int (-1#32), .ref (.addr 0)] { objs := #[.iarr .int #[7, 8]] } = some (.inr .arrayIndex) := by decide
+
+/-- `fcmpl`/`dcmpl` give -1 when a value is NaN, `fcmpg`/`dcmpg` give 1. -/
+theorem fcmpl_nan : stepOut .fcmpl [.float 0x3F800000#32, .float 0x7FC00000#32] = some (.inl ([.int (-1#32)], #[])) := by decide
+theorem fcmpg_nan : stepOut .fcmpg [.float 0x3F800000#32, .float 0x7FC00000#32] = some (.inl ([.int 1#32], #[])) := by decide
+theorem dcmpl_nan : stepOut .dcmpl [.double 0x3FF0000000000000#64, .double 0x7FF8000000000000#64] = some (.inl ([.int (-1#32)], #[])) := by decide
+theorem dcmpg_nan : stepOut .dcmpg [.double 0x3FF0000000000000#64, .double 0x7FF8000000000000#64] = some (.inl ([.int 1#32], #[])) := by decide
+
+/-- `laload` reads a `long[]`, `daload` a `double[]`. -/
+theorem laload_long : stepOut .laload [.int 0#32, .ref (.addr 0)] { objs := #[.larr false #[5], .larr true #[6]] } =
+    some (.inl ([.long 5#64], #[.larr false #[5], .larr true #[6]])) := by decide
+theorem daload_double : stepOut .daload [.int 0#32, .ref (.addr 1)] { objs := #[.larr false #[5], .larr true #[6]] } =
+    some (.inl ([.double 6#64], #[.larr false #[5], .larr true #[6]])) := by decide
+
+/-- On `null`, `getfield`, `monitorenter`, `monitorexit`, `arraylength` and `aaload` raise
+    `NullPointerException`. -/
+theorem getfield_null : stepOut (.getfield 0 .int) [.ref .null] = some (.inr .nullPointer) := by decide
+theorem monitorenter_null : stepOut .monitorenter [.ref .null] = some (.inr .nullPointer) := by decide
+theorem monitorexit_null : stepOut .monitorexit [.ref .null] = some (.inr .nullPointer) := by decide
+theorem arraylength_null : stepOut .arraylength [.ref .null] = some (.inr .nullPointer) := by decide
+theorem aaload_null : stepOut .aaload [.int 0#32, .ref .null] = some (.inr .nullPointer) := by decide
+
+/-- The stores write the element at the index, of the array the reference is to (a `byte`
+    narrowed: 300 is 44), and an index out of bounds raises `ArrayIndexOutOfBoundsException`. -/
+theorem iastore_element : stepOut .iastore [.int 7#32, .int 1#32, .ref (.addr 0)] { objs := #[.iarr .int #[0, 0], .iarr .byte #[0, 0]] } =
+    some (.inl ([], #[.iarr .int #[0, 7], .iarr .byte #[0, 0]])) := by decide
+theorem bastore_narrows : stepOut .bastore [.int 300#32, .int 0#32, .ref (.addr 1)] { objs := #[.iarr .int #[0, 0], .iarr .byte #[0, 0]] } =
+    some (.inl ([], #[.iarr .int #[0, 0], .iarr .byte #[44, 0]])) := by decide
+theorem iastore_length : stepOut .iastore [.int 7#32, .int 2#32, .ref (.addr 0)] { objs := #[.iarr .int #[0, 0], .iarr .byte #[0, 0]] } =
+    some (.inr .arrayIndex) := by decide
+theorem lastore_element : stepOut .lastore [.long 7#64, .int 1#32, .ref (.addr 0)] { objs := #[.larr false #[0, 0], .larr true #[0, 0]] } =
+    some (.inl ([], #[.larr false #[0, 7], .larr true #[0, 0]])) := by decide
+theorem dastore_element : stepOut .dastore [.double 7#64, .int 1#32, .ref (.addr 1)] { objs := #[.larr false #[0, 0], .larr true #[0, 0]] } =
+    some (.inl ([], #[.larr false #[0, 0], .larr true #[0, 7]])) := by decide
+theorem fastore_element : stepOut .fastore [.float 7#32, .int 1#32, .ref (.addr 1)] { objs := #[.iarr .int #[0, 0], .iarr .float #[0, 0]] } =
+    some (.inl ([], #[.iarr .int #[0, 0], .iarr .float #[0, 7]])) := by decide
+theorem aastore_element : stepOut .aastore [.ref (.addr 1), .int 1#32, .ref (.addr 0)] { objs := #[.rarr (.cls 0) #[.null, .null], .obj 0 #[]] } =
+    some (.inl ([], #[.rarr (.cls 0) #[.null, .addr 1], .obj 0 #[]])) := by decide
+/-- `aastore` of an object not assignable to the component type raises `ArrayStoreException`. -/
+theorem aastore_incompatible : stepOut .aastore [.ref (.addr 1), .int 1#32, .ref (.addr 0)] { objs := #[.rarr (.cls 5) #[.null, .null], .obj 0 #[]] } =
+    some (.inr .arrayStore) := by decide
+theorem aastore_length : stepOut .aastore [.ref (.addr 1), .int 2#32, .ref (.addr 0)] { objs := #[.rarr (.cls 0) #[.null, .null], .obj 0 #[]] } =
+    some (.inr .arrayIndex) := by decide
+
+/-- `putfield` writes the field at its index, of the object the reference is to. -/
+theorem putfield_field : stepOut (.putfield 0 .int) [.int 7#32, .ref (.addr 1)] { objs := #[.obj 0 #[.int 0#32, .int 0#32], .obj 0 #[.int 0#32, .int 0#32]] } =
+    some (.inl ([], #[.obj 0 #[.int 0#32, .int 0#32], .obj 0 #[.int 7#32, .int 0#32]])) := by decide
+
+/-- A character beyond U+FFFF is two UTF-16 code units, a surrogate pair; U+FFFF is one. -/
+theorem utf16_pair : utf16 (String.singleton (Char.ofNat 0x1F600)) = [55357, 56832] := by decide
+theorem utf16_first_pair : utf16 (String.singleton (Char.ofNat 0x10000)) = [55296, 56320] := by decide
+theorem utf16_last_single : utf16 (String.singleton (Char.ofNat 0xFFFF)) = [65535] := by decide
+
+/-- A string's bytes: `LATIN1` (one byte, sign-extended) while every unit is below 256,
+    otherwise `UTF16` (two bytes, low first); the coder says which. -/
+theorem strBytes_latin1 : strBytes [255] = #[-1#32] := by decide
+theorem strBytes_utf16 : strBytes [256] = #[0#32, 1#32] := by decide
+theorem strCoder_latin1 : strCoder [255] = 0#32 := by decide
+theorem strCoder_utf16 : strCoder [256] = 1#32 := by decide
+
+/-- The bootstrap loader is `null`; another loader is an object. -/
+theorem loaderObj_boot : ({} : Heap).loaderObj 0 = (.null, {}) := by decide
+theorem loaderObj_other : (({} : Heap).loaderObj 1).1 = .addr 0 := by decide
+
+/-- `multianewarray`'s arrays start out zero. -/
+theorem allocMulti_int : Heap.allocMulti (.arr (.prim .int)) [2] {} = (.addr 0, { objs := #[.iarr .int #[0, 0]] }) := by decide
+theorem allocMulti_double : Heap.allocMulti (.arr .double) [2] {} = (.addr 0, { objs := #[.larr true #[0, 0]] }) := by decide
+
+/-- `iaload` on `null` raises `NullPointerException`. -/
+theorem iaload_null : stepOut .iaload [.int 0#32, .ref .null] = some (.inr .nullPointer) := by decide
+
+/-- `dsub` subtracts the top of the stack from the value under it (3.0 - 1.0 = 2.0). -/
+theorem dsub_order : stepOut .dsub [.double 0x3FF0000000000000#64, .double 0x4008000000000000#64] =
+    some (.inl ([.double 0x4000000000000000#64], #[])) := by decide
+
+/-! ### IEEE 754 arithmetic against reference values
+
+Vectors whose expected results come from another implementation of IEEE 754 (Python's
+binary64 arithmetic: correctly rounded + - * / sqrt fma; binary32 by rounding those, which is
+exact for these operations; floor/ceil/rint, the conversions to integers and `Math.round` as
+the JVMS and the Javadoc define them on the exact values).  Random arguments with a fixed
+seed, and the special cases. -/
+
+/-- `ddiv` (IEEE 754 binary64, round to nearest even): random quotients, exact ones, a subnormal halved, 0/0 and x/0. -/
+theorem f64_div :
+    ([(0x3D8771A1BE6AFF78#64, 0x3F450E70B3A6ED19#64, 0x3E31D06C1C125AB8#64), (0xBE81C222C384995B#64, 0xC017ABBF2C77F0E2#64, 0x3E5801CACD8A2F25#64), (0xBFA354C394B62376#64, 0x3F386D1205609AA6#64, 0xC05953424A6D29A6#64), (0x3FF5FE15E6B5D893#64, 0xC179C7CA5BB308CE#64, 0xBE6B4C5A3031E021#64), (0xC1076783564F004A#64, 0xC11FAAFA7050DAB4#64, 0x3FD7A6594FB989FB#64), (0xBFEE0EC402474957#64, 0xBDECF6952B1B88BB#64, 0x41F09AC7B114D920#64), (0x3D9758ED9FE3DA4A#64, 0x3EC47D7C6E22C082#64, 0x3EC23B27C1172871#64), (0x41592BF7B61EB48F#64, 0x3E36316AC9B60BDA#64, 0x431225C22641CE47#64), (0xBDFCA6E60C308DDD#64, 0xC1E39BDFA1AE53AE#64, 0x3C0760F5E086DD9B#64), (0x416CD8C137B0C6FB#64, 0xC165BC19AE2CBDDB#64, 0xBFF53C454C443909#64), (0xBFD28183E8F0E7FB#64, 0xC26543F4F74CBB29#64, 0x3D5BD8F48B540609#64), (0xC12C616AB79E8599#64, 0xBE05EC3F20E212A5#64, 0x4314B689931C5762#64), (0xBE4F2EAB10918FAE#64, 0xBD7C7922A1812D05#64, 0x40C185B7F04A8F60#64), (0xBE26D904DBEF7CD2#64, 0x40F20E03382A5F36#64, 0xBD243F5DA2B579C1#64), (0xBEB71CAB808296AC#64, 0x41610A4E30F641CC#64, 0xBD45B379AC57CD1C#64), (0x413001446E1F9800#64, 0x41211D00E9EBAAAE#64, 0x3FFDED71ADCCCA08#64), (0xC22471A8DB829C4C#64, 0x3F73142EC3711B92#64, 0xC2A125148B9E3C07#64), (0xBDE1C5D9E20491D8#64, 0xC0740F2F8D4C0833#64, 0x3D5C5A3BED20B42E#64), (0xC25B1D4F88394EAC#64, 0x3FE186FB30E42A0A#64, 0xC268C0778F053CFE#64), (0x4084CFAEFADCAC88#64, 0xC0364C310D569CBC#64, 0xC03DDDEBD51513E7#64), (0x3D768A32E70942EE#64, 0xC1580835D4FF6B52#64, 0xBC0E0354C612474D#64), (0xBF5A65634BA6EA78#64, 0xBD6FBDE45D465A3C#64, 0x41DA9C5CC6400D57#64), (0x40233BB794734106#64, 0x4175AF331A582D7F#64, 0x3E9C62036AF26DE7#64), (0xC207CB778BAB9402#64, 0xBE6AB6C1077F8836#64, 0x438C80D72C7524C8#64), (0x3FF0000000000000#64, 0x4008000000000000#64, 0x3FD5555555555555#64), (0x4000000000000000#64, 0x4008000000000000#64, 0x3FE5555555555555#64), (0x4024000000000000#64, 0x4010000000000000#64, 0x4004000000000000#64), (0x3FF0000000000000#64, 0x4024000000000000#64, 0x3FB999999999999A#64), (0x401C000000000000#64, 0x4000000000000000#64, 0x400C000000000000#64), (0x0#64, 0x0#64, 0x7FF8000000000000#64), (0x3FF0000000000000#64, 0x0#64, 0x7FF0000000000000#64), (0xBFF0000000000000#64, 0x0#64, 0xFFF0000000000000#64), (0x1#64, 0x4000000000000000#64, 0x0#64), (0x3#64, 0x4000000000000000#64, 0x2#64)] : List _).all (fun (a, b, r) => F64.div a b == r) = true := by decide +kernel
+
+/-- `fdiv` (binary32): random quotients. -/
+theorem f32_div :
+    ([(0xBF9923B9#32, 0xC71E6E14#32, 0x37F7738F#32), (0xB909353A#32, 0x4836BCA7#32, 0xB04037AB#32), (0xB999A985#32, 0xBBAB53D8#32, 0x3D659AAE#32), (0x3C5E6873#32, 0x443F6E00#32, 0x3794B6B8#32), (0xC02A4DFF#32, 0xC7AEC5E4#32, 0x37F97479#32), (0x3F87500F#32, 0x40A142CB#32, 0x3E56CEBB#32), (0x478F77DF#32, 0x3D196985#32, 0x49EF680F#32), (0xB79F5B71#32, 0xBC84850A#32, 0x3A99EC15#32), (0xB6A834AF#32, 0x426B01AA#32, 0xB3B73B5D#32), (0x475F4E29#32, 0xC4802A0F#32, 0xC25F04E1#32), (0x4435B35B#32, 0xC2EEB49D#32, 0xC0C2DD72#32), (0x3D3660DA#32, 0x41F3B107#32, 0x3ABF9709#32), (0x4788B99D#32, 0xC40E55F1#32, 0xC2F5E8AC#32), (0xC307CE55#32, 0xBD8C5D7B#32, 0x44F7AF56#32), (0xC37454D7#32, 0x459929B9#32, 0xBD4C30C2#32), (0xBF2A838E#32, 0xC034A9AC#32, 0x3E719E75#32)] : List _).all (fun (a, b, r) => F32.div a b == r) = true := by decide +kernel
+
+/-- `Math.sqrt` (correctly rounded): random arguments, squares, a subnormal, -1 (NaN), ±0, ∞. -/
+theorem f64_sqrt :
+    ([(0x3F205165442B5E5A#64, 0x3F86D9E41781FD52#64), (0x41C57017F30ACC3C#64, 0x40DA311B7090555D#64), (0x40A289D9DE37BAC9#64, 0x40485B3935A04D1E#64), (0x40FA59267F9BDBF6#64, 0x4074883F50E72E14#64), (0x3F85A132B7BC0BDF#64, 0x3FBA4F098A3A4768#64), (0x3F23DB2A753746AA#64, 0x3F893501B2EFA780#64), (0x3F753B939E4CF28D#64, 0x3FB26E7CBC2CEFB2#64), (0x4174DC0F59CBFC06#64, 0x40B244D87F2B628C#64), (0x41474A4F364C7900#64, 0x409B4CCB36842B5A#64), (0x3F227B62147C03C0#64, 0x3F8851B649127995#64), (0x3F37AF62E8DB56DF#64, 0x3F93778933F1BCF9#64), (0x4135058C14D0A8B2#64, 0x409256FA5664F0DC#64), (0x4133E241DD9ECCCB#64, 0x4091D62580F717C8#64), (0x406A4A5A6336CC6D#64, 0x402D014C529C77F3#64), (0x4077ADB204AF6805#64, 0x403376D74ADD903F#64), (0x3E32A29BC8AB322A#64, 0x3F11447431C03B63#64), (0x4010000000000000#64, 0x4000000000000000#64), (0x4000000000000000#64, 0x3FF6A09E667F3BCD#64), (0x3FD0000000000000#64, 0x3FE0000000000000#64), (0x12688B70E62B#64, 0x1FC1297872D9CBAE#64), (0xBFF0000000000000#64, 0x7FF8000000000000#64), (0x0#64, 0x0#64), (0x8000000000000000#64, 0x8000000000000000#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64)] : List _).all (fun (a, r) => F64.sqrt a == r) = true := by decide +kernel
+
+/-- `sqrt` in binary32: random arguments. -/
+theorem f32_sqrt :
+    ([(0x3C7F0F7D#32, 0x3DFF87A2#32), (0x45ADCC93#32, 0x429526E2#32), (0x3CC1B10D#32, 0x3E1D74D8#32), (0x44C03E17#32, 0x421CDDC8#32), (0x452B4DE4#32, 0x425169C8#32), (0x45A92DE7#32, 0x429327FE#32), (0x4739821C#32, 0x4359EC19#32), (0x488FAF9D#32, 0x44079DCC#32), (0x36C2EBF2#32, 0x3B1DF4A2#32), (0x4189F9CB#32, 0x4084E4F1#32)] : List _).all (fun (a, r) => F32.sqrt a == r) = true := by decide +kernel
+
+/-- `Math.floor`: halves, small fractions of both signs, ±0, large and subnormal values, ∞, NaN (a zero keeps the argument's sign). -/
+theorem f64_floor :
+    ([(0x4004000000000000#64, 0x4000000000000000#64), (0x400C000000000000#64, 0x4008000000000000#64), (0xC004000000000000#64, 0xC008000000000000#64), (0xC00C000000000000#64, 0xC010000000000000#64), (0x3FD3333333333333#64, 0x0#64), (0xBFD3333333333333#64, 0xBFF0000000000000#64), (0x3FE0000000000000#64, 0x0#64), (0xBFE0000000000000#64, 0xBFF0000000000000#64), (0x3FF8000000000000#64, 0x3FF0000000000000#64), (0x7E37E43C8800759C#64, 0x7E37E43C8800759C#64), (0x8000000000000000#64, 0x8000000000000000#64), (0x0#64, 0x0#64), (0x432FFFFFFFFFFFFF#64, 0x432FFFFFFFFFFFFE#64), (0x401C000000000000#64, 0x401C000000000000#64), (0xC01D000000000000#64, 0xC020000000000000#64), (0x12688B70E62B#64, 0x0#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64), (0x7FF8000000000000#64, 0x7FF8000000000000#64)] : List _).all (fun (a, r) => F64.toIntegral 0 a == r) = true := by decide +kernel
+
+/-- `Math.ceil`: halves, small fractions of both signs, ±0, large and subnormal values, ∞, NaN (a zero keeps the argument's sign). -/
+theorem f64_ceil :
+    ([(0x4004000000000000#64, 0x4008000000000000#64), (0x400C000000000000#64, 0x4010000000000000#64), (0xC004000000000000#64, 0xC000000000000000#64), (0xC00C000000000000#64, 0xC008000000000000#64), (0x3FD3333333333333#64, 0x3FF0000000000000#64), (0xBFD3333333333333#64, 0x8000000000000000#64), (0x3FE0000000000000#64, 0x3FF0000000000000#64), (0xBFE0000000000000#64, 0x8000000000000000#64), (0x3FF8000000000000#64, 0x4000000000000000#64), (0x7E37E43C8800759C#64, 0x7E37E43C8800759C#64), (0x8000000000000000#64, 0x8000000000000000#64), (0x0#64, 0x0#64), (0x432FFFFFFFFFFFFF#64, 0x4330000000000000#64), (0x401C000000000000#64, 0x401C000000000000#64), (0xC01D000000000000#64, 0xC01C000000000000#64), (0x12688B70E62B#64, 0x3FF0000000000000#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64), (0x7FF8000000000000#64, 0x7FF8000000000000#64)] : List _).all (fun (a, r) => F64.toIntegral 1 a == r) = true := by decide +kernel
+
+/-- `Math.rint`: halves, small fractions of both signs, ±0, large and subnormal values, ∞, NaN (a zero keeps the argument's sign). -/
+theorem f64_rint :
+    ([(0x4004000000000000#64, 0x4000000000000000#64), (0x400C000000000000#64, 0x4010000000000000#64), (0xC004000000000000#64, 0xC000000000000000#64), (0xC00C000000000000#64, 0xC010000000000000#64), (0x3FD3333333333333#64, 0x0#64), (0xBFD3333333333333#64, 0x8000000000000000#64), (0x3FE0000000000000#64, 0x0#64), (0xBFE0000000000000#64, 0x8000000000000000#64), (0x3FF8000000000000#64, 0x4000000000000000#64), (0x7E37E43C8800759C#64, 0x7E37E43C8800759C#64), (0x8000000000000000#64, 0x8000000000000000#64), (0x0#64, 0x0#64), (0x432FFFFFFFFFFFFF#64, 0x4330000000000000#64), (0x401C000000000000#64, 0x401C000000000000#64), (0xC01D000000000000#64, 0xC01C000000000000#64), (0x12688B70E62B#64, 0x0#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64), (0x7FF8000000000000#64, 0x7FF8000000000000#64)] : List _).all (fun (a, r) => F64.toIntegral 2 a == r) = true := by decide +kernel
+
+/-- Toward −∞ in binary32. -/
+theorem f32_floor :
+    ([(0x40200000#32, 0x40000000#32), (0xC0200000#32, 0xC0400000#32), (0x3FC00000#32, 0x3F800000#32), (0x3E99999A#32, 0x0#32), (0xBF333333#32, 0xBF800000#32)] : List _).all (fun (a, r) => F32.toIntegral 0 a == r) = true := by decide +kernel
+
+/-- `d2l`: toward zero, saturated at the range's ends, NaN to 0. -/
+theorem f64_toI64 :
+    ([(0x4415AF1D78B58C40#64, 0x7FFFFFFFFFFFFFFF#64), (0xC415AF1D78B58C40#64, 0x8000000000000000#64), (0xC3E0000000000000#64, 0x8000000000000000#64), (0x43E0000000000000#64, 0x7FFFFFFFFFFFFFFF#64), (0xC1E0000000000000#64, 0xFFFFFFFF80000000#64), (0xC1E0000000200000#64, 0xFFFFFFFF7FFFFFFF#64), (0x41E0000000000000#64, 0x80000000#64), (0xBFF8000000000000#64, 0xFFFFFFFFFFFFFFFF#64), (0x4007333333333333#64, 0x2#64), (0x7FF8000000000000#64, 0x0#64), (0xFFF0000000000000#64, 0x8000000000000000#64)] : List _).all (fun (a, r) => F64.toI64 a == r) = true := by decide +kernel
+
+/-- `d2i`: toward zero, saturated at the range's ends, NaN to 0. -/
+theorem f64_toI32 :
+    ([(0x4415AF1D78B58C40#64, 0x7FFFFFFF#32), (0xC415AF1D78B58C40#64, 0x80000000#32), (0xC3E0000000000000#64, 0x80000000#32), (0x43E0000000000000#64, 0x7FFFFFFF#32), (0xC1E0000000000000#64, 0x80000000#32), (0xC1E0000000200000#64, 0x80000000#32), (0x41E0000000000000#64, 0x7FFFFFFF#32), (0xBFF8000000000000#64, 0xFFFFFFFF#32), (0x4007333333333333#64, 0x2#32), (0x7FF8000000000000#64, 0x0#32), (0xFFF0000000000000#64, 0x80000000#32)] : List _).all (fun (a, r) => F64.toI32 a == r) = true := by decide +kernel
+
+/-- `Math.round` (F64): floor(x + 1/2) exactly, saturated, NaN to 0. -/
+theorem f64_round :
+    ([(0x4004000000000000#64, 0x3#64), (0xC004000000000000#64, 0xFFFFFFFFFFFFFFFE#64), (0x3FDFFFFFFFFFFFFF#64, 0x0#64), (0x4415AF1D78B58C40#64, 0x7FFFFFFFFFFFFFFF#64), (0xC415AF1D78B58C40#64, 0x8000000000000000#64), (0x7FF8000000000000#64, 0x0#64), (0x3FF8000000000000#64, 0x2#64), (0xBFF8000000000000#64, 0xFFFFFFFFFFFFFFFF#64), (0x401C000000000000#64, 0x7#64), (0x8000000000000000#64, 0x0#64), (0x7FF0000000000000#64, 0x7FFFFFFFFFFFFFFF#64), (0xFFF0000000000000#64, 0x8000000000000000#64), (0x41E65A0BC0000000#64, 0xB2D05E00#64), (0xC1E65A0BC0000000#64, 0xFFFFFFFF4D2FA200#64)] : List _).all (fun (a, r) => F64.round a == r) = true := by decide +kernel
+
+/-- `Math.round` (F32): floor(x + 1/2) exactly, saturated, NaN to 0. -/
+theorem f32_round :
+    ([(0x40200000#32, 0x3#32), (0xC0200000#32, 0xFFFFFFFE#32), (0x3F000000#32, 0x1#32), (0x60AD78EC#32, 0x7FFFFFFF#32), (0xE0AD78EC#32, 0x80000000#32), (0x7FC00000#32, 0x0#32), (0x3FC00000#32, 0x2#32), (0xBFC00000#32, 0xFFFFFFFF#32), (0x40E00000#32, 0x7#32), (0x80000000#32, 0x0#32), (0x7F800000#32, 0x7FFFFFFF#32), (0xFF800000#32, 0x80000000#32), (0x4F32D05E#32, 0x7FFFFFFF#32), (0xCF32D05E#32, 0x80000000#32)] : List _).all (fun (a, r) => F32.round a == r) = true := by decide +kernel
+
+/-- `Math.fma` (rounded once): random arguments; exact zeros and their signs; ∞ against ∞ and against finite values. -/
+theorem f64_fma :
+    ([(0xC22051A38097ADAA#64, 0xC0BA50B68571B3AD#64, 0x41340204CE041AB7#64, 0x42EAD6FC0DB81EE1#64), (0x3DED5A63E6C96642#64, 0x3E5DF719948CC5C2#64, 0xBDC1FF758A2D9F54#64, 0xBDC1FF75533477EE#64), (0xC1B3EDC20934DCF8#64, 0xBEFB7DF9FC9D1921#64, 0x3E268185ABA40B43#64, 0x40C11F1025189C63#64), (0xC181BC15E5641031#64, 0x418621E54D0824A6#64, 0x3D9E11A40E0132CC#64, 0xC318883031EE47D7#64), (0xC0E03D24B6577D53#64, 0x3E87160B02C2AFFD#64, 0x40801C040B3DB38B#64, 0x40801BF8541BB0D4#64), (0xBF34B100F770D824#64, 0x41659118CEA9FFEC#64, 0x41B3DCB77B12C6E5#64, 0x41B3DCA989180DC0#64), (0xC1FCB8D6F3B8DED4#64, 0x3FF74F6379D02A25#64, 0x3EA608AD008B2462#64, 0xC204EC1C1B0556A5#64), (0x40E7CE1B79066CDC#64, 0xC094093C55EEC354#64, 0xC2621C3B3E25225C#64, 0xC2621CB27BA55051#64), (0x3F37C03CF7DABCF2#64, 0xC263B48C12FD826E#64, 0x3EF56BCCFCB6DD42#64, 0xC1AD404B027E2932#64), (0x405345EE892FEC5C#64, 0xC207A9286C8736C0#64, 0xBE7DDDD4DBCC980A#64, 0xC26C804A3E4D2F0B#64), (0x3D87FABA7AC8506C#64, 0xBDB04246074AC2F4#64, 0xC13DA3A1DC55112F#64, 0xC13DA3A1DC55112F#64), (0x4051B2DA8856994C#64, 0x41139F5FBF490019#64, 0x4017F7F5EAF8686C#64, 0x4175B4AF26FAE4A8#64), (0xC0A47583A67B052B#64, 0xC20E10DACBD0F7E1#64, 0xC052D4E90D8C6A1C#64, 0x42C338F210C66052#64), (0x3F922B329093A175#64, 0x3E31D8CC243ED3D0#64, 0x4096F4E10BFFC764#64, 0x4096F4E10BFFC8A8#64), (0xC0DA1249544E3CAB#64, 0x4066FCD5242C6097#64, 0x40BD86DE1E31CD10#64, 0xC152B32E5B16F8DE#64), (0x3D9117CF0D97DE20#64, 0xBE248F3C2C57A01C#64, 0xBEE79A0E26A3BFDA#64, 0xBEE79A0E26A3BFDF#64), (0x8000000000000000#64, 0x3FF0000000000000#64, 0x8000000000000000#64, 0x8000000000000000#64), (0x3FF0000000000000#64, 0xBFF0000000000000#64, 0x3FF0000000000000#64, 0x0#64), (0x0#64, 0xBFF0000000000000#64, 0x8000000000000000#64, 0x8000000000000000#64), (0x8000000000000000#64, 0xBFF0000000000000#64, 0x8000000000000000#64, 0x0#64), (0x3FF0000000000000#64, 0x0#64, 0x8000000000000000#64, 0x0#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64, 0xFFF0000000000000#64, 0x7FF8000000000000#64), (0x7FF0000000000000#64, 0xFFF0000000000000#64, 0xFFF0000000000000#64, 0xFFF0000000000000#64), (0x7FF0000000000000#64, 0x7FF0000000000000#64, 0x7FF0000000000000#64, 0x7FF0000000000000#64), (0x7FF0000000000000#64, 0x4000000000000000#64, 0xFFF0000000000000#64, 0x7FF8000000000000#64), (0x0#64, 0x7FF0000000000000#64, 0x3FF0000000000000#64, 0x7FF8000000000000#64), (0x4000000000000000#64, 0x4008000000000000#64, 0x7FF0000000000000#64, 0x7FF0000000000000#64), (0x7FF0000000000000#64, 0xBFF0000000000000#64, 0x4014000000000000#64, 0xFFF0000000000000#64), (0x3FF0000000000001#64, 0x3FEFFFFFFFFFFFFF#64, 0xBFF0000000000000#64, 0x3C9FFFFFFFFFFFFE#64)] : List _).all (fun (a, b, c, r) => F64.fma a b c == r) = true := by decide +kernel
+
+/-- A binary32 NaN is one in binary32 (not read as a binary64), and the canonical NaN replaces any other. -/
+theorem f32_nan_format : F32.isNaN 0x7FC00000#32 = true ∧ F32.isNaN 0x7F800000#32 = false ∧
+    F32.canon 0x7F800001#32 = 0x7FC00000#32 ∧ F32.canon 0x3F800000#32 = 0x3F800000#32 ∧
+    F64.canon 0x7FF0000000000001#64 = 0x7FF8000000000000#64 := by decide +kernel
+
+/-- `dadd` at exact halves: ties go to the even neighbour. -/
+theorem f64_add_ties :
+    ([(0x3FF0000000000000#64, 0x3CA0000000000000#64, 0x3FF0000000000000#64), (0x3FF0000000000001#64, 0x3CA0000000000000#64, 0x3FF0000000000002#64), (0x3FF0000000000000#64, 0x3CB8000000000000#64, 0x3FF0000000000002#64), (0x4340000000000000#64, 0x3FF0000000000000#64, 0x4340000000000000#64), (0x4340000000000001#64, 0x3FF0000000000000#64, 0x4340000000000002#64)] : List _).all (fun (a, b, r) => F64.add a b == r) = true := by decide +kernel
+
+/-- `Math.pow` where its Javadoc fixes the result exactly (special cases, integer powers that are
+    doubles); `none` where it only bounds the error. -/
+theorem f64_pow :
+    ([(0x4000000000000000#64, 0x4024000000000000#64, some 0x4090000000000000#64), (0x4000000000000000#64, 0xC008000000000000#64, some 0x3FC0000000000000#64), (0xC000000000000000#64, 0x4008000000000000#64, some 0xC020000000000000#64), (0xBFF0000000000000#64, 0xC008000000000000#64, some 0xBFF0000000000000#64), (0xBFF0000000000000#64, 0xC000000000000000#64, some 0x3FF0000000000000#64), (0x3FF0000000000000#64, 0x7FF0000000000000#64, some 0x7FF8000000000000#64), (0x3FE0000000000000#64, 0x7FF0000000000000#64, some 0x0#64), (0x4000000000000000#64, 0x7FF0000000000000#64, some 0x7FF0000000000000#64), (0x4000000000000000#64, 0xFFF0000000000000#64, some 0x0#64), (0x3FE0000000000000#64, 0xFFF0000000000000#64, some 0x7FF0000000000000#64), (0xBFE0000000000000#64, 0x7FF0000000000000#64, some 0x0#64), (0xC000000000000000#64, 0x7FF0000000000000#64, some 0x7FF0000000000000#64), (0x4008000000000000#64, 0x403E000000000000#64, some 0x42E76838794F1720#64), (0x4024000000000000#64, 0x4036000000000000#64, some 0x4480F0CF064DD592#64), (0x8000000000000000#64, 0x4008000000000000#64, some 0x8000000000000000#64), (0x8000000000000000#64, 0xC008000000000000#64, some 0xFFF0000000000000#64), (0x8000000000000000#64, 0x4000000000000000#64, some 0x0#64), (0xC000000000000000#64, 0x3FE0000000000000#64, some 0x7FF8000000000000#64), (0x7FF8000000000000#64, 0x3FF0000000000000#64, some 0x7FF8000000000000#64), (0x4014000000000000#64, 0x3FF0000000000000#64, some 0x4014000000000000#64), (0xC008000000000000#64, 0x4000000000000000#64, some 0x4022000000000000#64), (0x4000000000000000#64, 0xC090C80000000000#64, some 0x1#64), (0x4008000000000000#64, 0x4041000000000000#64, none), (0x4000000000000000#64, 0x3FE0000000000000#64, none)] : List (F64 × F64 × Option F64)).all
+      (fun (a, b, r) => F64.pow? a b == r) = true := by decide +kernel
+
+/-- Quotients and a root whose truncated form is exactly between two neighbours, with a
+    remainder: there the rounding depends on the sticky bit (found by search; the expected
+    values are IEEE 754's).  The dividends are subnormal: few significant bits, few guard bits. -/
+theorem f32_div_sticky :
+    ([(0xA#32, 0x33099387#32, 0x314DCE5#32), (0x1#32, 0xF261601#32, 0x25454BA2#32), (0xD#32, 0x276DAFE0#32, 0xEE00695#32)]
+      : List _).all (fun (a, b, r) => F32.div a b == r) = true := by decide +kernel
+theorem f64_div_sticky :
+    ([(0x1E#64, 0x349C981947C89587#64, 0x870C9627851B96A#64), (0x2#64, 0x40CE36D1573E7CD#64, 0x38C1B92FE653B2B9#64)]
+      : List _).all (fun (a, b, r) => F64.div a b == r) = true := by decide +kernel
+theorem f32_sqrt_sticky : F32.sqrt 0x3D702086#32 = 0x3E77EFC1#32 := by decide +kernel
+
+/-! ### The class table and the combinators of the step -/
+
+/-- UTF-16 code units from groups of four hexadecimal digits, of either case. -/
+theorem unitsOfHex_units : unitsOfHex "1234abCDffff".toList = [0x1234, 0xABCD, 0xFFFF] := by decide
+
+/-- A small class table: 0 a plain class; 1 a hidden class (private: modifiers 0x1A); 2 a class
+    defined at run time; 3 a class with a static initialiser; 4 a class after which 3 is
+    initialised; 5 a class after which 0 is; 6 a class with static fields. -/
+def tTable : ClassTable := fun c =>
+  match c with
+  | 0 => some { name := "p/A", supers := [], fields := #[], module := "java.base" }
+  | 1 => some { name := "p/B", supers := [], fields := #[], hidden := true, modifiers := 0x1A }
+  | 2 => some { name := "p/C", supers := [], fields := #[], runtime := true }
+  | 3 => some { name := "p/D", supers := [], fields := #[], clinit := some 7 }
+  | 4 => some { name := "p/E", supers := [], fields := #[], initFirst := [3] }
+  | 5 => some { name := "p/F", supers := [], fields := #[], initFirst := [0] }
+  | 6 => some { name := "p/G", supers := [], fields := #[], statics := #[.int 0] }
+  | _ => none
+
+/-- Whether an initialisation can fail: yes with a static initialiser or static fields, or
+    one before it; no otherwise; yes when the depth is used up or the class is unknown. -/
+theorem canFail_cases :
+    tTable.canFail 3 3 = true ∧ tTable.canFail 3 4 = true ∧ tTable.canFail 3 5 = false ∧
+    tTable.canFail 3 6 = true ∧ tTable.canFail 3 0 = false ∧ tTable.canFail 0 0 = true ∧
+    tTable.canFail 3 9 = true ∧ tTable.canFail 1 4 = true := by decide
+
+/-- An unknown class is a subclass of nothing but itself, and neither hidden nor defined at run time. -/
+theorem unknown_class : tTable.isSub 9 0 = false ∧ tTable.isHiddenTy (.cls 9) = false ∧
+    tTable.isRuntimeTy (.cls 9) = false := by decide
+
+/-- The module and loader of a class, which a hidden class or one defined at run time does not
+    show; the message of an `ArrayStoreException` for such a class is not the JVM's to give. -/
+theorem placeOf_cases : tTable.placeOf (.cls 0) = some ("java.base", 0) ∧ tTable.placeOf (.cls 1) = none ∧
+    tTable.placeOf (.cls 2) = none ∧ tTable.storeMsg (.cls 1) = .opaque ∧ tTable.storeMsg (.cls 2) = .opaque := by
+  decide
+
+/-- An array type's `Class` modifiers: `final abstract` and the visibility of its element type
+    (private here: 0x1A % 8 = 2). -/
+theorem modifiersOf_array : tTable.modifiersOf (.arr (.cls 1)) = 0x412 ∧ tTable.modifiersOf (.arr (.prim .int)) = 0x411 := by decide
+
+/-- HotSpot's place texts: java.* modules of the bootstrap and platform loaders, jdk.* modules
+    of any built-in loader, the unnamed module of the application loader; nothing else. -/
+theorem placeText_cases :
+    ClassTable.placeText ("java.base", 0) = some "module java.base of loader 'bootstrap'" ∧
+    ClassTable.placeText ("java.sql", 2) = none ∧ ClassTable.placeText ("com.x", 2) = none ∧
+    ClassTable.placeText ("jdk.x", 2) = some "module jdk.x of loader 'app'" ∧
+    ClassTable.placeText ("", 2) = some "unnamed module of loader 'app'" := by decide +kernel
+
+/-- Entry 66 of a table in rows of 64 is the third of the second row. -/
+theorem tableGet_rows :
+    tableGet #[(Array.range 64).map (fun i => some i), #[some 100, some 101, some 102]] 66 = some 102 := by decide
+
+/-- `double` is a primitive type. -/
+theorem double_primitive : Ty.isPrimitive .double = true := by decide
+
+/-- An exception or an end of the run is handed on unchanged: after a request that did not
+    return (`thenOk`), that did neither return nor throw (`thenCall`), that did not throw (`thenThrew`). -/
+theorem then_hand_on :
+    thenOk (some (.threw 1 {})) (fun _ => some .stuck) = some (.threw 1 {}) ∧
+    thenCall (some (.exited 3#32 {})) .void (fun _ _ => some .stuck) (fun _ _ => some .stuck) = some (.exited 3#32 {}) ∧
+    thenThrew (some (.returned none {})) (fun _ _ => some .stuck) = some (.returned none {}) := by decide
+
+/-- An array is not caught by a handler for a class (it is no instance of one, as far as `catches` asks). -/
+theorem catches_array : Program.catches iProg { objs := #[.iarr .int #[]] } 0 0 = false := by decide
+
+/-! ### Native methods whose behaviour their Javadoc fixes -/
+
+/-- A native method of the model, in the small class table, the environment that answers 2. -/
+def nb (key : String) (args : List Value) (h : Heap := {}) : NativeResult := nativeBody twoEnv netMeta tTable key args h
+
+/-- The exception a native method makes the JVM raise. -/
+def sysOf : NativeResult → Option SysExn
+  | .sys e _ _ => some e
+  | _ => none
+
+/-- A heap with the `Class` object of `int` at 1. -/
+def intMirrorHeap : Heap := (({} : Heap).mirror tTable (.prim .int)).2
+
+/-- `System.identityHashCode(null)` is 0 ("The hash code for the null reference is zero"); an
+    object's hash code is the environment's, a question of its own. -/
+theorem identityHashCode_null :
+    numbered (nb "java/lang/System.identityHashCode:(Ljava/lang/Object;)I" [.ref .null]) = some (some (.int 0#32), #[], [], 0) := by
+  decide +kernel
+theorem hashCode_asks :
+    (numbered (nb "java/lang/Object.hashCode:()I" [.ref (.addr 0)] { objs := #[.obj 0 #[]] })).map (·.2.2.2) = some 1 ∧
+    (numbered (nb "java/lang/System.identityHashCode:(Ljava/lang/Object;)I" [.ref (.addr 0)] { objs := #[.obj 0 #[]] })).map (·.2.2.2) = some 1 := by
+  decide +kernel
+
+/-- `Adler32.update(adler, b)` adds the low eight bits of `b`. -/
+theorem adler32_low_byte :
+    numbered (nb "java/util/zip/Adler32.update:(II)I" [.int 1#32, .int 0x161#32]) = some (some (.int 0x00620062#32), #[], [], 0) := by
+  decide +kernel
+
+/-- `Array.get`: `NullPointerException` for `null`, `ArrayIndexOutOfBoundsException` at the length;
+    `Array.set` stores at the index, in the array given. -/
+theorem array_get_null :
+    sysOf (nb "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;" [.ref .null, .int 0#32]) = some .nullPointer := by
+  decide +kernel
+theorem array_get_length :
+    sysOf (nb "java/lang/reflect/Array.get:(Ljava/lang/Object;I)Ljava/lang/Object;" [.ref (.addr 0), .int 2#32]
+      { objs := #[.rarr (.cls 0) #[.null, .null]] }) = some .arrayIndex := by
+  decide +kernel
+theorem array_set_element :
+    numbered (nb "java/lang/reflect/Array.set:(Ljava/lang/Object;ILjava/lang/Object;)V" [.ref (.addr 1), .int 1#32, .ref .null]
+      { objs := #[.rarr (.cls 0) #[.addr 0, .addr 0], .rarr (.cls 0) #[.addr 0, .addr 0]] }) =
+    some (none, #[.rarr (.cls 0) #[.addr 0, .addr 0], .rarr (.cls 0) #[.addr 0, .null]], [], 0) := by
+  decide +kernel
+
+/-- `Array.newArray`: a negative length raises `NegativeArraySizeException`; zero is a length. -/
+theorem newArray_negative :
+    sysOf (nb "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;" [.ref (.addr 1), .int (-1#32)] intMirrorHeap) =
+      some .negativeArraySize := by
+  decide +kernel
+theorem newArray_empty :
+    (match nb "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;" [.ref (.addr 1), .int 0#32] intMirrorHeap with
+     | .ret v h => some (v, h.objs.back?) | _ => none) = some (some (.ref (.addr 2)), some (.iarr .int #[])) := by
+  decide +kernel
+
+/-- `Object.notify` without the monitor raises `IllegalMonitorStateException`; with it, nothing. -/
+theorem notify_not_owner : sysOf (nb "java/lang/Object.notify:()V" [.ref (.addr 0)] { objs := #[.obj 0 #[]] }) = some .illegalMonitorState := by
+  decide +kernel
+theorem notify_owner :
+    numbered (nb "java/lang/Object.notify:()V" [.ref (.addr 0)] { objs := #[.obj 0 #[]], locks := [(0, 1)] }) = some (none, #[.obj 0 #[]], [], 0) := by
+  decide +kernel
+
+/-- `Class.isHidden` of `int.class` is false. -/
+theorem isHidden_int :
+    (numbered (nb "java/lang/Class.isHidden:()Z" [.ref (.addr 1)] intMirrorHeap)).map (·.1) = some (some (.int 0#32)) := by
+  decide +kernel
+
+/-! ### Access control at resolution (JVMS §5.4.4)
+
+Classes of one module "m": 0 `p/A` and 1 `p/B` in one package and one nest; 2 `q/C` public and
+3 `q/D` not, of another package; 4 `r/S` public, with the subclasses 5 `s/K` and 6 `t/L`;
+7 `u/M` public, of the module "n".  The
+callers are the `Class` objects of 0 (at 1) and of 5 (at 2). -/
+
+def aTable : ClassTable := fun c =>
+  match c with
+  | 0 => some { name := "p/A", supers := [], fields := #[], module := "m" }
+  | 1 => some { name := "p/B", supers := [], fields := #[], module := "m" }
+  | 2 => some { name := "q/C", supers := [], fields := #[], module := "m" }
+  | 3 => some { name := "q/D", supers := [], fields := #[], module := "m" }
+  | 4 => some { name := "r/S", supers := [], fields := #[], module := "m" }
+  | 5 => some { name := "s/K", supers := [4], fields := #[], module := "m" }
+  | 6 => some { name := "t/L", supers := [4], fields := #[], module := "m" }
+  | 7 => some { name := "u/M", supers := [], fields := #[], module := "n" }
+  | _ => none
+def aMeta : Meta :=
+  { netMeta with
+    classFlags := fun c => if c = 2 ∨ c = 4 ∨ c = 6 ∨ c = 7 then 1 else 0
+    nestHost := fun c => if c ≤ 1 then some 0 else none }
+def aHeap : Heap := ((({} : Heap).mirror aTable (.cls 0)).2.mirror aTable (.cls 5)).2
+/-- May the caller refer through class `c` to a member of `d` with these access flags? -/
+def acc (caller : Ref) (c d m : Nat) := memberAccess aMeta aTable aHeap caller c d m
+
+theorem access_cases :
+    [acc .null 3 3 0, acc (.addr 1) 1 1 0, acc (.addr 1) 2 2 1, acc (.addr 1) 2 2 0, acc (.addr 1) 3 3 1,
+     acc (.addr 1) 1 1 2, acc (.addr 1) 2 2 2, acc (.addr 2) 5 4 4, acc (.addr 2) 4 4 4, acc (.addr 2) 6 4 4,
+     acc (.addr 2) 6 4 12, acc (.addr 1) 4 4 4, acc (.addr 1) 1 1 1, acc (.addr 1) 7 7 1] =
+    -- no caller; package access; public member of a public class; package member of another
+    -- package; public member of a class that is not public; private in the nest; private,
+    -- nest unknown; protected through the caller's class, through the declaring class, through
+    -- a sibling subclass (not an instance member), the same when static; protected without
+    -- being a subclass; public in the package; a public class of another module (whether "m"
+    -- reads "n" and "n" exports the package, the model does not know)
+    [some true, some true, some true, some false, some false, some true, none, some true, some true,
+     some false, some true, some false, some true, none] := by
+  decide +kernel
+
+/-! ### Helpers of the native methods -/
+
+/-- `System.arraycopy`'s bounds: no position or length negative, both ranges inside their arrays. -/
+theorem copyInRange_cases :
+    copyInRange 1#32 0#32 2#32 3 2 = true ∧ copyInRange 2#32 0#32 2#32 3 5 = false ∧ copyInRange 0#32 1#32 2#32 3 2 = false ∧
+    copyInRange (-1#32) 0#32 1#32 3 3 = false ∧ copyInRange 0#32 (-1#32) 1#32 3 3 = false ∧
+    copyInRange 0#32 0#32 (-1#32) 3 3 = false := by decide
+
+/-- UTF-8 to UTF-16: one, two, three and four bytes (the last a surrogate pair); U+FFFF and
+    U+10000 on either side of the pairs. -/
+theorem utf16OfUtf8_cases :
+    utf16OfUtf8 [0x7F] = [127] ∧ utf16OfUtf8 [0xC2, 0x80] = [128] ∧ utf16OfUtf8 [0xE2, 0x82, 0xAC] = [8364] ∧
+    utf16OfUtf8 [0xF0, 0x9F, 0x98, 0x80] = [55357, 56832] := by decide
+theorem utf16OfCode_cases : utf16OfCode 65535 = [65535] ∧ utf16OfCode 65536 = [55296, 56320] := by decide
+
+/-- Multicast addresses: IPv4 224.0.0.0 to 239.255.255.255, IPv6 ff00::/8. -/
+theorem isGroupAddr_cases :
+    isGroupAddr [224, 0, 0, 1] = true ∧ isGroupAddr [239, 255, 255, 255] = true ∧ isGroupAddr [240, 0, 0, 0] = false ∧
+    isGroupAddr [223, 0, 0, 0] = false ∧ isGroupAddr ([255] ++ List.replicate 15 0) = true ∧
+    isGroupAddr ([254] ++ List.replicate 15 0) = false ∧ isGroupAddr [255, 0, 0, 0] = false := by decide
+
+/-- New arrays (`Array.newInstance`) start out zero. -/
+theorem newArrayOf_zero :
+    newArrayOf (.prim .int) 2 = some (.iarr .int #[0, 0]) ∧ newArrayOf .long 2 = some (.larr false #[0, 0]) ∧
+    newArrayOf .double 2 = some (.larr true #[0, 0]) := by decide
+
+/-- The message of an `ArrayStoreException` of `arraycopy` is not the model's to give when
+    either element type is a hidden class or one defined at run time. -/
+theorem arraycopyElemMsg_opaque :
+    arraycopyElemMsg tTable (.cls 1) (.cls 0) = .opaque ∧ arraycopyElemMsg tTable (.cls 2) (.cls 0) = .opaque ∧
+    arraycopyElemMsg tTable (.cls 0) (.cls 1) = .opaque ∧ arraycopyElemMsg tTable (.cls 0) (.cls 2) = .opaque := by decide
+
+/-- Unless a program's reflective data says otherwise, no class has a finalizer and no frame
+    is hidden or native. -/
+theorem meta_defaults : netMeta.finalizes 0 = false ∧ netMeta.hiddenFrame 0 "x" = false ∧ netMeta.nativeFrame 0 "x" = false := by
+  decide
+
+/-- The 4-byte UTF-8 form takes every bit of its last three bytes (U+1F601). -/
+theorem utf16OfUtf8_four : utf16OfUtf8 [0xF0, 0x9F, 0x98, 0x81] = [55357, 56833] := by decide
+
+/-- A resource `X.class` of the image: `X` a class the model knows, or a `module-info`. -/
+theorem imageClassFile_cases :
+    imageClassFile netMeta "java/net/ModelNet.class" = true ∧ imageClassFile netMeta "module-info.class" = true ∧
+    imageClassFile netMeta "java/net/Other.class" = false ∧ imageClassFile netMeta "java/net/ModelNet" = false := by
+  decide +kernel
+
+/-- A type is assignable to itself and to its supertypes only. -/
+theorem assignable_cases : tTable.assignable (.cls 0) (.cls 0) = true ∧ tTable.assignable (.cls 0) (.cls 1) = false := by
+  decide
+
+/-- `dcmpg`-based "less than" is false when an operand is NaN (`dcmpl` would say less). -/
+theorem ltD_nan : F64.ltD 0x7FF8000000000000#64 0x3FF0000000000000#64 = false ∧
+    F64.ltD 0#64 0x3FF0000000000000#64 = true := by decide
+
+/-- `arraycopy` from an object that is no array: the message names its class, unless the class is
+    hidden or one of the run time's own. -/
+theorem arraycopyKindMsg_cases :
+    arraycopyKindMsg tTable { objs := #[.obj 1 #[], .obj 1 #[]] } 0 1 = .opaque ∧
+    arraycopyKindMsg tTable { objs := #[.obj 2 #[], .obj 2 #[]] } 0 1 = .opaque ∧
+    arraycopyKindMsg tTable { objs := #[.obj 0 #[], .obj 0 #[]] } 0 1 ≠ .opaque := by decide
+
+/-- Socket 7 after a change of its group memberships (the system agrees: `sayEnv 0`). -/
+def groupStep (h : Heap) (add : Bool) (list : String) (src : List Nat) : Heap :=
+  match groupChange (sayEnv 0) h 7 add list [224, 0, 0, 1] 4 0 src with
+  | .ret _ h' => h'
+  | _ => {}
+def gJoined : Heap := groupStep {} true "members" []
+
+/-- Joining a group for every sender takes their datagrams there; leaving it (which answers 0)
+    stops that; blocking one sender stops only that sender's. -/
+theorem group_cases :
+    gJoined.takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 9] = true ∧
+    gJoined.takesGroup 7 [224, 0, 0, 2] 4 0 [10, 0, 0, 9] = false ∧
+    (groupStep gJoined false "members" []).takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 9] = false ∧
+    (groupStep gJoined true "blocked" [10, 0, 0, 9]).takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 9] = false ∧
+    (groupStep gJoined true "blocked" [10, 0, 0, 9]).takesGroup 7 [224, 0, 0, 1] 4 0 [10, 0, 0, 8] = true ∧
+    (match groupChange (sayEnv 0) gJoined 7 false "members" [224, 0, 0, 1] 4 0 [] with
+     | .ret (some (.int x)) _ => x == 0#32 | _ => false) = true := by decide
+
+/-! ### `MethodHandleNatives.resolve` (HotSpot's `MethodHandles::resolve_MemberName`)
+
+A class table with `p/A` (3), an interface `p/I` (4), `p/B` (5: extends `p/A`, implements
+`p/I`), `p/C` (10: its superclass 11 is not in the table), `MemberName` (6), `MethodType` (7),
+`ResolvedMethodName` (8), `MethodHandle` (9) and `jvm2lean/Boot` (12). -/
+
+def rTable : ClassTable := fun c =>
+  match c with
+  | 3 => some { name := "p/A", supers := [], fields := #[] }
+  | 4 => some { name := "p/I", supers := [], fields := #[], isInterface := true }
+  | 5 => some { name := "p/B", super := some 3, supers := [3, 4], fields := #[] }
+  | 6 => some { name := "java/lang/invoke/MemberName", supers := [], fieldNames := ["clazz", "name", "type", "flags", "method"],
+                fields := #[.ref .null, .ref .null, .ref .null, .int 0#32, .ref .null] }
+  | 7 => some { name := "java/lang/invoke/MethodType", supers := [], fieldNames := ["rtype", "ptypes"],
+                fields := #[.ref .null, .ref .null] }
+  | 8 => some { name := "java/lang/invoke/ResolvedMethodName", supers := [], fieldNames := ["vmholder"], fields := #[.ref .null] }
+  | 9 => some { name := "java/lang/invoke/MethodHandle", supers := [], fields := #[] }
+  | 10 => some { name := "p/C", super := some 11, supers := [11], fields := #[] }
+  | 12 => some { name := "jvm2lean/Boot", supers := [], fields := #[] }
+  | _ => none
+
+def rField (name : String) (mods : Nat) (trusted : Bool := false) : FieldMeta :=
+  { name, ty := some (.prim .int), modifiers := mods, trustedFinal := trusted, signature := none, annotated := false }
+def rExec (name : String) (mods : Nat) (cs : Bool := false) : ExecMeta :=
+  { name, id := none, params := [], ret := some .void, exceptions := [], modifiers := mods, signature := none,
+    annotated := false, paramAnnotated := false, hasDefault := false, callerSensitive := cs }
+
+/-- `p/A`: static final `x` (trusted), `y`, static `s`; static caller-sensitive `m`, `public final v`,
+    caller-sensitive `w`, a constructor.  `p/I` declares `q` and `z`, `p/B` declares `z`; class
+    11 declares `u`.  `Boot`'s helpers that throw the errors of resolution: 1 to 4. -/
+def rMeta : Meta :=
+  { netMeta with
+    fields := fun c => match c with
+      | 3 => [rField "x" 24 true, rField "y" 1, rField "s" 8]
+      | 4 => [rField "q" 25, rField "z" 25]
+      | 5 => [rField "z" 1]
+      | _ => []
+    execs := fun c => match c with
+      | 3 => [rExec "m" 9 true, rExec "v" 17, rExec "w" 1 true, rExec "<init>" 1]
+      | 11 => [rExec "u" 1]
+      | _ => []
+    classNamed := fun s =>
+      if s = "jvm2lean/Boot" then some 12 else if s = "java/lang/invoke/ResolvedMethodName" then some 8 else none
+    declared := fun c s =>
+      if c ≠ 12 then none
+      else if s = "noSuchFieldError:(Ljava/lang/String;)V" then some 1
+      else if s = "noSuchMethodError:(Ljava/lang/String;)V" then some 2
+      else if s = "illegalAccessError:(Ljava/lang/String;)V" then some 3
+      else if s = "incompatibleClassChange:(Ljava/lang/String;)V" then some 4 else none }
+
+/-- A heap with a `MemberName` (its address first) for member `name` of class `c` with these
+    flags; its type is `int` for a field, `()V` for a method. -/
+def rHeap (c : Nat) (name : String) (flags : Nat) : Nat × Heap :=
+  let (ca, h1) := ({} : Heap).mirror rTable (.cls c)
+  let (na, h2) := h1.newString name
+  let tyh : Nat × Heap :=
+    bif decide ((flags / 262144) % 2 = 1) then h2.mirror rTable (.prim .int)
+    else
+      let vh := h2.mirror rTable .void
+      let h4 := vh.2.alloc (.rarr (.cls Cls.class_) #[])
+      (h4.size, h4.alloc (.obj 7 #[.ref (.addr vh.1), .ref (.addr vh.2.size)]))
+  (tyh.2.size, tyh.2.alloc (.obj 6 #[.ref (.addr ca), .ref (.addr na), .ref (.addr tyh.1), .int (BitVec.ofNat 32 flags), .ref .null]))
+
+/-- Resolve that `MemberName` (no caller: no access check), speculatively or not, through the
+    native method. -/
+def rRes (c : Nat) (name : String) (flags : Nat) (spec : Bool := false) : NativeResult :=
+  nativeBody twoEnv rMeta rTable
+    "java/lang/invoke/MethodHandleNatives.resolve:(Ljava/lang/invoke/MemberName;Ljava/lang/Class;IZ)Ljava/lang/invoke/MemberName;"
+    [.ref (.addr (rHeap c name flags).1), .ref .null, .int 0#32, .int (bif spec then 1#32 else 0#32)] (rHeap c name flags).2
+
+/-- The flags and the class of the resolved `MemberName`. -/
+def rOut : NativeResult → Option (Nat × Option Ty)
+  | .ret (some (.ref (.addr a))) h =>
+    (match h.field? rTable a "flags", h.field? rTable a "clazz" with
+     | some (.int f), some (.ref r) => some (f.toNat, h.mirrorTy? r)
+     | _, _ => none)
+  | _ => none
+/-- The helper of `Boot` that throws the `LinkageError`, called with a new message object. -/
+def rErr : NativeResult → Option Nat
+  | .call (.static 12 g) [.ref (.addr a)] h => (match h.get? a with | some (.opaque _) => some g | _ => none)
+  | _ => none
+def rFails : NativeResult → Bool
+  | .fail _ => true
+  | _ => false
+
+
+/-- Fields: the flags are the field's modifiers, `IS_FIELD`, the reference kind (getfield 1,
+    getstatic 2, putfield 3, putstatic 4, by whether the field is static and whether the
+    reference writes) and `TRUSTED_FINAL`; a field of the class itself is found even where an
+    interface declares one of that name; one only an interface declares is beyond the model;
+    no such field: `NoSuchFieldError`, or `null` when resolution is speculative. -/
+theorem resolve_fields :
+    rOut (rRes 3 "x" (262144 + 2 * 16777216)) = some (24 + 262144 + 2 * 16777216 + 2097152, some (.cls 3)) ∧
+    rOut (rRes 3 "x" (262144 + 4 * 16777216)) = some (24 + 262144 + 4 * 16777216 + 2097152, some (.cls 3)) ∧
+    rOut (rRes 3 "y" (262144 + 3 * 16777216)) = some (1 + 262144 + 3 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 5 "z" (262144 + 1 * 16777216)) = some (1 + 262144 + 1 * 16777216, some (.cls 5)) ∧
+    rOut (rRes 3 "s" (262144 + 2 * 16777216)) = some (8 + 262144 + 2 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 5 "y" (262144 + 1 * 16777216)) = some (1 + 262144 + 1 * 16777216, some (.cls 3)) ∧
+    rFails (rRes 5 "q" (262144 + 1 * 16777216)) = true ∧
+    rErr (rRes 5 "nope" (262144 + 1 * 16777216)) = some 1 ∧
+    rErr (rRes 3 "nope" (262144 + 2 * 16777216)) = some 1 ∧
+    (match rRes 3 "nope" (262144 + 2 * 16777216) true with | .ret (some (.ref .null)) _ => true | _ => false) = true := by
+  decide +kernel
+
+/-- Methods: modifiers, `IS_METHOD` or `IS_CONSTRUCTOR`, `CALLER_SENSITIVE`, the reference kind
+    (a final method, a constructor: invokespecial 7; else invokevirtual 5), the declaring class
+    (here one the table does not have); the JVM's linkers; no such method: `NoSuchMethodError`
+    (also for a `linkTo...` of a class the table does not have). -/
+theorem resolve_methods :
+    rOut (rRes 3 "m" (65536 + 6 * 16777216)) = some (9 + 65536 + 6 * 16777216 + 1048576, some (.cls 3)) ∧
+    rOut (rRes 3 "v" (65536 + 5 * 16777216)) = some (17 + 65536 + 7 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 3 "w" (65536 + 5 * 16777216)) = some (1 + 65536 + 5 * 16777216 + 1048576, some (.cls 3)) ∧
+    rOut (rRes 3 "<init>" (131072 + 7 * 16777216)) = some (1 + 131072 + 7 * 16777216, some (.cls 3)) ∧
+    rOut (rRes 10 "u" (65536 + 5 * 16777216)) = some (1 + 65536 + 5 * 16777216, some (.cls 11)) ∧
+    rOut (rRes 9 "linkToStatic" (65536 + 6 * 16777216)) = some (4376 + 65536 + 6 * 16777216, some (.cls 9)) ∧
+    rErr (rRes 13 "linkToStatic" (65536 + 6 * 16777216)) = some 2 := by
+  decide +kernel
+
+/-! ### Finding classes by name -/
+
+/-- `tTable` with `p/H` (20) of loader 2 and a `Reference` class (21). -/
+def fTable : ClassTable := fun c =>
+  if c = 20 then some { name := "p/H", supers := [], fields := #[], loader := 2 }
+  else if c = 21 then some { name := "java/lang/ref/WeakReference", supers := [], fieldNames := ["referent"], fields := #[.ref .null] }
+  else tTable c
+/-- The program has `p/A` (0), the hidden `p/B` (1) and `p/H`; the run-time image has `p/Q` (of
+    the boot loader) and `p/R` (of loader 1) outside the program; `Boot` throws
+    `ClassNotFoundException` with helper 5. -/
+def fMeta : Meta :=
+  { netMeta with
+    classNamed := fun s =>
+      if s = "p/A" then some 0 else if s = "p/B" then some 1 else if s = "p/H" then some 20
+      else if s = "jvm2lean/Boot" then some 12 else none
+    otherClass := fun s => if s = "p/Q" then some 0 else if s = "p/R" then some 1 else none
+    declared := fun c s => if c = 12 ∧ s = "classNotFound:(Ljava/lang/String;)V" then some 5 else none }
+
+/-- 0: `null`; 1: a `Class` object; 2: `ClassNotFoundException`; 3: beyond the model. -/
+def fAns : NativeResult → Nat
+  | .ret (some (.ref .null)) _ => 0
+  | .ret (some (.ref (.addr _))) _ => 1
+  | .call (.static 12 5) _ _ => 2
+  | .fail _ => 3
+  | _ => 4
+/-- Look up name `s` with the loader of number `k` (0: `null`, the bootstrap loader). -/
+def fFind (key : String) (s : String) (k : Nat) : Nat :=
+  let l := ({} : Heap).loaderObj k
+  let n := l.2.newString s
+  let args : List Value :=
+    if key = "boot" then [.ref (.addr n.1)]
+    else if key = "loaded" then [.ref l.1, .ref (.addr n.1)]
+    else [.ref (.addr n.1), .ref l.1]
+  let key :=
+    if key = "boot" then "java/lang/ClassLoader.findBootstrapClass:(Ljava/lang/String;)Ljava/lang/Class;"
+    else if key = "loaded" then "java/lang/ClassLoader.findLoadedClass0:(Ljava/lang/String;)Ljava/lang/Class;"
+    else "jvm2lean/Boot.findClass:(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;"
+  fAns (nativeBody twoEnv fMeta fTable key args n.2)
+
+/-- The bootstrap loader finds a class of its own by its binary name (dots), not a hidden class
+    and not a name with slashes; a class loaded before is found likewise.  `Class.forName`: an
+    array name that is not `[L...;` names no class; a class of the image outside the program
+    is beyond the model unless the boot loader may not see it (another loader's) or the name
+    has a slash; a class of a loader above the one asked is beyond the model. -/
+theorem find_classes :
+    [fFind "boot" "p.A" 0, fFind "boot" "p/A" 0, fFind "boot" "p.B" 0,
+     fFind "loaded" "p.A" 0, fFind "loaded" "p/A" 0, fFind "loaded" "p.B" 0,
+     fFind "forName" "[Ip.Q;" 0, fFind "forName" "[Lp.Q;" 0, fFind "forName" "p.R" 0, fFind "forName" "p.Q" 0,
+     fFind "forName" "p/Q" 0, fFind "forName" "p.H" 1] =
+    [1, 0, 0, 1, 0, 0, 2, 3, 2, 3, 2, 3] := by decide +kernel
+
+/-- `Reference.refersTo0`, `PhantomReference.refersTo0`: is the argument the referent? -/
+def refersTo (o : Ref) (cls : String := "Reference") : Option (Option Value) :=
+  match nativeBody twoEnv fMeta fTable ("java/lang/ref/" ++ cls ++ ".refersTo0:(Ljava/lang/Object;)Z") [.ref (.addr 0), .ref o]
+      { objs := #[.obj 21 #[.ref (.addr 1)], .obj 0 #[]] } with
+  | .ret v _ => some v
+  | _ => none
+theorem refersTo0_cases : refersTo (.addr 1) = some (boolVal true) ∧ refersTo .null = some (boolVal false) ∧
+    refersTo (.addr 1) "PhantomReference" = some (boolVal true) ∧ refersTo .null "PhantomReference" = some (boolVal false) := by
+  decide +kernel
+
+/-- `FileInputStream.isRegularFile0`: a descriptor of which the model has the data (other than 0,
+    standard input) is a regular file; for others the environment answers (here: no). -/
+def regTable : ClassTable := fun c =>
+  if c = 22 then some { name := "java/io/FileDescriptor", supers := [], fieldNames := ["fd"], fields := #[.int 0#32] }
+  else fTable c
+def isRegular (n : Nat) : Option (Option Value) :=
+  match nativeBody twoEnv fMeta regTable "java/io/FileInputStream.isRegularFile0:(Ljava/io/FileDescriptor;)Z"
+      [.ref .null, .ref (.addr 0)]
+      { objs := #[.obj 22 #[.int (BitVec.ofNat 32 n)]], named := [("descriptor 3 data", 0), ("descriptor 0 data", 0)] } with
+  | .ret v _ => some v
+  | _ => none
+theorem isRegularFile0_cases :
+    isRegular 3 = some (boolVal true) ∧ isRegular 0 = some (boolVal false) ∧ isRegular 5 = some (boolVal false) := by
+  decide +kernel
+
+/-- `FileOutputStream.writeBytes`, `RandomAccessFile.writeBytes0`: a range of the array that is
+    not inside it is `IndexOutOfBoundsException` (`Boot`'s helper 6), whatever the stream. -/
+def ioMeta : Meta :=
+  { fMeta with declared := fun c s => if c = 12 ∧ s = "indexOutOfBounds:(Ljava/lang/String;)V" then some 6 else none }
+def writeOOB (key : String) (rest : List Value) : Bool :=
+  match nativeBody twoEnv ioMeta fTable key ([.ref .null, .ref (.addr 0)] ++ rest) { objs := #[.iarr .byte #[0#32, 0#32]] } with
+  | .call (.static 12 6) _ _ => true
+  | _ => false
+theorem write_bounds :
+    writeOOB "java/io/FileOutputStream.writeBytes:([BIIZ)V" [.int 0#32, .int 5#32, .int 0#32] = true ∧
+    writeOOB "java/io/FileOutputStream.writeBytes:([BIIZ)V" [.int 1#32, .int 1#32, .int 0#32] = false ∧
+    writeOOB "java/io/RandomAccessFile.writeBytes0:([BII)V" [.int 0#32, .int 5#32] = true ∧
+    writeOOB "java/io/RandomAccessFile.writeBytes0:([BII)V" [.int 1#32, .int 1#32] = false := by
+  decide +kernel
+
+/-- `FileInputStream.available0` and `readBytes`: standard input and a pipe deliver as much as
+    the environment says (here 2, of `available`; 1 + 2 bytes, of a read), a regular file all
+    that is left (5 bytes).  Object 0 is the stream, 1 its `FileDescriptor`; descriptor 3 is a
+    file of 5 bytes (or a pipe holding them), and standard input holds 5 bytes. -/
+def inTable : ClassTable := fun c =>
+  if c = 23 then some { name := "java/io/FileInputStream", supers := [], fieldNames := ["fd"], fields := #[.ref .null] }
+  else regTable c
+def inHeap (fd : Nat) (pipe : Bool) : Heap :=
+  { objs := #[.obj 23 #[.ref (.addr 1)], .obj 22 #[.int (BitVec.ofNat 32 fd)],
+      .iarr .byte #[0#32, 0#32, 0#32, 0#32, 0#32, 0#32, 0#32, 0#32], .larr false #[0#64],
+      .iarr .byte #[1#32, 2#32, 3#32, 4#32, 5#32]],
+    named := [("descriptor 3", 3), ("descriptor 3 data", 4)] ++ (if pipe then [("descriptor 3 pipe", 0)] else []) }
+def inCount (key : String) (args : List Value) (fd : Nat) (pipe : Bool) : Option Nat :=
+  match nativeBody { twoEnv with stdin := [65, 66, 67, 68, 69] } fMeta inTable key (.ref (.addr 0) :: args) (inHeap fd pipe) with
+  | .ret (some (.int v)) _ => some v.toNat
+  | _ => none
+theorem stdin_delivers_choice :
+    [inCount "java/io/FileInputStream.available0:()I" [] 0 false,
+     inCount "java/io/FileInputStream.available0:()I" [] 3 false,
+     inCount "java/io/FileInputStream.available0:()I" [] 3 true,
+     inCount "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 2), .int 0#32, .int 8#32] 0 false,
+     inCount "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 2), .int 0#32, .int 8#32] 3 false,
+     inCount "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 2), .int 0#32, .int 8#32] 3 true] =
+    [some 2, some 5, some 2, some 3, some 5, some 3] := by
+  decide +kernel
+
+/-- `Thread.sleepNanos0`: the time the run has waited grows by the time slept (from 10 to 17). -/
+def sleepTable : ClassTable := fun c =>
+  if c = 24 then some { name := "java/lang/Thread", supers := [], fieldNames := ["interrupted"], fields := #[.int 0#32] }
+  else tTable c
+theorem sleep_waits :
+    (match nativeBody twoEnv netMeta sleepTable "java/lang/Thread.sleepNanos0:(J)V" [.long 7#64]
+        { objs := #[.obj 24 #[.int 0#32]], thread := some 0, waited := 10 } with
+     | .ret none h => h.waited
+     | _ => 0) = 17 := by
+  decide +kernel
+
+/-- `Array.newArray`, `Array.multiNewArray`: an array type has at most 255 dimensions — an
+    array of `int` with 254 dimensions has elements of a type that may be; one with 255 does
+    not; 255 lengths make an array type that may be, 256 do not. -/
+def arrNews (d : Nat) : Bool :=
+  let (a, h) := ({} : Heap).mirror tTable (arrTimes d (.prim .int))
+  match nativeBody twoEnv netMeta tTable "java/lang/reflect/Array.newArray:(Ljava/lang/Class;I)Ljava/lang/Object;"
+      [.ref (.addr a), .int 0#32] h with
+  | .ret _ _ => true
+  | _ => false
+def arrMulti (n : Nat) : Bool :=
+  let (a, h) := ({} : Heap).mirror tTable (.prim .int)
+  match nativeBody twoEnv netMeta tTable "java/lang/reflect/Array.multiNewArray:(Ljava/lang/Class;[I)Ljava/lang/Object;"
+      [.ref (.addr a), .ref (.addr h.size)] (h.alloc (.iarr .int (Array.replicate n 0#32))) with
+  | .ret _ _ => true
+  | _ => false
+theorem array_dims : arrNews 254 = true ∧ arrNews 255 = false ∧ arrMulti 255 = true ∧ arrMulti 256 = false := by
+  decide +kernel
+
+/-- `System.mapLibraryName`: a name of 240 characters is mapped, one of 241 is too long. -/
+def libName (n : Nat) : Bool :=
+  let (a, h) := ({} : Heap).newStringUnits (List.replicate n 97)
+  match nativeBody twoEnv { netMeta with platformConst := fun s => if s = "java/lang/System.mapLibraryName" then some 0 else none }
+      tTable "java/lang/System.mapLibraryName:(Ljava/lang/String;)Ljava/lang/String;" [.ref (.addr a)] h with
+  | .ret _ _ => true
+  | _ => false
+theorem libName_length : libName 240 = true ∧ libName 241 = false := by decide +kernel
+
+/-- `Boot.proxyClassFile`: the generated class file with the name in place — its constant-pool
+    entry (tag 1, the length in two bytes, the name in internal form) between the pieces; a
+    name with a character beyond ASCII (or NUL) is not modelled, DEL is ASCII. -/
+def pxMeta : Meta := { netMeta with proxies := [([0], 17, 5)], definable := [(5, [[9], [8]])] }
+def pxFile (name : List Nat) : Option (List Nat) :=
+  let (m, h1) := ({} : Heap).mirror tTable (.cls 0)
+  let (na, h2) := h1.newStringUnits name
+  match nativeBody twoEnv pxMeta tTable "jvm2lean/Boot.proxyClassFile:(Ljava/lang/String;[Ljava/lang/Object;I)[B"
+      [.ref (.addr na), .ref (.addr h2.size), .int 17#32] (h2.alloc (.rarr (.cls 2) #[.addr m])) with
+  | .ret (some (.ref (.addr b))) h =>
+    (match h.get? b with
+     | some (.iarr _ d) => some ((d.toList.take 4).map fun x => x.toNat % 256)
+     | _ => none)
+  | _ => none
+theorem proxy_names :
+    [pxFile [112, 46, 88], pxFile (112 :: 46 :: List.replicate 298 65), pxFile [112, 46, 127],
+     pxFile [112, 46, 200], pxFile [112, 0]] =
+    [some [9, 1, 0, 3], some [9, 1, 1, 44], some [9, 1, 0, 3], none, none] := by
+  decide +kernel
+
+/-- `Boot.reflAllocate` (`Constructor.newInstance`): an interface or an abstract class (modifier
+    0x400) is not instantiated, another class is (0x800 is not abstract).  `Boot.reflReturnKind`:
+    `boolean` is kind 1.  `p/A` (3) has a constructor and a method returning `boolean`;
+    object `a + 1` stands for one of them (class 25, `clazz` and `slot`). -/
+def instTable (m : Nat) (iface : Bool) : ClassTable := fun c =>
+  if c = 3 then some { name := "p/A", supers := [], fields := #[], modifiers := m, isInterface := iface }
+  else if c = 25 then some { name := "java/lang/reflect/Constructor", supers := [], fieldNames := ["clazz", "slot"], fields := #[.ref .null, .int 0#32] }
+  else tTable c
+def instMeta : Meta := { netMeta with execs := fun c => if c = 3 then [rExec "<init>" 1, { rExec "f" 1 with ret := some (.prim .bool) }] else [] }
+def reflOn (key : String) (m : Nat) (iface : Bool) (slot : I32) : NativeResult :=
+  let (a, h) := ({} : Heap).mirror (instTable m iface) (.cls 3)
+  nativeBody twoEnv instMeta (instTable m iface) key [.ref (.addr h.size)] (h.alloc (.obj 25 #[.ref (.addr a), .int slot]))
+def allocates (m : Nat) (iface : Bool) : Bool :=
+  match reflOn "jvm2lean/Boot.reflAllocate:(Ljava/lang/reflect/Constructor;)Ljava/lang/Object;" m iface 0#32 with
+  | .ret _ _ => true
+  | _ => false
+theorem reflAllocate_abstract :
+    [allocates 0 false, allocates 1024 false, allocates 2048 false, allocates 0 true] = [true, false, true, false] := by
+  decide +kernel
+theorem reflReturnKind_bool :
+    (match reflOn "jvm2lean/Boot.reflReturnKind:(Ljava/lang/reflect/Method;)I" 0 false 1#32 with
+     | .ret (some (.int k)) _ => k.toNat
+     | _ => 99) = 1 := by
+  decide +kernel
+
+/-- `VM.getNanoTimeAdjustment(offset)`: -1 if now (here the epoch) is more than 2^32 seconds
+    from `offset`, otherwise the nanoseconds between them — 2^32 seconds exactly is not more. -/
+def nanoAdj (off : Int) : Option (BitVec 64) :=
+  match nativeBody (sayEnv 0) netMeta tTable "jdk/internal/misc/VM.getNanoTimeAdjustment:(J)J" [.long (BitVec.ofInt 64 off)] {} with
+  | .ret (some (.long v)) _ => some v
+  | _ => none
+theorem nanoAdj_bounds :
+    [nanoAdj (-4294967296), nanoAdj (-4294967297), nanoAdj 4294967296, nanoAdj 4294967297] =
+    [some (BitVec.ofInt 64 4294967296000000000), some (-1), some (BitVec.ofInt 64 (-4294967296000000000)), some (-1)] := by
+  decide +kernel
+
+/-- The native methods of `Inflater` and `Deflater` are the model's (`zipCall`): `Inflater.init`
+    makes a stream. -/
+theorem inflater_init :
+    (match nativeBody twoEnv netMeta tTable "java/util/zip/Inflater.init:(Z)J" [.int 0#32] {} with
+     | .ret (some (.long _)) _ => true
+     | _ => false) = true := by
+  decide +kernel
+
+/-- `Throwable.fillInStackTrace`: `backtrace` refers to a new record of the stack. -/
+def btTable : ClassTable := fun c =>
+  if c = 26 then some { name := "java/lang/Throwable", supers := [], fieldNames := ["backtrace"], fields := #[.ref .null] }
+  else tTable c
+theorem fillInStackTrace_record :
+    (match nativeBody twoEnv netMeta btTable "java/lang/Throwable.fillInStackTrace:(I)Ljava/lang/Throwable;" [.ref (.addr 1), .int 0#32]
+        { objs := #[.obj 0 #[], .obj 26 #[.ref .null]] } with
+     | .ret (some (.ref (.addr 1))) h =>
+       (match h.get? 1 with
+        | some (.obj _ #[.ref (.addr b)]) => (match h.get? b with | some (.opaque _) => b == 2 | _ => false)
+        | _ => false)
+     | _ => false) = true := by
+  decide +kernel
+
+/-- `ClassLoader.defineClass` (`defineNamed`), what it refuses before it reads the file: a
+    range beyond the array; a name with a character beyond ASCII (DEL is ASCII); a file of
+    fewer than 8 bytes; 8 bytes with another magic number.  (Of the boot loader; the message of
+    an exception, or what the model does not cover.) -/
+def defOut (name : List Nat) (bytes : List Nat) (off len : Nat) : String :=
+  let (na, h1) := ({} : Heap).newStringUnits name
+  let (ba, h2) := h1.newBytes bytes
+  match defineNamed twoEnv { fMeta with declared := fun _ _ => some 1 } fTable h2 .null (.addr na) (.addr ba)
+      (BitVec.ofNat 32 off) (BitVec.ofNat 32 len) .null with
+  | .fail (.unsupported s) => s
+  | .call _ [.ref (.addr a)] h => (match h.strUnits? a with | some us => String.ofList (us.map Char.ofNat) | none => "?")
+  | _ => "other"
+theorem defineClass_refusals :
+    [defOut [112, 46, 65] [0, 0, 0, 0, 0, 0, 0, 0] 1 8, defOut [112, 46, 65] [0, 0, 0, 0, 0, 0, 0, 0] 0 8,
+     defOut [112, 46, 65] [0, 0, 0, 0, 0, 0, 0] 0 7, defOut [112, 46, 127] [0, 0, 0, 0, 0, 0, 0] 0 7,
+     defOut [112, 46, 200] [0, 0, 0, 0, 0, 0, 0] 0 7] =
+    ["ClassLoader.defineClass with a range outside the array", "Incompatible magic value 0 in class file p/A",
+     "Truncated class file", "Truncated class file", "ClassLoader.defineClass of a class with a name that is not in ASCII"] := by
+  decide +kernel
+
+/-- `Deflater.deflate*` (`deflateCall`).  A bare deflater (stream 0, level 9, strategy 0) with
+    output `out` waiting from position `d`; input at 3, a 4-byte buffer at 4.  What the call
+    returns, how much output the stream then has, and its record. -/
+def zHeap (out : Array I32) (d ended : Nat) (inp : Array I32) : Heap :=
+  { objs := #[.iarr .byte #[], .larr false #[2, 1, BitVec.ofNat 64 d, 0, 9, 0, 2, BitVec.ofNat 64 ended], .iarr .byte out,
+      .iarr .byte inp, .iarr .byte #[0, 0, 0, 0]] }
+def zRun (out : Array I32) (d ended : Nat) (inp : Array I32) (m params : Nat) : Option (Value × Nat × List Nat) :=
+  match deflateCall twoEnv (zHeap out d ended inp) 0 (.inl (.addr 3)) 0 inp.size (.inl (.addr 4)) 0 m 0 params with
+  | .ret (some v) h =>
+    (match h.get? 1 with
+     | some (.larr _ c) => some (v, ((h.zbytes? 2).getD #[]).size, c.toList.map BitVec.toNat)
+     | _ => none)
+  | _ => none
+/-- Output waiting goes out first: if it fills the buffer or more is waiting, nothing else
+    happens (and the call's new level and strategy, `params` = 1 + 2·strategy + 8·level, are
+    kept); waiting output that ends a finished stream finishes the call. -/
+theorem deflate_waiting :
+    zRun #[7, 8, 9] 0 0 #[] 2 51 = some (zresult 0 2 false false, 3, [2, 1, 2, 0, 6, 1, 2, 0]) ∧
+    zRun #[7, 8, 9] 0 0 #[] 2 0 = some (zresult 0 2 false false, 3, [2, 1, 2, 0, 9, 0, 2, 0]) ∧
+    zRun #[7, 8] 0 0 #[] 2 0 = some (zresult 0 2 false false, 2, [2, 1, 2, 0, 9, 0, 2, 0]) ∧
+    zRun #[7, 8] 1 1 #[] 4 0 = some (zresult 0 1 true false, 2, [2, 1, 2, 0, 9, 0, 2, 1]) := by
+  decide +kernel
+/-- Otherwise zlib is asked (here: it takes 2 bytes; its output is the 9 numbers of the
+    question): with no room for output either, it still is; zlib may leave input when it
+    fills the buffer. -/
+theorem deflate_asks :
+    (zRun #[] 0 0 #[] 0 0).map (fun r => (r.1, r.2.1)) = some (zresult 0 0 false false, 9) ∧
+    (zRun #[] 0 0 #[1, 2, 3] 4 0).map (·.1) = some (zresult 2 4 false false) := by
+  decide +kernel
+/-- The question tells the environment how much room is left once the waiting output is out
+    (here 4 − 1 = 3); an environment that has zlib take that many input bytes (of 3). -/
+theorem deflate_room :
+    (match deflateCall { twoEnv with answer := fun _ what args => if what = "deflater input taken" then args.getD 1 0 else 2#64 }
+        (zHeap #[7] 0 0 #[1, 2, 3]) 0 (.inl (.addr 3)) 0 3 (.inl (.addr 4)) 0 4 0 0 with
+     | .ret (some (.long v)) _ => v.toNat % 2 ^ 31
+     | _ => 99) = 3 := by
+  decide +kernel
+
+/-- `sendto` on datagram socket 7 (port 5000, the wildcard address) to port 6000, where socket 8
+    of the program may be (at address `rcv`): how many datagrams then wait for socket 8, and
+    how many questions the environment was asked. -/
+def dsHeap (rcv : Option (List Nat)) : Heap :=
+  let h := (((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "port" 5000).ssetAddr 7 "addr" [0, 0, 0, 0]
+  match rcv with
+  | some a => (((h.sset 8 "state" 1).sset 8 "dgram" 1).sset 8 "port" 6000).ssetAddr 8 "addr" a
+  | none => h
+def dsOut (rcv : Option (List Nat)) (dst : List Nat) (len : Nat) : Option (Nat × Nat) :=
+  match dgramSend twoEnv netMeta (dsHeap rcv) 7 dst 6000 (List.replicate len 1) false (fun _ _ => .fail .stuck) with
+  | .ret _ h => some ((h.squeue 8).length, h.asked)
+  | _ => none
+/-- To the loopback address: a socket at the wildcard address of IPv4 or at that very address
+    takes it, one at another address does not.  To another address: it leaves, unless the
+    program itself receives on that port (not modelled). -/
+theorem dgram_receivers :
+    [dsOut (some [0, 0, 0, 0]) [127, 0, 0, 1] 3, dsOut (some [127, 0, 0, 1]) [127, 0, 0, 1] 3,
+     dsOut (some [127, 0, 0, 2]) [127, 0, 0, 1] 3, dsOut (some [0, 0, 0, 0]) [10, 0, 0, 1] 3, dsOut none [10, 0, 0, 1] 3] =
+    [some (1, 1), some (1, 1), some (0, 0), none, some (0, 0)] := by
+  decide +kernel
+/-- A datagram of more than 508 bytes, up to 65507, may be too long for the system (it is
+    asked); one of more than 65507 is. -/
+theorem dgram_lengths :
+    [dsOut none [10, 0, 0, 1] 508, dsOut none [10, 0, 0, 1] 509, dsOut none [10, 0, 0, 1] 65507,
+     dsOut none [10, 0, 0, 1] 65508] = [some (0, 0), some (0, 1), some (0, 1), none] := by
+  decide +kernel
+
+/-- `Heap.dgramPush`: socket 8 has 3 datagrams waiting (1000–1002), `arr` of them arrived; the
+    environment's answer `x` loses the new one (odd) or puts it (`x / 2` modulo the number not
+    arrived, plus one) places before the end — never before one that has arrived.  Where it
+    is put. -/
+def pushAt (arr x : Nat) : Option Nat :=
+  let h := (((({} : Heap).sset 8 "state" 1).sset 8 "dgram" 1).sset 8 "arrived" arr).ssetQueue 8 [1000, 1001, 1002]
+  ((h.dgramPush (sayEnv x) 8 [127, 0, 0, 1] 5000 [1]).squeue 8).findIdx? (· < 1000)
+theorem dgramPush_place :
+    [pushAt 0 1, pushAt 0 2, pushAt 0 4, pushAt 0 8, pushAt 1 8] = [none, some 2, some 1, some 3, some 2] := by
+  decide +kernel
+
+/-- A pipe of `IOUtil.makePipe` that holds 2 bytes (the environment says so): `write1` puts a
+    byte in while there is room (-2, `UNAVAILABLE`, when it is full), `drain1` takes one out
+    (0 when it is empty), `drain` takes all (was there anything?). -/
+def netOps (env : Env) (h : Heap) : List (String × List Value) → List (Option Value)
+  | [] => []
+  | (k, a) :: rest =>
+    match netCall env netMeta fdTable k a h with
+    | some (.ret v h') => v :: netOps env h' rest
+    | _ => [none]
+def pipeOps : List (Option Value) :=
+  match netCall (sayEnv 1) netMeta fdTable "sun/nio/ch/IOUtil.makePipe:(Z)J" [.int 1#32] {} with
+  | some (.ret (some (.long rw)) h) =>
+    let r := BitVec.ofNat 32 (rw.toNat / 4294967296)
+    let w := BitVec.ofNat 32 (rw.toNat % 4294967296)
+    let wr := ("sun/nio/ch/IOUtil.write1:(IB)I", [.int w, .int 7#32])
+    let d1 := ("sun/nio/ch/IOUtil.drain1:(I)I", [.int r])
+    let d := ("sun/nio/ch/IOUtil.drain:(I)Z", [.int r])
+    netOps (sayEnv 1) h [wr, wr, wr, d1, d1, d1, wr, d, d]
+  | _ => []
+theorem pipe_write_drain :
+    pipeOps = [some (.int 1#32), some (.int 1#32), some (.int (-2#32)), some (.int 1#32), some (.int 1#32), some (.int 0#32),
+               some (.int 1#32), boolVal true, boolVal false] := by
+  decide +kernel
+
+/-- `KQueue.register(kq, fd, filter, flags)`: a registration is `4·fd + 2·oneShot + writing`;
+    adding replaces one of the descriptor for the same direction, deleting removes it (2 if
+    there was none); other filters and flags are not modelled.  `Net.isExclusiveBindAvailable`
+    is -1 (not Windows). -/
+def kreg (cur : List Nat) (fd : Nat) (filter flags : Int) : Option (Int × List Nat) :=
+  match netCall twoEnv netMeta fdTable "sun/nio/ch/KQueue.register:(IIII)I"
+      [.int 3#32, .int (BitVec.ofNat 32 fd), .int (BitVec.ofInt 32 filter), .int (BitVec.ofInt 32 flags)]
+      ((({} : Heap).sset 3 "state" 7).ssetList 3 "registered" cur) with
+  | some (.ret (some (.int v)) h') => some (v.toInt, h'.slist 3 "registered")
+  | _ => none
+theorem kqueue_register :
+    [kreg [] 5 (-1) 1, kreg [20] 5 (-2) 17, kreg [20, 23, 24] 5 (-1) 2, kreg [20, 23] 6 (-1) 2,
+     kreg [] 5 (-1) 0, kreg [] 5 (-1) 33, kreg [] 5 (-3) 1] =
+    [some (0, [20]), some (0, [20, 23]), some (0, [23, 24]), some (2, [20, 23]), none, none, none] ∧
+    netOps twoEnv {} [("sun/nio/ch/Net.isExclusiveBindAvailable:()I", [])] = [some (.int (-1#32))] := by
+  decide +kernel
+
+/-- A native of `netCall` on socket `fd` (through a new `FileDescriptor`), and the bytes of the
+    array it returns. -/
+def onFd (env : Env) (h : Heap) (fd : Nat) (key : String) (rest : List Value) : Option (Option Value × Heap) :=
+  match netCall env netMeta fdTable key (.ref (.addr h.size) :: rest) (h.alloc (.obj 0 #[.int (BitVec.ofNat 32 fd)])) with
+  | some (.ret v h') => some (v, h')
+  | _ => none
+def bytesOf : Option (Option Value × Heap) → Option (List Nat)
+  | some (some (.ref (.addr a)), h) => some (h.bytesAt a)
+  | _ => none
+/-- Socket 0 listens at the name `/s`; 7 (named 1, connected to 8, named 2) and 9 (no name)
+    were accepted from it (port 65536 + 0); 10 is connected to the environment, 11 new. -/
+def uHeap : Heap :=
+  let h := (({} : Heap).sset 0 "state" 2).ssetAddr 0 "unixpath" [47, 115]
+  let h := (((h.sset 7 "state" 3).sset 7 "port" 65536).sset 7 "peer" 8).ssetAddr 7 "unixpath" [1]
+  let h := (h.sset 8 "state" 3).ssetAddr 8 "unixpath" [2]
+  (((h.sset 9 "state" 3).sset 9 "port" 65536).sset 10 "state" 4).sset 11 "state" 1
+/-- `UnixDomainSockets.localAddress0`: an end's own name, or that of the socket it was accepted
+    from; `ModelNet.unixPathOf(fd, remote)`: this end's name or its peer's.  `Net.pollConnect`
+    of a socket that is not connecting: is it connected? -/
+theorem unix_names_and_connected :
+    [bytesOf (onFd twoEnv uHeap 7 "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B" []),
+     bytesOf (onFd twoEnv uHeap 9 "sun/nio/ch/UnixDomainSockets.localAddress0:(Ljava/io/FileDescriptor;)[B" []),
+     bytesOf (onFd twoEnv uHeap 7 "java/net/ModelNet.unixPathOf:(Ljava/io/FileDescriptor;Z)[B" [.int 0#32]),
+     bytesOf (onFd twoEnv uHeap 7 "java/net/ModelNet.unixPathOf:(Ljava/io/FileDescriptor;Z)[B" [.int 1#32])] =
+    [some [1], some [47, 115], some [1], some [2]] ∧
+    ([7, 10, 11].map fun n => (onFd twoEnv uHeap n "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z" [.long 0#64]).map (·.1)) =
+    [some (boolVal true), some (boolVal true), some (boolVal false)] := by
+  decide +kernel
+
+/-- `Net.shutdown(fd, 0)` of the reading end of a pipe that holds 2 bytes: not modelled when
+    the pipe is full (when its writer goes on is the system's), done when it is not. -/
+def shutAfter (writes : Nat) : Bool :=
+  match netCall (sayEnv 1) netMeta fdTable "sun/nio/ch/IOUtil.makePipe:(Z)J" [.int 1#32] {} with
+  | some (.ret (some (.long rw)) h) =>
+    let r := rw.toNat / 4294967296
+    let w := BitVec.ofNat 32 (rw.toNat % 4294967296)
+    let h := (List.replicate writes ()).foldl (fun h _ =>
+      match netCall (sayEnv 1) netMeta fdTable "sun/nio/ch/IOUtil.write1:(IB)I" [.int w, .int 7#32] h with
+      | some (.ret _ h') => h'
+      | _ => h) h
+    (onFd (sayEnv 1) h r "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V" [.int 0#32]).isSome
+  | _ => false
+theorem shutdown_full : shutAfter 1 = true ∧ shutAfter 2 = false ∧
+    (onFd twoEnv uHeap 11 "sun/nio/ch/Net.shutdown:(Ljava/io/FileDescriptor;I)V" [.int 0#32]).isSome = true := by
+  decide +kernel
+
+/-- `Net.joinOrDrop6(join, fd, group, index, source)` on the IPv6 datagram socket 7: joining
+    ff02::1 (the system agrees) makes it a member, dropping it again does not. -/
+def join6 (h : Heap) (join : I32) : Heap :=
+  let (g, h1) := h.newBytes ([255, 2] ++ List.replicate 13 0 ++ [1])
+  match netCall (sayEnv 0) netMeta fdTable "sun/nio/ch/Net.joinOrDrop6:(ZLjava/io/FileDescriptor;[BI[B)I"
+      [.int join, .ref (.addr h1.size), .ref (.addr g), .int 0#32, .ref .null] (h1.alloc (.obj 0 #[.int 7#32])) with
+  | some (.ret _ h') => h'
+  | _ => {}
+def v6Sock : Heap := ((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "ipv6" 1
+/-- Natives of `nioCall`: what they return, and the heap after. -/
+def nioTable : ClassTable := fun c =>
+  if c = 30 then some { name := "sun/nio/fs/UnixMountEntry", supers := [], fieldNames := ["name", "fstype", "opts", "dir", "dev"],
+                        fields := #[.ref .null, .ref .null, .ref .null, .ref .null, .long 0#64] }
+  else fdTable c
+def nio (h : Heap) (key : String) (args : List Value) : Option (Option Value × Heap) :=
+  match nioCall twoEnv netMeta nioTable key args h with
+  | some (.ret v h') => some (v, h')
+  | _ => none
+/-- Descriptor 3, a file of 5 bytes read up to 2 (object 0 is its `FileDescriptor`), with the
+    extended attributes `a` and `bc`; object 3 is of no class with a field `fd`. -/
+def fileHeap : Heap :=
+  { objs := #[.obj 0 #[.int 3#32], .larr false #[2#64], .iarr .byte #[1#32, 2#32, 3#32, 4#32, 5#32], .obj 5 #[]],
+    named := [("descriptor 3", 1), ("descriptor 3 data", 2), ("xattr@2 a", 0), ("xattr@2 bc", 0)] }
+/-- `NativeThread.current0` is one more than the thread's number (0 is no thread); `IOUtil.fdVal`
+    the field `fd`, -1 if there is none; `available0` what is left of a file; `flistxattr` with
+    size 0 the length of the names (each with a NUL); `force0` and `unmap0` succeed. -/
+theorem nio_values :
+    [(nio { thread := some 5 } "sun/nio/ch/NativeThread.current0:()J" []).map (·.1),
+     (nio fileHeap "sun/nio/ch/IOUtil.fdVal:(Ljava/io/FileDescriptor;)I" [.ref (.addr 0)]).map (·.1),
+     (nio fileHeap "sun/nio/ch/IOUtil.fdVal:(Ljava/io/FileDescriptor;)I" [.ref (.addr 3)]).map (·.1),
+     (nio fileHeap "sun/nio/ch/UnixFileDispatcherImpl.available0:(Ljava/io/FileDescriptor;)I" [.ref (.addr 0)]).map (·.1),
+     (nio fileHeap "sun/nio/fs/UnixNativeDispatcher.flistxattr:(IJI)I" [.int 3#32, .long 0#64, .int 0#32]).map (·.1),
+     (nio fileHeap "sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I" [.ref (.addr 0), .int 1#32]).map (·.1),
+     (nio fileHeap "sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I" [.long 0#64, .long 0#64]).map (·.1)] =
+    [some (some (.long 6#64)), some (some (.int 3#32)), some (some (.int (-1#32))), some (some (.int 3#32)),
+     some (some (.int 5#32)), some (some (.int 0#32)), some (some (.int 0#32))] := by
+  decide +kernel
+
+/-- `getfsstat`, `fsstatEntry`: an iterator over the mounted file systems the program has
+    seen (`/` and `/v`), a cell of a `long` (not a `double`); each entry is 0 and moves it on,
+    after the last -1.  `readdir0`: the next name, the position moves on in a `long` cell. -/
+def fsEntries : Option (List (Option Value) × Option HeapObj) :=
+  match nio { named := [("mount /", 0), ("mount /v", 0)] } "sun/nio/fs/BsdNativeDispatcher.getfsstat:()J" [] with
+  | some (some (.long it), h) =>
+    let h := h.alloc (.obj 30 #[.ref .null, .ref .null, .ref .null, .ref .null, .long 0#64])
+    let e := Value.ref (.addr (h.size - 1))
+    let step := fun (acc : List (Option Value) × Heap) (_ : Unit) =>
+      match nio acc.2 "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I" [.long it, e] with
+      | some (v, h') => (acc.1 ++ [v], h')
+      | none => (acc.1 ++ [none], acc.2)
+    let (vs, h') := [(), (), ()].foldl step ([], h)
+    some (vs, h'.get? it.toNat)
+  | _ => none
+theorem fsstat_iterate :
+    fsEntries = some ([some (.int 0#32), some (.int 0#32), some (.int (-1#32))], some (.larr false #[2#64])) ∧
+    ((nio { objs := #[.rarr (.cls 1) #[.null, .addr 0], .larr false #[0#64]] } "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B"
+        [.long 0#64]).map fun r => (r.1, r.2.get? 1)) = some (some (.ref .null), some (.larr false #[1#64])) := by
+  decide +kernel
+
+/-- `sockEvents` for writing (4): a connected socket without a peer of the program can be
+    written to; a new socket that is reset but not connected cannot, nor can a new stream
+    socket; a datagram socket can; a socket that is connecting when the answer has come (3),
+    not before (2). -/
+def evH : Heap :=
+  let h := ((({} : Heap).sset 7 "state" 3).sset 8 "state" 1).sset 8 "reset" 1
+  let h := ((h.sset 9 "state" 1).sset 12 "state" 1).sset 12 "dgram" 1
+  (((h.sset 13 "state" 1).sset 13 "connecting" 2).sset 14 "state" 1).sset 14 "connecting" 3
+theorem sockEvents_writable : [7, 8, 9, 12, 13, 14].map (fun n => sockEvents evH n 4) = [4, 0, 0, 4, 0, 4] := by
+  decide +kernel
+
+/-- `kqueueAnswer`: kqueue 3 has registrations to write on 7, on 8 for one event only, on 9
+    (new: not writable), on 300; memory at `memBase` is object 0.  Three records come — descriptor in
+    8 bytes, then the filter -2 — and the one-shot registration is gone. -/
+def kqH : Heap :=
+  let h : Heap := { objs := #[.iarr .byte (Array.replicate 96 0#32)] }
+  let h := (((h.sset 3 "state" 7).sset 7 "state" 3).sset 8 "state" 3).sset 300 "state" 3
+  (h.sset 9 "state" 1).ssetList 3 "registered" [29, 35, 37, 1201]
+def kqOut (h : Heap) : Option (Nat × List Nat × List (List Nat)) :=
+  (kqueueAnswer h 3 memBase 4).map fun r =>
+    (r.1, r.2.slist 3 "registered", [0, 32, 64].map fun o => ((r.2.bytesAt 0).drop o).take 10)
+/-- (With descriptor 300 too: its number takes two bytes.  When only the one-shot registration
+    comes, it is gone as well.) -/
+theorem kqueueAnswer_records :
+    kqOut kqH = some (3, [29, 37, 1201], [[7, 0, 0, 0, 0, 0, 0, 0, 254, 255], [8, 0, 0, 0, 0, 0, 0, 0, 254, 255],
+      [44, 1, 0, 0, 0, 0, 0, 0, 254, 255]]) ∧
+    (kqOut (kqH.ssetList 3 "registered" [35, 37])).map (·.2.1) = some [37] := by
+  decide +kernel
+
+/-- `MethodHandleNatives.init` of a `MemberName` from a `Method` object (class 25): the flags
+    it gets — the modifiers, 65536 (a method), the kind of call × 2^24: 5 virtual, 6 static,
+    7 special (private, final, of a final class; a constructor, with 131072), 9 interface.
+    `p/A` (3) has public `a`, final `b`, private `c`, static `d`, a constructor; the
+    interface `p/I` (4) abstract `q` and final `f`; the final class 13 `g`; class 14, of
+    which the table knows nothing, `h`; caller-sensitive `w` of `p/A` has 1048576 too. -/
+def imTable : ClassTable := fun c =>
+  if c = 25 then some { name := "java/lang/reflect/Method", supers := [], fieldNames := ["clazz", "slot"], fields := #[.ref .null, .int 0#32] }
+  else if c = 13 then some { name := "p/F", supers := [], fields := #[] }
+  else rTable c
+def imMeta : Meta :=
+  { rMeta with
+    execs := fun c => match c with
+      | 3 => [rExec "a" 1, rExec "b" 17, rExec "c" 2, rExec "d" 9, rExec "<init>" 1, rExec "w" 1 true]
+      | 4 => [rExec "q" 1025, rExec "f" 17]
+      | 13 => [rExec "g" 1]
+      | 14 => [rExec "h" 1]
+      | _ => []
+    classFlags := fun c => if c = 13 then 16 else 0 }
+def imFlags (c slot : Nat) : Option Nat :=
+  let (ca, h1) := ({} : Heap).mirror imTable (.cls c)
+  let h2 := h1.alloc (.obj 25 #[.ref (.addr ca), .int (BitVec.ofNat 32 slot)])
+  let h3 := h2.alloc (.obj 6 #[.ref .null, .ref .null, .ref .null, .int 0#32, .ref .null])
+  match initMember imMeta imTable h3 h2.size (.addr h1.size) with
+  | .ret _ h' =>
+    (match h'.get? h2.size with
+     | some (.obj _ fs) => (match (fs[3]? : Option Value) with | some (.int v) => some v.toNat | _ => none)
+     | _ => none)
+  | _ => none
+theorem initMember_kinds :
+    [imFlags 3 0, imFlags 3 1, imFlags 3 2, imFlags 3 3, imFlags 3 4, imFlags 4 0, imFlags 4 1, imFlags 13 0, imFlags 14 0,
+     imFlags 3 5] =
+    [some (1 + 65536 + 5 * 16777216), some (17 + 65536 + 7 * 16777216), some (2 + 65536 + 7 * 16777216),
+     some (9 + 65536 + 6 * 16777216), some (1 + 131072 + 7 * 16777216), some (1025 + 65536 + 9 * 16777216),
+     some (17 + 65536 + 9 * 16777216), some (1 + 65536 + 7 * 16777216), some (1 + 65536 + 5 * 16777216),
+     some (1 + 65536 + 5 * 16777216 + 1048576)] := by
+  decide +kernel
+
+/-- `ProcessImpl.forkAndExec` (the process starts: `sayEnv 0`; its id is 2): an entry of `fds`
+    that is -1 becomes the program's end of a new pipe, one that names a descriptor given to the
+    process becomes -1; with `redirectErrorStream` there is no pipe for standard error.  Which
+    entries are -1 afterwards. -/
+def forkFds (fds : List Int) (redirect : I32) : Option (List Bool) :=
+  match forkAndExec (sayEnv 0) netMeta { objs := #[.iarr .int (fds.map (BitVec.ofInt 32)).toArray] } .null 0 redirect with
+  | .ret (some (.int 2#32)) h =>
+    (match h.get? 0 with
+     | some (.iarr _ d) => some (d.toList.map fun x => x == -1#32)
+     | _ => none)
+  | _ => none
+theorem forkAndExec_pipes :
+    [forkFds [-1, -1, -1] 0, forkFds [0, 1, 2] 0, forkFds [-1, -1, -1] 1, forkFds [5, -1, 5] 0, forkFds [-1, 5, -1] 0] =
+    [some [false, false, false], some [true, true, true], some [false, false, true], some [true, false, true],
+     some [false, true, false]] := by
+  decide +kernel
+
+/-- `connect` of datagram socket 7 to 127.0.0.1:6000 (one of its 5 datagrams has arrived):
+    of those still on their way only the peer's stay — not one from port 6001, nor one from
+    10.0.0.1:6000, nor a record that is no datagram. -/
+def dgBytes (addr : List Nat) (port : Nat) : HeapObj :=
+  .iarr .byte ((addr.length :: addr ++ [port / 256, port % 256, 9]).map (BitVec.ofNat 32)).toArray
+def dgConnQueue : Option (List Nat) :=
+  let h : Heap := { objs := #[dgBytes [10, 0, 0, 2] 7, dgBytes [127, 0, 0, 1] 6000, dgBytes [127, 0, 0, 1] 6001,
+                              dgBytes [10, 0, 0, 1] 6000, .obj 0 #[]] }
+  let h := ((((h.sset 7 "state" 1).sset 7 "dgram" 1).sset 7 "port" 5000).ssetAddr 7 "addr" [0, 0, 0, 0]).sset 7 "arrived" 1
+  match dgramConnect twoEnv (h.ssetQueue 7 [0, 1, 2, 3, 4]) 7 [127, 0, 0, 1] 6000 with
+  | .ret _ h' => some (h'.squeue 7)
+  | _ => none
+theorem dgramConnect_filters : dgConnQueue = some [0, 1] := by decide +kernel
+
+/-- `Class.isRecord0`: 1 for a record class (here `p/A`, 3), 0 for another class and for a
+    primitive type.  `Class.isHidden` of a class the table does not know: false.
+    `getIpDontFragment0`: what the program has set.  `BootLoader.getSystemPackageLocation`:
+    `jrt:/` and the module of a package (by its name with slashes) of the boot loader. -/
+theorem class_and_socket_queries :
+    ([(.cls 3 : Ty), .cls 0, .prim .int].map fun t =>
+      let (a, h) := ({} : Heap).mirror tTable t
+      match nativeBody twoEnv { netMeta with recordComponents := fun c => if c = 3 then some [] else none } tTable
+          "java/lang/Class.isRecord0:()Z" [.ref (.addr a)] h with
+      | .ret v _ => v
+      | _ => none) = [some (.int 1#32), some (.int 0#32), some (.int 0#32)] ∧
+    (let (a, h) := ({} : Heap).mirror tTable (.cls 14)
+     match nb "java/lang/Class.isHidden:()Z" [.ref (.addr a)] h with | .ret v _ => v | _ => none) = boolVal false ∧
+    ([0, 1].map fun v =>
+      match nb "jdk/net/MacOSXSocketOptions.getIpDontFragment0:(IZ)Z" [.int 7#32, .int 0#32]
+          ((({} : Heap).sset 7 "state" 1).sset 7 "don't fragment" v) with
+      | .ret v _ => v
+      | _ => none) = [boolVal false, boolVal true] ∧
+    (let (a, h) := ({} : Heap).newString "java/lang"
+     match nativeBody twoEnv { netMeta with bootPackage := fun s => if s = "java.lang" then some "java.base" else none } tTable
+         "jdk/internal/loader/BootLoader.getSystemPackageLocation:(Ljava/lang/String;)Ljava/lang/String;" [.ref (.addr a)] h with
+     | .ret (some (.ref (.addr s))) h' => h'.strUnits? s
+     | _ => none) = some (utf16 "jrt:/java.base") := by
+  decide +kernel
+
+/-- `Unsafe` access: to an element of an `Object[]` (at `unsafeBase` + 4·i, by a reference
+    accessor only, inside the array); to an instance field (at 16 + 8·i); to a static field
+    (from `staticBase`, through the `Class` object).  `p/A` (3) has the instance field `x` (7)
+    and the static field `s` (5).  Whether the access is in the model. -/
+def uTable : ClassTable := fun c => if c = 3 then some { name := "p/A", supers := [], fields := #[.int 0#32] } else tTable c
+def uMeta : Meta := { netMeta with fields := fun c => if c = 3 then [rField "x" 1, rField "s" 8] else [] }
+def uG (h : Heap) (k : UKind) (off : Nat) : Bool :=
+  match unsafeGet uMeta uTable h k (.addr 0) (BitVec.ofNat 64 off) with | .ok _ => true | .error _ => false
+def uP (h : Heap) (k : UKind) (off : Nat) (v : Value) : Bool :=
+  match unsafePut uMeta uTable h k (.addr 0) (BitVec.ofNat 64 off) v with | .ok _ => true | .error _ => false
+def uRefs : Heap := { objs := #[.rarr (.cls 0) #[.null, .addr 0]] }
+def uObj : Heap := { objs := #[.obj 3 #[.int 7#32]] }
+theorem unsafe_in_model :
+    [uG uRefs .ref 16, uG uRefs .ref 20, uG uRefs .ref 18, uG uRefs .ref 12, uG uRefs .int 16,
+     uP uRefs .ref 20 (.ref .null), uP uRefs .ref 24 (.ref .null), uP uRefs .ref 18 (.ref .null), uP uRefs .int 16 (.ref .null),
+     uG { objs := #[.iarr .int #[1#32, 2#32]] } .ref 16,
+     uG uObj .int 16, uG uObj .int 8, uP uObj .int 16 (.int 9#32), uP uObj .int 8 (.int 9#32)] =
+    [true, true, false, false, false, true, false, false, false, false, true, false, true, false] ∧
+    (let (a, h) := ({} : Heap).mirror uTable (.cls 3)
+     match unsafePut uMeta uTable { h with statics := [(3, #[.int 5#32])] } .int (.addr a) (BitVec.ofNat 64 staticBase) (.int 6#32) with
+     | .ok h' => h'.staticsOf? 3
+     | .error _ => none) = some #[.int 6#32] := by
+  decide +kernel
+
+
+/-- `slotPut`: a narrower write replaces the low bytes of the slot; a wider one must fit the
+    field (300 does not fit a `byte`, nor 256 a `byte` written as a `short`); only a `boolean`
+    field is limited to 0 and 1. -/
+theorem slotPut_merge :
+    [slotPut .int .byte (.int 0x12345678#32) (.int 0x7F#32), slotPut .byte .int (.int 0#32) (.int 300#32),
+     slotPut .byte .short (.int 0#32) (.int 256#32), slotPut .int .byte (.int 0#32) (.int 5#32)] =
+    [some (.int 0x1234567F#32), none, none, some (.int 5#32)] := by
+  decide +kernel
+
+/-- Small facts of sockets: a connection is pending until its answer (3); a connection to the
+    environment can be written to while the other end takes more than it has taken; a
+    connected end without a peer of the program, and a socket in another state, can be
+    written to and has something (or its end) to read; a new socket gets the first free
+    ephemeral port from the environment's choice (49157 is taken: 49158). -/
+theorem socket_predicates :
+    [2, 3].map (fun k => (({} : Heap).sset 7 "connecting" k).connectPending 7) = [true, false] ∧
+    [5, 3].map (fun k => (((({} : Heap).sset 7 "state" 4).sset 7 "takes" k).sset 7 "taken" 3).sockWritable 7) = [true, false] ∧
+    [3, 1, 5].map (fun s => (({} : Heap).sset 7 "state" s).sockWritable 7) = [true, true, true] ∧
+    [3, 5].map (fun s => (({} : Heap).sset 7 "state" s).sockHas 7) = [true, true] ∧
+    [3, 5].map (fun s => (({} : Heap).sset 7 "state" s).sockReady 7) = [true, true] ∧
+    ((((({} : Heap).sset 8 "state" 1).sset 8 "port" 49157).sset 7 "state" 1).sockBound (sayEnv 5) 7 [0, 0, 0, 0]).sget 7 "port"
+      = some 49158 := by
+  decide +kernel
+
+/-- `slotGet`: an accessor narrower than the field reads its low bytes.  `isManagementNumber`:
+    the numbers of the four management classes, by their keys.  `inetBytes`: an `Inet4Address`
+    by its `int`, an `Inet6Address` by its bytes. -/
+def inetTable : ClassTable := fun c =>
+  if c = 40 then some { name := "java/net/Inet4Address", supers := [], fieldNames := ["holder"], fields := #[.ref .null] }
+  else if c = 41 then some { name := "java/net/InetAddress$InetAddressHolder", supers := [], fieldNames := ["address"], fields := #[.int 0#32] }
+  else if c = 42 then some { name := "java/net/Inet6Address", supers := [], fieldNames := ["holder6"], fields := #[.ref .null] }
+  else if c = 43 then some { name := "java/net/Inet6Address$Inet6AddressHolder", supers := [], fieldNames := ["ipaddress"], fields := #[.ref .null] }
+  else none
+theorem slot_management_inet :
+    slotGet .int .byte (.int 0x1234#32) = some (.int 0x34#32) ∧
+    ["sun/management/VMManagementImpl.getUptime0:()J", "sun/management/GarbageCollectorImpl.getCollectionCount:()J",
+     "com/sun/management/internal/OperatingSystemImpl.getFreeMemorySize0:()J", "sun/management/HotspotThread.getInternalThreadCount:()I",
+     "java/lang/Runtime.freeMemory:()J"].map isManagementNumber = [true, true, true, true, false] ∧
+    inetBytes inetTable { objs := #[.obj 40 #[.ref (.addr 1)], .obj 41 #[.int 0x01020304#32]] } (.addr 0) = some [1, 2, 3, 4] ∧
+    inetBytes inetTable { objs := #[.obj 42 #[.ref (.addr 1)], .obj 43 #[.ref (.addr 2)], .iarr .byte #[1#32, 2#32, 255#32]] } (.addr 0)
+      = some [1, 2, 255] := by
+  decide +kernel
+
+/-- `Heap.fdNext`: 3 and one more for each descriptor open (the records of its contents, of
+    appending and of being read-only are not descriptors). -/
+theorem fdNext_counts :
+    ({ named := [("descriptor 3", 0), ("descriptor 3 data", 0), ("descriptor 3 append", 0), ("descriptor 3 readonly", 0),
+                 ("descriptor 4", 0), ("other", 0)] } : Heap).fdNext = 5 := by decide +kernel
+
+/-- `copyChecked` (`System.arraycopy` of references): elements `srcPos + i` go to `dstPos + i`. -/
+theorem copyChecked_positions :
+    copyChecked tTable { objs := #[.obj 0 #[]] } (.cls 0) #[.addr 0, .null, .null] 1 #[.addr 0, .addr 0, .addr 0] 1 2 =
+    some (#[.addr 0, .null, .null], true) := by decide +kernel
+
+/-- Method selection up the superclasses (`selectInClasses`): `q/B` (5, a subclass of `p/A`, 3,
+    in another package) overrides a public or protected method of `p/A`, not one of package
+    access.  Superinterfaces with a body (`interfaceMethods`, `concrete`): of `p/C` (6), whose
+    interfaces are `p/I` (4, `m` abstract) and `p/J` (7, `m` a default method), only `p/J`. -/
+def selTable : ClassTable := fun c =>
+  match c with
+  | 3 => some { name := "p/A", supers := [], fields := #[] }
+  | 5 => some { name := "q/B", super := some 3, supers := [3], fields := #[] }
+  | 4 => some { name := "p/I", supers := [], fields := #[], isInterface := true }
+  | 7 => some { name := "p/J", supers := [], fields := #[], isInterface := true }
+  | 6 => some { name := "p/C", supers := [4, 7], fields := #[] }
+  | _ => none
+def selMeta (mods : Nat) : Meta :=
+  { netMeta with execs := fun c => match c with
+      | 3 => [rExec "m" mods] | 5 => [rExec "m" mods] | 4 => [rExec "m" 1025] | 7 => [rExec "m" 1] | _ => [] }
+theorem select_overriding :
+    [1, 4, 0].map (fun mods => (selectInClasses (selMeta mods) selTable 3 (rExec "m" mods) 10 5).map (·.1)) =
+      [some 5, some 5, some 3] ∧
+    interfaceMethods (selMeta 1) selTable 6 "m" [] .void true = [7] ∧
+    interfaceMethods (selMeta 1) selTable 6 "m" [] .void false = [4, 7] := by
+  decide +kernel
+
+theorem join6_drop6 :
+    ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
+  decide +kernel
+
+/-- `ModelNet.addressesOf(host, families)`: the environment's bytes are addresses, each its
+    length (4 or 16) and its bytes, up to one that is not; those of the families asked for
+    (1 IPv4, 2 IPv6).  None: `UnknownHostException` (here a call of `ModelNet`). -/
+def resolveHost (bs : List Nat) (ch : Nat) : Option (List (List Nat)) :=
+  let (a, h) := ({} : Heap).newString "h"
+  match netCall { twoEnv with text := fun _ _ _ => .ok bs } netMeta fdTable "java/net/ModelNet.addressesOf:(Ljava/lang/String;I)[[B"
+      [.ref (.addr a), .int (BitVec.ofNat 32 ch)] h with
+  | some (.ret (some (.ref (.addr r))) h') =>
+    (match h'.get? r with
+     | some (.rarr _ rs) => some (rs.toList.map fun x => match x with | .addr b => h'.bytesAt b | .null => [])
+     | _ => none)
+  | _ => none
+def v6one : List Nat := List.replicate 15 0 ++ [1]
+theorem resolver_addresses :
+    [resolveHost ([4, 1, 2, 3, 4, 16] ++ v6one ++ [4, 9, 9, 9, 9]) 3, resolveHost ([4, 1, 2, 3, 4, 16] ++ v6one ++ [4, 9, 9, 9, 9]) 1,
+     resolveHost ([4, 1, 2, 3, 4, 16] ++ v6one) 2, resolveHost [4, 1, 2, 3] 3, resolveHost [5, 1, 2, 3, 4, 5, 4, 1, 1, 1, 1] 3,
+     resolveHost [4, 1, 2, 3, 4, 7, 4, 1, 1, 1, 1] 3] =
+    [some [[1, 2, 3, 4], v6one, [9, 9, 9, 9]], some [[1, 2, 3, 4], [9, 9, 9, 9]], some [v6one], none, none, some [[1, 2, 3, 4]]] := by
+  decide +kernel
+
+/-- The model's JVM has no CDS archive: its configuration status is 0 and so is the seed for
+    dumping one; `intBitsToFloat`, `longBitsToDouble` give the model's one NaN for every NaN. -/
+theorem cds_and_nan_bits :
+    nb "jdk/internal/misc/CDS.getCDSConfigStatus:()I" [] matches .ret (some (.int 0#32)) _ ∧
+    nb "jdk/internal/misc/CDS.getRandomSeedForDumping:()J" [] matches .ret (some (.long 0#64)) _ ∧
+    nb "java/lang/Float.intBitsToFloat:(I)F" [.int 0x7F800001#32] matches .ret (some (.float 0x7FC00000#32)) _ ∧
+    nb "java/lang/Double.longBitsToDouble:(J)D" [.long 0x7FF0000000000001#64] matches .ret (some (.double 0x7FF8000000000000#64)) _ := by
+  decide +kernel
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/

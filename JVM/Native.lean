@@ -3360,15 +3360,18 @@ def renamePath (env : Env) (refl : Meta) (h : Heap) (p q : List Nat) : NativeRes
   match h.fsKind env p with
   | (.absent, h1) => throwUnix refl "ENOENT" h1
   | (.file, h1) =>
-    (match h1.fsKind env q, h1.fsData env p with
-     | (.dir, h2), _ => throwUnix refl "EISDIR" h2
-     | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
-     | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
-     | (_, _), .ok (a, h3) =>
-       (match h3.fsKind env (parentPath q) with
-        | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
-        | (.absent, h4) => throwUnix refl "ENOENT" h4
-        | (_, h4) => throwUnix refl "ENOTDIR" h4))
+    -- (what is at `q`, then the contents of `p`: each question on the heap the one before leaves)
+    (match h1.fsKind env q with
+     | (.dir, h2) => throwUnix refl "EISDIR" h2
+     | (.other, _) => .fail (.unsupported "renaming a file onto something that is not a file")
+     | (_, h2) =>
+       (match h2.fsData env p with
+        | .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+        | .ok (a, h3) =>
+          (match h3.fsKind env (parentPath q) with
+           | (.dir, h4) => .ret none ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+           | (.absent, h4) => throwUnix refl "ENOENT" h4
+           | (_, h4) => throwUnix refl "ENOTDIR" h4)))
   | (.dir, h1) =>
     (match renameDir env h1 p q with
      | some (.ok h2) => .ret none h2
@@ -4944,7 +4947,7 @@ def pollLook (env : Env) (fds : List (Nat × Nat)) (untimed : Bool) (h : Heap) :
      | (y, h2) =>
        match pending[choice pending.length y]? with
        | some x => bif connects x then h2.connectAnswer env x.1 true else h2.sockArrive env x.1 true
-       | none => h1)
+       | none => h2)
   else h1
 
 /-- The registrations of the kqueue `kq` as `poll` looks at them: descriptor and events (1:
@@ -5968,8 +5971,8 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | some p, some q, some enoent, some eexist, some enotsup =>
        some (match h.fsKind env p with
         | (.file, h1) =>
-          (match h1.fsKind env q, h1.fsData env p with
-           | (.absent, h2), .ok (a, _) =>
+          (match h1.fsKind env q, (h1.fsKind env q).2.fsData env p with
+           | (.absent, _), .ok (a, h2) =>
              (match h2.fsKind env (parentPath q), h2.get? a with
               | (.dir, h3), some (.iarr _ d) =>
                 let (m, h3) := match h3.named.lookup (fsKey "mode" p) with
@@ -5980,7 +5983,7 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
                 .ret (some (.int 0#32))
                   (((((h3.alloc (.iarr .byte d)).fsRecord q "file" h3.size).fsSetMode p m).fsCloneAbout a h3.size q m).ask)
               | (_, h3), _ => .ret (some (.int (BitVec.ofNat 32 enoent))) h3)
-           | (.absent, h2), .error _ => .ret (some (.int (BitVec.ofNat 32 enotsup))) h2
+           | (.absent, _), .error (_, h2) => .ret (some (.int (BitVec.ofNat 32 enotsup))) h2
            | (_, h2), _ => .ret (some (.int (BitVec.ofNat 32 eexist))) h2)
         | (.absent, h1) => .ret (some (.int (BitVec.ofNat 32 enoent))) h1
         | (_, h1) => .ret (some (.int (BitVec.ofNat 32 enotsup))) h1)
@@ -6474,6 +6477,33 @@ def loadAverage (env : Env) (h : Heap) (a : Nat) (n : I32) : NativeResult :=
       .ret (some (.int (BitVec.ofNat 32 count)))
         ((r.2.asks (1 + count)).put a (.larr true r.1))
   | o => .fail (badObj o)
+
+/-- `getProcessPids0(pid, pids, ppids, starttimes)`: the processes there are (pid 0), or the
+    children of one: how many, and into the arrays — as far as they reach — which, with their
+    parents and when they started: the environment's.  The questions have the numbers that
+    follow the one about how many, a block of 1 + n (JVM/Props.lean: `processPids_numbers`). -/
+def processPids (env : Env) (h : Heap) (pid : I64) (pa : Nat) (ppr str : Ref) : NativeResult :=
+  (match h.get? pa with
+   | some (.larr _ d) =>
+     let (x, h0) := h.answerAt env h.asked "processes" [pid]
+     let n := choice 8 x
+     let ks := List.range (min n d.size)
+     let col := fun (acc : Heap) (what : String) => ks.foldl (fun (q : List I64 × Heap) i =>
+       match q.2.answerAt env (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i] with | (v, acc) => (q.1 ++ [v], acc)) ([], acc)
+     let fill := fun (h' : Heap) (r : Ref) (vs : List I64) =>
+       match r with
+       | .addr a => (match h'.get? a with
+                     | some (.larr f old) => h'.put a (.larr f ((vs ++ old.toList.drop vs.length).take old.size).toArray)
+                     | _ => h')
+       | .null => h'
+     let c := col h0 "process listed"
+     let h1 := fill c.2 (.addr pa) (c.1.map fun v => BitVec.ofNat 64 (1 + choice 4194304 v))
+     let c := col h1 "parent of process listed"
+     let h2 := fill c.2 ppr (c.1.map fun v => BitVec.ofNat 64 (choice 4194305 v))
+     let c := col h2 "start of process listed"
+     let h3 := fill c.2 str (c.1.map (lowBits 47))
+     .ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))
+   | o => .fail (badObj o))
 
 /-- Behaviour of the method `key` (`owner.name:descriptor`) on `args` (receiver first), but for
     the record of completed initialisations (`nativeCall`). -/
@@ -7815,31 +7845,9 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
       | (.ok r, h4) => ((h4.newStringUnits r).2).setFieldOf P info "user" (.ref (.addr (h4.newStringUnits r).1))
       | (.error _, h4) => h4
     .ret none h4
-  -- getProcessPids0(pid, pids, ppids, starttimes): the processes there are (pid 0), or the
-  -- children of one: how many, and into the arrays — as far as they reach — which, with
-  -- their parents and when they started: the environment's
+  -- getProcessPids0(pid, pids, ppids, starttimes): `processPids`
   | "java/lang/ProcessHandleImpl.getProcessPids0:(J[J[J[J)I", [.long pid, .ref (.addr pa), .ref ppr, .ref str] =>
-    (match h.get? pa with
-     | some (.larr _ d) =>
-       let (x, h0) := h.answerAt env h.asked "processes" [pid]
-       let n := choice 8 x
-       let ks := List.range (min n d.size)
-       let col := fun (acc : Heap) (what : String) => ks.foldl (fun (q : List I64 × Heap) i =>
-         match q.2.answerAt env (h.asked + 1 + i) what [pid, BitVec.ofNat 64 i] with | (v, acc) => (q.1 ++ [v], acc)) ([], acc)
-       let fill := fun (h' : Heap) (r : Ref) (vs : List I64) =>
-         match r with
-         | .addr a => (match h'.get? a with
-                       | some (.larr f old) => h'.put a (.larr f ((vs ++ old.toList.drop vs.length).take old.size).toArray)
-                       | _ => h')
-         | .null => h'
-       let c := col h0 "process listed"
-       let h1 := fill c.2 (.addr pa) (c.1.map fun v => BitVec.ofNat 64 (1 + choice 4194304 v))
-       let c := col h1 "parent of process listed"
-       let h2 := fill c.2 ppr (c.1.map fun v => BitVec.ofNat 64 (choice 4194305 v))
-       let c := col h2 "start of process listed"
-       let h3 := fill c.2 str (c.1.map (lowBits 47))
-       .ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))
-     | o => .fail (badObj o))
+    processPids env h pid pa ppr str
   | "java/lang/ProcessHandleImpl.parent0:(JJ)J", [.long pid, .long _] =>
     let (x, h) := h.answer env "parent process id" [pid]
     .ret (some (.long (BitVec.ofInt 64 ((choice 4194305 x : Nat) - 1)))) h
@@ -8063,9 +8071,9 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
         -- (in milliseconds; the time the program has set — `setLastModified`, `futimens` —, or
         -- the environment's, as `stat` gives it)
         | (k, h1) =>
-          let ident := match k with
-            | .file => (match h1.fsData env p with | .ok (a, _) => a | .error _ => 0)
-            | _ => 0
+          let (ident, h1) := match k with
+            | .file => (match h1.fsData env p with | .ok (a, h') => (a, h') | .error (_, h') => (0, h'))
+            | _ => (0, h1)
           (match h1.fsStampOf "mtime" ident p with
            | some ns => .ret (some (.long (BitVec.ofNat 64 (ns / 1000000)))) h1
            | none =>
@@ -8160,14 +8168,16 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
        (match h.fsKind env p with
         | (.absent, h1) => .ret (boolVal false) h1
         | (.file, h1) =>
-          (match h1.fsKind env q, h1.fsData env p with
-           | (.dir, h2), _ => .ret (boolVal false) h2
-           | (.other, _), _ => .fail (.unsupported "renaming a file onto something that is not a file")
-           | (_, _), .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
-           | (_, _), .ok (a, h3) =>
-             (match h3.fsKind env (parentPath q) with
-              | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
-              | (_, h4) => .ret (boolVal false) h4))
+          (match h1.fsKind env q with
+           | (.dir, h2) => .ret (boolVal false) h2
+           | (.other, _) => .fail (.unsupported "renaming a file onto something that is not a file")
+           | (_, h2) =>
+             (match h2.fsData env p with
+              | .error _ => .fail (.unsupported "renaming a file the environment does not give the contents of")
+              | .ok (a, h3) =>
+                (match h3.fsKind env (parentPath q) with
+                 | (.dir, h4) => .ret (boolVal true) ((h4.fsRecord p "gone" 0).fsRecord q "file" a)
+                 | (_, h4) => .ret (boolVal false) h4)))
         | (.dir, h1) =>
           (match renameDir env h1 p q with
            | some (.ok h2) => .ret (boolVal true) h2

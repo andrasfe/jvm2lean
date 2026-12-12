@@ -11,1172 +11,12 @@
 },
 "gaps": [
 {
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "arith:+→-",
-"src": "let k := 2 * f.mbits + 5",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "arith:+→-",
-"src": "signed f (sa != sb) (roundPack f (2 * (n / mb) + sticky) (ea - eb - (k : Int) - 1))",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "sqrt",
-"op": "arith:+→-",
-"src": "roundPack f (2 * s + (if s * s == m2 then 0 else 1)) (e2 / 2 - 1)",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "arith:+→-",
-"src": "signed f neg (roundPack f (if up then q + 1 else q) 0)",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toInt",
-"op": "arith:-→+",
-"src": "let lo : Int := -((2 ^ (bits - 1) : Nat) : Int)",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "arith:*→+",
-"src": "let k := 2 * f.mbits + 5",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "sqrt",
-"op": "arith:*→+",
-"src": "roundPack f (2 * s + (if s * s == m2 then 0 else 1)) (e2 / 2 - 1)",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "fma",
-"op": "bool:and→or",
-"src": "if s == 0 then signed f (decide (ma * mb = 0) && decide (mc = 0) && (sa != sb) && sc) 0",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "exactNat?",
-"op": "bool:and→or",
-"src": "| .fin _ m e => if e ≥ 0 && m <<< e.toNat == n then some b else if e < 0 && m == n <<< (-e).toNat then some b else none",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "exactNat?",
-"op": "bool:and→or",
-"src": "| .fin _ m e => if e ≥ 0 && m <<< e.toNat == n then some b else if e < 0 && m == n <<< (-e).toNat then some b else none",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "bool:and→or",
-"src": "else if xi == 1 then some (signed f (sa && yOdd) one)",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Float.lean",
-"def": "cmp",
-"op": "bool:or→and",
-"src": "if isNaN f x || isNaN f y then unordered",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "bool:or→and",
-"src": "if e ≥ 0 || m == 0 then x",
-"col": 8,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "isqrt",
-"op": "fp:/→*",
-"src": "def isqrt (n : Nat) : Nat := isqrtFrom n (Nat.log2 n / 2 + 1) 0",
-"col": 52,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "fp:%→/",
-"src": "let sticky := if n % mb == 0 then 0 else 1",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:%→/",
-"src": "let r := m % 2 ^ s",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "fp:%→/",
-"src": "else if x % f.signBit == one then some f.nanBits",
-"col": 9,
-"status": "not judged"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "fp:%→/",
-"src": "else if (x % f.signBit > one) != yneg then some f.infBits else some 0",
-"col": 10,
-"status": "not judged"
-},
-{
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "fp:==→!=",
-"src": "let sticky := if n % mb == 0 then 0 else 1",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "sqrt",
-"op": "fp:==→!=",
-"src": "roundPack f (2 * s + (if s * s == m2 then 0 else 1)) (e2 / 2 - 1)",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:==→!=",
-"src": "if e ≥ 0 || m == 0 then x",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:==→!=",
-"src": "if r == 0 then x",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:==→!=",
-"src": "if mode == 0 then neg",
-"col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:==→!=",
-"src": "else if mode == 1 then !neg",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "fma",
-"op": "fp:==→!=",
-"src": "| .inf a, .inf b, .inf c => if (a != b) == c then z else f.nanBits",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "fp:==→!=",
-"src": "else if x % f.signBit == one then some f.nanBits",
-"col": 21,
-"status": "not judged"
-},
-{
-"file": "JVM/Float.lean",
-"def": "fma",
-"op": "fp:!=→==",
-"src": "| .inf a, .inf b, .inf c => if (a != b) == c then z else f.nanBits",
-"col": 33,
-"status": "not reached"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "fp:!=→==",
-"src": "else if (x % f.signBit > one) != yneg then some f.infBits else some 0",
-"col": 29,
-"status": "not judged"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:≥→>",
-"src": "if e ≥ 0 || m == 0 then x",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "roundHalfUp",
-"op": "fp:≥→>",
-"src": "if e ≥ 0 then sint neg (m <<< e.toNat)",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "magInt?",
-"op": "fp:≥→>",
-"src": "if e ≥ 0 then some (m <<< e.toNat)",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "roundPack",
-"op": "fp:>→≥",
-"src": "if r > half || (r == half && t % 2 == 1) then t + 1 else t",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "roundHalfUp",
-"op": "fp:>→≥",
-"src": "if v < lo then lo else if v > hi then hi else v",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "fp:>→≥",
-"src": "else if Nat.log2 xi * n > 2 ^ f.ebits then none",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "roundHalfUp",
-"op": "fp:<→≤",
-"src": "if v < lo then lo else if v > hi then hi else v",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "fma",
-"op": "fp:<→≤",
-"src": "else signed f (decide (s < 0)) (roundPack f s.natAbs e)",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "exactNat?",
-"op": "fp:<→≤",
-"src": "| .fin _ m e => if e ≥ 0 && m <<< e.toNat == n then some b else if e < 0 && m == n <<< (-e).toNat then some b else none",
-"col": 68,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "isqrtFrom",
-"op": "fp:≤→<",
-"src": "| i+1, r => if (r + 2 ^ i) * (r + 2 ^ i) ≤ n then isqrtFrom n i (r + 2 ^ i) else isqrtFrom n i r",
-"col": 40,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "pow?",
-"op": "fp:drop sign",
-"src": "else if xi == 1 then some (signed f (sa && yOdd) one)",
-"col": 27,
-"status": "not reached"
-},
-{
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "fp:sticky always 0",
-"src": "let sticky := if n % mb == 0 then 0 else 1",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "sqrt",
-"op": "fp:sticky always 0",
-"src": "roundPack f (2 * s + (if s * s == m2 then 0 else 1)) (e2 / 2 - 1)",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "cmpl",
-"op": "fp:unordered sign",
-"src": "def cmpl (a b : F32) : BitVec 32 := BitVec.ofInt 32 (Fp.cmp Fp.b32 (-1) a.toNat b.toNat)",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "cmpg",
-"op": "fp:unordered sign (g)",
-"src": "def cmpg (a b : F64) : BitVec 32 := BitVec.ofInt 32 (Fp.cmp Fp.b64 1 a.toNat b.toNat)",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:format 32→64",
-"src": "def toIntegral (mode : Nat) (a : F32) : F32 := BitVec.ofNat 32 (Fp.toIntegral Fp.b32 mode a.toNat)",
-"col": 78,
-"status": "not reached"
-},
-{
-"file": "JVM/Float.lean",
-"def": "isNaN",
-"op": "fp:format 32→64",
-"src": "def isNaN (a : F32) : Bool := Fp.isNaN Fp.b32 a.toNat",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "canon",
-"op": "fp:format 32→64",
-"src": "def canon (a : F32) : F32 := BitVec.ofNat 32 (Fp.canon Fp.b32 a.toNat)",
-"col": 55,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:format 64→32",
-"src": "def toIntegral (mode : Nat) (a : F64) : F64 := BitVec.ofNat 64 (Fp.toIntegral Fp.b64 mode a.toNat)",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "Fmt.nanBits",
-"op": "fp:const 2→1",
-"src": "def Fmt.nanBits (f : Fmt) : Nat := f.infBits + 2 ^ (f.mbits - 1)",
-"col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:const 2→1",
-"src": "let r := m % 2 ^ s",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "Fmt.nanBits",
-"op": "fp:const -1→-2",
-"src": "def Fmt.nanBits (f : Fmt) : Nat := f.infBits + 2 ^ (f.mbits - 1)",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toInt",
-"op": "fp:const -1→-2",
-"src": "let lo : Int := -((2 ^ (bits - 1) : Nat) : Int)",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "isqrt",
-"op": "fp:const +1→+2",
-"src": "def isqrt (n : Nat) : Nat := isqrtFrom n (Nat.log2 n / 2 + 1) 0",
-"col": 56,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "toIntegral",
-"op": "fp:const +1→+2",
-"src": "signed f neg (roundPack f (if up then q + 1 else q) 0)",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Float.lean",
-"def": "div",
-"op": "fp:const 5→4",
-"src": "let k := 2 * f.mbits + 5",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Basic.lean",
-"def": "Ty.isPrimitive",
-"op": "bool:true→false",
-"src": "| .double => true",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Basic.lean",
-"def": "waitedTo",
-"op": "fp:≤→<",
-"src": "def waitedTo (h : Heap) (t : Nat) : Heap := bif decide (t ≤ h.waited) then h else { h with waited := t }",
-"col": 57,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "unitsOfHex",
-"op": "arith:+→-",
-"src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "unitsOfHex",
-"op": "arith:+→-",
-"src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "unitsOfHex",
-"op": "arith:+→-",
-"src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
-"col": 55,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "arith:+→-",
-"src": "| fuel + 1, c =>",
-"col": 6,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "modifiersOf",
-"op": "arith:+→-",
-"src": "| .arr e => T.modifiersOf e % 8 + 0x410",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "unitsOfHex",
-"op": "arith:*→+",
-"src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
-"col": 5,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "unitsOfHex",
-"op": "arith:*→+",
-"src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "unitsOfHex",
-"op": "arith:*→+",
-"src": "(4096 * hexDigit a + 256 * hexDigit b + 16 * hexDigit c + hexDigit d) :: unitsOfHex rest",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "placeText",
-"op": "bool:negate decide",
-"src": "else bif (w.1.startsWith \"java.\" && decide (w.2 ≤ 1)) || (w.1.startsWith \"jdk.\" && decide (w.2 ≤ 2)) then",
-"col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "bool:true→false",
-"src": "| none => true",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "isSub",
-"op": "bool:false→true",
-"src": "| none => false",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "isHiddenTy",
-"op": "bool:false→true",
-"src": "| .cls c => (match P c with | some C => C.hidden | none => false)",
-"col": 56,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "isRuntimeTy",
-"op": "bool:false→true",
-"src": "| .cls c => (match P c with | some C => C.runtime | none => false)",
-"col": 57,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "placeText",
-"op": "bool:and→or",
-"src": "else bif (w.1.startsWith \"java.\" && decide (w.2 ≤ 1)) || (w.1.startsWith \"jdk.\" && decide (w.2 ≤ 2)) then",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "placeText",
-"op": "bool:and→or",
-"src": "else bif (w.1.startsWith \"java.\" && decide (w.2 ≤ 1)) || (w.1.startsWith \"jdk.\" && decide (w.2 ≤ 2)) then",
-"col": 79,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "bool:or→and",
-"src": "| some C => C.clinit.isSome || !C.statics.isEmpty || C.initFirst.any (T.canFail fuel)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "bool:or→and",
-"src": "| some C => C.clinit.isSome || !C.statics.isEmpty || C.initFirst.any (T.canFail fuel)",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "placeOf",
-"op": "bool:or→and",
-"src": "| .cls c => (P c).bind fun C => bif C.hidden || C.runtime then none else some (C.module, C.loader)",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "storeMsg",
-"op": "bool:or→and",
-"src": "bif P.isHiddenTy s || P.isRuntimeTy s then .opaque else .text (P.typeName s)",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "tableGet",
-"op": "fp:/→*",
-"src": "match t[i / 64]? with",
-"col": 9,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "tableGet",
-"op": "fp:%→/",
-"src": "(match row[i % 64]? with",
-"col": 12,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "modifiersOf",
-"op": "fp:%→/",
-"src": "| .arr e => T.modifiersOf e % 8 + 0x410",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "placeText",
-"op": "fp:≤→<",
-"src": "else bif (w.1.startsWith \"java.\" && decide (w.2 ≤ 1)) || (w.1.startsWith \"jdk.\" && decide (w.2 ≤ 2)) then",
-"col": 94,
-"status": "not reached"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "fp:const +1→+2",
-"src": "| fuel + 1, c =>",
-"col": 6,
-"status": "not judged"
-},
-{
-"file": "JVM/Instr.lean",
-"def": "canFail",
-"op": "init:skip what comes first",
-"src": "| some C => C.clinit.isSome || !C.statics.isEmpty || C.initFirst.any (T.canFail fuel)",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "utf16",
-"op": "arith:-→+",
-"src": "else [55296 + (n - 65536) / 1024, 56320 + (n - 65536) % 1024]",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "mask:31→63",
-"src": "| .ishl => ibin (fun a b => a <<< (b &&& 31#32)) fr h",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "mask:31→63",
-"src": "| .ishr => ibin (fun a b => a.sshiftRight (b &&& 31#32).toNat) fr h",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "mask:31→63",
-"src": "| .iushr => ibin (fun a b => a >>> (b &&& 31#32)) fr h",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "allocMulti",
-"op": "const:0→1 (32)",
-"src": "| .arr (.prim k), [n], h => (.addr h.size, h.alloc (.iarr k (Array.replicate n 0#32)))",
-"col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "const:0→1 (32)",
-"src": "bif decide (b = 0#32) then .sys .arithmetic divZeroMsg h",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "allocMulti",
-"op": "const:0→1 (64)",
-"src": "| .arr .double, [n], h => (.addr h.size, h.alloc (.larr true (Array.replicate n 0#64)))",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "width:8→16",
-"src": "| .i2b => iun (fun a => .int ((a.setWidth 8).signExtend 32)) fr h",
-"col": 33,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "strBytes",
-"op": "ext:sign→zero (32)",
-"src": "(units.map fun u => (BitVec.ofNat 8 u).signExtend 32).toArray",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "ext:sign→zero (32)",
-"src": "| .i2b => iun (fun a => .int ((a.setWidth 8).signExtend 32)) fr h",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "loaderObj",
-"op": "bool:negate decide",
-"src": "bif decide (k = 0) then (.null, h)",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "inBounds",
-"op": "bool:and→or",
-"src": "def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "inBounds",
-"op": "bounds:<→≤",
-"src": "def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "lshift",
-"op": "operands:swap (binary helper)",
-"src": "| .int b :: .long a :: st => .next (fr.advance (.long (f a b) :: st)) h",
-"col": 54,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "arrStore",
-"op": "array:store index+1",
-"src": ".next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat (storeNorm k v))))",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:store index+1",
-"src": ".next (fr.advance st) (h.put a (.larr false (data.setIfInBounds i.toNat v)))",
-"col": 50,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:store index+1",
-"src": ".next (fr.advance st) (h.put a (.larr true (data.setIfInBounds i.toNat v)))",
-"col": 49,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:store index+1",
-"src": ".next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat v)))",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:store index+1",
-"src": "bif ok then .next (fr.advance st) (h.put a (.rarr e (data.setIfInBounds i.toNat v)))",
-"col": 58,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "arrStore",
-"op": "array:no narrowing on store",
-"src": ".next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat (storeNorm k v))))",
-"col": 68,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "inBounds",
-"op": "fp:<→≤",
-"src": "def inBounds (i : I32) (n : Nat) : Bool := !i.slt 0#32 && decide (i.toNat < n)",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "utf16",
-"op": "fp:<→≤",
-"src": "if n < 65536 then [n]",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "strBytes",
-"op": "fp:<→≤",
-"src": "bif units.all (fun u => decide (u < 256)) then",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "strCoder",
-"op": "fp:<→≤",
-"src": "bif units.all (fun u => decide (u < 256)) then 0#32 else 1#32",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "fp:op cmpl→cmpg",
-"src": "| .float b :: .float a :: st => .next (fr.advance (.int (F32.cmpl a b) :: st)) h",
-"col": 57,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "fp:op cmpg→cmpl",
-"src": "| .double b :: .double a :: st => .next (fr.advance (.int (F64.cmpg a b) :: st)) h",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "dbin",
-"op": "fp:operands swap (double pattern)",
-"src": "| .double b :: .double a :: st => .next (fr.advance (.double (f a b) :: st)) h",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "tyOf?",
-"op": "array:double flag",
-"src": "| some (.larr false _) => some (.arr .long)",
-"col": 7,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "tyOf?",
-"op": "array:double flag",
-"src": "| some (.larr true _) => some (.arr .double)",
-"col": 7,
-"status": "not judged"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:double flag",
-"src": ".next (fr.advance st) (h.put a (.larr false (data.setIfInBounds i.toNat v)))",
-"col": 31,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:double flag",
-"src": ".next (fr.advance st) (h.put a (.larr true (data.setIfInBounds i.toNat v)))",
-"col": 31,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:double flag (deref)",
-"src": "h.withLArr r false (.sys .nullPointer .none h) (fun o => .done o) fun a data =>",
-"col": 2,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "array:double flag (deref)",
-"src": "h.withLArr r true (.sys .nullPointer .none h) (fun o => .done o) fun a data =>",
-"col": 2,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "withLArr",
-"op": "array:ignore double flag",
-"src": "| some (.larr d data) => bif decide (d = dbl) then k a data else onBad .stuck",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "arrLoad",
-"op": "sys:nullPointer→arrayIndex",
-"src": "h.withIArr r ok (.sys .nullPointer .none h) (fun o => .done o) fun _ _ data =>",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "sys:nullPointer→arrayIndex",
-"src": "h.withField r idx t (.sys .nullPointer .none h) (fun o => .done o) fun x =>",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| .ref r :: st => r.withAddr (.sys .nullPointer .none h) fun a => .next (fr.advance st) (h.lock a)",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "sys:nullPointer→arrayIndex",
-"src": "r.withAddr (.sys .nullPointer .none h) fun a =>",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "sys:nullPointer→arrayIndex",
-"src": "h.withArrLen r (.sys .nullPointer .none h) (fun o => .done o) fun n =>",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "sys:nullPointer→arrayIndex",
-"src": "h.withRArr r (.sys .nullPointer .none h) (fun o => .done o) fun _ _ data =>",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "arrStore",
-"op": "sys:arrayIndex→nullPointer",
-"src": "else .sys .arrayIndex (aioobeMsg i data.size) h",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "sys:arrayStore→classCast",
-"src": "else .sys .arrayStore (h.storeMsgAt P v) h",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "field:index+1",
-"src": ".next (fr.advance st) (h.put a (.obj c (fs.setIfInBounds idx v')))",
-"col": 43,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "internUnits",
-"op": "string:never interned",
-"src": "match h.strings.lookup units with",
-"col": 6,
-"status": "not caught"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "arrStore",
-"op": "heap:put wrong address",
-"src": ".next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat (storeNorm k v))))",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "heap:put wrong address",
-"src": ".next (fr.advance st) (h.put a (.obj c (fs.setIfInBounds idx v')))",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "heap:put wrong address",
-"src": ".next (fr.advance st) (h.put a (.larr false (data.setIfInBounds i.toNat v)))",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "heap:put wrong address",
-"src": ".next (fr.advance st) (h.put a (.larr true (data.setIfInBounds i.toNat v)))",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "heap:put wrong address",
-"src": ".next (fr.advance st) (h.put a (.iarr k (data.setIfInBounds i.toNat v)))",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Semantics.lean",
-"def": "stepInstr",
-"op": "heap:put wrong address",
-"src": "bif ok then .next (fr.advance st) (h.put a (.rarr e (data.setIfInBounds i.toNat v)))",
-"col": 35,
-"status": "not reached"
-},
-{
-"file": "JVM/Exec.lean",
-"def": "sysStep",
-"op": "arith:+→-",
-"src": "[.ref (.addr h1.size), .ref (.addr (h1.size + 1))]",
-"col": 43,
-"status": "not reached"
-},
-{
-"file": "JVM/Exec.lean",
-"def": "Program.catches",
-"op": "bool:false→true",
-"src": "| _ => false",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Exec.lean",
-"def": "thenOk",
-"op": "call:exception swallowed",
-"src": "| some o => some o",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Exec.lean",
-"def": "thenCall",
-"op": "call:exception swallowed",
-"src": "| some o => some o",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Exec.lean",
-"def": "thenThrew",
-"op": "call:exception swallowed",
-"src": "| some o => some o",
-"col": 0,
-"status": "not judged"
-},
-{
-"file": "JVM/Exec.lean",
-"def": "sysStep",
-"op": "fp:const +1→+2",
-"src": "[.ref (.addr h1.size), .ref (.addr (h1.size + 1))]",
-"col": 43,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "copyInRange",
-"op": "arith:+→-",
-"src": "decide (srcPos.toNat + len.toNat ≤ srcLen) && decide (dstPos.toNat + len.toNat ≤ dstLen)",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "copyChecked",
-"op": "arith:+→-",
-"src": "(match src[srcPos + i]? with",
-"col": 17,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "copyChecked",
-"op": "arith:+→-",
-"src": "| some .null => some (d.setIfInBounds (dstPos + i) .null, true)",
-"col": 45,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "finish d (e.modifiers % 8192 + 65536 + 6 * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "(e.modifiers % 8192 + (bif ctor then 131072 else 65536) + k' * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:+→-",
-"src": "finish d (f.modifiers + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)",
-"col": 45,
-"status": "not caught"
-},
-{
 "file": "JVM/Native.lean",
 "def": "defineModule",
 "op": "arith:+→-",
 "src": "| .addr la => .ret none (h1.recordPackages (1000000 + la) m pkgs)",
 "col": 51,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "arith:+→-",
-"src": "bif decide (d.size < off.toNat + len.toNat) then",
-"col": 30,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1196,35 +36,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "utf16OfUtf8",
-"op": "arith:+→-",
-"src": "utf16OfCode ((b - 240) * 262144 + (c1 - 128) * 4096 + (c2 - 128) * 64 + (c3 - 128)) ++ utf16OfUtf8 r",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsWalk",
-"op": "arith:+→-",
-"src": "| fuel + 1, last, done, c :: rest =>",
-"col": 6,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "selectInClasses",
 "op": "arith:+→-",
 "src": "| n + 1, k =>",
 "col": 3,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "arith:+→-",
-"src": "finish (e.modifiers % 8192 + 65536 + k * 16777216 + (bif e.callerSensitive then 1048576 else 0)) true",
-"col": 49,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -1252,66 +68,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "arith:+→-",
-"src": ".ret (some (zresult 0 w0 (ended && decide (d + w0 = out.size)) false))",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "arith:+→-",
-"src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockBound",
-"op": "arith:+→-",
-"src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockBound",
-"op": "arith:+→-",
-"src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockBound",
 "op": "arith:+→-",
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
 "col": 119,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:+→-",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 18,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:+→-",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:+→-",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 59,
 "status": "not reached"
 },
 {
@@ -1332,38 +92,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "arith:+→-",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "arith:+→-",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 73,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 (1 + h.thread.getD 0)))) h)",
-"col": 43,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "arith:+→-",
 "src": "else bif decide (data.size < pos.toNat + len.toNat) then .fail (.unsupported \"a mapping beyond the end of the file\")",
@@ -1380,58 +108,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "arith:+→-",
-"src": ".ret none (((h.setThreadStatusCode P t 225).setThreadStatusCode P t 5).waitedTo (h.waited + sleepNanos n))",
-"col": 89,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "arith:+→-",
-"src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "imageClassFile",
-"op": "arith:-→+",
-"src": "(let n := String.ofList (name.toList.take (name.length - 6))",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "byteLoc",
 "op": "arith:-→+",
 "src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
 "col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "arith:-→+",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "arith:-→+",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
-"col": 78,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf16OfCode",
-"op": "arith:-→+",
-"src": "bif decide (c < 65536) then [c] else [55296 + (c - 65536) / 1024, 56320 + (c - 65536) % 1024]",
-"col": 76,
 "status": "not caught"
 },
 {
@@ -1484,74 +164,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "arith:-→+",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "arith:-→+",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramReceive",
 "op": "arith:-→+",
 "src": "let h1 := (h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)",
 "col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "arith:-→+",
-"src": "let listener := (h.sget n \"port\").bind fun port => bif decide (65536 ≤ port) then h.sget (port - 65536) \"unixpath\" else none",
-"col": 94,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:-→+",
-"src": "((fdNum P h d).bind h.fdState).map fun (_, _, pos, data) => .ret (some (.int (BitVec.ofNat 32 (min (data.size - pos) 2147483647)))) h",
-"col": 109,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:*→+",
-"src": "else finish c (4376 + 65536 + 6 * 16777216) true",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "arith:*→+",
-"src": "finish d (f.modifiers + 262144 + k * 16777216 + (bif f.trustedFinal then 2097152 else 0)) false)",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "arith:*→+",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 40,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "newArrayOf",
-"op": "const:0→1 (32)",
-"src": "| .prim k => some (.iarr k (Array.replicate n 0#32))",
-"col": 46,
 "status": "not caught"
 },
 {
@@ -1569,78 +185,6 @@
 "src": "| some a => h1.setFieldOf P d \"append\" (.int (bif a then 1#32 else 0#32))",
 "col": 67,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:0→1 (32)",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "const:0→1 (32)",
-"src": "else .ret (some (.int 0#32)) (h.ssetList n list others)",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "let of := bif decide (remote = 0#32) then some n else h.sget n \"peer\"",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 119,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "some (.ret (some (.int (bif decide (others.length = cur.length) then 2#32 else 0#32))) (h.ssetList kq.toNat \"registered\" others))",
-"col": 79,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:0→1 (32)",
-"src": "groupChange env h n (!decide (join = 0#32)) \"members\" (h.bytesAt g) 6 index.toNat",
-"col": 37,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -1670,22 +214,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
-"src": "some (bif decide (size = 0#32) then .ret (some (.int (BitVec.ofNat 32 names.length))) h",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 23,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
 "src": ".ret (some (.int 0#32)) h'",
 "col": 17,
 "status": "not caught"
@@ -1700,86 +228,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "| \"sun/nio/ch/FileDispatcherImpl.force0:(Ljava/io/FileDescriptor;Z)I\", [.ref _, .int _] => some (.ret (some (.int 0#32)) h)",
-"col": 114,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "| \"sun/nio/ch/UnixFileDispatcherImpl.unmap0:(JJ)I\", [.long _, .long _] => some (.ret (some (.int 0#32)) h)",
-"col": 97,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h",
-"col": 68,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "bif n.slt 0#32 then .sys .negativeArraySize (nasMsg n) h",
-"col": 10,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| some (.cls c) => .ret (some (.int (bif (refl.recordComponents c).isSome then 1#32 else 0#32))) h",
-"col": 89,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| some _ => .ret (some (.int 0#32)) h",
-"col": 29,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| \"jdk/internal/misc/CDS.getCDSConfigStatus:()I\", [] => .ret (some (.int 0#32)) h",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "| .null => .ret (some (.int 0#32)) h",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (32)",
-"src": "bif (h.named.lookup (\"descriptor \" ++ toString n.toNat ++ \" data\")).isSome && !decide (n = 0#32) then .ret (boolVal true) h",
-"col": 91,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "withFile",
 "op": "const:1→0 (32)",
 "src": "bif decide (fd = -1#32) then throwNamed refl \"ioException\" (utf16 \"Stream Closed\") h",
@@ -1788,106 +236,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 104,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "const:1→0 (32)",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsChown",
-"op": "const:1→0 (32)",
-"src": "let u := bif decide (uid = -1#32) then now % 65536 else uid.toNat % 65536",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnect",
 "op": "const:1→0 (32)",
 "src": "| .made h' => bif later then .ret (some (.int (-2#32))) (h'.sset n \"connecting\" 1) else .ret (some (.int 1#32)) h'",
 "col": 105,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
-"src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 54,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "const:1→0 (32)",
-"src": "| \"sun/nio/ch/Net.isExclusiveBindAvailable:()I\", [] => some (.ret (some (.int (-1#32))) h)",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:1→0 (32)",
-"src": "some (.ret (some ((h.field? P d \"fd\").getD (.int (-1#32)))) h)",
-"col": 51,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:1→0 (32)",
-"src": "| some .void => 0#32 | some (.prim .bool) => 1#32 | some (.prim .byte) => 2#32 | some (.prim .char) => 3#32",
-"col": 45,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "newArrayOf",
-"op": "const:0→1 (64)",
-"src": "| .long => some (.larr false (Array.replicate n 0#64))",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "newArrayOf",
-"op": "const:0→1 (64)",
-"src": "| .double => some (.larr true (Array.replicate n 0#64))",
-"col": 49,
 "status": "not caught"
 },
 {
@@ -1964,14 +316,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "const:0→1 (64)",
-"src": "| \"jdk/internal/misc/CDS.getRandomSeedForDumping:()J\", [] => .ret (some (.long 0#64)) h",
-"col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "UKind.ofBits",
 "op": "ext:sign→zero (32)",
 "src": "| .short, n => .int ((BitVec.ofNat 16 n).signExtend 32)",
@@ -1980,98 +324,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "ext:sign→zero (32)",
-"src": "else some (.ret (some (.int 1#32)) (h.put dc (.iarr .byte (d.push (b.signExtend 32)))))",
-"col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "assignable",
-"op": "bool:negate decide",
-"src": "def assignable (P : ClassTable) (s t : Ty) : Bool := decide (s = t) || P.subTy s t",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:negate decide",
-"src": "let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "let isProtected := decide ((modifiers / 4) % 2 = 1)",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "let isStatic := decide ((modifiers / 8) % 2 = 1)",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "bif decide (k = c) || samePackage P k c then some true",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:negate decide",
-"src": "bif decide (k = d) || isPublic then some true",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMethod",
 "op": "bool:negate decide",
 "src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
 "col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:negate decide",
-"src": "linkageError (bif decide ((flags / 262144) % 2 = 1) then \"noSuchFieldError\" else \"noSuchMethodError\")",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:negate decide",
-"src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:negate decide",
-"src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
-"col": 16,
 "status": "not caught"
 },
 {
@@ -2116,118 +372,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s0 := bif decide (fds.getD 0 0#32 = -1#32) then (BitVec.ofNat 32 h0.pipeOut.1, h0.pipeOut.2) else (-1#32, h0)",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s1 := bif decide (fds.getD 1 0#32 = -1#32) then",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:negate decide",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsChown",
-"op": "bool:negate decide",
-"src": "let u := bif decide (uid = -1#32) then now % 65536 else uid.toNat % 65536",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "bool:negate decide",
-"src": "let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "bool:negate decide",
-"src": "!x.isStatic && !x.isPrivate && (decide (k = d) || open_ || samePackage P k d)) with",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:negate decide",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:negate decide",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.zstream?",
-"op": "bool:negate decide",
-"src": "| some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none",
-"col": 52,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:negate decide",
-"src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
-"col": 54,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:negate decide",
-"src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
-"col": 9,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:negate decide",
-"src": "decide ((b.drop (1 + b.headD 0)).headD 0 * 256 + (b.drop (2 + b.headD 0)).headD 0 = port)",
-"col": 0,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:negate decide",
-"src": "let h2 := bif decide (h2.inFlight n = 0) then h2",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:negate decide",
 "src": "else bif decide (x = 1) then",
@@ -2236,26 +380,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.connectPending",
-"op": "bool:negate decide",
-"src": "| some k => decide (k ≤ 2)",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockReadInto",
 "op": "bool:negate decide",
 "src": "bif !(decide (st = 3) || decide (st = 4)) then .fail (.unsupported \"reading from a socket that is not connected\")",
 "col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "bool:negate decide",
-"src": "| some 4 => decide (0 < h.sockSpace n)",
-"col": 12,
 "status": "not caught"
 },
 {
@@ -2270,24 +398,8 @@
 "file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "bool:negate decide",
-"src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
 "src": "else (h1.sget n \"interface6\").bind fun i => bif decide (i = 0) then none else some (6, i)",
 "col": 48,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
-"src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
-"col": 37,
 "status": "not reached"
 },
 {
@@ -2324,154 +436,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "bool:negate decide",
-"src": "bif come.any (fun k => decide (k / 2 % 2 = 1)) then",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "bool:negate decide",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollAnswer",
 "op": "bool:negate decide",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
 "col": 77,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let listener := (h.sget n \"port\").bind fun port => bif decide (65536 ≤ port) then h.sget (port - 65536) \"unixpath\" else none",
-"col": 55,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let of := bif decide (remote = 0#32) then some n else h.sget n \"peer\"",
-"col": 14,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif decide (h.sockSpace fd.toNat = 0) then some (.ret (some (.int (-2#32))) h)",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "| some (pc, _, pos, d) => some (.ret (boolVal (decide (pos < d.size))) (h.setPosition pc d.size))",
-"col": 47,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 65,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
-"col": 9,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "some (.ret (some (.int (bif decide (others.length = cur.length) then 2#32 else 0#32))) (h.ssetList kq.toNat \"registered\" others))",
-"col": 28,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:negate decide",
-"src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 43,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:negate decide",
-"src": "| some (.ref x) => .ret (boolVal (decide (x = o))) h",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:negate decide",
-"src": "| .addr mn => resolveMember refl P mn caller (decide (speculative ≠ 0#32)) h",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:negate decide",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 24,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:drop negation",
-"src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
-"col": 41,
 "status": "not caught"
 },
 {
@@ -2489,102 +457,6 @@
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
 "col": 47,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:drop negation",
-"src": "groupChange env h n (!decide (join = 0#32)) \"members\" (h.bytesAt g) 6 index.toNat",
-"col": 21,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:drop negation",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 42,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:drop negation",
-"src": "| some _, some v => .ret (boolVal (!decide (v = 0))) h",
-"col": 35,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:true→false",
-"src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
-"col": 74,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockHas",
-"op": "bool:true→false",
-"src": "| some 3 | some 4 => (match h.fdState n with | some (_, _, pos, _) => decide (pos < h.arrived n) | none => true)",
-"col": 104,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockHas",
-"op": "bool:true→false",
-"src": "| _ => true)",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockReady",
-"op": "bool:true→false",
-"src": "(match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => true)",
-"col": 78,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockReady",
-"op": "bool:true→false",
-"src": "| _ => true",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "bool:true→false",
-"src": "| none => true)",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "bool:true→false",
-"src": "| _ => true)",
-"col": 4,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "ExecMeta.isPublic",
-"op": "bool:false→true",
-"src": "hiddenFrame : Nat → String → Bool := fun _ _ => false",
-"col": 45,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "ExecMeta.isPublic",
-"op": "bool:false→true",
-"src": "nativeFrame : Nat → String → Bool := fun _ _ => false",
-"col": 45,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -2652,30 +524,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:false→true",
-"src": "bif (match P c with | some C => C.name == \"java/lang/invoke/MethodHandle\" | none => false) &&",
-"col": 81,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:false→true",
-"src": "let dIface := (match P d with | some D => D.isInterface | none => false)",
-"col": 63,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:false→true",
-"src": "let cIface := (match P c with | some C => C.isInterface | none => false)",
-"col": 63,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "matchPieces",
 "op": "bool:false→true",
 "src": "| [], _ => false",
@@ -2724,22 +572,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:false→true",
-"src": "let iface := (match P c with | some C => C.isInterface | none => false)",
-"col": 62,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "bool:false→true",
-"src": "| _ => false",
-"col": 4,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:false→true",
 "src": "| none => false)",
@@ -2772,26 +604,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:false→true",
-"src": "| _, _ => false",
-"col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "bool:false→true",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
 "col": 53,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:false→true",
-"src": "| some (.cls c) => .ret (boolVal (match P c with | some C => C.hidden | none => false)) h",
-"col": 77,
 "status": "not reached"
 },
 {
@@ -2812,126 +628,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "else some false",
-"col": 5,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some false, _ => some false",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some false, _ => some false",
-"col": 19,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some true, some false => some false",
-"col": 13,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:some false→true",
-"src": "| some true, some false => some false",
-"col": 27,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:some false→true",
-"src": "| some false => noAccess",
-"col": 2,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "copyInRange",
-"op": "bool:and→or",
-"src": "!srcPos.slt 0#32 && !dstPos.slt 0#32 && !len.slt 0#32 &&",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "copyInRange",
-"op": "bool:and→or",
-"src": "!srcPos.slt 0#32 && !dstPos.slt 0#32 && !len.slt 0#32 &&",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:and→or",
-"src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:and→or",
-"src": "| some r => bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) then .ok r else .error unsafeOut",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) then .ok (.ref r)",
-"col": 56,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "bool:and→or",
-"src": "bif decide (off.toNat % 8 = 0) && decide (16 ≤ off.toNat) then",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "bool:and→or",
-"src": "bif decide (k = .ref) && decide (unsafeBase ≤ off.toNat) && decide ((off.toNat - unsafeBase) % 4 = 0) &&",
-"col": 56,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "forNameTy",
 "op": "bool:and→or",
 "src": "bif cs.getLast? == some ';' && !cs.contains '/' then",
@@ -2940,42 +636,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:and→or",
-"src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:and→or",
-"src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
-"col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:and→or",
-"src": "else bif isProtected && !(match P k with | some K => K.isInterface | none => true) && P.isSub k d &&",
-"col": 82,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "resolveMethod",
 "op": "bool:and→or",
 "src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
 "col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:and→or",
-"src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 18,
 "status": "not caught"
 },
 {
@@ -3032,46 +696,6 @@
 "op": "bool:and→or",
 "src": "bif !(which == \"btime\") && !decide (ident = 0) && (h.named.lookup (\"mapped@\" ++ toString ident)).isSome then none",
 "col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdNext",
-"op": "bool:and→or",
-"src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdNext",
-"op": "bool:and→or",
-"src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdNext",
-"op": "bool:and→or",
-"src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forkAndExec",
-"op": "bool:and→or",
-"src": "let s2 := bif decide (fds.getD 2 0#32 = -1#32) && decide (redirect = 0#32) then",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:and→or",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 36,
 "status": "not caught"
 },
 {
@@ -3140,14 +764,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "isGroupAddr",
-"op": "bool:and→or",
-"src": "(c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)",
-"col": 90,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "bool:and→or",
 "src": "bif decide (dst.length = 4) && !v6 n then (h1.sget n \"interface4\").bind fun a => bif decide (a = 0) then none else some (4, a)",
@@ -3188,46 +804,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
-"col": 71,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "bool:and→or",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 57,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "bool:and→or",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 94,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "bool:and→or",
 "src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
@@ -3260,30 +836,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "bool:and→or",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:and→or",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 61,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:and→or",
-"src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "bool:and→or",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
@@ -3300,186 +852,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = k) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif decide (P.loaderOf (.cls c) = 0) && !P.isHiddenTy (.cls c) && !cs.contains '/' &&",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "else bif decide (k = 0) && !P.isHiddenTy t then",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "let isArr := cs.head? == some '[' && body.head? == some 'L' && body.getLast? == some ';'",
-"col": 59,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 38,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif !off.slt 0#32 && !len.slt 0#32 && decide (off.toNat + len.toNat ≤ d.size) then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:and→or",
-"src": "bif (h.named.lookup (\"descriptor \" ++ toString n.toNat ++ \" data\")).isSome && !decide (n = 0#32) then .ret (boolVal true) h",
-"col": 74,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "arraycopyKindMsg",
-"op": "bool:or→and",
-"src": "| some t => bif P.isHiddenTy t || P.isRuntimeTy t then SysMsg.opaque else .text (pre ++ P.typeName t ++ \" is not an array\")",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "arraycopyElemMsg",
-"op": "bool:or→and",
-"src": "bif P.isHiddenTy e1 || P.isRuntimeTy e1 || P.isHiddenTy e2 || P.isRuntimeTy e2 then .opaque",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "arraycopyElemMsg",
-"op": "bool:or→and",
-"src": "bif P.isHiddenTy e1 || P.isRuntimeTy e1 || P.isHiddenTy e2 || P.isRuntimeTy e2 then .opaque",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "arraycopyElemMsg",
-"op": "bool:or→and",
-"src": "bif P.isHiddenTy e1 || P.isRuntimeTy e1 || P.isHiddenTy e2 || P.isRuntimeTy e2 then .opaque",
-"col": 58,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "imageClassFile",
-"op": "bool:or→and",
-"src": "n.endsWith \"module-info\" || (refl.classNamed n).isSome || (refl.otherClass n).isSome)",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "imageClassFile",
-"op": "bool:or→and",
-"src": "n.endsWith \"module-info\" || (refl.classNamed n).isSome || (refl.otherClass n).isSome)",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "slotGet",
 "op": "bool:or→and",
 "src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
 "col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "bool:or→and",
-"src": "else bif decide (fk = .ref) || decide (k = .ref) then none",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeGet",
-"op": "bool:or→and",
-"src": "bif decide (k = .ref) || decide (off.toNat < unsafeBase) then .error unsafeOut",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "bool:or→and",
-"src": "bif mk == mc && (mk != \"\" || decide (P.loaderOf (.cls k) = P.loaderOf (.cls c))) then some true",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:or→and",
-"src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "bool:or→and",
-"src": "let k := (bif isStatic then 2 else 1) + (bif decide (kind = 3) || decide (kind = 4) then 2 else 0)",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:or→and",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 35,
 "status": "not caught"
 },
 {
@@ -3500,30 +876,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:or→and",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "bool:or→and",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 76,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:or→and",
-"src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:or→and",
 "src": "else bif f == 2 || f == 3 then",
@@ -3540,138 +892,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:or→and",
-"src": "| some a => (isAnyAddr a && (v6 m || decide (dst.length = 4))) || canonAddr a == dst",
-"col": 33,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "bool:or→and",
 "src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
 "col": 89,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:or→and",
-"src": "| none => .ret (boolVal (h1.sstate n == some 3 || h1.sstate n == some 4)) h1)",
-"col": 46,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:or→and",
-"src": "else bif !(decide (filter = -1#32) || decide (filter = -2#32)) || !decide (flags.toNat / 32 = 0) then",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "bool:or→and",
-"src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 19,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isManagementNumber",
-"op": "bool:or→and",
-"src": "(key.startsWith \"sun/management/VMManagementImpl.\" || key.startsWith \"sun/management/GarbageCollectorImpl.\" ||",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isManagementNumber",
-"op": "bool:or→and",
-"src": "key.startsWith \"com/sun/management/internal/OperatingSystemImpl.\" || key.startsWith \"sun/management/HotspotThread.\") &&",
-"col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "else bif key.startsWith \"java/util/zip/Inflater.\" || key.startsWith \"java/util/zip/Deflater.\" then",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif cs.contains '/' || (decide (k = 0) && !decide (l = 0)) then throwNamed refl \"classNotFound\" missing h",
-"col": 19,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:or→and",
-"src": "bif decide (fd = 0#32) || h1.isPipe fd.toNat then",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "array:arraylength+1",
-"src": ".ret (some (.int (BitVec.ofNat 32 n))) (h3.asks (1 + n))",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "array:store index+1",
-"src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
-"col": 42,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "heap:allocation address",
-"src": "| some g => .call (.static b g) [.ref (.addr h.size)] (h.alloc (.opaque \"the detail message of an error of resolution\"))",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "heap:allocation address",
-"src": "((h.alloc (.opaque \"the JVM's record of a stack trace\")).put a (.obj c (fs.setIfInBounds i (.ref (.addr h.size)))))",
-"col": 98,
 "status": "not caught"
 },
 {
@@ -3684,74 +908,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:/→*",
-"src": "let isPrivate := decide ((modifiers / 2) % 2 = 1)",
-"col": 35,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:/→*",
-"src": "let isProtected := decide ((modifiers / 4) % 2 = 1)",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:/→*",
-"src": "let isStatic := decide ((modifiers / 8) % 2 = 1)",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfaceMethods",
-"op": "fp:/→*",
-"src": "(!concrete || decide ((e.modifiers / 1024) % 2 = 0))",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:/→*",
-"src": "linkageError (bif decide ((flags / 262144) % 2 = 1) then \"noSuchFieldError\" else \"noSuchMethodError\")",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:/→*",
-"src": "bif decide ((flags / 65536) % 2 = 1) || decide ((flags / 131072) % 2 = 1) then     -- IS_METHOD, IS_CONSTRUCTOR",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:/→*",
-"src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "adler32Update",
 "op": "fp:/→*",
 "src": "(adler % 65536, (adler / 65536) % 65536)",
 "col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "fp:/→*",
-"src": "let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)",
-"col": 47,
 "status": "not caught"
 },
 {
@@ -3764,90 +924,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:/→*",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 61,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:/→*",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 106,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:/→*",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 78,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:/→*",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 127,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inetBytes",
-"op": "fp:/→*",
-"src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
-"col": 58,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inetBytes",
-"op": "fp:/→*",
-"src": "| some (.int v) => some [v.toNat / 16777216 % 256, v.toNat / 65536 % 256, v.toNat / 256 % 256, v.toNat % 256]",
-"col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:/→*",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "fp:/→*",
 "src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
 "col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:/→*",
-"src": "(((List.range 8).map fun i => (x.1 / 4) / 256 ^ i % 256) ++ [bif decide (x.1 % 2 = 1) then 254 else 255, 255] ++ List.replicate 22 0))",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:/→*",
-"src": "bif come.any (fun k => decide (k / 2 % 2 = 1)) then",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:/→*",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 80,
 "status": "not caught"
 },
 {
@@ -3860,131 +940,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "(h.ssetList kq.toNat \"registered\" (others ++ [4 * fd.toNat + (bif decide (flags.toNat / 16 % 2 = 1) then 2 else 0) + w])))",
-"col": 85,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:/→*",
-"src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
-"col": 28,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:/→*",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:/→*",
-"src": "let entry := 1 :: internal.length / 256 :: internal.length % 256 :: internal",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "UKind.toBits",
 "op": "fp:%→/",
 "src": "| .bool, .int v => some (v.toNat % 2)",
 "col": 32,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotGet",
-"op": "fp:%→/",
-"src": "else (fk.bitsOf v).map fun bits => k.ofBits (bits % 256 ^ k.bytes)",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:%→/",
-"src": "let isPrivate := decide ((modifiers / 2) % 2 = 1)",
-"col": 40,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:%→/",
-"src": "let isProtected := decide ((modifiers / 4) % 2 = 1)",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberAccess",
-"op": "fp:%→/",
-"src": "let isStatic := decide ((modifiers / 8) % 2 = 1)",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfaceMethods",
-"op": "fp:%→/",
-"src": "(!concrete || decide ((e.modifiers / 1024) % 2 = 0))",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "linkageError (bif decide ((flags / 262144) % 2 = 1) then \"noSuchFieldError\" else \"noSuchMethodError\")",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "bif decide ((flags / 65536) % 2 = 1) || decide ((flags / 131072) % 2 = 1) then     -- IS_METHOD, IS_CONSTRUCTOR",
-"col": 64,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "(!dIface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags d / 16) % 2 = 1)))",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:%→/",
-"src": "let isStatic := decide ((f.modifiers / 8) % 2 = 1)",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsChown",
-"op": "fp:%→/",
-"src": "let u := bif decide (uid = -1#32) then now % 65536 else uid.toNat % 65536",
-"col": 42,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -3996,90 +956,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "fp:%→/",
-"src": "let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)",
-"col": 52,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "kindCall",
 "op": "fp:%→/",
 "src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
 "col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:%→/",
-"src": "bif e.name == \"<init>\" then finish (e.modifiers % 8192 + 131072 + 7 * 16777216) true",
-"col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:%→/",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 67,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "initMember",
-"op": "fp:%→/",
-"src": "let direct := e.isPrivate || (!iface && (decide ((e.modifiers / 16) % 2 = 1) || decide ((refl.classFlags c / 16) % 2 = 1)))",
-"col": 112,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:%→/",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 19,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:%→/",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 132,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inetBytes",
-"op": "fp:%→/",
-"src": "| some (.iarr .byte d) => some (d.toList.map fun x => x.toNat % 256)",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "fp:%→/",
-"src": "let b := bs.toList.map fun x => x.toNat % 256",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:%→/",
-"src": "bif decide (x % 2 = 1) then h1",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:%→/",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 27,
 "status": "not caught"
 },
 {
@@ -4108,82 +988,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:%→/",
-"src": "bif come.any (fun k => decide (k / 2 % 2 = 1)) then",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kqueueAnswer",
-"op": "fp:%→/",
-"src": "h'.ssetList kq \"registered\" (regs.filter fun k => !(come.contains k && decide (k / 2 % 2 = 1)))",
-"col": 84,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "let others := cur.filter fun k => !(decide (k / 4 = fd.toNat) && decide (k % 2 = w))",
-"col": 74,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "(h.ssetList kq.toNat \"registered\" (others ++ [4 * fd.toNat + (bif decide (flags.toNat / 16 % 2 = 1) then 2 else 0) + w])))",
-"col": 90,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:%→/",
-"src": "else bif decide (flags.toNat / 2 % 2 = 1) then",
-"col": 32,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "fp:%→/",
 "src": "(match ((h.setPosition pc d.size).fsForget (\"atime@\" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with",
 "col": 129,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:%→/",
-"src": "bif C.isInterface || decide ((C.modifiers / 1024) % 2 = 1) then",
-"col": 49,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:%→/",
-"src": ".ret (some (.int (BitVec.ofNat 32 (adler32Update ad.toNat [b.toNat % 256])))) h",
-"col": 66,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:==→!=",
-"src": "bif decide (d ≠ c) && interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 89,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMember",
-"op": "fp:==→!=",
-"src": "bif interfaceDeclares P c (fun s => (refl.fields s).any fun g => g.name == name) then",
-"col": 71,
 "status": "not reached"
 },
 {
@@ -4220,22 +1028,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:==→!=",
-"src": "let c := bif params % 2 == 1 then (c0.setIfInBounds 4 (BitVec.ofNat 64 (params / 8))).setIfInBounds 5 (BitVec.ofNat 64 ((params / 2) % 4)) else c0",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramConnect",
-"op": "fp:==→!=",
-"src": "canonAddr ((b.drop 1).take (b.headD 0)) == dst &&",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "fp:==→!=",
 "src": "let target := bif isAnyAddr dst then (bif dst.length == 4 then [127, 0, 0, 1] else List.replicate 15 0 ++ [1]) else dst",
@@ -4252,131 +1044,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "isGroupAddr",
-"op": "fp:==→!=",
-"src": "(c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)",
-"col": 84,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isGroupAddr",
-"op": "fp:==→!=",
-"src": "(c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)",
-"col": 103,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "groupChange",
-"op": "fp:==→!=",
-"src": "let others := (h.slist n list).filter fun a => !(h.bytesAt a == r)",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesGroup",
-"op": "fp:==→!=",
-"src": "h.bytesAt a == groupRecord group kind iface [] || h.bytesAt a == groupRecord group kind iface src) &&",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.takesGroup",
-"op": "fp:==→!=",
-"src": "!((h.slist m \"blocked\").any fun a => h.bytesAt a == groupRecord group kind iface src)",
-"col": 48,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:==→!=",
-"src": "else bif (h1.sockets.any fun m => h1.isDgram m && h1.sstate m == some 1 && h1.sget m \"port\" == some port) then",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "fp:==→!=",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 46,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "fp:==→!=",
-"src": "| none => ((h.sstate n == some 3 || h.sstate n == some 4) && h.sockWritable n) || (h.isDgram n && h.sstate n == some 1)",
-"col": 108,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:==→!=",
-"src": "| some 3, some m => h.sstate m == some 3 && decide (h.sockSpace m = 0)",
-"col": 30,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:==→!=",
-"src": "| none => .ret (boolVal (h1.sstate n == some 3 || h1.sstate n == some 4)) h1)",
-"col": 36,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:==→!=",
-"src": "| none => .ret (boolVal (h1.sstate n == some 3 || h1.sstate n == some 4)) h1)",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "fp:==→!=",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
 "col": 36,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:==→!=",
-"src": "(match refl.bootPackage (String.ofList (us.map fun u => if u == 47 then '.' else Char.ofNat u)) with",
-"col": 60,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "fp:<→≤",
-"src": "let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "slotPut",
-"op": "fp:<→≤",
-"src": "bif decide (merged < 256 ^ fk.bytes) && (!decide (fk = .bool) || decide (merged ≤ 1)) then some (fk.ofBits merged)",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "fp:<→≤",
-"src": "decide ((off.toNat - unsafeBase) / 4 < d.size) then",
-"col": 36,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -4398,22 +1070,6 @@
 "file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "fp:<→≤",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:<→≤",
-"src": "bif decide (file.length < 8) then throwNamed refl \"classFormatError\" (utf16 \"Truncated class file\") h",
-"col": 23,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:<→≤",
 "src": "| some b => bif decide ((refl.group.lookup p.1).getD 0 < (refl.group.lookup b.1).getD 0) then some p else some b",
 "col": 54,
 "status": "not caught"
@@ -4424,38 +1080,6 @@
 "op": "fp:<→≤",
 "src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",
 "col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf16OfCode",
-"op": "fp:<→≤",
-"src": "bif decide (c < 65536) then [c] else [55296 + (c - 65536) / 1024, 56320 + (c - 65536) % 1024]",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "utf16OfUtf8",
-"op": "fp:<→≤",
-"src": "bif decide (b < 128) then b :: utf16OfUtf8 rest",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:<→≤",
-"src": "bif decide (w0 < out.size - d) || (decide (w0 = m) && decide (0 < w0)) || ended then",
-"col": 63,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:<→≤",
-"src": "else bif decide (w0 + w1 < m) && decide (r < inp.length) then",
-"col": 24,
 "status": "not caught"
 },
 {
@@ -4476,51 +1100,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.sockWritable",
-"op": "fp:<→≤",
-"src": "| some 4 => decide (0 < h.sockSpace n)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:<→≤",
-"src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockEvents",
-"op": "fp:<→≤",
-"src": "| some k => decide (2 < k)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "fp:<→≤",
 "src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
 "col": 69,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:<→≤",
-"src": "| some (pc, _, pos, d) => some (.ret (boolVal (decide (pos < d.size))) (h.setPosition pc d.size))",
-"col": 58,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:<→≤",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 15,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -4536,54 +1120,6 @@
 "op": "fp:<→≤",
 "src": "((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget (\"atime@\" ++ toString dc))",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif ds.isEmpty || decide (255 < ds.size) then throwNamed refl \"illegalArgumentBare\" [] h",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif decide (240 < us.length) then throwNamed refl \"illegalArgument\" (utf16 \"name too long\") h",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif us.any (fun u => decide (u = 0) || decide (127 < u)) then",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": "bif decide (0 < h.lockCount a) then .ret none h else .sys .illegalMonitorState (.text \"current thread is not owner\") h",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:<→≤",
-"src": ".ret (some (.long (bif decide (secs < -4294967296) || decide (4294967296 < secs) then (-1 : BitVec 64)",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafePut",
-"op": "fp:≤→<",
-"src": "bif decide (staticBase ≤ off.toNat) then",
-"col": 22,
 "status": "not caught"
 },
 {
@@ -4620,46 +1156,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.connectPending",
-"op": "fp:≤→<",
-"src": "| some k => decide (k ≤ 2)",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "isGroupAddr",
-"op": "fp:≤→<",
-"src": "(c.length == 4 && decide (224 ≤ c.headD 0) && decide (c.headD 0 ≤ 239)) || (c.length == 16 && c.headD 0 == 255)",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "fp:≤→<",
-"src": "let asksLen := decide (508 < bytes.length) && decide (bytes.length ≤ 65507)",
-"col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:≤→<",
-"src": "let listener := (h.sget n \"port\").bind fun port => bif decide (65536 ≤ port) then h.sget (port - 65536) \"unixpath\" else none",
-"col": 68,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:≤→<",
-"src": "bif (decide (n = 4) || decide (n = 16)) && decide (n ≤ rest.length) then (acc.1 ++ [rest.take n], rest.drop n) else (acc.1, [])",
-"col": 52,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "lineAt",
 "op": "fp:≤→<",
 "src": "| i :: l :: rest, pc => bif decide (i ≤ pc) then (match lineAt rest pc with | -1 => (l : Int) | x => x) else -1",
@@ -4668,42 +1164,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:≤→<",
-"src": "bif decide (255 ≤ tyDims e) then throwNamed refl \"illegalArgumentBare\" [] h",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:≤→<",
-"src": "bif decide (n ≤ i.toNat) then .sys .arrayIndex .none h",
-"col": 13,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.arrived",
 "op": "fp:min→max",
 "src": "| _ => min a (h.sockSent n)",
 "col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:min→max",
-"src": "let ks := List.range (min n d.size)",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "F64.ltD",
-"op": "fp:op cmpg→cmpl",
-"src": "def F64.ltD (a b : F64) : Bool := decide (F64.cmpg a b = (-1 : BitVec 32))",
-"col": 42,
 "status": "not caught"
 },
 {
@@ -4748,14 +1212,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.fsWalk",
-"op": "fp:const +1→+2",
-"src": "| fuel + 1, last, done, c :: rest =>",
-"col": 6,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "selectInClasses",
 "op": "fp:const +1→+2",
 "src": "| n + 1, k =>",
@@ -4772,50 +1228,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.dgramPush",
-"op": "fp:const +1→+2",
-"src": "let k := q.length - (x / 2) % (q.length - h.arrived m + 1)",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollAnswer",
 "op": "fp:const +1→+2",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
 "col": 114,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "netCall",
-"op": "fp:const +1→+2",
-"src": "bif decide (pos < d.size) then some (.ret (some (.int 1#32)) (h.setPosition pc (pos + 1))) else some (.ret (some (.int 0#32)) h)",
-"col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:const +1→+2",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 73,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:no canonicalisation",
-"src": "| \"java/lang/Float.intBitsToFloat:(I)F\", [.int v] => .ret (some (.float (F32.canon v))) h",
-"col": 72,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "fp:no canonicalisation",
-"src": "| \"java/lang/Double.longBitsToDouble:(J)D\", [.long v] => .ret (some (.double (F64.canon v))) h",
-"col": 77,
 "status": "not caught"
 },
 {
@@ -4860,34 +1276,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.zstream?",
-"op": "array:double flag",
-"src": "| some (.iarr .byte d), some (.larr false c) => bif decide (c.size = 8) then some (bytesOfArr d, c) else none",
-"col": 29,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "inflateCall",
 "op": "array:double flag",
 "src": "(.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w))))",
 "col": 0,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "array:double flag",
-"src": "some (.ret (some (.long (BitVec.ofNat 64 h.size))) (h.alloc (.larr false #[0#64])))",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "array:double flag",
-"src": "some (.ret (some (.ref (names.getD i .null))) (h.put (dir.toNat + 1) (.larr false #[BitVec.ofNat 64 (i + 1)])))",
-"col": 69,
 "status": "not caught"
 },
 {
@@ -4953,30 +1345,6 @@
 "src": "| none => .sys .nullPointer .none h)",
 "col": 10,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "heap:put wrong address",
-"src": "| .null => .ret none (h.put a (.rarr e (d.setIfInBounds i.toNat .null)))",
-"col": 22,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "env:same answer every time",
-"src": "| \"java/lang/Object.hashCode:()I\", [.ref (.addr a)] => .ret (some (.int (env.hash a))) h.ask",
-"col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "env:same answer every time",
-"src": "| .addr a => .ret (some (.int (env.hash a))) h.ask)",
-"col": 45,
-"status": "not caught"
 }
 ],
 "updated": [
