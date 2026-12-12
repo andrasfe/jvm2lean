@@ -212,30 +212,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "matchPieces",
-"op": "bool:false→true",
-"src": "| [], _ => false",
-"col": 8,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "definableMatch",
-"op": "bool:false→true",
-"src": "(decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false))",
-"col": 90,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "knownFiles",
-"op": "bool:false→true",
-"src": "bif decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false) then",
-"col": 93,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "programLoader",
 "op": "bool:false→true",
 "src": "| .addr a, some lc, none => (match h.get? a with | some (.obj c _) => P.isSub c lc | _ => false)",
@@ -288,22 +264,6 @@
 "op": "bool:and→or",
 "src": "bif decide ((flags / 65536) % 2 = 1) && decide ((flags / 16777216) % 16 = 6) then",
 "col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "matchPieces",
-"op": "bool:and→or",
-"src": "p.isPrefixOf bs && entry.isPrefixOf (bs.drop p.length) && matchPieces entry rest (bs.drop (p.length + entry.length))",
-"col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "wrongName",
-"op": "bool:and→or",
-"src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
-"col": 32,
 "status": "not caught"
 },
 {
@@ -380,14 +340,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "knownFiles",
-"op": "fp:==→!=",
-"src": "bif decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false) then",
-"col": 73,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineClass",
 "op": "fp:==→!=",
 "src": "(fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none",
@@ -401,22 +353,6 @@
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
 "col": 36,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "wrongName",
-"op": "fp:<→≤",
-"src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "wrongName",
-"op": "fp:<→≤",
-"src": "own.all (fun x => decide (0 < x) && decide (x < 128)) &&",
-"col": 45,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",

@@ -2854,6 +2854,20 @@ theorem interfaces_in_resolution :
     (match reflTarget resTable 99 (rExec "m" 1) 5 with | .virtual _ => true | _ => false) = true := by
   decide +kernel
 
+/-- Class files and their pieces: no pieces match nothing; the entry with the name must be
+    between the pieces; a class in one piece that the table does not know is no class file of
+    the program (`definableMatch`, `knownFiles`); a known file is the class's only under its
+    own name; the name a file in pieces has is in ASCII without NUL (`wrongName`). -/
+theorem class_file_pieces :
+    matchPieces [1, 0, 1, 66] [] [9] = false ∧
+    matchPieces [1, 0, 1, 66] [[9], [7]] [9, 1, 0, 1, 65, 7] = false ∧
+    definableMatch oneClass [1, 0, 1, 65] [65] [9, 8, 7] (5, [[9, 8, 7]]) = false ∧
+    knownFiles [(5, [[9, 8, 7]])] oneClass [1, 0, 1, 65] [65] = [] ∧
+    knownFiles [(0, [[9, 8, 7]])] oneClass [1, 0, 1, 65] [65] = [[9, 8, 7]] ∧
+    knownFiles [(0, [[9, 8, 7]])] oneClass [1, 0, 1, 66] [66] = [] ∧
+    [0, 128, 66].map (fun x => wrongName [(0, [[9], [7]])] oneClass [65] [9, 1, 0, 1, x, 7]) = [none, none, some [66]] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
