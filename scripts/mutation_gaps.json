@@ -572,14 +572,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "bool:false→true",
-"src": "| none => false)",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockClose",
 "op": "bool:false→true",
 "src": "let unreadHere := match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => false",
@@ -745,14 +737,6 @@
 "src": "else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])",
 "col": 20,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "bool:and→or",
-"src": "else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m \"port\" == some port) then",
-"col": 53,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -1028,22 +1012,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "fp:==→!=",
-"src": "let target := bif isAnyAddr dst then (bif dst.length == 4 then [127, 0, 0, 1] else List.replicate 15 0 ++ [1]) else dst",
-"col": 52,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "fp:==→!=",
-"src": "else bif (h.sockets.any fun m => h.sstate m == some 2 && h.sget m \"port\" == some port) then",
-"col": 43,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "fp:==→!=",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
@@ -1144,14 +1112,6 @@
 "op": "fp:≤→<",
 "src": "decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&",
 "col": 65,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockConnecting",
-"op": "fp:≤→<",
-"src": "let beyond := decide ((h.sget l \"backlog\").getD 1 ≤ (h.squeue l).length)",
-"col": 49,
 "status": "not caught"
 },
 {

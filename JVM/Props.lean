@@ -2473,6 +2473,27 @@ theorem select_overriding :
     interfaceMethods (selMeta 1) selTable 6 "m" [] .void false = [4, 7] := by
   decide +kernel
 
+/-- `sockConnecting` of the new socket 7 to port 80, where socket 8 may listen (with `addr`
+    — none: no record of its address —, its backlog and the connections waiting).  Within the
+    backlog the connection is made; beyond it the system's choice (1: refused).  The wildcard
+    address is this machine's loopback address of its family.  To another machine: not
+    modelled where the program listens on that port; otherwise the environment's (0: refused). -/
+def connKind : Connecting → String
+  | .made _ => "made" | .refused _ => "refused" | .unassignable _ => "unassignable" | .other _ => "other"
+def connTo (x : Nat) (addr : Option (List Nat)) (backlog waiting : Nat) (dst : List Nat) (lport : Nat := 80) : String :=
+  let h := ((((({} : Heap).sset 7 "state" 1).sset 8 "state" 2).sset 8 "port" lport).sset 8 "backlog" backlog).ssetQueue 8
+    (List.replicate waiting 9)
+  let h := match addr with | some a => h.ssetAddr 8 "addr" a | none => h
+  connKind (sockConnecting (sayEnv x) h 7 dst 80)
+theorem connect_cases :
+    [connTo 1 (some [0, 0, 0, 0]) 2 0 [127, 0, 0, 1], connTo 1 (some [0, 0, 0, 0]) 1 1 [127, 0, 0, 1],
+     connTo 0 (some [127, 0, 0, 1]) 2 0 [0, 0, 0, 0], connTo 0 none 2 0 [127, 0, 0, 1],
+     connTo 0 (some [0, 0, 0, 0]) 2 0 [10, 0, 0, 1], connTo 0 (some [0, 0, 0, 0]) 2 0 [10, 0, 0, 1] 81] =
+    ["made", "refused", "made", "refused", "other", "refused"] ∧
+    connKind (sockConnecting (sayEnv 0) (((({} : Heap).sset 7 "state" 1).sset 9 "state" 1).sset 9 "port" 80) 7 [10, 0, 0, 1] 80)
+      = "refused" := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
