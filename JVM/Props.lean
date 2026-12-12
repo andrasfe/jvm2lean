@@ -2598,6 +2598,24 @@ def pollConn (events : Nat) (untimed : Bool) : Option Nat :=
   (pollLook (sayEnv 1) [(7, events)] untimed ((({} : Heap).sset 7 "state" 1).sset 7 "connecting" 1)).sget 7 "connecting"
 theorem pollLook_connecting : [pollConn 4 true, pollConn 4 false] = [some 3, some 1] := by decide +kernel
 
+/-- Socket 7 is connected to the environment, which has sent 3 bytes; `pos` of them read, `arr`
+    arrived (the environment, `sayEnv 0`, lets none more arrive at a look).  What has arrived
+    after the look, and how many questions it asked: a wait for reading without limit that
+    finds nothing gets some of what is on its way; one with a limit, or one for writing, does
+    not; with all read, nothing is on its way and nothing is asked.  A datagram socket that is
+    connecting, waited for reading, does not get the answer. -/
+def flightH (pos arr : Nat) : Heap :=
+  ({ objs := #[.larr false #[BitVec.ofNat 64 pos], .iarr .byte #[1#32, 2#32, 3#32]],
+     named := [("descriptor 7", 0), ("descriptor 7 data", 1)] } : Heap) |>.sset 7 "state" 4 |>.sset 7 "arrived" arr
+def flight (events : Nat) (untimed : Bool) (pos arr : Nat) : Nat × Nat :=
+  let h := pollLook (sayEnv 0) [(7, events)] untimed (flightH pos arr)
+  (h.arrived 7, h.asked)
+theorem pollLook_in_flight :
+    [flight 1 true 0 0, flight 1 false 0 0, flight 4 true 0 0, flight 1 true 3 3] = [(1, 3), (0, 1), (0, 1), (3, 0)] ∧
+    (pollLook (sayEnv 1) [(8, 1)] true ((((({} : Heap).sset 8 "state" 1).sset 8 "dgram" 1).sset 8 "connecting" 1))).sget 8
+      "connecting" = some 1 := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

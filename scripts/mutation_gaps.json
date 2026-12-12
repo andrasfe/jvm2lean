@@ -324,22 +324,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:negate decide",
-"src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:negate decide",
-"src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollAnswer",
 "op": "bool:negate decide",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
@@ -692,22 +676,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:and→or",
-"src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
-"col": 63,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:and→or",
-"src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
-"col": 56,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "bool:and→or",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
@@ -820,14 +788,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "fp:%→/",
-"src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
-"col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.kqueueFds",
 "op": "fp:%→/",
 "src": "(h.slist kq \"registered\").map fun k => (k / 4, bif decide (k % 2 = 1) then 4 else 1)",
@@ -920,14 +880,6 @@
 "op": "fp:<→≤",
 "src": ".ret (ioCount long (bif ((h.sget n \"eof\").isSome && decide (d.size < h.arrived n)) ||",
 "col": 66,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "fp:<→≤",
-"src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
-"col": 69,
 "status": "not caught"
 },
 {
