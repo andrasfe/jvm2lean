@@ -2440,6 +2440,39 @@ theorem slot_management_inet :
       = some [1, 2, 255] := by
   decide +kernel
 
+/-- `Heap.fdNext`: 3 and one more for each descriptor open (the records of its contents, of
+    appending and of being read-only are not descriptors). -/
+theorem fdNext_counts :
+    ({ named := [("descriptor 3", 0), ("descriptor 3 data", 0), ("descriptor 3 append", 0), ("descriptor 3 readonly", 0),
+                 ("descriptor 4", 0), ("other", 0)] } : Heap).fdNext = 5 := by decide +kernel
+
+/-- `copyChecked` (`System.arraycopy` of references): elements `srcPos + i` go to `dstPos + i`. -/
+theorem copyChecked_positions :
+    copyChecked tTable { objs := #[.obj 0 #[]] } (.cls 0) #[.addr 0, .null, .null] 1 #[.addr 0, .addr 0, .addr 0] 1 2 =
+    some (#[.addr 0, .null, .null], true) := by decide +kernel
+
+/-- Method selection up the superclasses (`selectInClasses`): `q/B` (5, a subclass of `p/A`, 3,
+    in another package) overrides a public or protected method of `p/A`, not one of package
+    access.  Superinterfaces with a body (`interfaceMethods`, `concrete`): of `p/C` (6), whose
+    interfaces are `p/I` (4, `m` abstract) and `p/J` (7, `m` a default method), only `p/J`. -/
+def selTable : ClassTable := fun c =>
+  match c with
+  | 3 => some { name := "p/A", supers := [], fields := #[] }
+  | 5 => some { name := "q/B", super := some 3, supers := [3], fields := #[] }
+  | 4 => some { name := "p/I", supers := [], fields := #[], isInterface := true }
+  | 7 => some { name := "p/J", supers := [], fields := #[], isInterface := true }
+  | 6 => some { name := "p/C", supers := [4, 7], fields := #[] }
+  | _ => none
+def selMeta (mods : Nat) : Meta :=
+  { netMeta with execs := fun c => match c with
+      | 3 => [rExec "m" mods] | 5 => [rExec "m" mods] | 4 => [rExec "m" 1025] | 7 => [rExec "m" 1] | _ => [] }
+theorem select_overriding :
+    [1, 4, 0].map (fun mods => (selectInClasses (selMeta mods) selTable 3 (rExec "m" mods) 10 5).map (·.1)) =
+      [some 5, some 5, some 3] ∧
+    interfaceMethods (selMeta 1) selTable 6 "m" [] .void true = [7] ∧
+    interfaceMethods (selMeta 1) selTable 6 "m" [] .void false = [4, 7] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

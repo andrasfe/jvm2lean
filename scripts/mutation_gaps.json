@@ -12,22 +12,6 @@
 "gaps": [
 {
 "file": "JVM/Native.lean",
-"def": "copyChecked",
-"op": "arith:+→-",
-"src": "(match src[srcPos + i]? with",
-"col": 17,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "copyChecked",
-"op": "arith:+→-",
-"src": "| some .null => some (d.setIfInBounds (dstPos + i) .null, true)",
-"col": 45,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineModule",
 "op": "arith:+→-",
 "src": "| .addr la => .ret none (h1.recordPackages (1000000 + la) m pkgs)",
@@ -388,22 +372,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "bool:negate decide",
-"src": "let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "bool:negate decide",
-"src": "!x.isStatic && !x.isPrivate && (decide (k = d) || open_ || samePackage P k d)) with",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockConnecting",
 "op": "bool:negate decide",
 "src": "else bif decide (x = 1) then",
@@ -732,30 +700,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.fdNext",
-"op": "bool:and→or",
-"src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
-"col": 28,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdNext",
-"op": "bool:and→or",
-"src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
-"col": 53,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fdNext",
-"op": "bool:and→or",
-"src": "p.1.startsWith \"descriptor \" && !p.1.endsWith \" data\" && !p.1.endsWith \" append\" && !p.1.endsWith \" readonly\").length",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "deflateCall",
 "op": "bool:and→or",
 "src": "bif f == 4 then decide (whole.status = .done) && decide (whole.used = out'.size) && whole.out == taken'",
@@ -964,26 +908,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "interfaceMethods",
-"op": "fp:/→*",
-"src": "(!concrete || decide ((e.modifiers / 1024) % 2 = 0))",
-"col": 34,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "adler32Update",
 "op": "fp:/→*",
 "src": "(adler % 65536, (adler / 65536) % 65536)",
 "col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "fp:/→*",
-"src": "let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)",
-"col": 47,
 "status": "not caught"
 },
 {
@@ -1020,26 +948,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "interfaceMethods",
-"op": "fp:%→/",
-"src": "(!concrete || decide ((e.modifiers / 1024) % 2 = 0))",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "adler32Update",
 "op": "fp:%→/",
 "src": "(adler % 65536, (adler / 65536) % 65536)",
 "col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "selectInClasses",
-"op": "fp:%→/",
-"src": "let open_ := e.isPublic || decide ((e.modifiers / 4) % 2 = 1)",
-"col": 52,
 "status": "not caught"
 },
 {
