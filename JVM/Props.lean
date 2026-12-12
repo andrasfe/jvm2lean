@@ -2944,6 +2944,196 @@ theorem cds_and_nan_bits :
     nb "java/lang/Double.longBitsToDouble:(J)D" [.long 0x7FF0000000000001#64] matches .ret (some (.double 0x7FF8000000000000#64)) _ := by
   decide +kernel
 
+/-- `copySwapMemory0` reverses the bytes of each whole element: 3 bytes of elements of 2 are
+    one element (the third byte is not copied). -/
+theorem copySwap_whole_elements :
+    (match unsafeCall netMeta oneClass "copySwapMemory0"
+        [.ref .null, .ref (.addr 0), .long 16#64, .ref (.addr 1), .long 16#64, .long 3#64, .long 2#64]
+        { objs := #[HeapObj.iarr .byte #[1#32, 2#32, 3#32], HeapObj.iarr .byte #[0#32, 0#32, 0#32, 0#32]] } with
+     | some (.ret _ h) => (h.get? 1).map fun o => match o with | HeapObj.iarr _ a => a.toList.map BitVec.toNat | _ => []
+     | _ => none) = some [2, 1, 0, 0] := by
+  decide +kernel
+
+/-- A table with `Field` (0: only `trustedFinal`, 7 before it is set) and `p/A` (1). -/
+def nfTable : ClassTable := fun c =>
+  if c = 0 then some { name := "java/lang/reflect/Field", supers := [], fieldNames := ["trustedFinal"], fields := #[.int 7#32] }
+  else if c = 1 then some { name := "p/A", supers := [], fields := #[] } else none
+
+/-- A new `Field` says whether the field is trusted final (0 or 1); `Class.forName` of an array
+    of a class takes the class's binary name, with dots, not its internal one; a `MemberName`
+    is called through only when it is a method (`IS_METHOD`) of reference kind 6
+    (`invokeStatic`): not a method of kind 5, nor kind 6 without the method flag. -/
+theorem field_forName_member :
+    ([false, true].map fun t =>
+      match newField nfTable (fun _ => none) 0 1 0 (rField "x" 16 t) {} with
+      | some (a, h) => h.field? nfTable a "trustedFinal"
+      | none => none) = [some (.int 0#32), some (.int 1#32)] ∧
+    [forNameTy rMeta "[Ljvm2lean/Boot;".toList, forNameTy rMeta "[Ljvm2lean.Boot;".toList] = [none, some (.arr (.cls 12))] ∧
+    ([65536 + 5 * 16777216, 6 * 16777216, 65536 + 6 * 16777216].map fun f =>
+      match memberTarget rMeta rTable (rHeap 3 "v" f).2 (rHeap 3 "v" f).1 with
+      | .ok _ => "ok" | .error e => e) =
+    ["call through a MemberName that is not a static method: v", "call through a MemberName that is not a static method: v",
+     "call through a MemberName of a method that is not part of the translated program: v"] := by
+  decide +kernel
+
+/-- `close` of a connected socket that is no file of the program's: nothing unread here, so
+    the other end is not reset.  While a file is mapped its times of access and modification
+    are the system's, its time of birth is not.  `access` tells the environment the file's
+    bits plus one (3: 4, which an environment answering the bits agrees with). -/
+theorem close_times_access :
+    (((({} : Heap).sset 7 "state" 3).sset 7 "peer" 8).sockClose twoEnv 7).sget 8 "reset" = none ∧
+    (let h : Heap := { named := [("mapped@5", 1), (fsAbout "atime" 5 [97], 7), (fsAbout "btime" 5 [97], 9)] }
+     (h.fsStampOf "atime" 5 [97], h.fsStampOf "btime" 5 [97])) = (none, some 9) ∧
+    (({ named := [(fsKey "mode" [97], 3)] } : Heap).fsAccess { twoEnv with answer := fun _ _ args => args.getD 1 0 } [97] 4).1 = true := by
+  decide +kernel
+
+/-- `ModelHandles.call*` of `p/A.m` (static, not translated) with kind 6: no receiver, so no
+    arguments is right (the call is reached) and one is one too many. -/
+def hcOn (name : String) (kind : Nat) (objs : Array Ref) : String :=
+  let (m, h) := rHeap 3 name 65536
+  match handleCall rMeta rTable (h.alloc (.rarr (.cls 0) objs)) (.addr m) kind (.addr h.size) with
+  | .fail .stuck => "stuck" | .fail (.unsupported _) => "unsupported" | .call _ _ _ => "call" | _ => "other"
+theorem handleCall_arity : [hcOn "m" 6 #[], hcOn "m" 6 #[.null]] = ["unsupported", "stuck"] := by decide +kernel
+
+/-- Classes `q/X` (5) and `q/Y` (6), both defined at run time, as is 7, which is not in the table. -/
+def fcTable : ClassTable := fun c =>
+  if c = 5 then some { name := "q/X", supers := [], fields := #[] }
+  else if c = 6 then some { name := "q/Y", supers := [], fields := #[] } else none
+def fcHeap : Heap := let (a, h) := ({} : Heap).newString "x"; { h with named := [("defined 5", a), ("defined 6", a), ("defined 7", a)] }
+
+/-- `open` of a link where the platform's flags are not known: none of them is set (the link
+    is not refused as `EEXIST`).  A frame's class defined at run time is the one of its name.
+    The thread-id cell answers only its own address and only `compareAndSetLong` there. -/
+theorem open_frame_tid :
+    (match openNamed twoEnv netMeta { objs := #[HeapObj.iarr .byte #[98#32]], named := [(fsKey "link" [97], 0)] } 0#32 0 (fun _ => some [97]) with
+     | some (.fail (.unsupported s)) => s | some _ => "other" | none => "none") =
+      "the flags of `open` on this platform are not known to the program" ∧
+    fcHeap.frameClass { netMeta with definable := [(5, []), (6, []), (7, [])] } fcTable "q/X" = some 5 ∧
+    ([tidAccess twoEnv "jdk/internal/misc/Unsafe.compareAndSetLong:(Ljava/lang/Object;JJJ)Z"
+        [.ref .null, .ref .null, .long (tidAddress + 8#64), .long 0#64, .long 1#64] {},
+      tidAccess twoEnv "jdk/internal/misc/Unsafe.getAndAddLong:(Ljava/lang/Object;JJ)J"
+        [.ref .null, .ref .null, .long tidAddress, .long 0#64, .long 1#64] {}].map Option.isSome) = [false, false] := by
+  decide +kernel
+
+/-- Cells that hold nothing are at 0: an iterator over the mounted file systems at its first
+    (`/`; then at 1), a directory stream at its first name.  A read of nothing leaves the
+    position's cell as it is. -/
+theorem nio_cells_at_zero :
+    ((nio { named := [("mount /", 0)], objs := #[.larr false #[], .obj 30 #[.ref .null, .ref .null, .ref .null, .ref .null, .long 0#64]] }
+        "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I" [.long 0#64, .ref (.addr 1)]).map fun r => (r.1, r.2.get? 0))
+      = some (some (.int 0#32), some (.larr false #[1#64])) ∧
+    ((nio { objs := #[.rarr (.cls 1) #[.addr 5, .null], .larr false #[]] } "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B" [.long 0#64]).map (·.1))
+      = some (some (.ref (.addr 5))) ∧
+    ((nio { fileHeap with objs := (fileHeap.objs.set! 1 (.larr true #[2#64])).push (.iarr .byte #[0#32]) }
+        "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I"
+        [.ref (.addr 0), .long (BitVec.ofNat 64 (memBase + 2 ^ 32 * 4)), .int 0#32]).map fun r => (r.1, r.2.get? 1))
+      = some (some (.int 0#32), some (.larr true #[2#64])) := by
+  decide +kernel
+
+/-- `Module.defineModule0` of a module of a loader of the program's (no loader of the JVM's):
+    its packages are recorded under the loader's own number, 1000000 + its address. -/
+def mdTable : ClassTable := fun c =>
+  if c = 40 then some { name := "java/lang/Module", supers := [], fieldNames := ["name", "loader"], fields := #[.ref .null, .ref .null] } else none
+def dmRun : Bool :=
+  let (na, h) := ({} : Heap).newString "m"
+  let (pa, h) := h.newString "p"
+  let la := h.size
+  let h := h.alloc (.obj 40 #[.ref .null, .ref .null])
+  let arr := h.size
+  let h := h.alloc (.rarr (.cls 0) #[.addr pa])
+  let m := h.size
+  let h := h.alloc (.obj 40 #[.ref (.addr na), .ref (.addr la)])
+  let h := { h with named := ("class loader 2", 999) :: h.named }
+  match defineModule mdTable m (.addr arr) h with
+  | .ret _ h' => h'.named.lookup ("package " ++ toString (1000000 + la) ++ " p") == some m
+  | _ => false
+theorem module_of_program_loader : dmRun = true := by decide +kernel
+
+/-- `/l`, a link to the file `/f` (its contents at 2); the name `/l` in memory (block 0). -/
+def lnHeap : Heap :=
+  let h : Heap := { objs := #[.iarr .byte #[47#32, 108#32, 0#32], .iarr .byte #[47#32, 102#32], .iarr .byte #[1#32]] }
+  (h.fsRecord [47, 102] "file" 2).fsRecord [47, 108] "link" 1
+def stTable : ClassTable := fun c =>
+  if c = 31 then some { name := "sun/nio/fs/UnixFileAttributes", supers := [], fieldNames := ["st_mode"], fields := #[.int 0#32] }
+  else nioTable c
+/-- `utimensat` with flags 0 follows the link (the times are the file's, not the link's); with
+    a flag, the times are the link's own.  `fstatat` with flags 0 is of the file (a regular
+    file, 0x8000), with a flag (`AT_SYMLINK_NOFOLLOW`) of the link (0xA000). -/
+theorem link_follow_flags :
+    ([0#32, 1#32].map fun f => (nio lnHeap "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V"
+       [.int 0#32, .long (BitVec.ofNat 64 memBase), .long 5#64, .long 6#64, .int f]).map fun r => r.2.fsStampOf "atime" 0 [47, 108])
+      = [some none, some (some 5)] ∧
+    ([0#32, 1#32].map fun f => (nioCall twoEnv netMeta stTable "sun/nio/fs/UnixNativeDispatcher.fstatat0:(IJILsun/nio/fs/UnixFileAttributes;)V"
+       [.int 0#32, .long (BitVec.ofNat 64 memBase), .int f, .ref (.addr 3)] (lnHeap.alloc (.obj 31 #[.int 0#32]))).map fun r =>
+         match r with | .ret _ h => h.field? stTable 3 "st_mode" | _ => none)
+      = [some (some (.int 0x8002#32)), some (some (.int 0xA002#32))] := by
+  decide +kernel
+
+/-! ### `ClassLoader.defineClass` of a class of the program (`defineNamed`)
+
+`p/A` has the file `pAfile` (one piece: the class only under its own name).  Classes 50 and
+51 are both `p/A` of a loader of the program's (3), learned in groups. -/
+
+def pAfile : List Nat := [202, 254, 186, 190, 0, 0, 0, 0]
+def dnTable : ClassTable := fun c =>
+  if c = Cls.class_ then some { name := "java/lang/Class", supers := [], fieldNames := ["classLoader", "module"], fields := #[.ref .null, .ref .null] }
+  else if c = 30 then some { name := "java/lang/ClassLoader", supers := [], fieldNames := ["unnamedModule"], fields := #[.ref .null] }
+  else if c = 50 ∨ c = 51 then some { name := "p/A", supers := [], fields := #[], loader := 3 }
+  else fTable c
+def dnNamed (s : String) : Option Nat := if s = "java/lang/ClassLoader" then some 30 else fMeta.classNamed s
+/-- The definable classes (their file: `pAfile`), those generated for one way of defining them
+    (`refs`), and their groups. -/
+def dnMeta (definable : List Nat) (refs : List Nat) (group : List (Nat × Nat)) : Meta :=
+  { fMeta with
+    declared := (fun _ _ => some 1)
+    nestHost := (fun c => some c)
+    classNamed := dnNamed
+    definable := definable.map (fun c => (c, [pAfile]))
+    refs := refs.map (fun c => (c, []))
+    group := group }
+/-- A loader of the program's at 1 (its unnamed module: 2); `extra`: more of the heap's names. -/
+def dnHeap (extra : List (String × Nat)) : Heap :=
+  let h := ((({} : Heap).alloc (.obj 30 #[.ref .null])).alloc (.obj 30 #[.ref (.addr 2)])).alloc (.obj 30 #[.ref .null])
+  { h with named := extra ++ h.named }
+/-- Define `p.A` with the file: the class and its module, and the group the loader 1 now has;
+    or what the model says. -/
+def dnRun (refl : Meta) (h0 : Heap) (loader : Ref) (nest : Option Nat := none) (early : Bool := false) : String × Option Value × Option Nat :=
+  let (na, h1) := h0.newStringUnits [112, 46, 65]
+  let (ba, h2) := h1.newBytes pAfile
+  match defineNamed twoEnv refl dnTable h2 loader (.addr na) (.addr ba) 0#32 8#32 .null (nest := nest) (early := early) with
+  | .ret (some (.ref (.addr a))) h =>
+    (match h.mirrorTy? (.addr a) with | some (.cls c) => "class " ++ toString c | _ => "?",
+     h.field? dnTable a "module", h.named.lookup "group of loader 1")
+  | .fail (.unsupported s) => (s, none, none)
+  | _ => ("other", none, none)
+
+/-- Only a loader of the program's may be asked early (the boot loader defines `p/A`, in the
+    module `java.base` of the class table); a class generated for a definition in no nest is
+    no nestmate.  A loader's first class is one of the group with the least number, and the
+    loader is then of that group; of two in one group, the first; the module is the one the
+    loader defined the package in (`1000000 + 1`), else its unnamed module.  A loader of a
+    class learned by itself (group 0) defines no class of a group.  (The message that lists
+    the classes a loader has defined is beyond the kernel: `String.toNat?`.) -/
+theorem defineNamed_groups :
+    (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (early := true)).2.1 = some (.ref (.addr 7)) ∧
+    (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (nest := some 0)).2.1 = none ∧
+    dnRun (dnMeta [50, 51] [50, 51] [(50, 2), (51, 1)]) (dnHeap []) (.addr 1) = ("class 51", some (.ref (.addr 2)), some 1) ∧
+    dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("package 1000001 p", 7)]) (.addr 1) = ("class 50", some (.ref (.addr 7)), some 1) ∧
+    (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 0)]) (.addr 1)).2.1 = none := by
+  decide +kernel
+
+/-- `defineClass` without a name: the name is that of the class whose file it is, exactly
+    (`p/A`), before one whose file it begins (`q/X`, 41: its file has one more byte) — `p.A`
+    is defined (and the boot loader's module of `p` is not known). -/
+def dcTable : ClassTable := fun c => if c = 41 then some { name := "q/X", supers := [], fields := #[] } else dnTable c
+theorem defineClass_own_name :
+    (let (ba, h) := (dnHeap []).newBytes pAfile
+     match defineClass twoEnv { dnMeta [] [] [] with definable := [(41, [pAfile ++ [9]]), (0, [pAfile])] } dcTable h .null .null (.addr ba)
+         0#32 8#32 .null with
+     | .fail (.unsupported s) => s
+     | _ => "other") = "a class defined at run time in a package whose module the model does not know" := by
+  decide +kernel
+
 namespace Entries
 
 /-- The bytecode of `static int twice(int x) { return x + x; }`. -/

@@ -36,14 +36,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "newField",
-"op": "const:0→1 (32)",
-"src": "let fs := P.setField fieldCls fs \"trustedFinal\" (.int (bif f.trustedFinal then 1#32 else 0#32))",
-"col": 89,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
 "src": "match (bif decide (flag = 0#32) then none else h.fsLink p) with",
@@ -132,62 +124,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.fsStampOf",
-"op": "bool:drop negation",
-"src": "bif !(which == \"btime\") && !decide (ident = 0) && (h.named.lookup (\"mapped@\" ++ toString ident)).isSome then none",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "handleCall",
-"op": "bool:drop negation",
-"src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
-"col": 47,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "openNamed",
-"op": "bool:false→true",
-"src": "| none => false",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockClose",
-"op": "bool:false→true",
-"src": "let unreadHere := match h.fdState n with | some (_, _, pos, d) => decide (pos < d.size) | none => false",
-"col": 95,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.frameClass",
-"op": "bool:false→true",
-"src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
-"col": 53,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "forNameTy",
-"op": "bool:and→or",
-"src": "bif cs.getLast? == some ';' && !cs.contains '/' then",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "memberTarget",
-"op": "bool:and→or",
-"src": "bif decide ((flags / 65536) % 2 = 1) && decide ((flags / 16777216) % 16 = 6) then",
-"col": 36,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "bool:and→or",
 "src": "| some g => !decide (g = 0) && (refl.group.lookup p.1).getD 0 == g",
@@ -212,51 +148,11 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "Heap.frameClass",
-"op": "bool:and→or",
-"src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
-"col": 62,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "tidAccess",
-"op": "bool:and→or",
-"src": "bif decide (off = tidAddress) && key == \"jdk/internal/misc/Unsafe.compareAndSetLong:(Ljava/lang/Object;JJJ)Z\" then",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "handleCall",
-"op": "bool:or→and",
-"src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
-"col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unsafeCall",
-"op": "fp:/→*",
-"src": "h.writeBytes da dp (((List.range (n.toNat / size.toNat)).map fun i => ((bs.drop (i * size.toNat)).take size.toNat).reverse).flatten) with",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineClass",
 "op": "fp:==→!=",
 "src": "(fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none",
 "col": 41,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.frameClass",
-"op": "fp:==→!=",
-"src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
-"col": 36,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -272,14 +168,6 @@
 "op": "fp:<→≤",
 "src": "((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget (\"atime@\" ++ toString dc))",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsAccess",
-"op": "fp:const +1→+2",
-"src": "let bits := match h.named.lookup (fsKey \"mode\" p) with | some m => m + 1 | none => 0",
-"col": 68,
 "status": "not caught"
 }
 ],
