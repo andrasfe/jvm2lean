@@ -532,14 +532,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "zsetDictionary",
-"op": "bool:and→or",
-"src": "bif taken.isEmpty && (h.zbytes? (c.getD 6 0).toNat == some #[]) then store h",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "zadler",
 "op": "bool:and→or",
 "src": "else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])",
@@ -736,14 +728,6 @@
 "op": "fp:min→max",
 "src": "| _ => min a (h.sockSent n)",
 "col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "zsetDictionary",
-"op": "fp:const 2→1",
-"src": "(match (Zip.inflate false none (2 ^ 62) taken).status with",
-"col": 32,
 "status": "not caught"
 },
 {

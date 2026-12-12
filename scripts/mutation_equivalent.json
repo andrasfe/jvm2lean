@@ -500,6 +500,13 @@
    "src": "| .null => false) then",
    "col": 8,
    "reason": "In `Boot.reflCheck`, the `.null` case of the receiver test: that test is evaluated only for an instance method (`!m.isStatic && ...`), and for an instance method a `null` receiver has already been answered with NullPointerException by the branch before it, so the case is never reached."
+  },
+  {
+   "op": "fp:const 2→1",
+   "def": "zsetDictionary",
+   "src": "(match (Zip.inflate false none (2 ^ 62) taken).status with",
+   "col": 32,
+   "reason": "The limit on the output of the inflation of the input taken becomes 1 ^ 62 = 1: the status is `.needDict` exactly when the zlib header asks for a dictionary, which is read before any output is made, so a limit of 1 byte leaves that status as it is; any other status (whatever the limit makes of it) takes the same branch, IllegalArgumentException."
   }
  ]
 }

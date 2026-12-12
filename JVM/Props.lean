@@ -2729,6 +2729,14 @@ theorem handleCall_null :
       (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true] := by
   decide +kernel
 
+/-- `Deflater.setDictionary`: only before any input and any output. -/
+def zsetOn (taken out : Array I32) : Bool :=
+  match zsetDictionary bootMeta { objs := #[.iarr .byte taken, .larr false #[2, 1, 0, 0, 9, 0, 2, 0], .iarr .byte out, .iarr .byte #[7#32, 8#32]] }
+      0 (.inl (.addr 3)) 0 2 with
+  | .ret _ _ => true
+  | _ => false
+theorem deflater_dictionary : [zsetOn #[] #[], zsetOn #[5#32] #[], zsetOn #[] #[1#32]] = [true, false, false] := by decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
