@@ -361,38 +361,6 @@
 "src": "| n + 1, k =>",
 "col": 3,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "callMember",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| some (.ref .null) => .sys .nullPointer .none h",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "invokeBasic",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| .ref .null :: _ => .sys .nullPointer .none h",
-"col": 21,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| _, _ => .sys .nullPointer .none h)",
-"col": 10,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| none => .sys .nullPointer .none h)",
-"col": 10,
-"status": "not reached"
 }
 ],
 "updated": [

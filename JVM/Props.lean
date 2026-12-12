@@ -2889,6 +2889,15 @@ theorem loaders_fds_streams :
     [withFileOn (-1#32), withFileOn 0#32] = ["throws", "fail"] := by
   decide +kernel
 
+/-- More nulls that are NullPointerException: the member name of a linker call, the handle of
+    `invokeBasic`, the class of `Boot.allocate`, the name of a proxy class. -/
+theorem more_null_arguments :
+    [callMember rMeta rTable [.ref .null] false {}, invokeBasic rMeta rTable "java/lang/invoke/MethodHandle.invokeBasic:()V" [.ref .null] {},
+     nb "jvm2lean/Boot.allocate:(Ljava/lang/Class;)Ljava/lang/Object;" [.ref .null],
+     nb "jvm2lean/Boot.proxyClassFile:(Ljava/lang/String;[Ljava/lang/Object;I)[B" [.ref .null, .ref .null, .int 0#32]].map
+      (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true, true, true] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
