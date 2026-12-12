@@ -3069,6 +3069,21 @@ theorem link_follow_flags :
       = [some (some (.int 0x8002#32)), some (some (.int 0xA002#32))] := by
   decide +kernel
 
+/-- macOS `clonefile` of the file `/f` to `/g`, which the program removed (the directory `/`
+    is the environment's, `sayEnv 3`): 0, and `/g` is a file. -/
+def ucConst (s : String) : Option Int :=
+  if s = "sun/nio/fs/UnixConstants.ENOENT" then some 2 else if s = "sun/nio/fs/UnixConstants.EEXIST" then some 17
+  else if s = "sun/nio/fs/UnixConstants.ENOTSUP" then some 45 else none
+def clHeap : Heap :=
+  let h : Heap := { objs := #[.iarr .byte #[47#32, 102#32, 0#32], .iarr .byte #[47#32, 103#32, 0#32], .iarr .byte #[1#32]] }
+  (h.fsRecord [47, 102] "file" 2).fsRecord [47, 103] "gone" 0
+theorem clonefile_made :
+    (match nioCall (sayEnv 3) { netMeta with platformConst := ucConst } nioTable "sun/nio/fs/BsdNativeDispatcher.clonefile0:(JJI)I"
+        [.long (BitVec.ofNat 64 memBase), .long (BitVec.ofNat 64 (memBase + 2 ^ 32)), .int 0#32] clHeap with
+     | some (.ret v h) => some (v, (h.named.lookup (fsKey "file" [47, 103])).isSome)
+     | _ => none) = some (some (.int 0#32), true) := by
+  decide +kernel
+
 /-! ### `ClassLoader.defineClass` of a class of the program (`defineNamed`)
 
 `p/A` has the file `pAfile` (one piece: the class only under its own name).  Classes 50 and
@@ -3112,14 +3127,15 @@ def dnRun (refl : Meta) (h0 : Heap) (loader : Ref) (nest : Option Nat := none) (
     no nestmate.  A loader's first class is one of the group with the least number, and the
     loader is then of that group; of two in one group, the first; the module is the one the
     loader defined the package in (`1000000 + 1`), else its unnamed module.  A loader of a
-    class learned by itself (group 0) defines no class of a group.  (The message that lists
+    class learned by itself (group 0) defines no class of a group, nor does a loader of group 5 one of group 1.  (The message that lists
     the classes a loader has defined is beyond the kernel: `String.toNat?`.) -/
 theorem defineNamed_groups :
     (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (early := true)).2.1 = some (.ref (.addr 7)) ∧
     (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (nest := some 0)).2.1 = none ∧
     dnRun (dnMeta [50, 51] [50, 51] [(50, 2), (51, 1)]) (dnHeap []) (.addr 1) = ("class 51", some (.ref (.addr 2)), some 1) ∧
     dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("package 1000001 p", 7)]) (.addr 1) = ("class 50", some (.ref (.addr 7)), some 1) ∧
-    (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 0)]) (.addr 1)).2.1 = none := by
+    (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 0)]) (.addr 1)).2.1 = none ∧
+    (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 5)]) (.addr 1)).2.1 = none := by
   decide +kernel
 
 /-- `defineClass` without a name: the name is that of the class whose file it is, exactly

@@ -12,22 +12,6 @@
 "gaps": [
 {
 "file": "JVM/Native.lean",
-"def": "defineModule",
-"op": "arith:+→-",
-"src": "| .addr la => .ret none (h1.recordPackages (1000000 + la) m pkgs)",
-"col": 51,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "arith:+→-",
-"src": "(h.moduleOfPackage (1000000 + la) pkg).orElse fun _ =>",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockBound",
 "op": "arith:+→-",
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
@@ -38,80 +22,8 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (32)",
-"src": "match (bif decide (flag = 0#32) then none else h.fsLink p) with",
-"col": 26,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "(bif decide (flags = 0#32) then pathAt env h pa else linkPathAt env h pa).map fun p =>",
-"col": 21,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
 "src": ".ret (some (.int 0#32))",
 "col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "(match mounts[(d.getD 0 0#64).toNat]? with",
-"col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "some (.ret (some (.int 0#32)) (h3.put it.toNat (.larr f #[(d.getD 0 0#64) + 1#64])))",
-"col": 68,
-"status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
-"src": "let i := (pos.getD 0 0#64).toNat",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:negate decide",
-"src": "| .addr la => bif decide (k = 3) then h.named.lookup (\"group of loader \" ++ toString la) else none",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:negate decide",
-"src": "| some b => bif decide ((refl.group.lookup p.1).getD 0 < (refl.group.lookup b.1).getD 0) then some p else some b",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:negate decide",
-"src": "else bif decide (k = 3) && early then",
-"col": 9,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:negate decide",
-"src": "| .addr la, none => bif decide (k = 3) then [(\"group of loader \" ++ toString la, (refl.group.lookup c).getD 0)] else []",
-"col": 24,
 "status": "not caught"
 },
 {
@@ -126,49 +38,9 @@
 "file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "bool:and→or",
-"src": "| some g => !decide (g = 0) && (refl.group.lookup p.1).getD 0 == g",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:and→or",
-"src": "else !hidden && nest.isNone)",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:and→or",
 "src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
 "col": 22,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineClass",
-"op": "fp:==→!=",
-"src": "(fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none",
-"col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "fp:<→≤",
-"src": "| some b => bif decide ((refl.group.lookup p.1).getD 0 < (refl.group.lookup b.1).getD 0) then some p else some b",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:<→≤",
-"src": "((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget (\"atime@\" ++ toString dc))",
-"col": 15,
-"status": "not caught"
 }
 ],
 "updated": [
