@@ -428,22 +428,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:false→true",
-"src": "| .addr a => (match h.tyOf? a with | some s => P.subTy s (.cls c) | none => false)",
-"col": 73,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "bool:false→true",
-"src": "| .null => false) then",
-"col": 8,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "forNameTy",
 "op": "bool:and→or",
 "src": "bif cs.getLast? == some ';' && !cs.contains '/' then",
@@ -864,14 +848,6 @@
 "op": "sys:nullPointer→arrayIndex",
 "src": "| .ref .null :: _ => .sys .nullPointer .none h",
 "col": 21,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nativeBody",
-"op": "sys:nullPointer→arrayIndex",
-"src": "bif !m.isStatic && decide (obj = .null) then .sys .nullPointer .none h",
-"col": 45,
 "status": "not reached"
 },
 {

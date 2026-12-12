@@ -2703,6 +2703,26 @@ theorem open_devices :
     [true, true, false, true] := by
   decide +kernel
 
+/-- `Boot.reflCheck(method, obj, args)` before a reflective call of the instance method `f` of
+    `p/A`: `null` is NullPointerException; an object of another class, or at an address with
+    no object, is not an instance of the declaring class (not modelled: here a failure); an
+    instance of `p/A` passes. -/
+def reflCheckOn (obj : Option Ref) : String :=
+  let (a, h) := ({} : Heap).mirror (instTable 0 false) (.cls 3)
+  let h := h.alloc (.obj 25 #[.ref (.addr a), .int 1#32])
+  let m := h.size - 1
+  let h := (h.alloc (.rarr (.cls 0) #[])).alloc (.obj 3 #[])
+  let o := obj.getD (.addr (h.size - 1))
+  match nativeBody twoEnv instMeta (instTable 0 false) "jvm2lean/Boot.reflCheck:(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)V"
+      [.ref (.addr m), .ref o, .ref (.addr (h.size - 2))] h with
+  | .ret _ _ => "ok"
+  | .sys .nullPointer _ _ => "npe"
+  | .sys _ _ _ => "sys"
+  | _ => "fail"
+theorem reflCheck_receiver :
+    [reflCheckOn none, reflCheckOn (some .null), reflCheckOn (some (.addr 1000))] = ["ok", "npe", "fail"] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

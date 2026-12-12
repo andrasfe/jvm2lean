@@ -493,6 +493,13 @@
    "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
    "col": 48,
    "reason": "The high byte of `revents`, `ev / 256`, becomes `ev * 256`: `ev` is what `sockEvents` gives, 0, 1, 4 or 5, so the first is 0, and the second is a multiple of 256, which `setByte?` on the `byte[]` of memory (`byteLoc` finds only those) stores as the byte 0 (`storeNorm .byte` keeps the low 8 bits)."
+  },
+  {
+   "op": "bool:false→true",
+   "def": "nativeBody",
+   "src": "| .null => false) then",
+   "col": 8,
+   "reason": "In `Boot.reflCheck`, the `.null` case of the receiver test: that test is evaluated only for an instance method (`!m.isStatic && ...`), and for an instance method a `null` receiver has already been answered with NullPointerException by the branch before it, so the case is never reached."
   }
  ]
 }
