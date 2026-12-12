@@ -2616,6 +2616,31 @@ theorem pollLook_in_flight :
       "connecting" = some 1 := by
   decide +kernel
 
+/-- `adler32Update` starts from the two sums packed in `adler` (high and low 16 bits);
+    `keyChar` moves the UTF-16 surrogates 55296–57343, and only them, out of the way;
+    `kindCall` of a static call: an abstract method (0x400) is not called. -/
+theorem adler_keyChar_kindCall :
+    adler32Update 0x20003 [] = 0x20003 ∧ adler32Update 0x20003 [1] = 6 * 65536 + 4 ∧
+    [55295, 55296, 57343, 57344].map (fun u => (keyChar u).toNat) = [55295, 983040 + 55296, 983040 + 57343, 57344] ∧
+    [8, 8 + 1024].map (fun m => match kindCall netMeta tTable {} 6 3 { rExec "s" m with id := some 4 } [] with
+      | .call _ _ _ => true | _ => false) = [true, false] := by
+  decide +kernel
+
+/-- `accept` on socket 8, which listens with 3 connections waiting (20, 21, 22): the first,
+    when some have arrived (here 2: then 1), into the `FileDescriptor` at 0; none (-2) when
+    none has arrived or the socket is being closed. -/
+def acceptH (arr : Nat) (pre : Bool) : Heap :=
+  let h := (((({ objs := #[.obj 0 #[.int (-1#32)]] } : Heap).sset 8 "state" 2).ssetQueue 8 [20, 21, 22]).sset 8 "arrived" arr)
+  bif pre then h.sset 8 "preclosed" 1 else h
+def acceptOut (arr : Nat) (pre : Bool) : Option (Value × Nat × List Nat) :=
+  match sockAccept fdTable (acceptH arr pre) 8 0 with
+  | .ret (some v) h => some (v, h.arrived 8, h.squeue 8)
+  | _ => none
+theorem accept_cases :
+    [acceptOut 2 false, acceptOut 0 false, acceptOut 2 true] =
+    [some (.int 1#32, 1, [21, 22]), some (.int (-2#32), 0, [20, 21, 22]), some (.int (-2#32), 2, [20, 21, 22])] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

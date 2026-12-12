@@ -84,14 +84,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockAccept",
-"op": "arith:-→+",
-"src": "else .ret (some (.int 1#32)) (((h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)).setFd P newfd m none)",
-"col": 81,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockSpace",
 "op": "arith:-→+",
 "src": "| some 4 => (h.sget n \"takes\").getD 0 - (h.sget n \"taken\").getD 0",
@@ -724,34 +716,10 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockAccept",
-"op": "bool:or→and",
-"src": "bif (h.sget n \"preclosed\").isSome || decide (h.arrived n = 0) then .ret (some (.int (-2#32))) h",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "unsafeCall",
 "op": "fp:/→*",
 "src": "h.writeBytes da dp (((List.range (n.toNat / size.toNat)).map fun i => ((bs.drop (i * size.toNat)).take size.toNat).reverse).flatten) with",
 "col": 41,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "adler32Update",
-"op": "fp:/→*",
-"src": "(adler % 65536, (adler / 65536) % 65536)",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kindCall",
-"op": "fp:/→*",
-"src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
-"col": 24,
 "status": "not caught"
 },
 {
@@ -767,22 +735,6 @@
 "def": "UKind.toBits",
 "op": "fp:%→/",
 "src": "| .bool, .int v => some (v.toNat % 2)",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "adler32Update",
-"op": "fp:%→/",
-"src": "(adler % 65536, (adler / 65536) % 65536)",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "kindCall",
-"op": "fp:%→/",
-"src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
 "col": 32,
 "status": "not caught"
 },
@@ -860,14 +812,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "keyChar",
-"op": "fp:<→≤",
-"src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",
-"col": 79,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "sockReadInto",
 "op": "fp:<→≤",
 "src": "bif h.sget n \"reset\" == some 2 && decide (d.size < h.arrived n) && !(h.sget n \"preclosed\").isSome then",
@@ -888,14 +832,6 @@
 "op": "fp:<→≤",
 "src": "((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget (\"atime@\" ++ toString dc))",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "keyChar",
-"op": "fp:≤→<",
-"src": "def keyChar (u : Nat) : Char := Char.ofNat (bif decide (55296 ≤ u) && decide (u < 57344) then 983040 + u else u)",
-"col": 61,
 "status": "not caught"
 },
 {
@@ -936,14 +872,6 @@
 "op": "fp:const 2→1",
 "src": "(match (Zip.inflate false none (2 ^ 62) taken).status with",
 "col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockAccept",
-"op": "fp:const -1→-2",
-"src": "else .ret (some (.int 1#32)) (((h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)).setFd P newfd m none)",
-"col": 81,
 "status": "not caught"
 },
 {
