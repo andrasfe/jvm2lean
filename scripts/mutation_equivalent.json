@@ -486,6 +486,13 @@
    "src": "let h1 := h.alloc (.larr false #[0#64])",
    "col": 18,
    "reason": "The flag of standard input's position cell (`long[]` or `double[]`): the cell is the model's own record, reachable by no reference of the program, and every reader of a position cell (`unread`, `Heap.fdState`) matches `.larr _ p`, ignoring the flag."
+  },
+  {
+   "op": "fp:/→*",
+   "def": "pollAnswer",
+   "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
+   "col": 48,
+   "reason": "The high byte of `revents`, `ev / 256`, becomes `ev * 256`: `ev` is what `sockEvents` gives, 0, 1, 4 or 5, so the first is 0, and the second is a multiple of 256, which `setByte?` on the `byte[]` of memory (`byteLoc` finds only those) stores as the byte 0 (`storeNorm .byte` keeps the low 8 bits)."
   }
  ]
 }

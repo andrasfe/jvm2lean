@@ -268,14 +268,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollAnswer",
-"op": "bool:negate decide",
-"src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
-"col": 77,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.fsStampOf",
 "op": "bool:drop negation",
 "src": "bif !(which == \"btime\") && !decide (ident = 0) && (h.named.lookup (\"mapped@\" ++ toString ident)).isSome then none",
@@ -668,14 +660,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollAnswer",
-"op": "fp:/→*",
-"src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "UKind.toBits",
 "op": "fp:%→/",
 "src": "| .bool, .int v => some (v.toNat % 2)",
@@ -833,14 +817,6 @@
 "src": "| n + 1, k =>",
 "col": 3,
 "status": "not judged"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollAnswer",
-"op": "fp:const +1→+2",
-"src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
-"col": 114,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",

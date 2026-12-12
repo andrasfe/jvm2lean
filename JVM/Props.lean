@@ -2683,6 +2683,14 @@ theorem sockWrite_cases :
      | _ => none) = some (utf16 "Broken pipe") := by
   decide +kernel
 
+/-- `pollAnswer`: the events found go into the records (`revents`, at 6 of each 8 bytes); the
+    answer is how many records have some.  Sockets 7 and 8 can be written to, socket 9 not. -/
+theorem pollAnswer_records :
+    ((pollAnswer ((((({ objs := #[.iarr .byte (Array.replicate 24 0#32)] } : Heap).sset 7 "state" 3).sset 8 "state" 3).sset 9 "state" 1))
+        memBase [(7, 4), (9, 4), (8, 4)]).map fun r => (r.1, r.2.bytesAt 0)) =
+      some (2, [0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0]) := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
