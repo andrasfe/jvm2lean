@@ -2655,6 +2655,34 @@ def stdinFirst (look : Bool) : Nat :=
   | _ => 0
 theorem stdin_from_start : stdinFirst false = 65 ∧ stdinFirst true = 65 := by decide +kernel
 
+/-- Reading from socket 7, connected to the environment, which sent 3 bytes, all read: -1 at
+    the end of the stream (when the end has arrived, `arr` 4), -2 before; a connection broken
+    off (`reset` 2) throws only where the end of the stream would be.  (A throw: 99.) -/
+def sockH (arr : Nat) (extra : List (String × Nat)) : Heap :=
+  extra.foldl (fun h e => h.sset 7 e.1 e.2)
+    ((({ objs := #[.larr false #[3#64], .iarr .byte #[1#32, 2#32, 3#32]],
+         named := [("descriptor 7", 0), ("descriptor 7 data", 1)] } : Heap).sset 7 "state" 4).sset 7 "arrived" arr)
+def sockReadRes (arr : Nat) (extra : List (String × Nat)) : Int :=
+  match sockReadInto twoEnv bootMeta (sockH arr extra) 7 [] false with
+  | .ret (some (.int v)) _ => v.toInt
+  | _ => 99
+theorem sockRead_end :
+    [sockReadRes 3 [("eof", 1)], sockReadRes 4 [("eof", 1)], sockReadRes 3 [("reset", 2)], sockReadRes 4 [("reset", 2), ("eof", 1)],
+     sockReadRes 3 []] = [-2, -1, -2, 99, -2] := by
+  decide +kernel
+
+/-- Writing 3 bytes, blocking, to socket 7, connected to the environment, which takes 10 bytes
+    and has taken 2: all go (the count, and 5 taken).  To a connection reset (the environment,
+    `sayEnv 1`, says the system answers EPIPE): IOException "Broken pipe". -/
+theorem sockWrite_cases :
+    (match sockWriteBytes twoEnv bootMeta ((((({} : Heap).sset 7 "state" 4).sset 7 "takes" 10).sset 7 "taken" 2)) 7 [1, 2, 3] false true with
+     | .ret v h => (v, h.sget 7 "taken")
+     | _ => (none, none)) = (some (.int 3#32), some 5) ∧
+    (match sockWriteBytes (sayEnv 1) bootMeta ((({} : Heap).sset 7 "state" 4).sset 7 "reset" 1) 7 [1] false true with
+     | .call _ [.ref (.addr a)] h => h.strUnits? a
+     | _ => none) = some (utf16 "Broken pipe") := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

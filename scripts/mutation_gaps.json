@@ -52,22 +52,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockWriteBytes",
-"op": "arith:+→-",
-"src": "bif decide (done + k = bytes.length) then NativeResult.ret (ioCount long bytes.length) (h'.sdel n \"writing\")",
-"col": 16,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockWriteBytes",
-"op": "arith:+→-",
-"src": "else result (h0.sset n \"taken\" ((h.sget n \"taken\").getD 0 + k))",
-"col": 57,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "byteLoc",
 "op": "arith:-→+",
 "src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
@@ -272,22 +256,6 @@
 "op": "bool:negate decide",
 "src": "else bif decide (x = 1) then",
 "col": 9,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockReadInto",
-"op": "bool:negate decide",
-"src": "bif !(decide (st = 3) || decide (st = 4)) then .fail (.unsupported \"reading from a socket that is not connected\")",
-"col": 25,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockWriteBytes",
-"op": "bool:negate decide",
-"src": "else throwNamed refl \"ioException\" (utf16 (bif decide (x = 1) then \"Broken pipe\" else \"Connection reset by peer\"))",
-"col": 47,
 "status": "not reached"
 },
 {
@@ -604,14 +572,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sockReadInto",
-"op": "bool:and→or",
-"src": ".ret (ioCount long (bif ((h.sget n \"eof\").isSome && decide (d.size < h.arrived n)) ||",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "dgramSend",
 "op": "bool:and→or",
 "src": "bif decide (dst.length = 4) && !v6 n then (h1.sget n \"interface4\").bind fun a => bif decide (a = 0) then none else some (4, a)",
@@ -792,22 +752,6 @@
 "op": "fp:<→≤",
 "src": "| some b => bif decide ((refl.group.lookup p.1).getD 0 < (refl.group.lookup b.1).getD 0) then some p else some b",
 "col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockReadInto",
-"op": "fp:<→≤",
-"src": "bif h.sget n \"reset\" == some 2 && decide (d.size < h.arrived n) && !(h.sget n \"preclosed\").isSome then",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "sockReadInto",
-"op": "fp:<→≤",
-"src": ".ret (ioCount long (bif ((h.sget n \"eof\").isSome && decide (d.size < h.arrived n)) ||",
-"col": 66,
 "status": "not caught"
 },
 {
