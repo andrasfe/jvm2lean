@@ -326,22 +326,6 @@
 "file": "JVM/Native.lean",
 "def": "pollLook",
 "op": "bool:negate decide",
-"src": "let nothing := fds.all fun x => decide (sockEvents h1 x.1 x.2 = 0)",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:negate decide",
-"src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
-"col": 39,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:negate decide",
 "src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
 "col": 36,
 "status": "not caught"
@@ -724,22 +708,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:and→or",
-"src": "bif nothing && untimed && !pending.isEmpty then",
-"col": 11,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:and→or",
-"src": "bif nothing && untimed && !pending.isEmpty then",
-"col": 22,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "bool:and→or",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
@@ -796,14 +764,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "bool:or→and",
-"src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
-"col": 89,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "unsafeCall",
 "op": "fp:/→*",
 "src": "h.writeBytes da dp (((List.range (n.toNat / size.toNat)).map fun i => ((bs.drop (i * size.toNat)).take size.toNat).reverse).flatten) with",
@@ -824,14 +784,6 @@
 "op": "fp:/→*",
 "src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
 "col": 24,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "fp:/→*",
-"src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
-"col": 50,
 "status": "not caught"
 },
 {
@@ -864,14 +816,6 @@
 "op": "fp:%→/",
 "src": "bif decide ((x.modifiers / 1024) % 2 = 1) then",
 "col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "pollLook",
-"op": "fp:%→/",
-"src": "let connects := fun (x : Nat × Nat) => decide (x.2 / 4 % 2 = 1) && h1.connectPending x.1",
-"col": 54,
 "status": "not caught"
 },
 {

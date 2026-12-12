@@ -2590,6 +2590,14 @@ theorem nio_files :
      some none, some (some (.int 5#32))] := by
   decide +kernel
 
+/-- `pollLook` of a `poll` for writing (4) on socket 7, which is connecting (no answer yet; the
+    environment, `sayEnv 1`, does not give one at the look): a wait without limit that finds
+    nothing gets the answer (3: the attempt is answered); a wait with a limit does not.  The
+    state of the attempt afterwards. -/
+def pollConn (events : Nat) (untimed : Bool) : Option Nat :=
+  (pollLook (sayEnv 1) [(7, events)] untimed ((({} : Heap).sset 7 "state" 1).sset 7 "connecting" 1)).sget 7 "connecting"
+theorem pollLook_connecting : [pollConn 4 true, pollConn 4 false] = [some 3, some 1] := by decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
