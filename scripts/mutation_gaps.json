@@ -70,14 +70,6 @@
 "file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (64)",
-"src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
-"col": 15,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (64)",
 "src": "(match mounts[(d.getD 0 0#64).toNat]? with",
 "col": 24,
 "status": "not caught"
@@ -217,14 +209,6 @@
 "src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
 "col": 22,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.fsStampOf",
-"op": "bool:and→or",
-"src": "bif !(which == \"btime\") && !decide (ident = 0) && (h.named.lookup (\"mapped@\" ++ toString ident)).isSome then none",
-"col": 23,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
