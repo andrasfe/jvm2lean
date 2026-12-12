@@ -2793,6 +2793,17 @@ theorem group_delivery :
      (gSend6 3 [224, 0, 0, 1]).isSome] = [true, false, true] := by
   decide +kernel
 
+/-- `recvfrom` on datagram socket 7 with 3 datagrams waiting, 2 of them arrived: it takes the
+    first, and 1 of those that wait has arrived. -/
+def rcvH : Heap :=
+  let h : Heap := { objs := #[dgBytes [10, 0, 0, 2] 7, dgBytes [10, 0, 0, 2] 7, dgBytes [10, 0, 0, 2] 7] }
+  (((h.sset 7 "state" 1).sset 7 "dgram" 1).ssetQueue 7 [0, 1, 2]).sset 7 "arrived" 2
+theorem dgramReceive_arrived :
+    (match dgramReceive twoEnv netMeta rcvH 7 [] none false false false with
+     | .ret _ h => (h.squeue 7, h.arrived 7)
+     | _ => ([], 99)) = ([1, 2], 1) := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

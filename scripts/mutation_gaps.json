@@ -76,14 +76,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramReceive",
-"op": "arith:-→+",
-"src": "let h1 := (h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "newField",
 "op": "const:0→1 (32)",
 "src": "let fs := P.setField fieldCls fs \"trustedFinal\" (.int (bif f.trustedFinal then 1#32 else 0#32))",
@@ -616,14 +608,6 @@
 "op": "fp:min→max",
 "src": "| _ => min a (h.sockSent n)",
 "col": 7,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramReceive",
-"op": "fp:const -1→-2",
-"src": "let h1 := (h.ssetQueue n rest).sset n \"arrived\" (h.arrived n - 1)",
-"col": 60,
 "status": "not caught"
 },
 {
