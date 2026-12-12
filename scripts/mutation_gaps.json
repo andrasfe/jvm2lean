@@ -500,38 +500,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:and→or",
-"src": "bif f == 4 then decide (whole.status = .done) && decide (whole.used = out'.size) && whole.out == taken'",
-"col": 45,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:and→or",
-"src": "bif f == 4 then decide (whole.status = .done) && decide (whole.used = out'.size) && whole.out == taken'",
-"col": 80,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:and→or",
-"src": "decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&",
-"col": 29,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:and→or",
-"src": "decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&",
-"col": 52,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "zadler",
 "op": "bool:and→or",
 "src": "else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])",
@@ -608,14 +576,6 @@
 "op": "bool:or→and",
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
 "col": 42,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "bool:or→and",
-"src": "else bif f == 2 || f == 3 then",
-"col": 15,
 "status": "not caught"
 },
 {
@@ -704,14 +664,6 @@
 "op": "fp:≤→<",
 "src": "def keyUnit (c : Char) : Nat := bif decide (983040 ≤ c.toNat) then c.toNat - 983040 else c.toNat",
 "col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "deflateCall",
-"op": "fp:≤→<",
-"src": "decide (whole.status = .more) && whole.out == taken' && decide (4 ≤ out'.size) &&",
-"col": 65,
 "status": "not caught"
 },
 {

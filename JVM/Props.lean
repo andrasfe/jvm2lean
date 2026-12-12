@@ -2737,6 +2737,25 @@ def zsetOn (taken out : Array I32) : Bool :=
   | _ => false
 theorem deflater_dictionary : [zsetOn #[] #[], zsetOn #[5#32] #[], zsetOn #[] #[1#32]] = [true, false, false] := by decide +kernel
 
+/-- The deflater's output where the stream must be whole (the environment gives it: zlib's).
+    At the end (flush 4): one that decompresses to the input taken, and has nothing after its
+    end.  At a flush (2): one that decompresses to the input taken so far and ends with an
+    empty stored block (its last 4 bytes 0 0 255 255; 4 bytes in all can be that, when there
+    was no input).  Whether the call is in the model. -/
+def dEnv (x : Nat) (bs : List Nat) : Env :=
+  { twoEnv with answer := fun _ _ _ => BitVec.ofNat 64 x, text := fun _ what _ => if what = "deflate" then .ok bs else .ok [] }
+def deflates (inp : Array I32) (flush : Nat) (bs : List Nat) : Bool :=
+  match deflateCall (dEnv inp.size bs) (zHeap #[] 0 0 inp) 0 (.inl (.addr 3)) 0 inp.size (.inl (.addr 4)) 0 4 flush 0 with
+  | .ret _ _ => true
+  | _ => false
+def abc : Array I32 := #[65#32, 66#32, 67#32]
+theorem deflate_whole :
+    [deflates abc 4 [1, 3, 0, 252, 255, 65, 66, 67], deflates abc 4 [1, 3, 0, 252, 255, 65, 66, 67, 0],
+     deflates abc 2 [0, 3, 0, 252, 255, 65, 66, 67, 0, 0, 0, 255, 255], deflates abc 2 [0, 3, 0, 252, 255, 65, 66, 67],
+     deflates abc 2 [0, 3, 0, 252, 255, 65, 66, 68, 0, 0, 0, 255, 255], deflates #[] 2 [0, 0, 255, 255]] =
+    [true, false, true, false, false, true] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
