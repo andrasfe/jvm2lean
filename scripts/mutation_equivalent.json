@@ -507,6 +507,20 @@
    "src": "(match (Zip.inflate false none (2 ^ 62) taken).status with",
    "col": 32,
    "reason": "The limit on the output of the inflation of the input taken becomes 1 ^ 62 = 1: the status is `.needDict` exactly when the zlib header asks for a dictionary, which is read before any output is made, so a limit of 1 byte leaves that status as it is; any other status (whatever the limit makes of it) takes the same branch, IllegalArgumentException."
+  },
+  {
+   "op": "arith:-→+",
+   "def": "byteLoc",
+   "src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
+   "col": 62,
+   "reason": "The position in the block, `(off - memBase) % 2^32`, becomes `(off + memBase) % 2^32`: memBase is 2^52, a multiple of 2^32, so both are `off % 2^32` (the branch is taken only when memBase ≤ off)."
+  },
+  {
+   "op": "const:0→1 (64)",
+   "def": "sleepNanos",
+   "src": "def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat",
+   "col": 44,
+   "reason": "`n.slt 0` becomes `n.slt 1`: the two differ only for n = 0, which gives 0 either way (`0` in the one branch, `n.toNat` in the other)."
   }
  ]
 }

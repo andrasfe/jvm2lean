@@ -52,30 +52,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "byteLoc",
-"op": "arith:-→+",
-"src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.inFlight",
-"op": "arith:-→+",
-"src": "def Heap.inFlight (h : Heap) (n : Nat) : Nat := h.sockSent n - h.arrived n",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockSpace",
-"op": "arith:-→+",
-"src": "| some 4 => (h.sget n \"takes\").getD 0 - (h.sget n \"taken\").getD 0",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "newField",
 "op": "const:0→1 (32)",
 "src": "let fs := P.setField fieldCls fs \"trustedFinal\" (.int (bif f.trustedFinal then 1#32 else 0#32))",
@@ -140,14 +116,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "sleepNanos",
-"op": "const:0→1 (64)",
-"src": "def sleepNanos (n : I64) : Nat := bif n.slt 0#64 then 0 else n.toNat",
-"col": 44,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.fdState",
 "op": "const:0→1 (64)",
 "src": "| some (.larr _ p), some (.iarr _ d) => some (pc, dc, (p.getD 0 0#64).toNat, d)",
@@ -184,14 +152,6 @@
 "op": "const:0→1 (64)",
 "src": "let i := (pos.getD 0 0#64).toNat",
 "col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "UKind.ofBits",
-"op": "ext:sign→zero (32)",
-"src": "| .short, n => .int ((BitVec.ofNat 16 n).signExtend 32)",
-"col": 41,
 "status": "not caught"
 },
 {
@@ -276,14 +236,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "UKind.fits",
-"op": "bool:false→true",
-"src": "| _, _ => false",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "reflTarget",
 "op": "bool:false→true",
 "src": "else bif (match P c with | some C => C.isInterface | none => false) then .interface c g",
@@ -303,14 +255,6 @@
 "def": "interfaceDeclares",
 "op": "bool:false→true",
 "src": "| none => false",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "samePackage",
-"op": "bool:false→true",
-"src": "| _, _ => false",
 "col": 7,
 "status": "not reached"
 },
@@ -516,22 +460,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "UKind.toBits",
-"op": "fp:%→/",
-"src": "| .bool, .int v => some (v.toNat % 2)",
-"col": 32,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.kqueueFds",
-"op": "fp:%→/",
-"src": "(h.slist kq \"registered\").map fun k => (k / 4, bif decide (k % 2 = 1) then 4 else 1)",
-"col": 60,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "knownFiles",
 "op": "fp:==→!=",
 "src": "bif decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false) then",
@@ -584,30 +512,6 @@
 "op": "fp:<→≤",
 "src": "((bif decide (0 < n) then h'.setPosition pc (pos + n.toNat) else h').fsForget (\"atime@\" ++ toString dc))",
 "col": 15,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "keyUnit",
-"op": "fp:≤→<",
-"src": "def keyUnit (c : Char) : Nat := bif decide (983040 ≤ c.toNat) then c.toNat - 983040 else c.toNat",
-"col": 50,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "lineAt",
-"op": "fp:≤→<",
-"src": "| i :: l :: rest, pc => bif decide (i ≤ pc) then (match lineAt rest pc with | -1 => (l : Int) | x => x) else -1",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "Heap.arrived",
-"op": "fp:min→max",
-"src": "| _ => min a (h.sockSent n)",
-"col": 7,
 "status": "not caught"
 },
 {
@@ -669,22 +573,6 @@
 {
 "file": "JVM/Native.lean",
 "def": "callMember",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| some (.ref .null) => .sys .nullPointer .none h",
-"col": 23,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "readInto",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| .null => .sys .nullPointer .none h",
-"col": 11,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "linkCall",
 "op": "sys:nullPointer→arrayIndex",
 "src": "| some (.ref .null) => .sys .nullPointer .none h",
 "col": 23,

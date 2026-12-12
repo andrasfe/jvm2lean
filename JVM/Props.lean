@@ -2804,6 +2804,31 @@ theorem dgramReceive_arrived :
      | _ => ([], 99)) = ([1, 2], 1) := by
   decide +kernel
 
+/-- Small functions: `keyUnit` undoes `keyChar`'s move from 983040 on; the bits of a `boolean`
+    are its low bit; a `short` is sign-extended; a reference accessor does not fit an `int`
+    field; what is on its way to a datagram socket is what waits minus what has arrived, and
+    at most all that waits has arrived; the room in a connection to the environment is what it
+    takes minus what it has taken; a kqueue registration for writing (odd) waits for event 4;
+    classes not in the table are in no package with another; a line number table (start pc,
+    line, ...) gives the line of the last entry at or before the pc. -/
+theorem small_functions :
+    keyUnit (Char.ofNat 983040) = 0 ∧ keyUnit (Char.ofNat 983041) = 1 ∧ keyUnit 'a' = 97 ∧
+    UKind.toBits .bool (.int 1#32) = some 1 ∧ UKind.ofBits .short 0xFFFF = .int (-1#32) ∧ UKind.fits .ref (.int 0#32) = false ∧
+    (let h := (((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).ssetQueue 7 [20, 21]).sset 7 "arrived" 1
+     (h.inFlight 7, (h.sset 7 "arrived" 5).arrived 7)) = (1, 2) ∧
+    (((({} : Heap).sset 7 "state" 4).sset 7 "takes" 10).sset 7 "taken" 3).sockSpace 7 = 7 ∧
+    ((({} : Heap).sset 3 "state" 7).ssetList 3 "registered" [29, 32]).kqueueFds 3 = [(7, 4), (8, 1)] ∧
+    samePackage tTable 3 99 = false ∧
+    lineAt [0, 10, 5, 20] 5 = 20 ∧ lineAt [0, 10, 5, 20] 4 = 10 := by
+  decide +kernel
+
+/-- Null where a native wants an object: `MethodHandle.linkTo*` with a null member name, and a
+    read into a null array, are NullPointerException. -/
+theorem null_arguments :
+    [linkCall rMeta rTable {} 5 [.ref .null], readInto twoEnv fMeta inTable (inHeap 3 false) 0 .null 0#32 1#32].map
+      (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
