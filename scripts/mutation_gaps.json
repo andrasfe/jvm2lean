@@ -17,30 +17,6 @@
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
 "col": 119,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": ".ret (some (.int 0#32))",
-"col": 17,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:negate decide",
-"src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
-"col": 8,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "defineNamed",
-"op": "bool:and→or",
-"src": "++ (bif decide (k = 3) && !(h.definedBy P loader).isEmpty then",
-"col": 22,
-"status": "not reached"
 }
 ],
 "updated": [

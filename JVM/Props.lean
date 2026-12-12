@@ -3127,8 +3127,7 @@ def dnRun (refl : Meta) (h0 : Heap) (loader : Ref) (nest : Option Nat := none) (
     no nestmate.  A loader's first class is one of the group with the least number, and the
     loader is then of that group; of two in one group, the first; the module is the one the
     loader defined the package in (`1000000 + 1`), else its unnamed module.  A loader of a
-    class learned by itself (group 0) defines no class of a group, nor does a loader of group 5 one of group 1.  (The message that lists
-    the classes a loader has defined is beyond the kernel: `String.toNat?`.) -/
+    class learned by itself (group 0) defines no class of a group, nor does a loader of group 5 one of group 1. -/
 theorem defineNamed_groups :
     (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (early := true)).2.1 = some (.ref (.addr 7)) ∧
     (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (nest := some 0)).2.1 = none ∧
@@ -3136,6 +3135,25 @@ theorem defineNamed_groups :
     dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("package 1000001 p", 7)]) (.addr 1) = ("class 50", some (.ref (.addr 7)), some 1) ∧
     (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 0)]) (.addr 1)).2.1 = none ∧
     (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 5)]) (.addr 1)).2.1 = none := by
+  decide +kernel
+
+/-- The number of a class in the heap's name `defined <number>`: decimal digits only. -/
+theorem digitsNat_cases :
+    ["120".toList, "7".toList, [], "1a".toList, "a1".toList].map digitsNat? = [some 120, some 7, none, none, none] := by
+  decide +kernel
+
+/-- `p/A` defined by the boot loader (its mirror says so). -/
+def dnDefined : Heap :=
+  let (_, h) := (dnHeap []).mirror dnTable (.cls 0)
+  let (s, h) := h.newString "p.A"
+  { h with named := ("defined 0", s) :: h.named }
+/-- The boot loader has defined `p/A`; a file of no class of the program's: the message does
+    not list the classes the loader has defined (it does that only of a loader of the
+    program's). -/
+theorem defineNamed_boot_message :
+    (dnRun (dnMeta [] [] []) dnDefined .null).1 =
+      "a class defined at run time that is not part of the translated program (p.A), loader 0: cafebabe00000000" ∧
+    (dnDefined.definedBy dnTable .null).map (·.1) = [0] := by
   decide +kernel
 
 /-- `defineClass` without a name: the name is that of the class whose file it is, exactly
