@@ -140,14 +140,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "resolveMethod",
-"op": "bool:negate decide",
-"src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
-"col": 48,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "defineNamed",
 "op": "bool:negate decide",
 "src": "| .addr la => bif decide (k = 3) then h.named.lookup (\"group of loader \" ++ toString la) else none",
@@ -220,46 +212,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "reflTarget",
-"op": "bool:false→true",
-"src": "else bif (match P c with | some C => C.isInterface | none => false) then .interface c g",
-"col": 58,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfaceDeclares",
-"op": "bool:false→true",
-"src": "| some C => C.supers.any fun s => (match P s with | some S => S.isInterface | none => false) && p s",
-"col": 83,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfaceDeclares",
-"op": "bool:false→true",
-"src": "| none => false",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "interfaceMethods",
-"op": "bool:false→true",
-"src": "(match P s with | some S => S.isInterface | none => false) &&",
-"col": 49,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMethod",
-"op": "bool:false→true",
-"src": "bif (match P c with | some C => C.isInterface | none => false) then",
-"col": 53,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "matchPieces",
 "op": "bool:false→true",
 "src": "| [], _ => false",
@@ -328,14 +280,6 @@
 "op": "bool:and→or",
 "src": "bif cs.getLast? == some ';' && !cs.contains '/' then",
 "col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "resolveMethod",
-"op": "bool:and→or",
-"src": "(match conc.filter (fun i => !conc.any fun j => decide (j ≠ i) && P.isSub j i) with",
-"col": 62,
 "status": "not caught"
 },
 {

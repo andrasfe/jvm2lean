@@ -2829,6 +2829,31 @@ theorem null_arguments :
       (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true] := by
   decide +kernel
 
+/-- Interfaces in resolution.  `p/I` (4) and its subinterface `p/J` (7) both have a default
+    method `m`; class `p/C` (6) implements both; class 8 has a superinterface 98 the table
+    does not know (which `execs` says declares `m`); `Object` has a public `m`; class 99 is
+    not in the table.  The maximally specific default method is `p/J`'s; a superinterface not
+    in the table is no interface; nor is a class not in the table (a virtual call, and its
+    method is not looked for in `Object`). -/
+def resTable : ClassTable := fun c =>
+  match c with
+  | 0 => some { name := "java/lang/Object", supers := [], fields := #[] }
+  | 4 => some { name := "p/I", supers := [], fields := #[], isInterface := true }
+  | 7 => some { name := "p/J", supers := [4], fields := #[], isInterface := true }
+  | 6 => some { name := "p/C", supers := [4, 7], fields := #[] }
+  | 8 => some { name := "p/D", supers := [98], fields := #[] }
+  | _ => none
+def resMeta : Meta :=
+  { netMeta with execs := fun c => match c with
+      | 0 => [rExec "m" 1] | 4 => [rExec "m" 1] | 7 => [rExec "m" 1] | 98 => [rExec "m" 1] | _ => [] }
+theorem interfaces_in_resolution :
+    (match resolveMethod resMeta resTable 6 "m" [] .void with | .ok (d, _) => some d | .error _ => none) = some 7 ∧
+    (match resolveMethod resMeta resTable 99 "m" [] .void with | .ok (d, _) => some d | .error _ => none) = none ∧
+    interfaceDeclares resTable 8 (fun _ => true) = false ∧ interfaceDeclares resTable 99 (fun _ => true) = false ∧
+    interfaceMethods resMeta resTable 8 "m" [] .void false = [] ∧
+    (match reflTarget resTable 99 (rExec "m" 1) 5 with | .virtual _ => true | _ => false) = true := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
