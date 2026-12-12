@@ -2756,6 +2756,43 @@ theorem deflate_whole :
     [true, false, true, false, false, true] := by
   decide +kernel
 
+/-- A datagram to the group 224.0.0.1:6000 from socket 7 (port 5000, the wildcard address,
+    groups by the interface 5) goes to the sockets of the program that have joined the group
+    there — socket 8 —, not to socket 7, nor to socket 9 (port 6000, not a member), nor to
+    socket 10 (a member without a record of its address).  An IPv6 socket sends to a group by
+    the interface set for IPv6 (to an IPv4 group too); without one, not in the model.  To the
+    loopback address: socket 12 (port 7000) without a record of its address takes nothing. -/
+def dgS (h : Heap) (n port : Nat) (addr : Option (List Nat)) : Heap :=
+  let h := ((h.sset n "state" 1).sset n "dgram" 1).sset n "port" port
+  match addr with | some a => h.ssetAddr n "addr" a | none => h
+def joinG (h : Heap) (n : Nat) : Heap :=
+  match groupChange (sayEnv 0) h n true "members" [224, 0, 0, 1] 4 5 [] with | .ret _ h' => h' | _ => {}
+def gH : Heap :=
+  let h := (dgS {} 7 5000 (some [0, 0, 0, 0])).sset 7 "interface4" 5
+  let h := joinG (dgS h 8 6000 (some [0, 0, 0, 0])) 8
+  let h := dgS h 9 6000 (some [0, 0, 0, 0])
+  dgS (joinG (dgS h 10 6000 none) 10) 12 7000 none
+def gSend (h : Heap) (n : Nat) (dst : List Nat) (port : Nat) : Option (List Nat) :=
+  match dgramSend twoEnv netMeta h n dst port [1] false (fun _ _ => .fail .stuck) with
+  | .ret _ h => some ([7, 8, 9, 10, 12].map fun m => (h.squeue m).length)
+  | _ => none
+/-- (The environment names the interface's address: of the length of the group's.) -/
+def ifEnv : Env :=
+  { twoEnv with text := fun _ what arg =>
+      if what = "address of interface" then .ok (if arg.getD 1 0 = 16 then List.replicate 15 0 ++ [9] else [10, 0, 0, 9]) else .ok arg }
+def v6S (i6 : Nat) : Heap :=
+  ((dgS {} 11 5001 (some (List.replicate 16 0))).sset 11 "ipv6" 1).sset 11 "interface6" i6
+def gSend6 (i6 : Nat) (dst : List Nat) : Option Unit :=
+  match dgramSend ifEnv netMeta (v6S i6) 11 dst 6000 [1] false (fun _ _ => .fail .stuck) with
+  | .ret _ _ => some ()
+  | _ => none
+theorem group_delivery :
+    gSend gH 7 [224, 0, 0, 1] 6000 = some [0, 1, 0, 0, 0] ∧
+    gSend gH 7 [127, 0, 0, 1] 7000 = some [0, 0, 0, 0, 0] ∧
+    [(gSend6 3 ([255, 2] ++ List.replicate 13 0 ++ [1])).isSome, (gSend6 0 ([255, 2] ++ List.replicate 13 0 ++ [1])).isSome,
+     (gSend6 3 [224, 0, 0, 1]).isSome] = [true, false, true] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

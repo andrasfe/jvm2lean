@@ -260,14 +260,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:negate decide",
-"src": "else (h1.sget n \"interface6\").bind fun i => bif decide (i = 0) then none else some (6, i)",
-"col": 48,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.fsStampOf",
 "op": "bool:drop negation",
 "src": "bif !(which == \"btime\") && !decide (ident = 0) && (h.named.lookup (\"mapped@\" ++ toString ident)).isSome then none",
@@ -404,22 +396,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:false→true",
-"src": "(match h2.saddr m \"addr\" with | some a => isAnyAddr a | none => false) && h2.takesGroup m dst kind iface sa",
-"col": 61,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:false→true",
-"src": "| none => false)",
-"col": 7,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.frameClass",
 "op": "bool:false→true",
 "src": "(match P p.1 with | some C => C.name == owner | none => false) && (h.runtimeName? p.1).isSome with",
@@ -504,46 +480,6 @@
 "op": "bool:and→or",
 "src": "else bif p.1.isEmpty && (h.zdict p.2).isSome then Zip.adler32 1 ((h.zdict p.2).getD #[])",
 "col": 20,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "bif decide (dst.length = 4) && !v6 n then (h1.sget n \"interface4\").bind fun a => bif decide (a = 0) then none else some (4, a)",
-"col": 27,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "h2.isDgram m && h2.sstate m == some 1 && h2.sget m \"port\" == some port && !(h2.sget m \"rport\").isSome &&",
-"col": 12,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "h2.isDgram m && h2.sstate m == some 1 && h2.sget m \"port\" == some port && !(h2.sget m \"rport\").isSome &&",
-"col": 37,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "h2.isDgram m && h2.sstate m == some 1 && h2.sget m \"port\" == some port && !(h2.sget m \"rport\").isSome &&",
-"col": 70,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "dgramSend",
-"op": "bool:and→or",
-"src": "(match h2.saddr m \"addr\" with | some a => isAnyAddr a | none => false) && h2.takesGroup m dst kind iface sa",
-"col": 70,
 "status": "not caught"
 },
 {
