@@ -2723,6 +2723,12 @@ theorem reflCheck_receiver :
     [reflCheckOn none, reflCheckOn (some .null), reflCheckOn (some (.addr 1000))] = ["ok", "npe", "fail"] := by
   decide +kernel
 
+/-- `ModelHandles.call*` with a `null` member name or arguments: NullPointerException. -/
+theorem handleCall_null :
+    [handleCall rMeta rTable {} .null 5 (.addr 0), handleCall rMeta rTable {} (.addr 0) 5 .null].map
+      (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

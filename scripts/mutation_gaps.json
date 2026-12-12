@@ -828,14 +828,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "handleCall",
-"op": "sys:nullPointer→arrayIndex",
-"src": "| _, _ => .sys .nullPointer .none h",
-"col": 10,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "linkCall",
 "op": "sys:nullPointer→arrayIndex",
 "src": "| some (.ref .null) => .sys .nullPointer .none h",
