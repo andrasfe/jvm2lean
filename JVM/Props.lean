@@ -2561,6 +2561,35 @@ theorem inflate_bad_and_dictionary :
     ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 0 = [0, 3, 0, 0, 6, 0] := by
   decide +kernel
 
+/-- More natives of files: descriptor 3 holds `1 2 3 4 5` read up to 2, descriptor 4 an empty
+    file; object 6 is memory (at `memBase + 2^32·6`) holding the name `n`.  `bufferedCopy0` and
+    `directCopy0` copy what is left of 3 to 4 (the latter answers 0); `truncate0` answers 0;
+    `futimens0` takes a time of 0 (1970) but not one before; `map0` maps a range inside the
+    file, at the file's block (2) plus the position, not one beyond its end; `fsetxattr0` of a
+    value of length 0 reads no memory; `flistxattr` with room just for the names writes them. -/
+def mem6 : Nat := memBase + 2 ^ 32 * 6
+def file2 : Heap :=
+  { objs := #[.obj 0 #[.int 3#32], .larr false #[2#64], .iarr .byte #[1#32, 2#32, 3#32, 4#32, 5#32], .obj 5 #[],
+      .larr false #[0#64], .iarr .byte #[], .iarr .byte (#[110#32, 0#32] ++ Array.replicate 8 0#32)],
+    named := [("descriptor 3", 1), ("descriptor 3 data", 2), ("descriptor 4", 4), ("descriptor 4 data", 5),
+              ("xattr@2 a", 0), ("xattr@2 bc", 0)] }
+def nioRet (key : String) (args : List Value) : Option (Option Value) := (nio file2 key args).map (·.1)
+theorem nio_files :
+    ((nio file2 "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V" [.int 4#32, .int 3#32, .long 0#64, .int 0#32, .long 0#64]).map
+      fun r => (r.2.fdState 4).map fun s => s.2.2.2.toList.map BitVec.toNat) = some (some [3, 4, 5]) ∧
+    ((nio file2 "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I" [.int 4#32, .int 3#32, .long 0#64]).map
+      fun r => (r.1, (r.2.fdState 4).map fun s => s.2.2.2.toList.map BitVec.toNat)) = some (some (.int 0#32), some [3, 4, 5]) ∧
+    [nioRet "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I" [.ref (.addr 0), .long 3#64],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long 0#64],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long (-1#64), .long 0#64],
+     nioRet "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J" [.ref (.addr 0), .int 0#32, .long 1#64, .long 2#64, .int 0#32],
+     nioRet "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J" [.ref (.addr 0), .int 0#32, .long 2#64, .long 4#64, .int 0#32],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.fsetxattr0:(IJJI)V" [.int 3#32, .long (BitVec.ofNat 64 mem6), .long 0#64, .int 0#32],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.flistxattr:(IJI)I" [.int 3#32, .long (BitVec.ofNat 64 mem6), .int 5#32]] =
+    [some (some (.int 0#32)), some none, none, some (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * 2 + 1)))), none,
+     some none, some (some (.int 5#32))] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

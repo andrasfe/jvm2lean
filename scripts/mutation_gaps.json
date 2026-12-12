@@ -68,22 +68,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
-"src": "else bif decide (data.size < pos.toNat + len.toNat) then .fail (.unsupported \"a mapping beyond the end of the file\")",
-"col": 38,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "arith:+→-",
-"src": "else .ret (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * dc + pos.toNat)))) (h.fsKeep (\"mapped@\" ++ toString dc) 0)",
-"col": 62,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "byteLoc",
 "op": "arith:-→+",
 "src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
@@ -153,22 +137,6 @@
 "src": "(bif decide (flags = 0#32) then pathAt env h pa else linkPathAt env h pa).map fun p =>",
 "col": 21,
 "status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": "some (match (bif decide (len = 0#32) then some [] else (byteLoc h .null va.toNat).bind fun l => h.readBytes l.1 l.2 len.toNat) with",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "const:0→1 (32)",
-"src": ".ret (some (.int 0#32)) h'",
-"col": 17,
-"status": "not caught"
 },
 {
 "file": "JVM/Native.lean",
@@ -924,14 +892,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:%→/",
-"src": "(match ((h.setPosition pc d.size).fsForget (\"atime@\" ++ toString dc)).fdWrite dst.toNat ((d.toList.drop pos).map fun b => b.toNat % 256) with",
-"col": 129,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "knownFiles",
 "op": "fp:==→!=",
 "src": "bif decide (p.2.length ≠ 1) || (match P p.1 with | some C => utf16 C.name == internal | none => false) then",
@@ -1024,14 +984,6 @@
 "op": "fp:<→≤",
 "src": "let pending := fds.filter fun x => (decide (x.2 % 2 = 1) && decide (0 < h1.inFlight x.1)) || connects x",
 "col": 69,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "nioCall",
-"op": "fp:<→≤",
-"src": "else bif decide (size.toNat < names.length) then throwUnix refl \"ERANGE\" h",
-"col": 27,
 "status": "not caught"
 },
 {
