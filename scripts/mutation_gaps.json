@@ -628,14 +628,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "openFile",
-"op": "bool:or→and",
-"src": "bif write && (p == utf16 \"/dev/urandom\" || p == utf16 \"/dev/random\") then",
-"col": 39,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "handleCall",
 "op": "bool:or→and",
 "src": "bif decide (rest.length ≠ e.params.length) || (!decide (kind = 6) && objs.isEmpty) then .fail .stuck",
@@ -689,22 +681,6 @@
 "src": "(fileOf P p file).bind fun nf => bif nf.2 == file then some (dotted nf.1) else none",
 "col": 41,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "openFile",
-"op": "fp:==→!=",
-"src": "bif write && (p == utf16 \"/dev/urandom\" || p == utf16 \"/dev/random\") then",
-"col": 15,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
-"def": "openFile",
-"op": "fp:==→!=",
-"src": "bif write && (p == utf16 \"/dev/urandom\" || p == utf16 \"/dev/random\") then",
-"col": 44,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",

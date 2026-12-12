@@ -2691,6 +2691,18 @@ theorem pollAnswer_records :
       some (2, [0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0]) := by
   decide +kernel
 
+/-- `openFile` of a device (the environment, `sayEnv 1`, says what is at the path is neither a
+    file nor a directory): `/dev/urandom` and `/dev/random` can be opened for writing (what is
+    written goes into the system's pool), another device not (in the model); any can be read. -/
+def opensDevice (path : String) (write : Bool) : Bool :=
+  match openFile (sayEnv 1) bootMeta fdTable { objs := #[.obj 0 #[.int (-1#32)]] } 0 (utf16 path) (utf16 path) write false false false with
+  | .ret _ _ => true
+  | _ => false
+theorem open_devices :
+    [opensDevice "/dev/urandom" true, opensDevice "/dev/random" true, opensDevice "/dev/foo" true, opensDevice "/dev/foo" false] =
+    [true, true, false, true] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
