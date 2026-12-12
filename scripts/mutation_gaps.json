@@ -156,14 +156,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "ExecMeta.isPublic",
-"op": "bool:false→true",
-"src": "finalizes : Nat → Bool := fun _ => false",
-"col": 32,
-"status": "not reached"
-},
-{
-"file": "JVM/Native.lean",
 "def": "openNamed",
 "op": "bool:false→true",
 "src": "| none => false",
