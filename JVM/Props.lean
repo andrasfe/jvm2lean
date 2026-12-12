@@ -2494,6 +2494,73 @@ theorem connect_cases :
       = "refused" := by
   decide +kernel
 
+/-- `Inflater.inflate*` (`inflateCall`) on a bare stream (0) of one stored block holding `ABC`
+    (8 bytes, at 2), into a buffer of 2 bytes (at 3).  A call: how much input it took, how
+    much output it gave, whether the stream ended, the input taken so far, the output handed
+    out so far (the stream's record), the buffer. -/
+def zinH : Heap :=
+  { objs := #[.iarr .byte #[], .larr false #[1, 1, 0, 0, 0, 0, 0, 0],
+      .iarr .byte ((([1, 3, 0, 252, 255, 65, 66, 67] : List Nat).map (BitVec.ofNat 32)).toArray), .iarr .byte #[0, 0]] }
+def infStep (env : Env) (h : Heap) (k0 m : Nat) : Option ((Nat × Nat × Bool × List Nat × Nat × List Nat) × Heap) :=
+  match inflateCall env netMeta tTable h .null 0 (.inl (.addr 2)) k0 (8 - k0) (.inl (.addr 3)) 0 m with
+  | .ret (some (.long v)) h' =>
+    (match h'.get? 1 with
+     | some (.larr false c) =>
+       some ((v.toNat % 2 ^ 31, (v.toNat / 2 ^ 31) % 2 ^ 31, decide (2 ^ 62 ≤ v.toNat), ((h'.zbytes? 0).getD #[]).toList,
+              (c.getD 2 0).toNat, ((h'.zbytes? 3).getD #[]).toList), h')
+     | _ => none)
+  | _ => none
+/-- With a full buffer zlib may have read ahead (the environment: up to the 7th byte); the
+    next call ends the stream.  Taking one byte of output at a time, the environment choosing
+    the least input: 6 bytes, then 1. -/
+abbrev InfOut := Nat × Nat × Bool × List Nat × Nat × List Nat
+def infTwo (env : Env) (m : Nat) : Option (InfOut × InfOut) :=
+  (infStep env zinH 0 m).bind fun (r1, h1) => (infStep env h1 r1.1 m).map fun (r2, _) => (r1, r2)
+theorem inflate_stored :
+    (infTwo twoEnv 2 ==
+      some ((7, 2, false, [1, 3, 0, 252, 255, 65, 66], 2, [65, 66]), (1, 1, true, [1, 3, 0, 252, 255, 65, 66, 67], 3, [67, 66]))) = true ∧
+    ((infTwo (sayEnv 0) 1).map (fun r => (r.1.1, r.2.1)) == some (6, 1)) = true := by
+  decide +kernel
+
+/-- Invalid data and preset dictionaries.  An `Inflater` object (4, class 44) and `Boot`'s
+    helper for `DataFormatException`.  A call, in numbers: returned (0) or throws (1), input
+    taken by the call, output given, whether a dictionary is needed, input taken by the
+    stream, output handed out, and the object's `inputConsumed` and `outputConsumed`. -/
+def ziTable : ClassTable := fun c =>
+  if c = 44 then some { name := "java/util/zip/Inflater", supers := [], fieldNames := ["inputConsumed", "outputConsumed"],
+                        fields := #[.int 0#32, .int 0#32] }
+  else tTable c
+def bootMeta : Meta := { netMeta with classNamed := fun s => if s = "jvm2lean/Boot" then some 12 else none, declared := fun _ _ => some 1 }
+def ziH (nowrap : Nat) (bs : List Nat) : Heap :=
+  { objs := #[.iarr .byte #[], .larr false #[1, BitVec.ofNat 64 nowrap, 0, 0, 0, 0, 0, 0], .iarr .byte ((bs.map (BitVec.ofNat 32)).toArray),
+      .iarr .byte #[0, 0], .obj 44 #[.int 0#32, .int 0#32]] }
+def ziCall (env : Env) (h : Heap) (k0 len m : Nat) : NativeResult :=
+  inflateCall env bootMeta ziTable h (.addr 4) 0 (.inl (.addr 2)) k0 len (.inl (.addr 3)) 0 m
+def ziSum (r : NativeResult) : List Nat :=
+  let st := fun (h : Heap) => [((h.zbytes? 0).getD #[]).size, match h.get? 1 with | some (.larr false c) => (c.getD 2 0).toNat | _ => 99]
+  match r with
+  | .ret (some (.long v)) h => [0, v.toNat % 2 ^ 31, (v.toNat / 2 ^ 31) % 2 ^ 31, v.toNat / 2 ^ 63] ++ st h
+  | .call _ _ h => [1] ++ st h ++ (match h.get? 4 with
+      | some (.obj _ fs) => fs.toList.map fun (v : Value) => match v with | .int x => x.toNat | _ => 99
+      | _ => [])
+  | _ => []
+/-- Then the next call, from where the first left the input. -/
+def ziThen (env1 env2 : Env) (nowrap : Nat) (bs : List Nat) (len1 m1 m2 : Nat) : List Nat :=
+  match ziCall env1 (ziH nowrap bs) 0 len1 m1 with
+  | .ret (some (.long v)) h => let k := v.toNat % 2 ^ 31; ziSum (ziCall env2 h k (bs.length - k) m2)
+  | _ => []
+/-- A stored block `ABC` that is not the last, then a block of the reserved type: the first call
+    fills the buffer (zlib took the 7 bytes the output needed: the environment's choice); the
+    next hands out `C` and throws, having taken 2 more bytes (the environment's), with the
+    numbers in the object.  A zlib header asking for a dictionary, in two pieces: the second
+    call takes the rest of the header and says so — with room for output or without. -/
+theorem inflate_bad_and_dictionary :
+    ziThen (sayEnv 0) twoEnv 1 [0, 3, 0, 252, 255, 65, 66, 67, 7] 9 2 2 = [1, 9, 3, 2, 1] ∧
+    ziSum (ziCall twoEnv (ziH 0 [0x78, 0xBB, 0, 0, 0, 1]) 0 3 2) = [0, 3, 0, 0, 3, 0] ∧
+    ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 2 = [0, 3, 0, 1, 6, 0] ∧
+    ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 0 = [0, 3, 0, 0, 6, 0] := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

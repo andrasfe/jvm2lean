@@ -44,30 +44,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:+→-",
-"src": "let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)",
-"col": 71,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:+→-",
-"src": "let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)",
-"col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:+→-",
-"src": "(.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w))))",
-"col": 51,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "Heap.sockBound",
 "op": "arith:+→-",
 "src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
@@ -113,30 +89,6 @@
 "src": "| some (.iarr .byte _) => some ((off - memBase) / 2 ^ 32, (off - memBase) % 2 ^ 32)",
 "col": 62,
 "status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:-→+",
-"src": "| .needDict _ => finish (r.used - taken.size) false true h",
-"col": 31,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:-→+",
-"src": "let kmin := (Zip.inflate nowrap dict (d + m) all).used - taken.size",
-"col": 54,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "arith:-→+",
-"src": "| .needDict _ => r.used - taken.size",
-"col": 23,
-"status": "not reached"
 },
 {
 "file": "JVM/Native.lean",
@@ -1180,14 +1132,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "fp:const +1→+2",
-"src": "let h2 := (h1.put n (.iarr .byte (arrOfBytes (all.extract 0 (taken.size + k))))).put (n + 1)",
-"col": 87,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "pollAnswer",
 "op": "fp:const +1→+2",
 "src": "(h'.writeBytes a (p + 8 * x.2 + 6) [ev % 256, ev / 256]).map fun h'' => (bif decide (ev = 0) then count else count + 1, h''))",
@@ -1232,14 +1176,6 @@
 "op": "array:double flag",
 "src": ".ret (some (.long (BitVec.ofNat 64 r.2.size))) ((r.2.alloc (.rarr (.arr (.prim .byte)) r.1)).alloc (.larr false #[0#64]))",
 "col": 99,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "inflateCall",
-"op": "array:double flag",
-"src": "(.larr false (c.setIfInBounds 2 (BitVec.ofNat 64 (d + w))))",
-"col": 0,
 "status": "not caught"
 },
 {
