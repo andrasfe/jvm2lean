@@ -2641,6 +2641,20 @@ theorem accept_cases :
     [some (.int 1#32, 1, [21, 22]), some (.int (-2#32), 0, [20, 21, 22]), some (.int (-2#32), 2, [20, 21, 22])] := by
   decide +kernel
 
+/-- Standard input is read from its start, also after `available0` (which makes its record
+    without reading): a read of stdin (`ABCDE`) puts `A` first. -/
+def stdinFirst (look : Bool) : Nat :=
+  let env := { twoEnv with stdin := [65, 66, 67, 68, 69] }
+  let h0 := inHeap 0 false
+  let h1 := bif look then
+      (match nativeBody env fMeta inTable "java/io/FileInputStream.available0:()I" [.ref (.addr 0)] h0 with
+       | .ret _ h => h | _ => h0)
+    else h0
+  match nativeBody env fMeta inTable "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 0), .ref (.addr 2), .int 0#32, .int 8#32] h1 with
+  | .ret _ h => (match h.get? 2 with | some (.iarr _ d) => (d.getD 0 0#32).toNat | _ => 0)
+  | _ => 0
+theorem stdin_from_start : stdinFirst false = 65 ∧ stdinFirst true = 65 := by decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel

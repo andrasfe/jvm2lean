@@ -472,6 +472,20 @@
    "src": "let merged := bif decide (k.bytes < fk.bytes) then ob - ob % 256 ^ k.bytes + nb else nb",
    "col": 33,
    "reason": "`k.bytes < fk.bytes` becomes `≤`: it differs only when the widths are equal, and then `ob - ob % 256 ^ k.bytes + nb` is `nb`, because `ob`, the bits of a value of kind `fk`, is less than `256 ^ fk.bytes`."
+  },
+  {
+   "op": "const:0→1 (64)",
+   "def": "unread",
+   "src": "let pos := (p.getD 0 0#64).toNat",
+   "col": 21,
+   "reason": "The default of `p.getD 0 0#64`: a position cell is made with one element (`unread` for standard input, `Heap.fdOpen`) and only ever replaced by another with one element (`Heap.setPosition`), so the default is never read."
+  },
+  {
+   "op": "array:double flag",
+   "def": "unread",
+   "src": "let h1 := h.alloc (.larr false #[0#64])",
+   "col": 18,
+   "reason": "The flag of standard input's position cell (`long[]` or `double[]`): the cell is the model's own record, reachable by no reference of the program, and every reader of a position cell (`unread`, `Heap.fdState`) matches `.larr _ p`, ignoring the flag."
   }
  ]
 }

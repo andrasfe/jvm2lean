@@ -180,22 +180,6 @@
 },
 {
 "file": "JVM/Native.lean",
-"def": "unread",
-"op": "const:0→1 (64)",
-"src": "let pos := (p.getD 0 0#64).toNat",
-"col": 21,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unread",
-"op": "const:0→1 (64)",
-"src": "let h1 := h.alloc (.larr false #[0#64])",
-"col": 33,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
 "def": "nioCall",
 "op": "const:0→1 (64)",
 "src": "bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported \"a time of a file before 1970\")",
@@ -925,14 +909,6 @@
 {
 "file": "JVM/Native.lean",
 "def": "Heap.fdOpen",
-"op": "array:double flag",
-"src": "let h1 := h.alloc (.larr false #[0#64])",
-"col": 18,
-"status": "not caught"
-},
-{
-"file": "JVM/Native.lean",
-"def": "unread",
 "op": "array:double flag",
 "src": "let h1 := h.alloc (.larr false #[0#64])",
 "col": 18,
