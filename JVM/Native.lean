@@ -4182,6 +4182,11 @@ def throwNet (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : Nativ
      | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
   | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
 
+/-- The first port from `49152 + first` on, round the `count` ephemeral ports from 49152, that
+    is not `taken`; if all are, `49152 + first`. -/
+def freePort (taken : Nat → Bool) (count first : Nat) : Nat :=
+  (((List.range count).map fun k => 49152 + (first + k) % count).find? fun p => !taken p).getD (49152 + first)
+
 /-- Give socket `n` a local port (the system's choice among the free ones) and address, if it
     has none. -/
 def Heap.sockBound (env : Env) (h : Heap) (n : Nat) (addr : List Nat) : Heap :=
@@ -4189,7 +4194,7 @@ def Heap.sockBound (env : Env) (h : Heap) (n : Nat) (addr : List Nat) : Heap :=
   else
     let (x, h1) := h.answer env "ephemeral port" []
     let first := choice 16384 x
-    let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)
+    let port := freePort (h.portTaken n) 16384 first
     (h1.ssetAddr n "addr" addr).sset n "port" port
 
 /-- `Net.bind0`: the address must be the wildcard or the loopback address; port 0 asks for a

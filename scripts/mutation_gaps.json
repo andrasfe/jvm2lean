@@ -9,16 +9,7 @@
 "not reached": 350,
 "not judged": 96
 },
-"gaps": [
-{
-"file": "JVM/Native.lean",
-"def": "Heap.sockBound",
-"op": "arith:+→-",
-"src": "let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)",
-"col": 119,
-"status": "not reached"
-}
-],
+"gaps": [],
 "updated": [
 {
 "commit": "f1da70b",

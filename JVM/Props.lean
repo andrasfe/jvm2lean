@@ -3142,6 +3142,13 @@ theorem digitsNat_cases :
     ["120".toList, "7".toList, [], "1a".toList, "a1".toList].map digitsNat? = [some 120, some 7, none, none, none] := by
   decide +kernel
 
+/-- The system's choice of an ephemeral port, among 4: from the first it chose (2), round to
+    the start; if all are taken, the one it chose. -/
+theorem freePort_round :
+    [freePort (fun p => p == 49154) 4 2, freePort (fun p => p == 49154 || p == 49155) 4 2, freePort (fun _ => true) 4 2,
+     freePort (fun _ => false) 4 2] = [49155, 49152, 49154, 49154] := by
+  decide +kernel
+
 /-- `p/A` defined by the boot loader (its mirror says so). -/
 def dnDefined : Heap :=
   let (_, h) := (dnHeap []).mirror dnTable (.cls 0)
