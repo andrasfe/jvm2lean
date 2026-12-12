@@ -10,8 +10,8 @@ the model never reads the log.  Both are properties of the text of the model, ch
    the question it asks — and in the few places listed in ALLOWED, with the reason.  The one
    helper that does not log (`Heap.answerUnlogged`: the schedule of the machine with threads,
    which `run`, and so `runT`, never asks) is called only in `Config.pick`.
-2. `.log` (the field) is read nowhere in JVM/ but in those helpers (which only add to it) and in
-   JVM/Trace.lean.
+2. `.log` (the field) is read nowhere in JVM/ but in those helpers (which only add to it), in
+   JVM/Trace.lean, and in JVM/Props.lean (theorems about the log: no run evaluates them).
 
 Usage: scripts/check_log.py   (exit 1 on a violation)
 """
@@ -79,7 +79,7 @@ def main():
                     errors.append(f"{rel}:{i}: {f}, which asks without the log, called outside its logging wrapper ({d})")
             if re.search(r"\b" + UNLOGGED[0] + r"\b", c) and (rel, d) not in UNLOGGED[1]:
                 errors.append(f"{rel}:{i}: a question asked without the log outside Config.pick ({d})")
-            if re.search(r"\.log\b", c) and d not in HELPERS and name != "Trace.lean":
+            if re.search(r"\.log\b", c) and d not in HELPERS and name not in ("Trace.lean", "Props.lean"):
                 errors.append(f"{rel}:{i}: the log of questions read by the model ({d})")
     for e in errors:
         print(e)
