@@ -178,6 +178,28 @@
     490
    ],
    "quote": "Appends the specified element to the end of this list."
+  },
+  {
+   "id": "jdk.HashMap.new",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/HashMap.java",
+   "lines": [
+    474,
+    475
+   ],
+   "quote": "Constructs an empty {@code HashMap} with the default initial capacity (16) and the default load factor (0.75)."
+  },
+  {
+   "id": "jdk.Map.computeIfAbsent",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/Map.java",
+   "lines": [
+    989,
+    991
+   ],
+   "quote": "If the specified key is not already associated with a value (or is mapped to {@code null}), attempts to compute its value using the given mapping function and enters it into this map unless {@code null} (optional operation)."
   }
  ],
  "claims": [
@@ -395,6 +417,42 @@
     "Specs.HttpHeaderMap.runs_interface_of_select",
     "Specs.HttpHeaderMap.withNewList_frame",
     "Specs.HttpHeaderMap.withNewList_get"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.new",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.HashMap.new",
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "map.computeIfAbsent(key, k -> new ArrayList<>()) through the interface Map, as the header parser calls it, on a HashMap without a table (new: table null, size 0, threshold 0) and a LATIN1 string key that has not computed its hash code: HashMap.hash(key) (String.hashCode, spread), resize() to a table of 16 with threshold 12 (16 * 0.75), the lambda's object (made the first time, make_new, or as kept, make_cached) applies to the key and makes a new empty ArrayList, newNode files key and list at (16 - 1) & hash, modCount one more, size 1; the list is returned. In GenHttp, through the lifted bytecode of HashMap (computeIfAbsent, hash, resize, newNode, afterNodeInsertion), HashMap$Node, the lambda's class and the parser's lambda. Not covered: a map that already has a table or the key, collisions, tree bins, a full table (resize of a non-empty table).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderMap.computeIfAbsent_new"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderMap.and15_lt",
+    "Specs.HttpHeaderMap.apply_runs",
+    "Specs.HttpHeaderMap.done_put",
+    "Specs.HttpHeaderMap.hash_runs",
+    "Specs.HttpHeaderMap.inBounds_and15",
+    "Specs.HttpHeaderMap.make_cached",
+    "Specs.HttpHeaderMap.make_new",
+    "Specs.HttpHeaderMap.newNode_runs",
+    "Specs.HttpHeaderMap.resize_new",
+    "Specs.HttpHeaderMap.resized_done",
+    "Specs.HttpHeaderMap.resized_get_m",
+    "Specs.HttpHeaderMap.resized_get_ne",
+    "Specs.HttpHeaderMap.resized_get_tab",
+    "Specs.HttpHeaderMap.resized_size",
+    "Specs.HttpHeaderMap.resized_statics",
+    "Specs.HttpHeaderMap.started_of",
+    "Specs.HttpHeaderMap.statics_put",
+    "Specs.HttpHeaderMap.withNewList_lt",
+    "Specs.HttpHeaderMap.withNode_frame",
+    "Specs.HttpHeaderMap.withNode_get",
+    "Specs.HttpHeaderMap.withNode_lt"
    ]
   }
  ]

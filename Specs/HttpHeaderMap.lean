@@ -16,6 +16,9 @@ import GenHttp.Facts.java_util_AbstractCollection
 import GenHttp.Facts.java_util_AbstractList
 import GenHttp.Facts.java_util_ArrayList
 import GenHttp.Facts.java_lang_Math
+import GenHttp.Facts.java_util_HashMap
+import GenHttp.Facts.java_util_HashMap_S_Node
+import GenHttp.Facts.jdk_internal_net_http_Http1HeaderParser_S__S_Indy_S_4
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderField
 
@@ -160,13 +163,14 @@ def hashed (fs : Array Value) (H : I32) : Array Value :=
 theorem hashCode_fresh (env : Env) {h : Heap} {a va : Nat} {data : Array I32} {fs : Array Value}
     (hr : StringReady h) (hA : h.started 5452 = true) (hB : h.started 2180 = true)
     (hf : StrFields h a va 0#32 data) (hobj : h.get? a = some (.obj 1 fs))
-    (h2 : fs[2]? = some (.int 0#32)) (h3 : fs[3]? = some (.int 0#32)) :
-    Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.java_lang_String.«hashCode».id) [.ref (.addr a)] h)
+    (h2 : fs[2]? = some (.int 0#32)) (h3 : fs[3]? = some (.int 0#32))
+    (g : Nat) (hg : (GenHttp.Prog env).select 1 g = some GenHttp.java_lang_String.«hashCode».id) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual g) [.ref (.addr a)] h)
       (.returned (some (.int (hashFrom 0#32 (lineFrom data 0 data.size))))
         (h.put a (.obj 1 (hashed fs (hashFrom 0#32 (lineFrom data 0 data.size)))))) := by
   obtain ⟨fs', hobj', h0, _⟩ := hf.obj
   rw [hobj] at hobj'; cases hobj'
-  refine runs_virtual_of_select hobj rfl (GenHttp.java_lang_String.«hashCode».at_prog env) rfl
+  refine runs_virtual_of_select hobj hg (GenHttp.java_lang_String.«hashCode».at_prog env) rfl
     ((GenHttp.java_lang_String.«hashCode».correct _ _ h _).2 ?_)
   simp only [AReaches, GenHttp.java_lang_String.«hashCode».step, GenHttp.java_lang_String.«hashCode».step_b0,
     Heap.withField, Heap.withObj, hobj, h2, RetTy.proj, decide_true, Bool.not_true, Bool.cond_false]
@@ -423,5 +427,409 @@ theorem add_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array 
   rw [show (emptyList mc e0).setIfInBounds 0 (.int (mc + 1#32)) = emptyList (mc + 1#32) e0 from rfl]
   simp only [hb0, emptyList_1, emptyList_2, RetTy.proj]
   exact ARun.callRet (add3_empty env hL0 hM hb0 he') rfl ARun.halt
+
+/-! ### The map: `HashMap.hash`, `resize` of a new map -/
+
+/-- What `HashMap.hash` makes of a hash code: its high half mixed into the low one. -/
+def spread (H : I32) : I32 := H ^^^ (H >>> (16#32 &&& 31#32))
+
+/-- **`HashMap.hash(key)`** of a `LATIN1` string that has not computed its hash code: the spread
+    hash code; the string keeps its hash code. -/
+theorem hash_runs (env : Env) {h : Heap} {a va : Nat} {data : Array I32} {fs : Array Value}
+    (hr : StringReady h) (hA : h.started 5452 = true) (hB : h.started 2180 = true) (hM : h.started 3539 = true)
+    (hf : StrFields h a va 0#32 data) (hobj : h.get? a = some (.obj 1 fs))
+    (h2 : fs[2]? = some (.int 0#32)) (h3 : fs[3]? = some (.int 0#32)) :
+    Calls (GenHttp.Prog env) 3539 GenHttp.java_util_HashMap.«hash».id [.ref (.addr a)] h
+      (.returned (some (.int (spread (hashFrom 0#32 (lineFrom data 0 data.size)))))
+        (h.put a (.obj 1 (hashed fs (hashFrom 0#32 (lineFrom data 0 data.size)))))) := by
+  rw [GenHttp.java_util_HashMap.«hash».calls_iff env _ h hM]
+  simp only [AReaches, GenHttp.java_util_HashMap.«hash».step, GenHttp.java_util_HashMap.«hash».step_b0,
+    show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«hash».step, GenHttp.java_util_HashMap.«hash».step_b4]
+  refine ARun.callRet (hashCode_fresh env hr hA hB hf hobj h2 h3 9334 rfl) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«hash».step, GenHttp.java_util_HashMap.«hash».step_b12, spread]
+  exact ARun.halt
+
+/-- The heap after `resize()` of the new map `m`: its threshold 12, a new `Node[16]` at the end
+    for its table. -/
+def resized (h : Heap) (m : Nat) (mfs : Array Value) : Heap :=
+  ((h.put m (.obj 3539 (mfs.setIfInBounds 6 (.int 12#32)))).alloc (.rarr (.cls 3548) (Array.replicate 16 .null))).put m
+    (.obj 3539 ((mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr h.size))))
+
+/-- **`resize()`** of a `HashMap` without a table (`table` null, `threshold` 0): a table of 16
+    (`DEFAULT_INITIAL_CAPACITY`) and the threshold 12 (`0.75` of it). -/
+theorem resize_new (env : Env) {h : Heap} {m : Nat} {mfs : Array Value}
+    (hm : h.get? m = some (.obj 3539 mfs)) (h2 : mfs[2]? = some (.ref .null)) (h6 : mfs[6]? = some (.int 0#32)) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.java_util_HashMap.«resize».id) [.ref (.addr m)] h)
+      (.returned (some (.ref (.addr h.size))) (resized h m mfs)) := by
+  refine runs_virtual_of_select hm rfl (GenHttp.java_util_HashMap.«resize».at_prog env) rfl
+    ((GenHttp.java_util_HashMap.«resize».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b0,
+    Heap.withField, Heap.withObj, hm, h2, RetTy.proj, decide_true, Bool.not_true, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b5]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b9,
+    Heap.withField, Heap.withObj, hm, h6, RetTy.proj, show BitVec.sle (0#32 : I32) 0#32 = true by decide,
+    Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b40,
+    show BitVec.sle (0#32 : I32) 0#32 = true by decide, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b45]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b49,
+    show decide ((12#32 : I32) = 0#32) = false by decide, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b69, Heap.withObj, hm,
+    show BitVec.slt (16#32 : I32) 0#32 = false by decide, Bool.cond_false, show (16#32 : I32).toNat = 16 from rfl,
+    get?_alloc_lt (show m < (h.put m (.obj 3539 (mfs.setIfInBounds 6 (.int 12#32)))).size by rw [size_put]; exact get?_lt hm),
+    get?_put_self (get?_lt hm), decide_true, Bool.cond_true, size_put]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«resize».step, GenHttp.java_util_HashMap.«resize».step_b182, resized]
+  exact ARun.halt
+
+/-! ### `newNode` -/
+
+/-- The fields of a node: hash, key, value, next. -/
+def nodeFields (hash : I32) (key value next : Ref) : Array Value := #[.int hash, .ref key, .ref value, .ref next]
+
+/-- The heap with a new node at its end (as `Node`'s constructor writes its fields). -/
+def withNode (h : Heap) (hash : I32) (key value next : Ref) : Heap :=
+  let F : Array Value := #[.int 0#32, .ref .null, .ref .null, .ref .null]
+  ((((h.alloc (.obj 3548 F)).put h.size (.obj 3548 (F.setIfInBounds 0 (.int hash)))).put h.size
+    (.obj 3548 ((F.setIfInBounds 0 (.int hash)).setIfInBounds 1 (.ref key)))).put h.size
+    (.obj 3548 (((F.setIfInBounds 0 (.int hash)).setIfInBounds 1 (.ref key)).setIfInBounds 2 (.ref value)))).put h.size
+    (.obj 3548 ((((F.setIfInBounds 0 (.int hash)).setIfInBounds 1 (.ref key)).setIfInBounds 2 (.ref value)).setIfInBounds 3
+      (.ref next)))
+
+theorem withNode_get (h : Heap) (hash : I32) (key value next : Ref) :
+    (withNode h hash key value next).get? h.size = some (.obj 3548 (nodeFields hash key value next)) := by
+  simp only [withNode]
+  rw [get?_put_self (by simp only [size_put, size_alloc]; omega)]
+  rfl
+
+theorem withNode_frame (h : Heap) (hash : I32) (key value next : Ref) :
+    Frame h (withNode h hash key value next) h.size ∧ (withNode h hash key value next).size = h.size + 1 := by
+  refine ⟨(((((Frame.alloc h _ (Nat.le_refl _)).trans (Frame.put _ _ _ (Nat.le_refl _))).trans
+    (Frame.put _ _ _ (Nat.le_refl _))).trans (Frame.put _ _ _ (Nat.le_refl _))).trans (Frame.put _ _ _ (Nat.le_refl _))), ?_⟩
+  simp only [withNode, size_put, size_alloc]
+
+/-- **`newNode(hash, key, value, next)`** of a `HashMap`: a new node with these fields. -/
+theorem newNode_runs (env : Env) {h : Heap} {m : Nat} {mfs : Array Value} (hm : h.get? m = some (.obj 3539 mfs))
+    (hN : h.started 3548 = true) (hash : I32) (key value next : Ref) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.java_util_HashMap.«newNode».id)
+      [.ref (.addr m), .int hash, .ref key, .ref value, .ref next] h)
+      (.returned (some (.ref (.addr h.size))) (withNode h hash key value next)) := by
+  refine runs_virtual_of_select hm rfl (GenHttp.java_util_HashMap.«newNode».at_prog env) rfl
+    ((GenHttp.java_util_HashMap.«newNode».correct _ _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_HashMap.«newNode».step, GenHttp.java_util_HashMap.«newNode».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hN) ?_
+  have hinit : Runs (GenHttp.Prog env) (.invoke (.special 18295)
+      [.ref (.addr h.size), .int hash, .ref key, .ref value, .ref next] (h.alloc (.obj 3548 ((GenHttp.Prog env).fieldsOf 3548))))
+      (.returned none (withNode h hash key value next)) := by
+    refine runs_special (GenHttp.java_util_HashMap_S_Node.«new».at_prog env) rfl
+      ((GenHttp.java_util_HashMap_S_Node.«new».correct _ _ _ _ _ _ _ _).2 ?_)
+    simp only [AReaches, GenHttp.java_util_HashMap_S_Node.«new».step, GenHttp.java_util_HashMap_S_Node.«new».step_b0]
+    refine ARun.callRet (objectInit_runs env _ _) rfl ?_
+    simp (disch := (simp only [size_put, size_alloc]; omega)) only [Heap.withObj, get?_alloc_self, get?_put_self]
+    exact ARun.halt
+  exact ARun.callRet hinit rfl ARun.halt
+
+/-! ### The lambda's object: `make()` and `apply(key)` -/
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser_S__S_Indy_S_4 in
+/-- **`make()`** of the lambda's class, once its object is made (static 0): that object. -/
+theorem make_cached (env : Env) {h : Heap} {f : Nat} {vs : Array Value}
+    (hs : h.staticsOf? 12180 = some vs) (h0 : vs[0]? = some (.ref (.addr f))) :
+    Calls (GenHttp.Prog env) 12180 «make».id [] h (.returned (some (.ref (.addr f))) h) := by
+  rw [«make».calls_iff env h (by simp [Heap.started, hs])]
+  simp only [AReaches, «make».step, «make».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hs, h0, RetTy.proj, show decide (Ref.addr f = Ref.null) = false by simp,
+    Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«make».step, «make».step_b6]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hs, h0, RetTy.proj]
+  exact ARun.halt
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser_S__S_Indy_S_4 in
+/-- **`make()`** the first time (static 0 null): a new object of the class, which static 0 then holds. -/
+theorem make_new (env : Env) {h : Heap} {vs : Array Value}
+    (hs : h.staticsOf? 12180 = some vs) (h0 : vs[0]? = some (.ref .null)) (hsz : 1 ≤ vs.size) :
+    Calls (GenHttp.Prog env) 12180 «make».id [] h
+      (.returned (some (.ref (.addr h.size)))
+        ((h.alloc (.obj 12180 #[])).setStatics 12180 (vs.setIfInBounds 0 (.ref (.addr h.size))))) := by
+  rw [«make».calls_iff env h (by simp [Heap.started, hs])]
+  simp only [AReaches, «make».step, «make».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hs, h0, RetTy.proj, decide_true, Bool.not_true, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [«make».step, «make».step_b2]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs])) ?_
+  have hinit : Runs (GenHttp.Prog env) (.invoke (.special 68766) [.ref (.addr h.size)]
+      (h.alloc (.obj 12180 ((GenHttp.Prog env).fieldsOf 12180)))) (.returned none (h.alloc (.obj 12180 #[]))) := by
+    refine runs_special («new».at_prog env) rfl ((«new».correct _ _ _ _).2 ?_)
+    simp only [AReaches, «new».step, «new».step_b0]
+    exact ARun.callRet (objectInit_runs env _ _) rfl ARun.halt
+  refine ARun.callRet hinit rfl ?_
+  have hs1 : (h.alloc (.obj 12180 #[])).staticsOf? 12180 = some vs := hs
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs1])) ?_
+  simp only [Heap.withStatics, hs1]
+  refine ARun.jump ?_
+  simp only [«make».step, «make».step_b6]
+  have hs2 : ((h.alloc (.obj 12180 #[])).setStatics 12180 (vs.setIfInBounds 0 (.ref (.addr h.size)))).staticsOf? 12180 =
+      some (vs.setIfInBounds 0 (.ref (.addr h.size))) := by
+    simp [Heap.setStatics, Heap.staticsOf?]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs2])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hs2, RetTy.proj, Array.getElem?_setIfInBounds, hsz, ite_true,
+    show 0 < vs.size by omega]
+  exact ARun.halt
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser_S__S_Indy_S_4 in
+/-- **`mappingFunction.apply(key)`** through the interface `Function`, on the lambda's object,
+    for a string key: a new empty list. -/
+theorem apply_runs (env : Env) {h : Heap} {f a e0 : Nat} {ffs afs : Array Value}
+    (hf : h.get? f = some (.obj 12180 ffs)) (ha : h.get? a = some (.obj 1 afs)) (hP : h.started 12176 = true)
+    (hL : ListReady h e0) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3945 21498) [.ref (.addr f), .ref (.addr a)] h)
+      (.returned (some (.ref (.addr h.size))) (withNewList h e0)) := by
+  refine runs_interface_of_select hf rfl rfl («apply».at_prog env) rfl ((«apply».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, «apply».step, «apply».step_b0, Heap.withAssignable, Heap.tyOf?, ha,
+    show (GenHttp.Prog env).subTy (.cls 1) (.cls 1) = true from rfl, Bool.cond_true]
+  exact ARun.callRet (newList_runs env hP hL _) rfl ARun.halt
+
+/-! ### `computeIfAbsent` on a new map -/
+
+theorem statics_put (h : Heap) (x : Nat) (o : HeapObj) : (h.put x o).statics = h.statics := rfl
+
+theorem started_of {h h' : Heap} (hs : h'.statics = h.statics) (hd : h'.done = h.done) (c : Nat) :
+    h'.started c = h.started c := by
+  simp only [Heap.started, Heap.staticsOf?, hs, hd]
+
+theorem inBounds_and15 (H : I32) : inBounds ((BitVec.ofNat 32 16 - 1#32) &&& H) 16 = true := by
+  have hlt : ((BitVec.ofNat 32 16 - 1#32) &&& H).toNat < 16 := by
+    rw [BitVec.toNat_and]; exact Nat.lt_of_le_of_lt Nat.and_le_left (by decide)
+  simp only [inBounds, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq]
+  refine ⟨?_, hlt⟩
+  rw [BitVec.slt_eq_decide, BitVec.toInt_eq_toNat_of_lt (by omega)]
+  simp
+theorem done_put (h : Heap) (x : Nat) (o : HeapObj) : (h.put x o).done = h.done := rfl
+
+theorem resized_size (h : Heap) (m : Nat) (mfs : Array Value) : (resized h m mfs).size = h.size + 1 := by
+  simp [resized, size_put, size_alloc]
+
+theorem resized_get_ne {h : Heap} {m x : Nat} (mfs : Array Value) (hx : x ≠ m) (hlt : x < h.size) :
+    (resized h m mfs).get? x = h.get? x := by
+  simp only [resized]
+  rw [get?_put_ne hx, get?_alloc_lt (by rw [size_put]; exact hlt), get?_put_ne hx]
+
+theorem resized_get_m {h : Heap} {m : Nat} {mfs : Array Value} (hm : m < h.size) :
+    (resized h m mfs).get? m = some (.obj 3539 ((mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr h.size)))) := by
+  simp only [resized]
+  rw [get?_put_self (by rw [size_alloc, size_put]; omega)]
+
+theorem resized_get_tab (h : Heap) (m : Nat) (mfs : Array Value) (hm : m < h.size) :
+    (resized h m mfs).get? h.size = some (.rarr (.cls 3548) (Array.replicate 16 .null)) := by
+  simp only [resized]
+  rw [get?_put_ne (by omega)]
+  have := get?_alloc_self (h.put m (.obj 3539 (mfs.setIfInBounds 6 (.int 12#32)))) (.rarr (.cls 3548) (Array.replicate 16 .null))
+  rw [size_put] at this; exact this
+
+theorem resized_statics (h : Heap) (m : Nat) (mfs : Array Value) : (resized h m mfs).statics = h.statics := rfl
+theorem resized_done (h : Heap) (m : Nat) (mfs : Array Value) : (resized h m mfs).done = h.done := rfl
+
+theorem withNewList_lt {h : Heap} {e0 x : Nat} (hx : x < h.size) : (withNewList h e0).get? x = h.get? x :=
+  (withNewList_frame h e0).1.below x hx
+
+theorem withNode_lt {h : Heap} {hash : I32} {key value next : Ref} {x : Nat} (hx : x < h.size) :
+    (withNode h hash key value next).get? x = h.get? x :=
+  (withNode_frame h hash key value next).1.below x hx
+
+theorem and15_lt (H : I32) : ((16#32 - 1#32) &&& H).toNat < 16 := by
+  rw [BitVec.toNat_and]; exact Nat.lt_of_le_of_lt Nat.and_le_left (by decide)
+
+/-- The map's fields once the first key is in: the table, threshold 12, `modCount` one more,
+    size 1. -/
+def mapAfter (mfs : Array Value) (tab : Nat) (mc : I32) : Array Value :=
+  ((((mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr tab))).setIfInBounds 5 (.int (mc + 1#32))).setIfInBounds 4
+    (.int (0#32 + 1#32)))
+
+open GenHttp.java_util_HashMap in
+/-- **`map.computeIfAbsent(key, k -> new ArrayList<>())`** through the interface `Map`, on a
+    `HashMap` without a table (new: `table` null, `size` 0, `threshold` 0), for a `LATIN1` string
+    key that has not computed its hash code (`hk`, spread by `HashMap.hash`): the map makes its
+    table of 16, files a new node for the key at `(16 - 1) & spread hk` with a new empty list, and
+    returns that list.  The table, the list and the node are new (at `h.size`, `h.size + 1`,
+    `h.size + 2`); the key keeps its hash code; nothing else changes. -/
+theorem computeIfAbsent_new (env : Env) {h : Heap} {m a va f e0 : Nat} {data : Array I32}
+    {fs mfs ffs : Array Value} {mc : I32}
+    (hr : StringReady h) (hA : h.started 5452 = true) (hB : h.started 2180 = true) (hM : h.started 3539 = true)
+    (hN : h.started 3548 = true) (hP : h.started 12176 = true) (hL : ListReady h e0)
+    (hf : StrFields h a va 0#32 data) (hobj : h.get? a = some (.obj 1 fs))
+    (hf2 : fs[2]? = some (.int 0#32)) (hf3 : fs[3]? = some (.int 0#32))
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref .null)) (hm4 : mfs[4]? = some (.int 0#32))
+    (hm5 : mfs[5]? = some (.int mc)) (hm6 : mfs[6]? = some (.int 0#32)) (hmsz : 8 ≤ mfs.size)
+    (hfl : h.get? f = some (.obj 12180 ffs)) (hk : I32) (hkd : hashFrom 0#32 (lineFrom data 0 data.size) = hk) :
+    ∃ h', Runs (GenHttp.Prog env) (.invoke (.interface 3636 19112) [.ref (.addr m), .ref (.addr a), .ref (.addr f)] h)
+        (.returned (some (.ref (.addr (h.size + 1)))) h') ∧
+      h'.get? m = some (.obj 3539 (mapAfter mfs h.size mc)) ∧
+      h'.get? h.size = some (.rarr (.cls 3548)
+        ((Array.replicate 16 .null).setIfInBounds ((16#32 - 1#32) &&& spread hk).toNat (.addr (h.size + 2)))) ∧
+      h'.get? (h.size + 1) = some (.obj 3417 #[.int 0#32, .ref (.addr e0), .int 0#32]) ∧
+      h'.get? (h.size + 2) = some (.obj 3548 (nodeFields (spread hk) (.addr a) (.addr (h.size + 1)) .null)) ∧
+      h'.get? a = some (.obj 1 (hashed fs hk)) ∧
+      (∀ x < h.size, x ≠ m → x ≠ a → h'.get? x = h.get? x) ∧
+      h'.size = h.size + 3 ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+  have hms := get?_lt hm
+  have has := get?_lt hobj
+  have hfs := get?_lt hfl
+  have nma : m ≠ a := by intro e; rw [e, hobj] at hm; cases hm
+  have nfa : f ≠ a := by intro e; rw [e, hobj] at hfl; cases hfl
+  have nfm : f ≠ m := by intro e; rw [e, hm] at hfl; cases hfl
+  -- (1) the hash; the key keeps its hash code
+  obtain ⟨h1, e1⟩ : ∃ x, x = h.put a (.obj 1 (hashed fs hk)) := ⟨_, rfl⟩
+  have h1m : h1.get? m = some (.obj 3539 mfs) := by rw [e1, get?_put_ne nma]; exact hm
+  have h1f : h1.get? f = some (.obj 12180 ffs) := by rw [e1, get?_put_ne nfa]; exact hfl
+  have h1a : h1.get? a = some (.obj 1 (hashed fs hk)) := by rw [e1]; exact get?_put_self has
+  have h1s : h1.size = h.size := by rw [e1, size_put]
+  have h1st : h1.statics = h.statics := by rw [e1]; rfl
+  have h1d : h1.done = h.done := by rw [e1]; rfl
+  -- (2) resize
+  obtain ⟨h2, e2⟩ : ∃ x, x = resized h1 m mfs := ⟨_, rfl⟩
+  have h2m : h2.get? m = some (.obj 3539 ((mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr h.size)))) := by
+    rw [e2, resized_get_m (by rw [h1s]; exact hms), h1s]
+  have h2tab : h2.get? h.size = some (.rarr (.cls 3548) (Array.replicate 16 .null)) := by
+    rw [e2, ← h1s]; exact resized_get_tab h1 m mfs (by rw [h1s]; exact hms)
+  have h2f : h2.get? f = some (.obj 12180 ffs) := by rw [e2, resized_get_ne mfs nfm (by rw [h1s]; exact hfs)]; exact h1f
+  have h2a : h2.get? a = some (.obj 1 (hashed fs hk)) := by
+    rw [e2, resized_get_ne mfs (Ne.symm nma) (by rw [h1s]; exact has)]; exact h1a
+  have h2s : h2.size = h.size + 1 := by rw [e2, resized_size, h1s]
+  have h2st : h2.statics = h.statics := by rw [e2, resized_statics, h1st]
+  have h2d : h2.done = h.done := by rw [e2, resized_done, h1d]
+  have hL2 : ListReady h2 e0 := by
+    obtain ⟨ws, hsw, hw3, he0⟩ := hL
+    have ne0m : e0 ≠ m := by intro e; rw [e, hm] at he0; cases he0
+    have ne0a : e0 ≠ a := by intro e; rw [e, hobj] at he0; cases he0
+    refine ⟨ws, by simp only [Heap.staticsOf?, h2st]; exact hsw, hw3, ?_⟩
+    rw [e2, resized_get_ne mfs ne0m (by rw [h1s]; exact get?_lt he0), e1, get?_put_ne ne0a]; exact he0
+  -- (3) the new list
+  obtain ⟨h3, e3⟩ : ∃ x, x = withNewList h2 e0 := ⟨_, rfl⟩
+  have h3m : h3.get? m = h2.get? m := by rw [e3]; exact withNewList_lt (by rw [h2s]; omega)
+  have h3tab : h3.get? h.size = h2.get? h.size := by rw [e3]; exact withNewList_lt (by rw [h2s]; omega)
+  have h3s : h3.size = h.size + 2 := by rw [e3, (withNewList_frame h2 e0).2, h2s]
+  have h3L : h3.get? (h.size + 1) = some (.obj 3417 #[.int 0#32, .ref (.addr e0), .int 0#32]) := by
+    rw [e3, ← h2s]; exact withNewList_get h2 e0
+  have h3a : h3.get? a = some (.obj 1 (hashed fs hk)) := by rw [e3, withNewList_lt (by rw [h2s]; omega)]; exact h2a
+  have h3st : h3.statics = h.statics := by rw [e3, (withNewList_frame h2 e0).1.statics, h2st]
+  have h3d : h3.done = h.done := by rw [e3, (withNewList_frame h2 e0).1.done, h2d]
+  -- (4) the node
+  obtain ⟨h4, e4⟩ : ∃ x, x = withNode h3 (spread hk) (.addr a) (.addr (h.size + 1)) .null := ⟨_, rfl⟩
+  have h4m : h4.get? m = h3.get? m := by rw [e4]; exact withNode_lt (by rw [h3s]; omega)
+  have h4tab : h4.get? h.size = h3.get? h.size := by rw [e4]; exact withNode_lt (by rw [h3s]; omega)
+  have h4L : h4.get? (h.size + 1) = h3.get? (h.size + 1) := by rw [e4]; exact withNode_lt (by rw [h3s]; omega)
+  have h4a : h4.get? a = h3.get? a := by rw [e4]; exact withNode_lt (by rw [h3s]; omega)
+  have h4N : h4.get? (h.size + 2) = some (.obj 3548 (nodeFields (spread hk) (.addr a) (.addr (h.size + 1)) .null)) := by
+    rw [e4, ← h3s]; exact withNode_get h3 _ _ _ _
+  have h4s : h4.size = h.size + 3 := by
+    rw [e4, (withNode_frame h3 (spread hk) (.addr a) (.addr (h.size + 1)) .null).2, h3s]
+  have h4st : h4.statics = h.statics := by
+    rw [e4, (withNode_frame h3 (spread hk) (.addr a) (.addr (h.size + 1)) .null).1.statics, h3st]
+  have h4d : h4.done = h.done := by
+    rw [e4, (withNode_frame h3 (spread hk) (.addr a) (.addr (h.size + 1)) .null).1.done, h3d]
+  -- (5) the node into the table, (6) modCount, (7) size
+  have nmt : m ≠ h.size := by omega
+  obtain ⟨M2, eM2⟩ : ∃ x, x = (mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr h.size)) := ⟨_, rfl⟩
+  obtain ⟨tabv, etv⟩ : ∃ x : Array Ref,
+      x = (Array.replicate 16 .null).setIfInBounds ((16#32 - 1#32) &&& spread hk).toNat (.addr (h.size + 2)) := ⟨_, rfl⟩
+  obtain ⟨h5, e5⟩ : ∃ x, x = h4.put h.size (.rarr (.cls 3548) tabv) := ⟨_, rfl⟩
+  obtain ⟨h6, e6⟩ : ∃ x, x = h5.put m (.obj 3539 (M2.setIfInBounds 5 (.int (mc + 1#32)))) := ⟨_, rfl⟩
+  obtain ⟨h7, e7⟩ : ∃ x, x = h6.put m (.obj 3539 ((M2.setIfInBounds 5 (.int (mc + 1#32))).setIfInBounds 4
+      (.int (0#32 + 1#32)))) := ⟨_, rfl⟩
+  have h4m' : h4.get? m = some (.obj 3539 M2) := by rw [h4m, h3m, h2m, eM2]
+  have h5m : h5.get? m = some (.obj 3539 M2) := by rw [e5, get?_put_ne nmt]; exact h4m'
+  have h5s : h5.size = h.size + 3 := by rw [e5, size_put, h4s]
+  have h6m : h6.get? m = some (.obj 3539 (M2.setIfInBounds 5 (.int (mc + 1#32)))) := by
+    rw [e6]; exact get?_put_self (by rw [h5s]; omega)
+  have h6s : h6.size = h.size + 3 := by rw [e6, size_put, h5s]
+  refine ⟨h7, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine runs_interface_of_select hm rfl rfl («computeIfAbsent».at_prog env) rfl
+      ((«computeIfAbsent».correct _ _ _ _ h _).2 ?_)
+    simp only [AReaches, «computeIfAbsent».step, «computeIfAbsent».step_b0,
+      show decide (Ref.addr f = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b6]
+    refine ARun.callRet (hash_runs env hr hA hB hM hf hobj hf2 hf3) rfl ?_
+    rw [hkd, ← e1]
+    simp only [Heap.withField, Heap.withObj, h1m, hm4, hm6, RetTy.proj,
+      show BitVec.slt (0#32 : I32) 0#32 = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b20, Heap.withField, Heap.withObj, h1m, hm2, RetTy.proj,
+      decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b30]
+    refine ARun.callRet (resize_new env h1m hm2 hm6) rfl ?_
+    rw [← e2, h1s]
+    simp only [Heap.withArrLen, h2tab, Array.size_replicate]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b36, Heap.withRArr, h2tab, Array.size_replicate,
+      inBounds_and15, Bool.cond_true, Array.getD_eq_getD_getElem?, Array.getElem?_replicate, and15_lt, ite_true,
+      Option.getD_some, decide_true]
+    refine ARun.jump ?_
+    have hm5' : ((mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr h.size)))[5]? = some (.int mc) := by
+      simp only [Array.getElem?_setIfInBounds]; simp [hm5]
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b99, Heap.withField, Heap.withObj, h2m, hm5', RetTy.proj]
+    have hP2 : h2.started 12176 = true := by rw [started_of h2st h2d]; exact hP
+    refine ARun.callRet (apply_runs env h2f h2a hP2 hL2) rfl ?_
+    rw [← e3, h2s]
+    simp only [Heap.withField, Heap.withObj, h3m, h2m, hm5', RetTy.proj, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b114,
+      show decide (Ref.addr (h.size + 1) = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b118, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b128, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b139]
+    have h3m' : h3.get? m = some (.obj 3539 ((mfs.setIfInBounds 6 (.int 12#32)).setIfInBounds 2 (.ref (.addr h.size)))) := by
+      rw [h3m, h2m]
+    have hN3 : h3.started 3548 = true := by rw [started_of h3st h3d]; exact hN
+    refine ARun.callRet (newNode_runs env h3m' hN3 (spread hk) (.addr a) (.addr (h.size + 1)) .null) rfl ?_
+    rw [← e4, h3s]
+    have h4tab' : h4.get? h.size = some (.rarr (.cls 3548) (Array.replicate 16 .null)) := by rw [h4tab, h3tab, h2tab]
+    simp only [Heap.withRArr, h4tab', Array.size_replicate, inBounds_and15, Bool.cond_true, Heap.withAssignable, Heap.tyOf?,
+      h4N, show (GenHttp.Prog env).subTy (.cls 3548) (.cls 3548) = true from rfl,
+      show BitVec.slt (0#32 : I32) 7#32 = true by decide]
+    rw [← etv, ← e5]
+    refine ARun.jump ?_
+    have hM4 : (M2.setIfInBounds 5 (.int (mc + 1#32)))[4]? = some (.int 0#32) := by
+      rw [eM2]; simp only [Array.getElem?_setIfInBounds]; simp [hm4]
+    simp only [«computeIfAbsent».step, «computeIfAbsent».step_b155, Heap.withObj, h5m]
+    rw [← e6]
+    simp only [Heap.withField, Heap.withObj, h6m, hM4, RetTy.proj]
+    rw [← e7]
+    have h7m : h7.get? m = some (.obj 3539 ((M2.setIfInBounds 5 (.int (mc + 1#32))).setIfInBounds 4 (.int (0#32 + 1#32)))) := by
+      rw [e7]; exact get?_put_self (by rw [h6s]; omega)
+    have hani : Runs (GenHttp.Prog env) (.invoke (.virtual 18341) [.ref (.addr m), .int 1#32] h7) (.returned none h7) := by
+      refine runs_virtual_of_select h7m rfl («afterNodeInsertion».at_prog env) rfl
+        ((«afterNodeInsertion».correct _ _ _ h7 _).2 ?_)
+      simp only [AReaches, «afterNodeInsertion».step, «afterNodeInsertion».step_b0]
+      exact ARun.halt
+    exact ARun.callRet hani rfl ARun.halt
+  · rw [e7, get?_put_self (by rw [h6s]; omega), mapAfter, ← eM2]
+  · rw [e7, e6, get?_put_ne (Ne.symm nmt), get?_put_ne (Ne.symm nmt), e5, get?_put_self (by rw [h4s]; omega), etv]
+  · rw [e7, e6, e5, get?_put_ne (by omega), get?_put_ne (by omega), get?_put_ne (by omega), h4L]; exact h3L
+  · rw [e7, e6, e5, get?_put_ne (by omega), get?_put_ne (by omega), get?_put_ne (by omega)]; exact h4N
+  · rw [e7, e6, e5, get?_put_ne (Ne.symm nma), get?_put_ne (Ne.symm nma), get?_put_ne (by omega), h4a]; exact h3a
+  · intro x hx hxm hxa
+    rw [e7, e6, e5, get?_put_ne hxm, get?_put_ne hxm, get?_put_ne (by omega), e4, withNode_lt (by rw [h3s]; omega),
+      e3, withNewList_lt (by rw [h2s]; omega), e2, resized_get_ne mfs hxm (by rw [h1s]; exact hx), e1, get?_put_ne hxa]
+  · rw [e7, size_put, h6s]
+  · rw [e7, statics_put, e6, statics_put, e5, statics_put, h4st]
+  · rw [e7, done_put, e6, done_put, e5, done_put, h4d]
 
 end Specs.HttpHeaderMap
