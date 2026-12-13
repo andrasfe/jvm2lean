@@ -1367,6 +1367,24 @@
    "lemmas": [
     "Specs.HttpTwo.fe_bucket"
    ]
+  },
+  {
+   "id": "HttpHeaders.of.twoFields",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of a HashMap with two entries in different buckets of a table of 16 (names of tchars without capitals that differ, each with a list of one value, none changed by trim): an HttpHeaders whose map is an UnmodifiableMap of a TreeMap of size 2 — its root the entry of the lower bucket, the other entry its only child (left if that name comes first by the first differing character, right otherwise), each name with a List12 of its value. Changes no object that existed before.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.of_two",
+    "Specs.HttpTwo.headersOf_two"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.treeIsEmpty_ne"
+   ]
   }
  ]
 }

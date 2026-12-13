@@ -1594,4 +1594,307 @@ theorem forEach_two (env : Env) {h h1 h2 : Heap} {m tb n1 n2 act k1 V1 k2 V2 i1 
   refine ARun.jump ?_
   exact s1 _
 
+/-! ### `HttpHeaders.of(map, ACCEPT_ALL)` of a map with two entries -/
+
+/-- **`m.isEmpty()`** (`AbstractMap`) on a `TreeMap` of size `n ≠ 0`: false. -/
+theorem treeIsEmpty_ne (env : Env) {h : Heap} {t : Nat} {tfs : Array Value} {n : I32}
+    (ht : h.get? t = some (.obj 3742 tfs)) (ht4 : tfs[4]? = some (.int n)) (hn : decide (n = 0#32) = false) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 16941) [.ref (.addr t)] h) (.returned (some (.int (0#32 &&& 1#32))) h) := by
+  refine runs_virtual_of_select ht rfl (GenHttp.java_util_AbstractMap.«isEmpty».at_prog env) rfl ((GenHttp.java_util_AbstractMap.«isEmpty».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_AbstractMap.«isEmpty».step, GenHttp.java_util_AbstractMap.«isEmpty».step_b0]
+  have hsize : Runs (GenHttp.Prog env) (.invoke (.virtual 16946) [.ref (.addr t)] h) (.returned (some (.int n)) h) := by
+    refine runs_virtual_of_select ht rfl (GenHttp.java_util_TreeMap.«size».at_prog env) rfl ((GenHttp.java_util_TreeMap.«size».correct _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_util_TreeMap.«size».step, GenHttp.java_util_TreeMap.«size».step_b0, Heap.withField, Heap.withObj, ht, ht4, RetTy.proj]
+    exact ARun.halt
+  refine ARun.callRet hsize rfl ?_
+  simp only [hn, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_AbstractMap.«isEmpty».step, GenHttp.java_util_AbstractMap.«isEmpty».step_b5]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_AbstractMap.«isEmpty».step, GenHttp.java_util_AbstractMap.«isEmpty».step_b6]
+  exact ARun.halt
+
+/-- What `headersOf` makes of a map with two entries: an `HttpHeaders` at `hh` whose `headers` is an
+    `UnmodifiableMap` of a `TreeMap` of size 2: its root, the name `k1` with a `List12` of `v1`, has
+    one child (left if `left`, else right), the name `k2` with a `List12` of `v2`, and no other. -/
+def TwoHeader (h : Heap) (hh k1 v1 k2 v2 : Nat) (left : Bool) (x : Ref) : Prop :=
+  ∃ um t e1 e2 l1 l2 : Nat, ∃ tfs ufs e1fs e2fs : Array Value,
+    h.get? hh = some (.obj 11884 #[.ref (.addr um)]) ∧ h.get? um = some (.obj 3467 ufs) ∧
+    ufs[0]? = some (.ref (.addr t)) ∧ h.get? t = some (.obj 3742 tfs) ∧ tfs[3]? = some (.ref (.addr e1)) ∧
+    tfs[4]? = some (.int 2#32) ∧
+    h.get? e1 = some (.obj 3745 e1fs) ∧ e1fs[0]? = some (.ref (.addr k1)) ∧ e1fs[1]? = some (.ref (.addr l1)) ∧
+    e1fs[bif left then 2 else 3]? = some (.ref (.addr e2)) ∧ e1fs[bif left then 3 else 2]? = some (.ref .null) ∧
+    h.get? e2 = some (.obj 3745 e2fs) ∧ e2fs[0]? = some (.ref (.addr k2)) ∧ e2fs[1]? = some (.ref (.addr l2)) ∧
+    e2fs[2]? = some (.ref .null) ∧ e2fs[3]? = some (.ref .null) ∧ e2fs[4]? = some (.ref (.addr e1)) ∧
+    h.get? l1 = some (.obj 3588 #[.ref (.addr v1), .ref x]) ∧ h.get? l2 = some (.obj 3588 #[.ref (.addr v2), .ref x])
+
+/-- **`headersOf(map, ACCEPT_ALL)`** of a `HashMap` with two entries in buckets `i1 < i2` of its
+    table of 16: names `k1`, `k2` (tchars without capitals, differing first at `kk`), each with a
+    list of one value, none changed by `trim`. -/
+theorem headersOf_two (env : Env) {h : Heap} {m e0 cmp noh filt tb n1 n2 i1 i2 ia kk mo mt mu : Nat}
+    {k1 ka1 VL1 va1 vs1 vva1 k2 ka2 VL2 va2 vs2 vva2 : Nat}
+    {mfs ffs cfs : Array Value} {d varr1 varr2 : Array Ref} {kd1 vd1 kd2 vd2 : Array I32} {mc sz hs1 hs2 vmc1 vmc2 : I32} {x : Ref}
+    (hR : OfReady h e0 cmp noh) (hU : h.started 12763 = true) (hM : h.started 2251 = true)
+    (hI2 : h.started 11886 = true) (hA : h.started 3417 = true) (hIC : h.started 3582 = true)
+    (h12 : h.started 3588 = true) (hAr : h.started 3424 = true) (hS : h.started 2322 = true) (hE : h.started 3745 = true)
+    (hCo : h.started 3440 = true) (hUM : h.started 3467 = true)
+    (hr : StringReady h) (hLR : LatinReady h ia) (hf : h.get? filt = some (.obj 12764 ffs)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref (.addr tb))) (hm4 : mfs[4]? = some (.int sz))
+    (hsz : BitVec.sle sz 0#32 = false) (hm5 : mfs[5]? = some (.int mc))
+    (htb : h.get? tb = some (.rarr (.cls 3548) d)) (hd : d.size = 16) (hi12 : i1 < i2) (hi2 : i2 < 16)
+    (hd1 : d[i1]? = some (.addr n1)) (hd2 : d[i2]? = some (.addr n2))
+    (hnull : ∀ j, j < 16 → j ≠ i1 → j ≠ i2 → d[j]? = some .null)
+    (hn1 : h.get? n1 = some (.obj 3548 (nodeFields hs1 (.addr k1) (.addr VL1) .null)))
+    (hn2 : h.get? n2 = some (.obj 3548 (nodeFields hs2 (.addr k2) (.addr VL2) .null)))
+    (hk1 : StrFields h k1 ka1 0#32 kd1) (hk10 : 0 < kd1.size) (hk11 : 32 < ubyte kd1 0) (hk12 : 32 < ubyte kd1 (kd1.size - 1))
+    (hVL1 : h.get? VL1 = some (.obj 3417 (listOf vmc1 va1 1))) (hva1 : h.get? va1 = some (.rarr (.cls 0) varr1))
+    (hv10 : varr1[0]? = some (.addr vs1)) (hv12 : 2 ≤ varr1.size) (hv1s : varr1.size < 2 ^ 31)
+    (hv1 : StrFields h vs1 vva1 0#32 vd1) (hvd10 : 0 < vd1.size) (hvd11 : 32 < ubyte vd1 0) (hvd12 : 32 < ubyte vd1 (vd1.size - 1))
+    (hk2 : StrFields h k2 ka2 0#32 kd2) (hk20 : 0 < kd2.size) (hk21 : 32 < ubyte kd2 0) (hk22 : 32 < ubyte kd2 (kd2.size - 1))
+    (hVL2 : h.get? VL2 = some (.obj 3417 (listOf vmc2 va2 1))) (hva2 : h.get? va2 = some (.rarr (.cls 0) varr2))
+    (hv20 : varr2[0]? = some (.addr vs2)) (hv22 : 2 ≤ varr2.size) (hv2s : varr2.size < 2 ^ 31)
+    (hv2 : StrFields h vs2 vva2 0#32 vd2) (hvd20 : 0 < vd2.size) (hvd21 : 32 < ubyte vd2 0) (hvd22 : 32 < ubyte vd2 (vd2.size - 1))
+    (b1 : ByteVals kd2) (b2 : ByteVals kd1) (q1 : kk < kd2.size) (q2 : kk < kd1.size)
+    (heq : ∀ i < kk, ubyte kd2 i = ubyte kd1 i) (hdiff : ubyte kd2 kk ≠ ubyte kd1 kk)
+    (t1 : ubyte kd2 kk ∈ tchars) (t2 : ubyte kd1 kk ∈ tchars) (c1 : NoCap (ubyte kd2 kk)) (c2 : NoCap (ubyte kd1 kk))
+    (hX : EmptyIs h x) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo) (hmt : h.mirrors.lookup (.cls 3742) = some mt)
+    (hmu : h.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu) :
+    ∃ h' hh, Calls (GenHttp.Prog env) 11884 GenHttp.java_net_http_HttpHeaders.«headersOf».id [.ref (.addr m), .ref (.addr filt)] h
+        (.returned (some (.ref (.addr hh))) h') ∧ Upd h h' [] ∧
+      TwoHeader h' hh k1 vs1 k2 vs2 (decide (ubyte kd2 kk < ubyte kd1 kk)) x := by
+  obtain ⟨hTM, hTS, ⟨svs, hsvs, hcmp⟩, hL, hLam, ⟨hvs', hhvs, hnoh⟩⟩ := hR
+  have hms := get?_lt hm
+  -- the TreeMap, at h.size
+  obtain ⟨h8, r8, f8, s8, t8⟩ := treeMapInit_runs env (h := h.alloc (.obj 3742 ((GenHttp.Prog env).fieldsOf 3742)))
+    (n := h.size) (.addr cmp) (get?_alloc_self _ _) (Nat.le_refl _)
+  have f8' : Frame h h8 h.size := (Frame.alloc h _ (Nat.le_refl _)).trans f8
+  have s8' : h8.size = h.size + 1 := by rw [s8, size_alloc]
+  -- the TreeSet
+  obtain ⟨h18, r18, f18, s18⟩ := treeSetInitCmp_runs env (h := h8.alloc (.obj 3759 ((GenHttp.Prog env).fieldsOf 3759)))
+    (n := h8.size) (.addr cmp) (get?_alloc_self _ _) (Nat.le_refl _)
+    (by rw [started_frame (Frame.alloc h8 _ (Nat.le_refl h8.size)), started_frame f8']; exact hTM)
+  have f18' : Frame h8 h18 h8.size := (Frame.alloc h8 _ (Nat.le_refl _)).trans f18
+  have s18' : h18.size = h.size + 3 := by rw [s18, size_alloc, s8']
+  -- the ArrayList (tempList)
+  have he0s : e0 < h.size := by obtain ⟨_, _, _, he0⟩ := hL; exact get?_lt he0
+  have hL18 : ListReady h18 e0 := (hL.frame f8' he0s).frame f18' (by rw [s8']; omega)
+  have hfl17 : (GenHttp.Prog env).fieldsOf 3417 = #[.int 0#32, .ref .null, .int 0#32] := by kernel_rfl
+  have r24 := arrayListInit_runs env (h := h18.alloc (.obj 3417 ((GenHttp.Prog env).fieldsOf 3417))) (b := h18.size)
+    (hL18.frame (Frame.alloc h18 _ (Nat.le_refl _)) (by rw [s18']; omega)) (get?_alloc_self _ _)
+  obtain ⟨h24, e24⟩ : ∃ y, y = ((h18.alloc (.obj 3417 ((GenHttp.Prog env).fieldsOf 3417))).put h18.size
+      (.obj 3417 (((GenHttp.Prog env).fieldsOf 3417).setIfInBounds 0 (.int 0#32)))).put h18.size
+      (.obj 3417 ((((GenHttp.Prog env).fieldsOf 3417).setIfInBounds 0 (.int 0#32)).setIfInBounds 1 (.ref (.addr e0)))) :=
+    ⟨_, rfl⟩
+  rw [← e24] at r24
+  have f24 : Frame h18 h24 h18.size := by
+    rw [e24]; exact ((Frame.alloc h18 _ (Nat.le_refl _)).trans (Frame.put _ _ _ (Nat.le_refl _))).trans
+      (Frame.put _ _ _ (Nat.le_refl _))
+  have s24 : h24.size = h.size + 4 := by rw [e24, size_put, size_put, size_alloc, s18']
+  have hT24 : h24.get? h18.size = some (.obj 3417 (emptyList 0#32 e0)) := by
+    rw [e24, get?_put_self (by simp only [size_put, size_alloc]; omega), hfl17]; rfl
+  -- the lambda's object, at h24.size
+  have hLam24 : h24.started 11885 = true := by
+    rw [started_frame f24, started_frame f18', started_frame f8']; exact hLam
+  obtain ⟨h28, r28, u28, s28, g28⟩ := indy1Made_runs env hLam24 (.addr filt) (.addr h18.size) (.addr h.size) (.addr h8.size)
+  have f0_24 : Frame h h24 h.size := (f8'.trans (f18'.mono (by rw [s8']; omega))).trans (f24.mono (by rw [s18']; omega))
+  have u0_28 : Upd h h28 ([] ++ []) := (Frame.toUpd f0_24).trans (u28.restrict (fun y hy _ => by simp at hy))
+  have k28 : ∀ a, a < h.size → h28.get? a = h.get? a := fun a ha => u0_28.objs a ha (by simp)
+  -- what the TreeMap at h.size holds
+  have hfl42 : (GenHttp.Prog env).fieldsOf 3742 =
+      #[.ref .null, .ref .null, .ref .null, .ref .null, .int 0#32, .int 0#32, .ref .null, .ref .null, .ref .null] := by kernel_rfl
+  rw [hfl42] at t8
+  obtain ⟨TF, eTF⟩ : ∃ y : Array Value, y = ((#[.ref .null, .ref .null, .ref .null, .ref .null, .int 0#32, .int 0#32, .ref .null,
+      .ref .null, .ref .null].setIfInBounds 4 (.int 0#32)).setIfInBounds 5 (.int 0#32)).setIfInBounds 2 (.ref (.addr cmp)) :=
+    ⟨_, rfl⟩
+  rw [← eTF] at t8
+  have ht28 : h28.get? h.size = some (.obj 3742 TF) := by
+    rw [u28.objs _ (by rw [s24]; omega) (by simp), f24.below _ (by rw [s18']; omega), f18'.below _ (by rw [s8']; omega)]
+    exact t8
+  have hT28 : h28.get? h18.size = some (.obj 3417 (emptyList 0#32 e0)) := by
+    rw [u28.objs _ (by rw [s24]; omega) (by simp)]; exact hT24
+  -- the lambda's run on the first entry
+  have hr28 := hr.upd u0_28
+  have hL28 : ListReady h28 e0 := by
+    obtain ⟨ws, a1, a2, a3⟩ := hL; exact ⟨ws, by rw [u0_28.staticsOf]; exact a1, a2, by rw [k28 e0 (get?_lt a3)]; exact a3⟩
+  obtain ⟨kfs1, hko1, -, -⟩ := hk1.obj
+  obtain ⟨kfs2, hko2, -, -⟩ := hk2.obj
+  have st28 : ∀ c, h.started c = true → h28.started c = true := fun c hc => by rw [u0_28.started]; exact hc
+  obtain ⟨H29, rl0, u29, s29, o29, e29, l29, tl29, ta29⟩ := lambda0_runs env (h := h28) (f := filt) (T := h18.size) (O := h.size)
+    (NA := .addr h8.size) (k := k1) (VL := VL1) (tmc := 0#32) (tm := 0#32) (tfs := TF) (cmp := cmp)
+    (by rw [u0_28.started]; simp [Heap.started, hhvs]) (st28 _ hU) (st28 _ hM) (st28 _ hI2) (st28 _ hA) (st28 _ hIC)
+    (st28 _ h12) (st28 _ hAr) (st28 _ hS) (st28 _ hE) hr28 (by rw [k28 filt (get?_lt hf)]; exact hf)
+    (hk1.upd u0_28 (by simp) (by simp)) hk10 hk11 hk12 (by rw [k28 VL1 (get?_lt hVL1)]; exact hVL1)
+    (by rw [k28 va1 (get?_lt hva1)]; exact hva1) hv10 hv12 hv1s (hv1.upd u0_28 (by simp) (by simp)) hvd10 hvd11 hvd12
+    hT28 hL28 (by have := get?_lt hVL1; omega) ht28 (by rw [eTF]; rfl) (by rw [eTF]; rfl) (by rw [eTF]; rfl)
+    (by rw [k28 cmp (get?_lt hc)]; exact hc)
+    (by obtain ⟨ws, a1, a2⟩ := hX; exact ⟨ws, by rw [u0_28.staticsOf]; exact a1, a2⟩) (by rw [u0_28.mirrors]; exact hmo)
+  have hacc1 := indy1Accept_runs env (act := h24.size) g28 (by rw [k28 k1 (get?_lt hko1)]; exact hko1)
+    (by rw [k28 VL1 (get?_lt hVL1)]; exact hVL1) rl0 ⟨_, rfl⟩
+  have u0_29 : Upd h H29 ([] ++ [] ++ [h18.size, h.size]) := u0_28.trans u29
+  have k29 : ∀ a, a < h.size → H29.get? a = h.get? a := fun a ha => u0_29.objs a ha (by simp; omega)
+  have st29 : ∀ c, h.started c = true → H29.started c = true := fun c hc => by rw [u0_29.started]; exact hc
+  -- the lambda's run on the second entry
+  have hLR29 : LatinReady H29 ia := by
+    obtain ⟨l1, l2, lvs, lfs, l3, l4, l5⟩ := hLR
+    exact ⟨st29 _ l1, st29 _ l2, lvs, lfs, by rw [u0_29.staticsOf]; exact l3, l4, by rw [k29 ia (get?_lt l5)]; exact l5⟩
+  obtain ⟨H30, rl1, u30, s30, o30, r30, e30, l30⟩ := lambda0_more env (h := H29) (f := filt) (T := h18.size) (O := h.size)
+    (NA := .addr h8.size) (k := k2) (VL := VL2) (A := h28.size + 1) (r := h28.size + 4) (k0 := k1) (cmp := cmp)
+    (tmc := 0#32 + 1#32 + 1#32) (tm := 0#32 + 1#32) (sz := 1#32)
+    (tfs := treeOne TF (h28.size + 4) 0#32) (rfs := HttpHeadersOf.entryOf k1 (h28.size + 3))
+    (by rw [u0_29.started]; simp [Heap.started, hhvs]) (st29 _ hU) (st29 _ hM) (st29 _ hI2) (st29 _ hA) (st29 _ hIC)
+    (st29 _ h12) (st29 _ hAr) (st29 _ hS) (st29 _ hE) (hr.upd u0_29) hLR29 (by rw [k29 filt (get?_lt hf)]; exact hf)
+    (hk2.upd u0_29 (by simp; have := get?_lt hko2; omega) (by simp; have := get?_lt hk2.arr; omega)) hk20 hk21 hk22
+    (by rw [k29 VL2 (get?_lt hVL2)]; exact hVL2) (by rw [k29 va2 (get?_lt hva2)]; exact hva2) hv20 hv22 hv2s
+    (hv2.upd u0_29 (by simp; have := get?_lt hv2.obj.choose_spec.1; omega) (by simp; have := get?_lt hv2.arr; omega))
+    hvd20 hvd21 hvd22 tl29 ta29 (by simp) (by simp) (by have := get?_lt hVL2; omega) (by have := get?_lt hva2; omega)
+    o29 (by simp only [treeOne]; rw [eTF]; rfl) (by simp only [treeOne]; rw [eTF]; rfl) (by simp only [treeOne]; rw [eTF]; rfl)
+    (by simp only [treeOne]; rw [eTF]; rfl) (by rw [k29 cmp (get?_lt hc)]; exact hc) e29 rfl rfl rfl rfl (by simp [HttpHeadersOf.entryOf])
+    (hk1.upd u0_29 (by simp; have := get?_lt hko1; omega) (by simp; have := get?_lt hk1.arr; omega)) b1 b2 q1 q2 heq hdiff t1 t2 c1 c2
+    (by obtain ⟨ws, a1, a2⟩ := hX; exact ⟨ws, by rw [u0_29.staticsOf]; exact a1, a2⟩) (by rw [u0_29.mirrors]; exact hmo)
+  have hg29 : H29.get? h24.size = some (.obj 11885 #[.ref (.addr filt), .ref (.addr h18.size), .ref (.addr h.size), .ref (.addr h8.size)]) := by
+    rw [u29.objs _ (by rw [s28]; omega) (by simp; omega)]; exact g28
+  have hacc2 := indy1Accept_runs env (act := h24.size) hg29 (by rw [k29 k2 (get?_lt hko2)]; exact hko2)
+    (by rw [k29 VL2 (get?_lt hVL2)]; exact hVL2) rl1 ⟨_, rfl⟩
+  have k30 : ∀ a, a < h.size → H30.get? a = h.get? a := fun a ha => by
+    rw [u30.objs a (by rw [s29, s28, s24]; omega) (by simp; omega), k29 a ha]
+  have hfe := forEach_two env (h := h28) (h1 := H29) (h2 := H30) (act := h24.size) (by rw [k28 m (get?_lt hm)]; exact hm) hm2 hm4 hsz hm5
+    (by rw [k28 tb (get?_lt htb)]; exact htb) hd hi12 hi2 hd1 hd2 hnull (by rw [k28 n1 (get?_lt hn1)]; exact hn1)
+    (by rw [k28 n2 (get?_lt hn2)]; exact hn2) hacc1 hacc2
+    (by rw [k29 m (get?_lt hm), k28 m (get?_lt hm)]) (by rw [k29 tb (get?_lt htb), k28 tb (get?_lt htb)])
+    (by rw [k29 n1 (get?_lt hn1), k28 n1 (get?_lt hn1)]) (by rw [k29 n2 (get?_lt hn2), k28 n2 (get?_lt hn2)])
+    (by rw [k30 m (get?_lt hm), k28 m (get?_lt hm)]) (by rw [k30 tb (get?_lt htb), k28 tb (get?_lt htb)])
+    (by rw [k30 n2 (get?_lt hn2), k28 n2 (get?_lt hn2)])
+  -- other.isEmpty(): false
+  obtain ⟨TF2, eTF2⟩ : ∃ y : Array Value, y = ((treeOne TF (h28.size + 4) 0#32).setIfInBounds 4 (.int (1#32 + 1#32))).setIfInBounds 5
+      (.int (0#32 + 1#32 + 1#32)) := ⟨_, rfl⟩
+  rw [← eTF2] at o30
+  have h4two : TF2[4]? = some (.int 2#32) := by rw [eTF2, treeOne, eTF]; rfl
+  have hie := treeIsEmpty_ne env o30 h4two (by decide)
+  -- new HttpHeaders(Collections.unmodifiableMap(other)), at H30.size
+  have hfl84 : (GenHttp.Prog env).fieldsOf 11884 = #[.ref .null] := by kernel_rfl
+  have u0_30 : Upd h H30 ([] ++ [] ++ [h18.size, h.size] ++ [h18.size, h.size, h28.size + 1, h28.size + 4]) := u0_29.trans u30
+  obtain ⟨HA, eHA⟩ : ∃ y, y = H30.alloc (.obj 11884 #[.ref .null]) := ⟨_, rfl⟩
+  have uA : Upd H30 HA [] := by rw [eHA]; exact Upd.alloc _ _
+  have u0_A := u0_30.trans uA
+  have htA : HA.get? h.size = some (.obj 3742 TF2) := by
+    rw [uA.objs _ (by rw [s30, s29, s28, s24]; omega) (by simp)]; exact o30
+  have hum := unmodifiable_runs env (h := HA) (t := h.size) (by rw [u0_A.started]; exact hCo)
+    (by rw [u0_A.started]; exact hUM) htA (by rw [u0_A.mirrors]; exact hmt) (by rw [u0_A.mirrors]; exact hmu) hne
+  have sA : HA.size = H30.size + 1 := by rw [eHA, size_alloc]
+  have hHH : (wrapped HA h.size).get? H30.size = some (.obj 11884 #[.ref .null]) := by
+    simp only [wrapped]; rw [get?_put_ne (by omega), get?_alloc_lt (by omega), eHA, get?_alloc_self]
+  have hhi := httpHeadersInit_runs env (m := HA.size) hHH
+  refine ⟨((wrapped HA h.size).put H30.size (.obj 11884 (#[Value.ref .null].setIfInBounds 0 (.ref (.addr HA.size))))),
+    H30.size, ?_, ?_, ?_⟩
+  · rw [GenHttp.java_net_http_HttpHeaders.«headersOf».calls_iff env _ _ h (by simp [Heap.started, hhvs])]
+    simp only [AReaches, GenHttp.java_net_http_HttpHeaders.«headersOf».step, GenHttp.java_net_http_HttpHeaders.«headersOf».step_b0]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hTM) ?_
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by rw [started_frame (Frame.alloc h _ (Nat.le_refl _))]; simp [Heap.started, hsvs])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, show (h.alloc (.obj 3742 ((GenHttp.Prog env).fieldsOf 3742))).staticsOf? 1
+      = some svs from hsvs, hcmp, RetTy.proj]
+    rw [hfl42] at r8 ⊢
+    refine ARun.callRet r8 rfl ?_
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by rw [started_frame f8']; exact hTS)) ?_
+    have hs8a : (h8.alloc (.obj 3759 ((GenHttp.Prog env).fieldsOf 3759))).staticsOf? 1 = some svs := by
+      rw [staticsOf_frame (Frame.alloc h8 _ (Nat.le_refl _)), staticsOf_frame f8']; exact hsvs
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hs8a])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hs8a, hcmp, RetTy.proj]
+    refine ARun.callRet r18 rfl ?_
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by
+      rw [started_frame f18', started_frame f8']; obtain ⟨ws, hw, _, _⟩ := hL; simp [Heap.started, hw])) ?_
+    refine ARun.callRet r24 rfl ?_
+    rw [s8']
+    refine ARun.callRet (show Calls _ _ _ [.ref (.addr filt), .ref (.addr h18.size), .ref (.addr h.size), .ref (.addr (h.size + 1))] h24 _
+      by rw [← s8']; exact r28) rfl ?_
+    refine ARun.callRet hfe rfl ?_
+    refine ARun.callRet hie rfl ?_
+    simp only [show decide ((0#32 &&& 1#32 : I32) = 0#32) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_net_http_HttpHeaders.«headersOf».step, GenHttp.java_net_http_HttpHeaders.«headersOf».step_b26, hfl84]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by rw [u0_30.started]; simp [Heap.started, hhvs])) ?_
+    rw [← eHA]
+    refine ARun.callRet hum rfl ?_
+    refine ARun.callRet hhi rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_net_http_HttpHeaders.«headersOf».step, GenHttp.java_net_http_HttpHeaders.«headersOf».step_b31]
+    exact ARun.halt
+  · have uW : Upd HA (wrapped HA h.size) ([] ++ [HA.size]) := by
+      simp only [wrapped]; exact (Upd.alloc _ _).trans (Upd.put _ _ _)
+    have uF := (u0_A.trans uW).trans (Upd.put (wrapped HA h.size) H30.size
+      (.obj 11884 (#[Value.ref .null].setIfInBounds 0 (.ref (.addr HA.size)))))
+    exact uF.restrict (fun y hy hl => by simp at hy; omega)
+  · have sW : (wrapped HA h.size).size = HA.size + 1 := by simp only [wrapped, size_put, size_alloc]
+    have kF : ∀ a, a < HA.size → a ≠ H30.size →
+        ((wrapped HA h.size).put H30.size (.obj 11884 (#[Value.ref .null].setIfInBounds 0 (.ref (.addr HA.size))))).get? a =
+        HA.get? a := fun a ha hne => by
+      rw [get?_put_ne hne]; simp only [wrapped]; rw [get?_put_ne (by omega), get?_alloc_lt ha]
+    have kA : ∀ a, a < H30.size → HA.get? a = H30.get? a := fun a ha => uA.objs a ha (by simp)
+    have l30' : H30.get? (h28.size + 3) = some (.obj 3588 #[.ref (.addr vs1), .ref x]) := by
+      rw [u30.objs _ (by rw [s28] at *; omega) (by simp; omega), l29]
+    refine ⟨HA.size, h.size, h28.size + 4, H29.size + 3, h28.size + 3, H29.size + 2, TF2,
+      #[Value.ref .null, .ref .null, .ref .null, .ref .null].setIfInBounds 0 (.ref (.addr h.size)),
+      (childSet (HttpHeadersOf.entryOf k1 (h28.size + 3)) (decide (ubyte kd2 kk < ubyte kd1 kk)) (H29.size + 3)).setIfInBounds 5
+        (.int (1#32 &&& 1#32)),
+      (entryOfP k2 (H29.size + 2) (.addr (h28.size + 4))).setIfInBounds 5 (.int (0#32 &&& 1#32)),
+      ?_, ?_, rfl, ?_, ?_, h4two, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [get?_put_self (by rw [sW]; omega)]; rfl
+    · rw [get?_put_ne (by omega)]; simp only [wrapped]; rw [get?_put_self (by rw [size_alloc]; omega)]
+    · rw [kF _ (by omega) (by omega), htA]
+    · rw [eTF2, treeOne, eTF]; rfl
+    · rw [kF _ (by rw [sA]; omega) (by omega), kA _ (by omega), r30]
+    · cases decide (ubyte kd2 kk < ubyte kd1 kk) <;> rfl
+    · cases decide (ubyte kd2 kk < ubyte kd1 kk) <;> rfl
+    · cases decide (ubyte kd2 kk < ubyte kd1 kk) <;> rfl
+    · cases decide (ubyte kd2 kk < ubyte kd1 kk) <;> rfl
+    · rw [kF _ (by rw [sA]; omega) (by omega), kA _ (by omega), e30]
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rw [kF _ (by rw [sA]; omega) (by omega), kA _ (by omega), l30']
+    · rw [kF _ (by rw [sA]; omega) (by omega), kA _ (by omega), l30]
+
+/-- **`HttpHeaders.of(map, ACCEPT_ALL)`** of a `HashMap` with two entries: an `HttpHeaders` with
+    those two fields, in a `TreeMap` ordered by `CASE_INSENSITIVE_ORDER`. -/
+theorem of_two (env : Env) {h : Heap} {m e0 cmp noh filt tb n1 n2 i1 i2 ia kk mo mt mu : Nat}
+    {k1 ka1 VL1 va1 vs1 vva1 k2 ka2 VL2 va2 vs2 vva2 : Nat}
+    {mfs ffs cfs : Array Value} {d varr1 varr2 : Array Ref} {kd1 vd1 kd2 vd2 : Array I32} {mc sz hs1 hs2 vmc1 vmc2 : I32} {x : Ref}
+    (hR : OfReady h e0 cmp noh) (hU : h.started 12763 = true) (hM : h.started 2251 = true)
+    (hI2 : h.started 11886 = true) (hA : h.started 3417 = true) (hIC : h.started 3582 = true)
+    (h12 : h.started 3588 = true) (hAr : h.started 3424 = true) (hS : h.started 2322 = true) (hE : h.started 3745 = true)
+    (hCo : h.started 3440 = true) (hUM : h.started 3467 = true)
+    (hr : StringReady h) (hLR : LatinReady h ia) (hf : h.get? filt = some (.obj 12764 ffs)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref (.addr tb))) (hm4 : mfs[4]? = some (.int sz))
+    (hsz : BitVec.sle sz 0#32 = false) (hm5 : mfs[5]? = some (.int mc))
+    (htb : h.get? tb = some (.rarr (.cls 3548) d)) (hd : d.size = 16) (hi12 : i1 < i2) (hi2 : i2 < 16)
+    (hd1 : d[i1]? = some (.addr n1)) (hd2 : d[i2]? = some (.addr n2))
+    (hnull : ∀ j, j < 16 → j ≠ i1 → j ≠ i2 → d[j]? = some .null)
+    (hn1 : h.get? n1 = some (.obj 3548 (nodeFields hs1 (.addr k1) (.addr VL1) .null)))
+    (hn2 : h.get? n2 = some (.obj 3548 (nodeFields hs2 (.addr k2) (.addr VL2) .null)))
+    (hk1 : StrFields h k1 ka1 0#32 kd1) (hk10 : 0 < kd1.size) (hk11 : 32 < ubyte kd1 0) (hk12 : 32 < ubyte kd1 (kd1.size - 1))
+    (hVL1 : h.get? VL1 = some (.obj 3417 (listOf vmc1 va1 1))) (hva1 : h.get? va1 = some (.rarr (.cls 0) varr1))
+    (hv10 : varr1[0]? = some (.addr vs1)) (hv12 : 2 ≤ varr1.size) (hv1s : varr1.size < 2 ^ 31)
+    (hv1 : StrFields h vs1 vva1 0#32 vd1) (hvd10 : 0 < vd1.size) (hvd11 : 32 < ubyte vd1 0) (hvd12 : 32 < ubyte vd1 (vd1.size - 1))
+    (hk2 : StrFields h k2 ka2 0#32 kd2) (hk20 : 0 < kd2.size) (hk21 : 32 < ubyte kd2 0) (hk22 : 32 < ubyte kd2 (kd2.size - 1))
+    (hVL2 : h.get? VL2 = some (.obj 3417 (listOf vmc2 va2 1))) (hva2 : h.get? va2 = some (.rarr (.cls 0) varr2))
+    (hv20 : varr2[0]? = some (.addr vs2)) (hv22 : 2 ≤ varr2.size) (hv2s : varr2.size < 2 ^ 31)
+    (hv2 : StrFields h vs2 vva2 0#32 vd2) (hvd20 : 0 < vd2.size) (hvd21 : 32 < ubyte vd2 0) (hvd22 : 32 < ubyte vd2 (vd2.size - 1))
+    (b1 : ByteVals kd2) (b2 : ByteVals kd1) (q1 : kk < kd2.size) (q2 : kk < kd1.size)
+    (heq : ∀ i < kk, ubyte kd2 i = ubyte kd1 i) (hdiff : ubyte kd2 kk ≠ ubyte kd1 kk)
+    (t1 : ubyte kd2 kk ∈ tchars) (t2 : ubyte kd1 kk ∈ tchars) (c1 : NoCap (ubyte kd2 kk)) (c2 : NoCap (ubyte kd1 kk))
+    (hX : EmptyIs h x) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo) (hmt : h.mirrors.lookup (.cls 3742) = some mt)
+    (hmu : h.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu) :
+    ∃ h' hh, Calls (GenHttp.Prog env) 11884 GenHttp.java_net_http_HttpHeaders.«of».id [.ref (.addr m), .ref (.addr filt)] h
+        (.returned (some (.ref (.addr hh))) h') ∧ Upd h h' [] ∧
+      TwoHeader h' hh k1 vs1 k2 vs2 (decide (ubyte kd2 kk < ubyte kd1 kk)) x := by
+  obtain ⟨h', hh, hrun, hu, ho⟩ := headersOf_two env hR hU hM hI2 hA hIC h12 hAr hS hE hCo hUM hr hLR hf hc hm hm2 hm4 hsz hm5 htb hd hi12 hi2 hd1 hd2 hnull hn1 hn2 hk1 hk10 hk11 hk12 hVL1 hva1 hv10 hv12 hv1s hv1 hvd10 hvd11 hvd12 hk2 hk20 hk21 hk22 hVL2 hva2 hv20 hv22 hv2s hv2 hvd20 hvd21 hvd22 b1 b2 q1 q2 heq hdiff t1 t2 c1 c2 hX hmo hmt hmu hne
+  refine ⟨h', hh, ?_, hu, ho⟩
+  obtain ⟨hvs', hhvs, _⟩ := hR.headers
+  rw [GenHttp.java_net_http_HttpHeaders.«of».calls_iff env _ _ h (by simp [Heap.started, hhvs])]
+  simp only [AReaches, GenHttp.java_net_http_HttpHeaders.«of».step, GenHttp.java_net_http_HttpHeaders.«of».step_b0]
+  refine ARun.callRet (requireNonNull_runs env h m) rfl ?_
+  refine ARun.callRet (requireNonNull_runs env h filt) rfl ?_
+  exact ARun.callRet hrun rfl ARun.halt
+
 end Specs.HttpTwo

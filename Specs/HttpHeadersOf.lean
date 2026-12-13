@@ -849,7 +849,9 @@ theorem lambda0_runs (env : Env) {h : Heap} {f T O k ka VL va vs vva e0 cmp mo :
       Upd h h' [T, O] ∧ h'.size = h.size + 5 ∧
       h'.get? O = some (.obj 3742 (treeOne tfs (h.size + 4) tm)) ∧
       h'.get? (h.size + 4) = some (.obj 3745 (entryOf k (h.size + 3))) ∧
-      h'.get? (h.size + 3) = some (.obj 3588 #[.ref (.addr vs), .ref x]) := by
+      h'.get? (h.size + 3) = some (.obj 3588 #[.ref (.addr vs), .ref x]) ∧
+      h'.get? T = some (.obj 3417 (listOf (tmc + 1#32 + 1#32) (h.size + 1) 0)) ∧
+      h'.get? (h.size + 1) = some (.rarr (.cls 0) (((Array.replicate 10 Ref.null).setIfInBounds 0 (.addr vs)).setIfInBounds 0 .null)) := by
   obtain ⟨kfs, hko, -, -⟩ := hk.obj
   obtain ⟨vfs, hvo, -, -⟩ := hv.obj
   have hTl := get?_lt hT
@@ -964,10 +966,12 @@ theorem lambda0_runs (env : Env) {h : Heap} {f T O k ka VL va vs vva e0 cmp mo :
     exact ARun.halt
   · have u05 := u03.trans (u4.trans u45)
     have s5 : H5.size = h.size + 5 := by rw [eH5, size_put, size_put, s4]
-    refine ⟨u05.restrict (fun y hy hl => by simp at hy ⊢; omega), s5, ?_, ?_, ?_⟩
+    refine ⟨u05.restrict (fun y hy hl => by simp at hy ⊢; omega), s5, ?_, ?_, ?_, ?_, ?_⟩
     · rw [u45.objs O (by omega) (by simp; omega), t4o]
     · rw [u45.objs _ (by omega) (by simp; omega), t4e]
     · rw [u45.objs _ (by omega) (by simp; omega), u4.objs _ (by omega) (by simp; omega), l3]
+    · rw [eH5, get?_put_ne (by omega), get?_put_self (by rw [s4]; omega)]; rfl
+    · rw [eH5, get?_put_self (by rw [size_put, s4]; omega)]
 
 /-! ### The outer lambda's object, and `HashMap.forEach` over one entry -/
 
@@ -1224,7 +1228,7 @@ theorem headersOf_one (env : Env) {h : Heap} {m e0 cmp noh filt tb node k ka VL 
   have hL28 : ListReady h28 e0 := by
     obtain ⟨ws, a1, a2, a3⟩ := hL; exact ⟨ws, by rw [u0_28.staticsOf]; exact a1, a2, by rw [k28 e0 (get?_lt a3)]; exact a3⟩
   obtain ⟨kfs, hko, -, -⟩ := hk.obj
-  obtain ⟨H29, rl0, u29, s29, o29, e29, l29⟩ := lambda0_runs env (h := h28) (f := filt) (T := h18.size) (O := h.size)
+  obtain ⟨H29, rl0, u29, s29, o29, e29, l29, -, -⟩ := lambda0_runs env (h := h28) (f := filt) (T := h18.size) (O := h.size)
     (NA := .addr h8.size) (k := k) (VL := VL) (tmc := 0#32) (tm := 0#32) (tfs := TF) (cmp := cmp)
     (by rw [u0_28.started]; simp [Heap.started, hhvs]) (by rw [u0_28.started]; exact hU) (by rw [u0_28.started]; exact hM)
     (by rw [u0_28.started]; exact hI2) (by rw [u0_28.started]; exact hA) (by rw [u0_28.started]; exact hIC)
