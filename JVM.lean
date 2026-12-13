@@ -14,5 +14,6 @@ import JVM.Steps
 import JVM.Threads
 import JVM.ThreadsOne
 import JVM.RelyGuarantee
+import JVM.Counter
 import JVM.Trace
 import JVM.Done
