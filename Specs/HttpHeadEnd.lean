@@ -341,7 +341,8 @@ theorem maybeEndHeaders_crlf (env : Env) {h : Heap} {p sbA m b hb e0 cmp noh fil
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «maybeEndHeaders».id) [.ref (.addr p), .ref (.addr b)] h)
         (.returned none h') ∧
       h'.get? p = some (.obj 12176 (((pfs.setIfInBounds 3 (.ref (.addr noh))).setIfInBounds 4 (.ref .null)).setIfInBounds 6
-        (.ref fin))) ∧ (∃ fs', Specs.JDKBuffer.BufAt h' b hb fs' (pos + 1) lim off data) := by
+        (.ref fin))) ∧ (∃ fs', Specs.JDKBuffer.BufAt h' b hb fs' (pos + 1) lim off data) ∧
+      (∀ a, a < h.size → a ≠ p → a ≠ b → h'.get? a = h.get? a) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
   obtain ⟨n1, n2⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   -- (1) the LF
@@ -365,7 +366,7 @@ theorem maybeEndHeaders_crlf (env : Env) {h : Heap} {p sbA m b hb e0 cmp noh fil
   refine ⟨((h9.put p (.obj 12176 (pfs.setIfInBounds 3 (.ref (.addr noh))))).put p
       (.obj 12176 ((pfs.setIfInBounds 3 (.ref (.addr noh))).setIfInBounds 4 (.ref .null)))).put p
       (.obj 12176 (((pfs.setIfInBounds 3 (.ref (.addr noh))).setIfInBounds 4 (.ref .null)).setIfInBounds 6 (.ref fin))),
-    ?_, get?_put_self (by rw [size_put, size_put]; exact hps9), ?_⟩
+    ?_, get?_put_self (by rw [size_put, size_put]; exact hps9), ?_, ?_, ?_, ?_⟩
   · refine runs_special («maybeEndHeaders».at_prog env) rfl ((«maybeEndHeaders».correct _ _ _ h _).2 ?_)
     simp only [AReaches, «maybeEndHeaders».step, «maybeEndHeaders».step_b0]
     refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
@@ -409,5 +410,10 @@ theorem maybeEndHeaders_crlf (env : Env) {h : Heap} {p sbA m b hb e0 cmp noh fil
         f9.below b (by rw [e1, size_put]; exact get?_lt hB.obj), e1]
     · rw [get?_put_ne (Ne.symm nphb), get?_put_ne (Ne.symm nphb), get?_put_ne (Ne.symm nphb),
         f9.below hb (by rw [e1, size_put]; exact get?_lt hB.fdata), e1]
+  · intro a ha hap hab
+    rw [get?_put_ne hap, get?_put_ne hap, get?_put_ne hap, f9.below a (by rw [e1, size_put]; exact ha), e1,
+      Specs.JDKBuffer.advanced, get?_put_ne hab]
+  · simp only [Heap.put]; rw [f9.statics, e1]; rfl
+  · simp only [Heap.put]; rw [f9.done, e1]; rfl
 
 end Specs.HttpHeadEnd

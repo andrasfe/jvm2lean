@@ -600,6 +600,22 @@
     "Specs.HttpHeaderMap.ListReady.frame",
     "Specs.JDKString.Frame.mono"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.headNoFields",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.Http1HeaderParser.noHeaders",
+    "jdk.HttpHeaders.headersOf.empty"
+   ],
+   "statement": "A head without header fields, from the status line's LF to its end: with the status line HTTP/1.x DDD... in the parser's builder (state STATUS_LINE_FOUND_CR; 12 to 15 characters, DDD digits worth at least 100) and LF CR LF in the buffer, readStatusLineFeed, maybeStartHeaders and maybeEndHeaders — the three steps the parser's parse loop takes — leave the parser with the line as its statusLine (a LATIN1 string), Integer.parseInt(DDD) as its responseCode, HttpHeaders.NO_HEADERS as its headers, no map, the state FINISHED, and the buffer past the head. Through the lifted bytecode of GenHttp (Specs/HttpStatusLine.lean, HttpHeaderLine.lean, HttpHeadEnd.lean). Not covered: heads with fields (HttpHeaders.of of a non-empty map), the parse loop itself (its switch on the state).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHead.head_noFields"
+   ],
+   "lemmas": []
   }
  ]
 }
