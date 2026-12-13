@@ -101,6 +101,50 @@
     511
    ],
    "quote": "public static boolean isValidName(String token) { for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255 || !tchar[c]) { return false; } } return !token.isEmpty(); }"
+  },
+  {
+   "id": "jdk.String.trim.same",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    3817,
+    3821
+   ],
+   "quote": "If this {@code String} object represents an empty character sequence, or the first and last characters of character sequence represented by this {@code String} object both have codes that are not space (as defined above), then a reference to this {@code String} object is returned."
+  },
+  {
+   "id": "jdk.String.trim.cut",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    3827,
+    3834
+   ],
+   "quote": "Otherwise, let <i>k</i> be the index of the first character in the string whose code is not a space (as defined above) and let <i>m</i> be the index of the last character in the string whose code is not a space (as defined above). A {@code String} object is returned, representing the substring of this string that begins with the character at index <i>k</i> and ends with the character at index <i>m</i>-that is, the result of {@code this.substring(k, m + 1)}."
+  },
+  {
+   "id": "jdk.StringLatin1.toLowerCase.same",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringLatin1.java",
+   "lines": [
+    422,
+    429
+   ],
+   "quote": "// Now check if there are any characters that need to be changed for (first = 0 ; first < len; first++) { if (CharacterDataLatin1.instance.isUpperCase(value[first] & 0xff)) { break; } } if (first == len) return str;"
+  },
+  {
+   "id": "jdk.CharacterDataLatin1.isUpperCase",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/CharacterDataLatin1.java",
+   "lines": [
+    96,
+    98
+   ],
+   "quote": "boolean isUpperCase(int ch) { return (getPropertiesEx(ch) & 0x0002) != 0; }"
   }
  ],
  "claims": [
@@ -221,6 +265,57 @@
     "Specs.HttpHeaderField.isEmpty_runs",
     "Specs.HttpHeaderField.name_loop",
     "Specs.HttpHeaderField.value_loop"
+   ]
+  },
+  {
+   "id": "String.trim.latin1",
+   "method": "java/lang/String.trim:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.trim.same",
+    "jdk.String.trim.cut"
+   ],
+   "statement": "String.trim() of a LATIN1 string (in GenHttp, through the lifted String.trim and StringLatin1.trim and the specification of StringLatin1.newString): if the first and the last characters are after ' ', the string itself (trim_same); if the characters before L and from E on are up to ' ' and those at L and E-1 are not, and something is cut, a new LATIN1 string of the bytes from L to E (trim_cut), i.e. substring(k, m + 1). Not covered: a string of spaces only (the empty string), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderField.trim_same",
+    "Specs.HttpHeaderField.trim_cut"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderField.Cut.first",
+    "Specs.HttpHeaderField.Cut.last",
+    "Specs.HttpHeaderField.Cut.le",
+    "Specs.HttpHeaderField.Cut.lt",
+    "Specs.HttpHeaderField.Cut.post",
+    "Specs.HttpHeaderField.Cut.pre",
+    "Specs.HttpHeaderField.and255",
+    "Specs.HttpHeaderField.byte_at",
+    "Specs.HttpHeaderField.inBounds_ofNat",
+    "Specs.HttpHeaderField.latin1Trim_cut",
+    "Specs.HttpHeaderField.latin1Trim_none",
+    "Specs.HttpHeaderField.slt32",
+    "Specs.HttpHeaderField.sub_ofNat",
+    "Specs.HttpHeaderField.sub_one",
+    "Specs.HttpHeaderField.trim_loop1",
+    "Specs.HttpHeaderField.trim_loop2"
+   ]
+  },
+  {
+   "id": "String.toLowerCase.noCapital",
+   "method": "java/lang/String.toLowerCase:(Ljava/util/Locale;)Ljava/lang/String;",
+   "evidence": [
+    "jdk.StringLatin1.toLowerCase.same",
+    "jdk.CharacterDataLatin1.isUpperCase"
+   ],
+   "statement": "String.toLowerCase(locale) of a LATIN1 string whose characters are all ASCII and none 'A' to 'Z', for a locale that is not null, is the string itself (in GenHttp, through the lifted String.toLowerCase, StringLatin1.toLowerCase, CharacterDataLatin1.isUpperCase and getPropertiesEx), with CharacterDataLatin1's table B as the JDK lists it (upper-case bit 2 clear at the ASCII characters that are not capitals; a hypothesis, LowerReady). Not covered: strings with capitals or non-ASCII characters (a new string is made), the locales tr, az and lt (only reached with a capital), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderField.toLowerCase_same"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderField.char_of_byte",
+    "Specs.HttpHeaderField.isUpperCase_false",
+    "Specs.HttpHeaderField.latin1Lower_same",
+    "Specs.HttpHeaderField.lower_loop"
    ]
   }
  ]
