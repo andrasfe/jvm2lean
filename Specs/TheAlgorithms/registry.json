@@ -419,28 +419,6 @@
     2856
    ],
    "quote": "Returns a string that is a substring of this string. The substring begins at the specified {@code beginIndex} and extends to the character at index {@code endIndex - 1}."
-  },
-  {
-   "id": "jdk.Http1HeaderParser.parse",
-   "kind": "api-contract",
-   "source": "jdk",
-   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
-   "lines": [
-    112,
-    113
-   ],
-   "quote": "Parses HTTP/1.X status-line and headers from the given bytes."
-  },
-  {
-   "id": "jdk.Http1HeaderParser.code",
-   "kind": "comment",
-   "source": "jdk",
-   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
-   "lines": [
-    213,
-    214
-   ],
-   "quote": "response code expected to be a 3-digit integer (RFC-2616, section 6.1.1)"
   }
  ],
  "claims": [
@@ -1096,7 +1074,7 @@
   },
   {
    "id": "ByteBuffer.heap.get",
-   "method": "java/nio/ByteBuffer.get:()B",
+   "method": "java/nio/HeapByteBuffer.get:()B",
    "evidence": [
     "jdk.Buffer.hasRemaining",
     "jdk.ByteBuffer.get"
@@ -1188,65 +1166,6 @@
     "Specs.JDKSubstring.ctor_runs",
     "Specs.JDKSubstring.newString_calls",
     "Specs.JDKSubstring.subProg_gen"
-   ]
-  },
-  {
-   "id": "Http1HeaderParser.statusLine",
-   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
-   "evidence": [
-    "jdk.Http1HeaderParser.parse",
-    "jdk.Http1HeaderParser.code",
-    "jdk.Integer.parseInt"
-   ],
-   "statement": "The JDK's HTTP/1.1 parser (java.net.http, in the third subject's program GenHttp) reading a status line: readResumeStatusLine on a heap buffer holding a line of n characters (no CR or LF) and a CR puts the characters into the parser's builder, moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; readStatusLineFeed, on a buffer holding the LF, makes the line (HTTP/1.x DDD..., 12 to 15 characters, DDD digits worth at least 100) the parser's statusLine, Integer.parseInt(DDD) its responseCode and STATUS_LINE_END its state, and moves the buffer past the LF. Every JDK method on the way is the lifted bytecode (Buffer, String, StringBuilder, Integer, Character, ArraysSupport, Arrays) through the bundles, which the third program satisfies by rfl. Not covered: status lines of more than 15 characters (the builder's array grows), a missing LF, lines that are not HTTP/1.x, codes below 100 (ProtocolException), the head's header fields (issue #16 stage 3).",
-   "verdict": "verified-on-domain",
-   "theorems": [
-    "Specs.HttpStatusLine.readResumeStatusLine_runs",
-    "Specs.HttpStatusLine.readStatusLineFeed_runs"
-   ],
-   "lemmas": [
-    "Specs.HttpStatusLine.Kept.alloc",
-    "Specs.HttpStatusLine.Kept.digitReady",
-    "Specs.HttpStatusLine.Kept.done",
-    "Specs.HttpStatusLine.Kept.frame",
-    "Specs.HttpStatusLine.Kept.grows",
-    "Specs.HttpStatusLine.Kept.litOK",
-    "Specs.HttpStatusLine.Kept.objs",
-    "Specs.HttpStatusLine.Kept.put",
-    "Specs.HttpStatusLine.Kept.refl",
-    "Specs.HttpStatusLine.Kept.sbReady",
-    "Specs.HttpStatusLine.Kept.statics",
-    "Specs.HttpStatusLine.Kept.strFields",
-    "Specs.HttpStatusLine.Read.buf",
-    "Specs.HttpStatusLine.Read.done",
-    "Specs.HttpStatusLine.Read.parser",
-    "Specs.HttpStatusLine.Read.sb",
-    "Specs.HttpStatusLine.Read.statics",
-    "Specs.HttpStatusLine.bufProg_http",
-    "Specs.HttpStatusLine.copyWithin_from_getElem?",
-    "Specs.HttpStatusLine.count_ok",
-    "Specs.HttpStatusLine.get_runs",
-    "Specs.HttpStatusLine.intProg_http",
-    "Specs.HttpStatusLine.intern_lit",
-    "Specs.HttpStatusLine.lineFrom_length",
-    "Specs.HttpStatusLine.lineFrom_succ",
-    "Specs.HttpStatusLine.lit_facts",
-    "Specs.HttpStatusLine.ofNat_ne_of_lt",
-    "Specs.HttpStatusLine.sameFrom_lit",
-    "Specs.HttpStatusLine.sbMade_frame",
-    "Specs.HttpStatusLine.sbProg_http",
-    "Specs.HttpStatusLine.setIf_other",
-    "Specs.HttpStatusLine.setIf_self",
-    "Specs.HttpStatusLine.status_loop",
-    "Specs.HttpStatusLine.strProg_http",
-    "Specs.HttpStatusLine.subProg_http",
-    "Specs.HttpStatusLine.swProg_http",
-    "Specs.HttpStatusLine.sx_lit",
-    "Specs.HttpStatusLine.ubyte_lt",
-    "Specs.HttpStatusLine.uchar",
-    "Specs.HttpStatusLine.uchar_byte",
-    "Specs.HttpStatusLine.units_ranged",
-    "Specs.JDKString.SB.frame"
    ]
   }
  ]
