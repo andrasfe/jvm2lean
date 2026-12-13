@@ -1225,6 +1225,29 @@
    "lemmas": [
     "Specs.HttpTwo.mirrors_put"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.headerField.second",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "addHeaderFromString(line) on a header line name: value (as for Http1HeaderParser.headerField) and a parser whose map already has a table of 16 with room, the name's bucket empty: the parser's size grows by the field's, the map's modCount and size are one more, and in the name's bucket a new node holds the name and a new list whose one element is the value cut of spaces (Filed2); nothing else below the heap's size changes. The second field of a head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.addHeaderFromString_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.Filed2.elems",
+    "Specs.HttpTwo.Filed2.list",
+    "Specs.HttpTwo.Filed2.map",
+    "Specs.HttpTwo.Filed2.name",
+    "Specs.HttpTwo.Filed2.node",
+    "Specs.HttpTwo.Filed2.parser",
+    "Specs.HttpTwo.Filed2.table",
+    "Specs.HttpTwo.Filed2.value"
+   ]
   }
  ]
 }

@@ -160,4 +160,255 @@ theorem computeIfAbsent_more (env : Env) {h : Heap} {m a va f e0 tb : Nat} {data
   · rw [e7, done_put', e6, done_put', e5, done_put', e3, fr3.1.done, e2, fr2.1.done, e1, done_put']
   · rw [e7, mirrors_put, e6, mirrors_put, e5, mirrors_put, e3, fr3.1.mirrors, e2, fr2.1.mirrors, e1, mirrors_put]
 
+/-- What `addHeaderFromString` leaves when the map already had an entry: the parser's size, the
+    map's counts, the table with a new node in the new field's bucket, the name (at `n`), the new
+    list (at `n + 6`) with the value (at `n + 4`) in its new array (at `n + 8`). -/
+structure Filed2 (h' : Heap) (n p m tb : Nat) (pfs mfs : Array Value) (mc sz : I32) (S : I64) (D : Array I32)
+    (idx L E : Nat) (d : Array Ref) : Prop where
+  parser : h'.get? p = some (.obj 12176 (pfs.setIfInBounds 5 (.long (grown S idx (E - L)))))
+  map : h'.get? m = some (.obj 3539 ((mfs.setIfInBounds 5 (.int (mc + 1#32))).setIfInBounds 4 (.int (sz + 1#32))))
+  table : h'.get? tb = some (.rarr (.cls 3548) (d.setIfInBounds
+    ((16#32 - 1#32) &&& spread (hashFrom 0#32 (lineFrom D 0 idx))).toNat (.addr (n + 7))))
+  node : h'.get? (n + 7) = some (.obj 3548 (nodeFields (spread (hashFrom 0#32 (lineFrom D 0 idx))) (.addr n) (.addr (n + 6)) .null))
+  name : StrFields h' n (n + 1) 0#32 (Specs.JDKSubstring.ranged D 0 idx)
+  list : h'.get? (n + 6) = some (.obj 3417 #[.int 1#32, .ref (.addr (n + 8)), .int 1#32])
+  elems : h'.get? (n + 8) = some (.rarr (.cls 0) ((Array.replicate 10 .null).setIfInBounds 0 (.addr (n + 4))))
+  value : StrFields h' (n + 4) (n + 5) 0#32
+    (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E)
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser in
+/-- **`addHeaderFromString(line)`** on a header line `name: value` and a parser whose map already
+    has a table (with room, and the name's bucket empty): as `addHeaderFromString_runs`, but the
+    field goes into the existing table. -/
+theorem addHeaderFromString_more (env : Env) {h : Heap} {p m s sva e0 f loc tb : Nat} {MAX : I32} {S : I64} {mc sz thr : I32}
+    {pfs mfs : Array Value} {D : Array I32} {idx L E : Nat} {d : Array Ref}
+    (hR : FieldReady h e0 f loc MAX)
+    (hp : h.get? p = some (.obj 12176 pfs)) (hp4 : pfs[4]? = some (.ref (.addr m))) (hp5 : pfs[5]? = some (.long S))
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref (.addr tb))) (hm4 : mfs[4]? = some (.int sz))
+    (hm5 : mfs[5]? = some (.int mc)) (hm6 : mfs[6]? = some (.int thr)) (hthr : BitVec.slt thr sz = false)
+    (hmsz : 7 ≤ mfs.size) (htb : h.get? tb = some (.rarr (.cls 3548) d)) (hd : d.size = 16)
+    (hempty : d[((16#32 - 1#32) &&& spread (hashFrom 0#32 (lineFrom D 0 idx))).toNat]? = some .null)
+    (hs : StrFields h s sva 0#32 D) (hbv : ByteVals D)
+    (hcolon : ubyte D idx = 58) (hidx : 1 ≤ idx) (hidxn : idx + 1 < D.size)
+    (hname : ∀ i < idx, ubyte D i ∈ tchars ∧ NoCap (ubyte D i))
+    (hcut : Cut (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E) (hL : 1 ≤ L)
+    (hval : ∀ i, L ≤ i → i < E → vchar (ubyte D (idx + 1 + i)))
+    (hok : BitVec.sle MAX 0#32 = true ∨ BitVec.sle (lcmpVal (grown S idx (E - L)) (BitVec.signExtend 64 MAX)) 0#32 = true) :
+    ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «addHeaderFromString».id) [.ref (.addr p), .ref (.addr s)] h)
+      (.returned none h') ∧ Filed2 h' h.size p m tb pfs mfs mc sz S D idx L E d ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h.size ≤ h'.size ∧
+      (∀ x, x < h.size → x ≠ p → x ≠ m → x ≠ tb → h'.get? x = h.get? x) := by
+  have hps := get?_lt hp
+  have hms := get?_lt hm
+  have npm : p ≠ m := by intro e; rw [e, hm] at hp; cases hp
+  have hn := hs.small
+  obtain ⟨ws, hws, hw5, Dz, hw6, hDz⟩ := hR.parser
+  -- (1) the colon
+  have hidx' := colon_at hcolon (by omega) (fun i hi e => colon_not_tchar (e ▸ (hname i hi).1))
+  have hio := indexOf_units (strProg_http env) hR.sb.str hs hbv 58#32 (by decide)
+  rw [hidx'] at hio
+  -- (2) the name
+  obtain ⟨hA, hsubA, hfA, frA, hszA, hunA⟩ :=
+    Specs.JDKSubstring.substring_runs (subProg_http env) hR.sb hs 0 idx (Or.inr (by omega)) (by omega) (by omega)
+  have hsA : StrFields hA s sva 0#32 D := hs.keep (frA.below s (get?_lt (hs.obj.choose_spec.1)))
+    (frA.below sva (get?_lt hs.arr))
+  have hpA : hA.get? p = some (.obj 12176 pfs) := by rw [frA.below p hps]; exact hp
+  have hmA : hA.get? m = some (.obj 3539 mfs) := by rw [frA.below m hms]; exact hm
+  have hRA : FieldReady hA e0 f loc MAX := hR.keep hp hm frA.statics frA.done (fun x hx _ _ => frA.below x hx)
+  have hNs : (Specs.JDKSubstring.ranged D 0 idx).size = idx := by rw [ranged_size]; omega
+  have hNu : ∀ i < idx, ubyte (Specs.JDKSubstring.ranged D 0 idx) i = ubyte D i := by
+    intro i hi; rw [ubyte_ranged _ _ _ _ (by omega) (by omega)]; simp
+  have hNt : ∀ c ∈ fieldUnits 0#32 (Specs.JDKSubstring.ranged D 0 idx), c ∈ tchars := by
+    intro c hc; obtain ⟨i, hi, rfl⟩ := mem_units hc; rw [hNs] at hi; rw [hNu i hi]; exact (hname i hi).1
+  have hEmpty := isEmpty_runs env hfA (by omega)
+  have hValidN := isValidName_runs env hRA.sb.str hRA.tchar hfA (by omega) hNt
+  -- (3) the value
+  obtain ⟨hB, hsubB, hfB, frB, hszB, hunB⟩ := substring1_runs env hRA.sb hsA (idx + 1) (by omega) hidxn
+  have hpB : hB.get? p = some (.obj 12176 pfs) := by rw [frB.below p (by rw [hszA]; omega)]; exact hpA
+  have hmB : hB.get? m = some (.obj 3539 mfs) := by rw [frB.below m (by rw [hszA]; omega)]; exact hmA
+  have hRB : FieldReady hB e0 f loc MAX := hRA.keep hpA hmA frB.statics frB.done (fun x hx _ _ => frB.below x hx)
+  have hfAB : StrFields hB h.size (h.size + 1) 0#32 (Specs.JDKSubstring.ranged D 0 idx) :=
+    hfA.keep (frB.below _ (by rw [hszA]; omega)) (frB.below _ (by rw [hszA]; omega))
+  obtain ⟨hC, htrim, hfC, frC, hszC, hunC⟩ := trim_cut env hRB.sb hfB hcut (Or.inl (by omega))
+  have hpC : hC.get? p = some (.obj 12176 pfs) := by rw [frC.below p (by rw [hszB, hszA]; omega)]; exact hpB
+  have hmC : hC.get? m = some (.obj 3539 mfs) := by rw [frC.below m (by rw [hszB, hszA]; omega)]; exact hmB
+  have hRC : FieldReady hC e0 f loc MAX := hRB.keep hpB hmB frC.statics frC.done (fun x hx _ _ => frC.below x hx)
+  have hfAC : StrFields hC h.size (h.size + 1) 0#32 (Specs.JDKSubstring.ranged D 0 idx) :=
+    hfAB.keep (frC.below _ (by rw [hszB, hszA]; omega)) (frC.below _ (by rw [hszB, hszA]; omega))
+  have hunAC : Specs.JDKSubstring.Unhashed hC h.size := by
+    obtain ⟨fs, o, r⟩ := hunA
+    exact ⟨fs, by rw [frC.below _ (by rw [hszB, hszA]; omega), frB.below _ (by rw [hszA]; omega)]; exact o, r⟩
+  have hVs : (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E).size = E - L := by
+    rw [ranged_size]
+  have hVu : ∀ i < E - L, ubyte (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E) i =
+      ubyte D (idx + 1 + (L + i)) := by
+    intro i hi
+    have hle := hcut.le; rw [ranged_size] at hle
+    rw [ubyte_ranged _ _ _ _ hi (by rw [ranged_size]; omega), ubyte_ranged _ _ _ _ (by omega) (by omega)]
+  have hVv : ∀ c ∈ fieldUnits 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E),
+      vchar c := by
+    intro c hc; obtain ⟨i, hi, rfl⟩ := mem_units hc; rw [hVs] at hi; rw [hVu i hi]
+    exact hval (L + i) (by omega) (by omega)
+  have hValidV := isValidValue_runs env hRC.sb.str hRC.vchar hfC hVv
+  -- (4) the size; the parser keeps it
+  have hszB' : hB.size = h.size + 4 := by rw [hszB, hszA]
+  have hszC' : hC.size = h.size + 6 := by rw [hszC, hszB']
+  obtain ⟨hD, eD⟩ : ∃ x, x = hC.put p (.obj 12176 (pfs.setIfInBounds 5 (.long (grown S idx (E - L))))) := ⟨_, rfl⟩
+  have hpD : hD.get? p = some (.obj 12176 (pfs.setIfInBounds 5 (.long (grown S idx (E - L))))) := by
+    rw [eD]; exact get?_put_self (by rw [hszC']; omega)
+  have hpD4 : (pfs.setIfInBounds 5 (.long (grown S idx (E - L))))[4]? = some (.ref (.addr m)) := by
+    rw [setIf_other (by decide)]; exact hp4
+  have hmD : hD.get? m = some (.obj 3539 mfs) := by rw [eD, get?_put_ne (Ne.symm npm)]; exact hmC
+  have hsD : hD.statics = h.statics := by rw [eD]; exact frC.statics.trans (frB.statics.trans frA.statics)
+  have hdD : hD.done = h.done := by rw [eD]; exact frC.done.trans (frB.done.trans frA.done)
+  have hszD : hD.size = h.size + 6 := by rw [eD, size_put, hszC']
+  have hRD : FieldReady hD e0 f loc MAX := hRC.keep hpC hmC (by rw [eD]; rfl) (by rw [eD]; rfl)
+    (fun x _ hxp _ => by rw [eD, get?_put_ne hxp])
+  have hfAD : StrFields hD h.size (h.size + 1) 0#32 (Specs.JDKSubstring.ranged D 0 idx) :=
+    hfAC.keep (by rw [eD, get?_put_ne (by omega)]) (by rw [eD, get?_put_ne (by omega)])
+  have hfCD : StrFields hD hB.size (hB.size + 1) 0#32
+      (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E) :=
+    hfC.keep (by rw [eD, get?_put_ne (by rw [hszB']; omega)]) (by rw [eD, get?_put_ne (by rw [hszB']; omega)])
+  obtain ⟨nfs, hnobj, hn2, hn3⟩ : Specs.JDKSubstring.Unhashed hD h.size := by
+    obtain ⟨fs, o, r⟩ := hunAC; exact ⟨fs, by rw [eD, get?_put_ne (by omega)]; exact o, r⟩
+  -- (5) the name in lower case is the name; the lambda's object
+  have hNoCap : ∀ i < (Specs.JDKSubstring.ranged D 0 idx).size, NoCap (ubyte (Specs.JDKSubstring.ranged D 0 idx) i) := by
+    intro i hi; rw [hNs] at hi; rw [hNu i hi]; exact (hname i hi).2
+  have hlow := toLowerCase_same (loc := loc) env hRD.sb.str hRD.lower hfAD hNoCap
+  obtain ⟨lvs, ffs, hl, hl0, hfo⟩ := hRD.lam
+  have hmake := make_cached env hl hl0
+  -- (6) the map
+  have htbs := get?_lt htb
+  have ntp : tb ≠ p := by intro e; rw [e, hp] at htb; cases htb
+  have htbD : hD.get? tb = some (.rarr (.cls 3548) d) := by
+    rw [eD, get?_put_ne ntp, frC.below tb (by rw [hszB, hszA]; omega), frB.below tb (by rw [hszA]; omega),
+      frA.below tb htbs]; exact htb
+  have hNl0 : lineFrom (Specs.JDKSubstring.ranged D 0 idx) 0 (Specs.JDKSubstring.ranged D 0 idx).size = lineFrom D 0 idx := by
+    rw [hNs]; simp only [lineFrom]; apply List.map_congr_left; intro i hi
+    simp only [List.mem_range] at hi; simp only [Nat.zero_add]; exact hNu i hi
+  have hP12 : hD.started 12176 = true := by
+    rw [started_of hsD hdD]; simp [Heap.started, hws]
+  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd, hEmi⟩ :=
+    computeIfAbsent_more env hRD.sb.str hRD.arrays hRD.byte hRD.hashMap hRD.node hP12 hRD.list hfAD hnobj hn2 hn3
+      hmD hm2 hm4 hm5 hm6 hthr hmsz htbD hd hfo (by rw [hNl0]; exact hempty)
+  -- (7) the value into the new list
+  obtain ⟨vfs, hvobj, _⟩ := hfCD.obj
+  have hvE : hE.get? hB.size = some (.obj 1 vfs) := by
+    rw [hEkeep _ (by rw [hszD, hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega)]
+    exact hvobj
+  have hLE : ListReady hE e0 := by
+    obtain ⟨lws, hlw, hlw3, he0⟩ := hRD.list
+    have he0s := get?_lt he0
+    refine ⟨lws, by simp only [Heap.staticsOf?, hEst] at hlw ⊢; exact hlw, hlw3, ?_⟩
+    rw [hEkeep _ he0s (by intro e; rw [e, hmD] at he0; cases he0) (by intro e; rw [e, hnobj] at he0; cases he0)
+      (by intro e; rw [e, htbD] at he0; simp at he0)]
+    exact he0
+  have hMathE : hE.started 2251 = true := by rw [started_of hEst hEd]; exact hRD.sb.math
+  have hadd := add_empty env hLE hMathE (b := hD.size) (mc := 0#32) (by rw [hEL]; rfl) hvE
+  -- the run
+  have hFiled : Filed2 (addedHeap (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))) hD.size hB.size e0
+      (0#32 + 1#32)) h.size p m tb pfs mfs mc sz S D idx L E d := by
+    have hEs' : hE.size = h.size + 8 := by rw [hEs, hszD]
+    have hE's : (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))).size = h.size + 8 := by rw [size_put, hEs']
+    have hLs : hD.size < (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))).size := by rw [hE's, hszD]; omega
+    have keepF : ∀ x, x < hE.size → x ≠ hD.size →
+        (addedHeap (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))) hD.size hB.size e0
+          (0#32 + 1#32)).get? x = hE.get? x := by
+      intro x hx hxL
+      rw [addedHeap_get_ne hxL (by rw [size_put]; exact hx), get?_put_ne hxL]
+    have keepD : ∀ x, x < hD.size → x ≠ m → x ≠ h.size → x ≠ tb →
+        (addedHeap (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))) hD.size hB.size e0
+          (0#32 + 1#32)).get? x = hD.get? x := by
+      intro x hx hxm hxn hxt
+      rw [keepF x (by rw [hEs]; omega) (by omega), hEkeep x hx hxm hxn hxt]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [keepD p (by rw [hszD]; omega) npm (by omega) (Ne.symm ntp)]; exact hpD
+    · rw [keepF m (by rw [hEs']; omega) (by rw [hszD]; omega), hEm]
+    · rw [keepF tb (by rw [hEs']; omega) (by rw [hszD]; omega), hEtab, hNl0, hszD]
+    · rw [show h.size + 7 = hD.size + 1 by rw [hszD], keepF _ (by rw [hEs']; omega) (by omega), hEN, hNl0, hszD]
+    · obtain ⟨fs, hfo, hf0, hf1⟩ := hfAD.obj
+      rw [hnobj] at hfo; cases hfo
+      refine ⟨⟨hashed nfs (hashFrom 0#32 (lineFrom (Specs.JDKSubstring.ranged D 0 idx) 0
+        (Specs.JDKSubstring.ranged D 0 idx).size)), ?_, by rw [hashed_0]; exact hf0, by rw [hashed_1]; exact hf1⟩,
+        ?_, hfAD.coder01, hfAD.small, hfAD.even⟩
+      · rw [keepF _ (by rw [hEs']; omega) (by rw [hszD]; omega)]; exact hEname
+      · rw [keepD _ (by rw [hszD]; omega) (by omega) (by omega) (by omega)]; exact hfAD.arr
+    · rw [show h.size + 6 = hD.size by rw [hszD], addedHeap_get_b hLs, hE's]; rfl
+    · rw [show h.size + 8 = (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))).size by rw [hE's],
+        addedHeap_get_arr hLs, hszB']
+    · rw [show h.size + 4 = hB.size by rw [hszB'], show h.size + 5 = hB.size + 1 by rw [hszB']]
+      refine hfCD.keep ?_ ?_
+      · rw [keepD _ (by rw [hszD, hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega)]
+      · rw [keepD _ (by rw [hszD, hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega)]
+  have hEs'' : hE.size = h.size + 8 := by rw [hEs, hszD]
+  refine ⟨addedHeap (hE.put hD.size (.obj 3417 (emptyList (0#32 + 1#32) e0))) hD.size hB.size e0 (0#32 + 1#32),
+    runs_special («addHeaderFromString».at_prog env) rfl ((«addHeaderFromString».correct _ _ _ h _).2 ?_), hFiled,
+    ?_, ?_, ?_, ?_, ?_⟩
+  rotate_left
+  · simp only [addedHeap]; show hE.statics = h.statics; rw [hEst, hsD]
+  · simp only [addedHeap]; show hE.done = h.done; rw [hEd, hdD]
+  · simp only [addedHeap]; show hE.mirrors = h.mirrors
+    rw [hEmi, eD]; show hC.mirrors = h.mirrors; rw [frC.mirrors, frB.mirrors, frA.mirrors]
+  · simp only [addedHeap, size_put, size_alloc]; omega
+  · intro x hx hxp hxm hxt
+    rw [addedHeap_get_ne (by rw [hszD]; omega) (by rw [size_put]; omega), get?_put_ne (by rw [hszD]; omega),
+      hEkeep x (by rw [hszD]; omega) hxm (by omega) hxt, eD, get?_put_ne hxp, frC.below x (by rw [hszB']; omega),
+      frB.below x (by rw [hszA]; omega), frA.below x hx]
+  simp only [AReaches, «addHeaderFromString».step, «addHeaderFromString».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hws])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hws, hw6, RetTy.proj, noassert hDz, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«addHeaderFromString».step, «addHeaderFromString».step_b10]
+  refine ARun.callRet hio rfl ?_
+  have hni : decide (indexResult (some idx) = (-1#32 : I32)) = false := by
+    apply decide_eq_false; simp only [indexResult]; intro e
+    have := congrArg BitVec.toNat e; simp [BitVec.toNat_ofNat] at this; omega
+  rw [hni]
+  simp only [Bool.not_false, Bool.cond_true, indexResult]
+  refine ARun.jump ?_
+  simp only [«addHeaderFromString».step, «addHeaderFromString».step_b18]
+  refine ARun.callRet (show Runs _ (.invoke _ [_, .int (BitVec.ofNat 32 0), _] h) _ from hsubA) rfl ?_
+  refine ARun.callRet hEmpty rfl ?_
+  simp only [decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«addHeaderFromString».step, «addHeaderFromString».step_b27]
+  refine ARun.callRet hValidN rfl ?_
+  simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«addHeaderFromString».step, «addHeaderFromString».step_b40, Specs.JDKBuffer.ofNat_add]
+  refine ARun.callRet hsubB rfl ?_
+  rw [hszA]
+  refine ARun.callRet (show Runs _ (.invoke _ [.ref (.addr (h.size + 2))] hB) _ by rw [← hszA]; exact htrim) rfl ?_
+  rw [hszB']
+  refine ARun.callRet (show Calls _ _ _ [.ref (.addr (h.size + 4))] hC _ by rw [← hszB']; exact hValidV) rfl ?_
+  simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  have hlenN := length_runs (strProg_http env) hRC.sb.str hfAC
+  rw [show (fieldUnits 0#32 (Specs.JDKSubstring.ranged D 0 idx)).length = idx by
+    rw [fieldUnits_length (Or.inl rfl)]; simpa using hNs] at hlenN
+  have hfC' := hfC; rw [hszB'] at hfC'
+  have hlenV := length_runs (strProg_http env) hRC.sb.str hfC'
+  rw [show (fieldUnits 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E)).length = E - L by
+    rw [fieldUnits_length (Or.inl rfl)]; simpa using hVs] at hlenV
+  have hwsC : hC.staticsOf? 12176 = some ws := by
+    simp only [Heap.staticsOf?, frC.statics, frB.statics, frA.statics]; exact hws
+  simp only [«addHeaderFromString».step, «addHeaderFromString».step_b64, Heap.withField, Heap.withObj, hpC, hp5, RetTy.proj]
+  refine ARun.callRet hlenN rfl ?_
+  refine ARun.callRet hlenV rfl ?_
+  refine ARun.callRet (newSize_runs env hwsC hw5 hok) rfl ?_
+  simp only [Heap.withObj, hpC]
+  rw [← eD]
+  simp only [Heap.withField, Heap.withObj, hpD, hpD4, RetTy.proj]
+  obtain ⟨cs, hcs, hcs15⟩ := hRD.locale
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hcs])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hcs, hcs15, RetTy.proj]
+  refine ARun.callRet hlow rfl ?_
+  refine ARun.callRet hmake rfl ?_
+  refine ARun.callRet hcia rfl ?_
+  simp only [Heap.withAssignable, Heap.tyOf?, hEL, show (GenHttp.Prog env).subTy (.cls 3417) (.cls 3622) = true from rfl,
+    Bool.cond_true]
+  rw [hszB'] at hadd
+  exact ARun.callRet hadd rfl ARun.halt
+
+
 end Specs.HttpTwo
