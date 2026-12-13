@@ -1248,6 +1248,19 @@
     "Specs.HttpTwo.Filed2.table",
     "Specs.HttpTwo.Filed2.value"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.char",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on the first character of the next field's line (not CR, LF, space or tab), with the previous field's line in the builder and the parser's map new: the previous line is filed by addHeaderFromString (Filed), a new builder holds the character, the state becomes HEADER, the buffer moves past it; no other object below the heap's size, no static and no class object changes. Between the first and the second field of a head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.resumeOrSecondCR_char"
+   ],
+   "lemmas": []
   }
  ]
 }
