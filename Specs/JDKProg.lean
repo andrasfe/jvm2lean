@@ -100,16 +100,18 @@ theorem strEntries_gen (env : Env) : StrEntries refl (Prog env) :=
     (`AbstractStringBuilder`, `StringLatin1.coderFromChar`, `Arrays.copyOfRange`, `Math.min`,
     `String(AbstractStringBuilder, Void)`), at the ids of Gen; the classes they enter; what class
     `StringBuilder` selects for the virtual calls; the fields of a new builder and of a new
-    string; and the model's natives `Object.<init>` and `System.arraycopy`, for classes without
-    a finalizer. -/
+    string; the model's native `System.arraycopy`; and `Object.<init>` on a string or a builder
+    returning at once, changing nothing (`objInit`: the model's native in a program with
+    finalizers, for classes without one — Gen —, the bytecode `return` otherwise). -/
 structure SBProg (Q : Program) : Prop extends StrProg Q where
   stringBuilder : ∃ C, Q.classes 2314 = some C
   abstractStringBuilder : ∃ C, Q.classes 2169 = some C
   arrays : ∃ C, Q.classes 3424 = some C
   system : ∃ C, Q.classes 2322 = some C
   math : ∃ C, Q.classes 2251 = some C
-  native : ∃ (env : Env) (R : Meta), Q.native = nativeCall env R ∧ R.finalizes 1 = false ∧ R.finalizes 2314 = false
-  objectInit : Q.methods java_lang_Object.«new».id = some java_lang_Object.«new».method
+  native : ∃ (env : Env) (R : Meta), Q.native = nativeCall env R
+  objInit : ∀ (h : Heap) (b c : Nat) (fs : Array Value), h.get? b = some (.obj c fs) → (c = 1 ∨ c = 2314) →
+    Runs Q (.invoke (.special 9330) [.ref (.addr b)] h) (.returned none h)
   arraycopy : Q.methods java_lang_System.«arraycopy».id = some java_lang_System.«arraycopy».method
   sbFields : Q.fieldsOf 2314 = #[.ref .null, .int 0#32, .int 0#32, .int 0#32]
   strFields : Q.fieldsOf 1 = #[.ref .null, .int 0#32, .int 0#32, .int 0#32]
@@ -141,11 +143,32 @@ structure SBProg (Q : Program) : Prop extends StrProg Q where
   strNew : Q.methods java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».id =
     some java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».method
 
+/-- `Object`'s constructor as the model's native (a program with finalizers, Gen), for an object
+    of a class without a finalizer: nothing. -/
+theorem object_init_native {Q : Program} {env : Env} {R : Meta} (hnat : Q.native = nativeCall env R)
+    (hm : Q.methods java_lang_Object.«new».id = some java_lang_Object.«new».method)
+    (h : Heap) (b c : Nat) (fs : Array Value) (hb : h.get? b = some (.obj c fs)) (hf : R.finalizes c = false) :
+    Runs Q (.invoke (.special 9330) [.ref (.addr b)] h) (.returned none h) := by
+  refine ⟨1, ?_⟩
+  have hn : Q.native Q.classes "java/lang/Object.<init>:()V" [.ref (.addr b)] h = .ret none h := by
+    rw [hnat]
+    unfold nativeCall nativeBody
+    have : ("java/lang/Object.<init>:()V" == objectInit) = true := by decide
+    rw [this, Bool.cond_true]
+    simp only [created, hb, hf, Bool.cond_false, NativeResult.keepDone]
+  simp only [run, invokeStep, resolve, thenOk]
+  rw [show Q.methods 9330 = some java_lang_Object.«new».method from hm]
+  simp only [java_lang_Object.«new».method, Bool.cond_true]
+  rw [hn]
+
 /-- Gen's program has the builder of the JDK. -/
 theorem sbProg_gen (env : Env) : SBProg (Prog env) := by
   constructor
   case toStrProg => exact strProg_gen env
-  case native => exact ⟨env, refl, rfl, rfl, rfl⟩
+  case native => exact ⟨env, refl, rfl⟩
+  case objInit =>
+    intro h b c fs hb hc
+    exact object_init_native rfl rfl h b c fs hb (by rcases hc with rfl | rfl <;> rfl)
   all_goals first | rfl | exact ⟨_, rfl⟩
 
 end Specs.JDKString

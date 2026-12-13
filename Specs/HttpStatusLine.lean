@@ -1,0 +1,301 @@
+/-
+  Specs/HttpStatusLine.lean — the JDK's HTTP/1.1 parser reads a status line (issue #16, stage 2).
+
+  NOT trusted.  `jdk.internal.net.http.Http1HeaderParser` is the parser of the JDK's HTTP client
+  (`java.net.http.HttpClient`) for the head of an HTTP/1.1 response.  It is in the third subject's
+  program (`GenHttp`: scripts/httpclient.lock), whose JDK ids are Gen's, so the specifications of
+  the JDK's `String`, `StringBuilder`, `Integer` and `ByteBuffer` apply to it through their
+  bundles (`StrProg`, `SBProg`, `IntProg`, `BufProg`: instances below, by `rfl`).
+-/
+import Specs.JDKBuffer
+import Specs.JDKInteger
+import GenHttp.Facts.jdk_internal_net_http_Http1HeaderParser
+
+open JVM SpecLib Specs.JDKString Specs.JDKBuffer Specs.JDKInteger
+
+set_option maxRecDepth 100000
+set_option maxHeartbeats 4000000
+set_option linter.unusedSimpArgs false
+
+namespace Specs.HttpStatusLine
+
+/-! ### The JDK in the third subject's program -/
+
+theorem strProg_http (env : Env) : StrProg (GenHttp.Prog env) := by
+  constructor <;> first | rfl | exact ⟨_, rfl⟩
+
+theorem sbProg_http (env : Env) : SBProg (GenHttp.Prog env) := by
+  constructor
+  case toStrProg => exact strProg_http env
+  case native => exact ⟨env, GenHttp.refl, rfl⟩
+  case objInit =>
+    intro h b c fs _ _
+    exact runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩
+  all_goals first | rfl | exact ⟨_, rfl⟩
+
+theorem intProg_http (env : Env) : IntProg (GenHttp.Prog env) := by
+  constructor
+  case toStrProg => exact strProg_http env
+  case characterDataInit =>
+    exact JVM.init_noop (P := GenHttp.Prog env) (c := 2188) rfl rfl rfl
+      (And.intro (JVM.init_noop (P := GenHttp.Prog env) (c := 0) rfl rfl rfl True.intro) True.intro)
+  all_goals first | rfl | exact ⟨_, rfl⟩
+
+theorem bufProg_http (env : Env) : BufProg (GenHttp.Prog env) := by
+  constructor <;> rfl
+
+/-! ### `get(input)`: the next byte, as an ISO-8859-1 character -/
+
+/-- What `(char) (b & 0xFF)` is of a byte `b` read as `byte`: its unsigned value. -/
+theorem uchar_byte : ∀ n : Fin 256,
+    BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16
+      (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 8 n.val)) &&& 255#32)))) = BitVec.ofNat 32 n.val := by
+  decide
+
+theorem uchar (x : I32) :
+    BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16
+      (BitVec.signExtend 32 (BitVec.setWidth 8 x) &&& 255#32)))) = BitVec.ofNat 32 (x.toNat % 256) := by
+  have h8 : BitVec.setWidth 8 x = BitVec.ofNat 8 (x.toNat % 256) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [h8]
+  exact uchar_byte ⟨x.toNat % 256, Nat.mod_lt _ (by decide)⟩
+
+/-- The byte at index `i` of an array, as an unsigned value. -/
+def ubyte (data : Array I32) (i : Nat) : Nat := (data.getD i 0#32).toNat % 256
+
+/-- **`get(input)`** of a heap buffer below its limit: the byte at the position, as an
+    ISO-8859-1 character (its unsigned value); the position moves on by one. -/
+theorem get_runs (env : Env) {h : Heap} {p b hb : Nat} {fs : Array Value} {pos lim off : Nat} {data : Array I32}
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim) :
+    Runs (GenHttp.Prog env)
+      (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«get».id) [.ref (.addr p), .ref (.addr b)] h)
+      (.returned (some (.int (BitVec.ofNat 32 (ubyte data (pos + off))))) (advanced h b fs pos)) := by
+  refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«get».at_prog env) rfl
+    ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«get».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«get».step,
+    GenHttp.jdk_internal_net_http_Http1HeaderParser.«get».step_b0]
+  refine ARun.callRet (Specs.JDKBuffer.get_runs (bufProg_http env) hB hlt) rfl ?_
+  simp only [uchar, ubyte]
+  exact ARun.halt
+
+/-! ### Frames: what a step leaves alone -/
+
+theorem _root_.Specs.JDKBuffer.BufAt.frame {h h' : Heap} {b hb : Nat} {fs : Array Value} {pos lim off : Nat} {data : Array I32}
+    (hB : BufAt h b hb fs pos lim off data) (e1 : h'.get? b = h.get? b) (e2 : h'.get? hb = h.get? hb) :
+    BufAt h' b hb fs pos lim off data :=
+  ⟨e1 ▸ hB.obj, hB.fpos, hB.flim, hB.farr, hB.foff, e2 ▸ hB.fdata, hB.bounds, hB.ne⟩
+
+theorem _root_.Specs.JDKBuffer.BufAt.advance {h : Heap} {b hb : Nat} {fs : Array Value} {pos lim off : Nat} {data : Array I32}
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim) :
+    BufAt (advanced h b fs pos) b hb (fs.setIfInBounds 1 (.int (BitVec.ofNat 32 (pos + 1)))) (pos + 1) lim off data := by
+  obtain ⟨hp, hl, hs⟩ := hB.bounds
+  refine ⟨get?_put_self (get?_lt hB.obj), ?_, ?_, ?_, ?_, ?_, ⟨by omega, hl, hs⟩, hB.ne⟩
+  · have : 1 < fs.size := by
+      have := hB.fpos; rw [Array.getElem?_eq_some_iff] at this; exact this.1
+    rw [Array.getElem?_setIfInBounds]; simp [this]
+  · rw [Array.getElem?_setIfInBounds]; simp [hB.flim]
+  · rw [Array.getElem?_setIfInBounds]; simp [hB.farr]
+  · rw [Array.getElem?_setIfInBounds]; simp [hB.foff]
+  · simp only [advanced]; rw [get?_put_ne (Ne.symm hB.ne)]; exact hB.fdata
+
+theorem _root_.Specs.JDKString.SB.frame {h h' : Heap} {b va : Nat} {cs : List Nat} (hsb : SB h b va cs)
+    (e1 : h'.get? b = h.get? b) (e2 : h'.get? va = h.get? va) : SB h' b va cs := by
+  obtain ⟨fs, hobj, rest⟩ := hsb.obj
+  obtain ⟨data, harr, rest2⟩ := hsb.arr
+  exact ⟨⟨fs, e1 ▸ hobj, rest⟩, ⟨data, e2 ▸ harr, rest2⟩, hsb.short, hsb.chars, hsb.ne⟩
+
+/-- The characters of the status line: `n` bytes of the array from `st` on, unsigned. -/
+def lineFrom (data : Array I32) (st n : Nat) : List Nat := (List.range n).map fun i => ubyte data (st + i)
+
+theorem lineFrom_succ (data : Array I32) (st j : Nat) :
+    lineFrom data st (j + 1) = lineFrom data st j ++ [ubyte data (st + j)] := by
+  simp [lineFrom, List.range_succ]
+
+theorem lineFrom_length (data : Array I32) (st n : Nat) : (lineFrom data st n).length = n := by
+  simp [lineFrom]
+
+theorem ubyte_lt (data : Array I32) (i : Nat) : ubyte data i < 256 := Nat.mod_lt _ (by decide)
+
+/-- The check against the largest head: `count + 1 ≤ max`. -/
+theorem count_ok (j : Nat) (M : I64) (hj : j + 1 < 2 ^ 31) (hM : ((j + 1 : Nat) : Int) ≤ M.toInt) :
+    BitVec.sle (lcmpVal (BitVec.signExtend 64 (BitVec.ofNat 32 (j + 1))) M) 0#32 = true := by
+  have e : BitVec.signExtend 64 (BitVec.ofNat 32 (j + 1)) = BitVec.ofNat 64 (j + 1) := by
+    apply BitVec.eq_of_toInt_eq
+    rw [BitVec.toInt_signExtend_of_le (by decide), toInt_ofNat_small hj]
+    rw [BitVec.toInt_eq_toNat_of_lt (by simp [BitVec.toNat_ofNat]; omega)]
+    simp [BitVec.toNat_ofNat]; omega
+  rw [e]
+  unfold lcmpVal
+  have hi : (BitVec.ofNat 64 (j + 1)).toInt = (j + 1 : Nat) := by
+    rw [BitVec.toInt_eq_toNat_of_lt (by simp [BitVec.toNat_ofNat]; omega)]; simp [BitVec.toNat_ofNat]; omega
+  by_cases hlt : (BitVec.ofNat 64 (j + 1)).slt M = true
+  · simp only [hlt, Bool.cond_true]; decide
+  · simp only [Bool.not_eq_true] at hlt
+    simp only [hlt, Bool.cond_false]
+    have heq : BitVec.ofNat 64 (j + 1) = M := by
+      apply BitVec.eq_of_toInt_eq
+      simp only [BitVec.slt_eq_decide, decide_eq_false_iff_not] at hlt
+      omega
+    simp [heq]
+
+/-! ### `readResumeStatusLine(input)`: the loop -/
+
+section
+variable (env : Env) (h0 : Heap) (p sbA va b hb : Nat) (cs : List Nat) (pos lim off : Nat) (data : Array I32)
+
+/-- What holds after `j` characters of the line: they are in the builder, the buffer is `j` on,
+    the parser object and the classes are as they were. -/
+structure Read (H : Heap) (j : Nat) : Prop where
+  sb : SB H sbA va (cs ++ lineFrom data (pos + off) j)
+  buf : ∃ fs, BufAt H b hb fs (pos + j) lim off data
+  parser : H.get? p = h0.get? p
+  statics : H.statics = h0.statics
+  done : H.done = h0.done
+
+end
+
+theorem ofNat_ne_of_lt {c d : Nat} (hc : c < 256) (hd : d < 256) (hne : c ≠ d) :
+    decide (BitVec.ofNat 32 c = BitVec.ofNat 32 d) = false := by
+  simp only [decide_eq_false_iff_not]
+  intro e; exact hne (ofNat32_inj (by omega) (by omega) e)
+
+/-- **The loop** of `readResumeStatusLine` (blocks `b17` to `b31`), by induction on what is left
+    of the line: with `j` of its `n` characters read into the builder, it reads the rest, then the
+    CR after them, and sets the parser's state to `STATUS_LINE_FOUND_CR`. -/
+theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat} {pos lim off n : Nat}
+    {data : Array I32} {pfs : Array Value} {M : I64} {x : Ref} {vs : Array Value}
+    (hr : SBReady h0) (hp : h0.get? p = some (.obj 12176 pfs)) (hp0 : pfs[0]? = some (.ref (.addr sbA)))
+    (hst : h0.staticsOf? 12181 = some vs) (hx : vs[2]? = some (.ref x))
+    (hne : p ≠ b ∧ p ≠ sbA ∧ p ≠ va ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va)
+    (hline : ∀ i < n, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10)
+    (hcr : ubyte data (pos + off + n) = 13) (hroom : pos + n < lim)
+    (hlen : cs.length + n < 16) (hM : (n : Int) ≤ M.toInt) :
+    ∀ (k j : Nat) (c : I32) (H : Heap), j + k = n → Read h0 p sbA va b hb cs pos lim off data H j →
+      ∃ h', AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step (GenHttp.Prog env))
+          (.b17 (.addr p) (.addr b) M (BitVec.ofNat 32 j) c) H (.returned none h') ∧
+        SB h' sbA va (cs ++ lineFrom data (pos + off) n) ∧ (∃ fs, BufAt h' b hb fs (pos + n + 1) lim off data) ∧
+        h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h0.statics ∧ h'.done = h0.done := by
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hne
+  intro k
+  induction k with
+  | zero =>
+    intro j c H hj hR
+    simp only [Nat.add_zero] at hj
+    subst hj
+    obtain ⟨fs, hB⟩ := hR.buf
+    have hHp : H.get? p = some (.obj 12176 pfs) := hR.parser.trans hp
+    have hbyte : ubyte data (pos + j + off) = 13 := by rw [show pos + j + off = pos + off + j by omega]; exact hcr
+    have h1p : (advanced H b fs (pos + j)).get? p = some (.obj 12176 pfs) := by simp only [advanced]; rw [get?_put_ne n1]; exact hHp
+    have hst1 : (advanced H b fs (pos + j)).staticsOf? 12181 = some vs := by
+      simp only [advanced, Heap.put, Heap.staticsOf?]; rw [hR.statics]; exact hst
+    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b17]
+      refine ARun.callRet (hasRemaining_runs (bufProg_http env) hB) rfl ?_
+      simp only [show decide (pos + j < lim) = true by simp; omega, Bool.cond_true,
+        show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b20]
+      refine ARun.callRet (get_runs env hB (by omega)) rfl ?_
+      simp only [hbyte, show decide (BitVec.ofNat 32 13 = 13#32) = true by decide, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b48, show decide (BitVec.ofNat 32 13 = 13#32) = true by decide, Bool.not_true,
+        Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b51]
+      refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hst1])) ?_
+      simp only [Heap.withStatic, Heap.withStatics, hst1, hx, RetTy.proj, Heap.withObj, h1p]
+      refine ARun.jump ?_
+      simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b61]
+      exact ARun.halt
+    · refine hR.sb.frame ?_ ?_
+      · simp only [advanced]; rw [get?_put_ne (Ne.symm n2), get?_put_ne (Ne.symm n5)]
+      · simp only [advanced]; rw [get?_put_ne (Ne.symm n3), get?_put_ne (Ne.symm n6)]
+    · refine ⟨_, (hB.advance (by omega)).frame ?_ ?_⟩
+      · rw [get?_put_ne (Ne.symm n1)]
+      · rw [get?_put_ne (Ne.symm n4)]
+    · exact get?_put_self (get?_lt h1p)
+    · simp only [advanced, Heap.put]; exact hR.statics
+    · simp only [advanced, Heap.put]; exact hR.done
+  | succ k ih =>
+    intro j c H hj hR
+    obtain ⟨fs, hB⟩ := hR.buf
+    have hjn : j < n := by omega
+    have hHp : H.get? p = some (.obj 12176 pfs) := hR.parser.trans hp
+    obtain ⟨ch, hch⟩ : ∃ ch, ch = ubyte data (pos + off + j) := ⟨_, rfl⟩
+    have hbyte : ubyte data (pos + j + off) = ch := by rw [show pos + j + off = pos + off + j by omega, hch]
+    obtain ⟨hn13, hn10⟩ := hline j hjn
+    rw [← hch] at hn13 hn10
+    have h1p : (advanced H b fs (pos + j)).get? p = some (.obj 12176 pfs) := by simp only [advanced]; rw [get?_put_ne n1]; exact hHp
+    have hsb1 : SB (advanced H b fs (pos + j)) sbA va (cs ++ lineFrom data (pos + off) j) := by
+      refine hR.sb.frame ?_ ?_
+      · simp only [advanced]; rw [get?_put_ne (Ne.symm n5)]
+      · simp only [advanced]; rw [get?_put_ne (Ne.symm n6)]
+    have hr1 : SBReady (advanced H b fs (pos + j)) := hr.of_statics (by simp only [advanced, Heap.put]; exact hR.statics)
+      (by simp only [advanced, Heap.put]; exact hR.done)
+    have hroom' : (cs ++ lineFrom data (pos + off) j).length + 1 < 16 := by
+      simp [lineFrom_length]; omega
+    obtain ⟨H2, hap, hsb2, hfr2, -, honly⟩ := sb_append (sbProg_http env) hr1 hsb1 ch (hch ▸ ubyte_lt _ _) hroom'
+    have hR2 : Read h0 p sbA va b hb cs pos lim off data H2 (j + 1) := by
+      refine ⟨?_, ?_, ?_, ?_, ?_⟩
+      · rw [lineFrom_succ, ← List.append_assoc, ← hch]; exact hsb2
+      · rw [show pos + (j + 1) = pos + j + 1 by omega]
+        exact ⟨_, (hB.advance (by omega)).frame (honly b n5 n6) (honly hb n7 n8)⟩
+      · rw [honly p n2 n3]; exact h1p.trans hp.symm
+      · rw [hfr2.statics]; simp only [advanced, Heap.put]; exact hR.statics
+      · rw [hfr2.done]; simp only [advanced, Heap.put]; exact hR.done
+    obtain ⟨h', hrun, rest⟩ := ih (j + 1) (BitVec.ofNat 32 ch) H2 (by omega) hR2
+    refine ⟨h', ?_, rest⟩
+    simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b17]
+    refine ARun.callRet (hasRemaining_runs (bufProg_http env) hB) rfl ?_
+    simp only [show decide (pos + j < lim) = true by simp; omega, Bool.cond_true,
+      show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b20]
+    refine ARun.callRet (get_runs env hB (by omega)) rfl ?_
+    have e13 := ofNat_ne_of_lt (hch ▸ ubyte_lt data (pos + off + j)) (by decide : 13 < 256) hn13
+    have e10 := ofNat_ne_of_lt (hch ▸ ubyte_lt data (pos + off + j)) (by decide : 10 < 256) hn10
+    simp only [hbyte]
+    simp only [show (13#32 : I32) = BitVec.ofNat 32 13 from rfl, e13, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b27, show (10#32 : I32) = BitVec.ofNat 32 10 from rfl, e10, Bool.not_false,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b31, Heap.withField, Heap.withObj, h1p, hp0, RetTy.proj]
+    refine ARun.callRet hap rfl ?_
+    simp only [count_ok j M (by omega) (by omega), Bool.cond_true, ofNat_add]
+    exact ARun.jump hrun
+
+/-- The bound `readResumeStatusLine` reads against: the largest head (`MAX_HTTP_HEADER_SIZE`)
+    less what the parser has taken (`size`), 32, and what is in the builder. -/
+def readMax (MAX : I32) (S : I64) (k : Nat) : I64 :=
+  ((BitVec.signExtend 64 MAX - S) - 32#64) - BitVec.signExtend 64 (BitVec.ofNat 32 k)
+
+/-- **`readResumeStatusLine(input)`**, on a buffer holding the rest of a status line of `n`
+    characters (none a CR or an LF) followed by a CR: the characters are added to the parser's
+    builder, the buffer moves past the CR, and the parser's state is `STATUS_LINE_FOUND_CR`
+    (static 2 of `Http1HeaderParser.State`); nothing else of the parser changes. -/
+theorem readResumeStatusLine_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : List Nat}
+    {pos lim off n : Nat} {data : Array I32} {fs pfs ws vs : Array Value} {MAX : I32} {S : I64} {x : Ref}
+    (hr : SBReady h) (hp : h.get? p = some (.obj 12176 pfs)) (hp0 : pfs[0]? = some (.ref (.addr sbA)))
+    (hp5 : pfs[5]? = some (.long S))
+    (hsp : h.staticsOf? 12176 = some ws) (hmax : ws[5]? = some (.int MAX))
+    (hst : h.staticsOf? 12181 = some vs) (hx : vs[2]? = some (.ref x))
+    (hne : p ≠ b ∧ p ≠ sbA ∧ p ≠ va ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va)
+    (hsb : SB h sbA va cs) (hB : BufAt h b hb fs pos lim off data)
+    (hline : ∀ i < n, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10)
+    (hcr : ubyte data (pos + off + n) = 13) (hroom : pos + n < lim)
+    (hlen : cs.length + n < 16) (hM : (n : Int) ≤ (readMax MAX S cs.length).toInt) :
+    ∃ h', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
+      SB h' sbA va (cs ++ lineFrom data (pos + off) n) ∧ (∃ fs', BufAt h' b hb fs' (pos + n + 1) lim off data) ∧
+      h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+  have hR : Read h p sbA va b hb cs pos lim off data h 0 :=
+    ⟨by simpa [lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl⟩
+  obtain ⟨h', hrun, rest⟩ := status_loop env hr hp hp0 hst hx hne hline hcr hroom hlen hM n 0 0#32 h (by omega) hR
+  refine ⟨h', runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».correct _ _ _ h _).2 ?_), rest⟩
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hsp, hmax, RetTy.proj, Heap.withField, Heap.withObj, hp, hp5, hp0]
+  refine ARun.callRet (sb_length (sbProg_http env) hsb 9767 (sbProg_http env).sbLengthSel) rfl ?_
+  exact ARun.jump hrun
+
+end Specs.HttpStatusLine

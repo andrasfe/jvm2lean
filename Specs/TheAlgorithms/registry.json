@@ -913,7 +913,7 @@
     "Specs.JDKString.SBProg.system",
     "Specs.JDKString.SBProg.math",
     "Specs.JDKString.SBProg.native",
-    "Specs.JDKString.SBProg.objectInit",
+    "Specs.JDKString.SBProg.objInit",
     "Specs.JDKString.SBProg.arraycopy",
     "Specs.JDKString.SBProg.sbFields",
     "Specs.JDKString.SBProg.strFields",
@@ -938,7 +938,8 @@
     "Specs.JDKString.SBProg.sbToString",
     "Specs.JDKString.SBProg.sbToStringSel",
     "Specs.JDKString.SBProg.strNew",
-    "Specs.JDKString.SBProg.toStrProg"
+    "Specs.JDKString.SBProg.toStrProg",
+    "Specs.JDKString.object_init_native"
    ]
   },
   {

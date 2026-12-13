@@ -2,7 +2,7 @@
   Lemmas about `java.lang.StringBuilder` of `LATIN1` characters, by the lifted bytecode of the
   JDK (`StringBuilder`, `AbstractStringBuilder`, `Arrays.copyOfRange`, `String(AbstractStringBuilder,
   Void)`) and the model's native `System.arraycopy` and `Object.<init>`: `new StringBuilder()`
-  (`sb_new`), `append(char)` with room in the array (`sb_append`), `toString()` (`sb_toString`).
+  (`sb_new`), `append(char)` with room in the array (`sb_append`: it changes only the builder and its array), `toString()` (`sb_toString`).
   A builder (`SB`) is its object, its array of 16 bytes (the capacity of `new StringBuilder()`) and
   the characters it holds; `Frame` says which objects a call left as they were.  The lemmas about
   runs hold in any program that has the JDK's bytecode for these methods, and the model's
@@ -73,20 +73,8 @@ theorem StrFields.lt {h : Heap} {a va : Nat} {coder : I32} {data : Array I32} (h
     `StringBuilder`): nothing. -/
 theorem object_init {Q : Program} (hQ : SBProg Q) (h : Heap) (b c : Nat) (fs : Array Value) (hb : h.get? b = some (.obj c fs))
     (hc : c = 1 ∨ c = 2314) :
-    Runs Q (.invoke (.special 9330) [.ref (.addr b)] h) (.returned none h) := by
-  obtain ⟨env, R, hnat, hf1, hf2⟩ := hQ.native
-  have hf : R.finalizes c = false := by rcases hc with rfl | rfl <;> assumption
-  refine ⟨1, ?_⟩
-  have hn : Q.native Q.classes "java/lang/Object.<init>:()V" [.ref (.addr b)] h = .ret none h := by
-    rw [hnat]
-    unfold nativeCall nativeBody
-    have : ("java/lang/Object.<init>:()V" == objectInit) = true := by decide
-    rw [this, Bool.cond_true]
-    simp only [created, hb, hf, Bool.cond_false, NativeResult.keepDone]
-  simp only [run, invokeStep, resolve, thenOk]
-  rw [show Q.methods 9330 = some java_lang_Object.«new».method from hQ.objectInit]
-  simp only [java_lang_Object.«new».method, Bool.cond_true]
-  rw [hn]
+    Runs Q (.invoke (.special 9330) [.ref (.addr b)] h) (.returned none h) :=
+  hQ.objInit h b c fs hb hc
 
 set_option maxHeartbeats 0 in
 /-- The model's `System.arraycopy`, by kernel evaluation: the branch of `nativeCall` it takes
@@ -145,7 +133,7 @@ theorem arraycopy_runs {Q : Program} (hQ : SBProg Q) {h : Heap} (hsys : h.starte
   simp only [thenOk]
   rw [show Q.methods 9952 = some java_lang_System.«arraycopy».method from hQ.arraycopy]
   simp only [java_lang_System.«arraycopy».method, Bool.cond_true]
-  obtain ⟨env, R, hnat, -, -⟩ := hQ.native
+  obtain ⟨env, R, hnat⟩ := hQ.native
   rw [hnat, nativeCall_arraycopy]
   have hnn : (BitVec.ofNat 32 n).toNat = n := by simp [BitVec.toNat_ofNat]; omega
   have hr : copyInRange 0#32 0#32 (BitVec.ofNat 32 n) a1.size a2.size = true := by
@@ -375,7 +363,8 @@ abbrev appended (h : Heap) (b va : Nat) (fs : Array Value) (data : Array I32) (n
 theorem sb_append {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs)
     (c : Nat) (hc : c < 256) (hroom : cs.length + 1 < 16) :
     ∃ h', Runs Q (.invoke (.virtual 9730) [.ref (.addr b), .int (BitVec.ofNat 32 c)] h)
-        (.returned (some (.ref (.addr b))) h') ∧ SB h' b va (cs ++ [c]) ∧ Frame h h' (min b va) ∧ h'.size = h.size := by
+        (.returned (some (.ref (.addr b))) h') ∧ SB h' b va (cs ++ [c]) ∧ Frame h h' (min b va) ∧ h'.size = h.size ∧
+      (∀ a, a ≠ b → a ≠ va → h'.get? a = h.get? a) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
   obtain ⟨data, harr, h16, hdata⟩ := hsb.arr
   have hbs := get?_lt hobj
@@ -383,7 +372,7 @@ theorem sb_append {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b v
   have hn : (BitVec.ofNat 32 cs.length).toNat = cs.length := by simp [BitVec.toNat_ofNat]; omega
   have g1 : (h.put va (.iarr .byte (data.setIfInBounds (BitVec.toNat (BitVec.ofNat 32 cs.length)) (byteOfChar c)))).get? b =
       some (.obj 2314 fs) := by rw [get?_put_ne hsb.ne]; exact hobj
-  refine ⟨appended h b va fs data cs.length c, ?_, ?_, ?_, ?_⟩
+  refine ⟨appended h b va fs data cs.length c, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_virtual_of_select hobj hQ.sbAppendSel hQ.sbAppend rfl
       ((java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».correct Q _ _ _ _).2 ?_)
     simp only [AReaches, java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».step,
@@ -452,6 +441,8 @@ theorem sb_append {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b v
       · exact hc
   · exact (Frame.put h va _ (Nat.min_le_right b va)).trans (Frame.put _ b _ (Nat.min_le_left b va))
   · simp [appended, size_put]
+  · intro a hab hav
+    simp only [appended]; rw [get?_put_ne hab, get?_put_ne hav]
 
 theorem foldl_size {α β : Type} (f : Array α → β → Array α) (hf : ∀ acc j, (f acc j).size = acc.size)
     (l : List β) (dst : Array α) : (l.foldl f dst).size = dst.size := by

@@ -85,13 +85,13 @@ theorem loop (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat} {df ds : 
     -- the first string's character
     obtain ⟨c1, hc1, hr1⟩ := charAt_runs (strProg_gen env) hrH.str (hf.frame fr hfs hvf) i hi1
     have hc1m : c1 < 256 := latin1_lt (List.mem_of_getElem? hc1)
-    obtain ⟨H1, hap1, hsb1, fr1, hsz1⟩ := sb_append (sbProg_gen env) hrH hsb c1 hc1m (by omega)
+    obtain ⟨H1, hap1, hsb1, fr1, hsz1, -⟩ := sb_append (sbProg_gen env) hrH hsb c1 hc1m (by omega)
     have fr1' : Frame h H1 h.size := fr.trans (by simpa using fr1)
     have hrH1 := hr.of_statics fr1'.statics fr1'.done
     -- the second string's character
     obtain ⟨c2, hc2, hr2⟩ := charAt_runs (strProg_gen env) hrH1.str (hs.frame fr1' hss hvs) i hi2
     have hc2m : c2 < 256 := latin1_lt (List.mem_of_getElem? hc2)
-    obtain ⟨H2, hap2, hsb2, fr2, hsz2⟩ := sb_append (sbProg_gen env) hrH1 hsb1 c2 hc2m (by simp; omega)
+    obtain ⟨H2, hap2, hsb2, fr2, hsz2, -⟩ := sb_append (sbProg_gen env) hrH1 hsb1 c2 hc2m (by simp; omega)
     have fr2' : Frame h H2 h.size := fr1'.trans (by simpa using fr2)
     have hnext : alternate ((fieldUnits 0#32 df).take i) ((fieldUnits 0#32 ds).take i) ++ [c1] ++ [c2] =
         alternate ((fieldUnits 0#32 df).take (i + 1)) ((fieldUnits 0#32 ds).take (i + 1)) := by
