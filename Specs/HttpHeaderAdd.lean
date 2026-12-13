@@ -221,7 +221,9 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
     (hval : ∀ i, L ≤ i → i < E → vchar (ubyte D (idx + 1 + i)))
     (hok : BitVec.sle MAX 0#32 = true ∨ BitVec.sle (lcmpVal (grown S idx (E - L)) (BitVec.signExtend 64 MAX)) 0#32 = true) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «addHeaderFromString».id) [.ref (.addr p), .ref (.addr s)] h)
-      (.returned none h') ∧ Filed h' h.size p m pfs mfs mc S D idx L E := by
+      (.returned none h') ∧ Filed h' h.size p m pfs mfs mc S D idx L E ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h.size ≤ h'.size ∧
+      (∀ x, x < h.size → x ≠ p → x ≠ m → h'.get? x = h.get? x) := by
   have hps := get?_lt hp
   have hms := get?_lt hm
   have npm : p ≠ m := by intro e; rw [e, hm] at hp; cases hp
@@ -304,7 +306,7 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
   -- (6) the map
   have hP12 : hD.started 12176 = true := by
     rw [started_of hsD hdD]; simp [Heap.started, hws]
-  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd⟩ :=
+  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd, hEmi⟩ :=
     computeIfAbsent_new env hRD.sb.str hRD.arrays hRD.byte hRD.hashMap hRD.node hP12 hRD.list hfAD hnobj hn2 hn3
       hmD hm2 hm4 hm5 hm6 hmsz hfo _ rfl
   -- (7) the value into the new list
@@ -358,8 +360,20 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
       refine hfCD.keep ?_ ?_
       · rw [keepD _ (by rw [hszD, hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega)]
       · rw [keepD _ (by rw [hszD, hszB']; omega) (by rw [hszB']; omega) (by rw [hszB']; omega)]
+  have hEs'' : hE.size = h.size + 9 := by rw [hEs, hszD]
   refine ⟨addedHeap (hE.put (hD.size + 1) (.obj 3417 (emptyList (0#32 + 1#32) e0))) (hD.size + 1) hB.size e0 (0#32 + 1#32),
-    runs_special («addHeaderFromString».at_prog env) rfl ((«addHeaderFromString».correct _ _ _ h _).2 ?_), hFiled⟩
+    runs_special («addHeaderFromString».at_prog env) rfl ((«addHeaderFromString».correct _ _ _ h _).2 ?_), hFiled,
+    ?_, ?_, ?_, ?_, ?_⟩
+  rotate_left
+  · simp only [addedHeap]; show hE.statics = h.statics; rw [hEst, hsD]
+  · simp only [addedHeap]; show hE.done = h.done; rw [hEd, hdD]
+  · simp only [addedHeap]; show hE.mirrors = h.mirrors
+    rw [hEmi, eD]; show hC.mirrors = h.mirrors; rw [frC.mirrors, frB.mirrors, frA.mirrors]
+  · simp only [addedHeap, size_put, size_alloc]; omega
+  · intro x hx hxp hxm
+    rw [addedHeap_get_ne (by rw [hszD]; omega) (by rw [size_put]; omega), get?_put_ne (by rw [hszD]; omega),
+      hEkeep x (by rw [hszD]; omega) hxm (by omega), eD, get?_put_ne hxp, frC.below x (by rw [hszB']; omega),
+      frB.below x (by rw [hszA]; omega), frA.below x hx]
   simp only [AReaches, «addHeaderFromString».step, «addHeaderFromString».step_b0]
   refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hws])) ?_
   simp only [Heap.withStatic, Heap.withStatics, hws, hw6, RetTy.proj, noassert hDz, Bool.cond_true]

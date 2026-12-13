@@ -1104,6 +1104,50 @@
     "Specs.HttpHeadersOf.started_put''",
     "Specs.HttpHeadersOf.toArray_one"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.cr",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a CR, with a field's line name: value in the parser's builder and its map new: the line (sb.toString()) is filed by addHeaderFromString (Filed: the map's table, node, name, list and value), the builder is a new one, the state becomes HEADER_FOUND_CR_LF_CR, the buffer moves past the CR; no other object below the heap's size, no static and no class object changes. addHeaderFromString_runs and computeIfAbsent_new now also state what they leave as it was.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.resumeOrSecondCR_cr"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.AddPre.bv",
+    "Specs.HttpHeadOne.AddPre.colon",
+    "Specs.HttpHeadOne.AddPre.cut",
+    "Specs.HttpHeadOne.AddPre.l1",
+    "Specs.HttpHeadOne.AddPre.lt",
+    "Specs.HttpHeadOne.AddPre.name",
+    "Specs.HttpHeadOne.AddPre.ok",
+    "Specs.HttpHeadOne.AddPre.one",
+    "Specs.HttpHeadOne.AddPre.val",
+    "Specs.HttpHeaderAdd.FieldReady.keepG",
+    "Specs.HttpHeadOne.ne_obj",
+    "Specs.HttpHeadOne.ne_iarr",
+    "Specs.HttpHeadOne.ne_rarr"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrEndHeaders.lf",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "resumeOrEndHeaders(input) in state HEADER_FOUND_CR_LF_CR on an LF, with the parser's map holding one field (OneReady): the state becomes FINISHED, the headers HttpHeaders.of(privateMap, ACCEPT_ALL) — an HttpHeaders with that one field (OneHeader) — and the map null; the buffer moves past the LF.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.resumeOrEndHeaders_lf"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.OneReady.run",
+    "Specs.HttpHeadOne.OneReady.keep"
+   ]
   }
  ]
 }
