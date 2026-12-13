@@ -482,7 +482,10 @@
     "Specs.JDKString.SB.frame",
     "Specs.HttpStatusLine.sbMade_sb",
     "Specs.HttpStatusLine.intern_mirrors",
-    "Specs.HttpStatusLine.Kept.mirrors"
+    "Specs.HttpStatusLine.Kept.mirrors",
+    "Specs.HttpStatusLine.Read.mirrors",
+    "Specs.HttpStatusLine.Read.others",
+    "Specs.HttpStatusLine.Read.strs"
    ]
   },
   {
@@ -1169,6 +1172,43 @@
    "lemmas": [
     "Specs.HttpHeadOne.oneReady_of_filed",
     "Specs.HttpHeadOne.tchar_gt"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.oneField",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder, a new map) and a buffer holding a whole response head with one header field — the status line HTTP/1.x DDD... (12 to 15 characters), CR LF, a field's line name: value, CR LF, CR LF: parse returns true (the end of the head is reached), and the parser holds the status line, Integer.parseInt(DDD) as responseCode, the state FINISHED, no map, and as headers an HttpHeaders with that one field (the name with a list of the value cut of spaces); the buffer is past the head. Through the lifted parse (its loop over canContinueParsing and its switch on state.ordinal()) and the lifted steps it calls, from INITIAL through STATUS_LINE, STATUS_LINE_FOUND_CR, STATUS_LINE_END, HEADER, HEADER_FOUND_CR, HEADER_FOUND_CR_LF, HEADER_FOUND_CR_LF_CR to FINISHED. Assumes the class objects of Object[], TreeMap and UnmodifiableMap exist, and that the buffer's array is not the builder's. Not covered: heads with more fields, continuation lines, heads split over several buffers.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.parse_oneField"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.canContinue_fin",
+    "Specs.HttpHeadOne.canContinue_more",
+    "Specs.HttpHeadOne.digitReady_keep4",
+    "Specs.HttpHeadOne.intern_facts",
+    "Specs.HttpHeadOne.iter_0",
+    "Specs.HttpHeadOne.iter_1",
+    "Specs.HttpHeadOne.iter_10",
+    "Specs.HttpHeadOne.iter_11",
+    "Specs.HttpHeadOne.iter_2",
+    "Specs.HttpHeadOne.iter_4",
+    "Specs.HttpHeadOne.iter_7",
+    "Specs.HttpHeadOne.iter_8",
+    "Specs.HttpHeadOne.iter_fin",
+    "Specs.HttpHeadOne.litOK_intern",
+    "Specs.HttpHeadOne.litOK_keep4",
+    "Specs.HttpHeadOne.ordinal_runs",
+    "Specs.HttpHeadOne.requireNonNull2_runs",
+    "Specs.HttpHeadOne.StatesOK.at",
+    "Specs.HttpHeadOne.StatesOK.keep",
+    "Specs.HttpHeadOne.StatesOK.ne",
+    "Specs.HttpHeaderAdd.FieldReady.keep4"
    ]
   }
  ]

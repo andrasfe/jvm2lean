@@ -152,6 +152,9 @@ structure Read (H : Heap) (j : Nat) : Prop where
   parser : H.get? p = h0.get? p
   statics : H.statics = h0.statics
   done : H.done = h0.done
+  others : ∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H.get? a = h0.get? a
+  mirrors : H.mirrors = h0.mirrors
+  strs : H.strings = h0.strings
 
 end
 
@@ -175,7 +178,9 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       ∃ h', AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step (GenHttp.Prog env))
           (.b17 (.addr p) (.addr b) M (BitVec.ofNat 32 j) c) H (.returned none h') ∧
         SB h' sbA va (cs ++ lineFrom data (pos + off) n) ∧ (∃ fs, BufAt h' b hb fs (pos + n + 1) lim off data) ∧
-        h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h0.statics ∧ h'.done = h0.done := by
+        h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h0.statics ∧ h'.done = h0.done ∧
+        (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h0.get? a) ∧ h'.mirrors = h0.mirrors ∧
+        h'.strings = h0.strings := by
   obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hne
   intro k
   induction k with
@@ -189,7 +194,7 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
     have h1p : (advanced H b fs (pos + j)).get? p = some (.obj 12176 pfs) := by simp only [advanced]; rw [get?_put_ne n1]; exact hHp
     have hst1 : (advanced H b fs (pos + j)).staticsOf? 12181 = some vs := by
       simp only [advanced, Heap.put, Heap.staticsOf?]; rw [hR.statics]; exact hst
-    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b17]
       refine ARun.callRet (hasRemaining_runs (bufProg_http env) hB) rfl ?_
       simp only [show decide (pos + j < lim) = true by simp; omega, Bool.cond_true,
@@ -217,6 +222,10 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
     · exact get?_put_self (get?_lt h1p)
     · simp only [advanced, Heap.put]; exact hR.statics
     · simp only [advanced, Heap.put]; exact hR.done
+    · intro a hap hab has hav
+      rw [get?_put_ne hap]; simp only [advanced]; rw [get?_put_ne hab]; exact hR.others a hap hab has hav
+    · simp only [advanced, Heap.put]; exact hR.mirrors
+    · simp only [advanced, Heap.put]; exact hR.strs
   | succ k ih =>
     intro j c H hj hR
     obtain ⟨fs, hB⟩ := hR.buf
@@ -237,13 +246,17 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       simp [lineFrom_length]; omega
     obtain ⟨H2, hap, hsb2, hfr2, -, honly⟩ := sb_append (sbProg_http env) hr1 hsb1 ch (hch ▸ ubyte_lt _ _) hroom'
     have hR2 : Read h0 p sbA va b hb cs pos lim off data H2 (j + 1) := by
-      refine ⟨?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [lineFrom_succ, ← List.append_assoc, ← hch]; exact hsb2
       · rw [show pos + (j + 1) = pos + j + 1 by omega]
         exact ⟨_, (hB.advance (by omega)).frame (honly b n5 n6) (honly hb n7 n8)⟩
       · rw [honly p n2 n3]; exact h1p.trans hp.symm
       · rw [hfr2.statics]; simp only [advanced, Heap.put]; exact hR.statics
       · rw [hfr2.done]; simp only [advanced, Heap.put]; exact hR.done
+      · intro a hap hab has hav
+        rw [honly a has hav]; simp only [advanced]; rw [get?_put_ne hab]; exact hR.others a hap hab has hav
+      · rw [hfr2.mirrors]; simp only [advanced, Heap.put]; exact hR.mirrors
+      · rw [hfr2.strings]; simp only [advanced, Heap.put]; exact hR.strs
     obtain ⟨h', hrun, rest⟩ := ih (j + 1) (BitVec.ofNat 32 ch) H2 (by omega) hR2
     refine ⟨h', ?_, rest⟩
     simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b17]
@@ -288,9 +301,11 @@ theorem readResumeStatusLine_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {
     (hlen : cs.length + n < 16) (hM : (n : Int) ≤ (readMax MAX S cs.length).toInt) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       SB h' sbA va (cs ++ lineFrom data (pos + off) n) ∧ (∃ fs', BufAt h' b hb fs' (pos + n + 1) lim off data) ∧
-      h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+      h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h.statics ∧ h'.done = h.done ∧
+      (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h.get? a) ∧ h'.mirrors = h.mirrors ∧
+      h'.strings = h.strings := by
   have hR : Read h p sbA va b hb cs pos lim off data h 0 :=
-    ⟨by simpa [lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl⟩
+    ⟨by simpa [lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl, fun _ _ _ _ _ => rfl, rfl, rfl⟩
   obtain ⟨h', hrun, rest⟩ := status_loop env hr hp hp0 hst hx hne hline hcr hroom hlen hM n 0 0#32 h (by omega) hR
   refine ⟨h', runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».correct _ _ _ h _).2 ?_), rest⟩
   simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b0]
