@@ -1,4 +1,8 @@
 import Specs.HttpHeadOne
+import GenHttp.Facts.java_lang_CharacterDataLatin1
+import GenHttp.Facts.java_lang_Character
+import GenHttp.Facts.java_lang_CharacterData
+import GenHttp.Facts.java_lang_StringLatin1
 
 /-! # A head with two header fields (issue #16, stage 3): the pieces
 
@@ -705,5 +709,293 @@ theorem resumeOrSecondCR_cr2 (env : Env) {h : Heap} {p sbA va b hb m e0 f loc tb
   · rw [size_put]; have := gA; omega
   · intro a ha hap hab ham hat
     rw [get?_put_ne hap, kA a (by rw [sH4]; omega) hap ham hat, k4 a ha hap hab]
+
+/-! ### Comparing two names without regard to case (`StringLatin1.compareToCI`) -/
+
+/-- `Character.toUpperCase` of a character of a name without capitals: `a`–`z` up, the rest as is. -/
+def upc (c : Nat) : Nat := if 97 ≤ c ∧ c ≤ 122 then c - 32 else c
+
+theorem tchar_cases : ∀ c ∈ tchars, NoCap c → c < 97 ∨ (97 ≤ c ∧ c ≤ 122) ∨ c = 124 ∨ c = 126 := by
+  intro c hc hn; have : ∀ x ∈ tchars, x < 97 ∨ (97 ≤ x ∧ x ≤ 122) ∨ x = 124 ∨ x = 126 := by decide
+  exact this c hc
+
+/-- **`CharacterDataLatin1.toUpperCase(c)`** for a character of a name without capitals. -/
+theorem upper_runs (env : Env) {h : Heap} {ia : Nat} {fs : Array Value} {c : Nat} (hia : h.get? ia = some (.obj 2194 fs))
+    (hc : c ∈ tchars) (hn : NoCap c) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 8648) [.ref (.addr ia), .int (BitVec.ofNat 32 c)] h)
+      (.returned (some (.int (BitVec.ofNat 32 (upc c)))) h) := by
+  have h128 : c < 128 := hn.1
+  refine runs_virtual_of_select hia rfl (GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».at_prog env) rfl ((GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b0]
+  rcases tchar_cases c hc hn with hlt | ⟨h1, h2⟩ | rfl | rfl
+  · have : BitVec.sle (97#32 : I32) (BitVec.ofNat 32 c) = false := by
+      have key : ∀ x : Fin 97, BitVec.sle (97#32 : I32) (BitVec.ofNat 32 x.val) = false := by decide
+      exact key ⟨c, hlt⟩
+    simp only [this, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b3, upc, show ¬(97 ≤ c ∧ c ≤ 122) by omega, if_false]
+    exact ARun.halt
+  · have key : ∀ x : Fin 128, 97 ≤ x.val → x.val ≤ 122 → BitVec.sle (97#32 : I32) (BitVec.ofNat 32 x.val) = true ∧
+        BitVec.sle ((BitVec.ofNat 32 x.val : I32) &&& 223#32) 90#32 = true ∧
+        ((BitVec.ofNat 32 x.val : I32) &&& 223#32) = BitVec.ofNat 32 (x.val - 32) := by decide
+    obtain ⟨k1, k2, k3⟩ := key ⟨c, h128⟩ h1 h2
+    simp only [k1, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b5, k2, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b21, k3, upc, show 97 ≤ c ∧ c ≤ 122 from ⟨h1, h2⟩, and_self, if_true]
+    exact ARun.halt
+  · simp only [show BitVec.sle (97#32 : I32) (BitVec.ofNat 32 124) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b5, show BitVec.sle ((BitVec.ofNat 32 124 : I32) &&& 223#32) 90#32 = false by decide,
+      Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b12, show BitVec.slt ((BitVec.ofNat 32 124 : I32) &&& 223#32) 192#32 = true by decide,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b23, show decide ((BitVec.ofNat 32 124 : I32) = 255#32) = false by decide, Bool.not_false,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b28, show decide ((BitVec.ofNat 32 124 : I32) = 181#32) = false by decide, Bool.not_false,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b33, upc]
+    exact ARun.halt
+  · simp only [show BitVec.sle (97#32 : I32) (BitVec.ofNat 32 126) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b5, show BitVec.sle ((BitVec.ofNat 32 126 : I32) &&& 223#32) 90#32 = false by decide,
+      Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b12, show BitVec.slt ((BitVec.ofNat 32 126 : I32) &&& 223#32) 192#32 = true by decide,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b23, show decide ((BitVec.ofNat 32 126 : I32) = 255#32) = false by decide, Bool.not_false,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b28, show decide ((BitVec.ofNat 32 126 : I32) = 181#32) = false by decide, Bool.not_false,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«toUpperCase».step_b33, upc]
+    exact ARun.halt
+
+/-- `CharacterDataLatin1.toLowerCase` below 128: capitals down, the rest as is. -/
+def lowc (u : Nat) : Nat := if u < 65 then u else if u ||| 32 ≤ 122 then u ||| 32 else u
+
+theorem lower_runs (env : Env) {h : Heap} {ia : Nat} {fs : Array Value} {u : Nat} (hia : h.get? ia = some (.obj 2194 fs))
+    (hu : u < 128) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 8479) [.ref (.addr ia), .int (BitVec.ofNat 32 u)] h)
+      (.returned (some (.int (BitVec.ofNat 32 (lowc u)))) h) := by
+  have key : ∀ x : Fin 128,
+      BitVec.sle (65#32 : I32) (BitVec.ofNat 32 x.val) = decide (65 ≤ x.val) ∧
+      BitVec.sle ((BitVec.ofNat 32 x.val : I32) ||| 32#32) 122#32 = decide (x.val ||| 32 ≤ 122) ∧
+      ((BitVec.ofNat 32 x.val : I32) ||| 32#32) = BitVec.ofNat 32 (x.val ||| 32) ∧
+      BitVec.slt ((BitVec.ofNat 32 x.val : I32) ||| 32#32) 224#32 = true := by decide
+  obtain ⟨k1, k2, k3, k4⟩ := key ⟨u, hu⟩
+  refine runs_virtual_of_select hia rfl (GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».at_prog env) rfl ((GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step_b0, k1]
+  by_cases h65 : 65 ≤ u
+  · simp only [h65, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step_b5, k2]
+    by_cases h122 : u ||| 32 ≤ 122
+    · simp only [h122, decide_true, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step_b21, k3, lowc, show ¬ u < 65 by omega, h122, if_true, if_false]
+      exact ARun.halt
+    · simp only [h122, decide_false, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step_b12, k4, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step_b23, lowc, show ¬ u < 65 by omega, h122, if_false]
+      exact ARun.halt
+  · simp only [h65, decide_false, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step, GenHttp.java_lang_CharacterDataLatin1.«toLowerCase».step_b3, lowc, show u < 65 by omega, if_true]
+    exact ARun.halt
+
+/-- The instance `CharacterDataLatin1.instance` (static 2 of class 2194). -/
+def LatinReady (h : Heap) (ia : Nat) : Prop :=
+  h.started 2183 = true ∧ h.started 2194 = true ∧
+  ∃ vs fs, h.staticsOf? 2194 = some vs ∧ vs[2]? = some (.ref (.addr ia)) ∧ h.get? ia = some (.obj 2194 fs)
+
+/-- **`Character.toLowerCase(char)`** below 128. -/
+theorem charLower_runs (env : Env) {h : Heap} {ia : Nat} (hL : LatinReady h ia) {u : Nat} (hu : u < 128) :
+    Calls (GenHttp.Prog env) 2183 8446 [.int (BitVec.ofNat 32 u)] h (.returned (some (.int (BitVec.ofNat 32 (lowc u)))) h) := by
+  obtain ⟨hC, hD, vs, fs, hvs, hv2, hia⟩ := hL
+  have hlow : lowc u < 128 := by
+    have key : ∀ x : Fin 128, lowc x.val < 128 := by decide
+    exact key ⟨u, hu⟩
+  have hof : Calls (GenHttp.Prog env) 2188 8478 [.int (BitVec.ofNat 32 u)] h (.returned (some (.ref (.addr ia))) h) := by
+    rw [GenHttp.java_lang_CharacterData.«of».calls_iff env _ h]
+    have hsh : ((BitVec.ofNat 32 u : I32) >>> (8#32 &&& 31#32)) = 0#32 := by
+      have key : ∀ x : Fin 128, ((BitVec.ofNat 32 x.val : I32) >>> (8#32 &&& 31#32)) = 0#32 := by decide
+      exact key ⟨u, hu⟩
+    simp only [AReaches, GenHttp.java_lang_CharacterData.«of».step, GenHttp.java_lang_CharacterData.«of».step_b0, hsh, decide_true, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterData.«of».step, GenHttp.java_lang_CharacterData.«of».step_b4]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hD) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hvs, hv2, RetTy.proj]
+    exact ARun.halt
+  have hI : Calls (GenHttp.Prog env) 2183 8447 [.int (BitVec.ofNat 32 u)] h (.returned (some (.int (BitVec.ofNat 32 (lowc u)))) h) := by
+    rw [GenHttp.java_lang_Character.«toLowerCase_I_I».calls_iff env _ h hC]
+    simp only [AReaches, GenHttp.java_lang_Character.«toLowerCase_I_I».step, GenHttp.java_lang_Character.«toLowerCase_I_I».step_b0]
+    refine ARun.callRet hof rfl ?_
+    exact ARun.callRet (lower_runs env hia hu) rfl ARun.halt
+  rw [GenHttp.java_lang_Character.«toLowerCase_C_C».calls_iff env _ h hC]
+  simp only [AReaches, GenHttp.java_lang_Character.«toLowerCase_C_C».step, GenHttp.java_lang_Character.«toLowerCase_C_C».step_b0]
+  refine ARun.callRet hI rfl ?_
+  have key : ∀ x : Fin 128, BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16
+      (BitVec.ofNat 32 x.val : I32)))) = BitVec.ofNat 32 x.val := by decide
+  rw [key ⟨lowc u, hlow⟩]
+  exact ARun.halt
+
+theorem char_of_and255 (x : I32) :
+    BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.setWidth 32 (BitVec.setWidth 16 (x &&& 255#32)))) =
+      BitVec.ofNat 32 (x.toNat % 256) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat]
+  rw [show (255 % 2 ^ 32 : Nat) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+/-- **`StringLatin1.getChar(value, k)`**: the `k`-th byte, unsigned. -/
+theorem getChar_runs (env : Env) {h : Heap} {a : Nat} {d : Array I32} (hL : h.started 2318 = true)
+    (ha : h.get? a = some (.iarr .byte d)) {k : Nat} (hk : k < d.size) (hsz : d.size < 2 ^ 31) :
+    Calls (GenHttp.Prog env) 2318 9819 [.ref (.addr a), .int (BitVec.ofNat 32 k)] h
+      (.returned (some (.int (BitVec.ofNat 32 (ubyte d k)))) h) := by
+  rw [GenHttp.java_lang_StringLatin1.«getChar».calls_iff env _ _ h hL]
+  simp only [AReaches, GenHttp.java_lang_StringLatin1.«getChar».step, GenHttp.java_lang_StringLatin1.«getChar».step_b0, Heap.withIArr, ha, isByteKind, Bool.cond_true,
+    inBounds_ofNat k d.size hk hsz, show (BitVec.ofNat 32 k : I32).toNat = k by simp [BitVec.toNat_ofNat]; omega,
+    char_of_and255]
+  exact ARun.halt
+
+/-- **`Math.min(a, b)`**. -/
+theorem min_runs (env : Env) {h : Heap} (hM : h.started 2251 = true) (a b : I32) :
+    Calls (GenHttp.Prog env) 2251 9209 [.int a, .int b] h (.returned (some (.int (bif BitVec.slt b a then b else a))) h) := by
+  rw [GenHttp.java_lang_Math.«min_II_I».calls_iff env _ _ h hM]
+  simp only [AReaches, GenHttp.java_lang_Math.«min_II_I».step, GenHttp.java_lang_Math.«min_II_I».step_b0]
+  cases hb : BitVec.slt b a
+  · simp only [Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_Math.«min_II_I».step, GenHttp.java_lang_Math.«min_II_I».step_b3]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_Math.«min_II_I».step, GenHttp.java_lang_Math.«min_II_I».step_b6]
+    exact ARun.halt
+  · simp only [Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_Math.«min_II_I».step, GenHttp.java_lang_Math.«min_II_I».step_b5]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_Math.«min_II_I».step, GenHttp.java_lang_Math.«min_II_I».step_b6]
+    exact ARun.halt
+
+theorem lowc_upc : ∀ c ∈ tchars, NoCap c → lowc (upc c) = c := by
+  have : ∀ c ∈ tchars, ¬(65 ≤ c ∧ c ≤ 90) → lowc (upc c) = c := by decide
+  exact fun c hc hn => this c hc hn.2
+
+theorem upc_lt : ∀ c ∈ tchars, upc c < 128 := by decide
+
+theorem upc_inj {c1 c2 : Nat} (h1 : c1 ∈ tchars) (h2 : c2 ∈ tchars) (n1 : NoCap c1) (n2 : NoCap c2)
+    (he : upc c1 = upc c2) : c1 = c2 := by
+  rw [← lowc_upc c1 h1 n1, ← lowc_upc c2 h2 n2, he]
+
+theorem raw_of_ubyte {d1 d2 : Array I32} (b1 : ByteVals d1) (b2 : ByteVals d2) {i : Nat} (h1 : i < d1.size) (h2 : i < d2.size)
+    (hu : ubyte d1 i = ubyte d2 i) : d1.getD i 0#32 = d2.getD i 0#32 := by
+  have x1 := b1 (d1.getD i 0#32) (by simp [Array.getD, h1])
+  have x2 := b2 (d2.getD i 0#32) (by simp [Array.getD, h2])
+  rw [← x1, ← x2]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth]
+  exact hu
+
+theorem min_ofNat {n1 n2 : Nat} (h1 : n1 < 2 ^ 31) (h2 : n2 < 2 ^ 31) :
+    (bif BitVec.slt (BitVec.ofNat 32 n2 : I32) (BitVec.ofNat 32 n1) then BitVec.ofNat 32 n2 else BitVec.ofNat 32 n1) =
+      BitVec.ofNat 32 (min n1 n2) := by
+  have : BitVec.slt (BitVec.ofNat 32 n2 : I32) (BitVec.ofNat 32 n1) = decide (n2 < n1) := by
+    rw [BitVec.slt_eq_decide, toInt_ofNat_small h2, toInt_ofNat_small h1]; simp
+  rw [this]; by_cases h : n2 < n1
+  · simp [h]; congr 1; omega
+  · simp [h]; congr 1; omega
+
+/-- **`StringLatin1.compareToCI(v1, v2)`** of two names without capitals (bytes of `tchar`s), equal
+    up to `k0` and different there: the difference of their characters at `k0`. -/
+theorem compareToCI_diff (env : Env) {h : Heap} {a1 a2 ia k0 : Nat} {d1 d2 : Array I32}
+    (hL : h.started 2318 = true) (hM : h.started 2251 = true) (hLR : LatinReady h ia)
+    (h1 : h.get? a1 = some (.iarr .byte d1)) (h2 : h.get? a2 = some (.iarr .byte d2)) (b1 : ByteVals d1) (b2 : ByteVals d2)
+    (s1 : d1.size < 2 ^ 31) (s2 : d2.size < 2 ^ 31) (k1 : k0 < d1.size) (k2 : k0 < d2.size)
+    (heq : ∀ i < k0, ubyte d1 i = ubyte d2 i) (hdiff : ubyte d1 k0 ≠ ubyte d2 k0)
+    (t1 : ubyte d1 k0 ∈ tchars) (t2 : ubyte d2 k0 ∈ tchars) (n1 : NoCap (ubyte d1 k0)) (n2 : NoCap (ubyte d2 k0)) :
+    Calls (GenHttp.Prog env) 2318 9812 [.ref (.addr a1), .ref (.addr a2)] h
+      (.returned (some (.int (BitVec.ofNat 32 (ubyte d1 k0) - BitVec.ofNat 32 (ubyte d2 k0)))) h) := by
+  obtain ⟨hC, hD, vs, fs, hvs, hv2, hia⟩ := hLR
+  have lim : k0 < min d1.size d2.size := by omega
+  -- the loop, from k up to k0
+  have loop : ∀ m k (l6 l7 : Value), k + m = k0 →
+      AReaches (GenHttp.Prog env) (GenHttp.java_lang_StringLatin1.«compareToCI».step (GenHttp.Prog env))
+        (.b12 (.addr a1) (.addr a2) (BitVec.ofNat 32 d1.size) (BitVec.ofNat 32 d2.size)
+          (BitVec.ofNat 32 (min d1.size d2.size)) (BitVec.ofNat 32 k) l6 l7) h
+        (.returned (some (.int (BitVec.ofNat 32 (ubyte d1 k0) - BitVec.ofNat 32 (ubyte d2 k0)))) h) := by
+    intro m
+    induction m with
+    | zero =>
+      intro k l6 l7 hk; simp only [Nat.add_zero] at hk; subst hk
+      simp only [AReaches, GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b12, Specs.JDKBuffer.sle_ofNat' (min d1.size d2.size) k (by omega) (by omega),
+        show decide (min d1.size d2.size ≤ k) = false by simp; omega, Bool.cond_false]
+      refine ARun.jump ?_
+      have hne : d1.getD k 0#32 ≠ d2.getD k 0#32 := by
+        intro e; apply hdiff; simp only [ubyte]; rw [e]
+      simp only [GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b15, Heap.withIArr, h1, h2, isByteKind, Bool.cond_true,
+        inBounds_ofNat k d1.size k1 s1, inBounds_ofNat k d2.size k2 s2,
+        show (BitVec.ofNat 32 k : I32).toNat = k by simp [BitVec.toNat_ofNat]; omega, decide_eq_false hne, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b22]
+      refine ARun.initOk (init_of ⟨_, rfl⟩ hD) ?_
+      simp only [Heap.withStatic, Heap.withStatics, hvs, hv2, RetTy.proj]
+      refine ARun.callRet (getChar_runs env hL h1 k1 s1) rfl ?_
+      refine ARun.callRet (upper_runs env hia t1 n1) rfl ?_
+      refine ARun.initOk (init_of ⟨_, rfl⟩ hD) ?_
+      simp only [Heap.withStatic, Heap.withStatics, hvs, hv2, RetTy.proj]
+      refine ARun.callRet (getChar_runs env hL h2 k2 s2) rfl ?_
+      refine ARun.callRet (upper_runs env hia t2 n2) rfl ?_
+      have u1 := upc_lt _ t1
+      have u2 := upc_lt _ t2
+      have sw : ∀ x : Fin 128, BitVec.setWidth 32 (BitVec.setWidth 16 (BitVec.ofNat 32 x.val : I32)) = BitVec.ofNat 32 x.val := by
+        decide
+      have hun : (BitVec.ofNat 32 (upc (ubyte d1 k)) : I32) ≠ BitVec.ofNat 32 (upc (ubyte d2 k)) := by
+        intro e; have := congrArg BitVec.toNat e; simp [BitVec.toNat_ofNat] at this
+        exact hdiff (upc_inj t1 t2 n1 n2 (by omega))
+      simp only [sw ⟨_, u1⟩, sw ⟨_, u2⟩, decide_eq_false hun, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b39]
+      refine ARun.callRet (charLower_runs env ⟨hC, hD, vs, fs, hvs, hv2, hia⟩ u1) rfl ?_
+      refine ARun.callRet (charLower_runs env ⟨hC, hD, vs, fs, hvs, hv2, hia⟩ u2) rfl ?_
+      rw [lowc_upc _ t1 n1, lowc_upc _ t2 n2]
+      have hc : (BitVec.ofNat 32 (ubyte d1 k) : I32) ≠ BitVec.ofNat 32 (ubyte d2 k) := by
+        intro e; have := congrArg BitVec.toNat e; simp [BitVec.toNat_ofNat] at this
+        have := ubyte_lt d1 k; have := ubyte_lt d2 k; exact hdiff (by omega)
+      simp only [decide_eq_false hc, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b48]
+      exact ARun.halt
+    | succ m ih =>
+      intro k l6 l7 hk
+      have hk0 : k < k0 := by omega
+      simp only [AReaches, GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b12, Specs.JDKBuffer.sle_ofNat' (min d1.size d2.size) k (by omega) (by omega),
+        show decide (min d1.size d2.size ≤ k) = false by simp; omega, Bool.cond_false]
+      refine ARun.jump ?_
+      have he := raw_of_ubyte b1 b2 (by omega) (by omega) (heq k hk0)
+      simp only [GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b15, Heap.withIArr, h1, h2, isByteKind, Bool.cond_true,
+        inBounds_ofNat k d1.size (by omega) s1, inBounds_ofNat k d2.size (by omega) s2,
+        show (BitVec.ofNat 32 k : I32).toNat = k by simp [BitVec.toNat_ofNat]; omega, he, decide_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b52]
+      rw [Specs.JDKBuffer.ofNat_add]
+      refine ARun.jump ?_
+      exact ih (k + 1) l6 l7 (by omega)
+  rw [GenHttp.java_lang_StringLatin1.«compareToCI».calls_iff env _ _ h hL]
+  simp only [AReaches, GenHttp.java_lang_StringLatin1.«compareToCI».step, GenHttp.java_lang_StringLatin1.«compareToCI».step_b0, Heap.withArrLen, h1, h2]
+  refine ARun.callRet (min_runs env hM _ _) rfl ?_
+  rw [min_ofNat s1 s2]
+  refine ARun.jump ?_
+  exact loop k0 0 .top .top (by omega)
 
 end Specs.HttpTwo

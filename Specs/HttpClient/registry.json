@@ -420,6 +420,17 @@
     729
    ],
    "quote": "Removes all of the elements from this list."
+  },
+  {
+   "id": "jdk.String.compareToIgnoreCase",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2157,
+    2157
+   ],
+   "quote": "Compares two strings lexicographically, ignoring case"
   }
  ],
  "claims": [
@@ -1274,6 +1285,33 @@
     "Specs.HttpTwo.resumeOrSecondCR_cr2"
    ],
    "lemmas": []
+  },
+  {
+   "id": "StringLatin1.compareToCI.differ",
+   "method": "java/lang/StringLatin1.compareToCI:([B[B)I",
+   "evidence": [
+    "jdk.String.compareToIgnoreCase",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "StringLatin1.compareToCI(v1, v2) of two LATIN1 byte arrays equal up to k0 and different at k0, whose characters there are tchars without capitals: the difference of those two characters. Through the lifted compareToCI, StringLatin1.getChar, CharacterDataLatin1.toUpperCase/toLowerCase (their arithmetic fast paths below 128), Character.toLowerCase and CharacterData.of: for these characters toUpperCase is one-to-one and toLowerCase undoes it.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.compareToCI_diff"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.char_of_and255",
+    "Specs.HttpTwo.charLower_runs",
+    "Specs.HttpTwo.getChar_runs",
+    "Specs.HttpTwo.lowc_upc",
+    "Specs.HttpTwo.lower_runs",
+    "Specs.HttpTwo.min_ofNat",
+    "Specs.HttpTwo.min_runs",
+    "Specs.HttpTwo.raw_of_ubyte",
+    "Specs.HttpTwo.tchar_cases",
+    "Specs.HttpTwo.upc_inj",
+    "Specs.HttpTwo.upc_lt",
+    "Specs.HttpTwo.upper_runs"
+   ]
   }
  ]
 }
