@@ -8,13 +8,12 @@
   `CharacterDataLatin1.digit` — `LIFT_LIB` in scripts/subject.lock): for a string of one to nine
   decimal digits, `parseInt` returns their value (`parseInt_digits`), in a heap in which the
   classes it uses are initialised with the values the JDK gives them (`DigitReady`, with
-  `StringReady` of Specs/JDKString.lean for the string's `length()` and `charAt(i)`).
+  `StringReady` of Specs/JDKString.lean for the string's `length()` and `charAt(i)`).  The
+  lemmas hold in any program that has the JDK's bytecode for these methods at the ids of Gen
+  (`IntProg`, Specs/JDKProg.lean): Gen's (`intProg_gen`), and the other subjects', whose ids
+  of the JDK's classes and methods are Gen's — the HTTP client's among them.
 -/
 import Specs.JDKString
-import Gen.Facts.java_lang_Integer
-import Gen.Facts.java_lang_Character
-import Gen.Facts.java_lang_CharacterData
-import Gen.Facts.java_lang_CharacterDataLatin1
 
 open JVM Gen SpecLib
 
@@ -55,36 +54,36 @@ theorem digit_facts : ∀ k : Fin 10,
   decide
 
 /-- `CharacterData.of(c)` of a digit character: `CharacterDataLatin1.instance`. -/
-theorem of_calls (env : Env) {h : Heap} {vs : Array Value} {ia : Nat} (h2194 : h.staticsOf? 2194 = some vs)
+theorem of_calls {Q : Program} (hQ : IntProg Q) {h : Heap} {vs : Array Value} {ia : Nat} (h2194 : h.staticsOf? 2194 = some vs)
     (hi : vs[2]? = some (.ref (.addr ia))) (k : Nat) (hk : k < 10) :
-    Calls (Prog env) 2188 java_lang_CharacterData.«of».id [.int (BitVec.ofNat 32 (48 + k))] h
+    Calls Q 2188 java_lang_CharacterData.«of».id [.int (BitVec.ofNat 32 (48 + k))] h
       (.returned (some (.ref (.addr ia))) h) := by
   have hf := digit_facts ⟨k, hk⟩
-  rw [java_lang_CharacterData.«of».calls_iff env _ h]
+  rw [java_lang_CharacterData.«of».calls_iff_of Q _ h ⟨hQ.of, hQ.characterDataInit h⟩]
   simp only [AReaches, java_lang_CharacterData.«of».step, java_lang_CharacterData.«of».step_b0, hf.1, decide_true,
     Bool.not_true, Bool.cond_false]
   refine ARun.jump ?_
   simp only [java_lang_CharacterData.«of».step, java_lang_CharacterData.«of».step_b4]
-  refine ARun.initOk (init_started rfl (by simp [Heap.started, h2194])) ?_
+  refine ARun.initOk (init_of hQ.characterDataLatin1 (by simp [Heap.started, h2194])) ?_
   simp only [Heap.withStatic, Heap.withStatics, h2194, hi, RetTy.proj]
   exact ARun.halt
 
 /-- `CharacterDataLatin1.digit(c, 10)` of a digit character, on `instance`: its value. -/
-theorem latin1Digit_runs (env : Env) {h : Heap} {vs : Array Value} {da ia : Nat} {D : Array I32} {fs : Array Value}
+theorem latin1Digit_runs {Q : Program} (hQ : IntProg Q) {h : Heap} {vs : Array Value} {da ia : Nat} {D : Array I32} {fs : Array Value}
     (h2194 : h.staticsOf? 2194 = some vs) (hd : vs[0]? = some (.ref (.addr da))) (hD : h.get? da = some (.iarr .byte D))
     (hsize : 58 ≤ D.size) (hvals : ∀ k < 10, D.getD (48 + k) 0#32 = BitVec.ofNat 32 k)
     (hobj : h.get? ia = some (.obj 2194 fs)) (k : Nat) (hk : k < 10) :
-    Runs (Prog env) (.invoke (.virtual 8457) [.ref (.addr ia), .int (BitVec.ofNat 32 (48 + k)), .int 10#32] h)
+    Runs Q (.invoke (.virtual 8457) [.ref (.addr ia), .int (BitVec.ofNat 32 (48 + k)), .int 10#32] h)
       (.returned (some (.int (BitVec.ofNat 32 k))) h) := by
   have hf := digit_facts ⟨k, hk⟩
-  refine runs_virtual_of_select hobj rfl (java_lang_CharacterDataLatin1.«digit».at_prog env) rfl
-    ((java_lang_CharacterDataLatin1.«digit».correct (Prog env) _ _ _ h _).2 ?_)
+  refine runs_virtual_of_select hobj hQ.latin1DigitSel hQ.latin1Digit rfl
+    ((java_lang_CharacterDataLatin1.«digit».correct Q _ _ _ h _).2 ?_)
   have hb : inBounds (BitVec.ofNat 32 (48 + k)) D.size = true := by
     have := hf.2.1
     simp only [inBounds, Bool.and_eq_true, decide_eq_true_eq] at this ⊢
     exact ⟨this.1, by omega⟩
   simp only [AReaches, java_lang_CharacterDataLatin1.«digit».step, java_lang_CharacterDataLatin1.«digit».step_b0]
-  refine ARun.initOk (init_started rfl (by simp [Heap.started, h2194])) ?_
+  refine ARun.initOk (init_of hQ.characterDataLatin1 (by simp [Heap.started, h2194])) ?_
   simp only [Heap.withStatic, Heap.withStatics, h2194, hd, RetTy.proj, Heap.withIArr, hD, isByteKind, Bool.cond_true,
     hb, hf.2.2.1, hvals k hk, hf.2.2.2.1, Bool.cond_false]
   refine ARun.jump ?_
@@ -101,18 +100,18 @@ theorem latin1Digit_runs (env : Env) {h : Heap} {vs : Array Value} {da ia : Nat}
   exact ARun.halt
 
 /-- **`Character.digit(c, 10)`** of a digit character '0' to '9': its value. -/
-theorem digit_calls (env : Env) {h : Heap} (hr : DigitReady h) (k : Nat) (hk : k < 10) :
-    Calls (Prog env) 2183 java_lang_Character.«digit_CI_I».id [.int (BitVec.ofNat 32 (48 + k)), .int 10#32] h
+theorem digit_calls {Q : Program} (hQ : IntProg Q) {h : Heap} (hr : DigitReady h) (k : Nat) (hk : k < 10) :
+    Calls Q 2183 java_lang_Character.«digit_CI_I».id [.int (BitVec.ofNat 32 (48 + k)), .int 10#32] h
       (.returned (some (.int (BitVec.ofNat 32 k))) h) := by
   obtain ⟨vs, da, ia, D, fs, h2194, hd, hi, hD, hsize, _, hvals, hobj⟩ := hr.latin1
-  rw [java_lang_Character.«digit_CI_I».calls_iff env _ _ h hr.character]
+  rw [java_lang_Character.«digit_CI_I».calls_iff_of Q _ _ h (glue hQ.digitCI hQ.character hr.character)]
   simp only [AReaches, java_lang_Character.«digit_CI_I».step, java_lang_Character.«digit_CI_I».step_b0]
   refine ARun.callRet (t := .static 2183 8391) (rv := some (.int (BitVec.ofNat 32 k))) (h2 := h) ?_ rfl ARun.halt
-  show Calls (Prog env) 2183 java_lang_Character.«digit_II_I».id _ h _
-  rw [java_lang_Character.«digit_II_I».calls_iff env _ _ h hr.character]
+  show Calls Q 2183 java_lang_Character.«digit_II_I».id _ h _
+  rw [java_lang_Character.«digit_II_I».calls_iff_of Q _ _ h (glue hQ.digitII hQ.character hr.character)]
   simp only [AReaches, java_lang_Character.«digit_II_I».step, java_lang_Character.«digit_II_I».step_b0]
-  refine ARun.callRet (of_calls env h2194 hi k hk) rfl ?_
-  exact ARun.callRet (latin1Digit_runs env h2194 hd hD hsize hvals hobj k hk) rfl ARun.halt
+  refine ARun.callRet (of_calls hQ h2194 hi k hk) rfl ?_
+  exact ARun.callRet (latin1Digit_runs hQ h2194 hd hD hsize hvals hobj k hk) rfl ARun.halt
 
 /-! ### `Integer.parseInt(s, 10)`: the loop, with its invariant -/
 
@@ -163,12 +162,12 @@ theorem digit_char {c : Nat} (h48 : 48 ≤ c) (h58 : c < 58) : c = 48 + (c - 48)
 /-- **The loop** (blocks `b93` to `b124`), by induction on what is left of the string: from
     index `j` on, with the value of the first `j` digits accumulated negatively, it returns the
     value of all of them. -/
-theorem parse_loop (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
+theorem parse_loop {Q : Program} (hQ : IntProg Q) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
     (hs : StringReady h) (hd : DigitReady h) (hf : StrFields h a va coder data)
     (hdig : ∀ c ∈ fieldUnits coder data, 48 ≤ c ∧ c < 58) (hlen : (fieldUnits coder data).length ≤ 9)
     (fc : I32) (hfc : decide (fc = 45#32) = false) :
     ∀ (k j : Nat) (d : I32), j + k = (fieldUnits coder data).length → 1 ≤ j → BitVec.slt d 0#32 = false →
-      AReaches (Prog env) (java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step (Prog env))
+      AReaches Q (java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step Q)
         (.b93 (.addr a) 10#32 (BitVec.ofNat 32 (fieldUnits coder data).length) d (BitVec.ofNat 32 j) fc
           (-2147483647#32) (-214748364#32) (-(BitVec.ofNat 32 (decVal ((fieldUnits coder data).take j)))) 1#32) h
         (.returned (some (.int (BitVec.ofNat 32 (decVal (fieldUnits coder data))))) h) := by
@@ -202,7 +201,7 @@ theorem parse_loop (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Arr
       rw [sle_ofNat _ _ (by omega) (by omega)]; simp; omega
     simp only [AReaches, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b93, hsle, Bool.cond_false]
     refine ARun.jump ?_
-    obtain ⟨c, hc, hrun⟩ := charAt_runs env hs hf j hjl
+    obtain ⟨c, hc, hrun⟩ := charAt_runs hQ.toStrProg hs hf j hjl
     have hcmem : c ∈ fieldUnits coder data := List.mem_of_getElem? hc
     obtain ⟨hc48, hc58⟩ := hdig c hcmem
     obtain ⟨hce, hk⟩ := digit_char hc48 hc58
@@ -210,7 +209,7 @@ theorem parse_loop (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Arr
     simp only [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b96]
     refine ARun.callRet hrun rfl ?_
     rw [hce]
-    refine ARun.callRet (digit_calls env hd (c - 48) hk) rfl ?_
+    refine ARun.callRet (digit_calls hQ hd (c - 48) hk) rfl ?_
     simp only [hf'.2.2.2.1, Bool.cond_false]
     refine ARun.jump ?_
     have hV : decVal ((fieldUnits coder data).take j) < 100000000 := by
@@ -236,13 +235,13 @@ theorem parse_loop (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Arr
 theorem multmin_eq : BitVec.sdiv (-2147483647#32) 10#32 = -214748364#32 := by decide
 
 /-- **`Integer.parseInt(s, 10)`** of a string of one to nine decimal digits: their value. -/
-theorem parseInt_radix10 (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
+theorem parseInt_radix10 {Q : Program} (hQ : IntProg Q) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
     (hs : StringReady h) (hd : DigitReady h) (hf : StrFields h a va coder data)
     (hdig : ∀ c ∈ fieldUnits coder data, 48 ≤ c ∧ c < 58)
     (hlen1 : 1 ≤ (fieldUnits coder data).length) (hlen : (fieldUnits coder data).length ≤ 9) :
-    Calls (Prog env) 2240 java_lang_Integer.«parseInt_Ljava_lang_StringI_I».id [.ref (.addr a), .int 10#32] h
+    Calls Q 2240 java_lang_Integer.«parseInt_Ljava_lang_StringI_I».id [.ref (.addr a), .int 10#32] h
       (.returned (some (.int (BitVec.ofNat 32 (decVal (fieldUnits coder data))))) h) := by
-  rw [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».calls_iff env _ _ h hd.integer]
+  rw [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».calls_iff_of Q _ _ h (glue hQ.parseIntRadix hQ.integer hd.integer)]
   simp only [AReaches, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b0, show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false,
     Bool.cond_true]
   refine ARun.jump ?_
@@ -251,13 +250,13 @@ theorem parseInt_radix10 (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data
   simp only [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b23, show BitVec.sle 10#32 36#32 = true by decide, Bool.cond_true]
   refine ARun.jump ?_
   simp only [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b39]
-  refine ARun.callRet (length_runs env hs hf) rfl ?_
+  refine ARun.callRet (length_runs hQ.toStrProg hs hf) rfl ?_
   have hnz : decide (BitVec.ofNat 32 (fieldUnits coder data).length = 0#32) = false := by
     simp only [decide_eq_false_iff_not]
     intro h0; have := congrArg BitVec.toNat h0; simp [BitVec.toNat_ofNat] at this; omega
   simp only [hnz, Bool.not_false, Bool.cond_true]
   refine ARun.jump ?_
-  obtain ⟨c, hc, hrun⟩ := charAt_runs env hs hf 0 (by omega)
+  obtain ⟨c, hc, hrun⟩ := charAt_runs hQ.toStrProg hs hf 0 (by omega)
   obtain ⟨hc48, hc58⟩ := hdig c (List.mem_of_getElem? hc)
   obtain ⟨hce, hk⟩ := digit_char hc48 hc58
   have hf' := digit_facts ⟨c - 48, hk⟩
@@ -269,7 +268,7 @@ theorem parseInt_radix10 (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data
   simp only [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b60, hf'.2.2.2.2.2.2.2.1, Bool.cond_false]
   refine ARun.jump ?_
   simp only [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b63]
-  refine ARun.callRet (digit_calls env hd (c - 48) hk) rfl ?_
+  refine ARun.callRet (digit_calls hQ hd (c - 48) hk) rfl ?_
   refine ARun.jump ?_
   simp only [java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step, java_lang_Integer.«parseInt_Ljava_lang_StringI_I».step_b67, hf'.2.2.2.2.2.2.2.2.1, Bool.cond_true]
   refine ARun.jump ?_
@@ -285,23 +284,23 @@ theorem parseInt_radix10 (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data
     simpa [decVal] using this
   have hi : (0#32 : I32) + 1#32 = BitVec.ofNat 32 1 := by decide
   rw [hi]
-  have hl := parse_loop env hs hd hf hdig hlen _ hf'.2.2.2.2.2.2.1 ((fieldUnits coder data).length - 1) 1 _ (by omega)
+  have hl := parse_loop hQ hs hd hf hdig hlen _ hf'.2.2.2.2.2.2.1 ((fieldUnits coder data).length - 1) 1 _ (by omega)
     (Nat.le_refl 1) hf'.2.2.2.1
   rw [h1] at hl
   exact hl
 
 /-- **`Integer.parseInt(s)`** of a string of one to nine decimal digits — what the JDK's HTTP
     clients read a status code or a `Content-Length` with —: their value. -/
-theorem parseInt_digits (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
+theorem parseInt_digits {Q : Program} (hQ : IntProg Q) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
     (hs : StringReady h) (hd : DigitReady h) (hf : StrFields h a va coder data)
     (hdig : ∀ c ∈ fieldUnits coder data, 48 ≤ c ∧ c < 58)
     (hlen1 : 1 ≤ (fieldUnits coder data).length) (hlen : (fieldUnits coder data).length ≤ 9) :
-    Calls (Prog env) 2240 java_lang_Integer.«parseInt_Ljava_lang_String_I».id [.ref (.addr a)] h
+    Calls Q 2240 java_lang_Integer.«parseInt_Ljava_lang_String_I».id [.ref (.addr a)] h
       (.returned (some (.int (BitVec.ofNat 32 (decVal (fieldUnits coder data))))) h) := by
-  rw [java_lang_Integer.«parseInt_Ljava_lang_String_I».calls_iff env _ h hd.integer]
+  rw [java_lang_Integer.«parseInt_Ljava_lang_String_I».calls_iff_of Q _ h (glue hQ.parseInt hQ.integer hd.integer)]
   simp only [AReaches, java_lang_Integer.«parseInt_Ljava_lang_String_I».step,
     java_lang_Integer.«parseInt_Ljava_lang_String_I».step_b0]
-  exact ARun.callRet (parseInt_radix10 env hs hd hf hdig hlen1 hlen) rfl ARun.halt
+  exact ARun.callRet (parseInt_radix10 hQ hs hd hf hdig hlen1 hlen) rfl ARun.halt
 
 /-- For instance, the status code of `HTTP/1.1 200 OK`: "200" is 200. -/
 example : decVal [50, 48, 48] = 200 := rfl

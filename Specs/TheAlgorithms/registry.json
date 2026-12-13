@@ -353,6 +353,28 @@
     199
    ],
    "quote": "The computed result must be within 1 ulp of the exact result."
+  },
+  {
+   "id": "jdk.Integer.parseInt",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    645,
+    651
+   ],
+   "quote": "Parses the string argument as a signed decimal integer. The characters in the string must all be decimal digits, except that the first character may be an ASCII minus sign {@code '-'} ({@code '\\u005Cu002D'}) to indicate a negative value or an ASCII plus sign {@code '+'} ({@code '\\u005Cu002B'}) to indicate a positive value. The resulting integer value is returned"
+  },
+  {
+   "id": "jdk.Character.digit",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Character.java",
+   "lines": [
+    11374,
+    11375
+   ],
+   "quote": "Returns the numeric value of the character {@code ch} in the specified radix."
   }
  ],
  "claims": [
@@ -732,7 +754,39 @@
     "Specs.JDKString.StringReady.string",
     "Specs.JDKString.StringReady.latin1",
     "Specs.JDKString.StringReady.utf16",
-    "Specs.JDKString.StringReady.pre"
+    "Specs.JDKString.StringReady.pre",
+    "Specs.JDKString.init_of",
+    "Specs.JDKString.glue",
+    "Specs.JDKString.strProg_gen",
+    "Specs.JDKString.strEntries_gen",
+    "Specs.JDKString.StrProg.string",
+    "Specs.JDKString.StrProg.stringLatin1",
+    "Specs.JDKString.StrProg.stringUTF16",
+    "Specs.JDKString.StrProg.preconditions",
+    "Specs.JDKString.StrProg.coder",
+    "Specs.JDKString.StrProg.coderSel",
+    "Specs.JDKString.StrProg.length",
+    "Specs.JDKString.StrProg.lengthSel",
+    "Specs.JDKString.StrProg.isLatin1",
+    "Specs.JDKString.StrProg.isLatin1Sel",
+    "Specs.JDKString.StrProg.charAt",
+    "Specs.JDKString.StrProg.charAtSel",
+    "Specs.JDKString.StrProg.indexOf",
+    "Specs.JDKString.StrProg.indexOfSel",
+    "Specs.JDKString.StrProg.checkIndex",
+    "Specs.JDKString.StrProg.preCheckIndex",
+    "Specs.JDKString.StrProg.latin1CharAt",
+    "Specs.JDKString.StrProg.latin1IndexOfChar",
+    "Specs.JDKString.StrProg.latin1CanEncode",
+    "Specs.JDKString.StrProg.latin1IndexOf",
+    "Specs.JDKString.StrProg.utf16Length",
+    "Specs.JDKString.StrProg.utf16CheckIndex",
+    "Specs.JDKString.StrProg.utf16GetChar",
+    "Specs.JDKString.StrProg.utf16CharAt",
+    "Specs.JDKString.StrProg.utf16IndexOf",
+    "Specs.JDKString.StrProg.utf16IndexOfChar",
+    "Specs.JDKString.StrEntries.length",
+    "Specs.JDKString.StrEntries.charAt"
    ]
   },
   {
@@ -843,13 +897,47 @@
     "Specs.JDKString.SBReady.system",
     "Specs.JDKString.SBReady.math",
     "Specs.JDKString.Frame.statics",
+    "Specs.JDKString.Frame.done",
     "Specs.JDKString.Frame.below",
     "Specs.JDKString.Frame.grows",
     "Specs.JDKString.SB.obj",
     "Specs.JDKString.SB.arr",
     "Specs.JDKString.SB.short",
     "Specs.JDKString.SB.chars",
-    "Specs.JDKString.SB.ne"
+    "Specs.JDKString.SB.ne",
+    "Specs.JDKString.sbProg_gen",
+    "Specs.JDKString.SBProg.stringBuilder",
+    "Specs.JDKString.SBProg.abstractStringBuilder",
+    "Specs.JDKString.SBProg.arrays",
+    "Specs.JDKString.SBProg.system",
+    "Specs.JDKString.SBProg.math",
+    "Specs.JDKString.SBProg.native",
+    "Specs.JDKString.SBProg.objectInit",
+    "Specs.JDKString.SBProg.arraycopy",
+    "Specs.JDKString.SBProg.sbFields",
+    "Specs.JDKString.SBProg.strFields",
+    "Specs.JDKString.SBProg.sbNew",
+    "Specs.JDKString.SBProg.asbNew",
+    "Specs.JDKString.SBProg.coderFromChar",
+    "Specs.JDKString.SBProg.needsNewBuffer",
+    "Specs.JDKString.SBProg.asbIsLatin1B",
+    "Specs.JDKString.SBProg.sbAppend",
+    "Specs.JDKString.SBProg.sbAppendSel",
+    "Specs.JDKString.SBProg.asbAppend",
+    "Specs.JDKString.SBProg.sbLength",
+    "Specs.JDKString.SBProg.sbLengthSel",
+    "Specs.JDKString.SBProg.asbLengthSel",
+    "Specs.JDKString.SBProg.asbLength",
+    "Specs.JDKString.SBProg.getValue",
+    "Specs.JDKString.SBProg.getValueSel",
+    "Specs.JDKString.SBProg.asbIsLatin1",
+    "Specs.JDKString.SBProg.asbIsLatin1Sel",
+    "Specs.JDKString.SBProg.copyOfRange",
+    "Specs.JDKString.SBProg.min",
+    "Specs.JDKString.SBProg.sbToString",
+    "Specs.JDKString.SBProg.sbToStringSel",
+    "Specs.JDKString.SBProg.strNew",
+    "Specs.JDKString.SBProg.toStrProg"
    ]
   },
   {
@@ -888,6 +976,53 @@
    ],
    "lemmas": [
     "Specs.Questions.asks_of_runT"
+   ]
+  },
+  {
+   "id": "Integer.parseInt.digits",
+   "method": "java/lang/Integer.parseInt:(Ljava/lang/String;)I",
+   "evidence": [
+    "jdk.Integer.parseInt",
+    "jdk.Character.digit"
+   ],
+   "statement": "In a heap in which String's classes are ready (StringReady) and Integer, Character and CharacterDataLatin1 are initialised with the JDK's values (DigitReady: DIGITS maps '0'..'9' to 0..9, instance is an object of the class): Character.digit(c, 10) of '0'..'9' returns its value, and Integer.parseInt(s) (and parseInt(s, 10)) of a string of one to nine decimal digits returns their value (decVal), changing nothing. Through the lifted bytecode of Integer.parseInt, Character.digit, CharacterData.of and CharacterDataLatin1.digit, and of String.length and charAt; in any program with the JDK's bytecode at these ids (IntProg). Not covered: signs, ten digits (values near the int range's ends), other radixes, characters that are not digits (NumberFormatException). Issue #16 stage 1: both of the JDK's HTTP clients read the status code and Content-Length with parseInt.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKInteger.parseInt_digits",
+    "Specs.JDKInteger.parseInt_radix10",
+    "Specs.JDKInteger.digit_calls"
+   ],
+   "lemmas": [
+    "Specs.JDKInteger.DigitReady.character",
+    "Specs.JDKInteger.DigitReady.integer",
+    "Specs.JDKInteger.DigitReady.latin1",
+    "Specs.JDKInteger.DigitReady.started2194",
+    "Specs.JDKInteger.IntProg.character",
+    "Specs.JDKInteger.IntProg.characterDataInit",
+    "Specs.JDKInteger.IntProg.characterDataLatin1",
+    "Specs.JDKInteger.IntProg.digitCI",
+    "Specs.JDKInteger.IntProg.digitII",
+    "Specs.JDKInteger.IntProg.integer",
+    "Specs.JDKInteger.IntProg.latin1Digit",
+    "Specs.JDKInteger.IntProg.latin1DigitSel",
+    "Specs.JDKInteger.IntProg.of",
+    "Specs.JDKInteger.IntProg.parseInt",
+    "Specs.JDKInteger.IntProg.parseIntRadix",
+    "Specs.JDKInteger.IntProg.toStrProg",
+    "Specs.JDKInteger.acc_step",
+    "Specs.JDKInteger.decVal_lt",
+    "Specs.JDKInteger.decVal_take_succ",
+    "Specs.JDKInteger.digit_char",
+    "Specs.JDKInteger.digit_facts",
+    "Specs.JDKInteger.foldl_lt",
+    "Specs.JDKInteger.intProg_gen",
+    "Specs.JDKInteger.latin1Digit_runs",
+    "Specs.JDKInteger.multmin_eq",
+    "Specs.JDKInteger.multmin_lt",
+    "Specs.JDKInteger.of_calls",
+    "Specs.JDKInteger.parse_loop",
+    "Specs.JDKInteger.sle_ofNat",
+    "Specs.JDKInteger.toInt_neg_small"
    ]
   }
  ]

@@ -56,7 +56,7 @@ theorem loop (env : Env) {h1 : Heap} {t vt L vL : Nat} {ct : I32} {dt dL : Array
   | zero =>
     intro i l4 l5 hik
     simp only [AReaches, «hexToDecimal».step, «hexToDecimal».step_b9]
-    refine ARun.callRet (length_runs env hr ht) rfl ?_
+    refine ARun.callRet (length_runs (strProg_gen env) hr ht) rfl ?_
     have hle : BitVec.sle (BitVec.ofNat 32 (fieldUnits ct dt).length) (BitVec.ofNat 32 i) = true := by
       rw [show i = (fieldUnits ct dt).length by omega]; simp [BitVec.sle_eq_decide]
     simp only [hle, Bool.cond_true]
@@ -67,20 +67,20 @@ theorem loop (env : Env) {h1 : Heap} {t vt L vL : Nat} {ct : I32} {dt dL : Array
   | succ k ih =>
     intro i l4 l5 hik
     simp only [AReaches, «hexToDecimal».step, «hexToDecimal».step_b9]
-    refine ARun.callRet (length_runs env hr ht) rfl ?_
+    refine ARun.callRet (length_runs (strProg_gen env) hr ht) rfl ?_
     have hlt : BitVec.sle (BitVec.ofNat 32 (fieldUnits ct dt).length) (BitVec.ofNat 32 i) = false := by
       simp [BitVec.sle_eq_decide, toInt_ofNat_small hn, toInt_ofNat_small (show i < 2 ^ 31 by omega)]
       omega
     simp only [hlt, Bool.cond_false]
     refine ARun.jump ?_
     simp only [«hexToDecimal».step, «hexToDecimal».step_b13]
-    obtain ⟨c, hc, hcr⟩ := charAt_runs env hr ht i (by omega)
+    obtain ⟨c, hc, hcr⟩ := charAt_runs (strProg_gen env) hr ht i (by omega)
     refine ARun.callRet hcr rfl ?_
     have hcm : c ∈ hexChars := hd c (List.mem_of_getElem? hc)
     have hc' : (fieldUnits ct dt)[i]'(by omega) = c := by
       rw [List.getElem?_eq_getElem (by omega)] at hc; exact Option.some.inj hc
     have hc256 := hexChars_lt c hcm
-    have hidx := indexOf_latin1_units env hr hL hLb (BitVec.ofNat 32 c)
+    have hidx := indexOf_latin1_units (strProg_gen env) hr hL hLb (BitVec.ofNat 32 c)
     have hcn : (BitVec.ofNat 32 c).toNat = c := by simp [BitVec.toNat_ofNat]; omega
     have h0 : (BitVec.ofNat 32 c).slt 0#32 = false := by
       simp [BitVec.slt_eq_decide, toInt_ofNat_small (show c < 2 ^ 31 by omega)]

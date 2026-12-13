@@ -7,8 +7,8 @@
   proved by induction with its invariant (`mismatch_loop`), and `regionMatches_runs` is the
   lemma of issue #10 for `String.regionMatches`.  The ids of the JDK's classes and methods are
   those of Gen (GenLang3/ids.tsv was seeded from Gen/ids.tsv), so the heap predicates of
-  `Specs/JDKString.lean` (`StrFields`, `StringReady`) apply here as they are; the lemmas about
-  runs are restated for this program (`coder_runs`, `length_runs`: the same proofs).
+  `Specs/JDKString.lean` (`StrFields`, `StringReady`) apply here as they are, and so do its
+  lemmas about runs, for this program has the JDK's bytecode at those ids (`strProg_lang3`).
   Evidence ids refer to `Specs/CommonsLang/registry.json`.
 -/
 import Specs.JDKString
@@ -42,51 +42,12 @@ theorem runs_interface_of_virtual {Q : Program} {i g a c : Nat} {fs : Array Valu
     rw [run_invoke_succ] at hrun ⊢
     simpa only [invokeStep, resolve, Heap.dispatchClass, hobj, hsub, Bool.cond_true] using hrun
 
-/-! ### `String.coder()` and `String.length()` in this program (the proofs of `Specs/JDKString.lean`) -/
+/-! ### The strings of the JDK in this program -/
 
-theorem coder_runs (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
-    (hr : StringReady h) (hf : StrFields h a va coder data) :
-    Runs (Prog env) (.invoke (.virtual java_lang_String.«coder».id) [.ref (.addr a)] h) (.returned (some (.int coder)) h) := by
-  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
-  obtain ⟨vs, hvs, hcs⟩ := hr.string
-  refine runs_virtual_of_select hobj rfl (java_lang_String.«coder».at_prog env) rfl ((java_lang_String.«coder».correct (Prog env) _ h _).2 ?_)
-  simp only [AReaches, java_lang_String.«coder».step, java_lang_String.«coder».step_b0]
-  refine ARun.initOk (JVM.init_started (P := Prog env) (c := 1) rfl hr.started1) ?_
-  simp only [Heap.withStatic, Heap.withStatics, hvs, hcs, RetTy.proj]
-  have hne : decide ((1#32 : I32) = 0#32) = false := by decide
-  simp only [hne, Bool.cond_false]
-  refine ARun.jump ?_
-  simp only [java_lang_String.«coder».step, java_lang_String.«coder».step_b2, Heap.withField, Heap.withObj, hobj, h1, RetTy.proj]
-  refine ARun.jump ?_
-  simp only [java_lang_String.«coder».step, java_lang_String.«coder».step_b6]
-  rcases hf.coder01 with rfl | rfl <;> exact ARun.halt
-
-theorem length_runs (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
-    (hr : StringReady h) (hf : StrFields h a va coder data) :
-    Runs (Prog env) (.invoke (.virtual java_lang_String.«length».id) [.ref (.addr a)] h)
-      (.returned (some (.int (BitVec.ofNat 32 (fieldUnits coder data).length))) h) := by
-  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
-  refine runs_virtual_of_select hobj rfl (java_lang_String.«length».at_prog env) rfl ((java_lang_String.«length».correct (Prog env) _ h _).2 ?_)
-  simp only [AReaches, java_lang_String.«length».step, java_lang_String.«length».step_b0, Heap.withField, Heap.withObj,
-    hobj, h0, RetTy.proj, Heap.withArrLen, hf.arr]
-  refine ARun.callRet (coder_runs env hr hf) rfl ?_
-  rw [fieldUnits_length hf.coder01]
-  have hs := hf.small
-  rcases hf.coder01 with rfl | rfl
-  · have : BitVec.sshiftRight (BitVec.ofNat 32 data.size) (BitVec.toNat ((0#32 : I32) &&& 31#32)) = BitVec.ofNat 32 data.size := by
-      simp
-    simp only [this, decide_true, Bool.cond_true]
-    exact ARun.halt
-  · have : BitVec.sshiftRight (BitVec.ofNat 32 data.size) (BitVec.toNat ((1#32 : I32) &&& 31#32)) = BitVec.ofNat 32 (data.size / 2) := by
-      have hm : (BitVec.ofNat 32 data.size).msb = false := by
-        rw [BitVec.msb_eq_decide]; simp [BitVec.toNat_ofNat]; omega
-      rw [BitVec.sshiftRight_eq_of_msb_false hm]
-      apply BitVec.eq_of_toNat_eq
-      simp [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat]
-      omega
-    have hd : decide ((1#32 : I32) = 0#32) = false := by decide
-    simp only [this, hd, Bool.cond_false]
-    exact ARun.halt
+/-- This program has the strings of the JDK at Gen's ids (`StrProg`, Specs/JDKProg.lean): the
+    lemmas of Specs/JDKString.lean about runs (`coder_runs`, `length_runs`, ...) hold in it. -/
+theorem strProg_lang3 (env : Env) : StrProg (Prog env) := by
+  constructor <;> first | rfl | exact ⟨_, rfl⟩
 
 /-- `CharSequence.length()` on a string: `String.length()`. -/
 theorem length_iface (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32}
@@ -94,7 +55,7 @@ theorem length_iface (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : A
     Runs (Prog env) (.invoke (.interface 2182 8360) [.ref (.addr a)] h)
       (.returned (some (.int (BitVec.ofNat 32 (fieldUnits coder data).length))) h) := by
   obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
-  obtain ⟨n, hrun⟩ := length_runs env hr hf
+  obtain ⟨n, hrun⟩ := length_runs (strProg_lang3 env) hr hf
   cases n with
   | zero => simp [run] at hrun
   | succ n =>
@@ -265,7 +226,7 @@ theorem regionMatches_runs (env : Env) {h : Heap} (hr : LangReady h) {s vs p vp 
   refine ARun.jump ?_
   simp only [java_lang_String.«regionMatches_ILjava_lang_StringII_Z».step,
     java_lang_String.«regionMatches_ILjava_lang_StringII_Z».step_b4]
-  have hl1 := length_runs env hr.str hs
+  have hl1 := length_runs (strProg_lang3 env) hr.str hs
   rw [lens] at hl1
   refine ARun.callRet hl1 rfl ?_
   have hz64 : BitVec.signExtend 64 (0#32 : I32) = 0#64 := by decide
@@ -274,7 +235,7 @@ theorem regionMatches_runs (env : Env) {h : Heap} (hr : LangReady h) {s vs p vp 
   refine ARun.jump ?_
   simp only [java_lang_String.«regionMatches_ILjava_lang_StringII_Z».step,
     java_lang_String.«regionMatches_ILjava_lang_StringII_Z».step_b14]
-  have hl2 := length_runs env hr.str hp
+  have hl2 := length_runs (strProg_lang3 env) hr.str hp
   rw [lenp] at hl2
   refine ARun.callRet hl2 rfl ?_
   have hle0 : BitVec.sle (lcmpVal (BitVec.signExtend 64 (0#32 : I32))
@@ -301,8 +262,8 @@ theorem regionMatches_runs (env : Env) {h : Heap} (hr : LangReady h) {s vs p vp 
     simp only [java_lang_String.«regionMatches_ILjava_lang_StringII_Z».step,
       java_lang_String.«regionMatches_ILjava_lang_StringII_Z».step_b30, Heap.withField, Heap.withObj, hobj, hpobj,
       h0, hp0, RetTy.proj]
-    refine ARun.callRet (coder_runs env hr.str hs) rfl ?_
-    refine ARun.callRet (coder_runs env hr.str hp) rfl ?_
+    refine ARun.callRet (coder_runs (strProg_lang3 env) hr.str hs) rfl ?_
+    refine ARun.callRet (coder_runs (strProg_lang3 env) hr.str hp) rfl ?_
     simp only [decide_true, Bool.not_true, Bool.cond_false]
     refine ARun.jump ?_
     have h01 : decide ((0#32 : I32) = 1#32) = false := by decide
