@@ -420,6 +420,17 @@
     729
    ],
    "quote": "Removes all of the elements from this list."
+  },
+  {
+   "id": "jdk.Map.computeIfAbsent",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/Map.java",
+   "lines": [
+    989,
+    989
+   ],
+   "quote": "If the specified key is not already associated with a value (or is mapped"
   }
  ],
  "claims": [
@@ -1209,6 +1220,21 @@
     "Specs.HttpHeadOne.StatesOK.keep",
     "Specs.HttpHeadOne.StatesOK.ne",
     "Specs.HttpHeaderAdd.FieldReady.keep4"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.more",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "map.computeIfAbsent(key, k -> new ArrayList<>()) through Map, on a HashMap that already has a table of 16 and whose size is below its threshold, for a LATIN1 string key whose bucket is empty: a new empty list, in a new node at that bucket; modCount and size one more; nothing else below the heap's size changes but the key's cached hash. The second field of a head goes this way when its name falls in another bucket.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.computeIfAbsent_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.mirrors_put"
    ]
   }
  ]
