@@ -374,11 +374,12 @@ theorem latin1Trim_cut (env : Env) {h : Heap} {va : Nat} {data : Array I32} {L E
     (hr : SBReady h) (harr : h.get? va = some (.iarr .byte data)) (hs : data.size < 2 ^ 31) (hc : Cut data L E)
     (hcut : L ≠ 0 ∨ E ≠ data.size) :
     ∃ h', Calls (GenHttp.Prog env) 2318 «trim».id [.ref (.addr va)] h (.returned (some (.ref (.addr h.size))) h') ∧
-      StrFields h' h.size (h.size + 1) 0#32 (Specs.JDKSubstring.ranged data L E) ∧ Frame h h' h.size ∧ h'.size = h.size + 2 := by
-  obtain ⟨h', hns, hsf, hfr, hsz⟩ := Specs.JDKSubstring.newString_calls (subProg_http env) hr harr hs L (E - L)
+      StrFields h' h.size (h.size + 1) 0#32 (Specs.JDKSubstring.ranged data L E) ∧ Frame h h' h.size ∧
+      h'.size = h.size + 2 ∧ Specs.JDKSubstring.Unhashed h' h.size := by
+  obtain ⟨h', hns, hsf, hfr, hsz, hun⟩ := Specs.JDKSubstring.newString_calls (subProg_http env) hr harr hs L (E - L)
     (by have := hc.lt; omega) (by have := hc.lt; have := hc.le; omega) (by have := hc.lt; omega)
   rw [show L + (E - L) = E by have := hc.lt; omega] at hsf
-  refine ⟨h', ?_, hsf, hfr, hsz⟩
+  refine ⟨h', ?_, hsf, hfr, hsz, hun⟩
   have hlt := hc.lt
   have hle := hc.le
   have hend : AReaches (GenHttp.Prog env) («trim».step (GenHttp.Prog env))
@@ -442,11 +443,11 @@ theorem trim_cut (env : Env) {h : Heap} {a va : Nat} {data : Array I32} {L E : N
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.java_lang_String.«trim».id) [.ref (.addr a)] h)
         (.returned (some (.ref (.addr h.size))) h') ∧
       StrFields h' h.size (h.size + 1) 0#32 (Specs.JDKSubstring.ranged data L E) ∧ Frame h h' h.size ∧
-      h'.size = h.size + 2 := by
+      h'.size = h.size + 2 ∧ Specs.JDKSubstring.Unhashed h' h.size := by
   obtain ⟨fs, hobj, h0, _⟩ := hf.obj
-  obtain ⟨h', hcl, hsf, hfr, hsz⟩ := latin1Trim_cut env hr hf.arr hf.small hc hcut
+  obtain ⟨h', hcl, hsf, hfr, hsz, hun⟩ := latin1Trim_cut env hr hf.arr hf.small hc hcut
   refine ⟨h', runs_virtual_of_select hobj rfl (GenHttp.java_lang_String.«trim».at_prog env) rfl
-    ((GenHttp.java_lang_String.«trim».correct _ _ h _).2 ?_), hsf, hfr, hsz⟩
+    ((GenHttp.java_lang_String.«trim».correct _ _ h _).2 ?_), hsf, hfr, hsz, hun⟩
   simp only [AReaches, GenHttp.java_lang_String.«trim».step, GenHttp.java_lang_String.«trim».step_b0]
   refine ARun.callRet (isLatin1_runs (strProg_http env) hr.str hf) rfl ?_
   simp only [decide_true, show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]

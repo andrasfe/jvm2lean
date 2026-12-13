@@ -604,7 +604,7 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   have hlen7 := length_runs (strProg_http env) hr7.str hsf7
   rw [hu] at hlen7
   -- (b86, b89) the code
-  obtain ⟨H8, hsub, hsf8, fr8, hsz8⟩ := substring_runs (subProg_http env) hr7 hsf7 9 12 (by omega) (by omega) (by omega)
+  obtain ⟨H8, hsub, hsf8, fr8, hsz8, -⟩ := substring_runs (subProg_http env) hr7 hsf7 9 12 (by omega) (by omega) (by omega)
   have k8 : Kept h H8 p b := k7.frame fr8
   have hunits : fieldUnits 0#32 (ranged d1 9 12) = (cs.drop 9).take 3 :=
     units_ranged hlen hd1 hsb.chars hbytes
