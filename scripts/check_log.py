@@ -7,7 +7,9 @@ the model never reads the log.  Both are properties of the text of the model, ch
 
 1. `env.answer` and `env.text` are called only in the helpers next to `Heap.ask`
    (JVM/Native.lean: `Heap.answer`, `Heap.answerText`, `Heap.answerAt`, ...), each of which logs
-   the question it asks — and in the few places listed in ALLOWED, with the reason.  The one
+   the question it asks — and in the few places listed in ALLOWED, with the reason; theorems
+   may name them (a proof about what a helper asked, e.g. JVM/Link.lean: no run evaluates a
+   proof).  The one
    helper that does not log (`Heap.answerUnlogged`: the schedule of the machine with threads,
    which `run`, and so `runT`, never asks) is called only in `Config.pick`; theorems may name it
    (a proof that unfolds `Config.pick`, e.g. JVM/Counter.lean: no run evaluates a proof).
@@ -73,7 +75,7 @@ def main():
                     in_doc = False
                 continue
             c = code(line)
-            if re.search(r"\benv\.(answer|text)\b", c) and d not in HELPERS and (rel, d) not in ALLOWED:
+            if re.search(r"\benv\.(answer|text)\b", c) and d not in HELPERS and (rel, d) not in ALLOWED and kind not in ("theorem", "lemma"):
                 errors.append(f"{rel}:{i}: a question to the environment outside the logging helpers ({d})")
             for f, callers in PURE.items():
                 if re.search(r"(?<![\w.])" + f + r"\s+\(?env\b", c) and d not in callers and name != "Props.lean":

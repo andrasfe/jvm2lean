@@ -211,11 +211,17 @@ outcome in the typical environment. What to expect:
   are modelled; Linux's epoll is not: there, run with the portable provider.
 - *Length.* A request and its response are some 10^7 to 10^8 instructions, TLS 10^8 and more
   (`tests/features/long.txt` lists such classes; mutation samples leave them out).
-- *Proofs.* None about such a pair yet: theorems are about `JVM.run`, on which a socket read
-  or accept is `unsupported`. A statement such as "the client's `get()` returns the
-  server's greeting" has to hold for every schedule of the machine with threads, which needs
-  proof support for reasoning over its interleavings (#14); what the client sent is not yet
-  in any record a statement can name (#4, stage 2).
+- *Proofs.* About the machine with threads (kernel-checked, for every environment):
+  what a run sends (`JVM/Trace.lean`: the native calls, with the bytes each write is to
+  send; `JVM/TraceSend.lean`), reasoning over interleavings (`JVM/RelyGuarantee.lean`,
+  `JVM/Counter.lean`), and two programs linked by a transport (`JVM/Link.lean`, #17): a client
+  and a server, each with a connection to another machine, are proved for every input
+  through the model's own `read0` and `write0` — with the environment's arrivals and counts —
+  and the pair, under a transport that delivers, makes the client return the server's
+  answer to its request (`pair_delivers`; `pair_mayCut` for connections that may end early).
+  The two are small hand-written programs whose connections are already made; a statement
+  such as "the JDK client's `get()` returns the server's greeting" goes through the JDK's
+  socket and HTTP stacks, which no proof covers yet.
 
 A second subject with proofs: a slice of Apache Commons Lang (`scripts/lang3.lock`; the
 classes `StringUtils`, `Strings`, `CharSequenceUtils`) is converted by
@@ -242,6 +248,7 @@ real JVM, down to the fields of every object involved.
 | `JVM/Steps.lean`, `Threads.lean`, `ThreadsOne.lean` | the semantics one step at a time (proved equal to `JVM.run`), the machine with several threads built from those steps (trusted), and the proof that on one thread it is `JVM.run` |
 | `JVM/Lift.lean`, `Facts.lean`, `Tactics.lean`, `Props.lean` | lifting theory, proof automation, properties of the model (kernel-checked) |
 | `JVM/RelyGuarantee.lean` | statements about the machine with threads: its runs (`RunsT`), moves and reachability, invariants, rely and guarantee (kernel-checked) |
+| `JVM/Trace.lean`, `TraceSend.lean`, `Counter.lean`, `Link.lean` | what a run asks and sends (`runT`, `runThreadsT`); examples: a write's bytes, a counter under a lock, two programs linked by a transport (kernel-checked) |
 | `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |
 | `GenLang3/` | the same for the second subject (`scripts/lang3.lock`); only `ids.tsv` is committed |
 | `Specs/` | claims with citations, proofs, counterexamples; `Tests.lean` is generated |
