@@ -1312,6 +1312,26 @@
     "Specs.HttpTwo.upc_lt",
     "Specs.HttpTwo.upper_runs"
    ]
+  },
+  {
+   "id": "TreeMap.put.secondKey",
+   "method": "java/util/TreeMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "put(k, v) on a TreeMap ordered by CASE_INSENSITIVE_ORDER whose only entry is its black root, for a name k (tchars without capitals) that differs from the root's key: null; a new red entry (k, v) under the root — its left child if k comes first (by the first differing character), its right child otherwise; the root stays black (fixAfterInsertion stops at a black parent); the map's size and modCount one more. Through the lifted put, addEntry, fixAfterInsertion, the Entry constructor and the comparator.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.treePut_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.addEntry_runs",
+    "Specs.HttpTwo.ciCompare_diff",
+    "Specs.HttpTwo.entryInitP_runs",
+    "Specs.HttpTwo.fixBlack_runs",
+    "Specs.HttpTwo.toInt_sub_small"
+   ]
   }
  ]
 }

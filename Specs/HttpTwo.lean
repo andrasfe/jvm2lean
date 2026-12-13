@@ -998,4 +998,248 @@ theorem compareToCI_diff (env : Env) {h : Heap} {a1 a2 ia k0 : Nat} {d1 d2 : Arr
   refine ARun.jump ?_
   exact loop k0 0 .top .top (by omega)
 
+/-! ### `TreeMap.put` into a map with one entry -/
+
+/-- **`CASE_INSENSITIVE_ORDER.compare(s1, s2)`** of two names as in `compareToCI_diff`. -/
+theorem ciCompare_diff (env : Env) {h : Heap} {cmp s1 s2 va1 va2 ia k0 : Nat} {cfs : Array Value} {d1 d2 : Array I32}
+    (hr : StringReady h) (hM : h.started 2251 = true) (hLR : LatinReady h ia) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hf1 : StrFields h s1 va1 0#32 d1) (hf2 : StrFields h s2 va2 0#32 d2) (b1 : ByteVals d1) (b2 : ByteVals d2)
+    (k1 : k0 < d1.size) (k2 : k0 < d2.size) (heq : ∀ i < k0, ubyte d1 i = ubyte d2 i) (hdiff : ubyte d1 k0 ≠ ubyte d2 k0)
+    (t1 : ubyte d1 k0 ∈ tchars) (t2 : ubyte d2 k0 ∈ tchars) (n1 : NoCap (ubyte d1 k0)) (n2 : NoCap (ubyte d2 k0)) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3477 17832) [.ref (.addr cmp), .ref (.addr s1), .ref (.addr s2)] h)
+      (.returned (some (.int (BitVec.ofNat 32 (ubyte d1 k0) - BitVec.ofNat 32 (ubyte d2 k0)))) h) := by
+  obtain ⟨sfs1, so1, s10, -⟩ := hf1.obj
+  obtain ⟨sfs2, so2, s20, -⟩ := hf2.obj
+  have hci := compareToCI_diff env hr.latin1 hM hLR hf1.arr hf2.arr b1 b2 hf1.small hf2.small k1 k2 heq hdiff t1 t2 n1 n2
+  have hstr : Runs (GenHttp.Prog env) (.invoke (.virtual 9559) [.ref (.addr cmp), .ref (.addr s1), .ref (.addr s2)] h)
+      (.returned (some (.int (BitVec.ofNat 32 (ubyte d1 k0) - BitVec.ofNat 32 (ubyte d2 k0)))) h) := by
+    refine runs_virtual_of_select hc rfl (GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».at_prog env) rfl ((GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».correct _ _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step_b0, Heap.withField, Heap.withObj, so1, s10, so2, s20, RetTy.proj]
+    refine ARun.callRet (coder_runs (strProg_http env) hr hf1) rfl ?_
+    refine ARun.callRet (coder_runs (strProg_http env) hr hf2) rfl ?_
+    simp only [decide_true, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step_b13, decide_true, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step_b15]
+    refine ARun.callRet hci rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_StringLjava_lang_String_I».step_b22]
+    exact ARun.halt
+  refine runs_interface_of_select hc rfl rfl (GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_ObjectLjava_lang_Object_I».at_prog env) rfl ((GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_ObjectLjava_lang_Object_I».correct _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_ObjectLjava_lang_Object_I».step, GenHttp.java_lang_String_S_CaseInsensitiveComparator.«compare_Ljava_lang_ObjectLjava_lang_Object_I».step_b0, Heap.withAssignable, Heap.tyOf?, so1, so2,
+    show (GenHttp.Prog env).subTy (.cls 1) (.cls 1) = true from rfl, Bool.cond_true]
+  exact ARun.callRet hstr rfl ARun.halt
+
+/-- An entry as `new Entry<>(key, value, parent)` makes it. -/
+def entryOfP (k v : Nat) (par : Ref) : Array Value :=
+  (((#[.ref .null, .ref .null, .ref .null, .ref .null, .ref .null, .int 0#32].setIfInBounds 5 (.int (1#32 &&& 1#32))).setIfInBounds 0
+    (.ref (.addr k))).setIfInBounds 1 (.ref (.addr v))).setIfInBounds 4 (.ref par)
+
+theorem entryInitP_runs (env : Env) {h : Heap} {e k v : Nat} (par : Ref)
+    (he : h.get? e = some (.obj 3745 #[.ref .null, .ref .null, .ref .null, .ref .null, .ref .null, .int 0#32])) :
+    Runs (GenHttp.Prog env) (.invoke (.special 19913) [.ref (.addr e), .ref (.addr k), .ref (.addr v), .ref par] h)
+      (.returned none (h.put e (.obj 3745 (entryOfP k v par)))) := by
+  have hel := get?_lt he
+  refine runs_special (GenHttp.java_util_TreeMap_S_Entry.«new».at_prog env) rfl ((GenHttp.java_util_TreeMap_S_Entry.«new».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_TreeMap_S_Entry.«new».step, GenHttp.java_util_TreeMap_S_Entry.«new».step_b0]
+  refine ARun.callRet (objectInit_runs env h e) rfl ?_
+  simp only [Heap.withObj, he, get?_put_self, size_put, hel, put_put]
+  exact ARun.halt
+
+/-- **`fixAfterInsertion(x)`** for an entry `x` (not the root) whose parent is black: `x` red, the
+    root black. -/
+theorem fixBlack_runs (env : Env) {h : Heap} {t x par r : Nat} {tfs xfs pfs rfs : Array Value}
+    (ht : h.get? t = some (.obj 3742 tfs)) (hr : tfs[3]? = some (.ref (.addr r))) (hxr : x ≠ r)
+    (hx : h.get? x = some (.obj 3745 xfs)) (hx4 : xfs[4]? = some (.ref (.addr par))) (hpar : h.get? par = some (.obj 3745 pfs))
+    (hp5 : pfs[5]? = some (.int (1#32 &&& 1#32))) (hxp : x ≠ par) (hrr : h.get? r = some (.obj 3745 rfs)) :
+    Runs (GenHttp.Prog env) (.invoke (.special 20010) [.ref (.addr t), .ref (.addr x)] h)
+      (.returned none ((h.put x (.obj 3745 (xfs.setIfInBounds 5 (.int (0#32 &&& 1#32))))).put r
+          (.obj 3745 (rfs.setIfInBounds 5 (.int (1#32 &&& 1#32)))))) := by
+  have hxl := get?_lt hx
+  have ntx : t ≠ x := by intro e; rw [e, hx] at ht; cases ht
+  have nrx : r ≠ x := Ne.symm hxr
+  refine runs_special (GenHttp.java_util_TreeMap.«fixAfterInsertion».at_prog env) rfl ((GenHttp.java_util_TreeMap.«fixAfterInsertion».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_TreeMap.«fixAfterInsertion».step, GenHttp.java_util_TreeMap.«fixAfterInsertion».step_b0, Heap.withObj, hx]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_TreeMap.«fixAfterInsertion».step, GenHttp.java_util_TreeMap.«fixAfterInsertion».step_b3, show decide (Ref.addr x = Ref.null) = false by simp, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_TreeMap.«fixAfterInsertion».step, GenHttp.java_util_TreeMap.«fixAfterInsertion».step_b5, Heap.withField, Heap.withObj, get?_put_ne ntx, ht, hr, RetTy.proj,
+    show decide (Ref.addr x = Ref.addr r) = false by simp [hxr], Bool.cond_false]
+  refine ARun.jump ?_
+  have hpar' : (h.put x (.obj 3745 (xfs.setIfInBounds 5 (.int (0#32 &&& 1#32))))).get? par = some (.obj 3745 pfs) := by
+    rw [get?_put_ne (Ne.symm hxp)]; exact hpar
+  simp only [GenHttp.java_util_TreeMap.«fixAfterInsertion».step, GenHttp.java_util_TreeMap.«fixAfterInsertion».step_b9, Heap.withField, Heap.withObj, get?_put_self hxl, setIf_other (show 5 ≠ 4 by decide),
+    hx4, RetTy.proj, hpar', hp5, show decide ((1#32 &&& 1#32 : I32) = 0#32) = false by decide, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_TreeMap.«fixAfterInsertion».step, GenHttp.java_util_TreeMap.«fixAfterInsertion».step_b122, Heap.withField, Heap.withObj, get?_put_ne ntx, ht, hr, RetTy.proj,
+    get?_put_ne nrx, hrr]
+  exact ARun.halt
+
+/-- The root's fields once the new entry `n` is its left (`left` true) or right child. -/
+def childSet (rfs : Array Value) (left : Bool) (n : Nat) : Array Value :=
+  rfs.setIfInBounds (bif left then 2 else 3) (.ref (.addr n))
+
+/-- **`addEntry(key, value, parent, addToLeft)`** with `parent` the black root of a map: a new red
+    entry under it; the map's size and `modCount` one more. -/
+theorem addEntry_runs (env : Env) {h : Heap} {t r k v : Nat} {tfs rfs : Array Value} {sz tm : I32} (left : Bool)
+    (hE : h.started 3745 = true) (ht : h.get? t = some (.obj 3742 tfs)) (ht3 : tfs[3]? = some (.ref (.addr r)))
+    (ht4 : tfs[4]? = some (.int sz)) (ht5 : tfs[5]? = some (.int tm))
+    (hr : h.get? r = some (.obj 3745 rfs)) (hr5 : rfs[5]? = some (.int (1#32 &&& 1#32))) (hrsz : 6 ≤ rfs.size) :
+    Runs (GenHttp.Prog env) (.invoke (.special 19989) [.ref (.addr t), .ref (.addr k), .ref (.addr v), .ref (.addr r),
+        .int (bif left then 1#32 else 0#32)] h)
+      (.returned none (((((((h.alloc (.obj 3745 #[.ref .null, .ref .null, .ref .null, .ref .null, .ref .null, .int 0#32])).put h.size
+        (.obj 3745 (entryOfP k v (.addr r)))).put r (.obj 3745 (childSet rfs left h.size))).put h.size
+        (.obj 3745 ((entryOfP k v (.addr r)).setIfInBounds 5 (.int (0#32 &&& 1#32))))).put r
+        (.obj 3745 ((childSet rfs left h.size).setIfInBounds 5 (.int (1#32 &&& 1#32))))).put t
+        (.obj 3742 (tfs.setIfInBounds 4 (.int (sz + 1#32))))).put t
+        (.obj 3742 ((tfs.setIfInBounds 4 (.int (sz + 1#32))).setIfInBounds 5 (.int (tm + 1#32)))))) := by
+  have hfl : (GenHttp.Prog env).fieldsOf 3745 = #[.ref .null, .ref .null, .ref .null, .ref .null, .ref .null, .int 0#32] := by
+    kernel_rfl
+  have htl := get?_lt ht
+  have hrl := get?_lt hr
+  have ntr : t ≠ r := by intro e; rw [e, hr] at ht; cases ht
+  obtain ⟨H0, eH0⟩ : ∃ y, y = h.alloc (.obj 3745 #[.ref .null, .ref .null, .ref .null, .ref .null, .ref .null, .int 0#32]) :=
+    ⟨_, rfl⟩
+  have hent := entryInitP_runs env (h := H0) (e := h.size) (k := k) (v := v) (.addr r) (by rw [eH0]; exact get?_alloc_self _ _)
+  obtain ⟨H1, eH1⟩ : ∃ y, y = H0.put h.size (.obj 3745 (entryOfP k v (.addr r))) := ⟨_, rfl⟩
+  rw [← eH1] at hent
+  have s1 : H1.size = h.size + 1 := by rw [eH1, size_put, eH0, size_alloc]
+  have k1 : ∀ x, x < h.size → H1.get? x = h.get? x := fun x hx => by rw [eH1, get?_put_ne (by omega), eH0, get?_alloc_lt hx]
+  have hr1 : H1.get? r = some (.obj 3745 rfs) := by rw [k1 r hrl]; exact hr
+  have ht1 : H1.get? t = some (.obj 3742 tfs) := by rw [k1 t htl]; exact ht
+  have hn1 : H1.get? h.size = some (.obj 3745 (entryOfP k v (.addr r))) := by rw [eH1]; exact get?_put_self (by rw [eH0, size_alloc]; omega)
+  obtain ⟨H2, eH2⟩ : ∃ y, y = H1.put r (.obj 3745 (childSet rfs left h.size)) := ⟨_, rfl⟩
+  have hcs5 : (childSet rfs left h.size)[5]? = some (.int (1#32 &&& 1#32)) := by
+    cases left <;> simp only [childSet, Bool.cond_true, Bool.cond_false] <;> rw [setIf_other (by decide)] <;> exact hr5
+  have hfix := fixBlack_runs env (h := H2) (t := t) (x := h.size) (par := r) (r := r)
+    (by rw [eH2, get?_put_ne ntr]; exact ht1) ht3 (by omega) (by rw [eH2, get?_put_ne (by omega)]; exact hn1)
+    (by simp only [entryOfP]; rw [setIf_self (by simp)]) (by rw [eH2]; exact get?_put_self (by rw [s1]; omega)) hcs5 (by omega)
+    (by rw [eH2]; exact get?_put_self (by rw [s1]; omega))
+  refine runs_special (GenHttp.java_util_TreeMap.«addEntry».at_prog env) rfl ((GenHttp.java_util_TreeMap.«addEntry».correct _ _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_TreeMap.«addEntry».step, GenHttp.java_util_TreeMap.«addEntry».step_b0, hfl]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hE) ?_
+  rw [← eH0]
+  refine ARun.callRet hent rfl ?_
+  have ht3' : ((H2.put h.size (.obj 3745 ((entryOfP k v (.addr r)).setIfInBounds 5 (.int (0#32 &&& 1#32))))).put r
+      (.obj 3745 ((childSet rfs left h.size).setIfInBounds 5 (.int (1#32 &&& 1#32))))).get? t = some (.obj 3742 tfs) := by
+    rw [get?_put_ne ntr, get?_put_ne (by omega), eH2, get?_put_ne ntr]; exact ht1
+  have htl3 := get?_lt ht3'
+  cases left
+  · simp only [Bool.cond_false, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_TreeMap.«addEntry».step, GenHttp.java_util_TreeMap.«addEntry».step_b13, Heap.withObj, hr1]
+    rw [show H1.put r (.obj 3745 (rfs.setIfInBounds 3 (.ref (.addr h.size)))) = H2 by rw [eH2]; rfl]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_TreeMap.«addEntry».step, GenHttp.java_util_TreeMap.«addEntry».step_b16]
+    refine ARun.callRet hfix rfl ?_
+    simp only [Heap.withField, Heap.withObj, ht3', ht4, RetTy.proj, get?_put_self htl3, setIf_other (show 4 ≠ 5 by decide), ht5]
+    rw [eH2, eH1, eH0]
+    exact ARun.halt
+  · simp only [Bool.cond_true, show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_TreeMap.«addEntry».step, GenHttp.java_util_TreeMap.«addEntry».step_b9, Heap.withObj, hr1]
+    rw [show H1.put r (.obj 3745 (rfs.setIfInBounds 2 (.ref (.addr h.size)))) = H2 by rw [eH2]; rfl]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_TreeMap.«addEntry».step, GenHttp.java_util_TreeMap.«addEntry».step_b16]
+    refine ARun.callRet hfix rfl ?_
+    simp only [Heap.withField, Heap.withObj, ht3', ht4, RetTy.proj, get?_put_self htl3, setIf_other (show 4 ≠ 5 by decide), ht5]
+    rw [eH2, eH1, eH0]
+    exact ARun.halt
+
+theorem toInt_sub_small (a b : Nat) (ha : a < 128) (hb : b < 128) :
+    (BitVec.ofNat 32 a - BitVec.ofNat 32 b : I32).toInt = (a : Int) - b := by
+  rw [BitVec.toInt_eq_toNat_bmod, BitVec.toNat_sub]
+  simp [BitVec.toNat_ofNat]
+  rw [Int.bmod_def]
+  split <;> omega
+
+/-- The heap after `put(k, v)` into a map `t` whose root `r` is its only entry. -/
+def treePut2 (h : Heap) (t r k v : Nat) (tfs rfs : Array Value) (sz tm : I32) (left : Bool) : Heap :=
+  ((((((h.alloc (.obj 3745 #[.ref .null, .ref .null, .ref .null, .ref .null, .ref .null, .int 0#32])).put h.size
+    (.obj 3745 (entryOfP k v (.addr r)))).put r (.obj 3745 (childSet rfs left h.size))).put h.size
+    (.obj 3745 ((entryOfP k v (.addr r)).setIfInBounds 5 (.int (0#32 &&& 1#32))))).put r
+    (.obj 3745 ((childSet rfs left h.size).setIfInBounds 5 (.int (1#32 &&& 1#32))))).put t
+    (.obj 3742 (tfs.setIfInBounds 4 (.int (sz + 1#32))))).put t
+    (.obj 3742 ((tfs.setIfInBounds 4 (.int (sz + 1#32))).setIfInBounds 5 (.int (tm + 1#32))))
+
+/-- **`map.put(k, v)`** on a `TreeMap` ordered by `CASE_INSENSITIVE_ORDER` whose only entry `r` has
+    the key `k0`, for a name `k` that differs from `k0` first at `kk`: null; a new entry, the root's
+    left child if `k` comes first, its right child otherwise. -/
+theorem treePut_more (env : Env) {h : Heap} {t cmp r k0 k v ia va va0 kk : Nat} {tfs cfs rfs : Array Value} {sz tm : I32}
+    {d d0 : Array I32}
+    (hr : StringReady h) (hM : h.started 2251 = true) (hLR : LatinReady h ia) (hE : h.started 3745 = true)
+    (ht : h.get? t = some (.obj 3742 tfs)) (ht2 : tfs[2]? = some (.ref (.addr cmp))) (ht3 : tfs[3]? = some (.ref (.addr r)))
+    (ht4 : tfs[4]? = some (.int sz)) (ht5 : tfs[5]? = some (.int tm)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hroot : h.get? r = some (.obj 3745 rfs)) (hr0 : rfs[0]? = some (.ref (.addr k0))) (hr2 : rfs[2]? = some (.ref .null))
+    (hr3 : rfs[3]? = some (.ref .null)) (hr5 : rfs[5]? = some (.int (1#32 &&& 1#32))) (hrsz : 6 ≤ rfs.size)
+    (hk : StrFields h k va 0#32 d) (hk0 : StrFields h k0 va0 0#32 d0) (b1 : ByteVals d) (b2 : ByteVals d0)
+    (k1 : kk < d.size) (k2 : kk < d0.size) (heq : ∀ i < kk, ubyte d i = ubyte d0 i) (hdiff : ubyte d kk ≠ ubyte d0 kk)
+    (t1 : ubyte d kk ∈ tchars) (t2 : ubyte d0 kk ∈ tchars) (n1 : NoCap (ubyte d kk)) (n2 : NoCap (ubyte d0 kk)) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 20032) [.ref (.addr t), .ref (.addr k), .ref (.addr v)] h)
+      (.returned (some (.ref .null)) (treePut2 h t r k v tfs rfs sz tm (decide (ubyte d kk < ubyte d0 kk)))) := by
+  have hcmp := ciCompare_diff env hr hM hLR hc hk hk0 b1 b2 k1 k2 heq hdiff t1 t2 n1 n2
+  have a128 := n1.1
+  have b128 := n2.1
+  have hti := toInt_sub_small _ _ a128 b128
+  have hroot' := hroot
+  have hp3 : Runs (GenHttp.Prog env) (.invoke (.special 20033) [.ref (.addr t), .ref (.addr k), .ref (.addr v), .int 1#32] h)
+      (.returned (some (.ref .null)) (treePut2 h t r k v tfs rfs sz tm (decide (ubyte d kk < ubyte d0 kk)))) := by
+    refine runs_special (GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».at_prog env) rfl ((GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».correct _ _ _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b0, Heap.withField, Heap.withObj, ht, ht3, RetTy.proj,
+      show decide (Ref.addr r = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b11, Heap.withField, Heap.withObj, ht, ht2, RetTy.proj,
+      show decide (Ref.addr cmp = Ref.null) = false by simp, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b16, Heap.withField, Heap.withObj, hroot, hr0, RetTy.proj]
+    refine ARun.callRet hcmp rfl ?_
+    by_cases hlt : ubyte d kk < ubyte d0 kk
+    · have s1 : BitVec.sle 0#32 (BitVec.ofNat 32 (ubyte d kk) - BitVec.ofNat 32 (ubyte d0 kk) : I32) = false := by
+        rw [BitVec.sle_eq_decide, hti]; simp; omega
+      simp only [s1, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b26, Heap.withField, Heap.withObj, hroot, hr2, RetTy.proj]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b48, decide_true, Bool.not_true, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b50]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b90, s1, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b96]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b99]
+      have ha := addEntry_runs env (k := k) (v := v) true hE ht ht3 ht4 ht5 hroot hr5 hrsz
+      simp only [Bool.cond_true] at ha
+      simp only [hlt, decide_true]
+      exact ARun.callRet ha rfl ARun.halt
+    · have hgt : ubyte d0 kk < ubyte d kk := by omega
+      have s1 : BitVec.sle 0#32 (BitVec.ofNat 32 (ubyte d kk) - BitVec.ofNat 32 (ubyte d0 kk) : I32) = true := by
+        rw [BitVec.sle_eq_decide, hti]; simp; omega
+      have s2 : BitVec.sle (BitVec.ofNat 32 (ubyte d kk) - BitVec.ofNat 32 (ubyte d0 kk) : I32) 0#32 = false := by
+        rw [BitVec.sle_eq_decide, hti]; simp; omega
+      simp only [s1, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b30, s2, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b32, Heap.withField, Heap.withObj, hroot, hr3, RetTy.proj]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b48, decide_true, Bool.not_true, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b50]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b90, s1, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b98]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_ObjectZ_Ljava_lang_Object».step_b99]
+      have ha := addEntry_runs env (k := k) (v := v) false hE ht ht3 ht4 ht5 hroot hr5 hrsz
+      simp only [Bool.cond_false] at ha
+      simp only [hlt, decide_false]
+      exact ARun.callRet ha rfl ARun.halt
+  refine runs_virtual_of_select ht rfl (GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_Object_Ljava_lang_Object».at_prog env) rfl ((GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_Object_Ljava_lang_Object».correct _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_Object_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_Object_Ljava_lang_Object».step_b0]
+  exact ARun.callRet hp3 rfl ARun.halt
+
 end Specs.HttpTwo
