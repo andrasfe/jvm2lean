@@ -1503,4 +1503,95 @@ theorem lambda0_more (env : Env) {h : Heap} {f T O k ka VL va vs vva A cmp mo r 
     · rw [u45.objs _ (by omega) (by simp; omega), t4e]
     · rw [u45.objs _ (by omega) (by simp; omega), u4.objs _ (by omega) (by simp; omega), l3]
 
+/-! ### `HashMap.forEach` over two entries -/
+
+/-- `HashMap.forEach` at a bucket holding one node: the action's run on its key and value, then on. -/
+theorem fe_bucket (env : Env) {X X' : Heap} {m act tb node k VL i : Nat} {d : Array Ref} {t : Ty} {mc hash : I32}
+    {o : Outcome} (htab : X.get? tb = some (.rarr t d)) (hd : d.size = 16) (hi : i < 16)
+    (hdi : d[i]? = some (.addr node)) (hn : X.get? node = some (.obj 3548 (nodeFields hash (.addr k) (.addr VL) .null)))
+    (hrun : Runs (GenHttp.Prog env) (.invoke (.interface 3935 21478) [.ref (.addr act), .ref (.addr k), .ref (.addr VL)] X)
+      (.returned none X'))
+    (hn1 : X'.get? node = X.get? node)
+    (hnext : ∀ l7, AReaches (GenHttp.Prog env) (GenHttp.java_util_HashMap.«forEach».step (GenHttp.Prog env))
+      (.b24 (.addr m) (.addr act) (.addr tb) mc (.addr tb) (BitVec.ofNat 32 16) (BitVec.ofNat 32 (i + 1)) l7) X' o) :
+    ∀ l7, AReaches (GenHttp.Prog env) (GenHttp.java_util_HashMap.«forEach».step (GenHttp.Prog env))
+      (.b24 (.addr m) (.addr act) (.addr tb) mc (.addr tb) (BitVec.ofNat 32 16) (BitVec.ofNat 32 i) l7) X o := by
+  intro l7
+  have hat : d.getD i .null = .addr node := by simp [Array.getD, show i < d.size by omega]; simpa [show i < d.size by omega] using hdi
+  simp only [AReaches, GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b24, Specs.JDKBuffer.sle_ofNat' 16 i (by omega) (by omega),
+    show decide (16 ≤ i) = false by simp; omega, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b27, Heap.withRArr, htab, hd, inBounds_ofNat i 16 hi (by omega), Bool.cond_true,
+    show (BitVec.ofNat 32 i : I32).toNat = i by simp [BitVec.toNat_ofNat]; omega, hat]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b31, show decide (Ref.addr node = Ref.null) = false by simp, Bool.cond_false]
+  refine ARun.jump ?_
+  have nf1 : (nodeFields hash (.addr k) (.addr VL) .null)[1]? = some (.ref (.addr k)) := rfl
+  have nf2 : (nodeFields hash (.addr k) (.addr VL) .null)[2]? = some (.ref (.addr VL)) := rfl
+  have nf3 : (nodeFields hash (.addr k) (.addr VL) .null)[3]? = some (.ref .null) := rfl
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b33, Heap.withField, Heap.withObj, hn, nf1, nf2, RetTy.proj]
+  refine ARun.callRet hrun rfl ?_
+  simp only [Heap.withField, Heap.withObj, hn1, hn, nf3, RetTy.proj]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b31, decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b43]
+  refine ARun.jump ?_
+  rw [Specs.JDKBuffer.ofNat_add]
+  exact hnext _
+
+/-- **`map.forEach(action)`** (through `Map`) on a `HashMap` with two entries, in buckets `i1 < i2`
+    of a table of 16: the action on the first, then on the second; for runs that leave the map,
+    its table and the two nodes as they were. -/
+theorem forEach_two (env : Env) {h h1 h2 : Heap} {m tb n1 n2 act k1 V1 k2 V2 i1 i2 : Nat} {mfs : Array Value} {d : Array Ref}
+    {mc sz hs1 hs2 : I32}
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref (.addr tb))) (hm4 : mfs[4]? = some (.int sz))
+    (hsz : BitVec.sle sz 0#32 = false) (hm5 : mfs[5]? = some (.int mc))
+    (htb : h.get? tb = some (.rarr (.cls 3548) d)) (hd : d.size = 16) (h12 : i1 < i2) (hi2 : i2 < 16)
+    (hd1 : d[i1]? = some (.addr n1)) (hd2 : d[i2]? = some (.addr n2))
+    (hnull : ∀ j, j < 16 → j ≠ i1 → j ≠ i2 → d[j]? = some .null)
+    (hn1 : h.get? n1 = some (.obj 3548 (nodeFields hs1 (.addr k1) (.addr V1) .null)))
+    (hn2 : h.get? n2 = some (.obj 3548 (nodeFields hs2 (.addr k2) (.addr V2) .null)))
+    (r1 : Runs (GenHttp.Prog env) (.invoke (.interface 3935 21478) [.ref (.addr act), .ref (.addr k1), .ref (.addr V1)] h)
+      (.returned none h1))
+    (r2 : Runs (GenHttp.Prog env) (.invoke (.interface 3935 21478) [.ref (.addr act), .ref (.addr k2), .ref (.addr V2)] h1)
+      (.returned none h2))
+    (km1 : h1.get? m = h.get? m) (kt1 : h1.get? tb = h.get? tb) (kn11 : h1.get? n1 = h.get? n1) (kn21 : h1.get? n2 = h.get? n2)
+    (km2 : h2.get? m = h.get? m) (kt2 : h2.get? tb = h.get? tb) (kn22 : h2.get? n2 = h.get? n2) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3636 19120) [.ref (.addr m), .ref (.addr act)] h) (.returned none h2) := by
+  have hend : ∀ l7, AReaches (GenHttp.Prog env) (GenHttp.java_util_HashMap.«forEach».step (GenHttp.Prog env))
+      (.b24 (.addr m) (.addr act) (.addr tb) mc (.addr tb) (BitVec.ofNat 32 16) (BitVec.ofNat 32 (i2 + 1 + (15 - i2))) l7)
+      h2 (.returned none h2) := by
+    intro l7
+    rw [show i2 + 1 + (15 - i2) = 16 by omega]
+    simp only [AReaches, GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b24, show BitVec.sle (BitVec.ofNat 32 16 : I32) (BitVec.ofNat 32 16) = true by decide,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b45, Heap.withField, Heap.withObj, km2, hm, hm5, RetTy.proj, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b53]
+    exact ARun.halt
+  have s3 := fe_skip env (X := h2) (mref := .addr m) (act := .addr act) (mc := mc) (by rw [kt2]; exact htb) hd
+    (.returned none h2) (15 - i2) (i2 + 1) (by omega) (fun j hj1 hj2 => hnull j (by omega) (by omega) (by omega)) hend
+  have b2 := fe_bucket env (X := h1) (m := m) (act := act) (tb := tb) (mc := mc) (by rw [kt1]; exact htb) hd hi2 hd2
+    (by rw [kn21]; exact hn2) r2 (by rw [kn22, kn21]) (by rw [show i2 + 1 = i2 + 1 + 0 from rfl]; simpa using s3)
+  have s2 := fe_skip env (X := h1) (mref := .addr m) (act := .addr act) (mc := mc) (by rw [kt1]; exact htb) hd
+    (.returned none h2) (i2 - (i1 + 1)) (i1 + 1) (by omega) (fun j hj1 hj2 => hnull j (by omega) (by omega) (by omega))
+    (by rw [show i1 + 1 + (i2 - (i1 + 1)) = i2 by omega]; exact b2)
+  have b1 := fe_bucket env (X := h) (m := m) (act := act) (tb := tb) (mc := mc) htb hd (by omega) hd1 hn1 r1 kn11 s2
+  have s1 := fe_skip env (X := h) (mref := .addr m) (act := .addr act) (mc := mc) htb hd (.returned none h2) i1 0 (by omega)
+    (fun j hj1 hj2 => hnull j (by omega) (by omega) (by omega)) (by rw [Nat.zero_add]; exact b1)
+  refine runs_interface_of_select hm rfl rfl (GenHttp.java_util_HashMap.«forEach».at_prog env) rfl ((GenHttp.java_util_HashMap.«forEach».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b0, show decide (Ref.addr act = Ref.null) = false by simp, Bool.not_false,
+    Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b6, Heap.withField, Heap.withObj, hm, hm4, RetTy.proj, hsz, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b9, Heap.withField, Heap.withObj, hm, hm2, RetTy.proj,
+    show decide (Ref.addr tb = Ref.null) = false by simp, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_HashMap.«forEach».step, GenHttp.java_util_HashMap.«forEach».step_b14, Heap.withField, Heap.withObj, hm, hm5, RetTy.proj, Heap.withArrLen, htb, hd]
+  refine ARun.jump ?_
+  exact s1 _
+
 end Specs.HttpTwo

@@ -1352,6 +1352,21 @@
     "Specs.HttpTwo.lambda1_more",
     "Specs.HttpTwo.treePut2_facts"
    ]
+  },
+  {
+   "id": "HashMap.forEach.two",
+   "method": "java/util/HashMap.forEach:(Ljava/util/function/BiConsumer;)V",
+   "evidence": [
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "map.forEach(action) through Map on a HashMap with two entries in different buckets of a table of 16: the action runs on the entry of the lower bucket, then on the other (buckets in index order), for runs that leave the map, its table and the nodes as they were.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.forEach_two"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.fe_bucket"
+   ]
   }
  ]
 }
