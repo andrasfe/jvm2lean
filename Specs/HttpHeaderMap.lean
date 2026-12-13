@@ -362,9 +362,10 @@ def addedHeap (h : Heap) (b e e0 : Nat) (mc : I32) : Heap :=
     (.obj 3417 (((emptyList mc e0).setIfInBounds 1 (.ref (.addr h.size))).setIfInBounds 2 (.int (0#32 + 1#32))))
 
 /-- **`add(e, elementData, 0)`** (the private one) on the empty list on the shared empty array. -/
-theorem add3_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array Value} (hL : ListReady h e0)
+theorem add3_empty (env : Env) {h : Heap} {b e e0 c : Nat} {mc : I32} {efs : Array Value} (hL : ListReady h e0)
     (hM : h.started 2251 = true) (hb : h.get? b = some (.obj 3417 (emptyList mc e0)))
-    (he : h.get? e = some (.obj 1 efs)) :
+    (he : h.get? e = some (.obj c efs))
+    (hsub : (GenHttp.Prog env).subTy (.cls c) (.cls 0) = true := by rfl) (hc : c ≠ 3417 := by decide) :
     Runs (GenHttp.Prog env)
       (.invoke (.special 17107) [.ref (.addr b), .ref (.addr e), .ref (.addr e0), .int 0#32] h)
       (.returned none (addedHeap h b e e0 mc)) := by
@@ -377,9 +378,9 @@ theorem add3_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array
       some (.rarr (.cls 0) (Array.replicate 10 .null)) := by
     rw [get?_put_ne (Ne.symm hne), get?_alloc_self]
   have h1e : ((h.alloc (.rarr (.cls 0) (Array.replicate 10 .null))).put b
-      (.obj 3417 ((emptyList mc e0).setIfInBounds 1 (.ref (.addr h.size))))).get? e = some (.obj 1 efs) := by
+      (.obj 3417 ((emptyList mc e0).setIfInBounds 1 (.ref (.addr h.size))))).get? e = some (.obj c efs) := by
     by_cases hbe : e = b
-    · subst hbe; rw [hb] at he; cases he
+    · subst hbe; rw [hb] at he; simp at he; exact absurd he.1.symm hc
     · rw [get?_put_ne hbe, get?_alloc_lt hes]; exact he
   refine runs_special (GenHttp.java_util_ArrayList.«add_Ljava_lang_ObjectALjava_lang_ObjectI_V».at_prog env) rfl
     ((GenHttp.java_util_ArrayList.«add_Ljava_lang_ObjectALjava_lang_ObjectI_V».correct _ _ _ _ _ h _).2 ?_)
@@ -394,7 +395,6 @@ theorem add3_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array
   refine ARun.jump ?_
   simp only [GenHttp.java_util_ArrayList.«add_Ljava_lang_ObjectALjava_lang_ObjectI_V».step,
     GenHttp.java_util_ArrayList.«add_Ljava_lang_ObjectALjava_lang_ObjectI_V».step_b7]
-  have hsub : (GenHttp.Prog env).subTy (.cls 1) (.cls 0) = true := rfl
   simp only [Heap.withRArr, h1a, inBounds_ofNat 0 10 (by omega) (by omega), show (BitVec.ofNat 32 0 : I32) = 0#32 from rfl,
     Bool.cond_true, Heap.withAssignable, Heap.tyOf?, h1e, hsub, Heap.withObj, Array.size_replicate,
     show inBounds 0#32 10 = true by decide, show (0#32 : I32).toNat = 0 from rfl, get?_put_ne hne]
@@ -404,20 +404,21 @@ theorem add3_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array
 
 /-- **`list.add(e)`** through the interface `List` on an empty `ArrayList` on the shared empty
     array: true; the list has `e`, in a new `Object[10]`. -/
-theorem add_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array Value} (hL : ListReady h e0)
+theorem add_empty (env : Env) {h : Heap} {b e e0 c : Nat} {mc : I32} {efs : Array Value} (hL : ListReady h e0)
     (hM : h.started 2251 = true) (hb : h.get? b = some (.obj 3417 (emptyList mc e0)))
-    (he : h.get? e = some (.obj 1 efs)) :
+    (he : h.get? e = some (.obj c efs))
+    (hsub : (GenHttp.Prog env).subTy (.cls c) (.cls 0) = true := by rfl) (hc : c ≠ 3417 := by decide) :
     Runs (GenHttp.Prog env) (.invoke (.interface 3622 18969) [.ref (.addr b), .ref (.addr e)] h)
       (.returned (some (.int (1#32 &&& 1#32)))
         (addedHeap (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))) b e e0 (mc + 1#32))) := by
   obtain ⟨ws, hsw, hw3, he0⟩ := hL
   have hne0 : e0 ≠ b := by intro x; rw [x, hb] at he0; cases he0
-  have hneE : e ≠ b := by intro x; rw [x, hb] at he; cases he
+  have hneE : e ≠ b := by intro x; rw [x, hb] at he; simp at he; exact absurd he.1.symm hc
   have hL0 : ListReady (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))) e0 :=
     ⟨ws, hsw, hw3, by rw [get?_put_ne hne0]; exact he0⟩
   have hb0 : (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))).get? b = some (.obj 3417 (emptyList (mc + 1#32) e0)) :=
     get?_put_self (get?_lt hb)
-  have he' : (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))).get? e = some (.obj 1 efs) := by
+  have he' : (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))).get? e = some (.obj c efs) := by
     rw [get?_put_ne hneE]; exact he
   refine runs_interface_of_select hb rfl rfl (GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».at_prog env) rfl
     ((GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».correct _ _ _ h _).2 ?_)
@@ -426,7 +427,7 @@ theorem add_empty (env : Env) {h : Heap} {b e e0 : Nat} {mc : I32} {efs : Array 
     RetTy.proj]
   rw [show (emptyList mc e0).setIfInBounds 0 (.int (mc + 1#32)) = emptyList (mc + 1#32) e0 from rfl]
   simp only [hb0, emptyList_1, emptyList_2, RetTy.proj]
-  exact ARun.callRet (add3_empty env hL0 hM hb0 he') rfl ARun.halt
+  exact ARun.callRet (add3_empty env hL0 hM hb0 he' hsub hc) rfl ARun.halt
 
 /-! ### The map: `HashMap.hash`, `resize` of a new map -/
 

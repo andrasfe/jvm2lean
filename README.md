@@ -219,9 +219,15 @@ outcome in the typical environment. What to expect:
   through the model's own `read0` and `write0` — with the environment's arrivals and counts —
   and the pair, under a transport that delivers, makes the client return the server's
   answer to its request (`pair_delivers`; `pair_mayCut` for connections that may end early).
-  The two are small hand-written programs whose connections are already made; a statement
-  such as "the JDK client's `get()` returns the server's greeting" goes through the JDK's
-  socket and HTTP stacks, which no proof covers yet.
+  The two are small hand-written programs whose connections are already made. Generated
+  programs too (`Specs/PipeIO.lean`): `tools/httpclient/demo/PipeClient.java` and
+  `PipeServer.java`, compiled and lifted with GenHttp, run through the JDK's own
+  `FileOutputStream`/`FileInputStream` on the standard descriptors (constructors,
+  `FileDescriptor.attach`, `write(int)`, `read()`) to the model's natives; joined by two
+  pipes, each in its own JVM, the client returns the server's answer (`pipe_pair`;
+  `pipe_pair_cut` for pipes that close early). A statement such as "the JDK client's `get()`
+  returns the server's greeting" goes through the JDK's socket and HTTP stacks, which no
+  proof covers yet.
 
 A second subject with proofs: a slice of Apache Commons Lang (`scripts/lang3.lock`; the
 classes `StringUtils`, `Strings`, `CharSequenceUtils`) is converted by

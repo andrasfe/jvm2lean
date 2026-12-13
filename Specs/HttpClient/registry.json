@@ -255,6 +255,116 @@
     263
    ],
    "quote": "return other.isEmpty() ? NO_HEADERS : new HttpHeaders(unmodifiableMap(other));"
+  },
+  {
+   "id": "jdk.FileOutputStream.write",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileOutputStream.java",
+   "lines": [
+    259,
+    259
+   ],
+   "quote": "Writes the specified byte to this file output stream."
+  },
+  {
+   "id": "jdk.FileInputStream.read",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileInputStream.java",
+   "lines": [
+    189,
+    189
+   ],
+   "quote": "Reads a byte of data from this input stream."
+  },
+  {
+   "id": "jdk.FileInputStream.read.eof",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileInputStream.java",
+   "lines": [
+    192,
+    192
+   ],
+   "quote": "the next byte of data, or {@code -1} if the end of the"
+  },
+  {
+   "id": "jdk.FileDescriptor.in",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileDescriptor.java",
+   "lines": [
+    145,
+    145
+   ],
+   "quote": "A handle to the standard input stream."
+  },
+  {
+   "id": "jdk.FileDescriptor.out",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileDescriptor.java",
+   "lines": [
+    154,
+    154
+   ],
+   "quote": "A handle to the standard output stream."
+  },
+  {
+   "id": "jdk.FileDescriptor.attach",
+   "kind": "comment",
+   "source": "jdk",
+   "file": "java.base/java/io/FileDescriptor.java",
+   "lines": [
+    320,
+    320
+   ],
+   "quote": "Attach a Closeable to this FD for tracking."
+  },
+  {
+   "id": "jdk.FileOutputStream.newFd",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileOutputStream.java",
+   "lines": [
+    215,
+    215
+   ],
+   "quote": "Creates a file output stream to write to the specified file"
+  },
+  {
+   "id": "jdk.FileInputStream.newFd",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileInputStream.java",
+   "lines": [
+    144,
+    144
+   ],
+   "quote": "Creates a {@code FileInputStream} by using the file descriptor"
+  },
+  {
+   "id": "demo.PipeClient",
+   "kind": "comment",
+   "source": "subject",
+   "file": "PipeClient.java",
+   "lines": [
+    8,
+    10
+   ],
+   "quote": "it writes the request byte '?' to its standard output, reads one byte of the reply from its standard input, and returns it (-1 if the reply is empty)."
+  },
+  {
+   "id": "demo.PipeServer",
+   "kind": "comment",
+   "source": "subject",
+   "file": "PipeServer.java",
+   "lines": [
+    8,
+    9
+   ],
+   "quote": "it reads one byte of the request from its standard input and, if one came, writes the next byte value as the reply to its standard output."
   }
  ],
  "claims": [
@@ -616,6 +726,218 @@
     "Specs.HttpHead.head_noFields"
    ],
    "lemmas": []
+  },
+  {
+   "id": "FileOutputStream.write.stdout",
+   "method": "java/io/FileOutputStream.write:(I)V",
+   "evidence": [
+    "jdk.FileOutputStream.write",
+    "jdk.FileDescriptor.out"
+   ],
+   "statement": "out.write(b) on a FileOutputStream on descriptor 1 (standard output), with JFR's tracing off: the byte b mod 256 is written to standard output (the heap's record of output gets (1, [b mod 256])); nothing else changes. Through the lifted write(int), FileDescriptor$1.getAppend and the model's native write(int, boolean).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.writeI_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.write_runs",
+    "Specs.PipeIO.nativeCall_write",
+    "Specs.PipeIO.fos_fd",
+    "Specs.PipeIO.fdo_fd",
+    "Specs.PipeIO.done_wrote",
+    "Specs.PipeIO.get?_wrote",
+    "Specs.PipeIO.locks_wrote",
+    "Specs.PipeIO.named_wrote",
+    "Specs.PipeIO.out_wrote",
+    "Specs.PipeIO.size_wrote",
+    "Specs.PipeIO.statics_wrote"
+   ]
+  },
+  {
+   "id": "FileInputStream.read.stdin",
+   "method": "java/io/FileInputStream.read:()I",
+   "evidence": [
+    "jdk.FileInputStream.read",
+    "jdk.FileInputStream.read.eof",
+    "jdk.FileDescriptor.in"
+   ],
+   "statement": "in.read() on a FileInputStream on descriptor 0 (standard input), with JFR's tracing off, when standard input has not been read before and is not a device: it returns the first byte of standard input (0..255), or -1 if it is empty. Through the lifted read() and the model's native read0().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.readI_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.read0_runs",
+    "Specs.PipeIO.nativeCall_read0",
+    "Specs.PipeIO.fis_fd",
+    "Specs.PipeIO.key0",
+    "Specs.PipeIO.key0dev",
+    "Specs.PipeIO.key0data",
+    "Specs.PipeIO.out_readHeap",
+    "Specs.PipeIO.readHeap_facts"
+   ]
+  },
+  {
+   "id": "FileDescriptor.attach.second",
+   "method": "java/io/FileDescriptor.attach:(Ljava/io/Closeable;)V",
+   "evidence": [
+    "jdk.FileDescriptor.attach"
+   ],
+   "statement": "fd.attach(c) on a descriptor that has a parent stream and no other (as the standard descriptors have once System has made its streams), whose monitor is free: the parent and c go into a new ArrayList, the descriptor's otherParents; no other object below the heap's size changes, the statics, named objects, output and monitors are as before. Through the lifted attach, ArrayList.<init> and two List.add.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.attach_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.Attached.done",
+    "Specs.PipeIO.Attached.fd",
+    "Specs.PipeIO.Attached.locks",
+    "Specs.PipeIO.Attached.named",
+    "Specs.PipeIO.Attached.objs",
+    "Specs.PipeIO.Attached.out",
+    "Specs.PipeIO.Attached.size",
+    "Specs.PipeIO.Attached.statics",
+    "Specs.PipeIO.add3_room",
+    "Specs.PipeIO.add_room",
+    "Specs.PipeIO.filter_of_lookup",
+    "Specs.PipeIO.listOf_0",
+    "Specs.PipeIO.listOf_1",
+    "Specs.PipeIO.listOf_2",
+    "Specs.PipeIO.ofNat_ne",
+    "Specs.PipeIO.done_alloc'",
+    "Specs.PipeIO.done_lock'",
+    "Specs.PipeIO.done_put'",
+    "Specs.PipeIO.done_unlock'",
+    "Specs.PipeIO.done_wrote",
+    "Specs.PipeIO.get?_lock",
+    "Specs.PipeIO.get?_unlock",
+    "Specs.PipeIO.locks_alloc",
+    "Specs.PipeIO.locks_put",
+    "Specs.PipeIO.named_alloc",
+    "Specs.PipeIO.named_lock",
+    "Specs.PipeIO.named_put",
+    "Specs.PipeIO.named_unlock",
+    "Specs.PipeIO.named_wrote",
+    "Specs.PipeIO.out_alloc",
+    "Specs.PipeIO.out_lock",
+    "Specs.PipeIO.out_put",
+    "Specs.PipeIO.out_unlock",
+    "Specs.PipeIO.size_lock",
+    "Specs.PipeIO.size_unlock",
+    "Specs.PipeIO.started_lock",
+    "Specs.PipeIO.staticsOf_lock",
+    "Specs.PipeIO.statics_alloc",
+    "Specs.PipeIO.statics_lock",
+    "Specs.PipeIO.statics_put",
+    "Specs.PipeIO.statics_unlock",
+    "Specs.PipeIO.statics_wrote"
+   ]
+  },
+  {
+   "id": "FileStreams.newOnFd",
+   "method": "java/io/FileOutputStream.<init>:(Ljava/io/FileDescriptor;)V",
+   "evidence": [
+    "jdk.FileOutputStream.newFd",
+    "jdk.FileInputStream.newFd"
+   ],
+   "statement": "new FileOutputStream(fd) and new FileInputStream(fd) on such a descriptor: the stream's fd field is the descriptor, which now tracks it (attach); nothing else below the heap's size changes. Through the lifted constructors, OutputStream()/InputStream() and Object().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.fosInit_runs",
+    "Specs.PipeIO.fisInit_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.Opened.done",
+    "Specs.PipeIO.Opened.locks",
+    "Specs.PipeIO.Opened.made",
+    "Specs.PipeIO.Opened.named",
+    "Specs.PipeIO.Opened.objs",
+    "Specs.PipeIO.Opened.onFd",
+    "Specs.PipeIO.Opened.out",
+    "Specs.PipeIO.Opened.size",
+    "Specs.PipeIO.Opened.statics",
+    "Specs.PipeIO.inputStreamInit_runs",
+    "Specs.PipeIO.outputStreamInit_runs"
+   ]
+  },
+  {
+   "id": "PipeClient.run",
+   "method": "demo/PipeClient.run:()I",
+   "evidence": [
+    "demo.PipeClient",
+    "jdk.FileDescriptor.in",
+    "jdk.FileDescriptor.out"
+   ],
+   "statement": "PipeClient.run() (tools/httpclient/demo, compiled and lifted with GenHttp), in a heap with the standard streams as System makes them (Std): it writes '?' (63) to standard output and returns the first byte of standard input, or -1 if it is empty — in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.client_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.Std.dev",
+    "Specs.PipeIO.Std.fdCls",
+    "Specs.PipeIO.Std.fdStatics",
+    "Specs.PipeIO.Std.fisCls",
+    "Specs.PipeIO.Std.fisStatics",
+    "Specs.PipeIO.Std.fosCls",
+    "Specs.PipeIO.Std.fosStatics",
+    "Specs.PipeIO.Std.fresh",
+    "Specs.PipeIO.Std.in0",
+    "Specs.PipeIO.Std.in2",
+    "Specs.PipeIO.Std.in3",
+    "Specs.PipeIO.Std.inObj",
+    "Specs.PipeIO.Std.jaObj",
+    "Specs.PipeIO.Std.list",
+    "Specs.PipeIO.Std.listCls",
+    "Specs.PipeIO.Std.lockIn",
+    "Specs.PipeIO.Std.lockOut",
+    "Specs.PipeIO.Std.mathCls",
+    "Specs.PipeIO.Std.o0",
+    "Specs.PipeIO.Std.out0",
+    "Specs.PipeIO.Std.out2",
+    "Specs.PipeIO.Std.out3",
+    "Specs.PipeIO.Std.out5",
+    "Specs.PipeIO.Std.outObj",
+    "Specs.PipeIO.Std.pinObj",
+    "Specs.PipeIO.Std.poutObj",
+    "Specs.PipeIO.runs_static",
+    "Specs.PipeIO.started_eq",
+    "Specs.PipeIO.staticsOf_eq"
+   ]
+  },
+  {
+   "id": "PipeServer.run",
+   "method": "demo/PipeServer.run:()I",
+   "evidence": [
+    "demo.PipeServer",
+    "jdk.FileDescriptor.in",
+    "jdk.FileDescriptor.out"
+   ],
+   "statement": "PipeServer.run() in such a heap: if standard input has a first byte b, it writes (b + 1) mod 256 to standard output and returns 1; if it is empty, it writes nothing and returns 0 — in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.server_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.reply_byte"
+   ]
+  },
+  {
+   "id": "Pipes.clientServer",
+   "method": "demo/PipeClient.run:()I",
+   "evidence": [
+    "demo.PipeClient",
+    "demo.PipeServer"
+   ],
+   "statement": "Issue #17, generated programs: two JVMs, each with the standard streams as System makes them, the client's standard output carried to the server's standard input and the server's to the client's. With pipes that deliver what was written, the server is asked 63, answers 64 and returns 1, and the client returns 64; with pipes that may close early (each side gets a prefix), the client returns 64 or -1 and the server 1 or 0. Not covered: the processes' scheduling (each run reads its whole input from the environment), sockets between generated programs.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.pipe_pair",
+    "Specs.PipeIO.pipe_pair_cut"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.prefix_single"
+   ]
   }
  ]
 }
