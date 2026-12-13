@@ -68,6 +68,39 @@
     317
    ],
    "quote": "header value will be flushed by resumeOrSecondCR if next line does not begin by SP or HT"
+  },
+  {
+   "id": "jdk.Utils.tchar",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    474,
+    483
+   ],
+   "quote": "char[] lcase = (\"!#$%&'*+-.^_`|~0123456789\" + \"abcdefghijklmnopqrstuvwxyz\").toCharArray(); for (char c : lcase) { tchar[c] = true; LOWER_CASE_CHARS[c] = true; } char[] ucase = (\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\").toCharArray(); for (char c : ucase) { tchar[c] = true; }"
+  },
+  {
+   "id": "jdk.Utils.fieldvchar",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    484,
+    487
+   ],
+   "quote": "for (char c = 0x21; c <= 0xFF; c++) { fieldvchar[c] = true; } fieldvchar[0x7F] = false; // a little hole (DEL) in the range"
+  },
+  {
+   "id": "jdk.Utils.isValidName",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    503,
+    511
+   ],
+   "quote": "public static boolean isValidName(String token) { for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255 || !tchar[c]) { return false; } } return !token.isEmpty(); }"
   }
  ],
  "claims": [
@@ -168,6 +201,26 @@
     "Specs.HttpHeaderLine.header_loop",
     "Specs.HttpHeaderLine.noassert",
     "Specs.HttpHeaderLine.setIf_twice"
+   ]
+  },
+  {
+   "id": "Utils.headerChecks",
+   "method": "jdk/internal/net/http/common/Utils.isValidName:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.Utils.tchar",
+    "jdk.Utils.fieldvchar",
+    "jdk.Utils.isValidName"
+   ],
+   "statement": "The checks the HTTP client makes of a header field (in GenHttp): Utils.isValidName of a LATIN1 string whose characters are all tchars (the characters Utils' static initialiser marks in its table tchar: !#$%&'*+-.^_`|~, digits, letters), and at least one, is true; Utils.isValidValue of a LATIN1 string whose characters are all spaces, tabs or visible (0x21 to 0xFF but DEL, the table fieldvchar), possibly none, is true. The tables are hypotheses: as the static initialiser leaves them (TcharTable, VcharTable). Through the lifted bytecode of isValidName, isValidValue and String.isEmpty, and the specifications of String.length and charAt. Not covered: names or values that fail the checks (the parser then throws ProtocolException), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderField.isValidName_runs",
+    "Specs.HttpHeaderField.isValidValue_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderField.isEmpty_runs",
+    "Specs.HttpHeaderField.name_loop",
+    "Specs.HttpHeaderField.value_loop"
    ]
   }
  ]
