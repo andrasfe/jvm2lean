@@ -366,6 +366,22 @@ theorem sbMade_frame (H : Heap) : Frame H (sbMade H) H.size ∧ (sbMade H).size 
     · simp [sbMade, size_put, size_alloc]; omega
   · simp [sbMade, size_put, size_alloc]
 
+/-- The new builder `sbMade` makes is empty. -/
+theorem sbMade_sb (h : Heap) : SB (sbMade h) h.size (h.size + 1) [] := by
+  refine ⟨⟨(#[Value.ref .null, .int 0#32, .int 0#32, .int 0#32].setIfInBounds 0 (.ref (.addr (h.size + 1)))).setIfInBounds 1
+      (.int (BitVec.signExtend 32 (BitVec.setWidth 8 0#32))), ?_, ?_, ?_, ?_, ?_⟩, ⟨Array.replicate 16 0#32, ?_, by simp, fun i hi => absurd hi (by simp)⟩, by simp,
+    fun c hc => absurd hc (by simp), by omega⟩
+  · exact get?_put_self (by simp [size_put, size_alloc]; omega)
+  · simp
+  · simp
+  · simp
+  · simp
+  · simp only [sbMade]
+    rw [get?_put_ne (by omega), get?_put_ne (by omega)]
+    have := get?_alloc_self (h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])) (.iarr .byte (Array.replicate 16 0#32))
+    rw [size_alloc] at this
+    exact this
+
 /-- The heap `H` keeps what `h` had, but for the parser at `p` and the buffer at `b`: the static
     fields, the completed initialisations, every other object. -/
 structure Kept (h H : Heap) (p b : Nat) : Prop where
@@ -518,8 +534,10 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       (∃ pfs' S1 va1 d1, h'.get? p = some (.obj 12176 pfs') ∧ pfs'[1]? = some (.ref (.addr S1)) ∧
         StrFields h' S1 va1 0#32 d1 ∧ fieldUnits 0#32 d1 = cs ∧
-        pfs'[2]? = some (.int (BitVec.ofNat 32 (decVal ((cs.drop 9).take 3)))) ∧ pfs'[6]? = some (.ref z)) ∧
-      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) := by
+        pfs'[2]? = some (.int (BitVec.ofNat 32 (decVal ((cs.drop 9).take 3)))) ∧ pfs'[6]? = some (.ref z) ∧
+        pfs'.size = pfs.size ∧ pfs'[4]? = pfs[4]? ∧ (∃ S', pfs'[5]? = some (.long S')) ∧
+        (∃ nsb nva, pfs'[0]? = some (.ref (.addr nsb)) ∧ SB h' nsb nva [])) ∧
+      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ Kept h h' p b := by
   -- the objects
   have hbo := hB.obj
   have npb : p ≠ b := fun e => by rw [e, hbo] at hp; cases hp
@@ -659,7 +677,7 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   have f4_2 : pfs4[2]? = some (.int code) := setIf_self (by rw [sz3]; omega)
   have hst9 : H9.staticsOf? 12181 = some vs := by
     simp only [H9, Heap.put, Heap.staticsOf?]; rw [k8.statics]; exact hst
-  refine ⟨H10, ?_, ⟨pfs5, S1, S1 + 1, d1, ?_, ?_, ?_, hu, ?_, ?_⟩, ?_⟩
+  refine ⟨H10, ?_, ⟨pfs5, S1, S1 + 1, d1, ?_, ?_, ?_, hu, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
   · -- the run
     refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».correct _ _ _ h _).2 ?_)
     dsimp only [H10, H9, H7, H6, H5, H4, H3, H1, pfs5, pfs4, pfs3, pfs2, pfs1, S1, code] at h1p h2p h3p h4p h5p h6p h7p h8p h9p f1_1 f1_5 f3_1 f4_2 hsw hlen3 hlen7 hsub hpi hst9 hts ⊢
@@ -723,9 +741,32 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
       hsf7.coder01, hsf7.small, hsf7.even⟩
   · simp only [pfs5, pfs4]; rw [setIf_other (by decide)]; exact setIf_self (by rw [sz3]; omega)
   · exact setIf_self (by rw [sz4]; omega)
+  · simp only [pfs5, Array.size_setIfInBounds]; exact sz4
+  · simp only [pfs5, pfs4, pfs3, pfs2, pfs1]
+    rw [setIf_other (by decide), setIf_other (by decide), setIf_other (by decide), setIf_other (by decide),
+      setIf_other (by decide)]
+  · refine ⟨(S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length), ?_⟩
+    simp only [pfs5, pfs4, pfs3]
+    rw [setIf_other (by decide), setIf_other (by decide), setIf_other (by decide)]
+    exact setIf_self (by rw [sz1]; omega)
+  · refine ⟨H4.size, H4.size + 1, ?_, ?_⟩
+    · simp only [pfs5, pfs4]
+      rw [setIf_other (by decide), setIf_other (by decide)]
+      exact setIf_self (by rw [sz2]; omega)
+    · have hp4 : p < H4.size := by have := k4.grows; omega
+      have h6s : H6.size = H4.size + 2 := by simp only [H6, size_put]; exact hsz5
+      have h76 : H6.size ≤ H7.size := gr7
+      refine (sbMade_sb H4).frame ?_ ?_
+      · simp only [H10, H9]
+        rw [get?_put_ne (by omega), get?_put_ne (by omega), fr8.below _ (by omega), below7 _ (by omega)]
+        simp only [H6]; rw [get?_put_ne (by omega)]
+      · simp only [H10, H9]
+        rw [get?_put_ne (by omega), get?_put_ne (by omega), fr8.below _ (by omega), below7 _ (by omega)]
+        simp only [H6]; rw [get?_put_ne (by omega)]
   · have hB1 := hB.advance hlt
     have hbs : b < H1.size := by rw [hs1]; exact get?_lt hbo
     have hhbs : hb < H1.size := by rw [hs1]; exact get?_lt hB.fdata
     exact ⟨_, hB1.frame (chain b hbs (Ne.symm npb)) (chain hb hhbs (Ne.symm nphb))⟩
+  · exact (k8.put p _ (Or.inl rfl)).put p _ (Or.inl rfl)
 
 end Specs.HttpStatusLine

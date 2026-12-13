@@ -314,7 +314,8 @@
     "Specs.HttpStatusLine.uchar",
     "Specs.HttpStatusLine.uchar_byte",
     "Specs.HttpStatusLine.units_ranged",
-    "Specs.JDKString.SB.frame"
+    "Specs.JDKString.SB.frame",
+    "Specs.HttpStatusLine.sbMade_sb"
    ]
   },
   {
