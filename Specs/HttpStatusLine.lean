@@ -344,4 +344,153 @@ theorem intern_lit {h : Heap} (hl : LitOK h) :
   · simp only [hs]
     refine ⟨va, hf, ?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | (intros; trivial) | omega
 
+/-! ### What `readStatusLineFeed` leaves alone -/
+
+theorem swProg_http (env : Env) : SWProg (GenHttp.Prog env) := by
+  constructor
+  case toStrProg => exact strProg_http env
+  all_goals first | rfl | exact ⟨_, rfl⟩
+
+theorem subProg_http (env : Env) : SubProg (GenHttp.Prog env) := by
+  constructor
+  case toSBProg => exact sbProg_http env
+  all_goals first | rfl | exact ⟨_, rfl⟩
+
+/-- `new StringBuilder()` changes no object that was there and interns nothing. -/
+theorem sbMade_frame (H : Heap) : Frame H (sbMade H) H.size ∧ (sbMade H).size = H.size + 2 := by
+  refine ⟨?_, ?_⟩
+  · refine ⟨rfl, rfl, fun a ha => ?_, ?_, rfl⟩
+    · unfold sbMade
+      rw [get?_put_ne (by omega), get?_put_ne (by omega), get?_alloc_lt (by rw [size_alloc]; omega),
+        get?_alloc_lt ha]
+    · simp [sbMade, size_put, size_alloc]; omega
+  · simp [sbMade, size_put, size_alloc]
+
+/-- The heap `H` keeps what `h` had, but for the parser at `p` and the buffer at `b`: the static
+    fields, the completed initialisations, every other object. -/
+structure Kept (h H : Heap) (p b : Nat) : Prop where
+  statics : H.statics = h.statics
+  done : H.done = h.done
+  objs : ∀ a, a < h.size → a ≠ p → a ≠ b → H.get? a = h.get? a
+  grows : h.size ≤ H.size
+
+theorem Kept.refl (h : Heap) (p b : Nat) : Kept h h p b := ⟨rfl, rfl, fun _ _ _ _ => rfl, Nat.le_refl _⟩
+
+theorem Kept.frame {h H H' : Heap} {p b : Nat} (k : Kept h H p b) (f : Frame H H' H.size) : Kept h H' p b :=
+  ⟨f.statics.trans k.statics, f.done.trans k.done,
+    fun a ha hp hb => (f.below a (by have := k.grows; omega)).trans (k.objs a ha hp hb), Nat.le_trans k.grows f.grows⟩
+
+theorem Kept.put {h H : Heap} {p b : Nat} (k : Kept h H p b) (x : Nat) (o : HeapObj) (hx : x = p ∨ x = b ∨ h.size ≤ x) :
+    Kept h (H.put x o) p b :=
+  ⟨k.statics, k.done, fun a ha hp hb => by rw [get?_put_ne (by omega)]; exact k.objs a ha hp hb,
+    by rw [size_put]; exact k.grows⟩
+
+theorem Kept.alloc {h H : Heap} {p b : Nat} (k : Kept h H p b) (o : HeapObj) : Kept h (H.alloc o) p b :=
+  k.frame (Frame.alloc H o (Nat.le_refl _))
+
+/-- Ready classes stay ready. -/
+theorem Kept.sbReady {h H : Heap} {p b : Nat} (k : Kept h H p b) (hr : SBReady h) : SBReady H :=
+  hr.of_statics k.statics k.done
+
+theorem Kept.digitReady {h H : Heap} {p b : Nat} {pfs : Array Value} {bfs : Array Value} (k : Kept h H p b)
+    (hr : DigitReady h) (hp : h.get? p = some (.obj 12176 pfs)) (hb : h.get? b = some (.obj 2935 bfs)) :
+    DigitReady H := by
+  have hs : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k.statics]
+  have hst : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hs, k.done]
+  obtain ⟨vs, da, ia, D, fs, h2194, hd, hi, hD, hsz, hsm, hvals, hobj⟩ := hr.latin1
+  have nda_p : da ≠ p := fun e => by rw [e, hp] at hD; cases hD
+  have nda_b : da ≠ b := fun e => by rw [e, hb] at hD; cases hD
+  have nia_p : ia ≠ p := fun e => by rw [e, hp] at hobj; cases hobj
+  have nia_b : ia ≠ b := fun e => by rw [e, hb] at hobj; cases hobj
+  refine ⟨by rw [hst]; exact hr.integer, by rw [hst]; exact hr.character,
+    ⟨vs, da, ia, D, fs, by rw [hs]; exact h2194, hd, hi, ?_, hsz, hsm, hvals, ?_⟩⟩
+  · rw [k.objs da (get?_lt hD) nda_p nda_b]; exact hD
+  · rw [k.objs ia (get?_lt hobj) nia_p nia_b]; exact hobj
+
+theorem Kept.strFields {h H : Heap} {p b : Nat} {a va : Nat} {coder : I32} {data : Array I32} (k : Kept h H p b)
+    (hf : StrFields h a va coder data) (hap : a ≠ p) (hab : a ≠ b) (hvp : va ≠ p) (hvb : va ≠ b) :
+    StrFields H a va coder data := by
+  obtain ⟨fs, hobj, rest⟩ := hf.obj
+  exact ⟨⟨fs, by rw [k.objs a (get?_lt hobj) hap hab]; exact hobj, rest⟩,
+    by rw [k.objs va (get?_lt hf.arr) hvp hvb]; exact hf.arr, hf.coder01, hf.small, hf.even⟩
+
+theorem Kept.litOK {h H : Heap} {p b : Nat} {pfs bfs : Array Value} (k : Kept h H p b) (hstr : H.strings = h.strings)
+    (hl : LitOK h) (hp : h.get? p = some (.obj 12176 pfs)) (hb : h.get? b = some (.obj 2935 bfs)) : LitOK H := by
+  unfold LitOK
+  rw [hstr]
+  rcases hl with hn | ⟨a, va, hs, hf⟩
+  · exact Or.inl hn
+  · obtain ⟨fs, hobj, _⟩ := hf.obj
+    have nap : a ≠ p := fun e => by rw [e, hp] at hobj; cases hobj
+    have nab : a ≠ b := fun e => by rw [e, hb] at hobj; cases hobj
+    have nvp : va ≠ p := fun e => by have := hf.arr; rw [e, hp] at this; cases this
+    have nvb : va ≠ b := fun e => by have := hf.arr; rw [e, hb] at this; cases this
+    exact Or.inr ⟨a, va, hs, k.strFields hf nap nab nvp nvb⟩
+
+/-! ### The status line's bytes -/
+
+theorem sx_lit : ∀ k : Fin 7, (strBytes lit).getD k.val 0#32 =
+    BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 (lit.getD k.val 0))) := by
+  decide
+
+/-- A string whose characters start with `HTTP/1.` has the bytes of the literal first. -/
+theorem sameFrom_lit {d : Array I32} {cs : List Nat} (h7 : 7 ≤ cs.length) (hpre : cs.take 7 = lit)
+    (hb : ∀ (i : Nat) (hi : i < cs.length), d[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i])))) :
+    sameFrom d (strBytes lit) 0 7 = true := by
+  simp only [sameFrom, List.all_eq_true, List.mem_range, decide_eq_true_eq, Nat.zero_add]
+  intro j hj
+  have hd := hb j (by omega)
+  have hc : cs[j]'(by omega) = lit.getD j 0 := by
+    rw [← hpre]; simp [List.getD, List.getElem?_take, hj, List.getElem?_eq_getElem (show j < cs.length by omega)]
+  obtain ⟨hjd, hdj⟩ := Array.getElem?_eq_some_iff.1 hd
+  have e1 : d.getD j 0#32 = d[j] := by simp [Array.getD, hjd]
+  rw [e1, hdj, hc, sx_lit ⟨j, hj⟩]
+
+theorem copyWithin_from_getElem? {α : Type} (src dst : Array α) (f len i : Nat) (hl : f + len ≤ src.size)
+    (hd : len ≤ dst.size) :
+    (copyWithin src f dst 0 len)[i]? = if i < len then src[f + i]? else dst[i]? := by
+  induction len with
+  | zero => simp [copyWithin]
+  | succ k ih =>
+    have ih := ih (by omega) (by omega)
+    have hsz : ((List.range k).foldl (fun acc i => match src[f + i]? with
+        | some x => acc.setIfInBounds (0 + i) x
+        | none => acc) dst).size = dst.size := foldl_size _ (fun acc j => by split <;> simp) _ _
+    unfold copyWithin at ih ⊢
+    rw [List.range_succ, List.foldl_append]
+    simp only [List.foldl_cons, List.foldl_nil]
+    rw [Array.getElem?_eq_getElem (show f + k < src.size by omega)]
+    simp only []
+    rw [Array.getElem?_setIfInBounds]
+    by_cases hik : i = k
+    · subst hik
+      simp only [Nat.zero_add] at hsz ⊢
+      simp [show i < dst.size by omega, hsz, Array.getElem?_eq_getElem (show f + i < src.size by omega)]
+      rw [foldl_size _ (fun acc j => by split <;> simp)]; omega
+    · simp only [Nat.zero_add, show k ≠ i from fun e => hik e.symm, ite_false]
+      simp only [Nat.zero_add] at ih
+      rw [ih]
+      by_cases hi : i < k
+      · simp [hi, show i < k + 1 by omega]
+      · simp [hi, show ¬ i < k + 1 by omega]
+
+/-- The characters of `substring(9, 12)` of a `LATIN1` string with the characters `cs`. -/
+theorem units_ranged {d : Array I32} {cs : List Nat} (h12 : 12 ≤ cs.length) (hsz : d.size = cs.length)
+    (hchars : ∀ c ∈ cs, c < 256)
+    (hb : ∀ (i : Nat) (hi : i < cs.length), d[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i])))) :
+    fieldUnits 0#32 (ranged d 9 12) = (cs.drop 9).take 3 := by
+  simp only [fieldUnits, decide_true, Bool.cond_true]
+  apply List.ext_getElem?
+  intro i
+  rw [List.getElem?_map, Array.getElem?_toList]
+  simp only [ranged, show 12 - 9 = 3 from rfl]
+  rw [copyWithin_from_getElem? _ _ 9 3 i (by omega) (by simp)]
+  by_cases hi : i < 3
+  · rw [if_pos hi, hb (9 + i) (by omega)]
+    simp only [Option.map_some]
+    rw [byte_char _ (hchars _ (List.getElem_mem _))]
+    simp [List.getElem?_take, List.getElem?_drop, hi, show 9 + i < cs.length by omega]
+  · rw [if_neg hi]
+    simp [List.getElem?_take, hi]
+
 end Specs.HttpStatusLine

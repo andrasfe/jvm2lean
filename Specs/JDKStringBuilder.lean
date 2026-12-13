@@ -600,7 +600,8 @@ theorem sb_toString {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b
     (hne : cs ≠ []) :
     ∃ h' data', Runs Q (.invoke (.virtual 9779) [.ref (.addr b)] h) (.returned (some (.ref (.addr h.size))) h') ∧
       StrFields h' h.size (h.size + 1) 0#32 data' ∧ fieldUnits 0#32 data' = cs ∧ Frame h h' h.size ∧
-      h'.size = h.size + 2 := by
+      h'.size = h.size + 2 ∧
+      ∀ (i : Nat) (hi : i < cs.length), data'[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i]))) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
   obtain ⟨data, harr, h16, hdata⟩ := hsb.arr
   have hbs := get?_lt hobj
@@ -622,7 +623,7 @@ theorem sb_toString {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b
   have hr1 : SBReady h1 := hr.of_statics rfl rfl
   have hc := copyOfRange_calls hQ hr1 harr1 h16 n (by omega)
   rw [hs1] at hc
-  refine ⟨sbString h data n, copyWithin data 0 (Array.replicate n 0#32) 0 n, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨sbString h data n, copyWithin data 0 (Array.replicate n 0#32) 0 n, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_virtual_of_select hobj hQ.sbToStringSel hQ.sbToString rfl
       ((java_lang_StringBuilder.«toString».correct Q _ _ _).2 ?_)
     simp only [AReaches, java_lang_StringBuilder.«toString».step, java_lang_StringBuilder.«toString».step_b0]
@@ -684,5 +685,7 @@ theorem sb_toString {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b
     exact (((Frame.alloc h _ (Nat.le_refl _)).trans (Frame.put _ h.size _ (Nat.le_refl _))).trans
       ((Frame.alloc h1 _ hb1).trans (Frame.put _ (h.size + 1) _ (by omega)))).trans (Frame.put _ h.size _ (Nat.le_refl _))
   · simp [sbString, size_put, size_alloc]
+  · intro i hi
+    rw [copyWithin_getElem? _ _ _ _ (by omega) (by simp), ite_eq_left_of_eq_true _ _ (eq_true hi), hdata i hi]
 
 end Specs.JDKString

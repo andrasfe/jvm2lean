@@ -161,7 +161,7 @@ theorem arrange_correct (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat
     have := alternate_take_length (fieldUnits 0#32 df) (fieldUnits 0#32 ds) L (by omega) (by omega)
     rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega), he] at this
     simp at this; omega
-  obtain ⟨h'', data', hts, hsf, hu, fr'', hsz''⟩ := sb_toString (sbProg_gen env) hrH hsb' hne
+  obtain ⟨h'', data', hts, hsf, hu, fr'', hsz'', -⟩ := sb_toString (sbProg_gen env) hrH hsb' hne
   rw [hsz'] at hts hsf
   refine ⟨h'', ?_, ?_, fr'.trans (Frame.weaken fr'' (by omega))⟩
   · rw [«arrange».calls_iff env (.addr f) (.addr s) h]
