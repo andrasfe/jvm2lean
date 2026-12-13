@@ -252,7 +252,8 @@ up to its CR LF, files a header field `name: value` into its map (`indexOf`, `su
 (`HttpHeaders.of` of an empty map; `Specs/HttpHead.lean` chains the three steps from the
 status line's LF). `Specs/HttpHeadersOf.lean` proves `HttpHeaders.of` of a map with one
 field (`HashMap.forEach`, both lambdas, `List.copyOf`, `TreeMap.put` under
-`CASE_INSENSITIVE_ORDER`, `Collections.unmodifiableMap`). The evidence is in
+`CASE_INSENSITIVE_ORDER`, `Collections.unmodifiableMap`), and `Specs/HttpHeadOne.lean`
+chains the parser's six steps over a head with one field (`head_oneField`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 

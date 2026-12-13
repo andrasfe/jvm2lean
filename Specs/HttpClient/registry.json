@@ -1152,6 +1152,24 @@
     "Specs.HttpHeadOne.OneReady.run",
     "Specs.HttpHeadOne.OneReady.keep"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.headOneField",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "A head with one header field, from the status line's LF to its end: with the status line HTTP/1.x DDD... in the parser's builder and, in the buffer, LF, a field's line name: value (a name of tchars without capitals, a value of visible characters; no CR or LF in it), CR LF, CR LF, the parser's six steps (readStatusLineFeed, maybeStartHeaders, readResumeHeader, resumeOrLF, resumeOrSecondCR, resumeOrEndHeaders) leave it with the status line and Integer.parseInt(DDD) as responseCode, the state FINISHED, no map, and as headers an HttpHeaders with that one field — the name with a list of the value cut of spaces — and the buffer past the head. Through the lifted bytecode of GenHttp. Assumes the class objects of Object[], TreeMap and UnmodifiableMap exist. Not covered: more fields, continuation lines, the parse loop itself.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.head_oneField"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.oneReady_of_filed",
+    "Specs.HttpHeadOne.tchar_gt"
+   ]
   }
  ]
 }
