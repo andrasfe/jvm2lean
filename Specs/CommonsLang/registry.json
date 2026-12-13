@@ -50,8 +50,7 @@
    ],
    "lemmas": [
     "Specs.CommonsLang.runs_interface_of_virtual",
-    "Specs.CommonsLang.coder_runs",
-    "Specs.CommonsLang.length_runs",
+    "Specs.CommonsLang.strProg_lang3",
     "Specs.CommonsLang.length_iface",
     "Specs.CommonsLang.LangReady.started11279",
     "Specs.CommonsLang.scanM_sle",

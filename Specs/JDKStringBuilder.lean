@@ -2,17 +2,15 @@
   Lemmas about `java.lang.StringBuilder` of `LATIN1` characters, by the lifted bytecode of the
   JDK (`StringBuilder`, `AbstractStringBuilder`, `Arrays.copyOfRange`, `String(AbstractStringBuilder,
   Void)`) and the model's native `System.arraycopy` and `Object.<init>`: `new StringBuilder()`
-  (`sb_new`), `append(char)` with room in the array (`sb_append`), `toString()` (`sb_toString`).
+  (`sb_new`), `append(char)` with room in the array (`sb_append`: it changes only the builder and its array), `toString()` (`sb_toString`).
   A builder (`SB`) is its object, its array of 16 bytes (the capacity of `new StringBuilder()`) and
-  the characters it holds; `Frame` says which objects a call left as they were.  Ids of classes
-  and methods are those of the generated program (`Gen/ids.tsv`); a change of them shows as a
-  failure of the `rfl` steps here.  Issue #10.
+  the characters it holds; `Frame` says which objects a call left as they were.  The lemmas about
+  runs hold in any program that has the JDK's bytecode for these methods, and the model's
+  natives, at the ids of Gen (`SBProg`, Specs/JDKProg.lean): Gen's (`sbProg_gen`), and the other
+  subjects', whose ids of the JDK's classes and methods are Gen's (`Gen/ids.tsv`); a change of
+  them shows as a failure of the `rfl` steps of the instances.  Issue #10.
 -/
 import Specs.JDKString
-import Gen.Facts.java_lang_StringBuilder
-import Gen.Facts.java_lang_AbstractStringBuilder
-import Gen.Facts.java_util_Arrays
-import Gen.Facts.java_lang_Math
 
 open JVM Gen SpecLib
 
@@ -71,27 +69,19 @@ theorem StrFields.lt {h : Heap} {a va : Nat} {coder : I32} {data : Array I32} (h
 
 /-! ### Native methods the builder uses -/
 
-/-- `Object`'s constructor for an object of a class without a finalizer: nothing. -/
-theorem object_init (env : Env) (h : Heap) (b c : Nat) (fs : Array Value) (hb : h.get? b = some (.obj c fs))
-    (hf : refl.finalizes c = false) :
-    Runs (Prog env) (.invoke (.special 9330) [.ref (.addr b)] h) (.returned none h) := by
-  refine ⟨1, ?_⟩
-  have hn : (Prog env).native (Prog env).classes "java/lang/Object.<init>:()V" [.ref (.addr b)] h = .ret none h := by
-    rw [show (Prog env).native = nativeCall env refl from rfl]
-    unfold nativeCall nativeBody
-    have : ("java/lang/Object.<init>:()V" == objectInit) = true := by decide
-    rw [this, Bool.cond_true]
-    simp only [created, hb, hf, Bool.cond_false, NativeResult.keepDone]
-  simp only [run, invokeStep, resolve, thenOk]
-  rw [show (Prog env).methods 9330 = some java_lang_Object.«new».method from rfl]
-  simp only [java_lang_Object.«new».method, Bool.cond_true]
-  rw [hn]
+/-- `Object`'s constructor for an object of a class without a finalizer (`String`,
+    `StringBuilder`): nothing. -/
+theorem object_init {Q : Program} (hQ : SBProg Q) (h : Heap) (b c : Nat) (fs : Array Value) (hb : h.get? b = some (.obj c fs))
+    (hc : c = 1 ∨ c = 2314) :
+    Runs Q (.invoke (.special 9330) [.ref (.addr b)] h) (.returned none h) :=
+  hQ.objInit h b c fs hb hc
 
 set_option maxHeartbeats 0 in
 /-- The model's `System.arraycopy`, by kernel evaluation: the branch of `nativeCall` it takes
-    (`keepDone`: with the record of completed initialisations it was called with). -/
-theorem nativeCall_arraycopy (env : Env) (P : ClassTable) (h : Heap) (src dst : Ref) (srcPos dstPos len : I32) :
-    nativeCall env refl P "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V"
+    (`keepDone`: with the record of completed initialisations it was called with), whatever
+    the environment and the reflective data. -/
+theorem nativeCall_arraycopy (env : Env) (R : Meta) (P : ClassTable) (h : Heap) (src dst : Ref) (srcPos dstPos len : I32) :
+    nativeCall env R P "java/lang/System.arraycopy:(Ljava/lang/Object;ILjava/lang/Object;II)V"
       [.ref src, .int srcPos, .ref dst, .int dstPos, .int len] h =
     NativeResult.keepDone (match src, dst with
      | .null, _ => .sys .nullPointer .none h
@@ -129,21 +119,22 @@ theorem nativeCall_arraycopy (env : Env) (P : ClassTable) (h : Heap) (src dst : 
     := by kernel_rfl
 
 /-- `System.arraycopy` of the first `n` bytes of one byte array into another. -/
-theorem arraycopy_runs (env : Env) {h : Heap} (hsys : h.started 2322 = true) {s d : Nat} {a1 a2 : Array I32}
+theorem arraycopy_runs {Q : Program} (hQ : SBProg Q) {h : Heap} (hsys : h.started 2322 = true) {s d : Nat} {a1 a2 : Array I32}
     (hs : h.get? s = some (.iarr .byte a1)) (hd : h.get? d = some (.iarr .byte a2)) (n : Nat)
     (hn1 : n ≤ a1.size) (hn2 : n ≤ a2.size) (hsmall : a1.size < 2 ^ 31) :
-    Runs (Prog env) (.invoke (.static 2322 9952) [.ref (.addr s), .int 0#32, .ref (.addr d), .int 0#32, .int (BitVec.ofNat 32 n)] h)
+    Runs Q (.invoke (.static 2322 9952) [.ref (.addr s), .int 0#32, .ref (.addr d), .int 0#32, .int (BitVec.ofNat 32 n)] h)
       (.returned none (h.put d (.iarr .byte (copyWithin a1 0 a2 0 n)))) := by
-  have hi := JVM.init_started (P := Prog env) (c := 2322) rfl hsys
+  have hi := init_of hQ.system hsys
   obtain ⟨k, hk⟩ := hi
   refine ⟨k + 1 + 1, ?_⟩
   rw [run_invoke_succ]
   simp only [invokeStep, resolve]
-  rw [run_mono_le (Prog env) hk (by omega)]
+  rw [run_mono_le Q hk (by omega)]
   simp only [thenOk]
-  rw [show (Prog env).methods 9952 = some java_lang_System.«arraycopy».method from rfl]
+  rw [show Q.methods 9952 = some java_lang_System.«arraycopy».method from hQ.arraycopy]
   simp only [java_lang_System.«arraycopy».method, Bool.cond_true]
-  rw [show (Prog env).native = nativeCall env refl from rfl, nativeCall_arraycopy]
+  obtain ⟨env, R, hnat⟩ := hQ.native
+  rw [hnat, nativeCall_arraycopy]
   have hnn : (BitVec.ofNat 32 n).toNat = n := by simp [BitVec.toNat_ofNat]; omega
   have hr : copyInRange 0#32 0#32 (BitVec.ofNat 32 n) a1.size a2.size = true := by
     simp only [copyInRange, hnn]
@@ -154,10 +145,10 @@ theorem arraycopy_runs (env : Env) {h : Heap} (hsys : h.started 2322 = true) {s 
   rfl
 
 /-- `Math.min(int, int)` once `Math` is initialised. -/
-theorem min_int (env : Env) (a b : I32) {h : Heap} (hs : h.started 2251 = true) :
-    Calls (Prog env) 2251 java_lang_Math.«min_II_I».id [.int a, .int b] h
+theorem min_int {Q : Program} (hQ : SBProg Q) (a b : I32) {h : Heap} (hs : h.started 2251 = true) :
+    Calls Q 2251 java_lang_Math.«min_II_I».id [.int a, .int b] h
       (.returned (some (.int (bif BitVec.slt b a then b else a))) h) := by
-  rw [java_lang_Math.«min_II_I».calls_iff env a b h hs]
+  rw [java_lang_Math.«min_II_I».calls_iff_of Q a b h (glue hQ.min hQ.math hs)]
   cases hc : BitVec.slt b a
   · simp only [AReaches, java_lang_Math.«min_II_I».step, java_lang_Math.«min_II_I».step_b0, hc, Bool.cond_false]
     arun
@@ -191,17 +182,20 @@ structure Frame (h h' : Heap) (n : Nat) : Prop where
   done : h'.done = h.done
   below : ∀ a, a < n → h'.get? a = h.get? a
   grows : h.size ≤ h'.size
+  /-- (no string was interned) -/
+  strings : h'.strings = h.strings
 
-theorem Frame.refl (h : Heap) (n : Nat) : Frame h h n := ⟨rfl, rfl, fun _ _ => rfl, Nat.le_refl _⟩
+theorem Frame.refl (h : Heap) (n : Nat) : Frame h h n := ⟨rfl, rfl, fun _ _ => rfl, Nat.le_refl _, rfl⟩
 
 theorem Frame.trans {h1 h2 h3 : Heap} {n : Nat} (f1 : Frame h1 h2 n) (f2 : Frame h2 h3 n) : Frame h1 h3 n :=
-  ⟨f2.statics.trans f1.statics, f2.done.trans f1.done, fun a ha => (f2.below a ha).trans (f1.below a ha), Nat.le_trans f1.grows f2.grows⟩
+  ⟨f2.statics.trans f1.statics, f2.done.trans f1.done, fun a ha => (f2.below a ha).trans (f1.below a ha),
+    Nat.le_trans f1.grows f2.grows, f2.strings.trans f1.strings⟩
 
 theorem Frame.alloc (h : Heap) (o : HeapObj) {n : Nat} (hn : n ≤ h.size) : Frame h (h.alloc o) n :=
-  ⟨rfl, rfl, fun a ha => get?_alloc_lt (by omega), by rw [size_alloc]; omega⟩
+  ⟨rfl, rfl, fun a ha => get?_alloc_lt (by omega), by rw [size_alloc]; omega, rfl⟩
 
 theorem Frame.put (h : Heap) (x : Nat) (o : HeapObj) {n : Nat} (hx : n ≤ x) : Frame h (h.put x o) n :=
-  ⟨rfl, rfl, fun a ha => get?_put_ne (by omega), by rw [size_put]; exact Nat.le_refl _⟩
+  ⟨rfl, rfl, fun a ha => get?_put_ne (by omega), by rw [size_put]; exact Nat.le_refl _, rfl⟩
 
 /-- A call by `invokespecial` (a constructor, a private method) runs the method's bytecode. -/
 theorem runs_special {Q : Program} {g a : Nat} {m : Method} {rest : List Value} {h : Heap} {o : Outcome}
@@ -239,24 +233,23 @@ def sbMade (h : Heap) : Heap :=
 
 /-- `new StringBuilder()` on the object the program allocated at `h.size` (with the class's zero
     fields): an empty builder, in a new array of 16 bytes; the rest of the heap as it was. -/
-theorem sb_new (env : Env) {h : Heap} (hr : SBReady h) :
-    Runs (Prog env) (.invoke (.special 9724) [.ref (.addr h.size)] (h.alloc (.obj 2314 ((Prog env).fieldsOf 2314))))
+theorem sb_new {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) :
+    Runs Q (.invoke (.special 9724) [.ref (.addr h.size)] (h.alloc (.obj 2314 (Q.fieldsOf 2314))))
       (.returned none (sbMade h)) := by
-  have hfs : (Prog env).fieldsOf 2314 = #[.ref .null, .int 0#32, .int 0#32, .int 0#32] := rfl
-  rw [hfs]
+  rw [hQ.sbFields]
   have hb0 : (h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])).get? h.size =
       some (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32]) := get?_alloc_self _ _
   have hs0 : (h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])).size = h.size + 1 := size_alloc _ _
-  refine runs_special (java_lang_StringBuilder.«new__V».at_prog env) rfl
-    ((java_lang_StringBuilder.«new__V».correct (Prog env) _ _ _).2 ?_)
+  refine runs_special hQ.sbNew rfl
+    ((java_lang_StringBuilder.«new__V».correct Q _ _ _).2 ?_)
   simp only [AReaches, java_lang_StringBuilder.«new__V».step, java_lang_StringBuilder.«new__V».step_b0]
   refine ARun.callRet (rv := none) ?_ rfl ARun.halt
-  refine runs_special (java_lang_AbstractStringBuilder.«new_I_V».at_prog env) rfl
-    ((java_lang_AbstractStringBuilder.«new_I_V».correct (Prog env) _ _ _ _).2 ?_)
+  refine runs_special hQ.asbNew rfl
+    ((java_lang_AbstractStringBuilder.«new_I_V».correct Q _ _ _ _).2 ?_)
   simp only [AReaches, java_lang_AbstractStringBuilder.«new_I_V».step, java_lang_AbstractStringBuilder.«new_I_V».step_b0]
-  refine ARun.callRet (object_init env _ h.size 2314 _ hb0 rfl) rfl ?_
+  refine ARun.callRet (object_init hQ _ h.size 2314 _ hb0 (Or.inr rfl)) rfl ?_
   have hr0 := hr.of_statics (h' := h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])) rfl rfl
-  refine ARun.initOk (JVM.init_started (P := Prog env) (c := 1) rfl hr0.str.started1) ?_
+  refine ARun.initOk (init_of hQ.string hr0.str.started1) ?_
   obtain ⟨vs, hvs, hcs⟩ := hr0.str.string
   simp only [Heap.withStatic, Heap.withStatics, hvs, hcs, RetTy.proj]
   have hne : decide ((1#32 : I32) = 0#32) = false := by decide
@@ -277,10 +270,10 @@ theorem sb_new (env : Env) {h : Heap} (hr : SBReady h) :
 
 
 /-- `StringLatin1.coderFromChar(c)`: 0 (`LATIN1`) for a character below 256. -/
-theorem coderFromChar_calls (env : Env) {h : Heap} (hr : SBReady h) (c : Nat) (hc : c < 256) :
-    Calls (Prog env) 2318 java_lang_StringLatin1.«coderFromChar».id [.int (BitVec.ofNat 32 c)] h
+theorem coderFromChar_calls {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) (c : Nat) (hc : c < 256) :
+    Calls Q 2318 java_lang_StringLatin1.«coderFromChar».id [.int (BitVec.ofNat 32 c)] h
       (.returned (some (.int 0#32)) h) := by
-  rw [java_lang_StringLatin1.«coderFromChar».calls_iff env _ h hr.str.latin1]
+  rw [java_lang_StringLatin1.«coderFromChar».calls_iff_of Q _ h (glue hQ.coderFromChar hQ.stringLatin1 hr.str.latin1)]
   simp only [AReaches, java_lang_StringLatin1.«coderFromChar».step, java_lang_StringLatin1.«coderFromChar».step_b0]
   have : BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.signExtend 32 (BitVec.setWidth 8
       ((255#32 - BitVec.ofNat 32 c) >>> ((31#32 : I32) &&& 31#32))))) = 0#32 := by
@@ -296,11 +289,11 @@ theorem coderFromChar_calls (env : Env) {h : Heap} (hr : SBReady h) (c : Nat) (h
   exact ARun.halt
 
 /-- `needsNewBuffer(value, LATIN1, n, LATIN1)` with room for `n` in an array of 16 bytes: no. -/
-theorem needsNewBuffer_calls (env : Env) {h : Heap} (hr : SBReady h) {va : Nat} {data : Array I32}
+theorem needsNewBuffer_calls {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {va : Nat} {data : Array I32}
     (harr : h.get? va = some (.iarr .byte data)) (h16 : data.size = 16) (n : Nat) (hn : n ≤ 16) :
-    Calls (Prog env) 2169 java_lang_AbstractStringBuilder.«needsNewBuffer».id
+    Calls Q 2169 java_lang_AbstractStringBuilder.«needsNewBuffer».id
       [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 n), .int 0#32] h (.returned (some (.int 0#32)) h) := by
-  rw [java_lang_AbstractStringBuilder.«needsNewBuffer».calls_iff env _ _ _ _ h hr.asb]
+  rw [java_lang_AbstractStringBuilder.«needsNewBuffer».calls_iff_of Q _ _ _ _ h (glue hQ.needsNewBuffer hQ.abstractStringBuilder hr.asb)]
   simp only [AReaches, java_lang_AbstractStringBuilder.«needsNewBuffer».step,
     java_lang_AbstractStringBuilder.«needsNewBuffer».step_b0, decide_true, Bool.not_true, Bool.cond_false]
   refine ARun.jump ?_
@@ -342,12 +335,12 @@ theorem needsNewBuffer_calls (env : Env) {h : Heap} (hr : SBReady h) {va : Nat} 
   exact ARun.halt
 
 /-- `isLatin1(coder)` of `LATIN1`: true. -/
-theorem isLatin1B_calls (env : Env) {h : Heap} (hr : SBReady h) :
-    Calls (Prog env) 2169 java_lang_AbstractStringBuilder.«isLatin1_B_Z».id [.int 0#32] h (.returned (some (.int 1#32)) h) := by
-  rw [java_lang_AbstractStringBuilder.«isLatin1_B_Z».calls_iff env _ h hr.asb]
+theorem isLatin1B_calls {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) :
+    Calls Q 2169 java_lang_AbstractStringBuilder.«isLatin1_B_Z».id [.int 0#32] h (.returned (some (.int 1#32)) h) := by
+  rw [java_lang_AbstractStringBuilder.«isLatin1_B_Z».calls_iff_of Q _ h (glue hQ.asbIsLatin1B hQ.abstractStringBuilder hr.asb)]
   obtain ⟨vs, hvs, hcs⟩ := hr.str.string
   simp only [AReaches, java_lang_AbstractStringBuilder.«isLatin1_B_Z».step, java_lang_AbstractStringBuilder.«isLatin1_B_Z».step_b0]
-  refine ARun.initOk (JVM.init_started (P := Prog env) (c := 1) rfl hr.str.started1) ?_
+  refine ARun.initOk (init_of hQ.string hr.str.started1) ?_
   have hne : decide ((1#32 : I32) = 0#32) = false := by decide
   simp only [Heap.withStatic, Heap.withStatics, hvs, hcs, RetTy.proj, hne, Bool.cond_false]
   refine ARun.jump ?_
@@ -370,10 +363,11 @@ abbrev appended (h : Heap) (b va : Nat) (fs : Array Value) (data : Array I32) (n
 
 /-- **`append(c)`** of a `LATIN1` character to a builder with room: the builder holds one
     character more; only the builder and its array changed. -/
-theorem sb_append (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs)
+theorem sb_append {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs)
     (c : Nat) (hc : c < 256) (hroom : cs.length + 1 < 16) :
-    ∃ h', Runs (Prog env) (.invoke (.virtual 9730) [.ref (.addr b), .int (BitVec.ofNat 32 c)] h)
-        (.returned (some (.ref (.addr b))) h') ∧ SB h' b va (cs ++ [c]) ∧ Frame h h' (min b va) ∧ h'.size = h.size := by
+    ∃ h', Runs Q (.invoke (.virtual 9730) [.ref (.addr b), .int (BitVec.ofNat 32 c)] h)
+        (.returned (some (.ref (.addr b))) h') ∧ SB h' b va (cs ++ [c]) ∧ Frame h h' (min b va) ∧ h'.size = h.size ∧
+      (∀ a, a ≠ b → a ≠ va → h'.get? a = h.get? a) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
   obtain ⟨data, harr, h16, hdata⟩ := hsb.arr
   have hbs := get?_lt hobj
@@ -381,28 +375,28 @@ theorem sb_append (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : Lis
   have hn : (BitVec.ofNat 32 cs.length).toNat = cs.length := by simp [BitVec.toNat_ofNat]; omega
   have g1 : (h.put va (.iarr .byte (data.setIfInBounds (BitVec.toNat (BitVec.ofNat 32 cs.length)) (byteOfChar c)))).get? b =
       some (.obj 2314 fs) := by rw [get?_put_ne hsb.ne]; exact hobj
-  refine ⟨appended h b va fs data cs.length c, ?_, ?_, ?_, ?_⟩
-  · refine runs_virtual_of_select hobj rfl (java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».at_prog env) rfl
-      ((java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».correct (Prog env) _ _ _ _).2 ?_)
+  refine ⟨appended h b va fs data cs.length c, ?_, ?_, ?_, ?_, ?_⟩
+  · refine runs_virtual_of_select hobj hQ.sbAppendSel hQ.sbAppend rfl
+      ((java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».correct Q _ _ _ _).2 ?_)
     simp only [AReaches, java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».step,
       java_lang_StringBuilder.«append_C_Ljava_lang_StringBuilder».step_b0]
     refine ARun.callRet (rv := some (.ref (.addr b))) ?_ rfl ARun.halt
-    refine runs_special (java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».at_prog env) rfl
-      ((java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».correct (Prog env) _ _ _ _).2 ?_)
+    refine runs_special hQ.asbAppend rfl
+      ((java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».correct Q _ _ _ _).2 ?_)
     simp only [AReaches, java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».step,
       java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».step_b0, Heap.withField, Heap.withObj,
       hobj, hf0, hf1, hf3, RetTy.proj]
-    refine ARun.callRet (coderFromChar_calls env hr c hc) rfl ?_
+    refine ARun.callRet (coderFromChar_calls hQ hr c hc) rfl ?_
     have e1 : BitVec.ofNat 32 cs.length + 1#32 = BitVec.ofNat 32 (cs.length + 1) := by
       apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]
     have e2 : BitVec.signExtend 32 (BitVec.setWidth 8 ((0#32 : I32) ||| 0#32)) = 0#32 := by decide
     rw [e1, e2]
-    refine ARun.callRet (needsNewBuffer_calls env hr harr h16 (cs.length + 1) (by omega)) rfl ?_
+    refine ARun.callRet (needsNewBuffer_calls hQ hr harr h16 (cs.length + 1) (by omega)) rfl ?_
     simp only [decide_true, Bool.cond_true]
     refine ARun.jump ?_
     simp only [java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».step,
       java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».step_b40]
-    refine ARun.callRet (isLatin1B_calls env hr) rfl ?_
+    refine ARun.callRet (isLatin1B_calls hQ hr) rfl ?_
     have hne : decide ((1#32 : I32) = 0#32) = false := by decide
     simp only [hne, Bool.cond_false]
     refine ARun.jump ?_
@@ -450,6 +444,8 @@ theorem sb_append (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : Lis
       · exact hc
   · exact (Frame.put h va _ (Nat.min_le_right b va)).trans (Frame.put _ b _ (Nat.min_le_left b va))
   · simp [appended, size_put]
+  · intro a hab hav
+    simp only [appended]; rw [get?_put_ne hab, get?_put_ne hav]
 
 theorem foldl_size {α β : Type} (f : Array α → β → Array α) (hf : ∀ acc j, (f acc j).size = acc.size)
     (l : List β) (dst : Array α) : (l.foldl f dst).size = dst.size := by
@@ -503,28 +499,28 @@ theorem copyWithin_getElem? {α : Type} (src dst : Array α) (len i : Nat) (hl :
       · simp [hi, show ¬ i < k + 1 by omega]
 
 /-- `length()` of a builder, called virtually (as `StringBuilder.length` or `AbstractStringBuilder.length`). -/
-theorem sb_length (env : Env) {h : Heap} {b va : Nat} {cs : List Nat} (hsb : SB h b va cs) (g : Nat)
-    (hg : (Prog env).select 2314 g = some 9767) :
-    Runs (Prog env) (.invoke (.virtual g) [.ref (.addr b)] h) (.returned (some (.int (BitVec.ofNat 32 cs.length))) h) := by
+theorem sb_length {Q : Program} (hQ : SBProg Q) {h : Heap} {b va : Nat} {cs : List Nat} (hsb : SB h b va cs) (g : Nat)
+    (hg : Q.select 2314 g = some 9767) :
+    Runs Q (.invoke (.virtual g) [.ref (.addr b)] h) (.returned (some (.int (BitVec.ofNat 32 cs.length))) h) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
-  refine runs_virtual_of_select hobj hg (java_lang_StringBuilder.«length».at_prog env) rfl
-    ((java_lang_StringBuilder.«length».correct (Prog env) _ _ _).2 ?_)
+  refine runs_virtual_of_select hobj hg hQ.sbLength rfl
+    ((java_lang_StringBuilder.«length».correct Q _ _ _).2 ?_)
   simp only [AReaches, java_lang_StringBuilder.«length».step, java_lang_StringBuilder.«length».step_b0]
   refine ARun.callRet (rv := some (.int (BitVec.ofNat 32 cs.length))) ?_ rfl ARun.halt
-  refine runs_special (java_lang_AbstractStringBuilder.«length».at_prog env) rfl
-    ((java_lang_AbstractStringBuilder.«length».correct (Prog env) _ _ _).2 ?_)
+  refine runs_special hQ.asbLength rfl
+    ((java_lang_AbstractStringBuilder.«length».correct Q _ _ _).2 ?_)
   simp only [AReaches, java_lang_AbstractStringBuilder.«length».step, java_lang_AbstractStringBuilder.«length».step_b0,
     Heap.withField, Heap.withObj, hobj, hf3, RetTy.proj]
   exact ARun.halt
 
 /-- `Arrays.copyOfRange(value, 0, n)` of the array of a builder, `0 < n < 16`: a new array with the first `n` bytes. -/
-theorem copyOfRange_calls (env : Env) {h : Heap} (hr : SBReady h) {va : Nat} {data : Array I32}
+theorem copyOfRange_calls {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {va : Nat} {data : Array I32}
     (harr : h.get? va = some (.iarr .byte data)) (h16 : data.size = 16) (n : Nat) (hn : n < 16) :
-    Calls (Prog env) 3424 java_util_Arrays.«copyOfRange_ABII_AB».id [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 n)] h
+    Calls Q 3424 java_util_Arrays.«copyOfRange_ABII_AB».id [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 n)] h
       (.returned (some (.ref (.addr h.size)))
         ((h.alloc (.iarr .byte (Array.replicate n 0#32))).put h.size
           (.iarr .byte (copyWithin data 0 (Array.replicate n 0#32) 0 n)))) := by
-  rw [java_util_Arrays.«copyOfRange_ABII_AB».calls_iff env _ _ _ h hr.arrays]
+  rw [java_util_Arrays.«copyOfRange_ABII_AB».calls_iff_of Q _ _ _ h (glue hQ.copyOfRange hQ.arrays hr.arrays)]
   have hnn : (BitVec.ofNat 32 n).toNat = n := by simp [BitVec.toNat_ofNat]; omega
   simp only [AReaches, java_util_Arrays.«copyOfRange_ABII_AB».step, java_util_Arrays.«copyOfRange_ABII_AB».step_b0,
     decide_true, Bool.not_true, Bool.cond_false]
@@ -545,7 +541,7 @@ theorem copyOfRange_calls (env : Env) {h : Heap} (hr : SBReady h) {va : Nat} {da
       some (.iarr .byte data) := by rw [get?_alloc_lt (get?_lt harr)]; exact harr
   simp only [java_util_Arrays.«copyOfRange_ABII_AB».step, java_util_Arrays.«copyOfRange_ABII_AB».step_b30, hslt,
     Bool.cond_false, Heap.withArrLen, g1, h16]
-  have hm := min_int env (BitVec.ofNat 32 16 - 0#32) (BitVec.ofNat 32 n - 0#32)
+  have hm := min_int hQ (BitVec.ofNat 32 16 - 0#32) (BitVec.ofNat 32 n - 0#32)
     (h := h.alloc (.iarr .byte (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n - 0#32)) 0#32))) hr.math
   have hmin : BitVec.slt (BitVec.ofNat 32 n - 0#32) (BitVec.ofNat 32 16 - 0#32) = true := by
     simp [BitVec.slt_eq_decide, toInt_ofNat_small (show n < 2 ^ 31 by omega)]; omega
@@ -553,7 +549,7 @@ theorem copyOfRange_calls (env : Env) {h : Heap} (hr : SBReady h) {va : Nat} {da
   refine ARun.callRet hm rfl ?_
   simp only [BitVec.sub_zero, hnn] at *
   have hsys : (h.alloc (.iarr .byte (Array.replicate n 0#32))).started 2322 = true := hr.system
-  have hc := arraycopy_runs env hsys g1 (get?_alloc_self h _) n (by omega) (by simp) (by omega)
+  have hc := arraycopy_runs hQ hsys g1 (get?_alloc_self h _) n (by omega) (by simp) (by omega)
   refine ARun.callRet (rv := none) hc rfl ?_
   exact ARun.halt
 
@@ -567,23 +563,23 @@ theorem byte_char (c : Nat) (hc : c < 256) :
   rw [e]; simp [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
 
 /-- A getter of a builder (`getValue`, `isLatin1()`) called virtually: the inherited method's body. -/
-theorem sb_getValue (env : Env) {h : Heap} {b va : Nat} {cs : List Nat} (hsb : SB h b va cs) :
-    Runs (Prog env) (.invoke (.virtual 8276) [.ref (.addr b)] h) (.returned (some (.ref (.addr va))) h) := by
+theorem sb_getValue {Q : Program} (hQ : SBProg Q) {h : Heap} {b va : Nat} {cs : List Nat} (hsb : SB h b va cs) :
+    Runs Q (.invoke (.virtual 8276) [.ref (.addr b)] h) (.returned (some (.ref (.addr va))) h) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
-  refine runs_virtual_of_select hobj rfl (java_lang_AbstractStringBuilder.«getValue».at_prog env) rfl
-    ((java_lang_AbstractStringBuilder.«getValue».correct (Prog env) _ _ _).2 ?_)
+  refine runs_virtual_of_select hobj hQ.getValueSel hQ.getValue rfl
+    ((java_lang_AbstractStringBuilder.«getValue».correct Q _ _ _).2 ?_)
   simp only [AReaches, java_lang_AbstractStringBuilder.«getValue».step, java_lang_AbstractStringBuilder.«getValue».step_b0,
     Heap.withField, Heap.withObj, hobj, hf0, RetTy.proj]
   exact ARun.halt
 
-theorem sb_isLatin1 (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs) :
-    Runs (Prog env) (.invoke (.virtual 8285) [.ref (.addr b)] h) (.returned (some (.int 1#32)) h) := by
+theorem sb_isLatin1 {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs) :
+    Runs Q (.invoke (.virtual 8285) [.ref (.addr b)] h) (.returned (some (.int 1#32)) h) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
-  refine runs_virtual_of_select hobj rfl (java_lang_AbstractStringBuilder.«isLatin1__Z».at_prog env) rfl
-    ((java_lang_AbstractStringBuilder.«isLatin1__Z».correct (Prog env) _ _ _).2 ?_)
+  refine runs_virtual_of_select hobj hQ.asbIsLatin1Sel hQ.asbIsLatin1 rfl
+    ((java_lang_AbstractStringBuilder.«isLatin1__Z».correct Q _ _ _).2 ?_)
   simp only [AReaches, java_lang_AbstractStringBuilder.«isLatin1__Z».step, java_lang_AbstractStringBuilder.«isLatin1__Z».step_b0,
     Heap.withField, Heap.withObj, hobj, hf1, RetTy.proj]
-  refine ARun.callRet (isLatin1B_calls env hr) rfl ?_
+  refine ARun.callRet (isLatin1B_calls hQ hr) rfl ?_
   exact ARun.halt
 
 /-- The fields of a new `String`. -/
@@ -600,11 +596,12 @@ abbrev sbString (h : Heap) (data : Array I32) (n : Nat) : Heap :=
 
 /-- **`toString()`** of a builder of 1 to 15 `LATIN1` characters: a new string, at `h.size`, with
     those characters, in a new array at `h.size + 1`; the rest of the heap as it was. -/
-theorem sb_toString (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs)
+theorem sb_toString {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : List Nat} (hsb : SB h b va cs)
     (hne : cs ≠ []) :
-    ∃ h' data', Runs (Prog env) (.invoke (.virtual 9779) [.ref (.addr b)] h) (.returned (some (.ref (.addr h.size))) h') ∧
+    ∃ h' data', Runs Q (.invoke (.virtual 9779) [.ref (.addr b)] h) (.returned (some (.ref (.addr h.size))) h') ∧
       StrFields h' h.size (h.size + 1) 0#32 data' ∧ fieldUnits 0#32 data' = cs ∧ Frame h h' h.size ∧
-      h'.size = h.size + 2 := by
+      h'.size = h.size + 2 ∧
+      ∀ (i : Nat) (hi : i < cs.length), data'[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i]))) := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
   obtain ⟨data, harr, h16, hdata⟩ := hsb.arr
   have hbs := get?_lt hobj
@@ -624,29 +621,29 @@ theorem sb_toString (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : L
   have harr1 : h1.get? va = some (.iarr .byte data) := by
     rw [get?_put_ne (by omega), get?_alloc_lt hvs]; exact harr
   have hr1 : SBReady h1 := hr.of_statics rfl rfl
-  have hc := copyOfRange_calls env hr1 harr1 h16 n (by omega)
+  have hc := copyOfRange_calls hQ hr1 harr1 h16 n (by omega)
   rw [hs1] at hc
-  refine ⟨sbString h data n, copyWithin data 0 (Array.replicate n 0#32) 0 n, ?_, ?_, ?_, ?_, ?_⟩
-  · refine runs_virtual_of_select hobj rfl (java_lang_StringBuilder.«toString».at_prog env) rfl
-      ((java_lang_StringBuilder.«toString».correct (Prog env) _ _ _).2 ?_)
+  refine ⟨sbString h data n, copyWithin data 0 (Array.replicate n 0#32) 0 n, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine runs_virtual_of_select hobj hQ.sbToStringSel hQ.sbToString rfl
+      ((java_lang_StringBuilder.«toString».correct Q _ _ _).2 ?_)
     simp only [AReaches, java_lang_StringBuilder.«toString».step, java_lang_StringBuilder.«toString».step_b0]
-    refine ARun.callRet (sb_length env hsb 9767 rfl) rfl ?_
+    refine ARun.callRet (sb_length hQ hsb 9767 hQ.sbLengthSel) rfl ?_
     have hn0 : decide (BitVec.ofNat 32 cs.length = 0#32) = false := by
       apply decide_eq_false; intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_ofNat] at this; omega
     simp only [hn0, Bool.not_false, Bool.cond_true]
     refine ARun.jump ?_
     simp only [java_lang_StringBuilder.«toString».step, java_lang_StringBuilder.«toString».step_b5]
-    refine ARun.initOk (JVM.init_started (P := Prog env) (c := 1) rfl hr.str.started1) ?_
-    rw [show (Prog env).fieldsOf 1 = strZero from rfl]
+    refine ARun.initOk (init_of hQ.string hr.str.started1) ?_
+    rw [show Q.fieldsOf 1 = strZero from hQ.strFields]
     refine ARun.callRet (rv := none) ?_ rfl ARun.halt
-    refine runs_special (java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».at_prog env) rfl
-      ((java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».correct (Prog env) _ _ _ _ _).2 ?_)
+    refine runs_special hQ.strNew rfl
+      ((java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».correct Q _ _ _ _ _).2 ?_)
     simp only [AReaches, java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step,
       java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step_b0]
-    refine ARun.callRet (object_init env _ h.size 1 _ hs0 rfl) rfl ?_
-    refine ARun.callRet (sb_getValue env hsbA) rfl ?_
-    refine ARun.callRet (sb_length env hsbA 8287 rfl) rfl ?_
-    refine ARun.callRet (sb_isLatin1 env hrA hsbA) rfl ?_
+    refine ARun.callRet (object_init hQ _ h.size 1 _ hs0 (Or.inl rfl)) rfl ?_
+    refine ARun.callRet (sb_getValue hQ hsbA) rfl ?_
+    refine ARun.callRet (sb_length hQ hsbA 8287 hQ.asbLengthSel) rfl ?_
+    refine ARun.callRet (sb_isLatin1 hQ hrA hsbA) rfl ?_
     have hne1 : decide ((1#32 : I32) = 0#32) = false := by decide
     simp only [hne1, Bool.cond_false]
     refine ARun.jump ?_
@@ -688,5 +685,7 @@ theorem sb_toString (env : Env) {h : Heap} (hr : SBReady h) {b va : Nat} {cs : L
     exact (((Frame.alloc h _ (Nat.le_refl _)).trans (Frame.put _ h.size _ (Nat.le_refl _))).trans
       ((Frame.alloc h1 _ hb1).trans (Frame.put _ (h.size + 1) _ (by omega)))).trans (Frame.put _ h.size _ (Nat.le_refl _))
   · simp [sbString, size_put, size_alloc]
+  · intro i hi
+    rw [copyWithin_getElem? _ _ _ _ (by omega) (by simp), ite_eq_left_of_eq_true _ _ (eq_true hi), hdata i hi]
 
 end Specs.JDKString

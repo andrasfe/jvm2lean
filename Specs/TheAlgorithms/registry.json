@@ -353,6 +353,94 @@
     199
    ],
    "quote": "The computed result must be within 1 ulp of the exact result."
+  },
+  {
+   "id": "jdk.Integer.parseInt",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    645,
+    651
+   ],
+   "quote": "Parses the string argument as a signed decimal integer. The characters in the string must all be decimal digits, except that the first character may be an ASCII minus sign {@code '-'} ({@code '\\u005Cu002D'}) to indicate a negative value or an ASCII plus sign {@code '+'} ({@code '\\u005Cu002B'}) to indicate a positive value. The resulting integer value is returned"
+  },
+  {
+   "id": "jdk.Character.digit",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/Character.java",
+   "lines": [
+    11374,
+    11375
+   ],
+   "quote": "Returns the numeric value of the character {@code ch} in the specified radix."
+  },
+  {
+   "id": "jdk.Buffer.hasRemaining",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/nio/Buffer.java",
+   "lines": [
+    525,
+    526
+   ],
+   "quote": "Tells whether there are any elements between the current position and the limit."
+  },
+  {
+   "id": "jdk.ByteBuffer.get",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/nio/ByteBuffer.java",
+   "lines": [
+    699,
+    700
+   ],
+   "quote": "Relative <i>get</i> method.  Reads the byte at this buffer's current position, and then increments the position."
+  },
+  {
+   "id": "jdk.String.startsWith",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2377,
+    2378
+   ],
+   "quote": "Tests if this string starts with the specified prefix."
+  },
+  {
+   "id": "jdk.String.substring",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2855,
+    2856
+   ],
+   "quote": "Returns a string that is a substring of this string. The substring begins at the specified {@code beginIndex} and extends to the character at index {@code endIndex - 1}."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.parse",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    112,
+    113
+   ],
+   "quote": "Parses HTTP/1.X status-line and headers from the given bytes."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.code",
+   "kind": "comment",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    213,
+    214
+   ],
+   "quote": "response code expected to be a 3-digit integer (RFC-2616, section 6.1.1)"
   }
  ],
  "claims": [
@@ -733,7 +821,39 @@
     "Specs.JDKString.StringReady.string",
     "Specs.JDKString.StringReady.latin1",
     "Specs.JDKString.StringReady.utf16",
-    "Specs.JDKString.StringReady.pre"
+    "Specs.JDKString.StringReady.pre",
+    "Specs.JDKString.init_of",
+    "Specs.JDKString.glue",
+    "Specs.JDKString.strProg_gen",
+    "Specs.JDKString.strEntries_gen",
+    "Specs.JDKString.StrProg.string",
+    "Specs.JDKString.StrProg.stringLatin1",
+    "Specs.JDKString.StrProg.stringUTF16",
+    "Specs.JDKString.StrProg.preconditions",
+    "Specs.JDKString.StrProg.coder",
+    "Specs.JDKString.StrProg.coderSel",
+    "Specs.JDKString.StrProg.length",
+    "Specs.JDKString.StrProg.lengthSel",
+    "Specs.JDKString.StrProg.isLatin1",
+    "Specs.JDKString.StrProg.isLatin1Sel",
+    "Specs.JDKString.StrProg.charAt",
+    "Specs.JDKString.StrProg.charAtSel",
+    "Specs.JDKString.StrProg.indexOf",
+    "Specs.JDKString.StrProg.indexOfSel",
+    "Specs.JDKString.StrProg.checkIndex",
+    "Specs.JDKString.StrProg.preCheckIndex",
+    "Specs.JDKString.StrProg.latin1CharAt",
+    "Specs.JDKString.StrProg.latin1IndexOfChar",
+    "Specs.JDKString.StrProg.latin1CanEncode",
+    "Specs.JDKString.StrProg.latin1IndexOf",
+    "Specs.JDKString.StrProg.utf16Length",
+    "Specs.JDKString.StrProg.utf16CheckIndex",
+    "Specs.JDKString.StrProg.utf16GetChar",
+    "Specs.JDKString.StrProg.utf16CharAt",
+    "Specs.JDKString.StrProg.utf16IndexOf",
+    "Specs.JDKString.StrProg.utf16IndexOfChar",
+    "Specs.JDKString.StrEntries.length",
+    "Specs.JDKString.StrEntries.charAt"
    ]
   },
   {
@@ -844,14 +964,49 @@
     "Specs.JDKString.SBReady.system",
     "Specs.JDKString.SBReady.math",
     "Specs.JDKString.Frame.statics",
+    "Specs.JDKString.Frame.done",
     "Specs.JDKString.Frame.below",
     "Specs.JDKString.Frame.grows",
-    "Specs.JDKString.Frame.done",
     "Specs.JDKString.SB.obj",
     "Specs.JDKString.SB.arr",
     "Specs.JDKString.SB.short",
     "Specs.JDKString.SB.chars",
-    "Specs.JDKString.SB.ne"
+    "Specs.JDKString.SB.ne",
+    "Specs.JDKString.sbProg_gen",
+    "Specs.JDKString.SBProg.stringBuilder",
+    "Specs.JDKString.SBProg.abstractStringBuilder",
+    "Specs.JDKString.SBProg.arrays",
+    "Specs.JDKString.SBProg.system",
+    "Specs.JDKString.SBProg.math",
+    "Specs.JDKString.SBProg.native",
+    "Specs.JDKString.SBProg.objInit",
+    "Specs.JDKString.SBProg.arraycopy",
+    "Specs.JDKString.SBProg.sbFields",
+    "Specs.JDKString.SBProg.strFields",
+    "Specs.JDKString.SBProg.sbNew",
+    "Specs.JDKString.SBProg.asbNew",
+    "Specs.JDKString.SBProg.coderFromChar",
+    "Specs.JDKString.SBProg.needsNewBuffer",
+    "Specs.JDKString.SBProg.asbIsLatin1B",
+    "Specs.JDKString.SBProg.sbAppend",
+    "Specs.JDKString.SBProg.sbAppendSel",
+    "Specs.JDKString.SBProg.asbAppend",
+    "Specs.JDKString.SBProg.sbLength",
+    "Specs.JDKString.SBProg.sbLengthSel",
+    "Specs.JDKString.SBProg.asbLengthSel",
+    "Specs.JDKString.SBProg.asbLength",
+    "Specs.JDKString.SBProg.getValue",
+    "Specs.JDKString.SBProg.getValueSel",
+    "Specs.JDKString.SBProg.asbIsLatin1",
+    "Specs.JDKString.SBProg.asbIsLatin1Sel",
+    "Specs.JDKString.SBProg.copyOfRange",
+    "Specs.JDKString.SBProg.min",
+    "Specs.JDKString.SBProg.sbToString",
+    "Specs.JDKString.SBProg.sbToStringSel",
+    "Specs.JDKString.SBProg.strNew",
+    "Specs.JDKString.SBProg.toStrProg",
+    "Specs.JDKString.object_init_native",
+    "Specs.JDKString.Frame.strings"
    ]
   },
   {
@@ -890,6 +1045,208 @@
    ],
    "lemmas": [
     "Specs.Questions.asks_of_runT"
+   ]
+  },
+  {
+   "id": "Integer.parseInt.digits",
+   "method": "java/lang/Integer.parseInt:(Ljava/lang/String;)I",
+   "evidence": [
+    "jdk.Integer.parseInt",
+    "jdk.Character.digit"
+   ],
+   "statement": "In a heap in which String's classes are ready (StringReady) and Integer, Character and CharacterDataLatin1 are initialised with the JDK's values (DigitReady: DIGITS maps '0'..'9' to 0..9, instance is an object of the class): Character.digit(c, 10) of '0'..'9' returns its value, and Integer.parseInt(s) (and parseInt(s, 10)) of a string of one to nine decimal digits returns their value (decVal), changing nothing. Through the lifted bytecode of Integer.parseInt, Character.digit, CharacterData.of and CharacterDataLatin1.digit, and of String.length and charAt; in any program with the JDK's bytecode at these ids (IntProg). Not covered: signs, ten digits (values near the int range's ends), other radixes, characters that are not digits (NumberFormatException). Issue #16 stage 1: both of the JDK's HTTP clients read the status code and Content-Length with parseInt.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKInteger.parseInt_digits",
+    "Specs.JDKInteger.parseInt_radix10",
+    "Specs.JDKInteger.digit_calls"
+   ],
+   "lemmas": [
+    "Specs.JDKInteger.DigitReady.character",
+    "Specs.JDKInteger.DigitReady.integer",
+    "Specs.JDKInteger.DigitReady.latin1",
+    "Specs.JDKInteger.DigitReady.started2194",
+    "Specs.JDKInteger.IntProg.character",
+    "Specs.JDKInteger.IntProg.characterDataInit",
+    "Specs.JDKInteger.IntProg.characterDataLatin1",
+    "Specs.JDKInteger.IntProg.digitCI",
+    "Specs.JDKInteger.IntProg.digitII",
+    "Specs.JDKInteger.IntProg.integer",
+    "Specs.JDKInteger.IntProg.latin1Digit",
+    "Specs.JDKInteger.IntProg.latin1DigitSel",
+    "Specs.JDKInteger.IntProg.of",
+    "Specs.JDKInteger.IntProg.parseInt",
+    "Specs.JDKInteger.IntProg.parseIntRadix",
+    "Specs.JDKInteger.IntProg.toStrProg",
+    "Specs.JDKInteger.acc_step",
+    "Specs.JDKInteger.decVal_lt",
+    "Specs.JDKInteger.decVal_take_succ",
+    "Specs.JDKInteger.digit_char",
+    "Specs.JDKInteger.digit_facts",
+    "Specs.JDKInteger.foldl_lt",
+    "Specs.JDKInteger.intProg_gen",
+    "Specs.JDKInteger.latin1Digit_runs",
+    "Specs.JDKInteger.multmin_eq",
+    "Specs.JDKInteger.multmin_lt",
+    "Specs.JDKInteger.of_calls",
+    "Specs.JDKInteger.parse_loop",
+    "Specs.JDKInteger.sle_ofNat",
+    "Specs.JDKInteger.toInt_neg_small"
+   ]
+  },
+  {
+   "id": "ByteBuffer.heap.get",
+   "method": "java/nio/ByteBuffer.get:()B",
+   "evidence": [
+    "jdk.Buffer.hasRemaining",
+    "jdk.ByteBuffer.get"
+   ],
+   "statement": "For a heap buffer (BufAt: a HeapByteBuffer with position, limit, array and offset): hasRemaining() is whether the position is below the limit, and get() below the limit returns the byte at position + offset (sign-extended) and moves the position on by one, changing nothing else. Through the lifted bytecode of Buffer.hasRemaining, Buffer.nextGetIndex, HeapByteBuffer.get and HeapByteBuffer.ix, in any program with the JDK's bytecode at these ids (BufProg). Not covered: get() at the limit (BufferUnderflowException), direct buffers.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKBuffer.hasRemaining_runs",
+    "Specs.JDKBuffer.get_runs"
+   ],
+   "lemmas": [
+    "Specs.JDKBuffer.BufAt.advance",
+    "Specs.JDKBuffer.BufAt.bounds",
+    "Specs.JDKBuffer.BufAt.farr",
+    "Specs.JDKBuffer.BufAt.fdata",
+    "Specs.JDKBuffer.BufAt.flim",
+    "Specs.JDKBuffer.BufAt.foff",
+    "Specs.JDKBuffer.BufAt.fpos",
+    "Specs.JDKBuffer.BufAt.frame",
+    "Specs.JDKBuffer.BufAt.ne",
+    "Specs.JDKBuffer.BufAt.obj",
+    "Specs.JDKBuffer.BufProg.get",
+    "Specs.JDKBuffer.BufProg.getSel",
+    "Specs.JDKBuffer.BufProg.hasRemaining",
+    "Specs.JDKBuffer.BufProg.hasRemainingSel",
+    "Specs.JDKBuffer.BufProg.ix",
+    "Specs.JDKBuffer.BufProg.ixSel",
+    "Specs.JDKBuffer.BufProg.nextGetIndex",
+    "Specs.JDKBuffer.BufProg.nextGetIndexSel",
+    "Specs.JDKBuffer.bufProg_gen",
+    "Specs.JDKBuffer.ix_runs",
+    "Specs.JDKBuffer.nextGetIndex_runs",
+    "Specs.JDKBuffer.ofNat_add",
+    "Specs.JDKBuffer.sle_ofNat'",
+    "Specs.JDKBuffer.slt_ofNat"
+   ]
+  },
+  {
+   "id": "String.startsWith.latin1",
+   "method": "java/lang/String.startsWith:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.String.startsWith"
+   ],
+   "statement": "startsWith(prefix) of two LATIN1 strings, the prefix of at most 7 characters and no longer than the string, returns 1 if the string's first bytes are the prefix's and 0 if not. Through the lifted bytecode of String.startsWith(String), startsWith(String, int), length, coder and ArraysSupport.mismatch (its loop for fewer than 8 bytes, by induction), in any program with the JDK's bytecode at these ids (SWProg). Not covered: longer prefixes (mismatch's vectorised path), UTF16 strings, a prefix longer than the string.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKStartsWith.startsWith_runs",
+    "Specs.JDKStartsWith.mismatch_calls"
+   ],
+   "lemmas": [
+    "Specs.JDKStartsWith.SWProg.arraysSupport",
+    "Specs.JDKStartsWith.SWProg.mismatch",
+    "Specs.JDKStartsWith.SWProg.startsWith",
+    "Specs.JDKStartsWith.SWProg.startsWithI",
+    "Specs.JDKStartsWith.SWProg.startsWithISel",
+    "Specs.JDKStartsWith.SWProg.startsWithSel",
+    "Specs.JDKStartsWith.SWProg.toStrProg",
+    "Specs.JDKStartsWith.and1",
+    "Specs.JDKStartsWith.inBounds_ofNat",
+    "Specs.JDKStartsWith.mismatch_loop",
+    "Specs.JDKStartsWith.scanM_sle",
+    "Specs.JDKStartsWith.swProg_gen"
+   ]
+  },
+  {
+   "id": "String.substring.latin1",
+   "method": "java/lang/String.substring:(II)Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.substring"
+   ],
+   "statement": "substring(b, e) of a LATIN1 string with 0 < b < e <= length is a new LATIN1 string, at the heap's end with its array next, of the bytes from b to e; no object that was there changes and no string is interned. Through the lifted bytecode of String.substring, checkBoundsBeginEnd, Preconditions.checkFromToIndex, StringLatin1.newString, Arrays.copyOfRange and String(byte[], byte), and the model's System.arraycopy, in any program with the JDK's bytecode (SubProg). Not covered: b = 0, empty substrings, bounds out of range (StringIndexOutOfBoundsException), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKSubstring.substring_runs",
+    "Specs.JDKSubstring.copyOfRange_from",
+    "Specs.JDKSubstring.arraycopy_from"
+   ],
+   "lemmas": [
+    "Specs.JDKSubstring.SubProg.checkBounds",
+    "Specs.JDKSubstring.SubProg.checkFromTo",
+    "Specs.JDKSubstring.SubProg.ctor",
+    "Specs.JDKSubstring.SubProg.newString",
+    "Specs.JDKSubstring.SubProg.substring",
+    "Specs.JDKSubstring.SubProg.substringSel",
+    "Specs.JDKSubstring.SubProg.toSBProg",
+    "Specs.JDKSubstring.checkBounds_calls",
+    "Specs.JDKSubstring.checkFromTo_calls",
+    "Specs.JDKSubstring.copyWithin_size",
+    "Specs.JDKSubstring.ctor_runs",
+    "Specs.JDKSubstring.newString_calls",
+    "Specs.JDKSubstring.subProg_gen"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.statusLine",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.Integer.parseInt"
+   ],
+   "statement": "The JDK's HTTP/1.1 parser (java.net.http, in the third subject's program GenHttp) reading a status line: readResumeStatusLine on a heap buffer holding a line of n characters (no CR or LF) and a CR puts the characters into the parser's builder, moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; readStatusLineFeed, on a buffer holding the LF, makes the line (HTTP/1.x DDD..., 12 to 15 characters, DDD digits worth at least 100) the parser's statusLine, Integer.parseInt(DDD) its responseCode and STATUS_LINE_END its state, and moves the buffer past the LF. Every JDK method on the way is the lifted bytecode (Buffer, String, StringBuilder, Integer, Character, ArraysSupport, Arrays) through the bundles, which the third program satisfies by rfl. Not covered: status lines of more than 15 characters (the builder's array grows), a missing LF, lines that are not HTTP/1.x, codes below 100 (ProtocolException), the head's header fields (issue #16 stage 3).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpStatusLine.readResumeStatusLine_runs",
+    "Specs.HttpStatusLine.readStatusLineFeed_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpStatusLine.Kept.alloc",
+    "Specs.HttpStatusLine.Kept.digitReady",
+    "Specs.HttpStatusLine.Kept.done",
+    "Specs.HttpStatusLine.Kept.frame",
+    "Specs.HttpStatusLine.Kept.grows",
+    "Specs.HttpStatusLine.Kept.litOK",
+    "Specs.HttpStatusLine.Kept.objs",
+    "Specs.HttpStatusLine.Kept.put",
+    "Specs.HttpStatusLine.Kept.refl",
+    "Specs.HttpStatusLine.Kept.sbReady",
+    "Specs.HttpStatusLine.Kept.statics",
+    "Specs.HttpStatusLine.Kept.strFields",
+    "Specs.HttpStatusLine.Read.buf",
+    "Specs.HttpStatusLine.Read.done",
+    "Specs.HttpStatusLine.Read.parser",
+    "Specs.HttpStatusLine.Read.sb",
+    "Specs.HttpStatusLine.Read.statics",
+    "Specs.HttpStatusLine.bufProg_http",
+    "Specs.HttpStatusLine.copyWithin_from_getElem?",
+    "Specs.HttpStatusLine.count_ok",
+    "Specs.HttpStatusLine.get_runs",
+    "Specs.HttpStatusLine.intProg_http",
+    "Specs.HttpStatusLine.intern_lit",
+    "Specs.HttpStatusLine.lineFrom_length",
+    "Specs.HttpStatusLine.lineFrom_succ",
+    "Specs.HttpStatusLine.lit_facts",
+    "Specs.HttpStatusLine.ofNat_ne_of_lt",
+    "Specs.HttpStatusLine.sameFrom_lit",
+    "Specs.HttpStatusLine.sbMade_frame",
+    "Specs.HttpStatusLine.sbProg_http",
+    "Specs.HttpStatusLine.setIf_other",
+    "Specs.HttpStatusLine.setIf_self",
+    "Specs.HttpStatusLine.status_loop",
+    "Specs.HttpStatusLine.strProg_http",
+    "Specs.HttpStatusLine.subProg_http",
+    "Specs.HttpStatusLine.swProg_http",
+    "Specs.HttpStatusLine.sx_lit",
+    "Specs.HttpStatusLine.ubyte_lt",
+    "Specs.HttpStatusLine.uchar",
+    "Specs.HttpStatusLine.uchar_byte",
+    "Specs.HttpStatusLine.units_ranged",
+    "Specs.JDKString.SB.frame"
    ]
   }
  ]

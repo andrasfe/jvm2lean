@@ -1,0 +1,13 @@
+# The third subject (issue #16): a small client of the JDK's HTTP client (tools/httpclient), converted
+# to its own Lean package GenHttp next to Gen, so that the JDK's HTTP/1.1 parser
+# (jdk.internal.net.http.Http1HeaderParser, which the first subject does not reach) is in a program
+# and can be lifted.  Its ids start from Gen's (GenHttp/ids.tsv was seeded from Gen/ids.tsv), so the
+# JDK's classes and methods have the same ids in both programs and the specifications of the JDK
+# (Specs/JDK*.lean, stated for any program with the JDK's bytecode) apply to it.
+NAME=httpclient
+VERSION=1
+PACKAGE=GenHttp
+# the sources of the program's classes (compiled with javac --release of the pinned JDK)
+SOURCES=tools/httpclient
+# the methods that are lifted (a regex on method keys): the parser's, of the JDK
+LIFT_LIB='^jdk/internal/net/http/Http1HeaderParser\.(readResumeStatusLine|readStatusLineFeed|get):'

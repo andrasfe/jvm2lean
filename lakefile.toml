@@ -23,6 +23,11 @@ name = "Gen"
 [[lean_lib]]
 name = "GenLang3"
 
+# The third subject (scripts/httpclient.lock): a small client of the JDK's HTTP client, with the
+# JDK's HTTP/1.1 parser lifted (issue #16).
+[[lean_lib]]
+name = "GenHttp"
+
 # Kernel-level axiom audit (CI gate): `lake exe audit <out-file> <root modules...>`.
 [[lean_exe]]
 name = "audit"

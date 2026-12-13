@@ -19,7 +19,7 @@ open Gen.com_thealgorithms_strings_AlternativeStringArrange
 
 /-- A frame for objects below `n` is one for objects below any `m ≤ n`. -/
 theorem Frame.weaken {h h' : Heap} {n m : Nat} (fr : Frame h h' n) (hm : m ≤ n) : Frame h h' m :=
-  ⟨fr.statics, fr.done, fun a ha => fr.below a (by omega), fr.grows⟩
+  ⟨fr.statics, fr.done, fun a ha => fr.below a (by omega), fr.grows, fr.strings⟩
 
 /-- The characters of `as` and `bs` taken in turn: `a0 b0 a1 b1 …` (as far as both go). -/
 def alternate (as bs : List Nat) : List Nat := (as.zip bs).flatMap fun p => [p.1, p.2]
@@ -83,15 +83,15 @@ theorem loop (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat} {df ds : 
     have hcl : (alternate ((fieldUnits 0#32 df).take i) ((fieldUnits 0#32 ds).take i)).length = 2 * i :=
       alternate_take_length _ _ i (by omega) (by omega)
     -- the first string's character
-    obtain ⟨c1, hc1, hr1⟩ := charAt_runs env hrH.str (hf.frame fr hfs hvf) i hi1
+    obtain ⟨c1, hc1, hr1⟩ := charAt_runs (strProg_gen env) hrH.str (hf.frame fr hfs hvf) i hi1
     have hc1m : c1 < 256 := latin1_lt (List.mem_of_getElem? hc1)
-    obtain ⟨H1, hap1, hsb1, fr1, hsz1⟩ := sb_append env hrH hsb c1 hc1m (by omega)
+    obtain ⟨H1, hap1, hsb1, fr1, hsz1, -⟩ := sb_append (sbProg_gen env) hrH hsb c1 hc1m (by omega)
     have fr1' : Frame h H1 h.size := fr.trans (by simpa using fr1)
     have hrH1 := hr.of_statics fr1'.statics fr1'.done
     -- the second string's character
-    obtain ⟨c2, hc2, hr2⟩ := charAt_runs env hrH1.str (hs.frame fr1' hss hvs) i hi2
+    obtain ⟨c2, hc2, hr2⟩ := charAt_runs (strProg_gen env) hrH1.str (hs.frame fr1' hss hvs) i hi2
     have hc2m : c2 < 256 := latin1_lt (List.mem_of_getElem? hc2)
-    obtain ⟨H2, hap2, hsb2, fr2, hsz2⟩ := sb_append env hrH1 hsb1 c2 hc2m (by simp; omega)
+    obtain ⟨H2, hap2, hsb2, fr2, hsz2, -⟩ := sb_append (sbProg_gen env) hrH1 hsb1 c2 hc2m (by simp; omega)
     have fr2' : Frame h H2 h.size := fr1'.trans (by simpa using fr2)
     have hnext : alternate ((fieldUnits 0#32 df).take i) ((fieldUnits 0#32 ds).take i) ++ [c1] ++ [c2] =
         alternate ((fieldUnits 0#32 df).take (i + 1)) ((fieldUnits 0#32 ds).take (i + 1)) := by
@@ -161,7 +161,7 @@ theorem arrange_correct (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat
     have := alternate_take_length (fieldUnits 0#32 df) (fieldUnits 0#32 ds) L (by omega) (by omega)
     rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega), he] at this
     simp at this; omega
-  obtain ⟨h'', data', hts, hsf, hu, fr'', hsz''⟩ := sb_toString env hrH hsb' hne
+  obtain ⟨h'', data', hts, hsf, hu, fr'', hsz'', -⟩ := sb_toString (sbProg_gen env) hrH hsb' hne
   rw [hsz'] at hts hsf
   refine ⟨h'', ?_, ?_, fr'.trans (Frame.weaken fr'' (by omega))⟩
   · rw [«arrange».calls_iff env (.addr f) (.addr s) h]
@@ -173,11 +173,11 @@ theorem arrange_correct (env : Env) {h : Heap} (hr : SBReady h) {f s vf vs : Nat
     refine ARun.jump ?_
     simp only [«arrange».step, «arrange».step_b9]
     refine ARun.initOk (JVM.init_started (P := Prog env) (c := 2314) rfl hr.sb) ?_
-    refine ARun.callRet (rv := none) (sb_new env hr) rfl ?_
-    refine ARun.callRet (length_runs env hr0.str (hf.frame fr0 hfs hvf)) rfl ?_
-    refine ARun.callRet (length_runs env hr0.str (hs.frame fr0 hss hvs)) rfl ?_
+    refine ARun.callRet (rv := none) (sb_new (sbProg_gen env) hr) rfl ?_
+    refine ARun.callRet (length_runs (strProg_gen env) hr0.str (hf.frame fr0 hfs hvf)) rfl ?_
+    refine ARun.callRet (length_runs (strProg_gen env) hr0.str (hs.frame fr0 hss hvs)) rfl ?_
     rw [hL1, hL2]
-    have hm := min_int env (BitVec.ofNat 32 L) (BitVec.ofNat 32 L) hr0.math
+    have hm := min_int (sbProg_gen env) (BitVec.ofNat 32 L) (BitVec.ofNat 32 L) hr0.math
     have hsl : BitVec.slt (BitVec.ofNat 32 L) (BitVec.ofNat 32 L) = false := by simp [BitVec.slt_eq_decide]
     simp only [hsl, Bool.cond_false] at hm
     refine ARun.callRet hm rfl ?_
