@@ -233,6 +233,28 @@
     308
    ],
    "quote": "privateMap.computeIfAbsent(name.toLowerCase(Locale.US), k -> new ArrayList<>()).add(value);"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.noHeaders",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    256,
+    259
+   ],
+   "quote": "if (c == LF) { headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; state = State.FINISHED; // no headers"
+  },
+  {
+   "id": "jdk.HttpHeaders.headersOf.empty",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/java/net/http/HttpHeaders.java",
+   "lines": [
+    263,
+    263
+   ],
+   "quote": "return other.isEmpty() ? NO_HEADERS : new HttpHeaders(unmodifiableMap(other));"
   }
  ],
  "claims": [
@@ -537,6 +559,45 @@
     "Specs.HttpHeaderAdd.substring1_runs",
     "Specs.HttpHeaderAdd.ubyte_ranged",
     "Specs.JDKString.StrFields.keep"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.noHeaders",
+   "method": "jdk/internal/net/http/Http1HeaderParser.maybeEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.noHeaders",
+    "jdk.HttpHeaders.headersOf.empty",
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "The end of a head without header fields: maybeEndHeaders in state STATUS_LINE_END_CR on an LF, with the parser's map empty, makes the parser's headers HttpHeaders.of(privateMap, ACCEPT_ALL) — which, of an empty map, is HttpHeaders.NO_HEADERS: headersOf makes a TreeMap and a TreeSet with String.CASE_INSENSITIVE_ORDER and an ArrayList, its forEach lambda, finds nothing in the map (HashMap.forEach of size 0) and the TreeMap empty (AbstractMap.isEmpty, TreeMap.size) — drops the map (null) and sets the state FINISHED; the buffer moves past the LF. In GenHttp, through the lifted bytecode of maybeEndHeaders, HttpHeaders.of/headersOf, Objects.requireNonNull, the constructors of TreeMap, TreeSet, AbstractMap, AbstractSet, ArrayList and the lambda's class, HashMap.forEach, AbstractMap.isEmpty and TreeMap.size; the classes' state a hypothesis (OfReady). Not covered: a head with fields (HttpHeaders.of of a non-empty map), the LF without a CR (state STATUS_LINE_END_LF).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadEnd.maybeEndHeaders_crlf"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadEnd.OfReady.headers",
+    "Specs.HttpHeadEnd.OfReady.lam",
+    "Specs.HttpHeadEnd.OfReady.list",
+    "Specs.HttpHeadEnd.OfReady.string",
+    "Specs.HttpHeadEnd.OfReady.treeMap",
+    "Specs.HttpHeadEnd.OfReady.treeSet",
+    "Specs.HttpHeadEnd.absCollInit_runs",
+    "Specs.HttpHeadEnd.absMapInit_runs",
+    "Specs.HttpHeadEnd.absSetInit_runs",
+    "Specs.HttpHeadEnd.forEach_empty",
+    "Specs.HttpHeadEnd.headersOf_empty",
+    "Specs.HttpHeadEnd.indy1Init_runs",
+    "Specs.HttpHeadEnd.indy1Make_runs",
+    "Specs.HttpHeadEnd.isEmpty_tree",
+    "Specs.HttpHeadEnd.of_empty",
+    "Specs.HttpHeadEnd.requireNonNull_runs",
+    "Specs.HttpHeadEnd.started_frame",
+    "Specs.HttpHeadEnd.staticsOf_frame",
+    "Specs.HttpHeadEnd.treeMapInit_runs",
+    "Specs.HttpHeadEnd.treeSetInitCmp_runs",
+    "Specs.HttpHeadEnd.treeSetInitNM_runs",
+    "Specs.HttpHeaderMap.ListReady.frame",
+    "Specs.JDKString.Frame.mono"
    ]
   }
  ]
