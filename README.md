@@ -232,6 +232,20 @@ registry of evidence (quotes from the release's sources). Its ids were seeded fr
 predicates of `Specs/JDKString.lean` apply to both. CI regenerates it (`GenLang3.digest`),
 builds and audits it, and checks its evidence, as for the subject.
 
+A third subject, for the JDK's HTTP client (#16): a small client of `java.net.http`
+(`tools/httpclient`, `scripts/httpclient.lock`) converted by `scripts/convert_http.sh` into
+`GenHttp/`, so that the client's HTTP/1.1 parser (`jdk.internal.net.http.Http1HeaderParser`),
+which the first subject never reaches, is in a program and can be lifted. Its ids were seeded
+from Gen's too, so the JDK specifications apply to it (`Specs/JDK*.lean`, through their
+bundles). `Specs/HttpStatusLine.lean`, `HttpHeaderLine.lean`, `HttpHeaderField.lean`,
+`HttpHeaderMap.lean`, `HttpHeaderAdd.lean` and `HttpHeadEnd.lean` prove, through the lifted
+bytecode, how the parser reads a status line (`statusLine`, `responseCode`), a header line
+up to its CR LF, files a header field `name: value` into its map (`indexOf`, `substring`,
+`trim`, the `tchar` and value checks, `toLowerCase`, `String.hashCode`,
+`HashMap.computeIfAbsent`, `ArrayList.add`), and ends a head without fields
+(`HttpHeaders.of` of an empty map), with the evidence in `Specs/HttpClient/registry.json`.
+CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
+
 To point the tool at another codebase: compile it to a directory of class files, run
 `java <flags> -cp out/tools jvm2lean.Main convert <classes> <dir> <label> [--lib dep.jar]...`
 (the flags: those of `scripts/convert.sh`) and look
@@ -251,6 +265,7 @@ real JVM, down to the fields of every object involved.
 | `JVM/Trace.lean`, `TraceSend.lean`, `Counter.lean`, `Link.lean` | what a run asks and sends (`runT`, `runThreadsT`); examples: a write's bytes, a counter under a lock, two programs linked by a transport (kernel-checked) |
 | `Gen/` | generated from the subject: the program, lifted forms, proofs (not committed) |
 | `GenLang3/` | the same for the second subject (`scripts/lang3.lock`); only `ids.tsv` is committed |
+| `GenHttp/` | the same for the third subject (`scripts/httpclient.lock`); only `ids.tsv` is committed |
 | `Specs/` | claims with citations, proofs, counterexamples; `Tests.lean` is generated |
 | `Run/`, `Audit/` | interpreter executable for the differential tests (`Run/Fast.lean`: its in-place stores are proved to be the model's); axiom audit |
 | `tools/` | the converter and the test harnesses (Java) |
