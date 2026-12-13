@@ -145,6 +145,17 @@
     98
    ],
    "quote": "boolean isUpperCase(int ch) { return (getPropertiesEx(ch) & 0x0002) != 0; }"
+  },
+  {
+   "id": "jdk.String.hashCode",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2409,
+    2417
+   ],
+   "quote": "Returns a hash code for this string. The hash code for a {@code String} object is computed as <blockquote><pre> s[0]*31^(n-1) + s[1]*31^(n-2) + ... + s[n-1] </pre></blockquote> using {@code int} arithmetic, where {@code s[i]} is the <i>i</i>th character of the string, {@code n} is the length of the string, and {@code ^} indicates exponentiation. (The hash value of the empty string is zero.)"
   }
  ],
  "claims": [
@@ -316,6 +327,25 @@
     "Specs.HttpHeaderField.isUpperCase_false",
     "Specs.HttpHeaderField.latin1Lower_same",
     "Specs.HttpHeaderField.lower_loop"
+   ]
+  },
+  {
+   "id": "String.hashCode.latin1",
+   "method": "java/lang/String.hashCode:()I",
+   "evidence": [
+    "jdk.String.hashCode"
+   ],
+   "statement": "String.hashCode() of a LATIN1 string that has not computed it yet (hash 0, hashIsZero false) is s[0]*31^(n-1) + ... + s[n-1] in int arithmetic (hashFrom 0 over its bytes, unsigned), which the string keeps in its field hash (or, if it is 0, sets hashIsZero). In GenHttp, through the lifted String.hashCode, StringLatin1.hashCode, ArraysSupport.hashCodeOfUnsigned, vectorizedHashCode, unsignedHashCode and Byte.toUnsignedInt, for strings of any length (0, 1, and the vectorized path). Not covered: a string whose hash is already kept, UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderMap.hashCode_fresh"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderMap.hashCodeOfUnsigned_runs",
+    "Specs.HttpHeaderMap.latin1Hash_runs",
+    "Specs.HttpHeaderMap.lineFrom_cons",
+    "Specs.HttpHeaderMap.toUnsignedInt_runs",
+    "Specs.HttpHeaderMap.unsigned_loop"
    ]
   }
  ]
