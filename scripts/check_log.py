@@ -9,7 +9,8 @@ the model never reads the log.  Both are properties of the text of the model, ch
    (JVM/Native.lean: `Heap.answer`, `Heap.answerText`, `Heap.answerAt`, ...), each of which logs
    the question it asks — and in the few places listed in ALLOWED, with the reason.  The one
    helper that does not log (`Heap.answerUnlogged`: the schedule of the machine with threads,
-   which `run`, and so `runT`, never asks) is called only in `Config.pick`.
+   which `run`, and so `runT`, never asks) is called only in `Config.pick`; theorems may name it
+   (a proof that unfolds `Config.pick`, e.g. JVM/Counter.lean: no run evaluates a proof).
 2. `.log` (the field) is read nowhere in JVM/ but in those helpers (which only add to it), in
    JVM/Trace.lean, and in JVM/Props.lean (theorems about the log: no run evaluates them).
 
@@ -39,14 +40,14 @@ PURE = {
 
 
 def definitions(path):
-    """(line number, enclosing definition, line) of every line of a Lean file."""
-    cur = None
+    """(line number, enclosing definition, its kind, line) of every line of a Lean file."""
+    cur, kind = None, None
     for i, line in enumerate(open(path, encoding="utf-8"), 1):
         m = re.match(r"(?:@\[[^\]]*\]\s*)?(?:private |protected )?(?:noncomputable )?(?:partial )?"
-                     r"(?:def|theorem|lemma|abbrev|instance|structure|inductive)\s+(\S+)", line)
+                     r"(def|theorem|lemma|abbrev|instance|structure|inductive)\s+(\S+)", line)
         if m:
-            cur = m.group(1)
-        yield i, cur, line
+            kind, cur = m.group(1), m.group(2)
+        yield i, cur, kind, line
 
 
 def code(line):
@@ -63,7 +64,7 @@ def main():
         path = os.path.join(jvm, name)
         rel = os.path.relpath(path, ROOT)
         in_doc = False
-        for i, d, line in definitions(path):
+        for i, d, kind, line in definitions(path):
             # (doc comments and block comments may name the fields)
             if "/-" in line:
                 in_doc = True
@@ -77,7 +78,7 @@ def main():
             for f, callers in PURE.items():
                 if re.search(r"(?<![\w.])" + f + r"\s+\(?env\b", c) and d not in callers and name != "Props.lean":
                     errors.append(f"{rel}:{i}: {f}, which asks without the log, called outside its logging wrapper ({d})")
-            if re.search(r"\b" + UNLOGGED[0] + r"\b", c) and (rel, d) not in UNLOGGED[1]:
+            if re.search(r"\b" + UNLOGGED[0] + r"\b", c) and (rel, d) not in UNLOGGED[1] and kind not in ("theorem", "lemma"):
                 errors.append(f"{rel}:{i}: a question asked without the log outside Config.pick ({d})")
             if re.search(r"\.log\b", c) and d not in HELPERS and name not in ("Trace.lean", "Props.lean"):
                 errors.append(f"{rel}:{i}: the log of questions read by the model ({d})")
