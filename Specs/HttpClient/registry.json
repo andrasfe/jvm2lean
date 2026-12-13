@@ -200,6 +200,39 @@
     991
    ],
    "quote": "If the specified key is not already associated with a value (or is mapped to {@code null}), attempts to compute its value using the given mapping function and enters it into this map unless {@code null} (optional operation)."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    291,
+    308
+   ],
+   "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx);"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString.value",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    302,
+    302
+   ],
+   "quote": "String value = headerString.substring(idx + 1).trim();"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString.map",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    307,
+    308
+   ],
+   "quote": "privateMap.computeIfAbsent(name.toLowerCase(Locale.US), k -> new ArrayList<>()).add(value);"
   }
  ],
  "claims": [
@@ -453,6 +486,57 @@
     "Specs.HttpHeaderMap.withNode_frame",
     "Specs.HttpHeaderMap.withNode_get",
     "Specs.HttpHeaderMap.withNode_lt"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headerField",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.value",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "The JDK's HTTP/1.1 parser (GenHttp) files a header field: addHeaderFromString on a LATIN1 line 'name: value' — its first ':' at idx >= 1, before it a name of tchars without capitals, after it a value whose kept characters (cut of the spaces around them by trim, at least one space after the colon) are spaces, tabs or visible — with the head within MAX_HTTP_HEADER_SIZE and the parser's map new: the parser's size grows by name, value and 32 (newSize); the map gets a table of 16 with, at (16-1) & spread(hashCode(name)), a node holding the name (as cut from the line: toLowerCase(Locale.US) of a name without capitals is the name) and a new list whose one element is the value (Filed). Every JDK method on the way is the lifted bytecode: indexOf, substring (two and one argument), isEmpty, Utils.isValidName/isValidValue, trim, length, newSize, toLowerCase, the lambda's make, HashMap.computeIfAbsent and List.add. The classes' state is a hypothesis (FieldReady: Utils' tables, CharacterDataLatin1's table, ArrayList's empty array, Locale.US, the lambda's object already made). Not covered: a second field (a map that is not new, a name already there), names with capitals (a new lower-case string), values without a space after the colon or that trim leaves alone, the checks failing (ProtocolException), continuation lines.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderAdd.addHeaderFromString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderAdd.FieldReady.arrays",
+    "Specs.HttpHeaderAdd.FieldReady.byte",
+    "Specs.HttpHeaderAdd.FieldReady.hashMap",
+    "Specs.HttpHeaderAdd.FieldReady.keep",
+    "Specs.HttpHeaderAdd.FieldReady.lam",
+    "Specs.HttpHeaderAdd.FieldReady.list",
+    "Specs.HttpHeaderAdd.FieldReady.locale",
+    "Specs.HttpHeaderAdd.FieldReady.lower",
+    "Specs.HttpHeaderAdd.FieldReady.node",
+    "Specs.HttpHeaderAdd.FieldReady.parser",
+    "Specs.HttpHeaderAdd.FieldReady.sb",
+    "Specs.HttpHeaderAdd.FieldReady.tchar",
+    "Specs.HttpHeaderAdd.FieldReady.vchar",
+    "Specs.HttpHeaderAdd.Filed.elems",
+    "Specs.HttpHeaderAdd.Filed.list",
+    "Specs.HttpHeaderAdd.Filed.map",
+    "Specs.HttpHeaderAdd.Filed.name",
+    "Specs.HttpHeaderAdd.Filed.node",
+    "Specs.HttpHeaderAdd.Filed.parser",
+    "Specs.HttpHeaderAdd.Filed.table",
+    "Specs.HttpHeaderAdd.Filed.value",
+    "Specs.HttpHeaderAdd.addedHeap_get_arr",
+    "Specs.HttpHeaderAdd.addedHeap_get_b",
+    "Specs.HttpHeaderAdd.addedHeap_get_ne",
+    "Specs.HttpHeaderAdd.colon_at",
+    "Specs.HttpHeaderAdd.colon_not_tchar",
+    "Specs.HttpHeaderAdd.hashed_0",
+    "Specs.HttpHeaderAdd.hashed_1",
+    "Specs.HttpHeaderAdd.mem_units",
+    "Specs.HttpHeaderAdd.newSize_runs",
+    "Specs.HttpHeaderAdd.ranged_size",
+    "Specs.HttpHeaderAdd.substring1_runs",
+    "Specs.HttpHeaderAdd.ubyte_ranged",
+    "Specs.JDKString.StrFields.keep"
    ]
   }
  ]
