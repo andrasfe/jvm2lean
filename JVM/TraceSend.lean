@@ -11,7 +11,7 @@
   bytes were taken).
 -/
 import JVM.Trace
-import JVM.KernelRfl
+import JVM.Entry   -- (`kernel_rfl`)
 
 namespace JVM
 namespace TraceSend
@@ -55,13 +55,15 @@ def returned : Option Outcome → Option (Option Value)
 /-! **What the program sends**, in every environment: one native call, `write0`, which is to
 send "hi"; no question to the environment; the call returns 2. -/
 
-kernel_rfl sends_hi : ∀ (env : Env) (refl : Meta), (runThreadsT env refl prog 2 start).2 = [sent]
+theorem sends_hi (env : Env) (refl : Meta) : (runThreadsT env refl prog 2 start).2 = [sent] := by kernel_rfl
 
-kernel_rfl asks_nothing : ∀ (env : Env) (refl : Meta),
-  ((runThreadsT env refl prog 2 start).1.bind Outcome.heap?).map start.heap.askedSince = some []
+theorem asks_nothing (env : Env) (refl : Meta) :
+    ((runThreadsT env refl prog 2 start).1.bind Outcome.heap?).map start.heap.askedSince = some [] := by
+  kernel_rfl
 
-kernel_rfl returns_two : ∀ (env : Env) (refl : Meta),
-  returned (runThreadsT env refl prog 2 start).1 = some (some (.int 2#32))
+theorem returns_two (env : Env) (refl : Meta) :
+    returned (runThreadsT env refl prog 2 start).1 = some (some (.int 2#32)) := by
+  kernel_rfl
 
 /-- **Done-when of #4, stage 2**: in every environment, the run of the machine with threads
     from `start` ends with an outcome that returns 2, having called exactly the native method
