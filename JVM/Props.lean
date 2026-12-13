@@ -3084,6 +3084,18 @@ theorem clonefile_made :
      | _ => none) = some (some (.int 0#32), true) := by
   decide +kernel
 
+/-- `access0` of the program's file `/f` for writing (mode 2): 0 when the environment allows
+    it (an even answer), `EACCES` (13 here) when it does not. -/
+def acConst (s : String) : Option Int :=
+  if s = "sun/nio/fs/UnixConstants.EACCES" then some 13 else ucConst s
+theorem access_refused :
+    ([0, 1].map fun x =>
+      match nioCall (sayEnv x) { netMeta with platformConst := acConst } nioTable "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I"
+          [.long (BitVec.ofNat 64 memBase), .int 2#32] clHeap with
+      | some (.ret v _) => v
+      | _ => none) = [some (.int 0#32), some (.int 13#32)] := by
+  decide +kernel
+
 /-! ### `ClassLoader.defineClass` of a class of the program (`defineNamed`)
 
 `p/A` has the file `pAfile` (one piece: the class only under its own name).  Classes 50 and
