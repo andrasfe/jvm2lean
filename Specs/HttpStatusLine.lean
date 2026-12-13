@@ -9,9 +9,10 @@
 -/
 import Specs.JDKBuffer
 import Specs.JDKInteger
+import Specs.JDKSubstring
 import GenHttp.Facts.jdk_internal_net_http_Http1HeaderParser
 
-open JVM SpecLib Specs.JDKString Specs.JDKBuffer Specs.JDKInteger
+open JVM SpecLib Specs.JDKString Specs.JDKBuffer Specs.JDKInteger Specs.JDKStartsWith Specs.JDKSubstring
 
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
@@ -297,5 +298,50 @@ theorem readResumeStatusLine_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {
   simp only [Heap.withStatic, Heap.withStatics, hsp, hmax, RetTy.proj, Heap.withField, Heap.withObj, hp, hp5, hp0]
   refine ARun.callRet (sb_length (sbProg_http env) hsb 9767 (sbProg_http env).sbLengthSel) rfl ?_
   exact ARun.jump hrun
+
+/-! ### The literal `"HTTP/1."` -/
+
+/-- The code units of `"HTTP/1."`. -/
+def lit : List Nat := utf16 "HTTP/1."
+
+theorem lit_facts : lit = [72, 84, 84, 80, 47, 49, 46] ∧ strCoder lit = 0#32 ∧ (strBytes lit).size = 7 ∧
+    fieldUnits 0#32 (strBytes lit) = lit := by
+  decide
+
+/-- The heap's interned `"HTTP/1."`, if it has one, is a `LATIN1` string of those bytes. -/
+def LitOK (h : Heap) : Prop :=
+  h.strings.lookup lit = none ∨ ∃ a va, h.strings.lookup lit = some a ∧ StrFields h a va 0#32 (strBytes lit)
+
+/-- **`ldc "HTTP/1."`**: a `LATIN1` string of its bytes; the heap only grows. -/
+theorem intern_lit {h : Heap} (hl : LitOK h) :
+    ∃ va, StrFields (h.intern "HTTP/1.").2 (h.intern "HTTP/1.").1 va 0#32 (strBytes lit) ∧
+      (h.intern "HTTP/1.").2.statics = h.statics ∧ (h.intern "HTTP/1.").2.done = h.done ∧
+      (∀ x, x < h.size → (h.intern "HTTP/1.").2.get? x = h.get? x) ∧
+      h.size ≤ (h.intern "HTTP/1.").2.size ∧ (h.intern "HTTP/1.").2.size ≤ h.size + 2 := by
+  obtain ⟨_, hc, hsz, _⟩ := lit_facts
+  unfold Heap.intern
+  rw [show utf16 "HTTP/1." = lit from rfl]
+  unfold Heap.internUnits
+  rcases hl with hn | ⟨a, va, hs, hf⟩
+  · rw [hn]
+    simp only [Heap.newStringUnits]
+    refine ⟨h.size, ⟨⟨#[.ref (.addr h.size), .int (strCoder lit), .int 0#32, .int 0#32], ?_, rfl, ?_⟩, ?_, Or.inl rfl, ?_, ?_⟩, ?_, ?_⟩
+    · show ((h.alloc _).alloc _).get? (h.alloc _).size = _
+      exact get?_alloc_self _ _
+    · simp [hc]
+    · show ((h.alloc _).alloc _).get? h.size = _
+      rw [get?_alloc_lt (by rw [size_alloc]; omega)]; exact get?_alloc_self _ _
+    · rw [hsz]; decide
+    · intro e; cases e
+    · rfl
+    · refine ⟨rfl, fun x hx => ?_, ?_, ?_⟩
+      · show ((h.alloc _).alloc _).get? x = h.get? x
+        rw [get?_alloc_lt (by rw [size_alloc]; omega), get?_alloc_lt hx]
+      · show h.size ≤ ((h.alloc _).alloc _).size
+        rw [size_alloc, size_alloc]; omega
+      · show ((h.alloc _).alloc _).size ≤ h.size + 2
+        rw [size_alloc, size_alloc]; omega
+  · simp only [hs]
+    refine ⟨va, hf, ?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | (intros; trivial) | omega
 
 end Specs.HttpStatusLine

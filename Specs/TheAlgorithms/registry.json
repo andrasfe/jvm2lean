@@ -939,7 +939,8 @@
     "Specs.JDKString.SBProg.sbToStringSel",
     "Specs.JDKString.SBProg.strNew",
     "Specs.JDKString.SBProg.toStrProg",
-    "Specs.JDKString.object_init_native"
+    "Specs.JDKString.object_init_native",
+    "Specs.JDKString.Frame.strings"
    ]
   },
   {
