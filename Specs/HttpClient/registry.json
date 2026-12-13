@@ -1261,6 +1261,19 @@
     "Specs.HttpTwo.resumeOrSecondCR_char"
    ],
    "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.crSecond",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a CR, with the second field's line in the builder and the parser's map holding the first field (a table of 16 with room, the second name's bucket empty): the line is filed into the map (Filed2), the builder is a new one, the state becomes HEADER_FOUND_CR_LF_CR, the buffer moves past the CR.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.resumeOrSecondCR_cr2"
+   ],
+   "lemmas": []
   }
  ]
 }
