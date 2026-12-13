@@ -2561,6 +2561,356 @@ theorem inflate_bad_and_dictionary :
     ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 0 = [0, 3, 0, 0, 6, 0] := by
   decide +kernel
 
+/-- More natives of files: descriptor 3 holds `1 2 3 4 5` read up to 2, descriptor 4 an empty
+    file; object 6 is memory (at `memBase + 2^32·6`) holding the name `n`.  `bufferedCopy0` and
+    `directCopy0` copy what is left of 3 to 4 (the latter answers 0); `truncate0` answers 0;
+    `futimens0` takes a time of 0 (1970) but not one before; `map0` maps a range inside the
+    file, at the file's block (2) plus the position, not one beyond its end; `fsetxattr0` of a
+    value of length 0 reads no memory; `flistxattr` with room just for the names writes them. -/
+def mem6 : Nat := memBase + 2 ^ 32 * 6
+def file2 : Heap :=
+  { objs := #[.obj 0 #[.int 3#32], .larr false #[2#64], .iarr .byte #[1#32, 2#32, 3#32, 4#32, 5#32], .obj 5 #[],
+      .larr false #[0#64], .iarr .byte #[], .iarr .byte (#[110#32, 0#32] ++ Array.replicate 8 0#32)],
+    named := [("descriptor 3", 1), ("descriptor 3 data", 2), ("descriptor 4", 4), ("descriptor 4 data", 5),
+              ("xattr@2 a", 0), ("xattr@2 bc", 0)] }
+def nioRet (key : String) (args : List Value) : Option (Option Value) := (nio file2 key args).map (·.1)
+theorem nio_files :
+    ((nio file2 "sun/nio/fs/UnixFileSystem.bufferedCopy0:(IIJIJ)V" [.int 4#32, .int 3#32, .long 0#64, .int 0#32, .long 0#64]).map
+      fun r => (r.2.fdState 4).map fun s => s.2.2.2.toList.map BitVec.toNat) = some (some [3, 4, 5]) ∧
+    ((nio file2 "sun/nio/fs/BsdFileSystem.directCopy0:(IIJ)I" [.int 4#32, .int 3#32, .long 0#64]).map
+      fun r => (r.1, (r.2.fdState 4).map fun s => s.2.2.2.toList.map BitVec.toNat)) = some (some (.int 0#32), some [3, 4, 5]) ∧
+    [nioRet "sun/nio/ch/UnixFileDispatcherImpl.truncate0:(Ljava/io/FileDescriptor;J)I" [.ref (.addr 0), .long 3#64],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long 0#64],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long (-1#64), .long 0#64],
+     nioRet "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J" [.ref (.addr 0), .int 0#32, .long 1#64, .long 2#64, .int 0#32],
+     nioRet "sun/nio/ch/UnixFileDispatcherImpl.map0:(Ljava/io/FileDescriptor;IJJZ)J" [.ref (.addr 0), .int 0#32, .long 2#64, .long 4#64, .int 0#32],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.fsetxattr0:(IJJI)V" [.int 3#32, .long (BitVec.ofNat 64 mem6), .long 0#64, .int 0#32],
+     nioRet "sun/nio/fs/UnixNativeDispatcher.flistxattr:(IJI)I" [.int 3#32, .long (BitVec.ofNat 64 mem6), .int 5#32]] =
+    [some (some (.int 0#32)), some none, none, some (some (.long (BitVec.ofNat 64 (memBase + 2 ^ 32 * 2 + 1)))), none,
+     some none, some (some (.int 5#32))] := by
+  decide +kernel
+
+/-- `pollLook` of a `poll` for writing (4) on socket 7, which is connecting (no answer yet; the
+    environment, `sayEnv 1`, does not give one at the look): a wait without limit that finds
+    nothing gets the answer (3: the attempt is answered); a wait with a limit does not.  The
+    state of the attempt afterwards. -/
+def pollConn (events : Nat) (untimed : Bool) : Option Nat :=
+  (pollLook (sayEnv 1) [(7, events)] untimed ((({} : Heap).sset 7 "state" 1).sset 7 "connecting" 1)).sget 7 "connecting"
+theorem pollLook_connecting : [pollConn 4 true, pollConn 4 false] = [some 3, some 1] := by decide +kernel
+
+/-- Socket 7 is connected to the environment, which has sent 3 bytes; `pos` of them read, `arr`
+    arrived (the environment, `sayEnv 0`, lets none more arrive at a look).  What has arrived
+    after the look, and how many questions it asked: a wait for reading without limit that
+    finds nothing gets some of what is on its way; one with a limit, or one for writing, does
+    not; with all read, nothing is on its way and nothing is asked.  A datagram socket that is
+    connecting, waited for reading, does not get the answer. -/
+def flightH (pos arr : Nat) : Heap :=
+  ({ objs := #[.larr false #[BitVec.ofNat 64 pos], .iarr .byte #[1#32, 2#32, 3#32]],
+     named := [("descriptor 7", 0), ("descriptor 7 data", 1)] } : Heap) |>.sset 7 "state" 4 |>.sset 7 "arrived" arr
+def flight (events : Nat) (untimed : Bool) (pos arr : Nat) : Nat × Nat :=
+  let h := pollLook (sayEnv 0) [(7, events)] untimed (flightH pos arr)
+  (h.arrived 7, h.asked)
+theorem pollLook_in_flight :
+    [flight 1 true 0 0, flight 1 false 0 0, flight 4 true 0 0, flight 1 true 3 3] = [(1, 3), (0, 1), (0, 1), (3, 0)] ∧
+    (pollLook (sayEnv 1) [(8, 1)] true ((((({} : Heap).sset 8 "state" 1).sset 8 "dgram" 1).sset 8 "connecting" 1))).sget 8
+      "connecting" = some 1 := by
+  decide +kernel
+
+/-- `adler32Update` starts from the two sums packed in `adler` (high and low 16 bits);
+    `keyChar` moves the UTF-16 surrogates 55296–57343, and only them, out of the way;
+    `kindCall` of a static call: an abstract method (0x400) is not called. -/
+theorem adler_keyChar_kindCall :
+    adler32Update 0x20003 [] = 0x20003 ∧ adler32Update 0x20003 [1] = 6 * 65536 + 4 ∧
+    [55295, 55296, 57343, 57344].map (fun u => (keyChar u).toNat) = [55295, 983040 + 55296, 983040 + 57343, 57344] ∧
+    [8, 8 + 1024].map (fun m => match kindCall netMeta tTable {} 6 3 { rExec "s" m with id := some 4 } [] with
+      | .call _ _ _ => true | _ => false) = [true, false] := by
+  decide +kernel
+
+/-- `accept` on socket 8, which listens with 3 connections waiting (20, 21, 22): the first,
+    when some have arrived (here 2: then 1), into the `FileDescriptor` at 0; none (-2) when
+    none has arrived or the socket is being closed. -/
+def acceptH (arr : Nat) (pre : Bool) : Heap :=
+  let h := (((({ objs := #[.obj 0 #[.int (-1#32)]] } : Heap).sset 8 "state" 2).ssetQueue 8 [20, 21, 22]).sset 8 "arrived" arr)
+  bif pre then h.sset 8 "preclosed" 1 else h
+def acceptOut (arr : Nat) (pre : Bool) : Option (Value × Nat × List Nat) :=
+  match sockAccept fdTable (acceptH arr pre) 8 0 with
+  | .ret (some v) h => some (v, h.arrived 8, h.squeue 8)
+  | _ => none
+theorem accept_cases :
+    [acceptOut 2 false, acceptOut 0 false, acceptOut 2 true] =
+    [some (.int 1#32, 1, [21, 22]), some (.int (-2#32), 0, [20, 21, 22]), some (.int (-2#32), 2, [20, 21, 22])] := by
+  decide +kernel
+
+/-- Standard input is read from its start, also after `available0` (which makes its record
+    without reading): a read of stdin (`ABCDE`) puts `A` first. -/
+def stdinFirst (look : Bool) : Nat :=
+  let env := { twoEnv with stdin := [65, 66, 67, 68, 69] }
+  let h0 := inHeap 0 false
+  let h1 := bif look then
+      (match nativeBody env fMeta inTable "java/io/FileInputStream.available0:()I" [.ref (.addr 0)] h0 with
+       | .ret _ h => h | _ => h0)
+    else h0
+  match nativeBody env fMeta inTable "java/io/FileInputStream.readBytes:([BII)I" [.ref (.addr 0), .ref (.addr 2), .int 0#32, .int 8#32] h1 with
+  | .ret _ h => (match h.get? 2 with | some (.iarr _ d) => (d.getD 0 0#32).toNat | _ => 0)
+  | _ => 0
+theorem stdin_from_start : stdinFirst false = 65 ∧ stdinFirst true = 65 := by decide +kernel
+
+/-- Reading from socket 7, connected to the environment, which sent 3 bytes, all read: -1 at
+    the end of the stream (when the end has arrived, `arr` 4), -2 before; a connection broken
+    off (`reset` 2) throws only where the end of the stream would be.  (A throw: 99.) -/
+def sockH (arr : Nat) (extra : List (String × Nat)) : Heap :=
+  extra.foldl (fun h e => h.sset 7 e.1 e.2)
+    ((({ objs := #[.larr false #[3#64], .iarr .byte #[1#32, 2#32, 3#32]],
+         named := [("descriptor 7", 0), ("descriptor 7 data", 1)] } : Heap).sset 7 "state" 4).sset 7 "arrived" arr)
+def sockReadRes (arr : Nat) (extra : List (String × Nat)) : Int :=
+  match sockReadInto twoEnv bootMeta (sockH arr extra) 7 [] false with
+  | .ret (some (.int v)) _ => v.toInt
+  | _ => 99
+theorem sockRead_end :
+    [sockReadRes 3 [("eof", 1)], sockReadRes 4 [("eof", 1)], sockReadRes 3 [("reset", 2)], sockReadRes 4 [("reset", 2), ("eof", 1)],
+     sockReadRes 3 []] = [-2, -1, -2, 99, -2] := by
+  decide +kernel
+
+/-- Writing 3 bytes, blocking, to socket 7, connected to the environment, which takes 10 bytes
+    and has taken 2: all go (the count, and 5 taken).  To a connection reset (the environment,
+    `sayEnv 1`, says the system answers EPIPE): IOException "Broken pipe". -/
+theorem sockWrite_cases :
+    (match sockWriteBytes twoEnv bootMeta ((((({} : Heap).sset 7 "state" 4).sset 7 "takes" 10).sset 7 "taken" 2)) 7 [1, 2, 3] false true with
+     | .ret v h => (v, h.sget 7 "taken")
+     | _ => (none, none)) = (some (.int 3#32), some 5) ∧
+    (match sockWriteBytes (sayEnv 1) bootMeta ((({} : Heap).sset 7 "state" 4).sset 7 "reset" 1) 7 [1] false true with
+     | .call _ [.ref (.addr a)] h => h.strUnits? a
+     | _ => none) = some (utf16 "Broken pipe") := by
+  decide +kernel
+
+/-- `pollAnswer`: the events found go into the records (`revents`, at 6 of each 8 bytes); the
+    answer is how many records have some.  Sockets 7 and 8 can be written to, socket 9 not. -/
+theorem pollAnswer_records :
+    ((pollAnswer ((((({ objs := #[.iarr .byte (Array.replicate 24 0#32)] } : Heap).sset 7 "state" 3).sset 8 "state" 3).sset 9 "state" 1))
+        memBase [(7, 4), (9, 4), (8, 4)]).map fun r => (r.1, r.2.bytesAt 0)) =
+      some (2, [0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0]) := by
+  decide +kernel
+
+/-- `openFile` of a device (the environment, `sayEnv 1`, says what is at the path is neither a
+    file nor a directory): `/dev/urandom` and `/dev/random` can be opened for writing (what is
+    written goes into the system's pool), another device not (in the model); any can be read. -/
+def opensDevice (path : String) (write : Bool) : Bool :=
+  match openFile (sayEnv 1) bootMeta fdTable { objs := #[.obj 0 #[.int (-1#32)]] } 0 (utf16 path) (utf16 path) write false false false with
+  | .ret _ _ => true
+  | _ => false
+theorem open_devices :
+    [opensDevice "/dev/urandom" true, opensDevice "/dev/random" true, opensDevice "/dev/foo" true, opensDevice "/dev/foo" false] =
+    [true, true, false, true] := by
+  decide +kernel
+
+/-- `Boot.reflCheck(method, obj, args)` before a reflective call of the instance method `f` of
+    `p/A`: `null` is NullPointerException; an object of another class, or at an address with
+    no object, is not an instance of the declaring class (not modelled: here a failure); an
+    instance of `p/A` passes. -/
+def reflCheckOn (obj : Option Ref) : String :=
+  let (a, h) := ({} : Heap).mirror (instTable 0 false) (.cls 3)
+  let h := h.alloc (.obj 25 #[.ref (.addr a), .int 1#32])
+  let m := h.size - 1
+  let h := (h.alloc (.rarr (.cls 0) #[])).alloc (.obj 3 #[])
+  let o := obj.getD (.addr (h.size - 1))
+  match nativeBody twoEnv instMeta (instTable 0 false) "jvm2lean/Boot.reflCheck:(Ljava/lang/reflect/Executable;Ljava/lang/Object;[Ljava/lang/Object;)V"
+      [.ref (.addr m), .ref o, .ref (.addr (h.size - 2))] h with
+  | .ret _ _ => "ok"
+  | .sys .nullPointer _ _ => "npe"
+  | .sys _ _ _ => "sys"
+  | _ => "fail"
+theorem reflCheck_receiver :
+    [reflCheckOn none, reflCheckOn (some .null), reflCheckOn (some (.addr 1000))] = ["ok", "npe", "fail"] := by
+  decide +kernel
+
+/-- `ModelHandles.call*` with a `null` member name or arguments: NullPointerException. -/
+theorem handleCall_null :
+    [handleCall rMeta rTable {} .null 5 (.addr 0), handleCall rMeta rTable {} (.addr 0) 5 .null].map
+      (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true] := by
+  decide +kernel
+
+/-- `Deflater.setDictionary`: only before any input and any output. -/
+def zsetOn (taken out : Array I32) : Bool :=
+  match zsetDictionary bootMeta { objs := #[.iarr .byte taken, .larr false #[2, 1, 0, 0, 9, 0, 2, 0], .iarr .byte out, .iarr .byte #[7#32, 8#32]] }
+      0 (.inl (.addr 3)) 0 2 with
+  | .ret _ _ => true
+  | _ => false
+theorem deflater_dictionary : [zsetOn #[] #[], zsetOn #[5#32] #[], zsetOn #[] #[1#32]] = [true, false, false] := by decide +kernel
+
+/-- The deflater's output where the stream must be whole (the environment gives it: zlib's).
+    At the end (flush 4): one that decompresses to the input taken, and has nothing after its
+    end.  At a flush (2): one that decompresses to the input taken so far and ends with an
+    empty stored block (its last 4 bytes 0 0 255 255; 4 bytes in all can be that, when there
+    was no input).  Whether the call is in the model. -/
+def dEnv (x : Nat) (bs : List Nat) : Env :=
+  { twoEnv with answer := fun _ _ _ => BitVec.ofNat 64 x, text := fun _ what _ => if what = "deflate" then .ok bs else .ok [] }
+def deflates (inp : Array I32) (flush : Nat) (bs : List Nat) : Bool :=
+  match deflateCall (dEnv inp.size bs) (zHeap #[] 0 0 inp) 0 (.inl (.addr 3)) 0 inp.size (.inl (.addr 4)) 0 4 flush 0 with
+  | .ret _ _ => true
+  | _ => false
+def abc : Array I32 := #[65#32, 66#32, 67#32]
+theorem deflate_whole :
+    [deflates abc 4 [1, 3, 0, 252, 255, 65, 66, 67], deflates abc 4 [1, 3, 0, 252, 255, 65, 66, 67, 0],
+     deflates abc 2 [0, 3, 0, 252, 255, 65, 66, 67, 0, 0, 0, 255, 255], deflates abc 2 [0, 3, 0, 252, 255, 65, 66, 67],
+     deflates abc 2 [0, 3, 0, 252, 255, 65, 66, 68, 0, 0, 0, 255, 255], deflates #[] 2 [0, 0, 255, 255]] =
+    [true, false, true, false, false, true] := by
+  decide +kernel
+
+/-- A datagram to the group 224.0.0.1:6000 from socket 7 (port 5000, the wildcard address,
+    groups by the interface 5) goes to the sockets of the program that have joined the group
+    there — socket 8 —, not to socket 7, nor to socket 9 (port 6000, not a member), nor to
+    socket 10 (a member without a record of its address).  An IPv6 socket sends to a group by
+    the interface set for IPv6 (to an IPv4 group too); without one, not in the model.  To the
+    loopback address: socket 12 (port 7000) without a record of its address takes nothing. -/
+def dgS (h : Heap) (n port : Nat) (addr : Option (List Nat)) : Heap :=
+  let h := ((h.sset n "state" 1).sset n "dgram" 1).sset n "port" port
+  match addr with | some a => h.ssetAddr n "addr" a | none => h
+def joinG (h : Heap) (n : Nat) : Heap :=
+  match groupChange (sayEnv 0) h n true "members" [224, 0, 0, 1] 4 5 [] with | .ret _ h' => h' | _ => {}
+def gH : Heap :=
+  let h := (dgS {} 7 5000 (some [0, 0, 0, 0])).sset 7 "interface4" 5
+  let h := joinG (dgS h 8 6000 (some [0, 0, 0, 0])) 8
+  let h := dgS h 9 6000 (some [0, 0, 0, 0])
+  dgS (joinG (dgS h 10 6000 none) 10) 12 7000 none
+def gSend (h : Heap) (n : Nat) (dst : List Nat) (port : Nat) : Option (List Nat) :=
+  match dgramSend twoEnv netMeta h n dst port [1] false (fun _ _ => .fail .stuck) with
+  | .ret _ h => some ([7, 8, 9, 10, 12].map fun m => (h.squeue m).length)
+  | _ => none
+/-- (The environment names the interface's address: of the length of the group's.) -/
+def ifEnv : Env :=
+  { twoEnv with text := fun _ what arg =>
+      if what = "address of interface" then .ok (if arg.getD 1 0 = 16 then List.replicate 15 0 ++ [9] else [10, 0, 0, 9]) else .ok arg }
+def v6S (i6 : Nat) : Heap :=
+  ((dgS {} 11 5001 (some (List.replicate 16 0))).sset 11 "ipv6" 1).sset 11 "interface6" i6
+def gSend6 (i6 : Nat) (dst : List Nat) : Option Unit :=
+  match dgramSend ifEnv netMeta (v6S i6) 11 dst 6000 [1] false (fun _ _ => .fail .stuck) with
+  | .ret _ _ => some ()
+  | _ => none
+theorem group_delivery :
+    gSend gH 7 [224, 0, 0, 1] 6000 = some [0, 1, 0, 0, 0] ∧
+    gSend gH 7 [127, 0, 0, 1] 7000 = some [0, 0, 0, 0, 0] ∧
+    [(gSend6 3 ([255, 2] ++ List.replicate 13 0 ++ [1])).isSome, (gSend6 0 ([255, 2] ++ List.replicate 13 0 ++ [1])).isSome,
+     (gSend6 3 [224, 0, 0, 1]).isSome] = [true, false, true] := by
+  decide +kernel
+
+/-- `recvfrom` on datagram socket 7 with 3 datagrams waiting, 2 of them arrived: it takes the
+    first, and 1 of those that wait has arrived. -/
+def rcvH : Heap :=
+  let h : Heap := { objs := #[dgBytes [10, 0, 0, 2] 7, dgBytes [10, 0, 0, 2] 7, dgBytes [10, 0, 0, 2] 7] }
+  (((h.sset 7 "state" 1).sset 7 "dgram" 1).ssetQueue 7 [0, 1, 2]).sset 7 "arrived" 2
+theorem dgramReceive_arrived :
+    (match dgramReceive twoEnv netMeta rcvH 7 [] none false false false with
+     | .ret _ h => (h.squeue 7, h.arrived 7)
+     | _ => ([], 99)) = ([1, 2], 1) := by
+  decide +kernel
+
+/-- Small functions: `keyUnit` undoes `keyChar`'s move from 983040 on; the bits of a `boolean`
+    are its low bit; a `short` is sign-extended; a reference accessor does not fit an `int`
+    field; what is on its way to a datagram socket is what waits minus what has arrived, and
+    at most all that waits has arrived; the room in a connection to the environment is what it
+    takes minus what it has taken; a kqueue registration for writing (odd) waits for event 4;
+    classes not in the table are in no package with another; a line number table (start pc,
+    line, ...) gives the line of the last entry at or before the pc. -/
+theorem small_functions :
+    keyUnit (Char.ofNat 983040) = 0 ∧ keyUnit (Char.ofNat 983041) = 1 ∧ keyUnit 'a' = 97 ∧
+    UKind.toBits .bool (.int 1#32) = some 1 ∧ UKind.ofBits .short 0xFFFF = .int (-1#32) ∧ UKind.fits .ref (.int 0#32) = false ∧
+    (let h := (((({} : Heap).sset 7 "state" 1).sset 7 "dgram" 1).ssetQueue 7 [20, 21]).sset 7 "arrived" 1
+     (h.inFlight 7, (h.sset 7 "arrived" 5).arrived 7)) = (1, 2) ∧
+    (((({} : Heap).sset 7 "state" 4).sset 7 "takes" 10).sset 7 "taken" 3).sockSpace 7 = 7 ∧
+    ((({} : Heap).sset 3 "state" 7).ssetList 3 "registered" [29, 32]).kqueueFds 3 = [(7, 4), (8, 1)] ∧
+    samePackage tTable 3 99 = false ∧
+    lineAt [0, 10, 5, 20] 5 = 20 ∧ lineAt [0, 10, 5, 20] 4 = 10 := by
+  decide +kernel
+
+/-- Null where a native wants an object: `MethodHandle.linkTo*` with a null member name, and a
+    read into a null array, are NullPointerException. -/
+theorem null_arguments :
+    [linkCall rMeta rTable {} 5 [.ref .null], readInto twoEnv fMeta inTable (inHeap 3 false) 0 .null 0#32 1#32].map
+      (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true] := by
+  decide +kernel
+
+/-- Interfaces in resolution.  `p/I` (4) and its subinterface `p/J` (7) both have a default
+    method `m`; class `p/C` (6) implements both; class 8 has a superinterface 98 the table
+    does not know (which `execs` says declares `m`); `Object` has a public `m`; class 99 is
+    not in the table.  The maximally specific default method is `p/J`'s; a superinterface not
+    in the table is no interface; nor is a class not in the table (a virtual call, and its
+    method is not looked for in `Object`). -/
+def resTable : ClassTable := fun c =>
+  match c with
+  | 0 => some { name := "java/lang/Object", supers := [], fields := #[] }
+  | 4 => some { name := "p/I", supers := [], fields := #[], isInterface := true }
+  | 7 => some { name := "p/J", supers := [4], fields := #[], isInterface := true }
+  | 6 => some { name := "p/C", supers := [4, 7], fields := #[] }
+  | 8 => some { name := "p/D", supers := [98], fields := #[] }
+  | _ => none
+def resMeta : Meta :=
+  { netMeta with execs := fun c => match c with
+      | 0 => [rExec "m" 1] | 4 => [rExec "m" 1] | 7 => [rExec "m" 1] | 98 => [rExec "m" 1] | _ => [] }
+theorem interfaces_in_resolution :
+    (match resolveMethod resMeta resTable 6 "m" [] .void with | .ok (d, _) => some d | .error _ => none) = some 7 ∧
+    (match resolveMethod resMeta resTable 99 "m" [] .void with | .ok (d, _) => some d | .error _ => none) = none ∧
+    interfaceDeclares resTable 8 (fun _ => true) = false ∧ interfaceDeclares resTable 99 (fun _ => true) = false ∧
+    interfaceMethods resMeta resTable 8 "m" [] .void false = [] ∧
+    (match reflTarget resTable 99 (rExec "m" 1) 5 with | .virtual _ => true | _ => false) = true := by
+  decide +kernel
+
+/-- Class files and their pieces: no pieces match nothing; the entry with the name must be
+    between the pieces; a class in one piece that the table does not know is no class file of
+    the program (`definableMatch`, `knownFiles`); a known file is the class's only under its
+    own name; the name a file in pieces has is in ASCII without NUL (`wrongName`). -/
+theorem class_file_pieces :
+    matchPieces [1, 0, 1, 66] [] [9] = false ∧
+    matchPieces [1, 0, 1, 66] [[9], [7]] [9, 1, 0, 1, 65, 7] = false ∧
+    definableMatch oneClass [1, 0, 1, 65] [65] [9, 8, 7] (5, [[9, 8, 7]]) = false ∧
+    knownFiles [(5, [[9, 8, 7]])] oneClass [1, 0, 1, 65] [65] = [] ∧
+    knownFiles [(0, [[9, 8, 7]])] oneClass [1, 0, 1, 65] [65] = [[9, 8, 7]] ∧
+    knownFiles [(0, [[9, 8, 7]])] oneClass [1, 0, 1, 66] [66] = [] ∧
+    [0, 128, 66].map (fun x => wrongName [(0, [[9], [7]])] oneClass [65] [9, 1, 0, 1, x, 7]) = [none, none, some [66]] := by
+  decide +kernel
+
+/-- `programLoader`: an object of a subclass of `ClassLoader` (31 of 30) is a loader of the
+    program; an array, or `null`, is not.  `Heap.setFd` records whether a descriptor appends.
+    `withFile`: a stream whose descriptor is -1 is closed ("Stream Closed"); descriptor 0
+    without a record is not modelled. -/
+def ldTable : ClassTable := fun c =>
+  if c = 30 then some { name := "java/lang/ClassLoader", supers := [], fields := #[] }
+  else if c = 31 then some { name := "p/L", super := some 30, supers := [30], fields := #[] }
+  else if c = 32 then some { name := "java/io/FileDescriptor", supers := [], fieldNames := ["fd", "append"], fields := #[.int 0#32, .int 0#32] }
+  else none
+def ldMeta : Meta := { netMeta with classNamed := fun s => if s = "java/lang/ClassLoader" then some 30 else none }
+def withFileOn (fd : I32) : String :=
+  match withFile bootMeta inTable { objs := #[.obj 23 #[.ref (.addr 1)], .obj 22 #[.int fd]] } 0 (fun _ _ _ _ => .ret none {}) with
+  | .call _ _ _ => "throws" | .fail _ => "fail" | _ => "other"
+theorem loaders_fds_streams :
+    [programLoader ldMeta ldTable { objs := #[.obj 31 #[], .iarr .byte #[]] } (.addr 0),
+     programLoader ldMeta ldTable { objs := #[.obj 31 #[], .iarr .byte #[]] } (.addr 1),
+     programLoader ldMeta ldTable { objs := #[.obj 31 #[], .iarr .byte #[]] } .null] = [true, false, false] ∧
+    (({ objs := #[.obj 32 #[.int 0#32, .int 7#32]] } : Heap).setFd ldTable 0 5 (some false)).get? 0 = some (.obj 32 #[.int 5#32, .int 0#32]) ∧
+    [withFileOn (-1#32), withFileOn 0#32] = ["throws", "fail"] := by
+  decide +kernel
+
+/-- More nulls that are NullPointerException: the member name of a linker call, the handle of
+    `invokeBasic`, the class of `Boot.allocate`, the name of a proxy class. -/
+theorem more_null_arguments :
+    [callMember rMeta rTable [.ref .null] false {}, invokeBasic rMeta rTable "java/lang/invoke/MethodHandle.invokeBasic:()V" [.ref .null] {},
+     nb "jvm2lean/Boot.allocate:(Ljava/lang/Class;)Ljava/lang/Object;" [.ref .null],
+     nb "jvm2lean/Boot.proxyClassFile:(Ljava/lang/String;[Ljava/lang/Object;I)[B" [.ref .null, .ref .null, .int 0#32]].map
+      (fun r => match r with | .sys .nullPointer _ _ => true | _ => false) = [true, true, true, true] := by
+  decide +kernel
+
+/-- `connect` that is made at once answers 1; to another machine, the environment's 1 is a
+    connection made.  `getAdler` of a zlib deflater with a dictionary: the dictionary's
+    checksum before any input, that of the input after. -/
+def connH : Heap :=
+  ((((({} : Heap).sset 7 "state" 1).sset 8 "state" 2).sset 8 "port" 80).sset 8 "backlog" 2).ssetAddr 8 "addr" [0, 0, 0, 0]
+def zdH (taken : Array I32) : Heap :=
+  { objs := #[.iarr .byte taken, .larr false #[2, 0, 0, 4, 9, 0, 2, 0], .iarr .byte #[], .iarr .byte #[5#32]] }
+theorem connect_and_adler :
+    (match sockConnect (sayEnv 1) bootMeta connH 7 [127, 0, 0, 1] 80 with | .ret v _ => v | _ => none) = some (.int 1#32) ∧
+    connTo 1 (some [0, 0, 0, 0]) 2 0 [10, 0, 0, 1] 81 = "made" ∧
+    zadler (zdH #[]) 0 = some (Zip.adler32 1 #[5]) ∧ zadler (zdH #[1#32, 2#32]) 0 = some (Zip.adler32 1 #[1, 2]) := by
+  decide +kernel
+
 theorem join6_drop6 :
     ((join6 v6Sock 1).slist 7 "members").length = 1 ∧ ((join6 (join6 v6Sock 1) 0).slist 7 "members").length = 0 := by
   decide +kernel
@@ -2592,6 +2942,249 @@ theorem cds_and_nan_bits :
     nb "jdk/internal/misc/CDS.getRandomSeedForDumping:()J" [] matches .ret (some (.long 0#64)) _ ∧
     nb "java/lang/Float.intBitsToFloat:(I)F" [.int 0x7F800001#32] matches .ret (some (.float 0x7FC00000#32)) _ ∧
     nb "java/lang/Double.longBitsToDouble:(J)D" [.long 0x7FF0000000000001#64] matches .ret (some (.double 0x7FF8000000000000#64)) _ := by
+  decide +kernel
+
+/-- `copySwapMemory0` reverses the bytes of each whole element: 3 bytes of elements of 2 are
+    one element (the third byte is not copied). -/
+theorem copySwap_whole_elements :
+    (match unsafeCall netMeta oneClass "copySwapMemory0"
+        [.ref .null, .ref (.addr 0), .long 16#64, .ref (.addr 1), .long 16#64, .long 3#64, .long 2#64]
+        { objs := #[HeapObj.iarr .byte #[1#32, 2#32, 3#32], HeapObj.iarr .byte #[0#32, 0#32, 0#32, 0#32]] } with
+     | some (.ret _ h) => (h.get? 1).map fun o => match o with | HeapObj.iarr _ a => a.toList.map BitVec.toNat | _ => []
+     | _ => none) = some [2, 1, 0, 0] := by
+  decide +kernel
+
+/-- A table with `Field` (0: only `trustedFinal`, 7 before it is set) and `p/A` (1). -/
+def nfTable : ClassTable := fun c =>
+  if c = 0 then some { name := "java/lang/reflect/Field", supers := [], fieldNames := ["trustedFinal"], fields := #[.int 7#32] }
+  else if c = 1 then some { name := "p/A", supers := [], fields := #[] } else none
+
+/-- A new `Field` says whether the field is trusted final (0 or 1); `Class.forName` of an array
+    of a class takes the class's binary name, with dots, not its internal one; a `MemberName`
+    is called through only when it is a method (`IS_METHOD`) of reference kind 6
+    (`invokeStatic`): not a method of kind 5, nor kind 6 without the method flag. -/
+theorem field_forName_member :
+    ([false, true].map fun t =>
+      match newField nfTable (fun _ => none) 0 1 0 (rField "x" 16 t) {} with
+      | some (a, h) => h.field? nfTable a "trustedFinal"
+      | none => none) = [some (.int 0#32), some (.int 1#32)] ∧
+    [forNameTy rMeta "[Ljvm2lean/Boot;".toList, forNameTy rMeta "[Ljvm2lean.Boot;".toList] = [none, some (.arr (.cls 12))] ∧
+    ([65536 + 5 * 16777216, 6 * 16777216, 65536 + 6 * 16777216].map fun f =>
+      match memberTarget rMeta rTable (rHeap 3 "v" f).2 (rHeap 3 "v" f).1 with
+      | .ok _ => "ok" | .error e => e) =
+    ["call through a MemberName that is not a static method: v", "call through a MemberName that is not a static method: v",
+     "call through a MemberName of a method that is not part of the translated program: v"] := by
+  decide +kernel
+
+/-- `close` of a connected socket that is no file of the program's: nothing unread here, so
+    the other end is not reset.  While a file is mapped its times of access and modification
+    are the system's, its time of birth is not.  `access` tells the environment the file's
+    bits plus one (3: 4, which an environment answering the bits agrees with). -/
+theorem close_times_access :
+    (((({} : Heap).sset 7 "state" 3).sset 7 "peer" 8).sockClose twoEnv 7).sget 8 "reset" = none ∧
+    (let h : Heap := { named := [("mapped@5", 1), (fsAbout "atime" 5 [97], 7), (fsAbout "btime" 5 [97], 9)] }
+     (h.fsStampOf "atime" 5 [97], h.fsStampOf "btime" 5 [97])) = (none, some 9) ∧
+    (({ named := [(fsKey "mode" [97], 3)] } : Heap).fsAccess { twoEnv with answer := fun _ _ args => args.getD 1 0 } [97] 4).1 = true := by
+  decide +kernel
+
+/-- `ModelHandles.call*` of `p/A.m` (static, not translated) with kind 6: no receiver, so no
+    arguments is right (the call is reached) and one is one too many. -/
+def hcOn (name : String) (kind : Nat) (objs : Array Ref) : String :=
+  let (m, h) := rHeap 3 name 65536
+  match handleCall rMeta rTable (h.alloc (.rarr (.cls 0) objs)) (.addr m) kind (.addr h.size) with
+  | .fail .stuck => "stuck" | .fail (.unsupported _) => "unsupported" | .call _ _ _ => "call" | _ => "other"
+theorem handleCall_arity : [hcOn "m" 6 #[], hcOn "m" 6 #[.null]] = ["unsupported", "stuck"] := by decide +kernel
+
+/-- Classes `q/X` (5) and `q/Y` (6), both defined at run time, as is 7, which is not in the table. -/
+def fcTable : ClassTable := fun c =>
+  if c = 5 then some { name := "q/X", supers := [], fields := #[] }
+  else if c = 6 then some { name := "q/Y", supers := [], fields := #[] } else none
+def fcHeap : Heap := let (a, h) := ({} : Heap).newString "x"; { h with named := [("defined 5", a), ("defined 6", a), ("defined 7", a)] }
+
+/-- `open` of a link where the platform's flags are not known: none of them is set (the link
+    is not refused as `EEXIST`).  A frame's class defined at run time is the one of its name.
+    The thread-id cell answers only its own address and only `compareAndSetLong` there. -/
+theorem open_frame_tid :
+    (match openNamed twoEnv netMeta { objs := #[HeapObj.iarr .byte #[98#32]], named := [(fsKey "link" [97], 0)] } 0#32 0 (fun _ => some [97]) with
+     | some (.fail (.unsupported s)) => s | some _ => "other" | none => "none") =
+      "the flags of `open` on this platform are not known to the program" ∧
+    fcHeap.frameClass { netMeta with definable := [(5, []), (6, []), (7, [])] } fcTable "q/X" = some 5 ∧
+    ([tidAccess twoEnv "jdk/internal/misc/Unsafe.compareAndSetLong:(Ljava/lang/Object;JJJ)Z"
+        [.ref .null, .ref .null, .long (tidAddress + 8#64), .long 0#64, .long 1#64] {},
+      tidAccess twoEnv "jdk/internal/misc/Unsafe.getAndAddLong:(Ljava/lang/Object;JJ)J"
+        [.ref .null, .ref .null, .long tidAddress, .long 0#64, .long 1#64] {}].map Option.isSome) = [false, false] := by
+  decide +kernel
+
+/-- Cells that hold nothing are at 0: an iterator over the mounted file systems at its first
+    (`/`; then at 1), a directory stream at its first name.  A read of nothing leaves the
+    position's cell as it is. -/
+theorem nio_cells_at_zero :
+    ((nio { named := [("mount /", 0)], objs := #[.larr false #[], .obj 30 #[.ref .null, .ref .null, .ref .null, .ref .null, .long 0#64]] }
+        "sun/nio/fs/BsdNativeDispatcher.fsstatEntry:(JLsun/nio/fs/UnixMountEntry;)I" [.long 0#64, .ref (.addr 1)]).map fun r => (r.1, r.2.get? 0))
+      = some (some (.int 0#32), some (.larr false #[1#64])) ∧
+    ((nio { objs := #[.rarr (.cls 1) #[.addr 5, .null], .larr false #[]] } "sun/nio/fs/UnixNativeDispatcher.readdir0:(J)[B" [.long 0#64]).map (·.1))
+      = some (some (.ref (.addr 5))) ∧
+    ((nio { fileHeap with objs := (fileHeap.objs.set! 1 (.larr true #[2#64])).push (.iarr .byte #[0#32]) }
+        "sun/nio/ch/UnixFileDispatcherImpl.read0:(Ljava/io/FileDescriptor;JI)I"
+        [.ref (.addr 0), .long (BitVec.ofNat 64 (memBase + 2 ^ 32 * 4)), .int 0#32]).map fun r => (r.1, r.2.get? 1))
+      = some (some (.int 0#32), some (.larr true #[2#64])) := by
+  decide +kernel
+
+/-- `Module.defineModule0` of a module of a loader of the program's (no loader of the JVM's):
+    its packages are recorded under the loader's own number, 1000000 + its address. -/
+def mdTable : ClassTable := fun c =>
+  if c = 40 then some { name := "java/lang/Module", supers := [], fieldNames := ["name", "loader"], fields := #[.ref .null, .ref .null] } else none
+def dmRun : Bool :=
+  let (na, h) := ({} : Heap).newString "m"
+  let (pa, h) := h.newString "p"
+  let la := h.size
+  let h := h.alloc (.obj 40 #[.ref .null, .ref .null])
+  let arr := h.size
+  let h := h.alloc (.rarr (.cls 0) #[.addr pa])
+  let m := h.size
+  let h := h.alloc (.obj 40 #[.ref (.addr na), .ref (.addr la)])
+  let h := { h with named := ("class loader 2", 999) :: h.named }
+  match defineModule mdTable m (.addr arr) h with
+  | .ret _ h' => h'.named.lookup ("package " ++ toString (1000000 + la) ++ " p") == some m
+  | _ => false
+theorem module_of_program_loader : dmRun = true := by decide +kernel
+
+/-- `/l`, a link to the file `/f` (its contents at 2); the name `/l` in memory (block 0). -/
+def lnHeap : Heap :=
+  let h : Heap := { objs := #[.iarr .byte #[47#32, 108#32, 0#32], .iarr .byte #[47#32, 102#32], .iarr .byte #[1#32]] }
+  (h.fsRecord [47, 102] "file" 2).fsRecord [47, 108] "link" 1
+def stTable : ClassTable := fun c =>
+  if c = 31 then some { name := "sun/nio/fs/UnixFileAttributes", supers := [], fieldNames := ["st_mode"], fields := #[.int 0#32] }
+  else nioTable c
+/-- `utimensat` with flags 0 follows the link (the times are the file's, not the link's); with
+    a flag, the times are the link's own.  `fstatat` with flags 0 is of the file (a regular
+    file, 0x8000), with a flag (`AT_SYMLINK_NOFOLLOW`) of the link (0xA000). -/
+theorem link_follow_flags :
+    ([0#32, 1#32].map fun f => (nio lnHeap "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V"
+       [.int 0#32, .long (BitVec.ofNat 64 memBase), .long 5#64, .long 6#64, .int f]).map fun r => r.2.fsStampOf "atime" 0 [47, 108])
+      = [some none, some (some 5)] ∧
+    ([0#32, 1#32].map fun f => (nioCall twoEnv netMeta stTable "sun/nio/fs/UnixNativeDispatcher.fstatat0:(IJILsun/nio/fs/UnixFileAttributes;)V"
+       [.int 0#32, .long (BitVec.ofNat 64 memBase), .int f, .ref (.addr 3)] (lnHeap.alloc (.obj 31 #[.int 0#32]))).map fun r =>
+         match r with | .ret _ h => h.field? stTable 3 "st_mode" | _ => none)
+      = [some (some (.int 0x8002#32)), some (some (.int 0xA002#32))] := by
+  decide +kernel
+
+/-- macOS `clonefile` of the file `/f` to `/g`, which the program removed (the directory `/`
+    is the environment's, `sayEnv 3`): 0, and `/g` is a file. -/
+def ucConst (s : String) : Option Int :=
+  if s = "sun/nio/fs/UnixConstants.ENOENT" then some 2 else if s = "sun/nio/fs/UnixConstants.EEXIST" then some 17
+  else if s = "sun/nio/fs/UnixConstants.ENOTSUP" then some 45 else none
+def clHeap : Heap :=
+  let h : Heap := { objs := #[.iarr .byte #[47#32, 102#32, 0#32], .iarr .byte #[47#32, 103#32, 0#32], .iarr .byte #[1#32]] }
+  (h.fsRecord [47, 102] "file" 2).fsRecord [47, 103] "gone" 0
+theorem clonefile_made :
+    (match nioCall (sayEnv 3) { netMeta with platformConst := ucConst } nioTable "sun/nio/fs/BsdNativeDispatcher.clonefile0:(JJI)I"
+        [.long (BitVec.ofNat 64 memBase), .long (BitVec.ofNat 64 (memBase + 2 ^ 32)), .int 0#32] clHeap with
+     | some (.ret v h) => some (v, (h.named.lookup (fsKey "file" [47, 103])).isSome)
+     | _ => none) = some (some (.int 0#32), true) := by
+  decide +kernel
+
+/-- `access0` of the program's file `/f` for writing (mode 2): 0 when the environment allows
+    it (an even answer), `EACCES` (13 here) when it does not. -/
+def acConst (s : String) : Option Int :=
+  if s = "sun/nio/fs/UnixConstants.EACCES" then some 13 else ucConst s
+theorem access_refused :
+    ([0, 1].map fun x =>
+      match nioCall (sayEnv x) { netMeta with platformConst := acConst } nioTable "sun/nio/fs/UnixNativeDispatcher.access0:(JI)I"
+          [.long (BitVec.ofNat 64 memBase), .int 2#32] clHeap with
+      | some (.ret v _) => v
+      | _ => none) = [some (.int 0#32), some (.int 13#32)] := by
+  decide +kernel
+
+/-! ### `ClassLoader.defineClass` of a class of the program (`defineNamed`)
+
+`p/A` has the file `pAfile` (one piece: the class only under its own name).  Classes 50 and
+51 are both `p/A` of a loader of the program's (3), learned in groups. -/
+
+def pAfile : List Nat := [202, 254, 186, 190, 0, 0, 0, 0]
+def dnTable : ClassTable := fun c =>
+  if c = Cls.class_ then some { name := "java/lang/Class", supers := [], fieldNames := ["classLoader", "module"], fields := #[.ref .null, .ref .null] }
+  else if c = 30 then some { name := "java/lang/ClassLoader", supers := [], fieldNames := ["unnamedModule"], fields := #[.ref .null] }
+  else if c = 50 ∨ c = 51 then some { name := "p/A", supers := [], fields := #[], loader := 3 }
+  else fTable c
+def dnNamed (s : String) : Option Nat := if s = "java/lang/ClassLoader" then some 30 else fMeta.classNamed s
+/-- The definable classes (their file: `pAfile`), those generated for one way of defining them
+    (`refs`), and their groups. -/
+def dnMeta (definable : List Nat) (refs : List Nat) (group : List (Nat × Nat)) : Meta :=
+  { fMeta with
+    declared := (fun _ _ => some 1)
+    nestHost := (fun c => some c)
+    classNamed := dnNamed
+    definable := definable.map (fun c => (c, [pAfile]))
+    refs := refs.map (fun c => (c, []))
+    group := group }
+/-- A loader of the program's at 1 (its unnamed module: 2); `extra`: more of the heap's names. -/
+def dnHeap (extra : List (String × Nat)) : Heap :=
+  let h := ((({} : Heap).alloc (.obj 30 #[.ref .null])).alloc (.obj 30 #[.ref (.addr 2)])).alloc (.obj 30 #[.ref .null])
+  { h with named := extra ++ h.named }
+/-- Define `p.A` with the file: the class and its module, and the group the loader 1 now has;
+    or what the model says. -/
+def dnRun (refl : Meta) (h0 : Heap) (loader : Ref) (nest : Option Nat := none) (early : Bool := false) : String × Option Value × Option Nat :=
+  let (na, h1) := h0.newStringUnits [112, 46, 65]
+  let (ba, h2) := h1.newBytes pAfile
+  match defineNamed twoEnv refl dnTable h2 loader (.addr na) (.addr ba) 0#32 8#32 .null (nest := nest) (early := early) with
+  | .ret (some (.ref (.addr a))) h =>
+    (match h.mirrorTy? (.addr a) with | some (.cls c) => "class " ++ toString c | _ => "?",
+     h.field? dnTable a "module", h.named.lookup "group of loader 1")
+  | .fail (.unsupported s) => (s, none, none)
+  | _ => ("other", none, none)
+
+/-- Only a loader of the program's may be asked early (the boot loader defines `p/A`, in the
+    module `java.base` of the class table); a class generated for a definition in no nest is
+    no nestmate.  A loader's first class is one of the group with the least number, and the
+    loader is then of that group; of two in one group, the first; the module is the one the
+    loader defined the package in (`1000000 + 1`), else its unnamed module.  A loader of a
+    class learned by itself (group 0) defines no class of a group, nor does a loader of group 5 one of group 1. -/
+theorem defineNamed_groups :
+    (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (early := true)).2.1 = some (.ref (.addr 7)) ∧
+    (dnRun (dnMeta [0] [] []) (dnHeap [("module java.base", 7)]) .null (nest := some 0)).2.1 = none ∧
+    dnRun (dnMeta [50, 51] [50, 51] [(50, 2), (51, 1)]) (dnHeap []) (.addr 1) = ("class 51", some (.ref (.addr 2)), some 1) ∧
+    dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("package 1000001 p", 7)]) (.addr 1) = ("class 50", some (.ref (.addr 7)), some 1) ∧
+    (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 0)]) (.addr 1)).2.1 = none ∧
+    (dnRun (dnMeta [50, 51] [50, 51] [(50, 1), (51, 1)]) (dnHeap [("group of loader 1", 5)]) (.addr 1)).2.1 = none := by
+  decide +kernel
+
+/-- The number of a class in the heap's name `defined <number>`: decimal digits only. -/
+theorem digitsNat_cases :
+    ["120".toList, "7".toList, [], "1a".toList, "a1".toList].map digitsNat? = [some 120, some 7, none, none, none] := by
+  decide +kernel
+
+/-- The system's choice of an ephemeral port, among 4: from the first it chose (2), round to
+    the start; if all are taken, the one it chose. -/
+theorem freePort_round :
+    [freePort (fun p => p == 49154) 4 2, freePort (fun p => p == 49154 || p == 49155) 4 2, freePort (fun _ => true) 4 2,
+     freePort (fun _ => false) 4 2] = [49155, 49152, 49154, 49154] := by
+  decide +kernel
+
+/-- `p/A` defined by the boot loader (its mirror says so). -/
+def dnDefined : Heap :=
+  let (_, h) := (dnHeap []).mirror dnTable (.cls 0)
+  let (s, h) := h.newString "p.A"
+  { h with named := ("defined 0", s) :: h.named }
+/-- The boot loader has defined `p/A`; a file of no class of the program's: the message does
+    not list the classes the loader has defined (it does that only of a loader of the
+    program's). -/
+theorem defineNamed_boot_message :
+    (dnRun (dnMeta [] [] []) dnDefined .null).1 =
+      "a class defined at run time that is not part of the translated program (p.A), loader 0: cafebabe00000000" ∧
+    (dnDefined.definedBy dnTable .null).map (·.1) = [0] := by
+  decide +kernel
+
+/-- `defineClass` without a name: the name is that of the class whose file it is, exactly
+    (`p/A`), before one whose file it begins (`q/X`, 41: its file has one more byte) — `p.A`
+    is defined (and the boot loader's module of `p` is not known). -/
+def dcTable : ClassTable := fun c => if c = 41 then some { name := "q/X", supers := [], fields := #[] } else dnTable c
+theorem defineClass_own_name :
+    (let (ba, h) := (dnHeap []).newBytes pAfile
+     match defineClass twoEnv { dnMeta [] [] [] with definable := [(41, [pAfile ++ [9]]), (0, [pAfile])] } dcTable h .null .null (.addr ba)
+         0#32 8#32 .null with
+     | .fail (.unsupported s) => s
+     | _ => "other") = "a class defined at run time in a package whose module the model does not know" := by
   decide +kernel
 
 namespace Entries

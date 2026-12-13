@@ -15,7 +15,11 @@
   * an invariant of every move holds in every configuration the machine reaches
     (`Reach.inv`), and its form for interference — **rely and guarantee** (`rg_inv`,
     `rg_ends`): a property that the moves of one thread keep (its guarantee) and that the
-    moves of the others keep (what it relies on) holds all along the run, and of its outcome.
+    moves of the others keep (what it relies on) holds all along the run, and of its outcome;
+  * the frame of a step (`step_frames`, `moveBy_frames`): a plain step of the running thread
+    (an instruction, an exception of the JVM, an outcome handed to its continuation) leaves the
+    other threads' records, the running thread and the classes being initialised as they were —
+    what a thread's guarantee is stated with, move by move.
 -/
 import JVM.ThreadsOne
 
@@ -160,5 +164,141 @@ theorem rg_ends (i : Nat) (I : Config → Prop) (G R : Config → Config → Pro
   exact hQ c' o (rg_inv env refl P i I G R hg hr hgI hrI hreach h0) he
 
 end
+
+/-! ### What a step of the running thread leaves alone -/
+
+theorem setThread_other (cfg : Config) {i j : Nat} (t : ThreadRec) (h : j ≠ i) :
+    (cfg.setThread i t).threads[j]? = cfg.threads[j]? := by
+  simp [Config.setThread, Ne.symm h]
+
+theorem modifyThread_other (cfg : Config) {i j : Nat} (f : ThreadRec → ThreadRec) (h : j ≠ i) :
+    (cfg.modifyThread i f).threads[j]? = cfg.threads[j]? := by
+  unfold Config.modifyThread; split
+  · exact setThread_other cfg _ h
+  · rfl
+
+theorem modifyThread_cur (cfg : Config) (i : Nat) (f : ThreadRec → ThreadRec) :
+    (cfg.modifyThread i f).cur = cfg.cur := by
+  unfold Config.modifyThread; split <;> rfl
+
+theorem modifyThread_initing (cfg : Config) (i : Nat) (f : ThreadRec → ThreadRec) :
+    (cfg.modifyThread i f).initing = cfg.initing := by
+  unfold Config.modifyThread; split <;> rfl
+
+theorem setStatus_other (cfg : Config) (P : Program) {i j : Nat} (s : ThreadStatus) (h : j ≠ i) :
+    (cfg.setStatus P i s).threads[j]? = cfg.threads[j]? := by
+  unfold Config.setStatus; split
+  · exact setThread_other cfg _ h
+  · rfl
+
+theorem setStatus_cur (cfg : Config) (P : Program) (i : Nat) (s : ThreadStatus) : (cfg.setStatus P i s).cur = cfg.cur := by
+  unfold Config.setStatus; split <;> rfl
+
+theorem setStatus_initing (cfg : Config) (P : Program) (i : Nat) (s : ThreadStatus) :
+    (cfg.setStatus P i s).initing = cfg.initing := by
+  unfold Config.setStatus; split <;> rfl
+
+theorem resume_other (cfg : Config) (P : Program) {j : Nat} (h : j ≠ cfg.cur) : (cfg.resume P).threads[j]? = cfg.threads[j]? := by
+  unfold Config.resume; split
+  · cases decide (_ = ThreadStatus.runnable) <;> simp [cond, setStatus_other _ _ _ h]
+  · rfl
+
+theorem resume_cur (cfg : Config) (P : Program) : (cfg.resume P).cur = cfg.cur := by
+  unfold Config.resume; split
+  · cases decide (_ = ThreadStatus.runnable) <;> simp [cond, setStatus_cur]
+  · rfl
+
+theorem resume_initing (cfg : Config) (P : Program) : (cfg.resume P).initing = cfg.initing := by
+  unfold Config.resume; split
+  · cases decide (_ = ThreadStatus.runnable) <;> simp [cond, setStatus_initing]
+  · rfl
+
+/-- The configuration a step of the running thread leads to has the other threads' records,
+    the running thread and the classes being initialised as they were. -/
+def Frames (cfg c' : Config) : Prop :=
+  (∀ j, j ≠ cfg.cur → c'.threads[j]? = cfg.threads[j]?) ∧ c'.cur = cfg.cur ∧ c'.initing = cfg.initing
+
+theorem Frames.trans {c1 c2 c3 : Config} (h12 : Frames c1 c2) (h23 : Frames c2 c3) : Frames c1 c3 := by
+  refine ⟨fun j hj => ?_, h23.2.1.trans h12.2.1, h23.2.2.trans h12.2.2⟩
+  rw [h23.1 j (by rw [h12.2.1]; exact hj), h12.1 j hj]
+
+theorem frames_modifyThread (cfg : Config) (f : ThreadRec → ThreadRec) : Frames cfg (cfg.modifyThread cfg.cur f) :=
+  ⟨fun _ hj => modifyThread_other cfg f hj, modifyThread_cur cfg _ f, modifyThread_initing cfg _ f⟩
+
+theorem frames_heap (cfg : Config) (h : Heap) : Frames cfg { cfg with heap := h } := ⟨fun _ _ => rfl, rfl, rfl⟩
+
+theorem frames_withHeapOf (cfg : Config) (o : Outcome) : Frames cfg (cfg.withHeapOf o) := by
+  cases o <;> exact ⟨fun _ _ => rfl, rfl, rfl⟩
+
+theorem frames_resume (cfg : Config) (P : Program) : Frames cfg (cfg.resume P) :=
+  ⟨fun _ hj => resume_other cfg P hj, resume_cur cfg P, resume_initing cfg P⟩
+
+theorem frames_setStatus (cfg : Config) (P : Program) (s : ThreadStatus) : Frames cfg (cfg.setStatus P cfg.cur s) :=
+  ⟨fun _ hj => setStatus_other cfg P s hj, setStatus_cur cfg P _ s, setStatus_initing cfg P _ s⟩
+
+/-- `after`: the running thread's record changes, and the heap; nothing else. -/
+theorem after_frames {cfg c' : Config} {nx : Next} {site : Option Site} (h : cfg.after nx site = .ok c') : Frames cfg c' := by
+  unfold Config.after at h
+  split at h <;> (try simp at h)
+  all_goals first
+    | (cases h; exact (frames_modifyThread cfg _).trans (frames_withHeapOf _ _))
+    | (cases h; exact (frames_modifyThread cfg _).trans (frames_heap _ _))
+
+theorem run1_frames {sn : Req → Next} {cfg c' : Config} {r : Req} {site : Option Site}
+    (h : Config.run1 sn cfg r site = .ok c') : Frames cfg c' := after_frames h
+
+/-- **A step of an instruction** (the running thread's pending request is one): the other
+    threads' records, the running thread and the classes being initialised stay as they were —
+    at `monitorenter` too, which blocks the running thread or lets it go on. -/
+theorem stepExec_frames {P : Program} {cfg c' : Config} {m : Method} {fr : Frame}
+    (h : cfg.stepExec P (Config.run1 (stepNext P)) m fr = .ok c') : Frames cfg c' := by
+  unfold Config.stepExec at h
+  split at h
+  · revert h
+    cases cfg.heldByOther cfg.cur _ <;> intro h
+    · exact (frames_resume cfg P).trans (run1_frames h)
+    · cases h; exact frames_setStatus cfg P _
+  · exact run1_frames h
+
+/-- What the running thread does next is not one of the machine's own operations on threads
+    (the native methods of `isThreadNative`, the start and end of a class's initialisation, the
+    end of a thread): an instruction, an exception of the JVM, or an outcome handed to the
+    continuation on top of its stack. -/
+def Plain (self : ThreadRec) : Prop :=
+  (∃ m fr h, self.pending = .req (.exec m fr h)) ∨ (∃ e msg h, self.pending = .req (.sys e msg h)) ∨
+  (∃ o k site keeps rest, self.pending = .out o ∧ self.stack = .fn k site keeps :: rest)
+
+/-- **A plain step of the running thread leaves the other threads alone**: their records, which
+    thread runs, and the classes being initialised are as they were. -/
+theorem step_frames {env : Env} {refl : Meta} {P : Program} {cfg c' : Config} {self : ThreadRec}
+    (hself : cfg.threads[cfg.cur]? = some self) (hp : Plain self)
+    (h : cfg.step env refl P (Config.run1 (stepNext P)) = .ok c') : Frames cfg c' := by
+  unfold Config.step at h
+  rw [hself] at h
+  simp only at h
+  rcases hp with ⟨m, fr, h0, he⟩ | ⟨e, msg, h0, he⟩ | ⟨o, k, site, keeps, rest, he, hs⟩
+  · rw [he] at h; exact stepExec_frames h
+  · rw [he] at h; exact run1_frames h
+  · rw [he] at h
+    simp only at h
+    unfold Config.stepOut at h
+    split at h
+    · simp at h
+    · simp at h
+    · simp at h
+    · rw [hs] at h
+      exact (frames_modifyThread cfg _).trans (after_frames h)
+
+/-- ... and so of a move: when the thread the environment picked takes a plain step, the
+    configuration after the move has the other threads' records of the configuration it was
+    picked in. -/
+theorem moveBy_frames {env : Env} {refl : Meta} {P : Program} {i : Nat} {c c' : Config}
+    (hm : MoveBy env refl P i c c') :
+    ∃ c1, c.pick env P = some c1 ∧ c1.cur = i ∧
+      ((∃ self, c1.threads[i]? = some self ∧ Plain self) → ∀ j, j ≠ i → c'.threads[j]? = c1.threads[j]?) := by
+  obtain ⟨c1, hp, hi, hs⟩ := hm
+  refine ⟨c1, hp, hi, fun ⟨self, hself, hpl⟩ j hj => ?_⟩
+  subst hi
+  exact (step_frames hself hpl hs).1 j hj
 
 end JVM

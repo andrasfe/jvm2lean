@@ -1989,12 +1989,18 @@ def earlyAsked (env : Env) (refl : Meta) (P : ClassTable) (h : Heap) (r : Ref) :
      | _ => (false, h))
   | .null => (false, h)
 
+/-- The number written with the decimal digits `cs` (`none`: no digits, or another character).
+    As `String.toNat?` on what `toString` makes of a number, by steps the kernel computes. -/
+def digitsNat? (cs : List Char) : Option Nat :=
+  bif cs.isEmpty || cs.any (fun c => !c.isDigit) then none
+  else some (cs.foldl (fun n c => 10 * n + (c.toNat - 48)) 0)
+
 /-- The classes the program has defined at run time with this loader: each with its name (with
     dots; a hidden class's has what the JVM added). -/
 def Heap.definedBy (h : Heap) (P : ClassTable) (loader : Ref) : List (Nat × List Nat) :=
   h.named.filterMap fun e =>
     bif e.1.startsWith "defined " then
-      (match (e.1.drop 8).toString.toNat?, h.strUnits? e.2 with
+      (match digitsNat? (e.1.toList.drop 8), h.strUnits? e.2 with
        | some c, some name =>
          (match h.mirrors.lookup (.cls c) with
           | some m => bif h.field? P m "classLoader" == some (.ref loader) then some (c, name) else none
@@ -4176,6 +4182,11 @@ def throwNet (refl : Meta) (helper : String) (msg : List Nat) (h : Heap) : Nativ
      | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")")))
   | none => .fail (.unsupported ("an exception the model cannot throw (" ++ helper ++ ")"))
 
+/-- The first port from `49152 + first` on, round the `count` ephemeral ports from 49152, that
+    is not `taken`; if all are, `49152 + first`. -/
+def freePort (taken : Nat → Bool) (count first : Nat) : Nat :=
+  (((List.range count).map fun k => 49152 + (first + k) % count).find? fun p => !taken p).getD (49152 + first)
+
 /-- Give socket `n` a local port (the system's choice among the free ones) and address, if it
     has none. -/
 def Heap.sockBound (env : Env) (h : Heap) (n : Nat) (addr : List Nat) : Heap :=
@@ -4183,7 +4194,7 @@ def Heap.sockBound (env : Env) (h : Heap) (n : Nat) (addr : List Nat) : Heap :=
   else
     let (x, h1) := h.answer env "ephemeral port" []
     let first := choice 16384 x
-    let port := (((List.range 16384).map fun k => 49152 + (first + k) % 16384).find? fun p => !h.portTaken n p).getD (49152 + first)
+    let port := freePort (h.portTaken n) 16384 first
     (h1.ssetAddr n "addr" addr).sset n "port" port
 
 /-- `Net.bind0`: the address must be the wildcard or the loopback address; port 0 asks for a
