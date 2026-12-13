@@ -1242,4 +1242,265 @@ theorem treePut_more (env : Env) {h : Heap} {t cmp r k0 k v ia va va0 kk : Nat} 
   simp only [AReaches, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_Object_Ljava_lang_Object».step, GenHttp.java_util_TreeMap.«put_Ljava_lang_ObjectLjava_lang_Object_Ljava_lang_Object».step_b0]
   exact ARun.callRet hp3 rfl ARun.halt
 
+/-! ### The second value into `tempList`, a list emptied by `clear()` -/
+
+/-- The heap after `add(e)` (virtual) on a list `b` of `n` elements whose array `a` has room. -/
+def addedRoom (h : Heap) (b a e n : Nat) (mc : I32) (arr : Array Ref) : Heap :=
+  ((h.put b (.obj 3417 (listOf (mc + 1#32) a n))).put a (.rarr (.cls 0) (arr.setIfInBounds n (.addr e)))).put b
+    (.obj 3417 ((listOf (mc + 1#32) a n).setIfInBounds 2 (.int (BitVec.ofNat 32 n + 1#32))))
+
+/-- **`list.add(e)`** (virtual) on an `ArrayList` whose array has room. -/
+theorem addV_room (env : Env) {h : Heap} {b a e c n : Nat} {mc : I32} {arr : Array Ref} {efs : Array Value}
+    (hb : h.get? b = some (.obj 3417 (listOf mc a n))) (ha : h.get? a = some (.rarr (.cls 0) arr)) (hn : n < arr.size)
+    (hsz : arr.size < 2 ^ 31) (he : h.get? e = some (.obj c efs)) (hab : a ≠ b)
+    (hsub : (GenHttp.Prog env).subTy (.cls c) (.cls 0) = true := by rfl) (hc : c ≠ 3417 := by decide) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 17106) [.ref (.addr b), .ref (.addr e)] h)
+      (.returned (some (.int (1#32 &&& 1#32))) (addedRoom h b a e n mc arr)) := by
+  have hb0 : (h.put b (.obj 3417 (listOf (mc + 1#32) a n))).get? b = some (.obj 3417 (listOf (mc + 1#32) a n)) :=
+    get?_put_self (get?_lt hb)
+  have ha0 : (h.put b (.obj 3417 (listOf (mc + 1#32) a n))).get? a = some (.rarr (.cls 0) arr) := by
+    rw [get?_put_ne hab]; exact ha
+  have heb : e ≠ b := by intro x; rw [x, hb] at he; simp at he; exact absurd he.1.symm hc
+  have he0 : (h.put b (.obj 3417 (listOf (mc + 1#32) a n))).get? e = some (.obj c efs) := by
+    rw [get?_put_ne heb]; exact he
+  refine runs_virtual_of_select hb rfl (GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».at_prog env) rfl ((GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».step, GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».step_b0, Heap.withField, Heap.withObj, hb, RetTy.proj, listOf_0]
+  rw [show (listOf mc a n).setIfInBounds 0 (.int (mc + 1#32)) = listOf (mc + 1#32) a n from rfl]
+  simp only [hb0, listOf_1, listOf_2, RetTy.proj]
+  exact ARun.callRet (add3_room env hb0 ha0 hn hsz he0 hab hsub) rfl ARun.halt
+
+/-- **`lambda$headersOf$1(filter, name, tempList, value)`** with `ACCEPT_ALL`, on a value that
+    `trim` leaves as it is, and a `tempList` of `n` elements whose array has room. -/
+theorem lambda1_more (env : Env) {h : Heap} {f nn t v va a n : Nat} {ffs nfs : Array Value} {mc : I32} {data : Array I32}
+    {arr : Array Ref}
+    (hH : h.started 11884 = true) (hU : h.started 12763 = true)
+    (hr : StringReady h) (hf : h.get? f = some (.obj 12764 ffs)) (hn : h.get? nn = some (.obj 1 nfs))
+    (hv : StrFields h v va 0#32 data) (hne : 0 < data.size) (hfirst : 32 < ubyte data 0)
+    (hlast : 32 < ubyte data (data.size - 1)) (ht : h.get? t = some (.obj 3417 (listOf mc a n)))
+    (ha : h.get? a = some (.rarr (.cls 0) arr)) (hroom : n < arr.size) (hsz : arr.size < 2 ^ 31) (hat : a ≠ t) :
+    Calls (GenHttp.Prog env) 11884 66852 [.ref (.addr f), .ref (.addr nn), .ref (.addr t), .ref (.addr v)] h
+      (.returned none (addedRoom h t a v n mc arr)) := by
+  obtain ⟨vfs, hvo, -, -⟩ := hv.obj
+  rw [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».calls_iff env _ _ _ _ h hH]
+  simp only [AReaches, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».step_b0]
+  refine ARun.callRet (requireNonNull_runs env h v) rfl ?_
+  simp only [Heap.withAssignable, Heap.tyOf?, hvo, show (GenHttp.Prog env).subTy (.cls 1) (.cls 1) = true from rfl, Bool.cond_true]
+  refine ARun.callRet (trim_same env hr hv hne hfirst hlast) rfl ?_
+  refine ARun.callRet (acceptAll_runs env hf hn hvo hU) rfl ?_
+  simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».step_b10]
+  refine ARun.callRet (addV_room env ht ha hroom hsz hvo hat) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_1».step_b14]
+  exact ARun.halt
+
+theorem treePut2_facts (X : Heap) (t r k v : Nat) (tfs rfs : Array Value) (sz tm : I32) (left : Bool)
+    (ht : t < X.size) (hr : r < X.size) (htr : t ≠ r) :
+    (treePut2 X t r k v tfs rfs sz tm left).get? t =
+      some (.obj 3742 ((tfs.setIfInBounds 4 (.int (sz + 1#32))).setIfInBounds 5 (.int (tm + 1#32)))) ∧
+    (treePut2 X t r k v tfs rfs sz tm left).get? r =
+      some (.obj 3745 ((childSet rfs left X.size).setIfInBounds 5 (.int (1#32 &&& 1#32)))) ∧
+    (treePut2 X t r k v tfs rfs sz tm left).get? X.size =
+      some (.obj 3745 ((entryOfP k v (.addr r)).setIfInBounds 5 (.int (0#32 &&& 1#32)))) ∧
+    (treePut2 X t r k v tfs rfs sz tm left).size = X.size + 1 ∧ Upd X (treePut2 X t r k v tfs rfs sz tm left) [t, r] := by
+  have hne1 : t ≠ X.size := by omega
+  have hne2 : r ≠ X.size := by omega
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · simp only [treePut2]; rw [get?_put_self (by simp only [size_put, size_alloc]; omega)]
+  · simp only [treePut2]; rw [get?_put_ne (Ne.symm htr), get?_put_ne (Ne.symm htr),
+      get?_put_self (by simp only [size_put, size_alloc]; omega)]
+  · simp only [treePut2]; rw [get?_put_ne (Ne.symm hne1), get?_put_ne (Ne.symm hne1), get?_put_ne (Ne.symm hne2),
+      get?_put_self (by simp only [size_put, size_alloc]; omega)]
+  · simp only [treePut2, size_put, size_alloc]
+  · refine ⟨rfl, rfl, rfl, rfl, by simp only [treePut2, size_put, size_alloc]; omega, fun y hy hn => ?_⟩
+    simp at hn
+    simp only [treePut2]
+    rw [get?_put_ne hn.1, get?_put_ne hn.1, get?_put_ne hn.2, get?_put_ne (by omega), get?_put_ne hn.2,
+      get?_put_ne (by omega), get?_alloc_lt hy]
+
+theorem addedRoom_facts (X : Heap) (b a e n : Nat) (mc : I32) (arr : Array Ref) (hb : b < X.size) (ha : a < X.size) (hab : a ≠ b)
+    (hn : n < 2 ^ 31) :
+    (addedRoom X b a e n mc arr).get? b = some (.obj 3417 (listOf (mc + 1#32) a (n + 1))) ∧
+    (addedRoom X b a e n mc arr).get? a = some (.rarr (.cls 0) (arr.setIfInBounds n (.addr e))) ∧
+    (addedRoom X b a e n mc arr).size = X.size ∧ Upd X (addedRoom X b a e n mc arr) [b, a] := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · simp only [addedRoom]; rw [get?_put_self (by simp only [size_put]; omega), Specs.JDKBuffer.ofNat_add]; rfl
+  · simp only [addedRoom]; rw [get?_put_ne hab, get?_put_self (by simp only [size_put]; omega)]
+  · simp only [addedRoom, size_put]
+  · refine ⟨rfl, rfl, rfl, rfl, by simp only [addedRoom, size_put]; omega, fun y _ hn' => ?_⟩
+    simp at hn'
+    simp only [addedRoom]; rw [get?_put_ne hn'.1, get?_put_ne hn'.2, get?_put_ne hn'.1]
+
+/-- **`lambda$headersOf$0(...)`** for a second name `k` with a list of one value: `tempList` was
+    emptied (`clear()`, size 0 on its array) and `other` holds one entry (its black root `r`,
+    with the key `k0`); `k` differs from `k0` first at `kk`. `other` gets a second entry, the
+    root's left or right child; `tempList` is cleared again. -/
+theorem lambda0_more (env : Env) {h : Heap} {f T O k ka VL va vs vva A cmp mo r k0 ka0 ia kk : Nat} {NA : Ref}
+    {kd vd kd0 : Array I32} {varr arrT : Array Ref} {ffs tfs cfs rfs : Array Value} {tmc vmc tm sz : I32} {x : Ref}
+    (hH : h.started 11884 = true) (hU : h.started 12763 = true) (hM : h.started 2251 = true)
+    (hI2 : h.started 11886 = true) (hA : h.started 3417 = true) (hIC : h.started 3582 = true)
+    (h12 : h.started 3588 = true) (hAr : h.started 3424 = true) (hS : h.started 2322 = true) (hE : h.started 3745 = true)
+    (hr : StringReady h) (hLR : LatinReady h ia) (hf : h.get? f = some (.obj 12764 ffs))
+    (hk : StrFields h k ka 0#32 kd) (hk0 : 0 < kd.size) (hk1 : 32 < ubyte kd 0) (hk2 : 32 < ubyte kd (kd.size - 1))
+    (hVL : h.get? VL = some (.obj 3417 (listOf vmc va 1))) (hva : h.get? va = some (.rarr (.cls 0) varr))
+    (hv0 : varr[0]? = some (.addr vs)) (hv2 : 2 ≤ varr.size) (hvs : varr.size < 2 ^ 31)
+    (hv : StrFields h vs vva 0#32 vd) (hvd0 : 0 < vd.size) (hvd1 : 32 < ubyte vd 0) (hvd2 : 32 < ubyte vd (vd.size - 1))
+    (hT : h.get? T = some (.obj 3417 (listOf tmc A 0))) (hAT : h.get? A = some (.rarr (.cls 0) arrT))
+    (hAs : 2 ≤ arrT.size) (hAs' : arrT.size < 2 ^ 31) (hTV : T ≠ VL) (hAva : A ≠ va)
+    (hO : h.get? O = some (.obj 3742 tfs)) (hO2 : tfs[2]? = some (.ref (.addr cmp))) (hO3 : tfs[3]? = some (.ref (.addr r)))
+    (hO4 : tfs[4]? = some (.int sz)) (hO5 : tfs[5]? = some (.int tm)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hroot : h.get? r = some (.obj 3745 rfs)) (hr0 : rfs[0]? = some (.ref (.addr k0))) (hr2 : rfs[2]? = some (.ref .null))
+    (hr3 : rfs[3]? = some (.ref .null)) (hr5 : rfs[5]? = some (.int (1#32 &&& 1#32))) (hrsz : 6 ≤ rfs.size)
+    (hkk0 : StrFields h k0 ka0 0#32 kd0) (b1 : ByteVals kd) (b2 : ByteVals kd0)
+    (q1 : kk < kd.size) (q2 : kk < kd0.size) (heq : ∀ i < kk, ubyte kd i = ubyte kd0 i) (hdiff : ubyte kd kk ≠ ubyte kd0 kk)
+    (t1 : ubyte kd kk ∈ tchars) (t2 : ubyte kd0 kk ∈ tchars) (n1 : NoCap (ubyte kd kk)) (n2 : NoCap (ubyte kd0 kk))
+    (hX : EmptyIs h x) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo) :
+    ∃ h', Calls (GenHttp.Prog env) 11884 66851 [.ref (.addr f), .ref (.addr T), .ref (.addr O), .ref NA, .ref (.addr k),
+        .ref (.addr VL)] h (.returned none h') ∧
+      Upd h h' [T, O, A, r] ∧ h'.size = h.size + 4 ∧
+      h'.get? O = some (.obj 3742 ((tfs.setIfInBounds 4 (.int (sz + 1#32))).setIfInBounds 5 (.int (tm + 1#32)))) ∧
+      h'.get? r = some (.obj 3745 ((childSet rfs (decide (ubyte kd kk < ubyte kd0 kk)) (h.size + 3)).setIfInBounds 5
+        (.int (1#32 &&& 1#32)))) ∧
+      h'.get? (h.size + 3) = some (.obj 3745 ((entryOfP k (h.size + 2) (.addr r)).setIfInBounds 5 (.int (0#32 &&& 1#32)))) ∧
+      h'.get? (h.size + 2) = some (.obj 3588 #[.ref (.addr vs), .ref x]) := by
+  obtain ⟨kfs, hko, -, -⟩ := hk.obj
+  obtain ⟨vfs, hvo, -, -⟩ := hv.obj
+  obtain ⟨k0fs, hk0o, -, -⟩ := hkk0.obj
+  have hTl := get?_lt hT
+  have hOl := get?_lt hO
+  have hVLl := get?_lt hVL
+  have hval := get?_lt hva
+  have hAl := get?_lt hAT
+  have hrl := get?_lt hroot
+  -- distinct objects (by their kinds)
+  have nTO : T ≠ O := ne_obj hT hO (by decide)
+  have nAT : A ≠ T := ne_rarr hAT hT
+  have nAO : A ≠ O := ne_rarr hAT hO
+  have nrT : r ≠ T := ne_obj hroot hT (by decide)
+  have nrO : r ≠ O := ne_obj hroot hO (by decide)
+  have nrA : r ≠ A := by intro e; rw [e, hAT] at hroot; cases hroot
+  have nO_ : O ≠ r := Ne.symm nrO
+  have nkT : k ≠ T := ne_obj hko hT (by decide)
+  have nkO : k ≠ O := ne_obj hko hO (by decide)
+  have nkA : k ≠ A := by intro e; rw [e, hAT] at hko; cases hko
+  have nkr : k ≠ r := ne_obj hko hroot (by decide)
+  have nk0T : k0 ≠ T := ne_obj hk0o hT (by decide)
+  have nk0O : k0 ≠ O := ne_obj hk0o hO (by decide)
+  have nk0A : k0 ≠ A := by intro e; rw [e, hAT] at hk0o; cases hk0o
+  have nk0r : k0 ≠ r := ne_obj hk0o hroot (by decide)
+  have nvsT : vs ≠ T := ne_obj hvo hT (by decide)
+  have nvsA : vs ≠ A := by intro e; rw [e, hAT] at hvo; cases hvo
+  have iarrNe : ∀ (a : Nat) (dd : Array I32), h.get? a = some (.iarr .byte dd) → a ≠ T ∧ a ≠ O ∧ a ≠ A ∧ a ≠ r := by
+    intro a dd ha
+    have nA : a ≠ A := by intro e; rw [e, hAT] at ha; cases ha
+    exact ⟨ne_iarr ha hT, ne_iarr ha hO, nA, ne_iarr ha hroot⟩
+  have ka_ := iarrNe _ _ hk.arr
+  have ka0_ := iarrNe _ _ hkk0.arr
+  have vva_ := iarrNe _ _ hv.arr
+  have nfT : f ≠ T := ne_obj hf hT (by decide)
+  have nVO : VL ≠ O := ne_obj hVL hO (by decide)
+  have nVA : VL ≠ A := by intro e; rw [e, hAT] at hVL; cases hVL
+  have nvaT : va ≠ T := ne_rarr hva hT
+  have ncT : cmp ≠ T := ne_obj hc hT (by decide)
+  have ncO : cmp ≠ O := ne_obj hc hO (by decide)
+  -- (1) the inner lambda's object, at h.size
+  obtain ⟨H1, rm, u1, s1, g1⟩ := indy2Make_runs env hI2 (.addr f) (.addr k) (.addr T)
+  have k1 : ∀ a, a < h.size → H1.get? a = h.get? a := fun a ha => u1.objs a ha (by simp)
+  -- (2) the value goes into tempList
+  have hr1 := hr.upd u1
+  have hl1 := lambda1_more env (h := H1) (f := f) (nn := k) (t := T) (v := vs) (a := A) (n := 0)
+    (by rw [u1.started]; exact hH) (by rw [u1.started]; exact hU) hr1 (by rw [k1 f (get?_lt hf)]; exact hf)
+    (by rw [k1 k (get?_lt hko)]; exact hko) (hv.upd u1 (by simp) (by simp)) hvd0 hvd1 hvd2
+    (by rw [k1 T hTl]; exact hT) (by rw [k1 A hAl]; exact hAT) (by omega) hAs' nAT
+  obtain ⟨a2b, a2a, s2, u2⟩ := addedRoom_facts H1 T A vs 0 tmc arrT (by omega) (by omega) nAT (by omega)
+  obtain ⟨H2, eH2⟩ : ∃ y, y = addedRoom H1 T A vs 0 tmc arrT := ⟨_, rfl⟩
+  rw [← eH2] at hl1 a2b a2a s2 u2
+  have hacc := indy2Accept_runs env (act := h.size) (v := vs) (f := .addr f) (n := .addr k) (t := .addr T)
+    g1 (by rw [k1 vs (get?_lt hvo)]; exact hvo) hl1 ⟨_, rfl⟩
+  have hfe := forEach_one env (h := H1) (L := VL) (a := va) (v := vs) (act := h.size) (by rw [u1.started]; exact hA)
+    (by rw [k1 VL hVLl]; exact hVL) (by rw [k1 va hval]; exact hva) hv0 hvs hacc
+    (by rw [u2.objs VL (by omega) (by simp; exact ⟨Ne.symm hTV, nVA⟩)])
+  have u02 : Upd h H2 ([] ++ [T, A]) := u1.trans u2
+  have k2 : ∀ a, a < h.size → a ≠ T → a ≠ A → H2.get? a = h.get? a := fun a ha h1 h2 => u02.objs a ha (by simp; exact ⟨h1, h2⟩)
+  have sH2 : H2.size = h.size + 1 := by rw [s2, s1]
+  -- (3) List.copyOf(tempList)
+  have harr0 : (arrT.setIfInBounds 0 (Ref.addr vs))[0]? = some (.addr vs) := by
+    rw [Array.getElem?_setIfInBounds_self_of_lt (by omega)]
+  have hX2 : EmptyIs H2 x := by obtain ⟨ws, a1, a2⟩ := hX; exact ⟨ws, by rw [u02.staticsOf]; exact a1, a2⟩
+  have hcp := copyOf_one env (h := H2) (by rw [u02.started]; exact hIC) (by rw [u02.started]; exact h12)
+    (by rw [u02.started]; exact hAr) (by rw [u02.started]; exact hM) (by rw [u02.started]; exact hS) hX2 a2b a2a harr0
+    (by simp; omega) (by simp; omega) (by rw [u02.mirrors]; exact hmo)
+  obtain ⟨H3, eH3⟩ : ∃ y, y = listed (copied H2 vs) vs x := ⟨_, rfl⟩
+  rw [← eH3] at hcp
+  obtain ⟨l3, s3, u3⟩ := listed_facts (copied H2 vs) vs x
+  rw [← eH3] at l3 s3 u3
+  have u23 : Upd H2 H3 ([] ++ []) := (copied_upd H2 vs).trans u3
+  have sc : (copied H2 vs).size = h.size + 2 := by rw [(copied_facts H2 vs).2.1, sH2]
+  rw [sc] at l3 s3
+  rw [sH2] at hcp
+  have u03 : Upd h H3 ([] ++ [T, A] ++ ([] ++ [])) := u02.trans u23
+  have k3 : ∀ a, a < h.size → a ≠ T → a ≠ A → H3.get? a = h.get? a := fun a ha h1 h2 => u03.objs a ha (by simp; exact ⟨h1, h2⟩)
+  -- (4) other.put(name, copy)
+  have hLR3 : LatinReady H3 ia := by
+    obtain ⟨c1, c2, lvs, lfs, l1, l2, l3'⟩ := hLR
+    exact ⟨by rw [u03.started]; exact c1, by rw [u03.started]; exact c2, lvs, lfs, by rw [u03.staticsOf]; exact l1, l2,
+      by rw [k3 ia (get?_lt l3') (ne_obj l3' hT (by decide)) (by intro e; rw [e, hAT] at l3'; cases l3')]; exact l3'⟩
+  have hpt := treePut_more env (h := H3) (v := h.size + 2) (hr.upd u03) (by rw [u03.started]; exact hM) hLR3
+    (by rw [u03.started]; exact hE) (by rw [k3 O hOl (Ne.symm nTO) (Ne.symm nAO)]; exact hO) hO2 hO3 hO4 hO5
+    (by rw [k3 cmp (get?_lt hc) ncT (by intro e; rw [e, hAT] at hc; cases hc)]; exact hc)
+    (by rw [k3 r hrl nrT nrA]; exact hroot) hr0 hr2 hr3 hr5 hrsz
+    (hk.upd u03 (by simp; exact ⟨nkT, nkA⟩) (by simp; exact ⟨ka_.1, ka_.2.2.1⟩))
+    (hkk0.upd u03 (by simp; exact ⟨nk0T, nk0A⟩) (by simp; exact ⟨ka0_.1, ka0_.2.2.1⟩)) b1 b2 q1 q2 heq hdiff t1 t2 n1 n2
+  obtain ⟨t4o, t4r, t4e, s4, u4⟩ := treePut2_facts H3 O r k (h.size + 2) tfs rfs sz tm (decide (ubyte kd kk < ubyte kd0 kk))
+    (by omega) (by omega) (Ne.symm nrO)
+  rw [s3] at t4r t4e s4
+  obtain ⟨H4, eH4⟩ : ∃ y, y = treePut2 H3 O r k (h.size + 2) tfs rfs sz tm (decide (ubyte kd kk < ubyte kd0 kk)) := ⟨_, rfl⟩
+  rw [← eH4] at hpt t4o t4r t4e s4 u4
+  -- (5) tempList.clear()
+  have hT4 : H4.get? T = some (.obj 3417 (listOf (tmc + 1#32) A 1)) := by
+    rw [u4.objs T (by omega) (by simp; exact ⟨nTO, Ne.symm nrT⟩), u23.objs T (by omega) (by simp), a2b]
+  have hA4 : H4.get? A = some (.rarr (.cls 0) (arrT.setIfInBounds 0 (.addr vs))) := by
+    rw [u4.objs A (by omega) (by simp; exact ⟨nAO, Ne.symm nrA⟩), u23.objs A (by omega) (by simp), a2a]
+  have hcl := clear_one env hT4 hA4 (by simp; omega) (by simp; omega) nAT
+  obtain ⟨H5, eH5⟩ : ∃ y, y = (H4.put T (.obj 3417 (((listOf (tmc + 1#32) A 1).setIfInBounds 0
+      (.int (tmc + 1#32 + 1#32))).setIfInBounds 2 (.int 0#32)))).put A
+      (.rarr (.cls 0) ((arrT.setIfInBounds 0 (.addr vs)).setIfInBounds 0 .null)) := ⟨_, rfl⟩
+  rw [← eH5] at hcl
+  have u45 : Upd H4 H5 ([T] ++ [A]) := by rw [eH5]; exact (Upd.put _ _ _).trans (Upd.put _ _ _)
+  refine ⟨H5, ?_, ?_⟩
+  · rw [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».calls_iff env _ _ _ _ _ _ h hH]
+    simp only [AReaches, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step_b0]
+    refine ARun.callRet (requireNonNull_runs env h k) rfl ?_
+    simp only [Heap.withAssignable, Heap.tyOf?, hko, show (GenHttp.Prog env).subTy (.cls 1) (.cls 1) = true from rfl,
+      Bool.cond_true]
+    refine ARun.callRet (trim_same env hr hk hk0 hk1 hk2) rfl ?_
+    refine ARun.callRet (isEmpty_runs env hk hk0) rfl ?_
+    simp only [decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step_b13]
+    refine ARun.callRet (requireNonNull_runs env h VL) rfl ?_
+    simp only [Heap.withAssignable, Heap.tyOf?, hVL, show (GenHttp.Prog env).subTy (.cls 3417) (.cls 3622) = true by kernel_rfl,
+      Bool.cond_true]
+    refine ARun.callRet rm rfl ?_
+    refine ARun.callRet hfe rfl ?_
+    refine ARun.callRet (listIsEmpty_one env a2b) rfl ?_
+    simp only [show decide ((0#32 &&& 1#32 : I32) = 0#32) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step_b49]
+    refine ARun.callRet hcp rfl ?_
+    refine ARun.callRet hpt rfl ?_
+    simp only [decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step, GenHttp.java_net_http_HttpHeaders.«lambda_S_headersOf_S_0».step_b61]
+    refine ARun.callRet hcl rfl ?_
+    exact ARun.halt
+  · have u05 := u03.trans (u4.trans u45)
+    have s5 : H5.size = h.size + 4 := by rw [eH5, size_put, size_put, s4]
+    refine ⟨u05.restrict (fun y hy hl => by simp at hy ⊢; omega), s5, ?_, ?_, ?_, ?_⟩
+    · rw [u45.objs O (by omega) (by simp; exact ⟨Ne.symm nTO, Ne.symm nAO⟩), t4o]
+    · rw [u45.objs r (by omega) (by simp; exact ⟨nrT, nrA⟩), t4r]
+    · rw [u45.objs _ (by omega) (by simp; omega), t4e]
+    · rw [u45.objs _ (by omega) (by simp; omega), u4.objs _ (by omega) (by simp; omega), l3]
+
 end Specs.HttpTwo

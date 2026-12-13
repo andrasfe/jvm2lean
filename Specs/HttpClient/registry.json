@@ -1332,6 +1332,26 @@
     "Specs.HttpTwo.fixBlack_runs",
     "Specs.HttpTwo.toInt_sub_small"
    ]
+  },
+  {
+   "id": "HttpHeaders.headersOf.secondEntry",
+   "method": "java/net/http/HttpHeaders.lambda$headersOf$0:(Ljava/util/function/BiPredicate;Ljava/util/ArrayList;Ljava/util/TreeMap;Ljava/util/TreeSet;Ljava/lang/String;Ljava/util/List;)V",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.ArrayList.clear"
+   ],
+   "statement": "headersOf's outer lambda on a second entry: a name (trimmed, tchars without capitals) with a list of one value, ACCEPT_ALL, tempList emptied by clear() (size 0 on its array), and other a TreeMap whose only entry is its black root (another name): the value goes into tempList, a List12 of it is filed under the name as a new entry under the root (left or right by the first differing character), tempList is cleared again.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.lambda0_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.addedRoom_facts",
+    "Specs.HttpTwo.addV_room",
+    "Specs.HttpTwo.lambda1_more",
+    "Specs.HttpTwo.treePut2_facts"
+   ]
   }
  ]
 }
