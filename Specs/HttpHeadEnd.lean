@@ -29,7 +29,7 @@ namespace Specs.HttpHeadEnd
 /-! ### Constructors: they write only the new object -/
 
 theorem _root_.Specs.JDKString.Frame.mono {h h' : Heap} {n n' : Nat} (f : Frame h h' n) (hn : n' ≤ n) : Frame h h' n' :=
-  ⟨f.statics, f.done, fun a ha => f.below a (by omega), f.grows, f.strings⟩
+  ⟨f.statics, f.done, fun a ha => f.below a (by omega), f.grows, f.strings, f.mirrors⟩
 
 theorem absCollInit_runs (env : Env) (h : Heap) (b : Nat) :
     Runs (GenHttp.Prog env) (.invoke (.special 16809) [.ref (.addr b)] h) (.returned none h) := by

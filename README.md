@@ -249,7 +249,11 @@ bytecode, how the parser reads a status line (`statusLine`, `responseCode`), a h
 up to its CR LF, files a header field `name: value` into its map (`indexOf`, `substring`,
 `trim`, the `tchar` and value checks, `toLowerCase`, `String.hashCode`,
 `HashMap.computeIfAbsent`, `ArrayList.add`), and ends a head without fields
-(`HttpHeaders.of` of an empty map), with the evidence in `Specs/HttpClient/registry.json`.
+(`HttpHeaders.of` of an empty map; `Specs/HttpHead.lean` chains the three steps from the
+status line's LF). `Specs/HttpHeadersOf.lean` proves `HttpHeaders.of` of a map with one
+field (`HashMap.forEach`, both lambdas, `List.copyOf`, `TreeMap.put` under
+`CASE_INSENSITIVE_ORDER`, `Collections.unmodifiableMap`). The evidence is in
+`Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
 To point the tool at another codebase: compile it to a directory of class files, run

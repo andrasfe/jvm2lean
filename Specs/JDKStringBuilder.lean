@@ -184,18 +184,20 @@ structure Frame (h h' : Heap) (n : Nat) : Prop where
   grows : h.size ≤ h'.size
   /-- (no string was interned) -/
   strings : h'.strings = h.strings
+  /-- (no class object was made) -/
+  mirrors : h'.mirrors = h.mirrors
 
-theorem Frame.refl (h : Heap) (n : Nat) : Frame h h n := ⟨rfl, rfl, fun _ _ => rfl, Nat.le_refl _, rfl⟩
+theorem Frame.refl (h : Heap) (n : Nat) : Frame h h n := ⟨rfl, rfl, fun _ _ => rfl, Nat.le_refl _, rfl, rfl⟩
 
 theorem Frame.trans {h1 h2 h3 : Heap} {n : Nat} (f1 : Frame h1 h2 n) (f2 : Frame h2 h3 n) : Frame h1 h3 n :=
   ⟨f2.statics.trans f1.statics, f2.done.trans f1.done, fun a ha => (f2.below a ha).trans (f1.below a ha),
-    Nat.le_trans f1.grows f2.grows, f2.strings.trans f1.strings⟩
+    Nat.le_trans f1.grows f2.grows, f2.strings.trans f1.strings, f2.mirrors.trans f1.mirrors⟩
 
 theorem Frame.alloc (h : Heap) (o : HeapObj) {n : Nat} (hn : n ≤ h.size) : Frame h (h.alloc o) n :=
-  ⟨rfl, rfl, fun a ha => get?_alloc_lt (by omega), by rw [size_alloc]; omega, rfl⟩
+  ⟨rfl, rfl, fun a ha => get?_alloc_lt (by omega), by rw [size_alloc]; omega, rfl, rfl⟩
 
 theorem Frame.put (h : Heap) (x : Nat) (o : HeapObj) {n : Nat} (hx : n ≤ x) : Frame h (h.put x o) n :=
-  ⟨rfl, rfl, fun a ha => get?_put_ne (by omega), by rw [size_put]; exact Nat.le_refl _, rfl⟩
+  ⟨rfl, rfl, fun a ha => get?_put_ne (by omega), by rw [size_put]; exact Nat.le_refl _, rfl, rfl⟩
 
 /-- A call by `invokespecial` (a constructor, a private method) runs the method's bytecode. -/
 theorem runs_special {Q : Program} {g a : Nat} {m : Method} {rest : List Value} {h : Heap} {o : Outcome}

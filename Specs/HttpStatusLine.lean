@@ -359,7 +359,7 @@ theorem subProg_http (env : Env) : SubProg (GenHttp.Prog env) := by
 /-- `new StringBuilder()` changes no object that was there and interns nothing. -/
 theorem sbMade_frame (H : Heap) : Frame H (sbMade H) H.size ∧ (sbMade H).size = H.size + 2 := by
   refine ⟨?_, ?_⟩
-  · refine ⟨rfl, rfl, fun a ha => ?_, ?_, rfl⟩
+  · refine ⟨rfl, rfl, fun a ha => ?_, ?_, rfl, rfl⟩
     · unfold sbMade
       rw [get?_put_ne (by omega), get?_put_ne (by omega), get?_alloc_lt (by rw [size_alloc]; omega),
         get?_alloc_lt ha]

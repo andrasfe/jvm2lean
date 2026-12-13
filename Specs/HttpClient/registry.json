@@ -365,6 +365,61 @@
     9
    ],
    "quote": "it reads one byte of the request from its standard input and, if one came, writes the next byte value as the reply to its standard output."
+  },
+  {
+   "id": "jdk.HttpHeaders.of",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.net.http/java/net/http/HttpHeaders.java",
+   "lines": [
+    178,
+    180
+   ],
+   "quote": "Returns an HTTP headers from the given map. The given map's key represents the header name, and its value the list of string header"
+  },
+  {
+   "id": "jdk.TreeMap.put",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/TreeMap.java",
+   "lines": [
+    550,
+    550
+   ],
+   "quote": "Associates the specified value with the specified key in this map."
+  },
+  {
+   "id": "jdk.List.copyOf",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/List.java",
+   "lines": [
+    1175,
+    1175
+   ],
+   "quote": "Returns an <a href=\"#unmodifiable\">unmodifiable List</a> containing the elements of"
+  },
+  {
+   "id": "jdk.String.CASE_INSENSITIVE_ORDER",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2116,
+    2116
+   ],
+   "quote": "A Comparator that orders {@code String} objects as by"
+  },
+  {
+   "id": "jdk.ArrayList.clear",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/ArrayList.java",
+   "lines": [
+    729,
+    729
+   ],
+   "quote": "Removes all of the elements from this list."
   }
  ],
  "claims": [
@@ -937,6 +992,117 @@
    ],
    "lemmas": [
     "Specs.PipeIO.prefix_single"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.oneField",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.ArrayList.clear"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of the parser's HashMap with one entry (a table of 16 with one node, as addHeaderFromString leaves it): a name and a list of one value, neither changed by trim. It returns a new HttpHeaders whose headers is an UnmodifiableMap of a TreeMap of size 1, whose root entry holds the name and an immutable List12 of the value; no object that was there changes. Through the lifted headersOf, HashMap.forEach (over the 16 buckets), both lambdas (ACCEPT_ALL's test is lambda$static$0), ArrayList.forEach/isEmpty/add/clear, List.copyOf, TreeMap.put, Collections.unmodifiableMap and the HttpHeaders constructor. Assumes the class objects of Object[], TreeMap and Collections$UnmodifiableMap exist (the model makes them when first asked for). Not covered: maps with more entries or lists with more values.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadersOf.of_one",
+    "Specs.HttpHeadersOf.headersOf_one"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadersOf.Frame.toUpd",
+    "Specs.HttpHeadersOf.Upd.alloc",
+    "Specs.HttpHeadersOf.Upd.done",
+    "Specs.HttpHeadersOf.Upd.grows",
+    "Specs.HttpHeadersOf.Upd.mirrors",
+    "Specs.HttpHeadersOf.Upd.mono",
+    "Specs.HttpHeadersOf.Upd.objs",
+    "Specs.HttpHeadersOf.Upd.put",
+    "Specs.HttpHeadersOf.Upd.restrict",
+    "Specs.HttpHeadersOf.Upd.started",
+    "Specs.HttpHeadersOf.Upd.statics",
+    "Specs.HttpHeadersOf.Upd.staticsOf",
+    "Specs.HttpHeadersOf.Upd.strings",
+    "Specs.HttpHeadersOf.Upd.trans",
+    "Specs.HttpHeadersOf.acceptAll_runs",
+    "Specs.HttpHeadersOf.addV_empty",
+    "Specs.HttpHeadersOf.addedHeap_facts",
+    "Specs.HttpHeadersOf.clear_one",
+    "Specs.HttpHeadersOf.elementAt0_runs",
+    "Specs.HttpHeadersOf.fe_skip",
+    "Specs.HttpHeadersOf.forEach_map",
+    "Specs.HttpHeadersOf.forEach_one",
+    "Specs.HttpHeadersOf.getClass_tree",
+    "Specs.HttpHeadersOf.httpHeadersInit_runs",
+    "Specs.HttpHeadersOf.indy1Accept_runs",
+    "Specs.HttpHeadersOf.indy1Made_runs",
+    "Specs.HttpHeadersOf.indy2Accept_runs",
+    "Specs.HttpHeadersOf.indy2Make_runs",
+    "Specs.HttpHeadersOf.lambda0_runs",
+    "Specs.HttpHeadersOf.lambda1_runs",
+    "Specs.HttpHeadersOf.listIsEmpty_one",
+    "Specs.HttpHeadersOf.mapAfter_2",
+    "Specs.HttpHeadersOf.mapAfter_4",
+    "Specs.HttpHeadersOf.mapAfter_5",
+    "Specs.HttpHeadersOf.unmodifiable_runs",
+    "Specs.JDKString.StringReady.upd",
+    "Specs.JDKString.StrFields.upd"
+   ]
+  },
+  {
+   "id": "TreeMap.put.caseInsensitive",
+   "method": "java/util/TreeMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "put(k, v) on an empty TreeMap ordered by String.CASE_INSENSITIVE_ORDER, for a LATIN1 key: null; the map's root is a new black entry (k, v), its size 1, its modCount one more. CASE_INSENSITIVE_ORDER.compare(s, s) is 0 (StringLatin1.compareToCI of an array with itself, by induction over its length).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadersOf.treePut_empty",
+    "Specs.HttpHeadersOf.ciCompare_self",
+    "Specs.HttpHeadersOf.compareToCI_same"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadersOf.ci_loop",
+    "Specs.HttpHeadersOf.entryInit_runs",
+    "Specs.HttpHeadersOf.min_self_runs",
+    "Specs.HttpHeadersOf.put_put",
+    "Specs.HttpHeadersOf.treeCompare_self",
+    "Specs.HttpHeadersOf.treeIsEmpty_one",
+    "Specs.HttpHeadersOf.treePut_facts"
+   ]
+  },
+  {
+   "id": "List.copyOf.one",
+   "method": "java/util/List.copyOf:(Ljava/util/Collection;)Ljava/util/List;",
+   "evidence": [
+    "jdk.List.copyOf"
+   ],
+   "statement": "List.copyOf(list) of an ArrayList with one element: a new ImmutableCollections.List12 holding the element (and EMPTY), through listCopy, Collection.isEmpty, toArray (Arrays.copyOf with Object[].class, Math.min, System.arraycopy) and List.of(Object[]).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadersOf.copyOf_one"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadersOf.absCollInit'",
+    "Specs.HttpHeadersOf.ailInit_runs",
+    "Specs.HttpHeadersOf.arraycopy1_runs",
+    "Specs.HttpHeadersOf.copied_facts",
+    "Specs.HttpHeadersOf.copied_upd",
+    "Specs.HttpHeadersOf.copyOf2_runs",
+    "Specs.HttpHeadersOf.copyOf3_runs",
+    "Specs.HttpHeadersOf.copy_one",
+    "Specs.HttpHeadersOf.getClass_arr",
+    "Specs.HttpHeadersOf.list12Init_runs",
+    "Specs.HttpHeadersOf.listCopy_one",
+    "Specs.HttpHeadersOf.listIsEmptyI_one",
+    "Specs.HttpHeadersOf.listOf1_runs",
+    "Specs.HttpHeadersOf.listed_facts",
+    "Specs.HttpHeadersOf.min_le_runs",
+    "Specs.HttpHeadersOf.nativeCall_getClass",
+    "Specs.HttpHeadersOf.started_alloc''",
+    "Specs.HttpHeadersOf.started_put''",
+    "Specs.HttpHeadersOf.toArray_one"
    ]
   }
  ]

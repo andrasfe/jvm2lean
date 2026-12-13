@@ -984,7 +984,8 @@
     "Specs.JDKString.SBProg.strNew",
     "Specs.JDKString.SBProg.toStrProg",
     "Specs.JDKString.object_init_native",
-    "Specs.JDKString.Frame.strings"
+    "Specs.JDKString.Frame.strings",
+    "Specs.JDKString.Frame.mirrors"
    ]
   },
   {
