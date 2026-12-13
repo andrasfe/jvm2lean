@@ -420,17 +420,6 @@
     729
    ],
    "quote": "Removes all of the elements from this list."
-  },
-  {
-   "id": "jdk.Map.computeIfAbsent",
-   "kind": "api-contract",
-   "source": "jdk",
-   "file": "java.base/java/util/Map.java",
-   "lines": [
-    989,
-    989
-   ],
-   "quote": "If the specified key is not already associated with a value (or is mapped"
   }
  ],
  "claims": [
