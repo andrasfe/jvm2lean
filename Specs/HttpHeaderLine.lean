@@ -187,7 +187,8 @@ theorem maybeStartHeaders_char (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs 
     (hne : p ≠ b ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «maybeStartHeaders».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       After h' p pfs x ∧ SB h' sbA va (cs ++ [ubyte data (pos + off)]) ∧ (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧
-      h'.statics = h.statics ∧ h'.done = h.done := by
+      h'.statics = h.statics ∧ h'.done = h.done ∧
+      (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h.get? a) ∧ h'.mirrors = h.mirrors := by
   obtain ⟨n1, n2, n3, n4, n5, n6⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   have nps : p ≠ sbA := by obtain ⟨_, o, _⟩ := hsb.obj; intro e; rw [← e, hP.obj] at o; cases o
@@ -200,7 +201,7 @@ theorem maybeStartHeaders_char (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs 
   have h2p : H2.get? p = some (.obj 12176 pfs) := (honly p nps npv).trans h1p
   have hsp2 : H2.staticsOf? 12176 = some ws := by simp only [Heap.staticsOf?]; rw [hfr2.statics]; exact hsp
   have hst2 : H2.staticsOf? 12181 = some vs := by simp only [Heap.staticsOf?]; rw [hfr2.statics]; exact hP.st
-  refine ⟨H2.put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨H2.put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_special («maybeStartHeaders».at_prog env) rfl ((«maybeStartHeaders».correct _ _ _ h _).2 ?_)
     simp only [AReaches, «maybeStartHeaders».step, «maybeStartHeaders».step_b0]
     refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
@@ -236,6 +237,8 @@ theorem maybeStartHeaders_char (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs 
     · rw [get?_put_ne (Ne.symm n2), honly hb n5 n6]
   · simp only [Heap.put]; rw [hfr2.statics]; rfl
   · simp only [Heap.put]; rw [hfr2.done]; rfl
+  · intro a hap hab has hav; rw [get?_put_ne hap, honly a has hav, get?_put_ne hab]
+  · simp only [Heap.put]; rw [hfr2.mirrors]; rfl
 
 /-! ### `resumeOrLF(input)`: the LF after a header line's CR -/
 
@@ -250,13 +253,14 @@ theorem resumeOrLF_lf (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : List Na
     (hne : p ≠ b ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «resumeOrLF».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       After h' p pfs x ∧ SB h' sbA va cs ∧ (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧
-      h'.statics = h.statics ∧ h'.done = h.done := by
+      h'.statics = h.statics ∧ h'.done = h.done ∧ (∀ a, a ≠ p → a ≠ b → h'.get? a = h.get? a) ∧
+      h'.mirrors = h.mirrors := by
   obtain ⟨n1, n2, n3, n4⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   have h1p : (advanced h b fs pos).get? p = some (.obj 12176 pfs) := by rw [get?_put_ne n1]; exact hP.obj
   have hst1 : (advanced h b fs pos).staticsOf? 12181 = some vs := by
     simp only [advanced, Heap.put, Heap.staticsOf?]; exact hP.st
-  refine ⟨(advanced h b fs pos).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨(advanced h b fs pos).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_special («resumeOrLF».at_prog env) rfl ((«resumeOrLF».correct _ _ _ h _).2 ?_)
     simp only [AReaches, «resumeOrLF».step, «resumeOrLF».step_b0]
     refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
@@ -288,6 +292,8 @@ theorem resumeOrLF_lf (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : List Na
     · rw [get?_put_ne (Ne.symm n2)]
   · rfl
   · rfl
+  · intro a hap hab; rw [get?_put_ne hap]; simp only [advanced]; rw [get?_put_ne hab]
+  · rfl
 
 /-! ### `readResumeHeader(input)`: the rest of a header line -/
 
@@ -314,6 +320,8 @@ structure ReadH (h0 : Heap) (p sbA va b hb : Nat) (cs : List Nat) (pos lim off :
   parser : H.get? p = h0.get? p
   statics : H.statics = h0.statics
   done : H.done = h0.done
+  others : ∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H.get? a = h0.get? a
+  mirrors : H.mirrors = h0.mirrors
 
 /-- **The loop** of `readResumeHeader` (blocks `b34` to `b76`), by induction on what is left of
     the line: with `j` of its `n` characters read into the builder, it reads the rest (a tab as
@@ -330,7 +338,8 @@ theorem header_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       ∃ h', AReaches (GenHttp.Prog env) («readResumeHeader».step (GenHttp.Prog env))
           (.b34 (.addr p) (.addr b) M (BitVec.ofNat 32 j) l5) H (.returned none h') ∧
         SB h' sbA va (cs ++ headerFrom data (pos + off) n) ∧ (∃ fs, BufAt h' b hb fs (pos + n + 1) lim off data) ∧
-        After h' p pfs x ∧ h'.statics = h0.statics ∧ h'.done = h0.done := by
+        After h' p pfs x ∧ h'.statics = h0.statics ∧ h'.done = h0.done ∧
+        (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h0.get? a) ∧ h'.mirrors = h0.mirrors := by
   obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hne
   intro k
   induction k with
@@ -345,7 +354,7 @@ theorem header_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       simp only [advanced]; rw [get?_put_ne n1]; exact hHp
     have hst1 : (advanced H b fs (pos + j)).staticsOf? 12181 = some vs := by
       simp only [advanced, Heap.put, Heap.staticsOf?]; rw [hR.statics]; exact hst
-    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · simp only [AReaches, «readResumeHeader».step, «readResumeHeader».step_b34]
       refine ARun.callRet (hasRemaining_runs (bufProg_http env) hB) rfl ?_
       simp only [show decide (pos + j < lim) = true by simp; omega, Bool.cond_true,
@@ -370,6 +379,9 @@ theorem header_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
     · exact get?_put_self (get?_lt h1p)
     · simp only [advanced, Heap.put]; exact hR.statics
     · simp only [advanced, Heap.put]; exact hR.done
+    · intro a hap hab has hav
+      rw [get?_put_ne hap]; simp only [advanced]; rw [get?_put_ne hab]; exact hR.others a hap hab has hav
+    · simp only [advanced, Heap.put]; exact hR.mirrors
   | succ k ih =>
     intro j l5 H hj hR
     obtain ⟨fs, hB⟩ := hR.buf
@@ -392,13 +404,16 @@ theorem header_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       simp [headerFrom_length]; omega
     obtain ⟨H2, hap, hsb2, hfr2, -, honly⟩ := sb_append (sbProg_http env) hr1 hsb1 (hdr ch) (hdr_lt hchl) hroom'
     have hR2 : ReadH h0 p sbA va b hb cs pos lim off data H2 (j + 1) := by
-      refine ⟨?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [headerFrom_succ, ← List.append_assoc, ← hch]; exact hsb2
       · rw [show pos + (j + 1) = pos + j + 1 by omega]
         exact ⟨_, (hB.advance (by omega)).frame (honly b n5 n6) (honly hb n7 n8)⟩
       · rw [honly p n2 n3]; exact h1p.trans hp.symm
       · rw [hfr2.statics]; simp only [advanced, Heap.put]; exact hR.statics
       · rw [hfr2.done]; simp only [advanced, Heap.put]; exact hR.done
+      · intro a hap hab has hav
+        rw [honly a has hav]; simp only [advanced]; rw [get?_put_ne hab]; exact hR.others a hap hab has hav
+      · rw [hfr2.mirrors]; simp only [advanced, Heap.put]; exact hR.mirrors
     obtain ⟨h', hrun, rest⟩ := ih (j + 1) (.int (BitVec.ofNat 32 (hdr ch))) H2 (by omega) hR2
     refine ⟨h', ?_, rest⟩
     simp only [AReaches, «readResumeHeader».step, «readResumeHeader».step_b34]
@@ -455,17 +470,18 @@ theorem readResumeHeader_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs :
     (hlen : cs.length + n < 16) (hM : (n : Int) ≤ (readMax MAX S cs.length).toInt) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «readResumeHeader».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       After h' p pfs x ∧ SB h' sbA va (cs ++ headerFrom data (pos + off) n) ∧
-      (∃ fs', BufAt h' b hb fs' (pos + n + 1) lim off data) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+      (∃ fs', BufAt h' b hb fs' (pos + n + 1) lim off data) ∧ h'.statics = h.statics ∧ h'.done = h.done ∧
+      (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h.get? a) ∧ h'.mirrors = h.mirrors := by
   obtain ⟨n1, n2, n3, n4, n5, n6⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   have nps : p ≠ sbA := by obtain ⟨_, o, _⟩ := hsb.obj; intro e; rw [← e, hP.obj] at o; cases o
   have npv : p ≠ va := by obtain ⟨_, o, _⟩ := hsb.arr; intro e; rw [← e, hP.obj] at o; cases o
   have hR : ReadH h p sbA va b hb cs pos lim off data h 0 :=
-    ⟨by simpa [headerFrom, lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl⟩
-  obtain ⟨h', hrun, hsb', hB', hA, hs', hd'⟩ := header_loop env hr hP.obj hP.sb hP.st hx
+    ⟨by simpa [headerFrom, lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl, fun _ _ _ _ _ => rfl, rfl⟩
+  obtain ⟨h', hrun, hsb', hB', hA, hs', hd', ho', hm'⟩ := header_loop env hr hP.obj hP.sb hP.st hx
     ⟨n1, nps, npv, n2, n3, n4, n5, n6⟩ hline hcr hroom hlen hM n 0 .top h (by omega) hR
   refine ⟨h', runs_special («readResumeHeader».at_prog env) rfl ((«readResumeHeader».correct _ _ _ h _).2 ?_),
-    hA, hsb', hB', hs', hd'⟩
+    hA, hsb', hB', hs', hd', ho', hm'⟩
   simp only [AReaches, «readResumeHeader».step, «readResumeHeader».step_b0]
   refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
   simp only [Heap.withStatic, Heap.withStatics, hsp, hD, RetTy.proj, noassert hD0, Bool.cond_true]
@@ -524,13 +540,14 @@ theorem headerLine_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : List 
       Runs (GenHttp.Prog env) (.invoke (.special «readResumeHeader».id) [.ref (.addr p), .ref (.addr b)] h1) (.returned none h2) ∧
       Runs (GenHttp.Prog env) (.invoke (.special «resumeOrLF».id) [.ref (.addr p), .ref (.addr b)] h2) (.returned none h3) ∧
       After h3 p pfs x10 ∧ SB h3 sbA va (cs ++ ubyte data (pos + off) :: headerFrom data (pos + off + 1) n) ∧
-      (∃ fs', BufAt h3 b hb fs' (pos + n + 3) lim off data) ∧ h3.statics = h.statics ∧ h3.done = h.done := by
+      (∃ fs', BufAt h3 b hb fs' (pos + n + 3) lim off data) ∧ h3.statics = h.statics ∧ h3.done = h.done ∧
+      (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h3.get? a = h.get? a) ∧ h3.mirrors = h.mirrors := by
   obtain ⟨n1, n2, n3, n4, n5, n6⟩ := hne
-  obtain ⟨h1, r1, a1, sb1, ⟨fs1, B1⟩, s1, d1⟩ :=
+  obtain ⟨h1, r1, a1, sb1, ⟨fs1, B1⟩, s1, d1, o1, m1⟩ :=
     maybeStartHeaders_char env hr hP hx7 hsb hB (by omega) hc0 (by omega) hok ⟨n1, n2, n3, n4, n5, n6⟩
   have P1 := hP.after a1 s1
   have hr1 : SBReady h1 := hr.of_statics s1 d1
-  obtain ⟨h2, r2, a2, sb2, ⟨fs2, B2⟩, s2, d2⟩ :=
+  obtain ⟨h2, r2, a2, sb2, ⟨fs2, B2⟩, s2, d2, o2, m2⟩ :=
     readResumeHeader_runs (n := n) env hr1 P1 hx8 sb1 B1 ⟨n1, n2, n3, n4, n5, n6⟩
       (by intro i hi; have := hline i hi; rw [show pos + 1 + off + i = pos + off + 1 + i by omega]; exact this)
       (by rw [show pos + 1 + off + n = pos + off + 1 + n by omega]; exact hcr) (by omega)
@@ -538,12 +555,16 @@ theorem headerLine_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : List 
   have P2 := P1.after a2 s2
   simp only [After] at a2
   rw [setIf_twice] at P2 a2
-  obtain ⟨h3, r3, a3, sb3, B3, s3, d3⟩ :=
+  obtain ⟨h3, r3, a3, sb3, B3, s3, d3, o3, m3⟩ :=
     resumeOrLF_lf env P2 (setIf_self (by omega)) hx9 h89 hx10 sb2 B2 (by omega)
       (by rw [show pos + 1 + n + 1 + off = pos + off + 2 + n by omega]; exact hlf) ⟨n1, n2, n3, n4⟩
   simp only [After] at a3
   rw [setIf_twice] at a3
-  refine ⟨h1, h2, h3, r1, r2, r3, a3, ?_, ?_, s3.trans (s2.trans s1), d3.trans (d2.trans d1)⟩
+  refine ⟨h1, h2, h3, r1, r2, r3, a3, ?_, ?_, s3.trans (s2.trans s1), d3.trans (d2.trans d1), ?_,
+    m3.trans (m2.trans m1)⟩
+  rotate_left 2
+  · intro a hap hab has hav
+    rw [o3 a hap hab, o2 a hap hab has hav, o1 a hap hab has hav]
   · rw [List.append_assoc, show pos + 1 + off = pos + off + 1 by omega] at sb3; simpa using sb3
   · obtain ⟨fs3, B3⟩ := B3; exact ⟨fs3, by rw [show pos + n + 3 = pos + 1 + n + 1 + 1 by omega]; exact B3⟩
 

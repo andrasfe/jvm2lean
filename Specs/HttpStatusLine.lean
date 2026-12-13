@@ -389,17 +389,25 @@ structure Kept (h H : Heap) (p b : Nat) : Prop where
   done : H.done = h.done
   objs : ∀ a, a < h.size → a ≠ p → a ≠ b → H.get? a = h.get? a
   grows : h.size ≤ H.size
+  mirrors : H.mirrors = h.mirrors
 
-theorem Kept.refl (h : Heap) (p b : Nat) : Kept h h p b := ⟨rfl, rfl, fun _ _ _ _ => rfl, Nat.le_refl _⟩
+theorem intern_mirrors (h : Heap) (s : String) : (h.intern s).2.mirrors = h.mirrors := by
+  unfold Heap.intern Heap.internUnits
+  split
+  · rfl
+  · rfl
+
+theorem Kept.refl (h : Heap) (p b : Nat) : Kept h h p b := ⟨rfl, rfl, fun _ _ _ _ => rfl, Nat.le_refl _, rfl⟩
 
 theorem Kept.frame {h H H' : Heap} {p b : Nat} (k : Kept h H p b) (f : Frame H H' H.size) : Kept h H' p b :=
   ⟨f.statics.trans k.statics, f.done.trans k.done,
-    fun a ha hp hb => (f.below a (by have := k.grows; omega)).trans (k.objs a ha hp hb), Nat.le_trans k.grows f.grows⟩
+    fun a ha hp hb => (f.below a (by have := k.grows; omega)).trans (k.objs a ha hp hb), Nat.le_trans k.grows f.grows,
+    f.mirrors.trans k.mirrors⟩
 
 theorem Kept.put {h H : Heap} {p b : Nat} (k : Kept h H p b) (x : Nat) (o : HeapObj) (hx : x = p ∨ x = b ∨ h.size ≤ x) :
     Kept h (H.put x o) p b :=
   ⟨k.statics, k.done, fun a ha hp hb => by rw [get?_put_ne (by omega)]; exact k.objs a ha hp hb,
-    by rw [size_put]; exact k.grows⟩
+    by rw [size_put]; exact k.grows, k.mirrors⟩
 
 theorem Kept.alloc {h H : Heap} {p b : Nat} (k : Kept h H p b) (o : HeapObj) : Kept h (H.alloc o) p b :=
   k.frame (Frame.alloc H o (Nat.le_refl _))
@@ -535,8 +543,9 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
       (∃ pfs' S1 va1 d1, h'.get? p = some (.obj 12176 pfs') ∧ pfs'[1]? = some (.ref (.addr S1)) ∧
         StrFields h' S1 va1 0#32 d1 ∧ fieldUnits 0#32 d1 = cs ∧
         pfs'[2]? = some (.int (BitVec.ofNat 32 (decVal ((cs.drop 9).take 3)))) ∧ pfs'[6]? = some (.ref z) ∧
-        pfs'.size = pfs.size ∧ pfs'[4]? = pfs[4]? ∧ (∃ S', pfs'[5]? = some (.long S')) ∧
-        (∃ nsb nva, pfs'[0]? = some (.ref (.addr nsb)) ∧ SB h' nsb nva [])) ∧
+        pfs'.size = pfs.size ∧ pfs'[4]? = pfs[4]? ∧
+        pfs'[5]? = some (.long ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length))) ∧
+        (∃ nsb nva, pfs'[0]? = some (.ref (.addr nsb)) ∧ SB h' nsb nva [] ∧ h.size ≤ nsb ∧ h.size ≤ nva)) ∧
       (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ Kept h h' p b := by
   -- the objects
   have hbo := hB.obj
@@ -594,7 +603,8 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   obtain ⟨vL, hsfL, st7, dn7, below7, gr7, _⟩ := intern_lit hl6
   let H7 := (H6.intern "HTTP/1.").2
   have k7 : Kept h H7 p b := ⟨st7.trans k6.statics, dn7.trans k6.done,
-    fun a ha hpa hba => (below7 a (by have := k6.grows; omega)).trans (k6.objs a ha hpa hba), Nat.le_trans k6.grows gr7⟩
+    fun a ha hpa hba => (below7 a (by have := k6.grows; omega)).trans (k6.objs a ha hpa hba), Nat.le_trans k6.grows gr7,
+    (intern_mirrors H6 "HTTP/1.").trans k6.mirrors⟩
   have hr7 : SBReady H7 := k7.sbReady hrS
   have h7p : H7.get? p = some (.obj 12176 pfs3) := by rw [below7 p (by have := k6.grows; omega)]; exact h6p
   have hS1 : S1 + 1 < H4.size := by
@@ -745,11 +755,12 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   · simp only [pfs5, pfs4, pfs3, pfs2, pfs1]
     rw [setIf_other (by decide), setIf_other (by decide), setIf_other (by decide), setIf_other (by decide),
       setIf_other (by decide)]
-  · refine ⟨(S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length), ?_⟩
+  · show pfs5[5]? = _
     simp only [pfs5, pfs4, pfs3]
     rw [setIf_other (by decide), setIf_other (by decide), setIf_other (by decide)]
     exact setIf_self (by rw [sz1]; omega)
-  · refine ⟨H4.size, H4.size + 1, ?_, ?_⟩
+  · have hgr : h.size ≤ H4.size := k4.grows
+    refine ⟨H4.size, H4.size + 1, ?_, ?_, hgr, by omega⟩
     · simp only [pfs5, pfs4]
       rw [setIf_other (by decide), setIf_other (by decide)]
       exact setIf_self (by rw [sz2]; omega)

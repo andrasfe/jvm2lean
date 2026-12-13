@@ -55,11 +55,11 @@ theorem head_noFields (env : Env) {h : Heap} {p b hb sbA va m e0 cmp noh filt : 
   have nmb : m ≠ b := fun e => by rw [e, hB.obj] at hm; cases hm
   have nmp : m ≠ p := fun e => by rw [e, hP.obj] at hm; cases hm
   -- (1) the status line's LF
-  obtain ⟨h1, r1, ⟨pfs1, S1, va1, d1, h1p, f1_1, hsf1, hu1, f1_2, f1_6, sz1, f1_4, ⟨S', f1_5⟩, ⟨nsb, nva, f1_0, hsb1⟩⟩,
+  obtain ⟨h1, r1, ⟨pfs1, S1, va1, d1, h1p, f1_1, hsf1, hu1, f1_2, f1_6, sz1, f1_4, f1_5, ⟨nsb, nva, f1_0, hsb1, -, -⟩⟩,
     ⟨fs1, hB1⟩, k1⟩ := readStatusLineFeed_runs env hrS hrD hA hl hP.obj hpsz hP.sb hP.size hp6 hP.st hy hxy hz hsb hlen hpre
       hdig h100 hB (by omega) hlf
   have hso1 : ∀ c, h1.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k1.statics]
-  have hP1 : Parser h1 p nsb pfs1 S' MAX vs :=
+  have hP1 : Parser h1 p nsb pfs1 _ MAX vs :=
     ⟨h1p, f1_0, f1_5, ⟨ws, by rw [hso1]; exact hsp, hmax, D, hD, hD0⟩, by rw [hso1]; exact hP.st⟩
   have nbn : b ≠ nsb := by
     obtain ⟨_, o, _⟩ := hsb1.obj; intro e; rw [← e, hB1.obj] at o; cases o

@@ -480,7 +480,9 @@
     "Specs.HttpStatusLine.uchar_byte",
     "Specs.HttpStatusLine.units_ranged",
     "Specs.JDKString.SB.frame",
-    "Specs.HttpStatusLine.sbMade_sb"
+    "Specs.HttpStatusLine.sbMade_sb",
+    "Specs.HttpStatusLine.intern_mirrors",
+    "Specs.HttpStatusLine.Kept.mirrors"
    ]
   },
   {
@@ -520,7 +522,9 @@
     "Specs.HttpHeaderLine.headerFrom_succ",
     "Specs.HttpHeaderLine.header_loop",
     "Specs.HttpHeaderLine.noassert",
-    "Specs.HttpHeaderLine.setIf_twice"
+    "Specs.HttpHeaderLine.setIf_twice",
+    "Specs.HttpHeaderLine.ReadH.others",
+    "Specs.HttpHeaderLine.ReadH.mirrors"
    ]
   },
   {
