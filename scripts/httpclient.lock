@@ -10,4 +10,4 @@ PACKAGE=GenHttp
 # the sources of the program's classes (compiled with javac --release of the pinned JDK)
 SOURCES=tools/httpclient
 # the methods that are lifted (a regex on method keys): the parser's, of the JDK
-LIFT_LIB='^jdk/internal/net/http/Http1HeaderParser\.(readResumeStatusLine|readStatusLineFeed|get):'
+LIFT_LIB='^jdk/internal/net/http/Http1HeaderParser\.(readResumeStatusLine|readStatusLineFeed|get|maybeStartHeaders|readResumeHeader|resumeOrLF|checkMaxHeaderSize):'

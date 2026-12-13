@@ -35,6 +35,39 @@
     651
    ],
    "quote": "Parses the string argument as a signed decimal integer. The characters in the string must all be decimal digits, except that the first character may be an ASCII minus sign {@code '-'} ({@code '\\u005Cu002D'}) to indicate a negative value or an ASCII plus sign {@code '+'} ({@code '\\u005Cu002B'}) to indicate a positive value. The resulting integer value is returned"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.get",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    154,
+    161
+   ],
+   "quote": "Returns a character (char) corresponding to the next byte in the input, interpreted as an ISO-8859-1 encoded character."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.unsigned",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    159,
+    161
+   ],
+   "quote": "means each byte in the input should be interpreted as an unsigned value from [0, 255] representing the character code."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.flush",
+   "kind": "comment",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    315,
+    317
+   ],
+   "quote": "header value will be flushed by resumeOrSecondCR if next line does not begin by SP or HT"
   }
  ],
  "claims": [
@@ -95,6 +128,46 @@
     "Specs.HttpStatusLine.uchar_byte",
     "Specs.HttpStatusLine.units_ranged",
     "Specs.JDKString.SB.frame"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headerLine",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readResumeHeader:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.get",
+    "jdk.Http1HeaderParser.unsigned",
+    "jdk.Http1HeaderParser.flush"
+   ],
+   "statement": "The JDK's HTTP/1.1 parser (in GenHttp) reading a header line after the status line, with assertions disabled and the head within MAX_HTTP_HEADER_SIZE: maybeStartHeaders on a CR or an LF sets the state STATUS_LINE_END_CR or STATUS_LINE_END_LF (no header fields follow); on another character (read as an unsigned byte, ISO-8859-1) it appends it to the builder, passes checkMaxHeaderSize and sets HEADER. readResumeHeader on the rest of the line (n characters, no CR or LF) and its CR appends them, a tab as a space, and sets HEADER_FOUND_CR; resumeOrLF on the LF sets HEADER_FOUND_CR_LF, where the parser decides whether the next line continues this one. headerLine_runs chains the three over one line and its CR LF. Every JDK method on the way is the lifted bytecode (Buffer, StringBuilder). Not covered: lines longer than the builder's array (16 characters with what it holds), what the parser makes of a complete line (addHeaderFromString: name, value, the map of headers), continuation lines, and the end of the head (HttpHeaders.of).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderLine.checkMax_runs",
+    "Specs.HttpHeaderLine.maybeStartHeaders_cr",
+    "Specs.HttpHeaderLine.maybeStartHeaders_lf",
+    "Specs.HttpHeaderLine.maybeStartHeaders_char",
+    "Specs.HttpHeaderLine.readResumeHeader_runs",
+    "Specs.HttpHeaderLine.resumeOrLF_lf",
+    "Specs.HttpHeaderLine.headerLine_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderLine.Parser.after",
+    "Specs.HttpHeaderLine.Parser.cls",
+    "Specs.HttpHeaderLine.Parser.obj",
+    "Specs.HttpHeaderLine.Parser.sb",
+    "Specs.HttpHeaderLine.Parser.size",
+    "Specs.HttpHeaderLine.Parser.st",
+    "Specs.HttpHeaderLine.ReadH.buf",
+    "Specs.HttpHeaderLine.ReadH.done",
+    "Specs.HttpHeaderLine.ReadH.parser",
+    "Specs.HttpHeaderLine.ReadH.sb",
+    "Specs.HttpHeaderLine.ReadH.statics",
+    "Specs.HttpHeaderLine.hdr_lt",
+    "Specs.HttpHeaderLine.headerFrom_length",
+    "Specs.HttpHeaderLine.headerFrom_succ",
+    "Specs.HttpHeaderLine.header_loop",
+    "Specs.HttpHeaderLine.noassert",
+    "Specs.HttpHeaderLine.setIf_twice"
    ]
   }
  ]
