@@ -12,5 +12,8 @@ Gen/*
 GenLang3/*
 !GenLang3/ids.tsv
 GenLang3.lean
+GenHttp/*
+!GenHttp/ids.tsv
+GenHttp.lean
 # (the classes the feature programs make at run time, as the model reported them: scripts/learn.py)
 !tests/features/defined/*.class
