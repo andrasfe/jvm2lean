@@ -156,6 +156,28 @@
     2417
    ],
    "quote": "Returns a hash code for this string. The hash code for a {@code String} object is computed as <blockquote><pre> s[0]*31^(n-1) + s[1]*31^(n-2) + ... + s[n-1] </pre></blockquote> using {@code int} arithmetic, where {@code s[i]} is the <i>i</i>th character of the string, {@code n} is the length of the string, and {@code ^} indicates exponentiation. (The hash value of the empty string is zero.)"
+  },
+  {
+   "id": "jdk.ArrayList.new",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/ArrayList.java",
+   "lines": [
+    167,
+    167
+   ],
+   "quote": "Constructs an empty list with an initial capacity of ten."
+  },
+  {
+   "id": "jdk.ArrayList.add",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/ArrayList.java",
+   "lines": [
+    490,
+    490
+   ],
+   "quote": "Appends the specified element to the end of this list."
   }
  ],
  "claims": [
@@ -346,6 +368,33 @@
     "Specs.HttpHeaderMap.lineFrom_cons",
     "Specs.HttpHeaderMap.toUnsignedInt_runs",
     "Specs.HttpHeaderMap.unsigned_loop"
+   ]
+  },
+  {
+   "id": "ArrayList.newAndAdd",
+   "method": "java/util/ArrayList.add:(Ljava/lang/Object;)Z",
+   "evidence": [
+    "jdk.ArrayList.new",
+    "jdk.ArrayList.add"
+   ],
+   "statement": "The list the header parser makes for a new header name (the lambda k -> new ArrayList<>() of addHeaderFromString) is an empty ArrayList on the shared empty array DEFAULTCAPACITY_EMPTY_ELEMENTDATA (newList_runs, through the constructors of ArrayList, AbstractList, AbstractCollection and Object); list.add(e) on it, through the interface List, returns true, makes a new Object[10] (capacity ten: grow, Math.max(10, 1)) with e first, and the list then has one element and its modCount one more (add_empty). In GenHttp, through the lifted bytecode. Not covered: adding to a list that is not empty.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderMap.newList_runs",
+    "Specs.HttpHeaderMap.add_empty"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderMap.add3_empty",
+    "Specs.HttpHeaderMap.arrayListInit_runs",
+    "Specs.HttpHeaderMap.emptyList_0",
+    "Specs.HttpHeaderMap.emptyList_1",
+    "Specs.HttpHeaderMap.emptyList_2",
+    "Specs.HttpHeaderMap.grow_empty",
+    "Specs.HttpHeaderMap.max_runs",
+    "Specs.HttpHeaderMap.objectInit_runs",
+    "Specs.HttpHeaderMap.runs_interface_of_select",
+    "Specs.HttpHeaderMap.withNewList_frame",
+    "Specs.HttpHeaderMap.withNewList_get"
    ]
   }
  ]
