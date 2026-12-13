@@ -7,7 +7,7 @@
   `StringLatin1.newString`, `Arrays.copyOfRange`, `String(byte[], byte)` — `LIFT_LIB` in
   scripts/subject.lock) and the model's `System.arraycopy`: `System.arraycopy` and
   `Arrays.copyOfRange` of a byte array from any index (`arraycopy_from`, `copyOfRange_from`), and
-  `substring(b, e)` of a `LATIN1` string, `0 < b ≤ e ≤ length`, is a new `LATIN1` string of the
+  `substring(b, e)` of a `LATIN1` string, `b < e ≤ length` and not the whole string, is a new `LATIN1` string of the
   bytes from `b` to `e` (`substring_runs`).  In any program with the JDK's bytecode at these ids
   (`SubProg`).
 -/
@@ -241,7 +241,7 @@ theorem newString_calls {Q : Program} (hQ : SubProg Q) {h : Heap} (hr : SBReady 
 /-- **`substring(b, e)`** of a `LATIN1` string, `0 < b < e ≤ length`: a new `LATIN1` string (at
     the heap's end, its array next) of the bytes from `b` to `e`; nothing that was there changes. -/
 theorem substring_runs {Q : Program} (hQ : SubProg Q) {h : Heap} (hr : SBReady h) {a va : Nat} {data : Array I32}
-    (hf : StrFields h a va 0#32 data) (b e : Nat) (hb : 1 ≤ b) (hbe : b < e) (he : e ≤ data.size) :
+    (hf : StrFields h a va 0#32 data) (b e : Nat) (hb : 1 ≤ b ∨ e < data.size) (hbe : b < e) (he : e ≤ data.size) :
     ∃ h', Runs Q (.invoke (.virtual java_lang_String.«substring_II_Ljava_lang_String».id) [.ref (.addr a), .int (BitVec.ofNat 32 b), .int (BitVec.ofNat 32 e)] h)
         (.returned (some (.ref (.addr h.size))) h') ∧
       StrFields h' h.size (h.size + 1) 0#32 (ranged data b e) ∧ Frame h h' h.size ∧ h'.size = h.size + 2 := by
@@ -250,26 +250,39 @@ theorem substring_runs {Q : Program} (hQ : SubProg Q) {h : Heap} (hr : SBReady h
   have hlen := length_runs hQ.toStrProg hr.str hf
   have lt : (fieldUnits 0#32 data).length = data.size := by rw [fieldUnits_length (Or.inl rfl)]; rfl
   rw [lt] at hlen
-  obtain ⟨h', hns, hsf, hfr, hsz⟩ := newString_calls hQ hr hf.arr hs b (e - b) (by omega) (by omega) (Or.inl (by omega))
+  obtain ⟨h', hns, hsf, hfr, hsz⟩ := newString_calls hQ hr hf.arr hs b (e - b) (by omega) (by omega) (by omega)
   rw [show b + (e - b) = e by omega] at hsf
   refine ⟨h', runs_virtual_of_select hobj hQ.substringSel hQ.substring rfl ((java_lang_String.«substring_II_Ljava_lang_String».correct Q _ _ _ h _).2 ?_), hsf, hfr, hsz⟩
   simp only [AReaches, java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b0]
   refine ARun.callRet hlen rfl ?_
   refine ARun.callRet (checkBounds_calls hQ hr.str b e data.size (by omega) he hs) rfl ?_
-  have hnz : decide (BitVec.ofNat 32 b = 0#32) = false := by
-    apply decide_eq_false; intro h'; have := ofNat32_inj (by omega) (by omega) h'; omega
-  simp only [hnz, Bool.not_false, Bool.cond_true]
-  refine ARun.jump ?_
-  simp only [java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b14]
-  refine ARun.callRet (isLatin1_runs hQ.toStrProg hr.str hf) rfl ?_
-  simp only [decide_true, Bool.cond_true, show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
-  refine ARun.jump ?_
-  have hsub : BitVec.ofNat 32 e - BitVec.ofNat 32 b = BitVec.ofNat 32 (e - b) := by
-    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega
-  simp only [java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b21, Heap.withField, Heap.withObj, hobj, h0, RetTy.proj, hsub]
-  refine ARun.callRet hns rfl ?_
-  refine ARun.jump ?_
-  simp only [java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b32]
-  exact ARun.halt
+  have tail : AReaches Q (java_lang_String.«substring_II_Ljava_lang_String».step Q)
+      (.b14 (.addr a) (BitVec.ofNat 32 b) (BitVec.ofNat 32 e) (BitVec.ofNat 32 data.size)) h
+      (.returned (some (.ref (.addr h.size))) h') := by
+    simp only [AReaches, java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b14]
+    refine ARun.callRet (isLatin1_runs hQ.toStrProg hr.str hf) rfl ?_
+    simp only [decide_true, Bool.cond_true, show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    have hsub : BitVec.ofNat 32 e - BitVec.ofNat 32 b = BitVec.ofNat 32 (e - b) := by
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega
+    simp only [java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b21, Heap.withField, Heap.withObj, hobj, h0, RetTy.proj, hsub]
+    refine ARun.callRet hns rfl ?_
+    refine ARun.jump ?_
+    simp only [java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b32]
+    exact ARun.halt
+  by_cases hb0 : b = 0
+  · have he' : e < data.size := by omega
+    have hz : decide (BitVec.ofNat 32 b = 0#32) = true := by subst hb0; decide
+    have hne : decide (BitVec.ofNat 32 e = BitVec.ofNat 32 data.size) = false := by
+      apply decide_eq_false; intro h'; have := ofNat32_inj (by omega) (by omega) h'; omega
+    simp only [hz, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [java_lang_String.«substring_II_Ljava_lang_String».step, java_lang_String.«substring_II_Ljava_lang_String».step_b9,
+      hne, Bool.not_false, Bool.cond_true]
+    exact ARun.jump tail
+  · have hnz : decide (BitVec.ofNat 32 b = 0#32) = false := by
+      apply decide_eq_false; intro h'; have := ofNat32_inj (by omega) (by omega) h'; omega
+    simp only [hnz, Bool.not_false, Bool.cond_true]
+    exact ARun.jump tail
 
 end Specs.JDKSubstring
