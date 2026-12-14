@@ -1483,4 +1483,39 @@ theorem asbAppendString_grow (env : Env) {h : Heap} {b va a sva : Nat} {fs : Arr
   rw [← esum]
   exact ARun.halt
 
+/-- `Appendable.append(s)` of a string on a `StringBuilder`: through the bridge methods and
+    `AbstractStringBuilder.append(CharSequence)` (which sees a `String`) to `append(String)`. -/
+theorem appendCS_bridge (env : Env) {h H : Heap} {b a : Nat} {fs sfs : Array Value} (hb : h.get? b = some (.obj 2314 fs))
+    (ha : h.get? a = some (.obj 1 sfs))
+    (hrun : Runs (GenHttp.Prog env) (.invoke (.special 8254) [.ref (.addr b), .ref (.addr a)] h)
+      (.returned (some (.ref (.addr b))) H)) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 2170 8304) [.ref (.addr b), .ref (.addr a)] h)
+      (.returned (some (.ref (.addr b))) H) := by
+  refine runs_interface_of_select hb rfl (show (GenHttp.Prog env).select 2314 8304 = some 9736 by kernel_rfl)
+    (GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_Appendable».at_prog env) rfl ((GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_Appendable».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_Appendable».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_Appendable».step_b0]
+  refine ARun.callRet (rv := some (.ref (.addr b))) ?_ rfl ARun.halt
+  refine runs_virtual_of_select hb (show (GenHttp.Prog env).select 2314 9737 = some 9737 by kernel_rfl)
+    (GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_StringBuilder».at_prog env) rfl ((GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_StringBuilder».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_StringBuilder».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_StringBuilder».step_b0]
+  refine ARun.callRet (rv := some (.ref (.addr b))) ?_ rfl ARun.halt
+  refine runs_special (GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».at_prog env) rfl ((GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».correct _ _ _ h _).2 ?_)
+  have hsub : (GenHttp.Prog env).subTy (.cls 1) (.cls 1) = true := by kernel_rfl
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».step_b0, show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false,
+    Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».step_b5, Heap.withAssignable, Heap.tyOf?, ha, hsub, Bool.cond_true,
+    show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequence_Ljava_lang_AbstractStringBuilder».step_b8, Heap.withAssignable, Heap.tyOf?, ha, hsub, Bool.cond_true]
+  refine ARun.callRet (rv := some (.ref (.addr b))) ?_ rfl ARun.halt
+  refine runs_virtual_of_select hb (show (GenHttp.Prog env).select 2314 8254 = some 9742 by kernel_rfl)
+    (GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».at_prog env) rfl ((GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b0]
+  refine ARun.callRet (rv := some (.ref (.addr b))) ?_ rfl ARun.halt
+  refine runs_virtual_of_select hb (show (GenHttp.Prog env).select 2314 9743 = some 9743 by kernel_rfl)
+    (GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_StringBuilder».at_prog env) rfl ((GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_StringBuilder».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_StringBuilder».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_StringBuilder».step_b0]
+  exact ARun.callRet hrun rfl ARun.halt
+
 end Specs.HttpFormat
