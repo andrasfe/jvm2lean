@@ -1889,6 +1889,19 @@
     "Specs.HttpSplit.parse_empty"
    ],
    "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.finished",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "parse(input) on a parser in state FINISHED returns true at once, whatever the buffer holds: canContinueParsing is false in FINISHED, so it reads nothing; nothing changes but the interned string \"null input\" that requireNonNull uses.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSplit.parse_finished"
+   ],
+   "lemmas": []
   }
  ]
 }

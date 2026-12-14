@@ -659,4 +659,23 @@ theorem parse_empty (env : Env) {h : Heap} {p a b hb fin : Nat} {pf fs bfs vs : 
     (hB.frame (jO b (get?_lt hB.obj)) (jO hb (get?_lt hB.fdata)))
     (by simp only [Heap.staticsOf?, jS]; exact hst) hfin haf
 
+/-- **`parse(input)` on a parser that has finished the head**: it returns true at once, whatever
+    the buffer holds — it reads nothing (`canContinueParsing` is false in `FINISHED`); nothing
+    changes but the string `"null input"` (which `requireNonNull` interns). -/
+theorem parse_finished (env : Env) {h : Heap} {p a b : Nat} {pf fs vs : Array Value}
+    (hp : h.get? p = some (.obj 12176 pf)) (hp6 : pf[6]? = some (.ref (.addr a))) (ha : h.get? a = some (.obj 12181 fs))
+    (hk : fs[1]? = some (.int 12#32)) (hst : h.staticsOf? 12181 = some vs) (hfin : vs[12]? = some (.ref (.addr a))) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
+      (.returned (some (.int (1#32 &&& 1#32))) (h.intern "null input").2) := by
+  obtain ⟨jS, -, -, -, jO⟩ := intern_facts h "null input"
+  obtain ⟨hJ, eJ⟩ : ∃ y, y = (h.intern "null input").2 := ⟨_, rfl⟩
+  rw [← eJ] at jS jO ⊢
+  refine runs_virtual_of_select hp rfl (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b0]
+  rw [← eJ]
+  refine ARun.callRet (requireNonNull2_runs env hJ b _) rfl ?_
+  refine ARun.jump ?_
+  exact iter_fin env (by rw [jO p (get?_lt hp)]; exact hp) hp6 (by rw [jO a (get?_lt ha)]; exact ha) hk
+    (by simp only [Heap.staticsOf?, jS]; exact hst) hfin
+
 end Specs.HttpSplit
