@@ -827,6 +827,17 @@
     377
    ],
    "quote": "char c = get(input); if (c == LF) { state = State.FINISHED; headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; } else { throw protocolException(\"Unexpected \\\"%s\\\", after CR LF CR\", c); }"
+  },
+  {
+   "id": "jdk.Utils.isValidValue.loop",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    556,
+    566
+   ],
+   "quote": "for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255) { return false; } if (c == ' ' || c == '\\t') { continue; } else if (!fieldvchar[c]) { return false; // forbidden byte } }"
   }
  ],
  "claims": [
@@ -2858,6 +2869,21 @@
     "Specs.HttpChar.LatinLitOK.keepTy",
     "Specs.HttpChar.ParseReady.keepTy",
     "Specs.HttpChar.iter_11_threw"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.badValue",
+   "method": "jdk/internal/net/http/common/Utils.isValidValue:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.Utils.isValidValue.loop"
+   ],
+   "statement": "Utils.isValidValue(value) of a LATIN1 string with a character that is neither a space, a tab, nor marked in Utils.fieldvchar — the characters before it spaces, tabs or visible — returns false.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadValue.isValidValue_bad"
+   ],
+   "lemmas": [
+    "Specs.HttpBadValue.value_loop_bad"
    ]
   }
  ]
