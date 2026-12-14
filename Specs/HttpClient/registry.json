@@ -2162,7 +2162,7 @@
     "jdk.AbstractStringBuilder.newCapacity",
     "jdk.AbstractStringBuilder.ensureCapacitySameCoder"
    ],
-   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start. System.arraycopy(src, sp, dst, dp, n) of byte arrays, within both, copies the n bytes (the model's native). appendChars(value, LATIN1, count, s, off, end) of a LATIN1 string copies the bytes of s from off to end into value at count (s.value(), System.arraycopy). When the builder must grow by g, newCapacity asks ArraysSupport.newLength(len, g, len + 2) = len + max g (len + 2) (at most SOFT_MAX_ARRAY_LENGTH). ensureCapacitySameCoder(value, LATIN1, m) returns value when m is at most its length, and otherwise a new array of newCapacity's length that begins with the old bytes.",
+   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start. System.arraycopy(src, sp, dst, dp, n) of byte arrays, within both, copies the n bytes (the model's native). appendChars(value, LATIN1, count, s, off, end) of a LATIN1 string copies the bytes of s from off to end into value at count (s.value(), System.arraycopy). When the builder must grow by g, newCapacity asks ArraysSupport.newLength(len, g, len + 2) = len + max g (len + 2) (at most SOFT_MAX_ARRAY_LENGTH). ensureCapacitySameCoder(value, LATIN1, m) returns value when m is at most its length, and otherwise a new array of newCapacity's length that begins with the old bytes. AbstractStringBuilder.append(s, start, end) of a range of a LATIN1 string to a LATIN1 builder copies the range's bytes after the builder's characters and grows count by its length — into the same array when it has room, into ensureCapacitySameCoder's new one otherwise.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.checkFromTo_runs"
@@ -2178,7 +2178,8 @@
     "Specs.HttpFormat.ensureSame_room",
     "Specs.HttpFormat.copyWithin_at",
     "Specs.HttpFormat.csLength_runs",
-    "Specs.HttpFormat.asbAppendRange_room"
+    "Specs.HttpFormat.asbAppendRange_room",
+    "Specs.HttpFormat.asbAppendRange_grow"
    ]
   }
  ]
