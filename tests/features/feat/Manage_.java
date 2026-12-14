@@ -198,6 +198,40 @@ public class Manage_ {
         return r;
     }
 
+    /** The monitors of synchronized methods (of the class, of the object), one of them entered
+     *  twice; with {@code a % 3 == 0} the thread waits on it, in the frame that entered it last. */
+    public static String heldBySync(int a) throws Exception {
+        ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+        Holder o = new Holder();
+        CountDownLatch held = new CountDownLatch(1), release = new CountDownLatch(1);
+        Thread t = daemon("sync" + (a & 1), () -> {
+            synchronized (o) {
+                if (a % 3 == 0) o.waitHere(held); else o.enter(held, release);
+            }
+        });
+        t.start();
+        held.await();
+        until(t, Thread.State.WAITING);
+        String r = monitorsOf(bean.getThreadInfo(new long[] {t.threadId()}, true, false)[0]);
+        release.countDown();
+        synchronized (o) { o.done = true; o.notifyAll(); }
+        t.join();
+        return r;
+    }
+
+    static final class Holder {
+        boolean done;
+        synchronized void enter(CountDownLatch held, CountDownLatch release) { inStatic(held, release); }
+        static synchronized void inStatic(CountDownLatch held, CountDownLatch release) {
+            held.countDown();
+            try { release.await(); } catch (InterruptedException e) { }
+        }
+        synchronized void waitHere(CountDownLatch held) {
+            held.countDown();
+            while (!done) try { wait(); } catch (InterruptedException e) { }
+        }
+    }
+
     /** All threads at once. */
     public static String everyone(int a) throws Exception {
         ThreadMXBean bean = ManagementFactory.getThreadMXBean();

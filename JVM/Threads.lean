@@ -627,6 +627,78 @@ def Config.framesOf (env : Env) (refl : Meta) (P : Program) (cfg : Config) (own 
   | none, _ => .ok (.null, h)
   | _, none => .error (.unsupported "a stack trace in a program without the class StackTraceElement")
 
+/-- The monitors a frame of method `m` has entered and not yet left, at `pc` with the local
+    variables `locals`: the objects of the synchronized regions that cover `pc`, the most
+    recently entered first.  A region is known by its handler for every exception that gives the
+    monitor back, `aload y; monitorexit`: javac's (`astore z` first, JLS §14.19, JVMS §3.14), the
+    translator's for the body of a synchronized method (`Transcriber.synchronizedBody`); its
+    object is in local `y`.  (An inner region's rows come before an outer one's in the exception
+    table.)  The JVM has the frame's monitors in the frame (HotSpot: `javaVFrame::monitors`). -/
+def frameMonitors (m : Method) (pc : Nat) (locals : List Value) : List Value :=
+  let slots := m.handlers.filterMap fun hd =>
+    bif decide (hd.catchType = none) && decide (hd.start ≤ pc) && decide (pc < hd.stop) then
+      (match m.code[hd.target]?, m.code[hd.target + 1]?, m.code[hd.target + 2]? with
+       | some (Instr.aload y), some Instr.monitorexit, _ => some y
+       | some (Instr.astore _), some (Instr.aload y), some Instr.monitorexit => some y
+       | _, _, _ => none)
+    else none
+  slots.eraseDups.map (getLocal locals)
+
+/-- The monitors thread `j` has (`locks`: the entries of each), each with the depth in its stack
+    trace (as `framesOf` makes it) of the frame that entered it: innermost frame first, in a frame
+    the most recently entered first, and a monitor entered twice once for each (HotSpot:
+    `ThreadStackTrace::dump_stack_at_safepoint`, `javaVFrame::locked_monitors`, which leaves out
+    the monitor the thread waits on where it comes first in a frame).  `none` when the frames do
+    not account for the monitors the thread has, with the entries of the one it waits on that it
+    gave up — a frame of code that is not javac's or the translator's — or one of them is
+    entered in a frame below `maxDepth` (non-negative): the JVM then finds it in its list of
+    monitors in use, which the model does not have. -/
+def Config.monitorsHeld (cfg : Config) (refl : Meta) (P : Program) (own : String) (j : Nat)
+    (locks : List (Nat × Nat)) (maxDepth : I32) : Option (List (Nat × Nat)) :=
+  match cfg.threads[j]? with
+  | none => some []
+  | some x =>
+    -- (the monitor it waits on, and the entries of it it gave up: its frames still have them)
+    let waitsOn : Option (Nat × Nat) := match x.status with
+      | .waiting a n _ => some (a, n)
+      | .waking a n _ => some (a, n)
+      | _ => none
+    let entered := locks ++ (match waitsOn with | some p => [p] | none => [])
+    -- (the frames as `framesOf` has them, with their local variables)
+    let top : List (String × Nat × List Value) := bif decide (j = cfg.cur) then [(own, nativeSite, [])] else
+      (match x.pending with
+       | .req (.exec m fr _) => [(m.name, fr.pc, fr.locals)]
+       | .req (.invoke tg args' _) =>
+         (match resolve P tg args' cfg.heap with
+          | .ok _ g => (match P.methods g with
+                        | some gm => bif gm.native then [(gm.name, nativeSite, [])] else []
+                        | none => [])
+          | _ => [])
+       | _ => [])
+    let below := x.stack.filterMap fun k => match k with
+      | .fn _ (some s) keeps => some (s.1, s.2, keeps)
+      | _ => none
+    let frames := ((top ++ below).filter fun f => !hiddenSite refl P f.1).take 1024
+    let perFrame : List (List Value × Nat) := (frames.zip (List.range frames.length)).map fun (fd : (String × Nat × List Value) × Nat) =>
+      let f := fd.1
+      (match (refl.classNamed (keyOwner f.1)).bind (fun c => refl.declared c (keyMember f.1)) |>.bind P.methods with
+       | some m => bif m.native then [] else frameMonitors m f.2.1 f.2.2
+       | none => [], fd.2)
+    let all : List (Value × Nat) := perFrame.flatMap fun (md : List Value × Nat) => md.1.map fun v => (v, md.2)
+    let addrs := all.filterMap fun p => match p.1 with | .ref (.addr a) => some (a, p.2) | _ => none
+    -- (what the JVM lists: in each frame without the monitor waited on where it comes first)
+    let listed : List (Nat × Nat) := perFrame.flatMap fun (md : List Value × Nat) =>
+      let ms := match waitsOn with
+        | some p => md.1.dropWhile fun v => decide (v = Value.ref (.addr p.1))
+        | none => md.1
+      ms.filterMap fun v => match v with | .ref (.addr a) => some (a, md.2) | _ => none
+    bif decide (addrs.length = all.length) &&
+        entered.all (fun p => decide ((addrs.filter fun q => decide (q.1 = p.1)).length = p.2)) &&
+        addrs.all (fun q => entered.any fun p => decide (p.1 = q.1)) &&
+        (maxDepth.slt 0#32 || listed.all fun q => decide (q.2 < maxDepth.toNat)) then
+      some listed
+    else none
+
 /-! ### A collection, when the program asks for one
 
 `Runtime.gc()`.  The model's JVM has all the memory a run asks for and collects only when the
@@ -1384,12 +1456,12 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
   -- them.  With `lockedSynchronizers`, the locks of java.util.concurrent a thread has (every
   -- `AbstractOwnableSynchronizer` whose owner it is: the JVM looks through all objects, and in
   -- which order it lists them is the environment's).  With `lockedMonitors`, the monitors a
-  -- thread has, each with the frame that locked it — which the model does not record: a
-  -- thread that has a monitor is then outside the model.
+  -- thread has, each with the depth of the frame that entered it (`Config.monitorsHeld`): a
+  -- thread whose frames do not account for its monitors is outside the model.
   | "sun/management/ThreadImpl.dumpThreads0:([JZZI)[Ljava/lang/management/ThreadInfo;", [.ref ids, .int monitors, .int syncs, .int maxDepth] =>
     (match refl.classNamed "sun/management/ModelManagement" with
      | some mm =>
-       (match refl.declared mm "threadDump:([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;" with
+       (match refl.declared mm "threadDump:([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;" with
         | some g =>
           let listed : Except Outcome (List (Option Nat) × Heap) :=
             match ids with
@@ -1410,10 +1482,15 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
            | .ok (found, h0) =>
              let cfg0 := { cfg with heap := h0 }
              let locksOf := fun (j : Nat) => bif decide (j = cfg.cur) then h.locks else (match cfg.threads[j]? with | some t => t.locks | none => [])
-             bif !decide (monitors = 0#32) && found.any (fun ft => match ft with | some j => !(locksOf j).isEmpty | none => false) then
+             let depth : I32 := bif decide (maxDepth = 2147483647#32) then (-1 : I32) else maxDepth
+             -- (the monitors each has, with the depths of the frames that entered them)
+             let held := found.map fun ft => match ft with
+               | some j => bif decide (monitors = 0#32) then some [] else cfg.monitorsHeld refl P key j (locksOf j) depth
+               | none => some []
+             bif held.any Option.isNone then
                .error (.unsupported "the frames in which a thread has locked the monitors it has (ThreadInfo.getLockedMonitors)")
              else
-               (match cfg0.snapshots env refl P key found (bif decide (maxDepth = 2147483647#32) then (-1 : I32) else maxDepth) with
+               (match cfg0.snapshots env refl P key found depth with
                 | .error o => .error o
                 | .ok (h2, base) =>
                   -- the locks each has: one array for each thread, then the array of them
@@ -1430,9 +1507,16 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
                       (((mine.2.asks mine.1.size).alloc (.rarr (.cls Cls.object) (mine.1.map Ref.addr))), acc.2 ++ [.addr acc.1.size])
                     | none => (acc.1, acc.2 ++ [.null])) (h2, [])
                   let h3 := st.1.alloc (.rarr (.cls Cls.object) st.2.toArray)
+                  -- the monitors: for each thread an array of them and one of the depths
+                  let ms := (held.map (·.getD [])).foldl (fun (acc : Heap × List Ref × List Ref) l =>
+                    let h4 := acc.1.alloc (.rarr (.cls Cls.object) (l.map fun p => Ref.addr p.1).toArray)
+                    (h4.alloc (.iarr .int (l.map fun p => BitVec.ofNat 32 p.2).toArray),
+                      acc.2.1 ++ [.addr acc.1.size], acc.2.2 ++ [.addr h4.size])) (h3, [], [])
+                  let h5 := (ms.1.alloc (.rarr (.cls Cls.object) ms.2.1.toArray)).alloc (.rarr (.cls Cls.object) ms.2.2.toArray)
                   let made := fun (k : Nat) => Value.ref (.addr (base + k))
-                  { cfg with heap := h3 }.continueWith
-                    (.invoke (.static mm g) [made 0, made 1, made 2, made 3, made 4, made 5, made 6, .ref (.addr st.1.size)] h3)))
+                  { cfg with heap := h5 }.continueWith
+                    (.invoke (.static mm g) [made 0, made 1, made 2, made 3, made 4, made 5, made 6, .ref (.addr st.1.size),
+                      .ref (.addr ms.1.size), .ref (.addr (ms.1.size + 1))] h5)))
         | none => .error (.unsupported "ThreadMXBean.getThreadInfo (the model's class for it is not part of the program)"))
      | none => .error (.unsupported "ThreadMXBean.getThreadInfo (the model's class for it is not part of the program)"))
   -- ThreadImpl.findMonitorDeadlockedThreads0, findDeadlockedThreads0: the threads that wait

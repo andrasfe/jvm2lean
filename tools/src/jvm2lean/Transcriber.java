@@ -2591,7 +2591,7 @@ public final class Transcriber {
             more = true;
             useClass(MODEL_MANAGEMENT);
             need(classes.get(MODEL_MANAGEMENT).declared("threadDump",
-                "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;"));
+                "([Ljava/lang/Object;[I[Ljava/lang/Object;[Ljava/lang/Object;[J[J[Ljava/lang/Object;[Ljava/lang/Object;[Ljava/lang/Object;[Ljava/lang/Object;)[Ljava/lang/management/ThreadInfo;"));
             ClassInfo ti = useClass("java/lang/management/ThreadInfo");
             instantiate(ti);
             need(ti.declared("<init>",
