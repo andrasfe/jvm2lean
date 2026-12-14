@@ -1,0 +1,186 @@
+import Specs.HttpFormat
+import GenHttp.Facts.java_net_ProtocolException
+import GenHttp.Facts.java_io_IOException
+
+/-!
+# The JDK's HTTP/1.1 parser: its `ProtocolException`s
+
+The parser's checks throw `protocolException(format, args)`, that is
+`new ProtocolException(String.format(format, args))`. Here: the exception's constructors
+(`ProtocolException`, `IOException`, `Exception`, `Throwable`), whose `Throwable(String)` calls
+`fillInStackTrace()` — `Throwable`'s (a `ProtocolException` does not override it), synchronized,
+and the model's native `fillInStackTrace(int)`.
+-/
+
+set_option maxRecDepth 100000
+
+namespace Specs.HttpProto
+
+open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
+  Specs.HttpHeadersOf Specs.HttpNull
+
+/-- The heap after the native `fillInStackTrace(int)` on the `ProtocolException` at `a`. -/
+abbrev pRecorded (h : Heap) (a : Nat) (fs : Array Value) : Heap :=
+  (h.alloc (.opaque "the JVM's record of a stack trace")).put a (.obj 11404 (fs.setIfInBounds 0 (.ref (.addr h.size))))
+
+theorem pfill_runs (env : Env) {h : Heap} {a : Nat} {fs : Array Value} (ha : h.get? a = some (.obj 11404 fs)) :
+    Runs (GenHttp.Prog env) (.invoke (.special 10114) [.ref (.addr a), .int 0#32] h)
+      (.returned (some (.ref (.addr a))) (pRecorded h a fs)) := by
+  refine ⟨1, ?_⟩
+  rw [run_invoke_succ]
+  simp only [invokeStep, resolve, thenOk]
+  rw [show (GenHttp.Prog env).methods 10114 = some GenHttp.java_lang_Throwable.«fillInStackTrace_I_Ljava_lang_Throwable».method
+    from rfl]
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace_I_Ljava_lang_Throwable».method, Bool.cond_true]
+  rw [show (GenHttp.Prog env).native = nativeCall env GenHttp.refl from rfl, nativeCall_fill]
+  simp [ha, NativeResult.keepDone, show (GenHttp.Prog env).classes.fieldIdx? 11404 "backtrace" = some 0 by kernel_rfl]
+  rfl
+
+/-- The heap after `Throwable.fillInStackTrace()` on the `ProtocolException` at `a` (fields
+    `fs`, its `stackTrace` `UNASSIGNED_STACK` at `u`). -/
+abbrev pFilled (h : Heap) (a u : Nat) (fs : Array Value) : Heap :=
+  ((pRecorded (h.lock a) a fs).put a
+    (.obj 11404 ((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 3 (.ref (.addr u))))).unlock a
+
+/-- **`fillInStackTrace()` of a `ProtocolException`** (virtual: `Throwable`'s, synchronized): the
+    native records the stack, `stackTrace` is `UNASSIGNED_STACK` again. -/
+theorem pTfill_runs (env : Env) {h : Heap} {a u : Nat} {fs tw : Array Value}
+    (ha : h.get? a = some (.obj 11404 fs)) (hf3 : fs[3]? = some (.ref (.addr u)))
+    (hs : h.started 2339 = true) (hst : h.staticsOf? 2339 = some tw) (ht2 : tw[2]? = some (.ref (.addr u))) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 10113) [.ref (.addr a)] h)
+      (.returned (some (.ref (.addr a))) (pFilled h a u fs)) := by
+  refine runs_virtual_of_select ha (show (GenHttp.Prog env).select 11404 10113 = some 10113 by kernel_rfl)
+    (GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».at_prog env) rfl
+    ((GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b0, Ref.withAddr, Heap.withField, Heap.withObj, get?_lock, ha, hf3, RetTy.proj]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b6, show decide (Ref.addr u = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b10]
+  refine ARun.callRet (pfill_runs env (h := h.lock a) (by rw [get?_lock]; exact ha)) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b13]
+  have hsR : (pRecorded (h.lock a) a fs).staticsOf? 2339 = some tw := by
+    simp only [pRecorded, Heap.staticsOf?, statics_put, statics_alloc, statics_lock]; exact hst
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsR])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hsR, ht2, RetTy.proj]
+  refine ARun.jump ?_
+  have hR : (pRecorded (h.lock a) a fs).get? a = some (.obj 11404 (fs.setIfInBounds 0 (.ref (.addr h.size)))) := by
+    simp only [pRecorded]; exact get?_put_self (by simp [size_alloc]; exact Nat.lt_succ_of_lt (get?_lt ha))
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b16, Heap.withObj, hR]
+  refine ARun.jump ?_
+  have hc : ((pRecorded (h.lock a) a fs).put a
+      (.obj 11404 ((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 3 (.ref (.addr u))))).lockCount a = h.lockCount a + 1 := by
+    simp only [pRecorded, Heap.lockCount, locks_put, locks_alloc]; exact lockCount_lock h a
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b17, Ref.withAddr, hc, show decide (h.lockCount a + 1 = 0) = false by simp, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step, GenHttp.java_lang_Throwable.«fillInStackTrace__Ljava_lang_Throwable».step_b20]
+  exact ARun.halt
+
+section filled
+variable (X : Heap) (a u : Nat) (fs : Array Value)
+
+theorem pFilled_self (ha : a < X.size) : (pFilled X a u fs).get? a =
+    some (.obj 11404 ((fs.setIfInBounds 0 (.ref (.addr X.size))).setIfInBounds 3 (.ref (.addr u)))) := by
+  simp only [pFilled, pRecorded, get?_unlock]
+  rw [get?_put_self (by simp [size_put, size_alloc]; omega)]
+
+theorem pFilled_other (x : Nat) (hx : x < X.size) (hxa : x ≠ a) : (pFilled X a u fs).get? x = X.get? x := by
+  simp only [pFilled, pRecorded, get?_unlock]
+  rw [get?_put_ne hxa, get?_put_ne hxa, get?_alloc_lt (by simp; omega), get?_lock]
+
+theorem pFilled_size : (pFilled X a u fs).size = X.size + 1 := by
+  simp [pFilled, pRecorded, size_put, size_alloc]
+
+theorem pFilled_statics : (pFilled X a u fs).statics = X.statics := by
+  simp [pFilled, pRecorded]
+
+theorem pFilled_done : (pFilled X a u fs).done = X.done := by
+  simp [pFilled, pRecorded]
+
+theorem pFilled_locks (b : Nat) : (pFilled X a u fs).lockCount b = X.lockCount b := by
+  simp only [pFilled, pRecorded]
+  by_cases hb : b = a
+  · subst hb
+    rw [lockCount_unlock, lockCount_put, lockCount_put, lockCount_alloc, lockCount_lock]; omega
+  · rw [lockCount_unlock_ne _ _ _ hb, lockCount_put, lockCount_put, lockCount_alloc, lockCount_lock_ne _ _ _ hb]
+end filled
+
+/-- The fields of a new `ProtocolException`. -/
+abbrev pNew : Array Value := #[.ref .null, .ref .null, .ref .null, .ref .null, .int 0#32, .ref .null]
+
+/-- **`Throwable(message)`** on a new `ProtocolException`: as `throwableInit_runs`. -/
+theorem pThrowableInit_runs (env : Env) {h : Heap} {a u : Nat} {tw : Array Value} {msg s3 : Ref}
+    (ha : h.get? a = some (.obj 11404 pNew))
+    (hs : h.started 2339 = true) (hst : h.staticsOf? 2339 = some tw) (ht1 : tw[1]? = some (.int 0#32))
+    (ht2 : tw[2]? = some (.ref (.addr u))) (ht3 : tw[3]? = some (.ref s3)) :
+    ∃ Y fs', Runs (GenHttp.Prog env) (.invoke (.special 10108) [.ref (.addr a), .ref msg] h) (.returned none Y) ∧
+      Y.get? a = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref msg) ∧
+      (∀ x, x < h.size → x ≠ a → Y.get? x = h.get? x) ∧ Y.size = h.size + 1 ∧
+      Y.statics = h.statics ∧ Y.done = h.done ∧ (∀ b, Y.lockCount b = h.lockCount b) := by
+  have has := get?_lt ha
+  apply Exists.intro; apply Exists.intro
+  refine ⟨?run, ?obj, ?msg, ?others, ?size, ?st, ?dn, ?locks⟩
+  case run =>
+    refine runs_special (GenHttp.java_lang_Throwable.«new_Ljava_lang_String_V».at_prog env) rfl ((GenHttp.java_lang_Throwable.«new_Ljava_lang_String_V».correct _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_lang_Throwable.«new_Ljava_lang_String_V».step, GenHttp.java_lang_Throwable.«new_Ljava_lang_String_V».step_b0]
+    refine ARun.callRet (runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩) rfl ?_
+    simp only [Heap.withObj, ha]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simpa [Heap.started, Heap.staticsOf?] using hs)) ?_
+    have hst1 : ∀ (X : Heap) (o : HeapObj), (h.put a o).staticsOf? 2339 = some tw := fun _ _ => by
+      simp only [Heap.staticsOf?, statics_put]; exact hst
+    simp only [Heap.withStatic, Heap.withStatics, hst1 h, ht2, RetTy.proj, Heap.withObj, get?_put_self has, put_put]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hst1 h])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hst1 h, ht3, RetTy.proj, Heap.withObj, get?_put_self has, put_put]
+    refine ARun.callRet (pTfill_runs env (get?_put_self has) (by simp)
+      (by simpa [Heap.started, Heap.staticsOf?] using hs) (hst1 h _) ht2) rfl ?_
+    have hpa : a < (h.put a (HeapObj.obj 11404 (((pNew.setIfInBounds 2
+        (Value.ref (Ref.addr a))).setIfInBounds 3 (Value.ref (Ref.addr u))).setIfInBounds 5 (Value.ref s3)))).size := by
+      simp [size_put]; exact has
+    simp only [Heap.withObj, pFilled_self _ _ _ _ hpa]
+    have hst' : h.statics.lookup 2339 = some tw := hst
+    have hs' : h.started 2339 = true := hs
+    simp only [Heap.started, Heap.staticsOf?, hst'] at hs'
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by
+      simp only [Heap.started, Heap.staticsOf?, statics_put, pFilled_statics, done_put', pFilled_done, hst']; exact hs')) ?_
+    simp only [Heap.withStatic, Heap.withStatics, Heap.staticsOf?, statics_put, pFilled_statics, hst', ht1, RetTy.proj,
+      decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_Throwable.«new_Ljava_lang_String_V».step, GenHttp.java_lang_Throwable.«new_Ljava_lang_String_V».step_b23]
+    exact ARun.halt
+  case obj => exact get?_put_self (by rw [pFilled_size]; simp [size_put]; omega)
+  case msg => simp
+  case others =>
+    intro x hx hxa
+    rw [get?_put_ne hxa, pFilled_other _ _ _ _ _ (by simp [size_put]; exact hx) hxa, get?_put_ne hxa]
+  case size => rw [size_put, pFilled_size, size_put]
+  case st => simp [pFilled_statics]
+  case dn => simp [pFilled_done]
+  case locks => intro b; rw [lockCount_put, pFilled_locks, lockCount_put]
+
+/-- What `new ProtocolException(message)`'s constructor leaves (as `pThrowableInit_runs` states it). -/
+def PMade (h Y : Heap) (a : Nat) (msg : Ref) : Prop :=
+  ∃ fs', Y.get? a = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref msg) ∧
+    (∀ x, x < h.size → x ≠ a → Y.get? x = h.get? x) ∧ Y.size = h.size + 1 ∧
+    Y.statics = h.statics ∧ Y.done = h.done ∧ (∀ b, Y.lockCount b = h.lockCount b)
+
+/-- **`new ProtocolException(message)`**'s constructor, through `IOException(message)`,
+    `Exception(message)` and `Throwable(message)`. -/
+theorem protoInit_runs (env : Env) {h : Heap} {a u : Nat} {tw : Array Value} {msg s3 : Ref}
+    (ha : h.get? a = some (.obj 11404 pNew))
+    (hs : h.started 2339 = true) (hst : h.staticsOf? 2339 = some tw) (ht1 : tw[1]? = some (.int 0#32))
+    (ht2 : tw[2]? = some (.ref (.addr u))) (ht3 : tw[3]? = some (.ref s3)) :
+    ∃ Y, Runs (GenHttp.Prog env) (.invoke (.special 64175) [.ref (.addr a), .ref msg] h) (.returned none Y) ∧ PMade h Y a msg := by
+  obtain ⟨Y, fs', hrun, hY⟩ := pThrowableInit_runs env (msg := msg) ha hs hst ht1 ht2 ht3
+  refine ⟨Y, ?_, fs', hY⟩
+  refine runs_special (GenHttp.java_net_ProtocolException.«new_Ljava_lang_String_V».at_prog env) rfl ((GenHttp.java_net_ProtocolException.«new_Ljava_lang_String_V».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_net_ProtocolException.«new_Ljava_lang_String_V».step, GenHttp.java_net_ProtocolException.«new_Ljava_lang_String_V».step_b0]
+  refine ARun.callRet (rv := none) ?_ rfl ARun.halt
+  refine runs_special (GenHttp.java_io_IOException.«new_Ljava_lang_String_V».at_prog env) rfl ((GenHttp.java_io_IOException.«new_Ljava_lang_String_V».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_io_IOException.«new_Ljava_lang_String_V».step, GenHttp.java_io_IOException.«new_Ljava_lang_String_V».step_b0]
+  refine ARun.callRet (rv := none) ?_ rfl ARun.halt
+  refine runs_special (GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».at_prog env) rfl ((GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».step, GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».step_b0]
+  exact ARun.callRet (rv := none) hrun rfl ARun.halt
+
+end Specs.HttpProto

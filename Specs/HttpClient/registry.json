@@ -651,6 +651,39 @@
     2699
    ],
    "quote": "public Formatter format(String format, Object ... args) { return format(l, format, args); }"
+  },
+  {
+   "id": "jdk.ProtocolException.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/net/ProtocolException.java",
+   "lines": [
+    47,
+    49
+   ],
+   "quote": "public ProtocolException(String message) { super(message); }"
+  },
+  {
+   "id": "jdk.IOException.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/io/IOException.java",
+   "lines": [
+    56,
+    58
+   ],
+   "quote": "public IOException(String message) { super(message); }"
+  },
+  {
+   "id": "jdk.Throwable.new.message",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Throwable.java",
+   "lines": [
+    282,
+    284
+   ],
+   "quote": "public Throwable(String message) { fillInStackTrace(); detailMessage = message;"
   }
  ],
  "claims": [
@@ -2396,6 +2429,31 @@
    "lemmas": [
     "Specs.HttpFormat.LocaleReady.of_statics",
     "Specs.HttpFormat.ParseReady.keep"
+   ]
+  },
+  {
+   "id": "ProtocolException.new",
+   "method": "java/net/ProtocolException.<init>:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.ProtocolException.new",
+    "jdk.IOException.new",
+    "jdk.Throwable.new.message"
+   ],
+   "statement": "new ProtocolException(message)'s constructor, through IOException(message), Exception(message) and Throwable(message): detailMessage is message, cause the exception itself, stackTrace UNASSIGNED_STACK, suppressedExceptions the sentinel; fillInStackTrace() is Throwable's (synchronized), the native recording the stack as one new object. Nothing else below the heap's end changes and every monitor's entry count is as it was.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.protoInit_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.pFilled_done",
+    "Specs.HttpProto.pFilled_locks",
+    "Specs.HttpProto.pFilled_other",
+    "Specs.HttpProto.pFilled_self",
+    "Specs.HttpProto.pFilled_size",
+    "Specs.HttpProto.pFilled_statics",
+    "Specs.HttpProto.pTfill_runs",
+    "Specs.HttpProto.pThrowableInit_runs",
+    "Specs.HttpProto.pfill_runs"
    ]
   }
  ]
