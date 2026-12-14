@@ -1876,6 +1876,19 @@
     "Specs.HttpFold.parse_fold"
    ],
    "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.empty",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "parse(input) on a buffer with nothing left, the parser in a state that waits for input (neither one of the three states canContinueParsing lets go on without input nor FINISHED): it returns false at once (canContinueParsing is false: nothing remains) and changes nothing but the interned string \"null input\" that requireNonNull uses. The parser can be given the rest of its input later.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSplit.parse_empty"
+   ],
+   "lemmas": []
   }
  ]
 }

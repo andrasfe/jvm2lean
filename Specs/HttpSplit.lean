@@ -636,4 +636,27 @@ theorem parse_split (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh fil
   · rw [setIf_other (by decide), setIf_other (by decide), v12]
     exact setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)
 
+/-- **`parse(input)` on a buffer with nothing left**, in a state that waits for input (not one
+    of the four that go on without it, nor `FINISHED`): it returns false; nothing changes but the
+    string `"null input"` (which `requireNonNull` interns). -/
+theorem parse_empty (env : Env) {h : Heap} {p a b hb fin : Nat} {pf fs bfs vs : Array Value} {k lim off : Nat}
+    {data : Array I32}
+    (hp : h.get? p = some (.obj 12176 pf)) (hp6 : pf[6]? = some (.ref (.addr a))) (ha : h.get? a = some (.obj 12181 fs))
+    (hk : fs[1]? = some (.int (BitVec.ofNat 32 k))) (hk13 : k < 13) (hk3 : k ≠ 3) (hk6 : k ≠ 6) (hk9 : k ≠ 9)
+    (hk12 : k ≠ 12) (hB : BufAt h b hb bfs lim lim off data)
+    (hst : h.staticsOf? 12181 = some vs) (hfin : vs[12]? = some (.ref (.addr fin))) (haf : a ≠ fin) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
+      (.returned (some (.int (0#32 &&& 1#32))) (h.intern "null input").2) := by
+  obtain ⟨jS, -, -, -, jO⟩ := intern_facts h "null input"
+  obtain ⟨hJ, eJ⟩ : ∃ y, y = (h.intern "null input").2 := ⟨_, rfl⟩
+  rw [← eJ] at jS jO ⊢
+  refine runs_virtual_of_select hp rfl (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b0]
+  rw [← eJ]
+  refine ARun.callRet (requireNonNull2_runs env hJ b _) rfl ?_
+  refine ARun.jump ?_
+  exact iter_out env (by rw [jO p (get?_lt hp)]; exact hp) hp6 (by rw [jO a (get?_lt ha)]; exact ha) hk hk13 hk3 hk6 hk9 hk12
+    (hB.frame (jO b (get?_lt hB.obj)) (jO hb (get?_lt hB.fdata)))
+    (by simp only [Heap.staticsOf?, jS]; exact hst) hfin haf
+
 end Specs.HttpSplit
