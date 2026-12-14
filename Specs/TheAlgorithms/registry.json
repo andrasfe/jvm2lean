@@ -1258,6 +1258,24 @@
     "Specs.JDKString.sbGrowProg_gen",
     "Specs.JDKString.toInt_small"
    ]
+  },
+  {
+   "id": "StringBuilder.toString.grown",
+   "method": "java/lang/StringBuilder.toString:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.CharSequence.toString"
+   ],
+   "statement": "toString() of a LATIN1 builder of any capacity (SBC) with one or more characters and room for one more (so of every builder that has grown): a new string (LATIN1) at the heap's end with exactly those characters, in a new array (Arrays.copyOfRange of the builder's array, of any length), changing no object that was there before. With length(), getValue() and isLatin1() of such a builder.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.sbc_toString"
+   ],
+   "lemmas": [
+    "Specs.JDKString.copyOfRange_any",
+    "Specs.JDKString.sbc_getValue",
+    "Specs.JDKString.sbc_isLatin1",
+    "Specs.JDKString.sbc_length"
+   ]
   }
  ]
 }

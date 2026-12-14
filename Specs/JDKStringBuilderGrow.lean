@@ -504,4 +504,179 @@ theorem sbc_append {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGrowRead
     · rw [eH5, eH3, eH1]; rfl
     · rw [eH5, eH3, eH1]; rfl
 
+/-- `length()` of a builder, called virtually (as `StringBuilder.length` or `AbstractStringBuilder.length`). -/
+theorem sbc_length {Q : Program} (hQ : SBProg Q) {h : Heap} {b va cap : Nat} {cs : List Nat} (hsb : SBC h b va cs cap) (g : Nat)
+    (hg : Q.select 2314 g = some 9767) :
+    Runs Q (.invoke (.virtual g) [.ref (.addr b)] h) (.returned (some (.int (BitVec.ofNat 32 cs.length))) h) := by
+  obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
+  refine runs_virtual_of_select hobj hg hQ.sbLength rfl
+    ((java_lang_StringBuilder.«length».correct Q _ _ _).2 ?_)
+  simp only [AReaches, java_lang_StringBuilder.«length».step, java_lang_StringBuilder.«length».step_b0]
+  refine ARun.callRet (rv := some (.int (BitVec.ofNat 32 cs.length))) ?_ rfl ARun.halt
+  refine runs_special hQ.asbLength rfl
+    ((java_lang_AbstractStringBuilder.«length».correct Q _ _ _).2 ?_)
+  simp only [AReaches, java_lang_AbstractStringBuilder.«length».step, java_lang_AbstractStringBuilder.«length».step_b0,
+    Heap.withField, Heap.withObj, hobj, hf3, RetTy.proj]
+  exact ARun.halt
+
+
+/-- A getter of a builder (`getValue`, `isLatin1()`) called virtually: the inherited method's body. -/
+theorem sbc_getValue {Q : Program} (hQ : SBProg Q) {h : Heap} {b va cap : Nat} {cs : List Nat} (hsb : SBC h b va cs cap) :
+    Runs Q (.invoke (.virtual 8276) [.ref (.addr b)] h) (.returned (some (.ref (.addr va))) h) := by
+  obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
+  refine runs_virtual_of_select hobj hQ.getValueSel hQ.getValue rfl
+    ((java_lang_AbstractStringBuilder.«getValue».correct Q _ _ _).2 ?_)
+  simp only [AReaches, java_lang_AbstractStringBuilder.«getValue».step, java_lang_AbstractStringBuilder.«getValue».step_b0,
+    Heap.withField, Heap.withObj, hobj, hf0, RetTy.proj]
+  exact ARun.halt
+
+theorem sbc_isLatin1 {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b va cap : Nat} {cs : List Nat} (hsb : SBC h b va cs cap) :
+    Runs Q (.invoke (.virtual 8285) [.ref (.addr b)] h) (.returned (some (.int 1#32)) h) := by
+  obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
+  refine runs_virtual_of_select hobj hQ.asbIsLatin1Sel hQ.asbIsLatin1 rfl
+    ((java_lang_AbstractStringBuilder.«isLatin1__Z».correct Q _ _ _).2 ?_)
+  simp only [AReaches, java_lang_AbstractStringBuilder.«isLatin1__Z».step, java_lang_AbstractStringBuilder.«isLatin1__Z».step_b0,
+    Heap.withField, Heap.withObj, hobj, hf1, RetTy.proj]
+  refine ARun.callRet (isLatin1B_calls hQ hr) rfl ?_
+  exact ARun.halt
+
+
+/-- `Arrays.copyOfRange(value, 0, n)` of the array of a builder, `n` below its length: a new array with the first `n` bytes. -/
+theorem copyOfRange_any {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {va : Nat} {data : Array I32}
+    (harr : h.get? va = some (.iarr .byte data)) (n : Nat) (hn : n < data.size) (hsz : data.size < 2 ^ 31) :
+    Calls Q 3424 java_util_Arrays.«copyOfRange_ABII_AB».id [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 n)] h
+      (.returned (some (.ref (.addr h.size)))
+        ((h.alloc (.iarr .byte (Array.replicate n 0#32))).put h.size
+          (.iarr .byte (copyWithin data 0 (Array.replicate n 0#32) 0 n)))) := by
+  rw [java_util_Arrays.«copyOfRange_ABII_AB».calls_iff_of Q _ _ _ h (glue hQ.copyOfRange hQ.arrays hr.arrays)]
+  have hnn : (BitVec.ofNat 32 n).toNat = n := by simp [BitVec.toNat_ofNat]; omega
+  simp only [AReaches, java_util_Arrays.«copyOfRange_ABII_AB».step, java_util_Arrays.«copyOfRange_ABII_AB».step_b0,
+    decide_true, Bool.not_true, Bool.cond_false]
+  refine ARun.jump ?_
+  have hne : decide (BitVec.ofNat 32 n = BitVec.ofNat 32 data.size) = false := by
+    apply decide_eq_false; intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_ofNat] at this; omega
+  simp only [java_util_Arrays.«copyOfRange_ABII_AB».step, java_util_Arrays.«copyOfRange_ABII_AB».step_b2,
+    Heap.withArrLen, harr, hne, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  have hsle : BitVec.sle 0#32 (BitVec.ofNat 32 n - 0#32) = true := by
+    simp [BitVec.sle_eq_decide, toInt_ofNat_small (show n < 2 ^ 31 by omega)]
+  simp only [java_util_Arrays.«copyOfRange_ABII_AB».step, java_util_Arrays.«copyOfRange_ABII_AB».step_b10, hsle,
+    Bool.cond_true]
+  refine ARun.jump ?_
+  have hslt : BitVec.slt (BitVec.ofNat 32 n - 0#32) 0#32 = false := by
+    simp [BitVec.slt_eq_decide, toInt_ofNat_small (show n < 2 ^ 31 by omega)]
+  have g1 : (h.alloc (.iarr .byte (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n - 0#32)) 0#32))).get? va =
+      some (.iarr .byte data) := by rw [get?_alloc_lt (get?_lt harr)]; exact harr
+  simp only [java_util_Arrays.«copyOfRange_ABII_AB».step, java_util_Arrays.«copyOfRange_ABII_AB».step_b30, hslt,
+    Bool.cond_false, Heap.withArrLen, g1]
+  have hm := min_int hQ (BitVec.ofNat 32 data.size - 0#32) (BitVec.ofNat 32 n - 0#32)
+    (h := h.alloc (.iarr .byte (Array.replicate (BitVec.toNat (BitVec.ofNat 32 n - 0#32)) 0#32))) hr.math
+  have hmin : BitVec.slt (BitVec.ofNat 32 n - 0#32) (BitVec.ofNat 32 data.size - 0#32) = true := by
+    simp [BitVec.slt_eq_decide, toInt_ofNat_small (show n < 2 ^ 31 by omega), toInt_ofNat_small hsz]; omega
+  simp only [hmin, Bool.cond_true] at hm
+  refine ARun.callRet hm rfl ?_
+  simp only [BitVec.sub_zero, hnn] at *
+  have hsys : (h.alloc (.iarr .byte (Array.replicate n 0#32))).started 2322 = true := hr.system
+  have hc := arraycopy_runs hQ hsys g1 (get?_alloc_self h _) n (by omega) (by simp) (by omega)
+  refine ARun.callRet (rv := none) hc rfl ?_
+  exact ARun.halt
+
+
+
+/-- **`toString()`** of a builder of any capacity with 1 or more `LATIN1` characters and room for one more: a new string, at `h.size`, with
+    those characters, in a new array at `h.size + 1`; the rest of the heap as it was. -/
+theorem sbc_toString {Q : Program} (hQ : SBProg Q) {h : Heap} (hr : SBReady h) {b va cap : Nat} {cs : List Nat} (hsb : SBC h b va cs cap)
+    (hne : cs ≠ []) (hroom : cs.length < cap) :
+    ∃ h' data', Runs Q (.invoke (.virtual 9779) [.ref (.addr b)] h) (.returned (some (.ref (.addr h.size))) h') ∧
+      StrFields h' h.size (h.size + 1) 0#32 data' ∧ fieldUnits 0#32 data' = cs ∧ Frame h h' h.size ∧
+      h'.size = h.size + 2 ∧
+      ∀ (i : Nat) (hi : i < cs.length), data'[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i]))) := by
+  obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
+  obtain ⟨data, harr, hcap, hdata⟩ := hsb.arr
+  have hbs := get?_lt hobj
+  have hvs := get?_lt harr
+  have hlen : 0 < cs.length := List.length_pos_iff.mpr hne
+  have hshort := hsb.small
+  have hsm : cap ≤ 2147483639 := hsb.small
+  let n := cs.length
+  have hsbA : SBC (h.alloc (.obj 1 strZero)) b va cs cap := by
+    refine ⟨⟨fs, by rw [get?_alloc_lt hbs]; exact hobj, hfs4, hf0, hf1, hf3⟩,
+      ⟨data, by rw [get?_alloc_lt hvs]; exact harr, hcap, hdata⟩, hsb.fits, hsb.small, hsb.chars, hsb.ne⟩
+  have hrA : SBReady (h.alloc (.obj 1 strZero)) := hr.of_statics rfl rfl
+  have hs0 : (h.alloc (.obj 1 strZero)).get? h.size = some (.obj 1 strZero) := get?_alloc_self _ _
+  -- the heap after the store of the coder
+  let h1 := (h.alloc (.obj 1 strZero)).put h.size
+    (.obj 1 (strZero.setIfInBounds 1 (.int (BitVec.signExtend 32 (BitVec.setWidth 8 0#32)))))
+  have hs1 : h1.size = h.size + 1 := by simp [h1, size_put, size_alloc]
+  have harr1 : h1.get? va = some (.iarr .byte data) := by
+    rw [get?_put_ne (by omega), get?_alloc_lt hvs]; exact harr
+  have hr1 : SBReady h1 := hr.of_statics rfl rfl
+  have hc := copyOfRange_any hQ hr1 harr1 n (by omega) (by omega)
+  rw [hs1] at hc
+  refine ⟨sbString h data n, copyWithin data 0 (Array.replicate n 0#32) 0 n, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine runs_virtual_of_select hobj hQ.sbToStringSel hQ.sbToString rfl
+      ((java_lang_StringBuilder.«toString».correct Q _ _ _).2 ?_)
+    simp only [AReaches, java_lang_StringBuilder.«toString».step, java_lang_StringBuilder.«toString».step_b0]
+    refine ARun.callRet (sbc_length hQ hsb 9767 hQ.sbLengthSel) rfl ?_
+    have hn0 : decide (BitVec.ofNat 32 cs.length = 0#32) = false := by
+      apply decide_eq_false; intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_ofNat] at this; omega
+    simp only [hn0, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [java_lang_StringBuilder.«toString».step, java_lang_StringBuilder.«toString».step_b5]
+    refine ARun.initOk (init_of hQ.string hr.str.started1) ?_
+    rw [show Q.fieldsOf 1 = strZero from hQ.strFields]
+    refine ARun.callRet (rv := none) ?_ rfl ARun.halt
+    refine runs_special hQ.strNew rfl
+      ((java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».correct Q _ _ _ _ _).2 ?_)
+    simp only [AReaches, java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step,
+      java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step_b0]
+    refine ARun.callRet (object_init hQ _ h.size 1 _ hs0 (Or.inl rfl)) rfl ?_
+    refine ARun.callRet (sbc_getValue hQ hsbA) rfl ?_
+    refine ARun.callRet (sbc_length hQ hsbA 8287 hQ.asbLengthSel) rfl ?_
+    refine ARun.callRet (sbc_isLatin1 hQ hrA hsbA) rfl ?_
+    have hne1 : decide ((1#32 : I32) = 0#32) = false := by decide
+    simp only [hne1, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step,
+      java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step_b11, Heap.withObj, hs0]
+    refine ARun.callRet hc rfl ?_
+    have hs2 : ((h1.alloc (.iarr .byte (Array.replicate n 0#32))).put (h.size + 1)
+        (.iarr .byte (copyWithin data 0 (Array.replicate n 0#32) 0 n))).get? h.size =
+        some (.obj 1 (strZero.setIfInBounds 1 (.int (BitVec.signExtend 32 (BitVec.setWidth 8 0#32))))) := by
+      rw [get?_put_ne (by omega), get?_alloc_lt (by omega)]
+      exact get?_put_self (by rw [size_alloc]; omega)
+    simp only [hs2]
+    refine ARun.jump ?_
+    simp only [java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step,
+      java_lang_String.«new_Ljava_lang_AbstractStringBuilderLjava_lang_Void_V».step_b50, sbString, hs1]
+    exact ARun.halt
+  · have hcs : (copyWithin data 0 (Array.replicate n 0#32) 0 n).size = n := by
+      unfold copyWithin; rw [foldl_size _ (fun acc j => by split <;> simp)]; simp
+    refine ⟨⟨(strZero.setIfInBounds 1 (.int (BitVec.signExtend 32 (BitVec.setWidth 8 0#32)))).setIfInBounds 0
+      (.ref (.addr (h.size + 1))), ?_, ?_, ?_⟩, ?_, Or.inl rfl, by rw [hcs]; omega, fun e => absurd e (by decide)⟩
+    · exact get?_put_self (by simp [size_put, size_alloc]; omega)
+    · simp
+    · simp
+    · simp only [sbString]
+      rw [get?_put_ne (by omega)]
+      exact get?_put_self (by simp [size_put, size_alloc])
+  · simp only [fieldUnits, decide_true, Bool.cond_true]
+    apply List.ext_getElem?
+    intro i
+    rw [List.getElem?_map, Array.getElem?_toList, copyWithin_getElem? _ _ _ _ (by omega) (by simp)]
+    by_cases hi : i < n
+    · rw [ite_eq_left_of_eq_true _ _ (eq_true hi), hdata i hi, List.getElem?_eq_getElem hi]
+      simp only [Option.map_some]
+      rw [byte_char _ (hsb.chars _ (List.getElem_mem hi))]
+    · rw [ite_eq_right_of_eq_false _ _ (eq_false hi), List.getElem?_eq_none (by omega)]
+      simp; omega
+  · have hb0 : h.size ≤ (h.alloc (.obj 1 strZero)).size := by rw [size_alloc]; omega
+    have hb1 : h.size ≤ h1.size := by omega
+    exact (((Frame.alloc h _ (Nat.le_refl _)).trans (Frame.put _ h.size _ (Nat.le_refl _))).trans
+      ((Frame.alloc h1 _ hb1).trans (Frame.put _ (h.size + 1) _ (by omega)))).trans (Frame.put _ h.size _ (Nat.le_refl _))
+  · simp [sbString, size_put, size_alloc]
+  · intro i hi
+    rw [copyWithin_getElem? _ _ _ _ (by omega) (by simp), ite_eq_left_of_eq_true _ _ (eq_true hi), hdata i hi]
+
+
 end Specs.JDKString
