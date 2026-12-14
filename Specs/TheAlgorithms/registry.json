@@ -775,13 +775,14 @@
    ],
    "statement": "For non-negative arguments the method returns their least common multiple.",
    "verdict": "refuted",
-   "finding": "(1) Overflow: lcm(2^30, 3) returns 0. (2) lcm(5, 0) throws ArithmeticException (division by zero) while lcm(0, 5) returns 0.",
+   "finding": "(1) Overflow: lcm(2^30, 3) returns 0. (2) lcm(5, 0) throws ArithmeticException (division by zero) while lcm(0, 5) returns 0. For positive arguments whose least common multiple fits in an int, in every environment and every heap, the method returns it.",
    "theorems": [
     "Specs.LeastCommonMultiple.claim_refuted",
     "Specs.LeastCommonMultiple.claim_refuted_by_zero",
     "Specs.LeastCommonMultiple.counterexample_overflow",
     "Specs.LeastCommonMultiple.counterexample_zero_second",
-    "Specs.LeastCommonMultiple.zero_first_returns_zero"
+    "Specs.LeastCommonMultiple.zero_first_returns_zero",
+    "Specs.LeastCommonMultiple.holds_without_overflow"
    ],
    "counterexamples": [
     {
@@ -798,6 +799,11 @@
      ],
      "jvm": "threw java/lang/ArithmeticException msg:2f206279207a65726f"
     }
+   ],
+   "lemmas": [
+    "Specs.LeastCommonMultiple.loop",
+    "Specs.LeastCommonMultiple.srem_ofNat",
+    "Specs.LeastCommonMultiple.ofNat_toInt"
    ]
   },
   {
