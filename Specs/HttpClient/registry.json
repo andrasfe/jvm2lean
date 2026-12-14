@@ -1606,6 +1606,48 @@
     "Specs.HttpCaps.lowHeap_facts",
     "Specs.HttpCaps.lowHeap_str"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.addHeaderFromString.capitals",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.String.toLowerCase"
+   ],
+   "statement": "addHeaderFromString(line) on a header line whose name (tchars) has capitals, the parser's map new, for a locale whose language is not the interned \"tr\", \"az\" or \"lt\": the value goes in a new list under the name lowered (a new string, 'A'-'Z' to 'a'-'z') in the map (FiledC); resumeOrSecondCR on the CR after such a line files it so (resumeOrSecondCR_crC); and what HttpHeaders.of needs then holds with the lowered name as the key (oneReady_of_filedC).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.addHeaderFromString_caps",
+    "Specs.HttpCaps.resumeOrSecondCR_crC",
+    "Specs.HttpCaps.oneReady_of_filedC"
+   ],
+   "lemmas": [
+    "Specs.HttpCaps.FiledC.parser",
+    "Specs.HttpCaps.FiledC.map",
+    "Specs.HttpCaps.FiledC.table",
+    "Specs.HttpCaps.FiledC.node",
+    "Specs.HttpCaps.FiledC.name",
+    "Specs.HttpCaps.FiledC.list",
+    "Specs.HttpCaps.FiledC.elems",
+    "Specs.HttpCaps.FiledC.value",
+    "Specs.HttpCaps.AddPreC.bv",
+    "Specs.HttpCaps.AddPreC.colon",
+    "Specs.HttpCaps.AddPreC.one",
+    "Specs.HttpCaps.AddPreC.lt",
+    "Specs.HttpCaps.AddPreC.name",
+    "Specs.HttpCaps.AddPreC.fiLt",
+    "Specs.HttpCaps.AddPreC.pre",
+    "Specs.HttpCaps.AddPreC.c65",
+    "Specs.HttpCaps.AddPreC.c90",
+    "Specs.HttpCaps.AddPreC.cut",
+    "Specs.HttpCaps.AddPreC.l1",
+    "Specs.HttpCaps.AddPreC.val",
+    "Specs.HttpCaps.AddPreC.ok",
+    "Specs.HttpCaps.tchar_lt",
+    "Specs.HttpCaps.lowc_gt",
+    "Specs.HttpCaps.ubyte_lowered"
+   ]
   }
  ]
 }
