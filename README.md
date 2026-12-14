@@ -281,7 +281,8 @@ has `new ProtocolException(message)`). `Specs/HttpBadStatus.lean` proves the fir
 `parse_shortStatus`, and a code below 100, `parse_lowCode`). `Specs/HttpBadName.lean` proves the same for a
 field whose name is not a token: `Invalid header name "…"` (`parse_badName`). `Specs/HttpChar.lean` formats a
 `Character` (`%s` of any object whose `toString()` is known) and proves `parse` on a head whose empty line is a
-CR and then not an LF: `Unexpected "…", after status line CR` (`parse_badEndCR`). `Specs/HttpLong.lean` lifts the
+CR and then not an LF: `Unexpected "…", after status line CR` (`parse_badEndCR`), and on a head with a field
+whose last CR is not followed by an LF: `Unexpected "…", after CR LF CR` (`parse_oneFieldBadEnd`). `Specs/HttpLong.lean` lifts the
 limit of 16 characters on the status line: the parser's builder grows as the line is read, and `parse` of a
 head without fields takes a status line of any length (`parse_longNoFields`), a head with one field a status
 line and a field line of any length (`parse_oneFieldLong`). The evidence is in

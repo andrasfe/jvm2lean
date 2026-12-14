@@ -2835,18 +2835,23 @@
    "id": "Http1HeaderParser.resumeOrEndHeaders.bad",
    "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
    "evidence": [
-    "jdk.Http1HeaderParser.endLF",
+    "jdk.Character.toString",
     "jdk.Character.valueOf",
-    "jdk.Http1HeaderParser.protocolException",
-    "jdk.Character.toString"
+    "jdk.Http1HeaderParser.endLF",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException"
    ],
-   "statement": "resumeOrEndHeaders(input) in state HEADER_FOUND_CR_LF_CR on a character c other than LF, below 128: the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after CR LF CR. Nothing else that was there changes but the buffer.",
+   "statement": "resumeOrEndHeaders(input) in state HEADER_FOUND_CR_LF_CR on a character c other than LF, below 128: the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after CR LF CR. Nothing else that was there changes but the buffer. So parse(input) on a new parser, the buffer holding a status line (12 characters or more), CR LF, a field's line, CR LF, CR and a character other than LF (below 128), throws that exception.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpChar.resumeOrEndHeaders_bad"
+    "Specs.HttpChar.resumeOrEndHeaders_bad",
+    "Specs.HttpChar.parse_oneFieldBadEnd"
    ],
    "lemmas": [
-    "Specs.HttpChar.endLFFmt_facts"
+    "Specs.HttpChar.endLFFmt_facts",
+    "Specs.HttpChar.LatinLitOK.keepTy",
+    "Specs.HttpChar.ParseReady.keepTy",
+    "Specs.HttpChar.iter_11_threw"
    ]
   }
  ]
