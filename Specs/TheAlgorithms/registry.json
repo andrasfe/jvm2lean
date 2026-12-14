@@ -463,6 +463,36 @@
     904
    ],
    "quote": "int prefLength = oldLength + Math.max(minGrowth, prefGrowth); // might overflow if (0 < prefLength && prefLength <= SOFT_MAX_ARRAY_LENGTH) { return prefLength;"
+  },
+  {
+   "id": "FindMax.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/FindMax.java",
+   "lines": [
+    12,
+    12
+   ],
+   "quote": "@return the maximum value stored in the input array"
+  },
+  {
+   "id": "FindMax.javadoc.exception",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/FindMax.java",
+   "lines": [
+    11,
+    11
+   ],
+   "quote": "@exception IllegalArgumentException input array is empty"
+  },
+  {
+   "id": "FindMaxTest.empty",
+   "kind": "test",
+   "file": "src/test/java/com/thealgorithms/maths/FindMaxTest.java",
+   "lines": [
+    26,
+    26
+   ],
+   "quote": "assertThrows(IllegalArgumentException.class, () -> FindMax.findMax(new int[] {}));"
   }
  ],
  "claims": [
@@ -1377,6 +1407,36 @@
     "Specs.JDKString.clone_bytes_runs",
     "Specs.JDKString.copyOfRange_full",
     "Specs.JDKString.nativeCall_clone"
+   ]
+  },
+  {
+   "id": "FindMax.findMax.returns_max",
+   "method": "com/thealgorithms/maths/FindMax.findMax:([I)I",
+   "evidence": [
+    "FindMax.javadoc.return"
+   ],
+   "statement": "For every non-empty int array (of fewer than 2^31 elements), in every environment and every heap, the method returns one of the array's elements, none of the elements is greater, and the heap is left as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.FindMax.returns_max"
+   ],
+   "lemmas": [
+    "Specs.FindMax.loop",
+    "Specs.FindMax.toInt_ofNat_small",
+    "Specs.FindMax.sle_ofNat"
+   ]
+  },
+  {
+   "id": "FindMax.findMax.empty_rejected",
+   "method": "com/thealgorithms/maths/FindMax.findMax:([I)I",
+   "evidence": [
+    "FindMax.javadoc.exception",
+    "FindMaxTest.empty"
+   ],
+   "statement": "For an empty int array the method throws a new IllegalArgumentException whose message is the interned string \"Array must be non-empty.\", in every environment and in every heap in which IllegalArgumentException is initialised and Throwable's statics are as its initialiser leaves them, leaving the objects there were as they were.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.FindMax.empty_throws"
    ]
   }
  ]

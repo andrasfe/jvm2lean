@@ -49,6 +49,11 @@ DOMAINS = {
     # HexToOct.hexToDecimal.value: strings whose upper-case form is of hexadecimal digits
     "com/thealgorithms/conversions/HexToOct.hexToDecimal:(Ljava/lang/String;)I":
         [[s(t)] for t in ("0", "7", "9", "A", "f", "10", "1a", "FF", "abc", "7FFF", "8000", "FFFF", "12345678", "7fffffff", "80000000", "FFFFFFFF", "123456789")],
+    # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
+    "com/thealgorithms/maths/FindMax.findMax:([I)I":
+        [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in
+         ([], [1], [-5], [3, 1, 2], [1, 2, 3], [2, 3, 1], [5, 5, 5], [-1, 0], [0, -1], [2147483647, -2147483648],
+          [-2147483648], [-2147483648, -2147483647], [-3, -7, -1], [9, 8, 7, 6], [1, 9, 2, 8, 3, 7], [4, 4, 9, 9, 1])],
     # AlternativeStringArrange.arrange.equal: LATIN1 strings of the same length, 1 to 7
     "com/thealgorithms/strings/AlternativeStringArrange.arrange:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;":
         [[s(a), s(b)] for a, b in (("a", "b"), ("ab", "cd"), ("abc", "xyz"), ("aaaa", "bbbb"), ("hello!!", "WORLD??"), ("été", "ßßß"), ("1234567", "7654321"))],
