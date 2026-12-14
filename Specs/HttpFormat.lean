@@ -1351,4 +1351,25 @@ theorem ensureCapacity_gen {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SB
     Gen.java_lang_AbstractStringBuilder.«ensureCapacityNewCoder».step_b53]
   exact ARun.halt
 
+/-- **`s.getBytes(dst, at, LATIN1)`** of a `LATIN1` string: its bytes copied into `dst` at `at`. -/
+theorem getBytes_latin1 (env : Env) {h : Heap} {a sva v : Nat} {data d : Array I32} (hr : SBReady h)
+    (hf : StrFields h a sva 0#32 data) (hv : h.get? v = some (.iarr .byte d)) (at' : Nat) (hroom : at' + data.size ≤ d.size)
+    (hd : d.size < 2 ^ 31) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 9614) [.ref (.addr a), .ref (.addr v), .int (BitVec.ofNat 32 at'), .int 0#32] h)
+      (.returned none (h.put v (.iarr .byte (copyWithin data 0 d at' data.size)))) := by
+  have hQ := strProg_http env
+  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
+  refine runs_virtual_of_select hobj (show (GenHttp.Prog env).select 1 9614 = some 9614 by kernel_rfl)
+    (GenHttp.java_lang_String.«getBytes_ABIB_V».at_prog env) rfl ((GenHttp.java_lang_String.«getBytes_ABIB_V».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_String.«getBytes_ABIB_V».step, GenHttp.java_lang_String.«getBytes_ABIB_V».step_b0]
+  refine ARun.callRet (coder_runs hQ hr.str hf) rfl ?_
+  simp only [decide_true, Bool.not_true, Bool.cond_false]
+  refine ARun.jump ?_
+  have hz : BitVec.ofNat 32 at' <<< ((0#32 : I32) &&& 31#32) = BitVec.ofNat 32 at' := by simp
+  simp only [GenHttp.java_lang_String.«getBytes_ABIB_V».step, GenHttp.java_lang_String.«getBytes_ABIB_V».step_b4, Heap.withField, Heap.withObj, hobj, h0, RetTy.proj, Heap.withArrLen, hf.arr, hz]
+  refine ARun.callRet (arraycopyAt_runs env hr.system hf.arr hv 0 at' data.size (by omega) hroom hf.small hd) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_String.«getBytes_ABIB_V».step, GenHttp.java_lang_String.«getBytes_ABIB_V».step_b25]
+  exact ARun.halt
+
 end Specs.HttpFormat
