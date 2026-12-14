@@ -299,7 +299,8 @@ limit of 16 characters on the status line: the parser's builder grows as the lin
 head without fields takes a status line of any length (`parse_longNoFields`), a head with one field a status
 line and a field line of any length (`parse_oneFieldLong`), and `Specs/HttpTwoLong.lean` a head with two fields
 of any length (`parse_twoFieldsLong`), `Specs/HttpRepeatLong.lean` one with a name given twice (`parse_sameNameLong`),
-`Specs/HttpCapsLong.lean` names with capitals (`parse_oneFieldCLong`, `parse_twoFieldsCLong`). The evidence is in
+`Specs/HttpCapsLong.lean` names with capitals (`parse_oneFieldCLong`, `parse_twoFieldsCLong`),
+`Specs/HttpCollLong.lean` two names in one bucket (`parse_collFieldsLong`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
