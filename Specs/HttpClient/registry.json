@@ -2574,12 +2574,16 @@
     "jdk.Http1HeaderParser.lowCode",
     "jdk.Http1HeaderParser.protocolException"
    ],
-   "statement": "readStatusLineFeed's three throws of protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine) — the line does not start with HTTP/1., it is shorter than 12 characters, its code is below 100 — are the same code: with the parser's statusLine a LATIN1 string, they throw a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \".",
+   "statement": "readStatusLineFeed's three throws of protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine) — the line does not start with HTTP/1., it is shorter than 12 characters, its code is below 100 — are the same code: with the parser's statusLine a LATIN1 string, they throw a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \". So readStatusLineFeed(input), its LF read, throws that exception on a status line that starts with HTTP/1. but has 7 to 11 characters, and on one HTTP/1.x DDD... of at least 12 characters whose code DDD (three digits) is below 100.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpProto.statusThrow_runs"
    ],
-   "lemmas": []
+   "lemmas": [
+    "Specs.HttpProto.latinLitOK_of_kept",
+    "Specs.HttpProto.readStatusLineFeed_lowCode",
+    "Specs.HttpProto.readStatusLineFeed_short"
+   ]
   }
  ]
 }

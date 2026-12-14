@@ -18,7 +18,7 @@ set_option maxRecDepth 100000
 namespace Specs.HttpProto
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
-  Specs.HttpHeadersOf Specs.HttpNull Specs.HttpFormat Specs.JDKStartsWith
+  Specs.HttpHeadersOf Specs.HttpNull Specs.HttpFormat Specs.JDKStartsWith Specs.JDKInteger Specs.JDKSubstring
 
 /-- The heap after the native `fillInStackTrace(int)` on the `ProtocolException` at `a`. -/
 abbrev pRecorded (h : Heap) (a : Nat) (fs : Array Value) : Heap :=
@@ -596,8 +596,21 @@ theorem readStatusLineFeed_badPrefix (env : Env) {h : Heap} {p b hb sbA va e0 ia
     `throw protocolException("Invalid status line: \"%s\"", statusLine)` with the parser's
     `statusLine` a `LATIN1` string of bytes `d1` — a new `ProtocolException` whose message is
     `Invalid status line: "`, the line, `"`. -/
+theorem latinLitOK_of_kept {h H : Heap} {p b : Nat} {pfs bfs : Array Value} (k : Kept h H p b)
+    (hstr : H.strings.lookup (utf16 badFmt) = h.strings.lookup (utf16 badFmt)) (hl : LatinLitOK h badFmt)
+    (hp : h.get? p = some (.obj 12176 pfs)) (hb : h.get? b = some (.obj 2935 bfs)) : LatinLitOK H badFmt := by
+  unfold LatinLitOK
+  rw [hstr]
+  rcases hl with hn | ⟨a, va', hs, hf⟩
+  · exact Or.inl hn
+  · obtain ⟨fs0, hobj0, _⟩ := hf.obj
+    have nap : a ≠ p := fun e => by rw [e, hp] at hobj0; cases hobj0
+    have nab : a ≠ b := fun e => by rw [e, hb] at hobj0; cases hobj0
+    have nvp : va' ≠ p := fun e => by have := hf.arr; rw [e, hp] at this; cases this
+    have nvb : va' ≠ b := fun e => by have := hf.arr; rw [e, hb] at this; cases this
+    exact Or.inr ⟨a, va', hs, k.strFields hf nap nab nvp nvb⟩
+
 theorem statusThrow_runs (env : Env) {H : Heap} {p S1 e0 ia loc f : Nat} {pf : Array Value} {d1 : Array I32}
-    (input : Ref) (c : I32)
     (hr : SBGrowReady H) (hlF : LatinLitOK H badFmt) (hPR : ProtoReady H) (hR : ParseReady H e0 ia)
     (hLR : LocaleReady H loc) (hff : ∃ cs, H.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
     (hits : H.started 3419 = true) (hfl : H.started 3532 = true)
@@ -605,9 +618,9 @@ theorem statusThrow_runs (env : Env) {H : Heap} {p S1 e0 ia loc f : Nat} {pf : A
     (hp : H.get? p = some (.obj 12176 pf)) (hp1 : pf[1]? = some (.ref (.addr S1)))
     (hsf : StrFields H S1 (S1 + 1) 0#32 d1) (hbv : ByteVals d1) (hL : 8 * (16 + 25 + d1.size) + 16 ≤ softMax) :
     ∃ Y e r d' fs',
-      AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b56 (.addr p) input c) H (.threw e Y) ∧
-      AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b72 (.addr p) input c) H (.threw e Y) ∧
-      AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b108 (.addr p) input c) H (.threw e Y) ∧
+      (∀ input c, AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b56 (.addr p) input c) H (.threw e Y)) ∧
+      (∀ input c, AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b72 (.addr p) input c) H (.threw e Y)) ∧
+      (∀ input c, AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b108 (.addr p) input c) H (.threw e Y)) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
       fieldUnits 0#32 d' = utf16 "Invalid status line: \"" ++ lineFrom d1 0 d1.size ++ utf16 "\"" ∧
       (∀ x, x < H.size → Y.get? x = H.get? x) ∧ Y.statics = H.statics ∧ Y.done = H.done := by
@@ -644,7 +657,8 @@ theorem statusThrow_runs (env : Env) {H : Heap} {p S1 e0 ia loc f : Nat} {pf : A
   have h8ap : H8a.get? p = some (.obj 12176 pf) := by rw [keepF p (by have := get?_lt hp; omega), belowF p (get?_lt hp)]; exact hp
   have hsub : (GenHttp.Prog env).subTy (.cls 1) (.cls 0) = true := by kernel_rfl
   have e1 : (Array.replicate (BitVec.toNat 1#32) Ref.null).setIfInBounds (BitVec.toNat 0#32) (Ref.addr S1) = #[.addr S1] := rfl
-  have run56 : AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b56 (.addr p) input c) H (.threw H8.size Y) := by
+  have run56 : ∀ input c, AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b56 (.addr p) input c) H (.threw H8.size Y) := by
+    intro input c
     simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b56, show BitVec.slt (1#32 : I32) 0#32 = false by decide, Bool.cond_false]
     rw [← eF, ← efr, ← eH8a]
     simp only [Heap.withField, Heap.withObj, h8ap, hp1, RetTy.proj, Heap.withRArr]
@@ -662,5 +676,349 @@ theorem statusThrow_runs (env : Env) {H : Heap} {p S1 e0 ia loc f : Nat} {pf : A
     by rw [hstY, st8], by rw [hdnY, dn8]⟩
   have g8 : H.size < H8.size := by rw [eH8, size_put, eH8a, size_alloc]; have := grF; omega
   rw [hkY x (by omega), kH x hx]
+
+/-- **`readStatusLineFeed(input)`** after a status line that starts with `HTTP/1.` but has fewer
+    than 12 characters: it throws a new `ProtocolException` whose message is
+    `Invalid status line: "`, the line, `"`. -/
+theorem readStatusLineFeed_short (env : Env) {h : Heap} {p b hb sbA va e0 ia loc f : Nat} {cs : List Nat}
+    {pos lim off : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64} {x y : Ref}
+    (hr : SBGrowReady h) (hl : LitOK h) (hlF0 : LatinLitOK h badFmt)
+    (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre5 : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hp : h.get? p = some (.obj 12176 pfs)) (hpsz : 7 ≤ pfs.size) (hp0 : pfs[0]? = some (.ref (.addr sbA)))
+    (hp5 : pfs[5]? = some (.long S)) (hp6 : pfs[6]? = some (.ref x))
+    (hst : h.staticsOf? 12181 = some vs) (hy : vs[3]? = some (.ref y)) (hxy : x ≠ y)
+    (hsb : SB h sbA va cs) (hlen : 7 ≤ cs.length) (hshort : cs.length < 12) (hpre : cs.take 7 = lit)
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim) (hlf : ubyte data (pos + off) = 10) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».id) [.ref (.addr p), .ref (.addr b)] h) (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Invalid status line: \"" ++ cs ++ utf16 "\"" ∧
+      (∀ x, x < h.size → x ≠ p → x ≠ b → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
+  have hrS := hr.toSBReady
+  have hA := hr.support
+  -- the objects
+  have hbo := hB.obj
+  have npb : p ≠ b := fun e => by rw [e, hbo] at hp; cases hp
+  have hps := get?_lt hp
+  have nphb : p ≠ hb := fun e => by have := hB.fdata; rw [← e, hp] at this; cases this
+  obtain ⟨sfs, sobj, _⟩ := hsb.obj
+  obtain ⟨sdata, sarr, _⟩ := hsb.arr
+  have nsb : sbA ≠ b := fun e => by rw [e, hbo] at sobj; cases sobj
+  have nvb : va ≠ b := fun e => by rw [e, hbo] at sarr; cases sarr
+  have hshort := hsb.short
+  have hne : cs ≠ [] := by intro e; rw [e] at hlen; simp at hlen
+  -- (b6) the LF
+  let H1 := advanced h b fs pos
+  have k1 : Kept h H1 p b := (Kept.refl h p b).put b _ (Or.inr (Or.inl rfl))
+  have h1p : H1.get? p = some (.obj 12176 pfs) := by simp only [H1, advanced]; rw [get?_put_ne npb]; exact hp
+  have hsb1 : SB H1 sbA va cs := hsb.frame (by simp only [H1, advanced]; rw [get?_put_ne nsb])
+    (by simp only [H1, advanced]; rw [get?_put_ne nvb])
+  have hs1 : H1.size = h.size := size_put _ _ _
+  -- (b30) the line as a string
+  obtain ⟨H2, d1, hts, hsf2, hu, fr2, hsz2, hbytes⟩ := sb_toString (sbProg_http env) (k1.sbReady hrS) hsb1 hne
+  have k2 : Kept h H2 p b := k1.frame fr2
+  have h2p : H2.get? p = some (.obj 12176 pfs) := by rw [fr2.below p (by omega)]; exact h1p
+  let S1 := H1.size
+  let pfs1 := pfs.setIfInBounds 1 (.ref (.addr S1))
+  let H3 := H2.put p (.obj 12176 pfs1)
+  have k3 : Kept h H3 p b := k2.put p _ (Or.inl rfl)
+  have h3p : H3.get? p = some (.obj 12176 pfs1) := get?_put_self (get?_lt h2p)
+  have hsf3 : StrFields H3 S1 (S1 + 1) 0#32 d1 := by
+    obtain ⟨f0, o0, rest⟩ := hsf2.obj
+    exact ⟨⟨f0, by simp only [H3]; rw [get?_put_ne (by omega)]; exact o0, rest⟩,
+      by simp only [H3]; rw [get?_put_ne (by omega)]; exact hsf2.arr, hsf2.coder01, hsf2.small, hsf2.even⟩
+  have hd1 : d1.size = cs.length := by
+    have := fieldUnits_length (data := d1) (Or.inl rfl); rw [hu] at this; simpa using this.symm
+  have hlen3 := length_runs (strProg_http env) (k3.sbReady hrS).str hsf3
+  rw [hu] at hlen3
+  let pfs2 := pfs1.setIfInBounds 5 (.long ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)))
+  let H4 := H3.put p (.obj 12176 pfs2)
+  have k4 : Kept h H4 p b := k3.put p _ (Or.inl rfl)
+  have hr4 : SBReady H4 := k4.sbReady hrS
+  have h4p : H4.get? p = some (.obj 12176 pfs2) := get?_put_self (get?_lt h3p)
+  let H5 := sbMade H4
+  obtain ⟨fr5, hsz5⟩ := sbMade_frame H4
+  have k5 : Kept h H5 p b := k4.frame fr5
+  have h5p : H5.get? p = some (.obj 12176 pfs2) := by rw [fr5.below p (by have := k4.grows; omega)]; exact h4p
+  let pfs3 := pfs2.setIfInBounds 0 (.ref (.addr H4.size))
+  let H6 := H5.put p (.obj 12176 pfs3)
+  have k6 : Kept h H6 p b := k5.put p _ (Or.inl rfl)
+  have h6p : H6.get? p = some (.obj 12176 pfs3) := get?_put_self (get?_lt h5p)
+  have str6 : H6.strings = h.strings := by
+    show (H5.put p _).strings = h.strings
+    rw [show (H5.put p (.obj 12176 pfs3)).strings = H5.strings from rfl, fr5.strings, show H4.strings = H2.strings from rfl,
+      fr2.strings]; rfl
+  have hl6 : LitOK H6 := k6.litOK str6 hl hp hbo
+  obtain ⟨vL, hsfL, st7, dn7, below7, gr7, _⟩ := intern_lit hl6
+  let H7 := (H6.intern "HTTP/1.").2
+  have k7 : Kept h H7 p b := ⟨st7.trans k6.statics, dn7.trans k6.done,
+    fun a ha hpa hba => (below7 a (by have := k6.grows; omega)).trans (k6.objs a ha hpa hba), Nat.le_trans k6.grows gr7,
+    (intern_mirrors H6 "HTTP/1.").trans k6.mirrors⟩
+  have hr7 : SBReady H7 := k7.sbReady hrS
+  have h7p : H7.get? p = some (.obj 12176 pfs3) := by rw [below7 p (by have := k6.grows; omega)]; exact h6p
+  have hS1 : S1 + 1 < H4.size := by
+    have := hsz2; have g3 : H3.size = H2.size := size_put _ _ _; have g4 : H4.size = H3.size := size_put _ _ _
+    simp only [S1]; omega
+  have g6 : S1 + 1 < H6.size := by
+    simp only [H6, H5, size_put]; rw [hsz5]; omega
+  have hsf7 : StrFields H7 S1 (S1 + 1) 0#32 d1 := by
+    obtain ⟨f0, o0, rest⟩ := hsf3.obj
+    have e1 : H7.get? S1 = H3.get? S1 := by
+      rw [below7 S1 (by omega)]
+      simp only [H6]; rw [get?_put_ne (by omega), fr5.below S1 (by omega)]
+      simp only [H4]; rw [get?_put_ne (by omega)]
+    have e2 : H7.get? (S1 + 1) = H3.get? (S1 + 1) := by
+      rw [below7 (S1 + 1) g6]
+      simp only [H6]; rw [get?_put_ne (by omega), fr5.below (S1 + 1) (by omega)]
+      simp only [H4]; rw [get?_put_ne (by omega)]
+    exact ⟨⟨f0, by rw [e1]; exact o0, rest⟩, by rw [e2]; exact hsf3.arr, hsf3.coder01, hsf3.small, hsf3.even⟩
+  obtain ⟨_, _, hbsz, _⟩ := lit_facts
+  have hsw := startsWith_runs (swProg_http env) hr7.str (by
+      have : H7.started 5452 = h.started 5452 := by simp [Heap.started, Heap.staticsOf?, k7.statics, k7.done]
+      rw [this]; exact hA)
+    hsf7 hsfL (by omega) (by omega)
+  rw [hbsz, sameFrom_lit (by omega) hpre hbytes] at hsw
+  have hlen7 := length_runs (strProg_http env) hr7.str hsf7
+  rw [hu] at hlen7
+  have f1_1 : pfs1[1]? = some (.ref (.addr S1)) := setIf_self (by omega)
+  have f1_5 : pfs1[5]? = some (.long S) := by rw [setIf_other (by decide)]; exact hp5
+  have f3_1 : pfs3[1]? = some (.ref (.addr S1)) := by
+    simp only [pfs3, pfs2]; rw [setIf_other (by decide), setIf_other (by decide)]; exact f1_1
+  have hlFk : LatinLitOK H7 badFmt := latinLitOK_of_kept k7 (by simp only [H7]; rw [intern_lookup' (by decide), str6]) hlF0 hp hbo
+  obtain ⟨Y, e, r, d', fs', -, r72, -, hYe, hY1, hsfY, hfu, hkY, hstY, hdnY⟩ := statusThrow_runs env
+    (hr.of_statics k7.statics k7.done) hlFk (hPR.of_statics k7.statics k7.done) (k7.parseReady hR hp hbo)
+    (hLR.of_statics k7.statics k7.done) (by simp only [Heap.staticsOf?, k7.statics]; exact hff)
+    (by simp only [Heap.started, Heap.staticsOf?, k7.statics, k7.done] at hits ⊢; exact hits)
+    (by simp only [Heap.started, Heap.staticsOf?, k7.statics, k7.done] at hfl ⊢; exact hfl)
+    (by simp only [Heap.staticsOf?, k7.statics]; exact hpre5) h7p f3_1 hsf7 (byteVals_of hd1 hbytes)
+    (by rw [hd1]; unfold softMax; omega)
+  refine ⟨Y, e, r, d', fs', ?_, hYe, hY1, hsfY, by rw [hfu, lineFrom_bytes hd1 hsb.chars hbytes],
+    fun z hz hzp hzb => by rw [hkY z (by have := k7.grows; omega), k7.objs z hz hzp hzb],
+    by rw [hstY, k7.statics], by rw [hdnY, k7.done]⟩
+  · dsimp only [H7, H6, H5, H4, H3, H1, pfs3, pfs2, pfs1, S1] at h1p h2p h3p h4p h5p h6p h7p f1_1 f1_5 f3_1 hsw hlen3 hlen7 hts r72 ⊢
+    refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».correct _ _ _ h _).2 ?_)
+    have hst_h : h.started 12181 = true := by simp [Heap.started, hst]
+    simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b0, Heap.withField, Heap.withObj, hp, hp6, RetTy.proj]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hst_h) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hst, hy, RetTy.proj, show decide (x = y) = false from decide_eq_false hxy,
+      Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b6]
+    refine ARun.callRet (get_runs env hB hlt) rfl ?_
+    rw [hlf]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b9, show decide (BitVec.ofNat 32 10 = 10#32) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b30, Heap.withField, Heap.withObj, h1p, hp0, RetTy.proj]
+    refine ARun.callRet hts rfl ?_
+    simp only [Heap.withObj, Heap.withField, h2p, h3p, f1_5, f1_1, RetTy.proj]
+    refine ARun.callRet hlen3 rfl ?_
+    simp only [Heap.withObj, h3p]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hr4.sb) ?_
+    refine ARun.callRet (rv := none) (sb_new (sbProg_http env) hr4) rfl ?_
+    simp only [Heap.withObj, Heap.withField, h5p, h6p, f3_1, RetTy.proj]
+    refine ARun.callRet hsw rfl ?_
+    simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b67, Heap.withField, Heap.withObj, h7p, f3_1, RetTy.proj]
+    refine ARun.callRet hlen7 rfl ?_
+    simp only [Specs.JDKBuffer.sle_ofNat' 12 cs.length (by omega) (by omega), show decide (12 ≤ cs.length) = false by simp; omega,
+      Bool.cond_false]
+    exact ARun.jump (r72 _ _)
+
+/-- **`readStatusLineFeed(input)`** after a status line `HTTP/1.x DDD...` whose code `DDD` is below
+    100: it throws a new `ProtocolException` whose message is `Invalid status line: "`, the line,
+    `"`. -/
+theorem readStatusLineFeed_lowCode (env : Env) {h : Heap} {p b hb sbA va e0 ia loc f : Nat} {cs : List Nat}
+    {pos lim off : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64} {x y : Ref}
+    (hr : SBGrowReady h) (hl : LitOK h) (hlF0 : LatinLitOK h badFmt)
+    (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre5 : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hp : h.get? p = some (.obj 12176 pfs)) (hpsz : 7 ≤ pfs.size) (hp0 : pfs[0]? = some (.ref (.addr sbA)))
+    (hp5 : pfs[5]? = some (.long S)) (hp6 : pfs[6]? = some (.ref x))
+    (hst : h.staticsOf? 12181 = some vs) (hy : vs[3]? = some (.ref y)) (hxy : x ≠ y)
+    (hsb : SB h sbA va cs) (hrD : DigitReady h) (hlen : 12 ≤ cs.length) (hpre : cs.take 7 = lit)
+    (hdig : ∀ c ∈ (cs.drop 9).take 3, 48 ≤ c ∧ c < 58) (hlow : decVal ((cs.drop 9).take 3) < 100)
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim) (hlf : ubyte data (pos + off) = 10) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».id) [.ref (.addr p), .ref (.addr b)] h) (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Invalid status line: \"" ++ cs ++ utf16 "\"" ∧
+      (∀ x, x < h.size → x ≠ p → x ≠ b → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
+  have hrS := hr.toSBReady
+  have hA := hr.support
+  -- the objects
+  have hbo := hB.obj
+  have npb : p ≠ b := fun e => by rw [e, hbo] at hp; cases hp
+  have hps := get?_lt hp
+  have nphb : p ≠ hb := fun e => by have := hB.fdata; rw [← e, hp] at this; cases this
+  obtain ⟨sfs, sobj, _⟩ := hsb.obj
+  obtain ⟨sdata, sarr, _⟩ := hsb.arr
+  have nsb : sbA ≠ b := fun e => by rw [e, hbo] at sobj; cases sobj
+  have nvb : va ≠ b := fun e => by rw [e, hbo] at sarr; cases sarr
+  have hshort := hsb.short
+  have hne : cs ≠ [] := by intro e; rw [e] at hlen; simp at hlen
+  -- (b6) the LF
+  let H1 := advanced h b fs pos
+  have k1 : Kept h H1 p b := (Kept.refl h p b).put b _ (Or.inr (Or.inl rfl))
+  have h1p : H1.get? p = some (.obj 12176 pfs) := by simp only [H1, advanced]; rw [get?_put_ne npb]; exact hp
+  have hsb1 : SB H1 sbA va cs := hsb.frame (by simp only [H1, advanced]; rw [get?_put_ne nsb])
+    (by simp only [H1, advanced]; rw [get?_put_ne nvb])
+  have hs1 : H1.size = h.size := size_put _ _ _
+  -- (b30) the line as a string
+  obtain ⟨H2, d1, hts, hsf2, hu, fr2, hsz2, hbytes⟩ := sb_toString (sbProg_http env) (k1.sbReady hrS) hsb1 hne
+  have k2 : Kept h H2 p b := k1.frame fr2
+  have h2p : H2.get? p = some (.obj 12176 pfs) := by rw [fr2.below p (by omega)]; exact h1p
+  let S1 := H1.size
+  let pfs1 := pfs.setIfInBounds 1 (.ref (.addr S1))
+  let H3 := H2.put p (.obj 12176 pfs1)
+  have k3 : Kept h H3 p b := k2.put p _ (Or.inl rfl)
+  have h3p : H3.get? p = some (.obj 12176 pfs1) := get?_put_self (get?_lt h2p)
+  have hsf3 : StrFields H3 S1 (S1 + 1) 0#32 d1 := by
+    obtain ⟨f0, o0, rest⟩ := hsf2.obj
+    exact ⟨⟨f0, by simp only [H3]; rw [get?_put_ne (by omega)]; exact o0, rest⟩,
+      by simp only [H3]; rw [get?_put_ne (by omega)]; exact hsf2.arr, hsf2.coder01, hsf2.small, hsf2.even⟩
+  have hd1 : d1.size = cs.length := by
+    have := fieldUnits_length (data := d1) (Or.inl rfl); rw [hu] at this; simpa using this.symm
+  have hlen3 := length_runs (strProg_http env) (k3.sbReady hrS).str hsf3
+  rw [hu] at hlen3
+  let pfs2 := pfs1.setIfInBounds 5 (.long ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)))
+  let H4 := H3.put p (.obj 12176 pfs2)
+  have k4 : Kept h H4 p b := k3.put p _ (Or.inl rfl)
+  have hr4 : SBReady H4 := k4.sbReady hrS
+  have h4p : H4.get? p = some (.obj 12176 pfs2) := get?_put_self (get?_lt h3p)
+  let H5 := sbMade H4
+  obtain ⟨fr5, hsz5⟩ := sbMade_frame H4
+  have k5 : Kept h H5 p b := k4.frame fr5
+  have h5p : H5.get? p = some (.obj 12176 pfs2) := by rw [fr5.below p (by have := k4.grows; omega)]; exact h4p
+  let pfs3 := pfs2.setIfInBounds 0 (.ref (.addr H4.size))
+  let H6 := H5.put p (.obj 12176 pfs3)
+  have k6 : Kept h H6 p b := k5.put p _ (Or.inl rfl)
+  have h6p : H6.get? p = some (.obj 12176 pfs3) := get?_put_self (get?_lt h5p)
+  have str6 : H6.strings = h.strings := by
+    show (H5.put p _).strings = h.strings
+    rw [show (H5.put p (.obj 12176 pfs3)).strings = H5.strings from rfl, fr5.strings, show H4.strings = H2.strings from rfl,
+      fr2.strings]; rfl
+  have hl6 : LitOK H6 := k6.litOK str6 hl hp hbo
+  obtain ⟨vL, hsfL, st7, dn7, below7, gr7, _⟩ := intern_lit hl6
+  let H7 := (H6.intern "HTTP/1.").2
+  have k7 : Kept h H7 p b := ⟨st7.trans k6.statics, dn7.trans k6.done,
+    fun a ha hpa hba => (below7 a (by have := k6.grows; omega)).trans (k6.objs a ha hpa hba), Nat.le_trans k6.grows gr7,
+    (intern_mirrors H6 "HTTP/1.").trans k6.mirrors⟩
+  have hr7 : SBReady H7 := k7.sbReady hrS
+  have h7p : H7.get? p = some (.obj 12176 pfs3) := by rw [below7 p (by have := k6.grows; omega)]; exact h6p
+  have hS1 : S1 + 1 < H4.size := by
+    have := hsz2; have g3 : H3.size = H2.size := size_put _ _ _; have g4 : H4.size = H3.size := size_put _ _ _
+    simp only [S1]; omega
+  have g6 : S1 + 1 < H6.size := by
+    simp only [H6, H5, size_put]; rw [hsz5]; omega
+  have hsf7 : StrFields H7 S1 (S1 + 1) 0#32 d1 := by
+    obtain ⟨f0, o0, rest⟩ := hsf3.obj
+    have e1 : H7.get? S1 = H3.get? S1 := by
+      rw [below7 S1 (by omega)]
+      simp only [H6]; rw [get?_put_ne (by omega), fr5.below S1 (by omega)]
+      simp only [H4]; rw [get?_put_ne (by omega)]
+    have e2 : H7.get? (S1 + 1) = H3.get? (S1 + 1) := by
+      rw [below7 (S1 + 1) g6]
+      simp only [H6]; rw [get?_put_ne (by omega), fr5.below (S1 + 1) (by omega)]
+      simp only [H4]; rw [get?_put_ne (by omega)]
+    exact ⟨⟨f0, by rw [e1]; exact o0, rest⟩, by rw [e2]; exact hsf3.arr, hsf3.coder01, hsf3.small, hsf3.even⟩
+  obtain ⟨_, _, hbsz, _⟩ := lit_facts
+  have hsw := startsWith_runs (swProg_http env) hr7.str (by
+      have : H7.started 5452 = h.started 5452 := by simp [Heap.started, Heap.staticsOf?, k7.statics, k7.done]
+      rw [this]; exact hA)
+    hsf7 hsfL (by omega) (by omega)
+  rw [hbsz, sameFrom_lit (by omega) hpre hbytes] at hsw
+  have hlen7 := length_runs (strProg_http env) hr7.str hsf7
+  rw [hu] at hlen7
+  -- (b86, b89) the code
+  obtain ⟨H8, hsub, hsf8, fr8, hsz8, -⟩ := substring_runs (subProg_http env) hr7 hsf7 9 12 (by omega) (by omega) (by omega)
+  have k8 : Kept h H8 p b := k7.frame fr8
+  have hunits : fieldUnits 0#32 (ranged d1 9 12) = (cs.drop 9).take 3 :=
+    units_ranged hlen hd1 hsb.chars hbytes
+  have hpi := parseInt_digits (intProg_http env) (k8.sbReady hrS).str (k8.digitReady hrD hp hbo) hsf8
+    (by rw [hunits]; exact hdig) (by rw [hunits]; simp only [List.length_take, List.length_drop]; omega)
+    (by rw [hunits]; simp only [List.length_take, List.length_drop]; omega)
+  rw [hunits] at hpi
+  have h8p : H8.get? p = some (.obj 12176 pfs3) := by rw [fr8.below p (by have := k7.grows; omega)]; exact h7p
+  let code := BitVec.ofNat 32 (decVal ((cs.drop 9).take 3))
+  let pfs4 := pfs3.setIfInBounds 2 (.int code)
+  let H9 := H8.put p (.obj 12176 pfs4)
+  have h9p : H9.get? p = some (.obj 12176 pfs4) := get?_put_self (get?_lt h8p)
+  have f1_1 : pfs1[1]? = some (.ref (.addr S1)) := setIf_self (by omega)
+  have f1_5 : pfs1[5]? = some (.long S) := by rw [setIf_other (by decide)]; exact hp5
+  have f3_1 : pfs3[1]? = some (.ref (.addr S1)) := by
+    simp only [pfs3, pfs2]; rw [setIf_other (by decide), setIf_other (by decide)]; exact f1_1
+  have k9 : Kept h H9 p b := k8.put p _ (Or.inl rfl)
+  have hlFk : LatinLitOK H9 badFmt := latinLitOK_of_kept k9 (by show (H8.put p _).strings.lookup _ = _; rw [show (H8.put p (.obj 12176 pfs4)).strings = H8.strings from rfl, fr8.strings]; simp only [H7]; rw [intern_lookup' (by decide), str6]) hlF0 hp hbo
+  have f4_1 : pfs4[1]? = some (.ref (.addr S1)) := by simp only [pfs4]; rw [setIf_other (by decide)]; exact f3_1
+  have f4_2 : pfs4[2]? = some (.int code) := setIf_self (by simp [pfs3, pfs2, pfs1]; omega)
+  have g7' : S1 + 1 < H7.size := Nat.lt_of_lt_of_le g6 gr7
+  have nS1p : S1 ≠ p := by
+    obtain ⟨sf7, so7, -⟩ := hsf7.obj
+    intro e; rw [e, h7p] at so7; cases so7
+  have nS1p' : S1 + 1 ≠ p := by intro e; have := hsf7.arr; rw [e, h7p] at this; cases this
+  have hsf9 : StrFields H9 S1 (S1 + 1) 0#32 d1 := Specs.HttpFormat.StrFields.keep hsf7
+    (by simp only [H9]; rw [get?_put_ne nS1p, fr8.below S1 (by omega)])
+    (by simp only [H9]; rw [get?_put_ne nS1p', fr8.below (S1 + 1) g7'])
+  obtain ⟨Y, e, r, d', fs', -, -, r108, hYe, hY1, hsfY, hfu, hkY, hstY, hdnY⟩ := statusThrow_runs env
+    (hr.of_statics k9.statics k9.done) hlFk (hPR.of_statics k9.statics k9.done) (k9.parseReady hR hp hbo)
+    (hLR.of_statics k9.statics k9.done) (by simp only [Heap.staticsOf?, k9.statics]; exact hff)
+    (by simp only [Heap.started, Heap.staticsOf?, k9.statics, k9.done] at hits ⊢; exact hits)
+    (by simp only [Heap.started, Heap.staticsOf?, k9.statics, k9.done] at hfl ⊢; exact hfl)
+    (by simp only [Heap.staticsOf?, k9.statics]; exact hpre5) h9p f4_1 hsf9 (byteVals_of hd1 hbytes)
+    (by rw [hd1]; unfold softMax; omega)
+  refine ⟨Y, e, r, d', fs', ?_, hYe, hY1, hsfY, by rw [hfu, lineFrom_bytes hd1 hsb.chars hbytes],
+    fun z hz hzp hzb => by rw [hkY z (by have := k9.grows; omega), k9.objs z hz hzp hzb],
+    by rw [hstY, k9.statics], by rw [hdnY, k9.done]⟩
+  · dsimp only [H9, H7, H6, H5, H4, H3, H1, pfs4, pfs3, pfs2, pfs1, S1, code] at h1p h2p h3p h4p h5p h6p h7p h8p h9p f1_1 f1_5 f3_1 f4_2 hsw hlen3 hlen7 hsub hpi hts r108 ⊢
+    refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».correct _ _ _ h _).2 ?_)
+    have hst_h : h.started 12181 = true := by simp [Heap.started, hst]
+    simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b0, Heap.withField, Heap.withObj, hp, hp6, RetTy.proj]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hst_h) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hst, hy, RetTy.proj, show decide (x = y) = false from decide_eq_false hxy,
+      Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b6]
+    refine ARun.callRet (get_runs env hB hlt) rfl ?_
+    rw [hlf]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b9, show decide (BitVec.ofNat 32 10 = 10#32) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b30, Heap.withField, Heap.withObj, h1p, hp0, RetTy.proj]
+    refine ARun.callRet hts rfl ?_
+    simp only [Heap.withObj, Heap.withField, h2p, h3p, f1_5, f1_1, RetTy.proj]
+    refine ARun.callRet hlen3 rfl ?_
+    simp only [Heap.withObj, h3p]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hr4.sb) ?_
+    refine ARun.callRet (rv := none) (sb_new (sbProg_http env) hr4) rfl ?_
+    simp only [Heap.withObj, Heap.withField, h5p, h6p, f3_1, RetTy.proj]
+    refine ARun.callRet hsw rfl ?_
+    simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b67, Heap.withField, Heap.withObj, h7p, f3_1, RetTy.proj]
+    refine ARun.callRet hlen7 rfl ?_
+    simp only [Specs.JDKBuffer.sle_ofNat' 12 cs.length (by omega) (by omega), show decide (12 ≤ cs.length) = true by simp; omega,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b83, Heap.withField, Heap.withObj, h7p, f3_1, RetTy.proj]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b86]
+    refine ARun.callRet hsub rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b89]
+    refine ARun.callRet hpi rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b90, Heap.withObj, h8p]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b91]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b104, Heap.withField, Heap.withObj, h9p, f4_2, RetTy.proj,
+      Specs.JDKBuffer.sle_ofNat' 100 (decVal ((cs.drop 9).take 3)) (by omega) (by omega),
+      show decide (100 ≤ decVal ((cs.drop 9).take 3)) = false by simp; omega, Bool.cond_false]
+    exact ARun.jump (r108 _ _)
 
 end Specs.HttpProto
