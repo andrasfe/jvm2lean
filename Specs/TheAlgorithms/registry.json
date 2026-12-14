@@ -573,6 +573,26 @@
     26
    ],
    "quote": "@return true if the number is a power of four, false otherwise"
+  },
+  {
+   "id": "DigitalRoot.javadoc.class",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/DigitalRoot.java",
+   "lines": [
+    5,
+    6
+   ],
+   "quote": "You are given a number n. You need to find the digital root of n. DigitalRoot of a number is the recursive sum of its digits until we get a single digit number."
+  },
+  {
+   "id": "DigitalRoot.javadoc.single",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/DigitalRoot.java",
+   "lines": [
+    30,
+    30
+   ],
+   "quote": "Step 4 : single(int n) calculates the sum of digits of number n recursively"
   }
  ],
  "claims": [
@@ -1692,6 +1712,38 @@
     "Specs.PowerOfFour.mask_pow2",
     "Specs.PowerOfFour.four_pow",
     "Specs.PowerOfFour.not_pow4_of_nonpos"
+   ]
+  },
+  {
+   "id": "DigitalRoot.single.digit_sum",
+   "method": "com/thealgorithms/maths/DigitalRoot.single:(I)I",
+   "evidence": [
+    "DigitalRoot.javadoc.single"
+   ],
+   "statement": "For every int n >= 0, in every environment and every heap, single(n) returns the sum of the decimal digits of n and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.DigitalRoot.single_correct"
+   ],
+   "lemmas": [
+    "Specs.DigitalRoot.dsum_small",
+    "Specs.DigitalRoot.dsum_big",
+    "Specs.DigitalRoot.dsum.eq_def"
+   ]
+  },
+  {
+   "id": "DigitalRoot.digitalRoot.root",
+   "method": "com/thealgorithms/maths/DigitalRoot.digitalRoot:(I)I",
+   "evidence": [
+    "DigitalRoot.javadoc.class"
+   ],
+   "statement": "For every int n >= 0, in every environment and every heap, digitalRoot(n) returns the digital root of n: 0 for 0, otherwise 1 + (n - 1) % 9 (the digit from 1 to 9 that is n modulo 9), and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.DigitalRoot.digitalRoot_correct"
+   ],
+   "lemmas": [
+    "Specs.DigitalRoot.dsum_facts"
    ]
   }
  ]
