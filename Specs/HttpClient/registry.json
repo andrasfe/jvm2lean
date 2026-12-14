@@ -2504,10 +2504,11 @@
     "jdk.Http1HeaderParser.badStatusLine",
     "jdk.Http1HeaderParser.protocolException"
    ],
-   "statement": "On a status line whose first seven characters are not HTTP/1., statusLine.startsWith(\"HTTP/1.\") is false; the format \"Invalid status line: \\\"%s\\\"\" is LATIN1 with its one %s after 22 characters, so its message is Invalid status line: \", the line, \".",
+   "statement": "On a status line whose first seven characters are not HTTP/1., statusLine.startsWith(\"HTTP/1.\") is false; the format \"Invalid status line: \\\"%s\\\"\" is LATIN1 with its one %s after 22 characters, so its message is Invalid status line: \", the line, \". So readStatusLineFeed(input), its LF read, on a status line of at least seven characters that does not start with HTTP/1., throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \" — the line as sb.toString() made it, the args array new Object[]{statusLine}. Nothing else that was there changes but the parser and the buffer.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpProto.sx_ubyte"
+    "Specs.HttpProto.sx_ubyte",
+    "Specs.HttpProto.readStatusLineFeed_badPrefix"
    ],
    "lemmas": [
     "Specs.HttpProto.badFmt_bytes",
@@ -2517,7 +2518,9 @@
     "Specs.HttpProto.intern_latin",
     "Specs.HttpProto.lineFrom_bytes",
     "Specs.HttpProto.sameFrom_lit_false",
-    "Specs.HttpProto.setWidth_signExtend8"
+    "Specs.HttpProto.setWidth_signExtend8",
+    "Specs.HttpStatusLine.Kept.intern",
+    "Specs.HttpStatusLine.Kept.parseReady"
    ]
   }
  ]
