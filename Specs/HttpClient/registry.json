@@ -915,6 +915,61 @@
     254
    ],
    "quote": "int digit(int ch, int radix) { int value = DIGITS[ch]; return (value >= 0 && value < radix && radix >= Character.MIN_RADIX && radix <= Character.MAX_RADIX) ? value : -1;"
+  },
+  {
+   "id": "jdk.DecimalDigits.DIGITS",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    64,
+    75
+   ],
+   "quote": "static { short[] digits = new short[128];  for (int i = 0; i < 10; i++) { short hi = (short) (i + '0'); for (int j = 0; j < 10; j++) { short lo = (short) ((j + '0') << 8); digits[i * 10 + j] = (short) (hi | lo); } } DIGITS = digits; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.stringSizeJ",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    120,
+    133
+   ],
+   "quote": "public static int stringSize(long x) { int d = 1; if (x >= 0) { d = 0; x = -x; } long p = -10; for (int i = 1; i < 19; i++) { if (x > p) return i + d; p = 10 * p; } return 19 + d; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.getCharsLatin1J",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    205,
+    244
+   ],
+   "quote": "public static int uncheckedGetCharsLatin1(long i, int index, byte[] buf) { long q; int charPos = index;  boolean negative = (i < 0); if (!negative) { i = -i; }  // Get 2 digits/iteration using longs until quotient fits into an int while (i < Integer.MIN_VALUE) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (int)((q * 100) - i)); i = q; }  // Get 2 digits/iteration using ints int q2; int i2 = (int)i; while (i2 <= -100) { q2 = i2 / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q2 * 100) - i2); i2 = q2; }  // We know there are at most two digits left at this point. if (i2 <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i2); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i2); }  if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.putPairLatin1",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    415,
+    419
+   ],
+   "quote": "public static void uncheckedPutPairLatin1(byte[] buf, int charPos, int v) { int packed = DIGITS[v & 0x7f]; uncheckedPutCharLatin1(buf, charPos, packed & 0xFF); uncheckedPutCharLatin1(buf, charPos + 1, packed >> 8); }"
+  },
+  {
+   "id": "jdk.DecimalDigits.putCharLatin1",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    437,
+    440
+   ],
+   "quote": "private static void uncheckedPutCharLatin1(byte[] buf, int charPos, int c) { assert charPos >= 0 && charPos < buf.length; UNSAFE.putByte(buf, ARRAY_BYTE_BASE_OFFSET + charPos, (byte) c); }"
   }
  ],
  "claims": [
@@ -3059,6 +3114,40 @@
     "Specs.JDKInteger.of_calls_any",
     "Specs.JDKInteger.parseInt_none",
     "Specs.JDKInteger.parseInt_radix10_none"
+   ]
+  },
+  {
+   "id": "DecimalDigits.threeDigits",
+   "method": "jdk/internal/util/DecimalDigits.uncheckedGetCharsLatin1:(JI[B)I",
+   "evidence": [
+    "jdk.DecimalDigits.DIGITS",
+    "jdk.DecimalDigits.stringSizeJ",
+    "jdk.DecimalDigits.getCharsLatin1J",
+    "jdk.DecimalDigits.putPairLatin1",
+    "jdk.DecimalDigits.putCharLatin1"
+   ],
+   "statement": "In a heap in which DecimalDigits and Unsafe are initialised with the JDK's values (NumReady: DIGITS the table of digit pairs its static initialiser builds, UNSAFE the Unsafe object, assertions off, ARRAY_BYTE_BASE_OFFSET the model's 16): DecimalDigits.stringSize(v) of a long v of 100..999 returns 3, and uncheckedGetCharsLatin1(v, 3, buf) of a byte array of 3 writes the characters of v's three digits into it (two through uncheckedPutPairLatin1 from DIGITS, one through uncheckedPutCharLatin1, each byte by Unsafe.putByte, the model's native) and returns 0, changing nothing else. Toward Long.toString for the parser's \"Header size too big: %s > %s\".",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNum.getCharsJ_calls"
+   ],
+   "lemmas": [
+    "Specs.HttpNum.NumReady.dd",
+    "Specs.HttpNum.NumReady.keep",
+    "Specs.HttpNum.NumReady.putBytes",
+    "Specs.HttpNum.NumReady.st",
+    "Specs.HttpNum.NumReady.un",
+    "Specs.HttpNum.nativeCall_putByte",
+    "Specs.HttpNum.num3",
+    "Specs.HttpNum.num3_facts",
+    "Specs.HttpNum.off_facts",
+    "Specs.HttpNum.pair_facts",
+    "Specs.HttpNum.putByte_runs",
+    "Specs.HttpNum.putChar_calls",
+    "Specs.HttpNum.putPair_calls",
+    "Specs.HttpNum.stringSizeJ_calls",
+    "Specs.HttpNum.sx_small",
+    "Specs.HttpNum.unsafePut_byte"
    ]
   }
  ]
