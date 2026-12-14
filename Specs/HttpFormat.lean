@@ -200,4 +200,20 @@ theorem charIsUpper_false (env : Env) {h : Heap} {ia : Nat} (hLR : LatinReady h 
   simp only [AReaches, GenHttp.java_lang_Character.«isUpperCase_C_Z».step, GenHttp.java_lang_Character.«isUpperCase_C_Z».step_b0]
   exact ARun.callRet hI rfl ARun.halt
 
+/-- `Conversion.isValid('s')`: true. -/
+theorem isValid_s (env : Env) {h : Heap} (hs : h.started 3529 = true) :
+    Calls (GenHttp.Prog env) 3529 18107 [.int 115#32] h (.returned (some (.int 1#32)) h) := by
+  rw [GenHttp.java_util_Formatter_S_Conversion.«isValid».calls_iff env _ h hs]
+  simp (config := { decide := true }) only [AReaches, GenHttp.java_util_Formatter_S_Conversion.«isValid».step, GenHttp.java_util_Formatter_S_Conversion.«isValid».step_b0, Bool.cond_true, Bool.cond_false]
+  repeat (first | exact ARun.halt | (apply ARun.jump; simp (config := { decide := true }) only [GenHttp.java_util_Formatter_S_Conversion.«isValid».step, GenHttp.java_util_Formatter_S_Conversion.«isValid».step_b2,
+    GenHttp.java_util_Formatter_S_Conversion.«isValid».step_b4, GenHttp.java_util_Formatter_S_Conversion.«isValid».step_b7, GenHttp.java_util_Formatter_S_Conversion.«isValid».step_b9, GenHttp.java_util_Formatter_S_Conversion.«isValid».step_b10, Bool.cond_true, Bool.cond_false]))
+
+/-- `Conversion.isText('s')`: false (only `%` and `n` are text). -/
+theorem isText_s (env : Env) {h : Heap} (hs : h.started 3529 = true) :
+    Calls (GenHttp.Prog env) 3529 18106 [.int 115#32] h (.returned (some (.int 0#32)) h) := by
+  rw [GenHttp.java_util_Formatter_S_Conversion.«isText».calls_iff env _ h hs]
+  simp (config := { decide := true }) only [AReaches, GenHttp.java_util_Formatter_S_Conversion.«isText».step, GenHttp.java_util_Formatter_S_Conversion.«isText».step_b0, Bool.cond_true, Bool.cond_false]
+  repeat (first | exact ARun.halt | (apply ARun.jump; simp (config := { decide := true }) only [GenHttp.java_util_Formatter_S_Conversion.«isText».step, GenHttp.java_util_Formatter_S_Conversion.«isText».step_b2,
+    GenHttp.java_util_Formatter_S_Conversion.«isText».step_b4, GenHttp.java_util_Formatter_S_Conversion.«isText».step_b5, Bool.cond_true, Bool.cond_false]))
+
 end Specs.HttpFormat
