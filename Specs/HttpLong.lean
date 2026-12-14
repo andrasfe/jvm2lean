@@ -967,4 +967,132 @@ theorem resumeOrLF_lfC (env : Env) {h : Heap} {p sbA va b hb cap : Nat} {cs : Li
 
 end
 
+/-- **`resumeOrSecondCR(input)`** on a CR, the field's line in a builder of any capacity (as
+    `resumeOrSecondCR_cr`). -/
+theorem resumeOrSecondCR_crC (env : Env) {h : Heap} {p sbA va b hb m e0 f loc cap : Nat} {cs : List Nat}
+    {pfs vs' fs mfs : Array Value} {S : I64} {MAX mc : I32} {pos lim off : Nat} {data : Array I32} {xcr : Ref}
+    {idx L E : Nat}
+    (hP : Parser h p sbA pfs S MAX vs') (hp4 : pfs[4]? = some (.ref (.addr m))) (hpsz : 7 ≤ pfs.size)
+    (hsb : SBC h sbA va cs cap) (hne : cs ≠ [])
+    (hR : FieldReady h e0 f loc MAX) (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref .null))
+    (hm4 : mfs[4]? = some (.int 0#32)) (hm5 : mfs[5]? = some (.int mc)) (hm6 : mfs[6]? = some (.int 0#32))
+    (hmsz : 8 ≤ mfs.size)
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim) (hc : ubyte data (pos + off) = 13)
+    (hx11 : vs'[11]? = some (.ref xcr)) (hne' : p ≠ b ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va)
+    (hpre : ∀ D, Rep D cs → AddPre D idx L E MAX S) :
+    ∃ h' HA D, Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
+      Rep D cs ∧ Filed HA (h.size + 4) p m (pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))) mfs mc S D idx L E ∧
+      h' = HA.put p (.obj 12176 (((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
+        (.long (grown S idx (E - L)))).setIfInBounds 6 (.ref xcr))) ∧
+      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ SB h' (h.size + 2) (h.size + 3) [] ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h.size ≤ h'.size ∧
+      (∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ m → h'.get? a = h.get? a) := by
+  obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
+  obtain ⟨npb, nbs, nbv, nhs, nhv⟩ := hne'
+  have hps := get?_lt hP.obj
+  have hms := get?_lt hm
+  have npm : p ≠ m := ne_obj hP.obj hm (by decide)
+  have nbm : b ≠ m := ne_obj hB.obj hm (by decide)
+  -- (1) the CR
+  obtain ⟨h1, e1⟩ : ∃ y, y = advanced h b fs pos := ⟨_, rfl⟩
+  have s1 : h1.size = h.size := by rw [e1, advanced, size_put]
+  have k1 : ∀ x, x ≠ b → h1.get? x = h.get? x := fun x hx => by rw [e1, advanced, get?_put_ne hx]
+  have h1p : h1.get? p = some (.obj 12176 pfs) := by rw [k1 p npb]; exact hP.obj
+  have hsb1 : SBC h1 sbA va cs cap := Specs.HttpFormat.SBC.keep hsb (k1 sbA (Ne.symm nbs)) (k1 va (Ne.symm nbv))
+  have hr1 : SBReady h1 := hR.sb.of_statics (by rw [e1]; rfl) (by rw [e1]; rfl)
+  -- (2) sb.toString()
+  obtain ⟨H2, D, hts, hsf2, hu, fr2, hsz2, hbytes⟩ := sbc_toString_any (sbGrowProg_http env) hr1 hsb1 hne
+  have hRep : Rep D cs := ⟨hu, hbytes⟩
+  have hA := hpre D hRep
+  have hr2 : SBReady H2 := hr1.of_statics fr2.statics fr2.done
+  -- (3) new StringBuilder(), into field 0
+  obtain ⟨fr3, hsz3⟩ := sbMade_frame H2
+  obtain ⟨H4, eH4⟩ : ∃ y, y = (sbMade H2).put p (.obj 12176 (pfs.setIfInBounds 0 (.ref (.addr H2.size)))) := ⟨_, rfl⟩
+  have sH2 : H2.size = h.size + 2 := by rw [hsz2, s1]
+  have sH4 : H4.size = h.size + 4 := by rw [eH4, size_put, hsz3, sH2]
+  have k4 : ∀ x, x < h.size → x ≠ p → x ≠ b → H4.get? x = h.get? x := fun x hx hxp hxb => by
+    rw [eH4, get?_put_ne hxp, fr3.below x (by omega), fr2.below x (by rw [s1]; exact hx), k1 x hxb]
+  have st4 : H4.statics = h.statics ∧ H4.done = h.done ∧ H4.mirrors = h.mirrors := by
+    rw [eH4]; refine ⟨?_, ?_, ?_⟩
+    · show (sbMade H2).statics = h.statics; rw [fr3.statics, fr2.statics, e1]; rfl
+    · show (sbMade H2).done = h.done; rw [fr3.done, fr2.done, e1]; rfl
+    · show (sbMade H2).mirrors = h.mirrors; rw [fr3.mirrors, fr2.mirrors, e1]; rfl
+  have hR4 : FieldReady H4 e0 f loc MAX := hR.keepG hP.obj hB.obj (by decide) (by decide) (by decide) (by decide)
+    st4.1 st4.2.1 (fun x hx hxp hxb => k4 x hx hxp hxb)
+  have h4p : H4.get? p = some (.obj 12176 (pfs.setIfInBounds 0 (.ref (.addr H2.size)))) := by
+    rw [eH4]; exact get?_put_self (by rw [hsz3]; have := fr2.grows; omega)
+  have h4m : H4.get? m = some (.obj 3539 mfs) := by rw [k4 m hms (Ne.symm npm) (Ne.symm nbm)]; exact hm
+  have hs4 : StrFields H4 h.size (h.size + 1) 0#32 D := by
+    have := hsf2; rw [s1] at this
+    exact this.keep (by rw [eH4, get?_put_ne (by omega), fr3.below _ (by omega)])
+      (by rw [eH4, get?_put_ne (by omega), fr3.below _ (by omega)])
+  -- (4) addHeaderFromString(line)
+  obtain ⟨HA, rA, filed, sA, dA, mA, gA, kA⟩ := addHeaderFromString_runs env hR4 h4p
+    (by rw [setIf_other (by decide)]; exact hp4) (by rw [setIf_other (by decide)]; exact hP.size) h4m hm2 hm4 hm5 hm6 hmsz
+    hs4 hA.bv hA.colon hA.one hA.lt hA.name hA.cut hA.l1 hA.val hA.ok
+  rw [sH4, sH2] at filed
+  have hAp : HA.get? p = some (.obj 12176 ((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
+      (.long (grown S idx (E - L))))) := filed.parser
+  have hpsA : p < HA.size := get?_lt hAp
+  refine ⟨HA.put p (.obj 12176 (((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
+      (.long (grown S idx (E - L)))).setIfInBounds 6 (.ref xcr))), HA, D, ?_, hRep, filed, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».correct _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b0]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hsp, hD, RetTy.proj, noassert hD0, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b10]
+    refine ARun.callRet (get_runs env hB hlt) rfl ?_
+    rw [hc, ← e1]
+    simp only [show decide (BitVec.ofNat 32 13 = 13#32) = true by decide, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b20, Heap.withField, Heap.withObj, h1p, hP.sb, RetTy.proj]
+    refine ARun.callRet (sbc_length (sbGrowProg_http env).toSBProg hsb1 9767 (sbGrowProg_http env).toSBProg.sbLengthSel) rfl ?_
+    have hl0 : 0 < cs.length := by cases cs with | nil => exact absurd rfl hne | cons _ _ => simp
+    simp only [show BitVec.sle (BitVec.ofNat 32 cs.length) 0#32 = false by
+      rw [show (0#32 : I32) = BitVec.ofNat 32 0 from rfl, Specs.JDKBuffer.sle_ofNat' _ _ (by have := hsb.fits; have h2 : cap ≤ 2147483639 := hsb.small; omega) (by omega)];
+      simp; omega, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b24, Heap.withField, Heap.withObj, h1p, hP.sb, RetTy.proj]
+    refine ARun.callRet hts rfl ?_
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hr2.sb) ?_
+    refine ARun.callRet (rv := none) (sb_new (sbProg_http env) hr2) rfl ?_
+    simp only [Heap.withObj, fr3.below p (by have := fr2.grows; omega), fr2.below p (by rw [s1]; exact hps), h1p]
+    rw [← eH4]
+    rw [s1]
+    refine ARun.callRet rA rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b36, decide_true, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    have hstA : HA.staticsOf? 12181 = some vs' := by simp only [Heap.staticsOf?, sA, st4.1]; exact hP.st
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b39]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hstA])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hstA, hx11, RetTy.proj, Heap.withObj, hAp, sH2]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b115]
+    exact ARun.halt
+  · have hbl := get?_lt hB.obj
+    have hhbl := get?_lt hB.fdata
+    have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+    have nmhb : m ≠ hb := by intro e; have := hB.fdata; rw [← e, hm] at this; cases this
+    have back : ∀ x, x < h.size → x ≠ p → x ≠ m →
+        (HA.put p (.obj 12176 (((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
+          (.long (grown S idx (E - L)))).setIfInBounds 6 (.ref xcr)))).get? x = h1.get? x := fun x hx hxp hxm => by
+      rw [get?_put_ne hxp, kA x (by rw [sH4]; omega) hxp hxm, eH4, get?_put_ne hxp, fr3.below x (by omega),
+        fr2.below x (by rw [s1]; exact hx)]
+    refine ⟨_, (hB.advance hlt).frame ?_ ?_⟩
+    · rw [back b hbl (Ne.symm npb) nbm, e1]
+    · rw [back hb hhbl (Ne.symm nphb) (Ne.symm nmhb), e1]
+  · have hsbm := sbMade_sb H2
+    rw [sH2] at hsbm
+    refine hsbm.frame ?_ ?_
+    · rw [get?_put_ne (by omega), kA _ (by rw [sH4]; omega) (by omega) (by omega), eH4, get?_put_ne (by omega)]
+    · rw [get?_put_ne (by omega), kA _ (by rw [sH4]; omega) (by omega) (by omega), eH4, get?_put_ne (by omega)]
+  · simp only [Heap.put]; rw [sA, st4.1]
+  · simp only [Heap.put]; rw [dA, st4.2.1]
+  · simp only [Heap.put]; rw [mA, st4.2.2]
+  · rw [size_put]; have := gA; omega
+  · intro a ha hap hab ham
+    rw [get?_put_ne hap, kA a (by rw [sH4]; omega) hap ham, k4 a ha hap hab]
+
 end Specs.HttpLong

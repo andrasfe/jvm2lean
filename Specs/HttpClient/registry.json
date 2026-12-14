@@ -2700,7 +2700,8 @@
     "Specs.HttpLong.ReadHC.strs",
     "Specs.HttpLong.header_loopC",
     "Specs.HttpLong.readResumeHeaderC",
-    "Specs.HttpLong.resumeOrLF_lfC"
+    "Specs.HttpLong.resumeOrLF_lfC",
+    "Specs.HttpLong.resumeOrSecondCR_crC"
    ]
   }
  ]
