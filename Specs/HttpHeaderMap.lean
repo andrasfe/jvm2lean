@@ -684,7 +684,8 @@ theorem computeIfAbsent_new (env : Env) {h : Heap} {m a va f e0 : Nat} {data : A
       h'.get? (h.size + 2) = some (.obj 3548 (nodeFields (spread hk) (.addr a) (.addr (h.size + 1)) .null)) ∧
       h'.get? a = some (.obj 1 (hashed fs hk)) ∧
       (∀ x < h.size, x ≠ m → x ≠ a → h'.get? x = h.get? x) ∧
-      h'.size = h.size + 3 ∧ h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors := by
+      h'.size = h.size + 3 ∧ h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧
+      h'.strings = h.strings := by
   have hms := get?_lt hm
   have has := get?_lt hobj
   have hfs := get?_lt hfl
@@ -756,7 +757,7 @@ theorem computeIfAbsent_new (env : Env) {h : Heap} {m a va f e0 : Nat} {data : A
   have h6m : h6.get? m = some (.obj 3539 (M2.setIfInBounds 5 (.int (mc + 1#32)))) := by
     rw [e6]; exact get?_put_self (by rw [h5s]; omega)
   have h6s : h6.size = h.size + 3 := by rw [e6, size_put, h5s]
-  refine ⟨h7, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨h7, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_interface_of_select hm rfl rfl («computeIfAbsent».at_prog env) rfl
       ((«computeIfAbsent».correct _ _ _ _ h _).2 ?_)
     simp only [AReaches, «computeIfAbsent».step, «computeIfAbsent».step_b0,
@@ -836,5 +837,9 @@ theorem computeIfAbsent_new (env : Env) {h : Heap} {m a va f e0 : Nat} {data : A
     show h4.mirrors = h.mirrors
     rw [e4, (withNode_frame h3 (spread hk) (.addr a) (.addr (h.size + 1)) .null).1.mirrors, e3,
       (withNewList_frame h2 e0).1.mirrors, e2, e1]; rfl
+  · rw [e7, e6, e5]
+    show h4.strings = h.strings
+    rw [e4, (withNode_frame h3 (spread hk) (.addr a) (.addr (h.size + 1)) .null).1.strings, e3,
+      (withNewList_frame h2 e0).1.strings, e2, e1]; rfl
 
 end Specs.HttpHeaderMap

@@ -306,7 +306,7 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
   -- (6) the map
   have hP12 : hD.started 12176 = true := by
     rw [started_of hsD hdD]; simp [Heap.started, hws]
-  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd, hEmi⟩ :=
+  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd, hEmi, hEstr⟩ :=
     computeIfAbsent_new env hRD.sb.str hRD.arrays hRD.byte hRD.hashMap hRD.node hP12 hRD.list hfAD hnobj hn2 hn3
       hmD hm2 hm4 hm5 hm6 hmsz hfo _ rfl
   -- (7) the value into the new list

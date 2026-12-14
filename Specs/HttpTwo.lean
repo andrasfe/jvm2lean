@@ -48,7 +48,8 @@ theorem computeIfAbsent_more (env : Env) {h : Heap} {m a va f e0 tb : Nat} {data
         (.addr h.size) .null)) ∧
       h'.get? a = some (.obj 1 (hashed fs (hashFrom 0#32 (lineFrom data 0 data.size)))) ∧
       (∀ x < h.size, x ≠ m → x ≠ a → x ≠ tb → h'.get? x = h.get? x) ∧
-      h'.size = h.size + 2 ∧ h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors := by
+      h'.size = h.size + 2 ∧ h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧
+      h'.strings = h.strings := by
   obtain ⟨hk, ehk⟩ : ∃ y, y = hashFrom 0#32 (lineFrom data 0 data.size) := ⟨_, rfl⟩
   rw [← ehk] at hempty ⊢
   have hms := get?_lt hm
@@ -98,7 +99,7 @@ theorem computeIfAbsent_more (env : Env) {h : Heap} {m a va f e0 tb : Nat} {data
     rw [e6]; exact get?_put_self (by rw [e5, size_put, h3s]; omega)
   have h7m : h7.get? m = some (.obj 3539 ((mfs.setIfInBounds 5 (.int (mc + 1#32))).setIfInBounds 4 (.int (sz + 1#32)))) := by
     rw [e7]; exact get?_put_self (by rw [e6, e5, size_put, size_put, h3s]; omega)
-  refine ⟨h7, ?_, h7m, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨h7, ?_, h7m, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_interface_of_select hm rfl rfl («computeIfAbsent».at_prog env) rfl
       ((«computeIfAbsent».correct _ _ _ _ h _).2 ?_)
     simp only [AReaches, «computeIfAbsent».step, «computeIfAbsent».step_b0,
@@ -165,6 +166,9 @@ theorem computeIfAbsent_more (env : Env) {h : Heap} {m a va f e0 tb : Nat} {data
   · rw [e7, PipeIO.statics_put, e6, PipeIO.statics_put, e5, PipeIO.statics_put, e3, fr3.1.statics, e2, fr2.1.statics, e1, PipeIO.statics_put]
   · rw [e7, done_put', e6, done_put', e5, done_put', e3, fr3.1.done, e2, fr2.1.done, e1, done_put']
   · rw [e7, mirrors_put, e6, mirrors_put, e5, mirrors_put, e3, fr3.1.mirrors, e2, fr2.1.mirrors, e1, mirrors_put]
+  · rw [e7, e6, e5]
+    show h3.strings = h.strings
+    rw [e3, fr3.1.strings, e2, fr2.1.strings, e1]; rfl
 
 /-- What `addHeaderFromString` leaves when the map already had an entry: the parser's size, the
     map's counts, the table with a new node in the new field's bucket, the name (at `n`), the new
@@ -294,7 +298,7 @@ theorem addHeaderFromString_more (env : Env) {h : Heap} {p m s sva e0 f loc tb :
     simp only [List.mem_range] at hi; simp only [Nat.zero_add]; exact hNu i hi
   have hP12 : hD.started 12176 = true := by
     rw [started_of hsD hdD]; simp [Heap.started, hws]
-  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd, hEmi⟩ :=
+  obtain ⟨hE, hcia, hEm, hEtab, hEL, hEN, hEname, hEkeep, hEs, hEst, hEd, hEmi, hEstr⟩ :=
     computeIfAbsent_more env hRD.sb.str hRD.arrays hRD.byte hRD.hashMap hRD.node hP12 hRD.list hfAD hnobj hn2 hn3
       hmD hm2 hm4 hm5 hm6 hthr hmsz htbD hd hfo (by rw [hNl0]; exact hempty)
   -- (7) the value into the new list

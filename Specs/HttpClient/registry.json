@@ -1666,6 +1666,48 @@
     "Specs.HttpCaps.parse_oneFieldC"
    ],
    "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.twoFieldsCapitals",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.String.toLowerCase",
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with two header fields whose names have capitals (as Content-Type and Content-Length), from INITIAL: it returns true; the parser is FINISHED with the status line and code, no map, and as its headers an HttpHeaders over a TreeMap of both fields under their names lowered (new strings), each with a List12 of its value; the field of the lower bucket at the root. For a locale whose language is a string that is not the interned \"tr\", \"az\" or \"lt\" (LangSafe, which interning the three keeps); the lowered names differ and fall in different buckets.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.parse_twoFieldsC"
+   ],
+   "lemmas": [
+    "Specs.HttpCaps.fieldsTwoC_runs",
+    "Specs.HttpCaps.addHeaderFromString_moreC",
+    "Specs.HttpCaps.resumeOrSecondCR_charC",
+    "Specs.HttpCaps.resumeOrSecondCR_cr2C",
+    "Specs.HttpCaps.twoReady_of_filed2C",
+    "Specs.HttpCaps.fieldFactsC_of",
+    "Specs.HttpCaps.byteVals_lowered",
+    "Specs.HttpCaps.lowc_tchar",
+    "Specs.HttpCaps.lowc_nocap'",
+    "Specs.HttpCaps.sx8_ascii",
+    "Specs.HttpCaps.intern_self",
+    "Specs.HttpCaps.langSafe_interned3",
+    "Specs.HttpCaps.LangSafe.of_strings",
+    "Specs.HttpCaps.lowHeap_strings",
+    "Specs.HttpCaps.addedHeap_strings",
+    "Specs.HttpCaps.Filed2C.parser",
+    "Specs.HttpCaps.Filed2C.map",
+    "Specs.HttpCaps.Filed2C.table",
+    "Specs.HttpCaps.Filed2C.node",
+    "Specs.HttpCaps.Filed2C.name",
+    "Specs.HttpCaps.Filed2C.list",
+    "Specs.HttpCaps.Filed2C.elems",
+    "Specs.HttpCaps.Filed2C.value"
+   ]
   }
  ]
 }

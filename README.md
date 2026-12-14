@@ -263,7 +263,8 @@ line's value goes into the first's list (`computeIfAbsent` finds the name by `St
 and `HttpHeaders.of` makes one entry with a `List12` of both values. `Specs/HttpCaps.lean`
 covers a name with capitals (`parse_oneFieldC`): `toLowerCase` makes a new string
 (`toLowerCase_caps`, through `Locale.getLanguage` and the interned `"tr"`, `"az"`, `"lt"`), and the
-field is filed under it. The evidence is in
+field is filed under it; `parse_twoFieldsC` covers two such fields (as `Content-Type` and
+`Content-Length`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
