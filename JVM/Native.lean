@@ -2390,19 +2390,41 @@ def Heap.fsForget (h : Heap) (key : String) : Heap :=
 def Heap.fsKeep (h : Heap) (key : String) (v : Nat) : Heap :=
   { h with named := (key, v) :: h.named.filter fun e => !(e.1 == key) }
 
-/-- The program gives a file the time `modification` of its last modification (nanoseconds
-    since 1970).  A time of creation the file has (set by the program, or the environment's
-    once it was given) stays if it is not later; one that is later becomes the time of
-    modification: no file of macOS (the system the model is of) was modified before it was
-    made.  (The tests see both on the JVM's machine: `Probe3_.madeBefore`.) -/
+/-- A time of a file as the heap keeps it: its nanoseconds since 1970 (negative before 1970)
+    plus 2^63, a number whose order is that of the times. -/
+def stampNat (t : Int) : Nat := (t + 2 ^ 63).toNat
+
+/-- The nanoseconds since 1970 of a time the heap keeps (`stampNat`). -/
+def stampTime (v : Nat) : Int := (v : Int) - 2 ^ 63
+
+/-- A time the program gives a file (nanoseconds since 1970, as the JDK passes it to
+    `futimens`, `utimensat`, `fsetattrlist`), as the heap keeps it: the JDK's native code
+    makes a `timespec` of it with C's division, so before 1970 only a whole second is one
+    whose nanoseconds are not negative (the system refuses the others: EINVAL, after which the
+    JDK tries the start of 1970 instead — outside the model). -/
+def stampGiven (t : I64) : Option Nat :=
+  bif t.slt 0#64 && !decide (t.srem 1000000000#64 = 0#64) then none else some (stampNat t.toInt)
+
+/-- A time the heap keeps, as the file system of macOS (APFS) keeps it: its 64 bits, a number
+    without sign (a time before 1970 is a large one). -/
+def stampBits (v : Nat) : Nat := (v + 2 ^ 63) % 2 ^ 64
+
+/-- The program gives a file the time `modification` of its last modification (`stampNat`).
+    A time of creation the file has (set by the program, or the environment's once it was
+    given) stays if it is not later; one that is later becomes the time of modification: no
+    file of macOS (the system the model is of) was modified before it was made.  "Later" is in
+    the order of `stampBits`: a time of modification before 1970 leaves a time of creation of
+    1970 or after as it is.  (The tests see these on the JVM's machine: `Probe3_.madeBefore`,
+    `Probe3_.epochs`.) -/
 def Heap.fsModifiedAt (h : Heap) (ident : Nat) (p : List Nat) (modification : Nat) : Heap :=
   let h1 := h.fsKeep (fsAbout "mtime" ident p) modification
   match h.named.lookup (fsAbout "btime" ident p) with
-  | some made => h1.fsKeep (fsAbout "btime" ident p) (min made modification)
+  | some made => h1.fsKeep (fsAbout "btime" ident p)
+      (bif decide (stampBits modification < stampBits made) then modification else made)
   | none => h1
 
 /-- The times the program gives a file (`futimens`: of the last access and of the last
-    modification, in nanoseconds since 1970). -/
+    modification, as `stampNat` keeps them). -/
 def Heap.fsStamp (h : Heap) (ident : Nat) (p : List Nat) (access modification : Nat) : Heap :=
   ((h.fsKeep (fsAbout "atime" ident p) access).fsModifiedAt ident p modification)
 
@@ -3170,10 +3192,10 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
   -- changes a file, and what changes one forgets them.)
   let stamp := fun (which : String) => h.fsStampOf which ident p
   let sec := fun (which : String) (k : Nat) => match stamp which with
-    | some ns => BitVec.ofNat 64 (ns / 1000000000)
+    | some ns => BitVec.ofInt 64 ((stampTime ns).fdiv 1000000000)
     | none => (fileTime env h.asked k path).1
   let nsec := fun (which : String) (k : Nat) => match stamp which with
-    | some ns => BitVec.ofNat 64 (ns % 1000000000)
+    | some ns => BitVec.ofInt 64 ((stampTime ns).fmod 1000000000)
     | none => (fileTime env h.asked k path).2
   -- (the questions about the times, in the log: those of the times the program has not set)
   let timeAsked := fun (which : String) (k : Nat) (acc : Heap) => match stamp which with
@@ -3185,7 +3207,7 @@ def Heap.statInto (env : Env) (h : Heap) (P : ClassTable) (attrs : Nat) (p : Lis
   let given := fun (which : String) (k : Nat) (acc : Heap) =>
     bif (stamp which).isSome || (!decide (ident = 0) && (h.named.lookup ("mapped@" ++ toString ident)).isSome) then acc
     else acc.fsKeep (fsAbout which ident p)
-      ((fileTime env h.asked k path).1.toNat * 1000000000 + (fileTime env h.asked k path).2.toNat)
+      (stampNat ((fileTime env h.asked k path).1.toNat * 1000000000 + (fileTime env h.asked k path).2.toNat))
   [("st_mode", Value.int (BitVec.ofNat 32 (ty + perms.1))), ("st_ino", .long (lowBits 63 ino.1)),
    ("st_dev", .long (lowBits 32 dev.1)), ("st_rdev", .long 0#64), ("st_nlink", .int (BitVec.ofNat 32 links.1)),
    ("st_uid", .int (BitVec.ofNat 32 (owner.1.toNat % 65536))), ("st_gid", .int (BitVec.ofNat 32 ((owner.1.toNat / 65536) % 65536))),
@@ -5663,43 +5685,48 @@ def nioCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
      | none, some [] => some noDirectory
      | none, none => some (.fail (.unsupported "the owner of what is no open file of the program's")))
   -- futimens0(fd, access, modification), utimensat0(dirfd, path, access, modification, flags):
-  -- the times of a file, in nanoseconds since 1970, as the JDK gives both
+  -- the times of a file, in nanoseconds since 1970, as the JDK gives both (before 1970:
+  -- negative, a whole second — `stampGiven`)
   | "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V", [.int fd, .long access, .long modification] =>
-    (bif access.slt 0#64 || modification.slt 0#64 then some (.fail (.unsupported "a time of a file before 1970"))
-     else
-       match h.fdState fd.toNat, h.fdDir fd.toNat with
-       | some (_, dc, _, _), _ => some (.ret none (h.fsStamp dc [] access.toNat modification.toNat))
-       | none, some (c :: cs) => some (.ret none (h.fsStamp 0 (c :: cs) access.toNat modification.toNat))
-       | none, some [] => some noDirectory
-       | none, none => some (.fail (.unsupported "the times of what is no open file of the program's")))
+    (match stampGiven access, stampGiven modification with
+     | some ta, some tm =>
+       (match h.fdState fd.toNat, h.fdDir fd.toNat with
+        | some (_, dc, _, _), _ => some (.ret none (h.fsStamp dc [] ta tm))
+        | none, some (c :: cs) => some (.ret none (h.fsStamp 0 (c :: cs) ta tm))
+        | none, some [] => some noDirectory
+        | none, none => some (.fail (.unsupported "the times of what is no open file of the program's")))
+     | _, _ => some (.fail (.unsupported "a time of a file before 1970 that is no whole second")))
   -- fsetattrlist0(fd, attribute, modification, access, creation, options) (macOS): the JDK
-  -- sets the time of creation with it, in nanoseconds since 1970; `stat` reports its seconds
+  -- sets the time of creation with it, in nanoseconds since 1970 (`stampGiven`); `stat`
+  -- reports its seconds
   | "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V", [.int fd, .int attr, .long _, .long _, .long created, .long _] =>
     (bif !(unixConst refl "ATTR_CMN_CRTIME" == some attr.toNat) then
        some (.fail (.unsupported "setting other attributes of a file than the time of its creation (`fsetattrlist`)"))
-     else bif created.slt 0#64 then some (.fail (.unsupported "a time of a file before 1970"))
-     else
+     else match stampGiven created with
+     | none => some (.fail (.unsupported "a time of a file before 1970 that is no whole second"))
+     | some ct =>
        match h.fdState fd.toNat, h.fdDir fd.toNat with
-       | some (_, dc, _, _), _ => some (.ret none (h.fsKeep (fsAbout "btime" dc []) created.toNat))
-       | none, some (c :: cs) => some (.ret none (h.fsKeep (fsAbout "btime" 0 (c :: cs)) created.toNat))
+       | some (_, dc, _, _), _ => some (.ret none (h.fsKeep (fsAbout "btime" dc []) ct))
+       | none, some (c :: cs) => some (.ret none (h.fsKeep (fsAbout "btime" 0 (c :: cs)) ct))
        | none, some [] => some noDirectory
        | none, none => some (.fail (.unsupported "the times of what is no open file of the program's")))
   | "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V", [.int _, .long pa, .long access, .long modification, .int flags] =>
     (bif decide (flags = 0#32) then pathAt env h pa else linkPathAt env h pa).map fun p =>
-      bif access.slt 0#64 || modification.slt 0#64 then .fail (.unsupported "a time of a file before 1970")
-      else
-        match h.fsKind env p with
+      match stampGiven access, stampGiven modification with
+      | some ta, some tm =>
+        (match h.fsKind env p with
         | (.absent, h1) => throwUnix refl "ENOENT" h1
         | (.file, h1) =>
           (match h1.fsData env p with
-           | .ok (a, h2) => .ret none (h2.fsStamp a p access.toNat modification.toNat)
+           | .ok (a, h2) => .ret none (h2.fsStamp a p ta tm)
            | .error (_, h2) => throwUnix refl "EACCES" h2)
-        | (.dir, h1) => .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
+        | (.dir, h1) => .ret none (h1.fsStamp 0 p ta tm)
         -- (a link of the program's, when the call is for the link itself: its own times,
         -- which `lstat` reports)
         | (_, h1) =>
-          bif (h1.fsLink p).isSome then .ret none (h1.fsStamp 0 p access.toNat modification.toNat)
-          else .fail (.unsupported "the times of what is neither a file nor a directory")
+          bif (h1.fsLink p).isSome then .ret none (h1.fsStamp 0 p ta tm)
+          else .fail (.unsupported "the times of what is neither a file nor a directory"))
+      | _, _ => .fail (.unsupported "a time of a file before 1970 that is no whole second")
   -- Attributes of the user's own on an open file (`fsetxattr`, `fgetxattr`, `fremovexattr`,
   -- `flistxattr`): a name and bytes, kept with the file's contents.  The model has those the
   -- program has set; what a system adds of its own it does not have.
@@ -8086,14 +8113,14 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
             | .file => (match h1.fsData env p with | .ok (a, h') => (a, h') | .error (_, h') => (0, h'))
             | _ => (0, h1)
           (match h1.fsStampOf "mtime" ident p with
-           | some ns => .ret (some (.long (BitVec.ofNat 64 (ns / 1000000)))) h1
+           | some ns => .ret (some (.long (BitVec.ofInt 64 ((stampTime ns).fdiv 1000000)))) h1
            | none =>
              -- (the time the environment gives is the file's from now on, as for `stat` —
              -- `Heap.statInto` —: of a file whose contents the heap has, and of what is no file)
              let (t, h2) := h1.fileTimeAt env h1.asked 1 (p.map (BitVec.ofNat 64))
              let known := h1.keepsTime (k == .file) ident p
              .ret (some (.long (1000#64 * t.1 + BitVec.ofNat 64 (t.2.toNat / 1000000))))
-               (bif known then h2.ask.fsKeep (fsAbout "mtime" ident p) (t.1.toNat * 1000000000 + t.2.toNat) else h2.ask)))
+               (bif known then h2.ask.fsKeep (fsAbout "mtime" ident p) (stampNat (t.1.toNat * 1000000000 + t.2.toNat)) else h2.ask)))
      | none => .fail (badObj (h.get? f)))
   -- (no permissions: what exists can be read, written and executed)
   -- checkAccess0(file, access) (`access`): false if nothing is there; otherwise whether the
@@ -8209,10 +8236,10 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
           | (.file, h1) =>
             (match h1.fsData env p with
              | .ok (a, h2) =>
-               .ret (boolVal true) (h2.fsModifiedAt a p (ms.toNat * 1000000))
+               .ret (boolVal true) (h2.fsModifiedAt a p (stampNat (ms.toNat * 1000000)))
              | .error (_, h2) => .ret (boolVal false) h2)
           | (.dir, h1) =>
-            .ret (boolVal true) (h1.fsModifiedAt 0 p (ms.toNat * 1000000))
+            .ret (boolVal true) (h1.fsModifiedAt 0 p (stampNat (ms.toNat * 1000000)))
           | (_, h1) => .fail (.unsupported "the times of what is neither a file nor a directory"))
      | none => .fail (badObj (h.get? f)))
   -- setReadOnly0(file), setPermission0(file, access, enable, ownerOnly) (libjava: `stat`, then
