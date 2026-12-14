@@ -817,4 +817,72 @@ theorem appendChars_latin1 (env : Env) {h : Heap} {v a sva : Nat} {d data : Arra
   simp only [GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step, GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step_b86]
   exact ARun.halt
 
+/-- The third subject's program grows builders as the JDK does. -/
+theorem sbGrowProg_http (env : Env) : SBGrowProg (GenHttp.Prog env) := by
+  constructor
+  case toSBProg => exact sbProg_http env
+  all_goals first | rfl | exact ⟨_, rfl⟩
+
+/-- `ArraysSupport.newLength(len, g, len + 2)` for a growth `g ≥ 1`: `len + max g (len + 2)`, when
+    that is at most `softMax`. -/
+theorem newLength_gen {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGrowReady h) (L g : Nat) (hg : 1 ≤ g)
+    (hL : L + max g (L + 2) ≤ softMax) :
+    Calls Q 5452 Gen.jdk_internal_util_ArraysSupport.«newLength».id
+      [.int (BitVec.ofNat 32 L), .int (BitVec.ofNat 32 g), .int (BitVec.ofNat 32 L + 2#32)] h
+      (.returned (some (.int (BitVec.ofNat 32 (L + max g (L + 2))))) h) := by
+  have hL' : L + max g (L + 2) ≤ 2147483639 := hL
+  rw [Gen.jdk_internal_util_ArraysSupport.«newLength».calls_iff_of Q _ _ _ h (glue hQ.newLength hQ.arraysSupport hr.support)]
+  simp only [AReaches, Gen.jdk_internal_util_ArraysSupport.«newLength».step, Gen.jdk_internal_util_ArraysSupport.«newLength».step_b0]
+  refine ARun.callRet (max_int hQ _ _ hr.math) rfl ?_
+  have e2 : BitVec.ofNat 32 L + 2#32 = BitVec.ofNat 32 (L + 2) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have hm : (bif BitVec.slt (BitVec.ofNat 32 g) (BitVec.ofNat 32 (L + 2)) then BitVec.ofNat 32 (L + 2) else BitVec.ofNat 32 g) =
+      BitVec.ofNat 32 (max g (L + 2)) := by
+    cases hc : BitVec.slt (BitVec.ofNat 32 g) (BitVec.ofNat 32 (L + 2))
+    · simp only [Bool.cond_false]; simp [BitVec.slt_eq_decide, toInt_ofNat_small (show g < 2 ^ 31 by omega),
+        toInt_ofNat_small (show L + 2 < 2 ^ 31 by omega)] at hc
+      congr 1; omega
+    · simp only [Bool.cond_true]; simp [BitVec.slt_eq_decide, toInt_ofNat_small (show g < 2 ^ 31 by omega),
+        toInt_ofNat_small (show L + 2 < 2 ^ 31 by omega)] at hc
+      congr 1; omega
+  have e3 : BitVec.ofNat 32 L + BitVec.ofNat 32 (max g (L + 2)) = BitVec.ofNat 32 (L + max g (L + 2)) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have hpos : BitVec.sle (BitVec.ofNat 32 (L + max g (L + 2))) 0#32 = false := by
+    simp only [BitVec.sle_eq_decide, toInt_ofNat_small (show L + max g (L + 2) < 2 ^ 31 by omega)]; simp; omega
+  have hsm : BitVec.slt (2147483639#32 : I32) (BitVec.ofNat 32 (L + max g (L + 2))) = false := by
+    simp only [BitVec.slt_eq_decide, toInt_ofNat_small (show L + max g (L + 2) < 2 ^ 31 by omega)]
+    simp only [show (2147483639#32 : I32).toInt = 2147483639 by decide]; simp; omega
+  simp only [e2, hm, e3, hpos, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [Gen.jdk_internal_util_ArraysSupport.«newLength».step, Gen.jdk_internal_util_ArraysSupport.«newLength».step_b9, hsm,
+    Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [Gen.jdk_internal_util_ArraysSupport.«newLength».step, Gen.jdk_internal_util_ArraysSupport.«newLength».step_b12]
+  exact ARun.halt
+
+/-- `newCapacity(value, LATIN1, m)` of an array of `len < m` bytes: `len + max (m - len) (len + 2)`. -/
+theorem newCapacity_gen {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGrowReady h) {va : Nat} {data : Array I32}
+    (harr : h.get? va = some (.iarr .byte data)) (m : Nat) (hm : data.size < m)
+    (hL : data.size + max (m - data.size) (data.size + 2) ≤ softMax) :
+    Calls Q 2169 Gen.java_lang_AbstractStringBuilder.«newCapacity».id [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 m)] h
+      (.returned (some (.int (BitVec.ofNat 32 (data.size + max (m - data.size) (data.size + 2))))) h) := by
+  have hL' : data.size + max (m - data.size) (data.size + 2) ≤ 2147483639 := hL
+  rw [Gen.java_lang_AbstractStringBuilder.«newCapacity».calls_iff_of Q _ _ _ h (glue hQ.newCap hQ.abstractStringBuilder hr.asb)]
+  simp only [AReaches, Gen.java_lang_AbstractStringBuilder.«newCapacity».step, Gen.java_lang_AbstractStringBuilder.«newCapacity».step_b0,
+    Heap.withArrLen, harr]
+  have hz : ((0#32 : I32) &&& 31#32) = 0#32 := by decide
+  have e1 : (BitVec.ofNat 32 m <<< ((0#32 : I32) &&& 31#32)) - BitVec.ofNat 32 data.size = BitVec.ofNat 32 (m - data.size) := by
+    rw [hz]; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega
+  have e2 : BitVec.ofNat 32 data.size + (2#32 <<< ((0#32 : I32) &&& 31#32)) = BitVec.ofNat 32 data.size + 2#32 := by
+    rw [hz]; rfl
+  rw [e1, e2]
+  refine ARun.callRet (newLength_gen hQ hr data.size (m - data.size) (by omega) hL) rfl ?_
+  have hne : decide (BitVec.ofNat 32 (data.size + max (m - data.size) (data.size + 2)) = 2147483647#32) = false := by
+    apply decide_eq_false; intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_ofNat] at this; omega
+  simp only [hne, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [Gen.java_lang_AbstractStringBuilder.«newCapacity».step, Gen.java_lang_AbstractStringBuilder.«newCapacity».step_b28, hz]
+  simp
+  exact ARun.halt
+
 end Specs.HttpFormat
