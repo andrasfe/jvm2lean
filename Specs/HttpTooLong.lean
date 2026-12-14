@@ -257,4 +257,114 @@ theorem readResumeStatusLine_tooLong (env : Env) {h : Heap} {p sbA va b hb e0 ia
   refine ARun.callRet (sbc_length (sbGrowProg_http env).toSBProg hsbC 9767 (sbGrowProg_http env).toSBProg.sbLengthSel) rfl ?_
   exact ARun.jump (himp _ hrun)
 
+/-- An iteration of the loop in a state of ordinal 1 (`STATUS_LINE`) whose step throws. -/
+theorem iter_1_threw (env : Env) {H H' : Heap} {p a b hb e : Nat} {pf fs bfs : Array Value} {pos lim off : Nat} {data : Array I32}
+    (hp : H.get? p = some (.obj 12176 pf)) (hp6 : pf[6]? = some (.ref (.addr a))) (ha : H.get? a = some (.obj 12181 fs))
+    (hk : fs[1]? = some (.int (BitVec.ofNat 32 1))) (hB : BufAt H b hb bfs pos lim off data) (hlt : pos < lim)
+    (hcall : Runs (GenHttp.Prog env) (.invoke (.special 68788) [.ref (.addr p), .ref (.addr b)] H) (.threw e H')) :
+    AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step (GenHttp.Prog env)) (.b4 (.addr p) (.addr b)) H (.threw e H') := by
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b4]
+  refine ARun.callRet (canContinue_more env hp hp6 ha hk (by omega) (by omega) (by omega) (by omega) (by omega) hB hlt) rfl ?_
+  simp only [show decide ((1#32 &&& 1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b8, Heap.withField, Heap.withObj, hp, hp6, RetTy.proj]
+  refine ARun.callRet (ordinal_runs env ha hk) rfl ?_
+  simp only [show decide ((BitVec.ofNat 32 1 : I32) = 0#32) = false by decide, show decide ((BitVec.ofNat 32 1 : I32) = 1#32) = true by decide, Bool.cond_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b16]
+  exact ARun.callThrew hcall ARun.halt
+
+
+/-- **`parse(input)` on a status line too long**, on a new parser (state `INITIAL`, an empty
+    builder): the buffer holds more than `max = MAX_HTTP_HEADER_SIZE - size - 32` characters, none a
+    CR or an LF. `parse` throws a new `ProtocolException` whose message is `Header size too big: `,
+    `s`, ` > `, `MAX_HTTP_HEADER_SIZE` (`s = MAX + 1`; both numbers of three digits). -/
+theorem parse_tooLong (env : Env) {h : Heap} {p b hb sbA va e0 ia loc f : Nat}
+    {pos lim off L sv mv : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64}
+    (hlF : LatinLitOK h sizeFmt) (hBx : BoxReady h) (hC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32))
+    (hr : SBGrowReady h) (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hP : Parser h p sbA pfs S (BitVec.ofNat 32 mv) vs) (hpsz : 7 ≤ pfs.size)
+    (hS : StatesOK h vs) (hp6 : pfs[6]? = vs[0]?) (hsb : SB h sbA va []) (hhv : hb ≠ va)
+    (hB : BufAt h b hb fs pos lim off data)
+    (hline : ∀ i < L + 1, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10) (hroom : pos + L < lim)
+    (hML : readMax (BitVec.ofNat 32 mv) S 0 = BitVec.ofNat 64 L) (hL : L + 1 < 1000)
+    (hsS : (S + BitVec.signExtend 64 (BitVec.ofNat 32 (L + 1))) + 32#64 = BitVec.ofNat 64 sv)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h) (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+  obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
+  have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
+  have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+  obtain ⟨sbfs, sbo, -⟩ := hsb.obj
+  obtain ⟨sbd, sbv, sbsz, -⟩ := hsb.arr
+  have nps : p ≠ sbA := ne_obj hP.obj sbo (by decide)
+  have npv : p ≠ va := by intro e; have := hP.obj; rw [e, sbv] at this; cases this
+  have nbs : b ≠ sbA := ne_obj hB.obj sbo (by decide)
+  have nbv : b ≠ va := by intro e; have := hB.obj; rw [e, sbv] at this; cases this
+  have nhs : hb ≠ sbA := by intro e; have := hB.fdata; rw [e, sbo] at this; cases this
+  -- the states
+  obtain ⟨s0, -, v0, -, -⟩ := hS 0 (by omega)
+  obtain ⟨s1, -, v1, -, -⟩ := hS 1 (by omega)
+  obtain ⟨s2, -, v2, -, -⟩ := hS 2 (by omega)
+  obtain ⟨s3, -, v3, -, -⟩ := hS 3 (by omega)
+  obtain ⟨s4, -, v4, -, -⟩ := hS 4 (by omega)
+  obtain ⟨s7, -, v7, -, -⟩ := hS 7 (by omega)
+  obtain ⟨s8, -, v8, -, -⟩ := hS 8 (by omega)
+  obtain ⟨s9, -, v9, -, -⟩ := hS 9 (by omega)
+  obtain ⟨s10, -, v10, -, -⟩ := hS 10 (by omega)
+  obtain ⟨s11, -, v11, -, -⟩ := hS 11 (by omega)
+  obtain ⟨s12, -, v12, -, -⟩ := hS 12 (by omega)
+  -- (0) `requireNonNull(input, "null input")`: the string is interned
+  obtain ⟨iS, iD, iM, iG, iO⟩ := intern_facts h "null input"
+  obtain ⟨hI, eI⟩ : ∃ y, y = (h.intern "null input").2 := ⟨_, rfl⟩
+  rw [← eI] at iS iD iM iG iO
+  have soI : ∀ c, hI.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, iS]
+  have kI : Kept h hI p b := ⟨iS, iD, fun a ha _ _ => iO a ha, iG, iM⟩
+  have hSI : StatesOK hI vs := hS.keep (fun a fs ha => by rw [iO a (get?_lt ha)]; exact ha)
+  have hpI : hI.get? p = some (.obj 12176 pfs) := by rw [iO p (get?_lt hP.obj)]; exact hP.obj
+  have hBI : BufAt hI b hb fs pos lim off data :=
+    hB.frame (iO b (get?_lt hB.obj)) (iO hb (get?_lt hB.fdata))
+  have hsbI : SB hI sbA va [] := hsb.frame (iO sbA (get?_lt sbo)) (iO va (get?_lt sbv))
+  have hrI : SBGrowReady hI := hr.of_statics iS iD
+  -- (1) INITIAL: the state becomes STATUS_LINE
+  obtain ⟨H0, eH0⟩ : ∃ y, y = hI.put p (.obj 12176 (pfs.setIfInBounds 6 (.ref (.addr s1)))) := ⟨_, rfl⟩
+  have h0p : H0.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref (.addr s1)))) := by
+    rw [eH0]; exact get?_put_self (get?_lt hpI)
+  have k0 : ∀ a, a ≠ p → H0.get? a = hI.get? a := fun a hap => by rw [eH0, get?_put_ne hap]
+  have hS0 : StatesOK H0 vs := hSI.keep (fun a fs ha => by rw [k0 a (ne_obj ha hpI (by decide))]; exact ha)
+  have hB0 : BufAt H0 b hb fs pos lim off data := hBI.frame (k0 b (Ne.symm npb)) (k0 hb (Ne.symm nphb))
+  have hsb0 : SB H0 sbA va [] := hsbI.frame (k0 sbA (Ne.symm nps)) (k0 va (Ne.symm npv))
+  have st0 : H0.statics = h.statics := by rw [eH0]; exact iS
+  have so0 : ∀ c, H0.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, st0]
+  -- (2) STATUS_LINE: the line is too long
+  have dn0 : H0.done = h.done := by rw [eH0]; exact iD
+  have kh0 : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H0.get? a = h.get? a := fun a ha hap _ _ _ => by
+    rw [k0 a hap, iO a ha]
+  have hstr0 : ∀ u, u ≠ utf16 "null input" → H0.strings.lookup u = h.strings.lookup u := fun u hu => by
+    rw [eH0]; show hI.strings.lookup _ = _; rw [eI, intern_lookup' hu]
+  obtain ⟨Y, e, r, d', fs', hrun1, hYe, hY1, hsfY, hfu, -, -, -⟩ := readResumeStatusLine_tooLong env (L := L)
+    (hrI.of_statics (by rw [eH0]; rfl) (by rw [eH0]; rfl)) h0p (by rw [setIf_other (by decide)]; exact hP.sb)
+    (by rw [setIf_other (by decide)]; exact hP.size) (by rw [so0]; exact hsp) hmax
+    ⟨npb, nps, npv, nphb, nbs, nbv, nhs, hhv⟩ hsb0 hB0 hline hroom hML hL hsS hm1 hms hs1
+    (hPR.of_statics st0 dn0) (parseReady_keep4 hR st0 dn0 kh0 hP.obj hB.obj sbo sbv) (hLR.of_statics st0 dn0)
+    (by simp only [so0]; exact hff) (by rw [started_of st0 dn0]; exact hits) (by rw [started_of st0 dn0]; exact hfl)
+    (by simp only [so0]; exact hpre)
+    (latinLit_keep4 hlF (hstr0 _ (by decide)) kh0 hP.obj hB.obj sbo sbv sbsz (by rw [sizeFmt_facts.2.1]; decide))
+    (boxReady_keep4 hBx st0 dn0 kh0 hP.obj hB.obj sbo sbv) (by simp only [so0]; exact hC)
+  obtain ⟨q0, o0', k0'⟩ := hSI.at (by omega) v0
+  obtain ⟨q1, o1', k1'⟩ := hS0.at (by omega) v1
+  refine ⟨Y, e, r, d', fs', ?_, hYe, hY1, hsfY, hfu⟩
+  refine runs_virtual_of_select hP.obj rfl (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b0]
+  rw [← eI]
+  refine ARun.callRet (requireNonNull2_runs env hI b _) rfl ?_
+  refine ARun.jump ?_
+  refine iter_0 env hpI (by rw [hp6]; exact v0) o0' k0' hBI (by omega) (by rw [soI]; exact hP.st) v1 ?_
+  rw [← eH0]
+  exact iter_1_threw env h0p (setIf_self (by omega)) o1' k1' hB0 (by omega) hrun1
+
 end Specs.HttpTooLong
