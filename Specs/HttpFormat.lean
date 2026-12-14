@@ -23,7 +23,7 @@ set_option maxRecDepth 100000
 namespace Specs.HttpFormat
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
-  Specs.HttpHeaderMap Specs.HttpHeadersOf
+  Specs.HttpHeaderMap Specs.HttpHeadersOf Specs.HttpHeaderField Specs.HttpTwo
 
 /-- `Math.max(int, int)` in the third subject's program. -/
 theorem max_runs (env : Env) (a b : I32) {h : Heap} (hs : h.started 2251 = true) :
@@ -139,5 +139,65 @@ theorem fixedInit_runs (env : Env) {h : Heap} {b : Nat} {fs : Array Value} (hb :
   refine ARun.callRet (recordInit_runs env h b) rfl ?_
   simp only [Heap.withObj, hb, get?_put_self hbl, put_put]
   exact ARun.halt
+
+/-- `CharacterData.isUpperCase(c)` called as the abstract method (`Character.isUpperCase(int)`
+    calls it so): `CharacterDataLatin1`'s, false for an ASCII character that is not a capital. -/
+theorem isUpperCase_false' (env : Env) {h : Heap} {ia : Nat} (hL : LowerReady h)
+    (hia : ∃ vs fs, h.staticsOf? 2194 = some vs ∧ vs[2]? = some (.ref (.addr ia)) ∧ h.get? ia = some (.obj 2194 fs))
+    (c : Nat) (hc : c < 128) (hup : ¬(65 ≤ c ∧ c ≤ 90)) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 8476)
+      [.ref (.addr ia), .int (BitVec.ofNat 32 c)] h) (.returned (some (.int 0#32)) h) := by
+  obtain ⟨vs, ia', fs', ba, B, hsv, hv2, hia', hv4, hB, hBs, hBs2, hBc⟩ := hL
+  obtain ⟨vs2, fs, hsv2, hv22, hobj⟩ := hia
+  refine runs_virtual_of_select hobj (show (GenHttp.Prog env).select 2194 8476 = some 8645 by kernel_rfl)
+    (GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».at_prog env) rfl
+    ((GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».step,
+    GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».step_b0]
+  have hgp : Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.java_lang_CharacterDataLatin1.«getPropertiesEx».id)
+      [.ref (.addr ia), .int (BitVec.ofNat 32 c)] h) (.returned (some (.int (B.getD c 0#32))) h) := by
+    refine runs_virtual_of_select hobj rfl (GenHttp.java_lang_CharacterDataLatin1.«getPropertiesEx».at_prog env) rfl
+      ((GenHttp.java_lang_CharacterDataLatin1.«getPropertiesEx».correct _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_lang_CharacterDataLatin1.«getPropertiesEx».step,
+      GenHttp.java_lang_CharacterDataLatin1.«getPropertiesEx».step_b0]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsv])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hsv, hv4, RetTy.proj, Heap.withIArr, hB, isCharKind, Bool.cond_true,
+      char_of_byte c (by omega), inBounds_ofNat c B.size (by omega) hBs2, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show c < 2 ^ 32 by omega)]
+    exact ARun.halt
+  refine ARun.callRet hgp rfl ?_
+  simp only [hBc c hc hup, decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».step_b8]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».step, GenHttp.java_lang_CharacterDataLatin1.«isUpperCase».step_b9]
+  exact ARun.halt
+
+/-- **`Character.isUpperCase(char)`** of an ASCII character that is not a capital: false. -/
+theorem charIsUpper_false (env : Env) {h : Heap} {ia : Nat} (hLR : LatinReady h ia) (hL : LowerReady h)
+    {c : Nat} (hc : c < 128) (hup : ¬(65 ≤ c ∧ c ≤ 90)) :
+    Calls (GenHttp.Prog env) 2183 8436 [.int (BitVec.ofNat 32 c)] h (.returned (some (.int 0#32)) h) := by
+  obtain ⟨hC, hD, vs, fs, hvs, hv2, hia⟩ := hLR
+  have hof : Calls (GenHttp.Prog env) 2188 8478 [.int (BitVec.ofNat 32 c)] h (.returned (some (.ref (.addr ia))) h) := by
+    rw [GenHttp.java_lang_CharacterData.«of».calls_iff env _ h]
+    have hsh : ((BitVec.ofNat 32 c : I32) >>> (8#32 &&& 31#32)) = 0#32 := by
+      have key : ∀ x : Fin 128, ((BitVec.ofNat 32 x.val : I32) >>> (8#32 &&& 31#32)) = 0#32 := by decide
+      exact key ⟨c, hc⟩
+    simp only [AReaches, GenHttp.java_lang_CharacterData.«of».step, GenHttp.java_lang_CharacterData.«of».step_b0, hsh,
+      decide_true, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_lang_CharacterData.«of».step, GenHttp.java_lang_CharacterData.«of».step_b4]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hD) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hvs, hv2, RetTy.proj]
+    exact ARun.halt
+  have hI : Calls (GenHttp.Prog env) 2183 8437 [.int (BitVec.ofNat 32 c)] h (.returned (some (.int 0#32)) h) := by
+    rw [GenHttp.java_lang_Character.«isUpperCase_I_Z».calls_iff env _ h hC]
+    simp only [AReaches, GenHttp.java_lang_Character.«isUpperCase_I_Z».step, GenHttp.java_lang_Character.«isUpperCase_I_Z».step_b0]
+    refine ARun.callRet hof rfl ?_
+    refine ARun.callRet (isUpperCase_false' env hL ⟨vs, fs, hvs, hv2, hia⟩ c hc hup) rfl ?_
+    exact ARun.halt
+  rw [GenHttp.java_lang_Character.«isUpperCase_C_Z».calls_iff env _ h hC]
+  simp only [AReaches, GenHttp.java_lang_Character.«isUpperCase_C_Z».step, GenHttp.java_lang_Character.«isUpperCase_C_Z».step_b0]
+  exact ARun.callRet hI rfl ARun.halt
 
 end Specs.HttpFormat
