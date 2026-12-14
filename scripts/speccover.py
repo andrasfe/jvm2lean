@@ -83,6 +83,9 @@ DOMAINS = {
     "com/thealgorithms/maths/LeonardoNumber.leonardoNumber:(I)I": [["int %d" % n] for n in range(0, 25)],
     "com/thealgorithms/maths/LeonardoNumber.leonardoNumberIterative:(I)I":
         [["int %d" % n] for n in list(range(0, 25)) + [45, 46, 47, 60, 100, 1000]],
+    # LucasSeries: n >= 1 (the recursion only for small n)
+    "com/thealgorithms/maths/LucasSeries.lucasSeries:(I)I": [["int %d" % n] for n in range(1, 25)],
+    "com/thealgorithms/maths/LucasSeries.lucasSeriesIteration:(I)I": [["int %d" % n] for n in list(range(1, 25)) + [46, 47, 48, 100, 1000]],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in

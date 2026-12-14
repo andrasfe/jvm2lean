@@ -653,6 +653,36 @@
     57
    ],
    "quote": "@return the nth Leonardo Number"
+  },
+  {
+   "id": "LucasSeries.javadoc.sequence",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/LucasSeries.java",
+   "lines": [
+    9,
+    9
+   ],
+   "quote": "Sequence: 2, 1, 3, 4, 7, 11, 18, 29, 47, 76, 123, ..."
+  },
+  {
+   "id": "LucasSeries.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/LucasSeries.java",
+   "lines": [
+    23,
+    24
+   ],
+   "quote": "@param n the position in the Lucas sequence (1-indexed, must be positive) @return the nth Lucas number"
+  },
+  {
+   "id": "LucasSeries.javadoc.returnIteration",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/LucasSeries.java",
+   "lines": [
+    46,
+    46
+   ],
+   "quote": "@return the nth Lucas number"
   }
  ],
  "claims": [
@@ -1873,6 +1903,35 @@
    ],
    "lemmas": [
     "Specs.LeonardoNumber.loop"
+   ]
+  },
+  {
+   "id": "LucasSeries.lucasSeries.value",
+   "method": "com/thealgorithms/maths/LucasSeries.lucasSeries:(I)I",
+   "evidence": [
+    "LucasSeries.javadoc.sequence",
+    "LucasSeries.javadoc.return"
+   ],
+   "statement": "For every int n >= 1, in every environment and every heap, the recursive method returns the n-th Lucas number (2, 1, 3, 4, 7, ...) in int arithmetic (modulo 2^32), and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.LucasSeries.recursive_correct"
+   ]
+  },
+  {
+   "id": "LucasSeries.lucasSeriesIteration.value",
+   "method": "com/thealgorithms/maths/LucasSeries.lucasSeriesIteration:(I)I",
+   "evidence": [
+    "LucasSeries.javadoc.sequence",
+    "LucasSeries.javadoc.returnIteration"
+   ],
+   "statement": "For every int n >= 1, in every environment and every heap, the iterative method returns the n-th Lucas number in int arithmetic, the same as the recursive one, and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.LucasSeries.iterative_correct"
+   ],
+   "lemmas": [
+    "Specs.LucasSeries.loop"
    ]
   }
  ]
