@@ -2148,12 +2148,14 @@
    "evidence": [
     "jdk.AbstractStringBuilder.append.range"
    ],
-   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start.",
+   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start. System.arraycopy(src, sp, dst, dp, n) of byte arrays, within both, copies the n bytes (the model's native).",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.checkFromTo_runs"
    ],
-   "lemmas": []
+   "lemmas": [
+    "Specs.HttpFormat.arraycopyAt_runs"
+   ]
   }
  ]
 }

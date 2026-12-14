@@ -750,4 +750,32 @@ theorem checkFromTo_runs (env : Env) {h : Heap} (st en len : Nat) (hse : st ≤ 
   simp only [GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step, GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step_b14]
   exact ARun.halt
 
+/-- `System.arraycopy(src, sp, dst, dp, n)` of byte arrays, within both. -/
+theorem arraycopyAt_runs (env : Env) {h : Heap} (hsys : h.started 2322 = true) {s d : Nat} {a1 a2 : Array I32}
+    (hs : h.get? s = some (.iarr .byte a1)) (hd : h.get? d = some (.iarr .byte a2)) (sp dp n : Nat)
+    (hn1 : sp + n ≤ a1.size) (hn2 : dp + n ≤ a2.size) (h1 : a1.size < 2 ^ 31) (h2 : a2.size < 2 ^ 31) :
+    Runs (GenHttp.Prog env) (.invoke (.static 2322 9952) [.ref (.addr s), .int (BitVec.ofNat 32 sp), .ref (.addr d),
+        .int (BitVec.ofNat 32 dp), .int (BitVec.ofNat 32 n)] h)
+      (.returned none (h.put d (.iarr .byte (copyWithin a1 sp a2 dp n)))) := by
+  have hQ := sbProg_http env
+  have hi := init_of hQ.system hsys
+  obtain ⟨k, hk⟩ := hi
+  refine ⟨k + 1 + 1, ?_⟩
+  rw [run_invoke_succ]
+  simp only [invokeStep, resolve]
+  rw [run_mono_le _ hk (by omega)]
+  simp only [thenOk]
+  rw [show (GenHttp.Prog env).methods 9952 = some Gen.java_lang_System.«arraycopy».method from hQ.arraycopy]
+  simp only [Gen.java_lang_System.«arraycopy».method, Bool.cond_true]
+  rw [show (GenHttp.Prog env).native = nativeCall env GenHttp.refl from rfl, nativeCall_arraycopy]
+  have hsn : (BitVec.ofNat 32 sp).toNat = sp := by simp [BitVec.toNat_ofNat]; omega
+  have hdn : (BitVec.ofNat 32 dp).toNat = dp := by simp [BitVec.toNat_ofNat]; omega
+  have hnn : (BitVec.ofNat 32 n).toNat = n := by simp [BitVec.toNat_ofNat]; omega
+  have hr : copyInRange (BitVec.ofNat 32 sp) (BitVec.ofNat 32 dp) (BitVec.ofNat 32 n) a1.size a2.size = true := by
+    simp only [copyInRange, hsn, hdn, hnn]
+    simp [BitVec.slt_eq_decide, toInt_ofNat_small (show sp < 2 ^ 31 by omega), toInt_ofNat_small (show dp < 2 ^ 31 by omega),
+      toInt_ofNat_small (show n < 2 ^ 31 by omega)]; omega
+  simp [hs, hd, hr, hsn, hdn, hnn, NativeResult.keepDone]
+  rfl
+
 end Specs.HttpFormat
