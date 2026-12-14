@@ -493,6 +493,46 @@
     26
    ],
    "quote": "assertThrows(IllegalArgumentException.class, () -> FindMax.findMax(new int[] {}));"
+  },
+  {
+   "id": "NumberOfDigits.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/NumberOfDigits.java",
+   "lines": [
+    13,
+    13
+   ],
+   "quote": "@return number of digits of given number"
+  },
+  {
+   "id": "NumberOfDigits.javadoc.recursion",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/NumberOfDigits.java",
+   "lines": [
+    45,
+    48
+   ],
+   "quote": "Find the number of digits in a number using recursion. @param number number to find @return number of digits of given number"
+  },
+  {
+   "id": "NumberOfDigitsTest.cases",
+   "kind": "test",
+   "file": "src/test/java/com/thealgorithms/maths/NumberOfDigitsTest.java",
+   "lines": [
+    17,
+    18
+   ],
+   "quote": "assertEquals(expected, methodUnderTest.apply(number)); assertEquals(expected, methodUnderTest.apply(-number));"
+  },
+  {
+   "id": "NumberOfDigitsTest.methods",
+   "kind": "test",
+   "file": "src/test/java/com/thealgorithms/maths/NumberOfDigitsTest.java",
+   "lines": [
+    36,
+    36
+   ],
+   "quote": "final IntFunction<Integer>[] methods = new IntFunction[] {NumberOfDigits::numberOfDigits, NumberOfDigits::numberOfDigitsFast, NumberOfDigits::numberOfDigitsFaster, NumberOfDigits::numberOfDigitsRecursion};"
   }
  ],
  "claims": [
@@ -1437,6 +1477,96 @@
    "verdict": "verified",
    "theorems": [
     "Specs.FindMax.empty_throws"
+   ]
+  },
+  {
+   "id": "NumberOfDigits.numberOfDigits.returns_digits",
+   "method": "com/thealgorithms/maths/NumberOfDigits.numberOfDigits:(I)I",
+   "evidence": [
+    "NumberOfDigits.javadoc.return"
+   ],
+   "statement": "For every int n (negative ones and Integer.MIN_VALUE included), in every environment and every heap, the method returns the number of decimal digits of |n| (1 for 0), a number from 1 to 10, and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.NumberOfDigits.returns_digits",
+    "Specs.NumberOfDigits.digits_bounds"
+   ],
+   "lemmas": [
+    "Specs.NumberOfDigits.loop",
+    "Specs.NumberOfDigits.natAbs_sdiv10",
+    "Specs.NumberOfDigits.eq_zero_of_natAbs",
+    "Specs.NumberOfDigits.ne_zero_of_natAbs",
+    "Specs.NumberOfDigits.ndigits_le_pow",
+    "Specs.NumberOfDigits.ndigits_le",
+    "Specs.NumberOfDigits.ndigits.eq_def"
+   ]
+  },
+  {
+   "id": "NumberOfDigits.numberOfDigitsRecursion.returns_digits",
+   "method": "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsRecursion:(I)I",
+   "evidence": [
+    "NumberOfDigits.javadoc.recursion"
+   ],
+   "statement": "For every int n, in every environment and every heap, the recursive version returns the number of decimal digits of |n| (1 for 0), the same as numberOfDigits(n), and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.NumberOfDigits.recursion_returns_digits"
+   ],
+   "lemmas": [
+    "Specs.NumberOfDigits.natAbs_sdiv10",
+    "Specs.NumberOfDigits.eq_zero_of_natAbs",
+    "Specs.NumberOfDigits.ne_zero_of_natAbs",
+    "Specs.NumberOfDigits.ndigits_le_pow",
+    "Specs.NumberOfDigits.ndigits_le"
+   ]
+  },
+  {
+   "id": "NumberOfDigits.numberOfDigitsFaster.tests",
+   "method": "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFaster:(I)I",
+   "evidence": [
+    "NumberOfDigitsTest.cases",
+    "NumberOfDigitsTest.methods"
+   ],
+   "statement": "On each number of the test (0, 12, 100, 123, ..., 123456789, 987654321) and its negation the version using a string returns the number of digits the test expects: runs of the model from the empty heap, evaluated by the Lean kernel, in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.NumberOfDigits.faster_tests"
+   ],
+   "lemmas": [
+    "Specs.NumberOfDigits.faster_100",
+    "Specs.NumberOfDigits.faster_neg100",
+    "Specs.NumberOfDigits.faster_0",
+    "Specs.NumberOfDigits.faster_12",
+    "Specs.NumberOfDigits.faster_neg12",
+    "Specs.NumberOfDigits.faster_123",
+    "Specs.NumberOfDigits.faster_neg123",
+    "Specs.NumberOfDigits.faster_1234",
+    "Specs.NumberOfDigits.faster_neg1234",
+    "Specs.NumberOfDigits.faster_12345",
+    "Specs.NumberOfDigits.faster_neg12345",
+    "Specs.NumberOfDigits.faster_123456",
+    "Specs.NumberOfDigits.faster_neg123456",
+    "Specs.NumberOfDigits.faster_1234567",
+    "Specs.NumberOfDigits.faster_neg1234567",
+    "Specs.NumberOfDigits.faster_12345678",
+    "Specs.NumberOfDigits.faster_neg12345678",
+    "Specs.NumberOfDigits.faster_123456789",
+    "Specs.NumberOfDigits.faster_neg123456789",
+    "Specs.NumberOfDigits.faster_987654321",
+    "Specs.NumberOfDigits.faster_neg987654321"
+   ]
+  },
+  {
+   "id": "NumberOfDigits.numberOfDigitsFast.zero",
+   "method": "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFast:(I)I",
+   "evidence": [
+    "NumberOfDigitsTest.cases",
+    "NumberOfDigitsTest.methods"
+   ],
+   "statement": "numberOfDigitsFast(0) returns 1 (a run of the model from the empty heap, evaluated by the Lean kernel, in every environment); for other numbers the method calls Math.log10, whose result the environment gives, so the model states none.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.NumberOfDigits.fast_zero"
    ]
   }
  ]

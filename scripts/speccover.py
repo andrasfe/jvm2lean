@@ -49,6 +49,15 @@ DOMAINS = {
     # HexToOct.hexToDecimal.value: strings whose upper-case form is of hexadecimal digits
     "com/thealgorithms/conversions/HexToOct.hexToDecimal:(Ljava/lang/String;)I":
         [[s(t)] for t in ("0", "7", "9", "A", "f", "10", "1a", "FF", "abc", "7FFF", "8000", "FFFF", "12345678", "7fffffff", "80000000", "FFFFFFFF", "123456789")],
+    # NumberOfDigits.numberOfDigits.returns_digits, .numberOfDigitsRecursion.returns_digits: for all n
+    "com/thealgorithms/maths/NumberOfDigits.numberOfDigits:(I)I":
+        [["int %d" % n] for n in (0, 1, -1, 9, -9, 10, -10, 99, 100, -100, 12345, -12345, 999999999, 1000000000, -1000000000, 2147483647, -2147483648)],
+    "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsRecursion:(I)I":
+        [["int %d" % n] for n in (0, 1, -1, 9, -9, 10, -10, 99, 100, -100, 12345, -12345, 999999999, 1000000000, -1000000000, 2147483647, -2147483648)],
+    # NumberOfDigits.numberOfDigitsFaster.tests: the test's numbers and their negations
+    "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFaster:(I)I": [["int %d" % n] for n in (100, -100, 0, 12, -12, 123, -123, 1234, -1234, 12345, -12345, 123456, -123456, 1234567, -1234567, 12345678, -12345678, 123456789, -123456789, 987654321, -987654321)],
+    # NumberOfDigits.numberOfDigitsFast.zero
+    "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFast:(I)I": [["int 0"]],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in
