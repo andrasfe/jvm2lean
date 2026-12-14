@@ -1518,4 +1518,64 @@ theorem appendCS_bridge (env : Env) {h H : Heap} {b a : Nat} {fs sfs : Array Val
   simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_StringBuilder».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_String_Ljava_lang_StringBuilder».step_b0]
   exact ARun.callRet hrun rfl ARun.halt
 
+/-- **`builder.append(s)`** (through `Appendable`) of a `LATIN1` string to a `LATIN1` builder of any
+    capacity: the builder holds its characters, then the string's. -/
+theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List Nat} {data : Array I32}
+    (hr : SBGrowReady h) (hsb : SBC h b va cs cap) (hf : StrFields h a sva 0#32 data) (hbv : ByteVals data)
+    (hL : cap + max (cs.length + data.size - cap) (cap + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
+    ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 2170 8304) [.ref (.addr b), .ref (.addr a)] h)
+        (.returned (some (.ref (.addr b))) h') ∧
+      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ h.size ≤ h'.size ∧
+      (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
+  obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
+  obtain ⟨d, harr, hcap, hdata⟩ := hsb.arr
+  have hfits := hsb.fits
+  have hsm : cap ≤ 2147483639 := hsb.small
+  have hL' : cap + max (cs.length + data.size - cap) (cap + 2) ≤ 2147483639 := hL
+  have hbv' : b ≠ va := hsb.ne
+  have hbl := get?_lt hobj
+  have hvl := get?_lt harr
+  obtain ⟨sfs, so, -, -⟩ := hf.obj
+  have hlenl : (cs ++ lineFrom data 0 data.size).length = cs.length + data.size := by simp [lineFrom_length]
+  have hchars : ∀ c ∈ cs ++ lineFrom data 0 data.size, c < 256 := by
+    intro c hc
+    rcases List.mem_append.1 hc with hc | hc
+    · exact hsb.chars c hc
+    · simp only [lineFrom, List.mem_map, List.mem_range] at hc
+      obtain ⟨j, -, rfl⟩ := hc; simp only [ubyte]; omega
+  have hcnt : BitVec.ofNat 32 cs.length + BitVec.ofNat 32 data.size = BitVec.ofNat 32 (cs ++ lineFrom data 0 data.size).length := by
+    rw [hlenl]; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have hc0 : (fieldUnits 0#32 data).length = data.size := by simp [fieldUnits]
+  by_cases hroom : cs.length + data.size ≤ cap
+  · have hrun := asbAppendString_room env hr hobj hf0 hf1 hf3 harr hf (by omega) (by omega)
+    refine ⟨_, va, cap, appendCS_bridge env hobj so hrun, ⟨⟨_, get?_put_self (by simp [size_put]; exact hbl),
+      by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf0], by simp [Array.getElem?_setIfInBounds, hf1],
+      by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
+      ⟨_, by rw [get?_put_ne (Ne.symm hbv')]; exact get?_put_self hvl, by rw [Specs.JDKSubstring.copyWithin_size, hcap], ?_⟩,
+      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
+    · have := contents_after (st := 0) (len := data.size) hbv hdata (by omega) (by omega)
+      simpa using this
+    · intro x _ hxb hxv; rw [get?_put_ne hxb, get?_put_ne hxv]
+  · have hrun := asbAppendString_grow env hr hobj hf0 hf1 hf3 harr hf (by omega) (by omega) (by rw [hcap]; exact hL) hn30
+    rw [hcap] at hrun
+    obtain ⟨N, eN⟩ : ∃ y, y = cap + max (cs.length + data.size - cap) (cap + 2) := ⟨_, rfl⟩
+    rw [← eN] at hrun
+    have hCs : (copyWithin d 0 (Array.replicate N 0#32) 0 cap).size = N := by rw [Specs.JDKSubstring.copyWithin_size]; simp
+    have hsC : (copiedOf h d N).size = h.size + 1 := by simp [copiedOf, size_put, size_alloc]
+    have e00 : BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32)) = 0#32 := by decide
+    refine ⟨_, h.size, N, appendCS_bridge env hobj so hrun, ⟨⟨_, get?_put_self (by rw [size_put, size_put, hsC]; omega),
+      by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hfs4], by simp [Array.getElem?_setIfInBounds, hfs4, e00],
+      by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
+      ⟨_, by rw [get?_put_ne (by omega)]; exact get?_put_self (by rw [size_put, hsC]; omega),
+        by rw [Specs.JDKSubstring.copyWithin_size, hCs], ?_⟩,
+      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by simp [size_put, size_alloc], ?_, rfl, rfl, rfl, rfl⟩
+    · have := contents_after (cs := cs) (st := 0) (len := data.size) (D := copyWithin d 0 (Array.replicate N 0#32) 0 cap) hbv
+        (fun i hi => by rw [← hcap, copyWithin_getElem? _ _ _ _ (by omega) (by simp; omega), if_pos (by omega)]; exact hdata i hi)
+        (by omega) (by rw [hCs]; omega)
+      simpa using this
+    · intro x hx hxb _
+      rw [get?_put_ne hxb, get?_put_ne (by omega), get?_put_ne hxb]; simp only [copiedOf]
+      rw [get?_put_ne (by omega), get?_alloc_lt hx]
+
 end Specs.HttpFormat
