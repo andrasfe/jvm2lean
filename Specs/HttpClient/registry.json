@@ -541,6 +541,17 @@
     757
    ],
    "quote": "Preconditions.checkFromToIndex(start, end, s.length(), Preconditions.IOOBE_FORMATTER);"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.ensureCapacitySameCoder",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    308,
+    310
+   ],
+   "quote": "if (minimumCapacity - oldCapacity > 0) { value = Arrays.copyOf(value, newCapacity(value, coder, minimumCapacity) << coder);"
   }
  ],
  "claims": [
@@ -2148,9 +2159,10 @@
    "evidence": [
     "jdk.AbstractStringBuilder.append.range",
     "jdk.ArraysSupport.newLength",
-    "jdk.AbstractStringBuilder.newCapacity"
+    "jdk.AbstractStringBuilder.newCapacity",
+    "jdk.AbstractStringBuilder.ensureCapacitySameCoder"
    ],
-   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start. System.arraycopy(src, sp, dst, dp, n) of byte arrays, within both, copies the n bytes (the model's native). appendChars(value, LATIN1, count, s, off, end) of a LATIN1 string copies the bytes of s from off to end into value at count (s.value(), System.arraycopy). When the builder must grow by g, newCapacity asks ArraysSupport.newLength(len, g, len + 2) = len + max g (len + 2) (at most SOFT_MAX_ARRAY_LENGTH).",
+   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start. System.arraycopy(src, sp, dst, dp, n) of byte arrays, within both, copies the n bytes (the model's native). appendChars(value, LATIN1, count, s, off, end) of a LATIN1 string copies the bytes of s from off to end into value at count (s.value(), System.arraycopy). When the builder must grow by g, newCapacity asks ArraysSupport.newLength(len, g, len + 2) = len + max g (len + 2) (at most SOFT_MAX_ARRAY_LENGTH). ensureCapacitySameCoder(value, LATIN1, m) returns value when m is at most its length, and otherwise a new array of newCapacity's length that begins with the old bytes.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.checkFromTo_runs"
@@ -2161,7 +2173,9 @@
     "Specs.HttpFormat.strValue_runs",
     "Specs.HttpFormat.newCapacity_gen",
     "Specs.HttpFormat.newLength_gen",
-    "Specs.HttpFormat.sbGrowProg_http"
+    "Specs.HttpFormat.sbGrowProg_http",
+    "Specs.HttpFormat.ensureSame_grow",
+    "Specs.HttpFormat.ensureSame_room"
    ]
   }
  ]

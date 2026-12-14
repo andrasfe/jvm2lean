@@ -885,4 +885,51 @@ theorem newCapacity_gen {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGro
   simp
   exact ARun.halt
 
+/-- `ensureCapacitySameCoder(value, LATIN1, m)` with room (`m` at most the length): `value`. -/
+theorem ensureSame_room (env : Env) {h : Heap} {va : Nat} {data : Array I32} (hr : SBReady h)
+    (harr : h.get? va = some (.iarr .byte data)) (m : Nat) (hm : m ≤ data.size) (hs : data.size < 2 ^ 31) :
+    Calls (GenHttp.Prog env) 2169 8272 [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 m)] h
+      (.returned (some (.ref (.addr va))) h) := by
+  rw [GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».calls_iff env _ _ _ h hr.asb]
+  have hz : ((0#32 : I32) &&& 31#32) = 0#32 := by decide
+  have e : BitVec.sle (BitVec.ofNat 32 m - BitVec.sshiftRight (BitVec.ofNat 32 data.size) (BitVec.toNat ((0#32 : I32) &&& 31#32)))
+      0#32 = true := by
+    rw [hz]; simp only [BitVec.toNat_zero, BitVec.sshiftRight_zero]
+    rw [show BitVec.ofNat 32 m - BitVec.ofNat 32 data.size = -(BitVec.ofNat 32 (data.size - m)) by
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub, BitVec.toNat_neg]; omega]
+    rw [BitVec.sle_eq_decide, BitVec.toInt_neg_of_ne_intMin (by
+      intro hc; have := congrArg BitVec.toNat hc; simp [BitVec.toNat_ofNat, BitVec.intMin] at this; omega)]
+    simp [toInt_ofNat_small (show data.size - m < 2 ^ 31 by omega)]
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step_b0, Heap.withArrLen, harr, e, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step_b18]
+  exact ARun.halt
+
+/-- `ensureCapacitySameCoder(value, LATIN1, m)` without room: a new array (at the heap's end) of
+    `len + max (m - len) (len + 2)` bytes that begins with the old ones. -/
+theorem ensureSame_grow (env : Env) {h : Heap} {va : Nat} {data : Array I32} (hr : SBGrowReady h)
+    (harr : h.get? va = some (.iarr .byte data)) (m : Nat) (hm : data.size < m)
+    (hL : data.size + max (m - data.size) (data.size + 2) ≤ softMax) :
+    Calls (GenHttp.Prog env) 2169 8272 [.ref (.addr va), .int 0#32, .int (BitVec.ofNat 32 m)] h
+      (.returned (some (.ref (.addr h.size))) (copiedOf h data (data.size + max (m - data.size) (data.size + 2)))) := by
+  have hL' : data.size + max (m - data.size) (data.size + 2) ≤ 2147483639 := hL
+  rw [GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».calls_iff env _ _ _ h hr.asb]
+  have hz : ((0#32 : I32) &&& 31#32) = 0#32 := by decide
+  have e : BitVec.sle (BitVec.ofNat 32 m - BitVec.sshiftRight (BitVec.ofNat 32 data.size) (BitVec.toNat ((0#32 : I32) &&& 31#32)))
+      0#32 = false := by
+    rw [hz]; simp only [BitVec.toNat_zero, BitVec.sshiftRight_zero]
+    rw [show BitVec.ofNat 32 m - BitVec.ofNat 32 data.size = BitVec.ofNat 32 (m - data.size) by
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega]
+    simp [BitVec.sle_eq_decide, toInt_ofNat_small (show m - data.size < 2 ^ 31 by omega)]; omega
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step_b0, Heap.withArrLen, harr, e, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step_b9]
+  refine ARun.callRet (newCapacity_gen (sbGrowProg_http env) hr harr m hm hL) rfl ?_
+  rw [hz, show BitVec.ofNat 32 (data.size + max (m - data.size) (data.size + 2)) <<< (0#32 : I32) =
+    BitVec.ofNat 32 (data.size + max (m - data.size) (data.size + 2)) by simp]
+  refine ARun.callRet (copyOf_calls (sbGrowProg_http env) hr.toSBReady harr _ (by omega) (by omega)) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step_b18]
+  exact ARun.halt
+
 end Specs.HttpFormat
