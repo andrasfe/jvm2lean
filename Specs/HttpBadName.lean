@@ -425,4 +425,272 @@ theorem resumeOrSecondCR_badName (env : Env) {h : Heap} {p sbA va b hb m e0 f lo
   rw [s1]
   exact ARun.callThrew rA ARun.halt
 
+/-- An iteration of the loop in a state of ordinal 10 whose step (`resumeOrSecondCR`) throws:
+    `parse` throws the same. -/
+theorem iter_10_threw (env : Env) {H H' : Heap} {p a b hb e : Nat} {pf fs bfs : Array Value} {pos lim off : Nat}
+    {data : Array I32}
+    (hp : H.get? p = some (.obj 12176 pf)) (hp6 : pf[6]? = some (.ref (.addr a))) (ha : H.get? a = some (.obj 12181 fs))
+    (hk : fs[1]? = some (.int (BitVec.ofNat 32 10))) (hB : BufAt H b hb bfs pos lim off data) (hlt : pos < lim)
+    (hcall : Runs (GenHttp.Prog env) (.invoke (.special 68793) [.ref (.addr p), .ref (.addr b)] H) (.threw e H')) :
+    AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step (GenHttp.Prog env)) (.b4 (.addr p) (.addr b)) H (.threw e H') := by
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b4]
+  refine ARun.callRet (canContinue_more env hp hp6 ha hk (by omega) (by omega) (by omega) (by omega) (by omega) hB hlt) rfl ?_
+  simp only [show decide ((1#32 &&& 1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b8, Heap.withField, Heap.withObj, hp, hp6, RetTy.proj]
+  refine ARun.callRet (ordinal_runs env ha hk) rfl ?_
+  simp only [show decide ((BitVec.ofNat 32 10 : I32) = 0#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 1#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 2#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 3#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 4#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 5#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 6#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 7#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 8#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 9#32) = false by decide, show decide ((BitVec.ofNat 32 10 : I32) = 10#32) = true by decide, Bool.cond_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b40]
+  exact ARun.callThrew hcall ARun.halt
+
+theorem latinLit_keep4 {h H : Heap} {p b sA vA : Nat} {s : String} {pfs bfs sfs : Array Value} {V : Array I32}
+    (hl : LatinLitOK h s) (hstr : H.strings.lookup (utf16 s) = h.strings.lookup (utf16 s))
+    (hobj : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ sA → a ≠ vA → H.get? a = h.get? a)
+    (hp : h.get? p = some (.obj 12176 pfs)) (hb : h.get? b = some (.obj 2935 bfs))
+    (hsA : h.get? sA = some (.obj 2314 sfs)) (hvA : h.get? vA = some (.iarr .byte V)) (hV : V.size = 16)
+    (hsz : (strBytes (utf16 s)).size ≠ 16) : LatinLitOK H s := by
+  unfold LatinLitOK; rw [hstr]
+  rcases hl with hn | ⟨a, va, hs, hf⟩
+  · exact Or.inl hn
+  · obtain ⟨fs, ho, f0, f1⟩ := hf.obj
+    have nvv : va ≠ vA := by
+      intro e; have := hf.arr; rw [e, hvA] at this; simp at this; subst this; exact hsz hV
+    exact Or.inr ⟨a, va, hs, ⟨⟨fs, by rw [hobj a (get?_lt ho) (ne_obj ho hp (by decide)) (ne_obj ho hb (by decide))
+      (ne_obj ho hsA (by decide)) (by intro e; rw [e, hvA] at ho; cases ho)]; exact ho, f0, f1⟩,
+      by rw [hobj va (get?_lt hf.arr) (ne_iarr hf.arr hp) (ne_iarr hf.arr hb) (ne_iarr hf.arr hsA) nvv]; exact hf.arr,
+      hf.coder01, hf.small, hf.even⟩⟩
+
+/-- **`parse(input)` on a head whose field's name is not a token**, on a new parser (state
+    `INITIAL`, an empty builder, a new map): the buffer holds a good status line, CR LF, the
+    field's line (its name, before the first `:`, with a character that is not a `tchar`), CR LF,
+    CR. `parse` throws a new `ProtocolException` whose message is `Invalid header name "`, the
+    name, `"`. -/
+theorem parse_badName (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh filt mo mt mu e0' ia locF fF c0 j : Nat}
+    {pos lim off n0 n idx L E : Nat} {data : Array I32} {fs pfs vs mfs us ffs cfs : Array Value} {S : I64} {MAX mc : I32}
+    {xE : Ref}
+    (hrD : DigitReady h) (hl : LitOK h) (hR : FieldReady h e0 f loc MAX)
+    (hP : Parser h p sbA pfs S MAX vs) (hpsz : 7 ≤ pfs.size) (hp4 : pfs[4]? = some (.ref (.addr m)))
+    (hS : StatesOK h vs) (hp6 : pfs[6]? = vs[0]?) (hsb : SB h sbA va []) (hhv : hb ≠ va)
+    (hU : h.staticsOf? 12763 = some us) (hU10 : us[10]? = some (.ref (.addr filt)))
+    (hOf : OfReady h e0 cmp noh) (a1 : h.started 12763 = true) (a2 : h.started 2251 = true)
+    (a3 : h.started 11886 = true) (a4 : h.started 3417 = true) (a5 : h.started 3582 = true)
+    (a6 : h.started 3588 = true) (a7 : h.started 3424 = true) (a8 : h.started 2322 = true)
+    (a9 : h.started 3745 = true) (a10 : h.started 3440 = true) (a11 : h.started 3467 = true)
+    (hf : h.get? filt = some (.obj 12764 ffs)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hX : EmptyIs h xE) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo)
+    (hmt : h.mirrors.lookup (.cls 3742) = some mt) (hmu : h.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu)
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref .null)) (hm4 : mfs[4]? = some (.int 0#32))
+    (hm5 : mfs[5]? = some (.int mc)) (hm6 : mfs[6]? = some (.int 0#32)) (hmsz : 8 ≤ mfs.size)
+    (hB : BufAt h b hb fs pos lim off data)
+    -- the status line, its CR LF
+    (hsl : ∀ i < n0, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10)
+    (hscr : ubyte data (pos + off + n0) = 13) (hn0 : 12 ≤ n0) (hn016 : n0 < 16)
+    (hpre : (lineFrom data (pos + off) n0).take 7 = lit)
+    (hdig : ∀ c ∈ ((lineFrom data (pos + off) n0).drop 9).take 3, 48 ≤ c ∧ c < 58)
+    (h100 : 100 ≤ decVal (((lineFrom data (pos + off) n0).drop 9).take 3))
+    (hM0 : (n0 : Int) ≤ (readMax MAX S 0).toInt)
+    (hlf : ubyte data (pos + n0 + 1 + off) = 10)
+    -- the field's line: its first character, n more, CR LF; then CR LF
+    (hc0 : ubyte data (pos + n0 + 2 + off) ≠ 13 ∧ ubyte data (pos + n0 + 2 + off) ≠ 10)
+    (hline : ∀ i < n, ubyte data (pos + n0 + 3 + off + i) ≠ 13 ∧ ubyte data (pos + n0 + 3 + off + i) ≠ 10)
+    (hcr : ubyte data (pos + n0 + 3 + off + n) = 13) (hlf1 : ubyte data (pos + n0 + 3 + n + 1 + off) = 10)
+    (hcr2 : ubyte data (pos + n0 + 3 + n + 2 + off) = 13) (hlf2 : ubyte data (pos + n0 + 3 + n + 3 + off) = 10)
+    (hroom : pos + n0 + n + 6 < lim) (hn16 : n + 1 < 16)
+    (hok : MaxOK MAX ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) (BitVec.ofNat 32 1))
+    (hM : (n : Int) ≤ (readMax MAX ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) 1).toInt)
+    (hbad : ∀ D, Rep D (ubyte data (pos + n0 + 2 + off) :: headerFrom data (pos + n0 + 3 + off) n) → BadNamePre D idx j c0)
+    (hrG : SBGrowReady h) (hlF : LatinLitOK h nameFmt) (hPR : ProtoReady h) (hPa : ParseReady h e0' ia)
+    (hLR : LocaleReady h locF) (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr fF)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre5 : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hN : TcharNot h c0) (hL : 8 * (16 + 24 + idx) + 16 ≤ softMax) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
+        (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Invalid header name \"" ++
+        (ubyte data (pos + n0 + 2 + off) :: headerFrom data (pos + n0 + 3 + off) n).take idx ++ utf16 "\"" := by
+  obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
+  have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
+  have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+  obtain ⟨sbfs, sbo, -⟩ := hsb.obj
+  obtain ⟨sbd, sbv, sbsz, -⟩ := hsb.arr
+  have nps : p ≠ sbA := ne_obj hP.obj sbo (by decide)
+  have npv : p ≠ va := by intro e; have := hP.obj; rw [e, sbv] at this; cases this
+  have nbs : b ≠ sbA := ne_obj hB.obj sbo (by decide)
+  have nbv : b ≠ va := by intro e; have := hB.obj; rw [e, sbv] at this; cases this
+  have nhs : hb ≠ sbA := by intro e; have := hB.fdata; rw [e, sbo] at this; cases this
+  -- the states
+  obtain ⟨s0, -, v0, -, -⟩ := hS 0 (by omega)
+  obtain ⟨s1, -, v1, -, -⟩ := hS 1 (by omega)
+  obtain ⟨s2, -, v2, -, -⟩ := hS 2 (by omega)
+  obtain ⟨s3, -, v3, -, -⟩ := hS 3 (by omega)
+  obtain ⟨s4, -, v4, -, -⟩ := hS 4 (by omega)
+  obtain ⟨s7, -, v7, -, -⟩ := hS 7 (by omega)
+  obtain ⟨s8, -, v8, -, -⟩ := hS 8 (by omega)
+  obtain ⟨s9, -, v9, -, -⟩ := hS 9 (by omega)
+  obtain ⟨s10, -, v10, -, -⟩ := hS 10 (by omega)
+  obtain ⟨s11, -, v11, -, -⟩ := hS 11 (by omega)
+  obtain ⟨s12, -, v12, -, -⟩ := hS 12 (by omega)
+  -- (0) `requireNonNull(input, "null input")`: the string is interned
+  obtain ⟨iS, iD, iM, iG, iO⟩ := intern_facts h "null input"
+  obtain ⟨hI, eI⟩ : ∃ y, y = (h.intern "null input").2 := ⟨_, rfl⟩
+  rw [← eI] at iS iD iM iG iO
+  have soI : ∀ c, hI.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, iS]
+  have kI : Kept h hI p b := ⟨iS, iD, fun a ha _ _ => iO a ha, iG, iM⟩
+  have hSI : StatesOK hI vs := hS.keep (fun a fs ha => by rw [iO a (get?_lt ha)]; exact ha)
+  have hpI : hI.get? p = some (.obj 12176 pfs) := by rw [iO p (get?_lt hP.obj)]; exact hP.obj
+  have hBI : BufAt hI b hb fs pos lim off data :=
+    hB.frame (iO b (get?_lt hB.obj)) (iO hb (get?_lt hB.fdata))
+  have hsbI : SB hI sbA va [] := hsb.frame (iO sbA (get?_lt sbo)) (iO va (get?_lt sbv))
+  have hRI : FieldReady hI e0 f loc MAX := hR.keep hP.obj hm iS iD (fun x hx _ _ => iO x hx)
+  -- (1) INITIAL: the state becomes STATUS_LINE
+  obtain ⟨H0, eH0⟩ : ∃ y, y = hI.put p (.obj 12176 (pfs.setIfInBounds 6 (.ref (.addr s1)))) := ⟨_, rfl⟩
+  have h0p : H0.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref (.addr s1)))) := by
+    rw [eH0]; exact get?_put_self (get?_lt hpI)
+  have k0 : ∀ a, a ≠ p → H0.get? a = hI.get? a := fun a hap => by rw [eH0, get?_put_ne hap]
+  have hS0 : StatesOK H0 vs := hSI.keep (fun a fs ha => by rw [k0 a (ne_obj ha hpI (by decide))]; exact ha)
+  have hB0 : BufAt H0 b hb fs pos lim off data := hBI.frame (k0 b (Ne.symm npb)) (k0 hb (Ne.symm nphb))
+  have hsb0 : SB H0 sbA va [] := hsbI.frame (k0 sbA (Ne.symm nps)) (k0 va (Ne.symm npv))
+  have st0 : H0.statics = h.statics := by rw [eH0]; exact iS
+  have so0 : ∀ c, H0.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, st0]
+  -- (2) STATUS_LINE: the status line, up to its CR
+  obtain ⟨H1, r1, sb1, ⟨fs1, B1⟩, h1p, st1, dn1, o1, mi1, str1⟩ := readResumeStatusLine_runs (n := n0) env
+    (hRI.sb.of_statics (by rw [eH0]; rfl) (by rw [eH0]; rfl)) h0p (by rw [setIf_other (by decide)]; exact hP.sb)
+    (by rw [setIf_other (by decide)]; exact hP.size) (by rw [so0]; exact hsp) hmax (by rw [so0]; exact hP.st) v2
+    ⟨npb, nps, npv, nphb, nbs, nbv, nhs, hhv⟩ hsb0 hB0 hsl hscr (by omega) (by simp; omega) (by simpa using hM0)
+  simp only [List.nil_append] at sb1
+  have sbH : h.get? sbA = some (.obj 2314 sbfs) := sbo
+  -- what is unchanged, from h
+  have kh1 : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H1.get? a = h.get? a := fun a ha hap hab has hav => by
+    rw [o1 a hap hab has hav, k0 a hap, iO a ha]
+  have stH1 : H1.statics = h.statics := st1.trans st0
+  have dnH1 : H1.done = h.done := by rw [dn1, eH0]; exact iD
+  have soH1 : ∀ c, H1.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, stH1]
+  have hS1 : StatesOK H1 vs := hS.keep (fun a fs ha => by
+    rw [kh1 a (get?_lt ha) (ne_obj ha hP.obj (by decide)) (ne_obj ha hB.obj (by decide)) (ne_obj ha sbo (by decide))
+      (by intro e; rw [e, sbv] at ha; cases ha)]; exact ha)
+  have hR1 : FieldReady H1 e0 f loc MAX := hR.keep4 hP.obj hB.obj sbo sbv stH1 dnH1 kh1
+  have hrD1 : DigitReady H1 := digitReady_keep4 hrD stH1 dnH1 kh1 hP.obj hB.obj sbo sbv sbsz
+  have hl1 : LitOK H1 := by
+    refine litOK_keep4 (h := hI) (by rw [eI]; exact litOK_intern hl) (by rw [str1, eH0]; rfl) (fun a ha hap hab has hav => ?_) hpI hBI.obj
+      (by rw [iO sbA (get?_lt sbo)]; exact sbo) (by rw [iO va (get?_lt sbv)]; exact sbv) sbsz
+    rw [o1 a hap hab has hav, k0 a hap]
+  have n12 : (s2 : Nat) ≠ s3 := by have := hS.ne (by omega) (by omega) (show 2 ≠ 3 by decide) v2 v3; simpa using this
+  -- (3) STATUS_LINE_FOUND_CR: the status line's LF
+  have hlenS := lineFrom_length data (pos + off) n0
+  obtain ⟨H2, r2, ⟨pfs2, S1, va1, d1, h2p, f2_1, hsf2, hu2, f2_2, f2_6, sz2, f2_4, f2_5, ⟨nsb, nva, f2_0, hsb2, gn1, gn2⟩⟩,
+    ⟨fs2, B2⟩, k2, lk2⟩ := readStatusLineFeed_runs env hR1.sb hrD1 hR1.arrays hl1 h1p (by simp; omega)
+      (by rw [setIf_other (by decide), setIf_other (by decide)]; exact hP.sb)
+      (by rw [setIf_other (by decide), setIf_other (by decide)]; exact hP.size) (setIf_self (by simp; omega))
+      (by rw [soH1]; exact hP.st) v3 (by simpa using n12) v4 sb1 (by rw [hlenS]; exact hn0) hpre hdig h100 B1 (by omega)
+      (by rw [show pos + n0 + 1 + off = pos + n0 + 1 + off from rfl]; exact hlf)
+  rw [hlenS] at f2_5
+  have soH2 : ∀ c, H2.staticsOf? c = h.staticsOf? c := fun c => by
+    simp only [Heap.staticsOf?, k2.statics, stH1]
+  have hP2 : Parser H2 p nsb pfs2 ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) MAX vs :=
+    ⟨h2p, f2_0, f2_5, ⟨ws, by rw [soH2]; exact hsp, hmax, D0, hD, hD0⟩, by rw [soH2]; exact hP.st⟩
+  have hb1 : b < H1.size := get?_lt B1.obj
+  have hhb1 : hb < H1.size := get?_lt B1.fdata
+  have nbn : b ≠ nsb := by omega
+  have nbv' : b ≠ nva := by omega
+  have nhn : hb ≠ nsb := by omega
+  have nhv' : hb ≠ nva := by omega
+  have hS2 : StatesOK H2 vs := hS1.keep (fun a fs ha => by
+    rw [k2.objs a (get?_lt ha) (ne_obj ha h1p (by decide)) (ne_obj ha B1.obj (by decide))]; exact ha)
+  -- (4) STATUS_LINE_END: the field's first character
+  obtain ⟨H3, r3, af3, sb3, ⟨fs3, B3⟩, st3, dn3, o3, mi3, str3⟩ := maybeStartHeaders_char env (k2.sbReady hR1.sb) hP2 v7 hsb2 B2
+    (by omega) (by rw [show pos + n0 + 1 + 1 + off = pos + n0 + 2 + off by omega]; exact hc0) (by simp)
+    (by simpa using hok) ⟨npb, nphb, nbn, nbv', nhn, nhv'⟩
+  have hP3 := hP2.after af3 st3
+  have hS3 : StatesOK H3 vs := hS2.keep (fun a fs ha => by
+    rw [o3 a (ne_obj ha h2p (by decide)) (ne_obj ha B2.obj (by decide)) (by obtain ⟨_, o, _⟩ := hsb2.obj; exact ne_obj ha o (by decide))
+      (by obtain ⟨_, o, _⟩ := hsb2.arr; intro e; rw [e, o] at ha; cases ha)]; exact ha)
+  -- (5) HEADER: the rest of its line, up to its CR
+  obtain ⟨H4, r4, af4, sb4, ⟨fs4, B4⟩, st4, dn4, o4, mi4, str4⟩ := readResumeHeader_runs (n := n) env
+    ((k2.sbReady hR1.sb).of_statics st3 dn3) hP3 v8 sb3 B3 ⟨npb, nphb, nbn, nbv', nhn, nhv'⟩
+    (by intro i hi; rw [show pos + n0 + 1 + 1 + 1 + off + i = pos + n0 + 3 + off + i by omega]; exact hline i hi)
+    (by rw [show pos + n0 + 1 + 1 + 1 + off + n = pos + n0 + 3 + off + n by omega]; exact hcr) (by omega)
+    (by simp; omega) (by simpa using hM)
+  have hP4 := hP3.after af4 st4
+  simp only [After] at af4
+  rw [setIf_twice] at hP4 af4
+  have hS4 : StatesOK H4 vs := hS3.keep (fun a fs ha => by
+    have h3p : H3.get? p = some (.obj 12176 (pfs2.setIfInBounds 6 (.ref (.addr s7)))) := af3
+    rw [o4 a (ne_obj ha h3p (by decide)) (ne_obj ha B3.obj (by decide)) (by obtain ⟨_, o, _⟩ := sb3.obj; exact ne_obj ha o (by decide))
+      (by obtain ⟨_, o, _⟩ := sb3.arr; intro e; rw [e, o] at ha; cases ha)]; exact ha)
+  -- (6) HEADER_FOUND_CR: its LF
+  have n89 : (s8 : Nat) ≠ s9 := by have := hS.ne (by omega) (by omega) (show 8 ≠ 9 by decide) v8 v9; simpa using this
+  obtain ⟨H5, r5, af5, sb5, ⟨fs5, B5⟩, st5, dn5, o5, mi5, str5⟩ := resumeOrLF_lf env hP4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) v9
+    (by simpa using n89) v10 sb4 B4 (by omega)
+    (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + off = pos + n0 + 3 + n + 1 + off by omega]; exact hlf1) ⟨npb, nphb, nbn, nbv'⟩
+  have hP5 := hP4.after af5 st5
+  simp only [After] at af5
+  rw [setIf_twice] at hP5 af5
+  have hS5 : StatesOK H5 vs := hS4.keep (fun a fs ha => by
+    rw [o5 a (ne_obj ha af4 (by decide)) (ne_obj ha B4.obj (by decide))]; exact ha)
+  -- what is unchanged at H5, from h
+  have ex : ∀ a, a < h.size → ∃ o, h.get? a = some o := fun a ha => by
+    unfold Heap.size at ha; exact ⟨h.objs[a]'ha, by unfold Heap.get?; exact Array.getElem?_eq_getElem ha⟩
+  have kh5 : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H5.get? a = h.get? a := fun a ha hap hab has hav => by
+    obtain ⟨o, ho⟩ := ex a ha
+    have h1a : H1.get? a = some o := (kh1 a ha hap hab has hav).trans ho
+    have := get?_lt h1a
+    rw [o5 a hap hab, o4 a hap hab (by omega) (by omega), o3 a hap hab (by omega) (by omega),
+      k2.objs a this hap hab, kh1 a ha hap hab has hav]
+  have st5' : H5.statics = h.statics := by rw [st5, st4, st3, k2.statics, stH1]
+  have dn5' : H5.done = h.done := by rw [dn5, dn4, dn3, k2.done, dnH1]
+  have mi5' : H5.mirrors = h.mirrors := by rw [mi5, mi4, mi3, k2.mirrors, mi1, eH0]; exact iM
+  have hR5 : FieldReady H5 e0 f loc MAX := hR.keep4 hP.obj hB.obj sbo sbv st5' dn5' kh5
+  have hml := get?_lt hm
+  have nmp : m ≠ p := ne_obj hm hP.obj (by decide)
+  have nmb : m ≠ b := ne_obj hm hB.obj (by decide)
+  have nms : m ≠ sbA := ne_obj hm sbo (by decide)
+  have nmv : m ≠ va := by intro e; rw [e, sbv] at hm; cases hm
+  have hm5' : H5.get? m = some (.obj 3539 mfs) := by rw [kh5 m hml nmp nmb nms nmv]; exact hm
+  -- (7) HEADER_FOUND_CR_LF: the CR; the field is filed
+  have e2 : pos + n0 + 1 + 1 + off = pos + n0 + 2 + off := by omega
+  have e3 : pos + n0 + 1 + 1 + off + 1 = pos + n0 + 3 + off := by omega
+  simp only [List.nil_append, List.singleton_append, e2, e3] at sb5
+  have hstr5 : H5.strings.lookup (utf16 nameFmt) = h.strings.lookup (utf16 nameFmt) := by
+    rw [str5, str4, str3, lk2 _ (by decide), str1, eH0]
+    show hI.strings.lookup _ = _
+    rw [eI, intern_lookup' (by decide)]
+  have hs5 : ∀ c, H5.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, st5']
+  have hst5 : ∀ c, H5.started c = h.started c := fun c => by simp [Heap.started, hs5, dn5']
+  have hlF5 : LatinLitOK H5 nameFmt := latinLit_keep4 hlF hstr5 kh5 hP.obj hB.obj sbo sbv sbsz (by rw [nameFmt_facts.2.1]; decide)
+  have hN5 : TcharNot H5 c0 := by
+    obtain ⟨us, t, T, h1, h2, h3, h4⟩ := hN
+    exact ⟨us, t, T, by rw [hs5]; exact h1, h2,
+      by rw [kh5 t (get?_lt h3) (ne_iarr h3 hP.obj) (ne_iarr h3 hB.obj) (ne_iarr h3 sbo)
+        (by intro e; rw [e, sbv] at h3; cases h3)]; exact h3, h4⟩
+  obtain ⟨Y, e, r, d', fs', r6, hYe, hY1, hsfY, hfu⟩ :=
+    resumeOrSecondCR_badName env hP5 (by simp only [Array.size_setIfInBounds, sz2]; omega) sb5 (by simp) hR5 hm5' B5 (by omega)
+      (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + 1 + off = pos + n0 + 3 + n + 2 + off by omega]; exact hcr2)
+      ⟨npb, nbn, nbv', nhn, nhv'⟩ (hrG.of_statics st5' dn5') hlF5 (hPR.of_statics st5' dn5')
+      (parseReady_keep4 hPa st5' dn5' kh5 hP.obj hB.obj sbo sbv) (hLR.of_statics st5' dn5')
+      (by simp only [hs5]; exact hff) (by rw [hst5]; exact hits) (by rw [hst5]; exact hfl) (by simp only [hs5]; exact hpre5)
+      hN5 hbad hL
+  obtain ⟨q0, o0', k0'⟩ := hSI.at (by omega) v0
+  obtain ⟨q1, o1', k1'⟩ := hS0.at (by omega) v1
+  obtain ⟨q2, o2', k2'⟩ := hS1.at (by omega) v2
+  obtain ⟨q4, o4', k4'⟩ := hS2.at (by omega) v4
+  obtain ⟨q7, o7', k7'⟩ := hS3.at (by omega) v7
+  obtain ⟨q8, o8', k8'⟩ := hS4.at (by omega) v8
+  obtain ⟨q10, o10', k10'⟩ := hS5.at (by omega) v10
+  refine ⟨Y, e, r, d', fs', ?_, hYe, hY1, hsfY, hfu⟩
+  refine runs_virtual_of_select hP.obj rfl (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b0]
+  rw [← eI]
+  refine ARun.callRet (requireNonNull2_runs env hI b _) rfl ?_
+  refine ARun.jump ?_
+  refine iter_0 env hpI (by rw [hp6]; exact v0) o0' k0' hBI (by omega) (by rw [soI]; exact hP.st) v1 ?_
+  rw [← eH0]
+  refine iter_1 env h0p (setIf_self (by omega)) o1' k1' hB0 (by omega) r1 ?_
+  refine iter_2 env h1p (setIf_self (by simp only [Array.size_setIfInBounds]; omega)) o2' k2' B1 (by omega) r2 ?_
+  refine iter_4 env h2p f2_6 o4' k4' B2 (by omega) r3 ?_
+  refine iter_7 env af3 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o7' k7' B3 (by omega) r4 ?_
+  refine iter_8 env af4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o8' k8' B4 (by omega) r5 ?_
+  exact iter_10_threw env af5 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o10' k10' B5 (by omega) r6
+
 end Specs.HttpBadName

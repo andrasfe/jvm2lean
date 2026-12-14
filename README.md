@@ -277,7 +277,9 @@ three pieces, walks them, and leaves `P`, the argument and `Q` in the formatter'
 needed; `String.format` and the parser's `protocolException` build on it (`Specs/HttpProto.lean`, which also
 has `new ProtocolException(message)`). `Specs/HttpBadStatus.lean` proves the first `ProtocolException` path:
 `parse` on a status line that does not start with `HTTP/1.` throws one whose message is
-`Invalid status line: "…"` with the line in it (`parse_badStatus`). The evidence is in
+`Invalid status line: "…"` with the line in it (`parse_badStatus`; also a line too short,
+`parse_shortStatus`, and a code below 100, `parse_lowCode`). `Specs/HttpBadName.lean` proves the same for a
+field whose name is not a token: `Invalid header name "…"` (`parse_badName`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 

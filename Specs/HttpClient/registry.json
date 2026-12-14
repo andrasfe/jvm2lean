@@ -2641,6 +2641,24 @@
     "Specs.HttpBadName.resumeOrSecondCR_badName",
     "Specs.HttpStatusLine.Kept.latinLit"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.badName",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.badName",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder, a new map), the buffer holding a good status line HTTP/1.x DDD... (12 to 15 characters, DDD digits worth at least 100), CR LF, a field's line whose name (before its first colon) has a character that is not a tchar, CR LF, CR: parse throws a new ProtocolException whose detailMessage is a new string Invalid header name \", the name, \" — resumeOrSecondCR on the CR calls addHeaderFromString, which throws.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadName.parse_badName"
+   ],
+   "lemmas": [
+    "Specs.HttpBadName.iter_10_threw",
+    "Specs.HttpBadName.latinLit_keep4"
+   ]
   }
  ]
 }
