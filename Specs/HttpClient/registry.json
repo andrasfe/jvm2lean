@@ -1058,6 +1058,17 @@
     1031
    ],
    "quote": "public Integer(int value) { this.value = value; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.checkMaxHeaderSize",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    221,
+    227
+   ],
+   "quote": "private void checkMaxHeaderSize(int sz) throws ProtocolException { long s = size + sz + 32; if (MAX_HTTP_HEADER_SIZE > 0 && s > MAX_HTTP_HEADER_SIZE) { throw new ProtocolException(String.format(\"Header size too big: %s > %s\", s, MAX_HTTP_HEADER_SIZE)); } }"
   }
  ],
  "claims": [
@@ -3282,6 +3293,26 @@
     "Specs.HttpNum.numHeap_facts",
     "Specs.HttpNum.numberInit_runs",
     "Specs.HttpNum.stringSizeI_calls"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.checkMaxHeaderSize",
+   "method": "jdk/internal/net/http/Http1HeaderParser.checkMaxHeaderSize:(I)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.checkMaxHeaderSize",
+    "jdk.Long.valueOf",
+    "jdk.Integer.valueOf",
+    "jdk.Long.toString",
+    "jdk.Integer.toString"
+   ],
+   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSizeFmt.checkMax_throws"
+   ],
+   "lemmas": [
+    "Specs.HttpSizeFmt.lcmp_gt",
+    "Specs.HttpSizeFmt.sizeFmt_facts"
    ]
   }
  ]
