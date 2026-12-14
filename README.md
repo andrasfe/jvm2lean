@@ -267,7 +267,8 @@ field is filed under it; `parse_twoFieldsC` covers two such fields (as `Content-
 `Content-Length`). `Specs/HttpSplit.lean` covers a head that comes in two buffers (`parse_split`):
 the first `parse` returns false in state `HEADER`, the second finishes the head. `Specs/HttpColl.lean`
 covers two names in the same bucket of the `HashMap`'s table (`parse_collFields`): `computeIfAbsent`
-walks the bucket's node and puts the new one before it, and `forEach` visits the chain. The evidence is in
+walks the bucket's node and puts the new one before it, and `forEach` visits the chain.
+`Specs/HttpFold.lean` covers a field continued on a second line (obs-fold, `parse_fold`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 

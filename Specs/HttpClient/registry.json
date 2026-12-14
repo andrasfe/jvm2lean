@@ -1848,6 +1848,34 @@
     "Specs.HttpColl.parse_collFields"
    ],
    "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.continuation",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a space or a tab (a continuation line, obs-fold): the builder, holding the field's line so far, gets one space; the check of the header size passes; the state becomes HEADER; the buffer moves past the character; nothing is filed.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFold.resumeOrSecondCR_sp"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.continuation",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with one header field continued on a second line (status line CR LF, the field's line CR LF, a space or a tab and the rest CR LF, CR LF), from INITIAL: it returns true; the parser is FINISHED with the status line and its code, no map, and an HttpHeaders with one field whose line is the first line, one space and the continuation (a tab in the continuation kept as a space). Through the parse loop: readResumeHeader, resumeOrLF, resumeOrSecondCR on the space, readResumeHeader again, resumeOrLF, resumeOrSecondCR on the CR, resumeOrEndHeaders.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFold.parse_fold"
+   ],
+   "lemmas": []
   }
  ]
 }
