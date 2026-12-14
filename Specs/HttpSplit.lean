@@ -499,7 +499,7 @@ theorem parse_split (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh fil
   have e2 : pos + n0 + 1 + 1 + off = pos + n0 + 2 + off := by omega
   have e3 : pos + n0 + 1 + 1 + 1 + off = pos + n0 + 3 + off := by omega
   simp only [List.nil_append, List.singleton_append, List.cons_append, e2, e3] at sb6
-  obtain ⟨G7, HA, D, r7, hRep, filed, eG7, ⟨fs7, B7⟩, hsb7, s7', d7, mi7, gr7, k7⟩ :=
+  obtain ⟨G7, HA, D, r7, hRep, filed, eG7, ⟨fs7, B7⟩, hsb7, s7', d7, mi7, gr7, k7, -⟩ :=
     resumeOrSecondCR_cr env hPG6 (by rw [setIf_other (by decide), f2_4, setIf_other (by decide), setIf_other (by decide)]; exact hp4)
       (by simp only [Array.size_setIfInBounds, sz2]; omega) sb6 (by simp) hR6 hmG6 hm2 hm4 hm5 hm6 hmsz B6 (by omega)
       (by rw [show pos2 + n2 + 1 + 1 + off2 = pos2 + n2 + 2 + off2 by omega]; exact hcr2') v11

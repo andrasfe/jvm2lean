@@ -490,7 +490,7 @@ theorem resumeOrSecondCR_char (env : Env) {h : Heap} {p sbA va b hb m e0 f loc :
     have := sbMade_sb H2; rw [sH2] at this
     exact this.frame (by rw [eH4, get?_put_ne (by omega)]) (by rw [eH4, get?_put_ne (by omega)])
   -- (4) addHeaderFromString(line)
-  obtain ⟨HA, rA, filed, sA, dA, mA, gA, kA⟩ := addHeaderFromString_runs env hR4 h4p
+  obtain ⟨HA, rA, filed, sA, dA, mA, gA, kA, strA⟩ := addHeaderFromString_runs env hR4 h4p
     (by rw [setIf_other (by decide)]; exact hp4) (by rw [setIf_other (by decide)]; exact hP.size) h4m hm2 hm4 hm5 hm6 hmsz
     hs4 hA.bv hA.colon hA.one hA.lt hA.name hA.cut hA.l1 hA.val hA.ok
   rw [sH4, sH2] at filed

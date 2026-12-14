@@ -266,7 +266,7 @@ theorem resumeOrSecondCR_cr (env : Env) {h : Heap} {p sbA va b hb m e0 f loc : N
         (.long (grown S idx (E - L)))).setIfInBounds 6 (.ref xcr))) ∧
       (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ SB h' (h.size + 2) (h.size + 3) [] ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h.size ≤ h'.size ∧
-      (∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ m → h'.get? a = h.get? a) := by
+      (∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ m → h'.get? a = h.get? a) ∧ h'.strings = h.strings := by
   obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
   obtain ⟨npb, nbs, nbv, nhs, nhv⟩ := hne'
   have hps := get?_lt hP.obj
@@ -307,7 +307,7 @@ theorem resumeOrSecondCR_cr (env : Env) {h : Heap} {p sbA va b hb m e0 f loc : N
     exact this.keep (by rw [eH4, get?_put_ne (by omega), fr3.below _ (by omega)])
       (by rw [eH4, get?_put_ne (by omega), fr3.below _ (by omega)])
   -- (4) addHeaderFromString(line)
-  obtain ⟨HA, rA, filed, sA, dA, mA, gA, kA⟩ := addHeaderFromString_runs env hR4 h4p
+  obtain ⟨HA, rA, filed, sA, dA, mA, gA, kA, strA⟩ := addHeaderFromString_runs env hR4 h4p
     (by rw [setIf_other (by decide)]; exact hp4) (by rw [setIf_other (by decide)]; exact hP.size) h4m hm2 hm4 hm5 hm6 hmsz
     hs4 hA.bv hA.colon hA.one hA.lt hA.name hA.cut hA.l1 hA.val hA.ok
   rw [sH4, sH2] at filed
@@ -315,7 +315,7 @@ theorem resumeOrSecondCR_cr (env : Env) {h : Heap} {p sbA va b hb m e0 f loc : N
       (.long (grown S idx (E - L))))) := filed.parser
   have hpsA : p < HA.size := get?_lt hAp
   refine ⟨HA.put p (.obj 12176 (((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
-      (.long (grown S idx (E - L)))).setIfInBounds 6 (.ref xcr))), HA, D, ?_, hRep, filed, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      (.long (grown S idx (E - L)))).setIfInBounds 6 (.ref xcr))), HA, D, ?_, hRep, filed, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».correct _ _ _ h _).2 ?_)
     simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrSecondCR».step_b0]
     refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
@@ -374,6 +374,7 @@ theorem resumeOrSecondCR_cr (env : Env) {h : Heap} {p sbA va b hb m e0 f loc : N
   · rw [size_put]; have := gA; omega
   · intro a ha hap hab ham
     rw [get?_put_ne hap, kA a (by rw [sH4]; omega) hap ham, k4 a ha hap hab]
+  · simp only [Heap.put]; rw [strA, eH4]; show (sbMade H2).strings = h.strings; rw [fr3.strings, fr2.strings, e1]; rfl
 
 /-! ### The head with one field -/
 
@@ -507,7 +508,7 @@ theorem head_oneField (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh f
   have nmb : m ≠ b := ne_obj hm hB.obj (by decide)
   have hm3 : g3.get? m = some (.obj 3539 mfs) := by rw [kh3 m hml nmp nmb]; exact hm
   -- (3) the CR after it: the field is filed
-  obtain ⟨g4, HA, D, r5, hRep, filed, eg4, ⟨fs5, hB5⟩, hsb5, s5, d5, mi5, gr5, k5⟩ :=
+  obtain ⟨g4, HA, D, r5, hRep, filed, eg4, ⟨fs5, hB5⟩, hsb5, s5, d5, mi5, gr5, k5, -⟩ :=
     resumeOrSecondCR_cr env hP3 (by rw [setIf_other (by decide), f1_4]; exact hp4) (by simp; omega) sb4 (by simp) hR3 hm3
       hm2 hm4 hm5 hm6 hmsz hB4 (by omega) hcr2 hx11 ⟨npb, nbn, nbv, nhn, nhv⟩ hfield
   have hAD := hfield D hRep
@@ -1129,7 +1130,7 @@ theorem parse_oneField (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh 
   have e2 : pos + n0 + 1 + 1 + off = pos + n0 + 2 + off := by omega
   have e3 : pos + n0 + 1 + 1 + off + 1 = pos + n0 + 3 + off := by omega
   simp only [List.nil_append, List.singleton_append, e2, e3] at sb5
-  obtain ⟨H6, HA, D, r6, hRep, filed, eH6, ⟨fs6, B6⟩, hsb6, s6, d6, mi6, gr6, k6⟩ :=
+  obtain ⟨H6, HA, D, r6, hRep, filed, eH6, ⟨fs6, B6⟩, hsb6, s6, d6, mi6, gr6, k6, -⟩ :=
     resumeOrSecondCR_cr env hP5 (by rw [setIf_other (by decide), f2_4, setIf_other (by decide), setIf_other (by decide)]; exact hp4)
       (by simp only [Array.size_setIfInBounds, sz2]; omega) sb5 (by simp) hR5 hm5' hm2 hm4 hm5 hm6 hmsz B5 (by omega)
       (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + 1 + off = pos + n0 + 3 + n + 2 + off by omega]; exact hcr2) v11

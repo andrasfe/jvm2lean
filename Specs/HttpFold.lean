@@ -344,7 +344,7 @@ theorem parse_fold (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh filt
   have e3 : pos + n0 + 1 + 1 + off + 1 = pos + n0 + 3 + off := by omega
   have e4 : pos + n0 + 1 + 1 + 1 + n + 1 + 1 + 1 + off = pos + n0 + n + 6 + off := by omega
   simp only [List.nil_append, List.singleton_append, List.append_assoc, List.cons_append, e2, e3, e4] at sb5
-  obtain ⟨H6, HA, D, r6, hRep, filed, eH6, ⟨fs6, B6⟩, hsb6, s6, d6, mi6, gr6, k6⟩ :=
+  obtain ⟨H6, HA, D, r6, hRep, filed, eH6, ⟨fs6, B6⟩, hsb6, s6, d6, mi6, gr6, k6, -⟩ :=
     resumeOrSecondCR_cr env hP5 (by rw [setIf_other (by decide), f2_4, setIf_other (by decide), setIf_other (by decide)]; exact hp4)
       (by simp only [Array.size_setIfInBounds, sz2]; omega) sb5 (by simp) hR5 hm5' hm2 hm4 hm5 hm6 hmsz B5 (by omega)
       (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + 1 + 1 + n2 + 1 + 1 + off = pos + n0 + n + n2 + 8 + off by omega]; exact hcr2) v11

@@ -223,7 +223,7 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «addHeaderFromString».id) [.ref (.addr p), .ref (.addr s)] h)
       (.returned none h') ∧ Filed h' h.size p m pfs mfs mc S D idx L E ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h.size ≤ h'.size ∧
-      (∀ x, x < h.size → x ≠ p → x ≠ m → h'.get? x = h.get? x) := by
+      (∀ x, x < h.size → x ≠ p → x ≠ m → h'.get? x = h.get? x) ∧ h'.strings = h.strings := by
   have hps := get?_lt hp
   have hms := get?_lt hm
   have npm : p ≠ m := by intro e; rw [e, hm] at hp; cases hp
@@ -363,7 +363,7 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
   have hEs'' : hE.size = h.size + 9 := by rw [hEs, hszD]
   refine ⟨addedHeap (hE.put (hD.size + 1) (.obj 3417 (emptyList (0#32 + 1#32) e0))) (hD.size + 1) hB.size e0 (0#32 + 1#32),
     runs_special («addHeaderFromString».at_prog env) rfl ((«addHeaderFromString».correct _ _ _ h _).2 ?_), hFiled,
-    ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
   rotate_left
   · simp only [addedHeap]; show hE.statics = h.statics; rw [hEst, hsD]
   · simp only [addedHeap]; show hE.done = h.done; rw [hEd, hdD]
@@ -374,6 +374,8 @@ theorem addHeaderFromString_runs (env : Env) {h : Heap} {p m s sva e0 f loc : Na
     rw [addedHeap_get_ne (by rw [hszD]; omega) (by rw [size_put]; omega), get?_put_ne (by rw [hszD]; omega),
       hEkeep x (by rw [hszD]; omega) hxm (by omega), eD, get?_put_ne hxp, frC.below x (by rw [hszB']; omega),
       frB.below x (by rw [hszA]; omega), frA.below x hx]
+  · simp only [addedHeap]; show hE.strings = h.strings
+    rw [hEstr, eD]; show hC.strings = h.strings; rw [frC.strings, frB.strings, frA.strings]
   simp only [AReaches, «addHeaderFromString».step, «addHeaderFromString».step_b0]
   refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hws])) ?_
   simp only [Heap.withStatic, Heap.withStatics, hws, hw6, RetTy.proj, noassert hDz, Bool.cond_true]
