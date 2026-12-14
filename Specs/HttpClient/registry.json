@@ -2179,7 +2179,9 @@
     "Specs.HttpFormat.copyWithin_at",
     "Specs.HttpFormat.csLength_runs",
     "Specs.HttpFormat.asbAppendRange_room",
-    "Specs.HttpFormat.asbAppendRange_grow"
+    "Specs.HttpFormat.asbAppendRange_grow",
+    "Specs.HttpFormat.appendRange_bridge",
+    "Specs.HttpFormat.byte_canon"
    ]
   }
  ]

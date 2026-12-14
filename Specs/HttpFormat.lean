@@ -13,6 +13,7 @@ import GenHttp.Facts.java_util_ArrayList_S_Itr
 import GenHttp.Facts.java_util_ArrayList
 import GenHttp.Facts.jdk_internal_util_Preconditions
 import GenHttp.Facts.java_lang_AbstractStringBuilder
+import GenHttp.Facts.java_lang_StringBuilder
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -1094,5 +1095,29 @@ theorem asbAppendRange_grow (env : Env) {h : Heap} {b va a sva : Nat} {fs : Arra
     Heap.withObj, get?_put_ne (show b ≠ h.size by omega), kC _ hbl, get?_alloc_lt hbl, hb, esub2]
   rw [get?_put_self (by simp [copiedOf, size_put, size_alloc]; omega)]
   exact ARun.halt
+
+/-- `Appendable.append(s, start, end)` on a `StringBuilder`: its bridge methods call
+    `AbstractStringBuilder.append(s, start, end)`. -/
+theorem appendRange_bridge (env : Env) {h H : Heap} {b : Nat} {fs : Array Value} (hb : h.get? b = some (.obj 2314 fs))
+    (s : Ref) (st en : I32)
+    (hrun : Runs (GenHttp.Prog env) (.invoke (.special 8253) [.ref (.addr b), .ref s, .int st, .int en] h)
+      (.returned (some (.ref (.addr b))) H)) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 2170 8305) [.ref (.addr b), .ref s, .int st, .int en] h)
+      (.returned (some (.ref (.addr b))) H) := by
+  refine runs_interface_of_select hb rfl (show (GenHttp.Prog env).select 2314 8305 = some 9739 by kernel_rfl)
+    (GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_Appendable».at_prog env) rfl ((GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_Appendable».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_Appendable».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_Appendable».step_b0]
+  refine ARun.callRet (rv := some (.ref (.addr b))) ?_ rfl ARun.halt
+  refine runs_virtual_of_select hb (show (GenHttp.Prog env).select 2314 9740 = some 9740 by kernel_rfl)
+    (GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_StringBuilder».at_prog env) rfl ((GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_StringBuilder».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_StringBuilder».step, GenHttp.java_lang_StringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_StringBuilder».step_b0]
+  exact ARun.callRet hrun rfl ARun.halt
+
+/-- A byte as the JDK's strings store it is the sign extension of its unsigned value. -/
+theorem byte_canon (x : I32) (hx : BitVec.signExtend 32 (BitVec.setWidth 8 x) = x) :
+    BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 (x.toNat % 256))) = x := by
+  have : BitVec.setWidth 8 (BitVec.ofNat 32 (x.toNat % 256)) = BitVec.setWidth 8 x := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [this, hx]
 
 end Specs.HttpFormat
