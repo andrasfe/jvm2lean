@@ -706,6 +706,28 @@
     204
    ],
    "quote": "statusLine = sb.toString(); size = size + 32 + statusLine.length(); sb = new StringBuilder(); if (!statusLine.startsWith(\"HTTP/1.\")) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.shortStatusLine",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    205,
+    207
+   ],
+   "quote": "if (statusLine.length() < 12) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.lowCode",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    214,
+    216
+   ],
+   "quote": "if (responseCode < 100) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
   }
  ],
  "claims": [
@@ -2542,6 +2564,22 @@
     "Specs.HttpBadStatus.latinLitOK_keep4",
     "Specs.HttpBadStatus.parseReady_keep4"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.readStatusLineFeed.invalid",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.badStatusLine",
+    "jdk.Http1HeaderParser.shortStatusLine",
+    "jdk.Http1HeaderParser.lowCode",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "readStatusLineFeed's three throws of protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine) — the line does not start with HTTP/1., it is shorter than 12 characters, its code is below 100 — are the same code: with the parser's statusLine a LATIN1 string, they throw a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \".",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.statusThrow_runs"
+   ],
+   "lemmas": []
   }
  ]
 }

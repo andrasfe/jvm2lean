@@ -592,4 +592,75 @@ theorem readStatusLineFeed_badPrefix (env : Env) {h : Heap} {p b hb sbA va e0 ia
   · intro z hz hzp hzb
     rw [hkY z (by have := k8.grows; simp only [H8, size_put] at this ⊢; omega), k8.objs z hz hzp hzb]
 
+/-- **The status line's error** (blocks 56, 72 and 108 of `readStatusLineFeed`, the same code):
+    `throw protocolException("Invalid status line: \"%s\"", statusLine)` with the parser's
+    `statusLine` a `LATIN1` string of bytes `d1` — a new `ProtocolException` whose message is
+    `Invalid status line: "`, the line, `"`. -/
+theorem statusThrow_runs (env : Env) {H : Heap} {p S1 e0 ia loc f : Nat} {pf : Array Value} {d1 : Array I32}
+    (input : Ref) (c : I32)
+    (hr : SBGrowReady H) (hlF : LatinLitOK H badFmt) (hPR : ProtoReady H) (hR : ParseReady H e0 ia)
+    (hLR : LocaleReady H loc) (hff : ∃ cs, H.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : H.started 3419 = true) (hfl : H.started 3532 = true)
+    (hpre : ∃ ps, H.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hp : H.get? p = some (.obj 12176 pf)) (hp1 : pf[1]? = some (.ref (.addr S1)))
+    (hsf : StrFields H S1 (S1 + 1) 0#32 d1) (hbv : ByteVals d1) (hL : 8 * (16 + 25 + d1.size) + 16 ≤ softMax) :
+    ∃ Y e r d' fs',
+      AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b56 (.addr p) input c) H (.threw e Y) ∧
+      AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b72 (.addr p) input c) H (.threw e Y) ∧
+      AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b108 (.addr p) input c) H (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Invalid status line: \"" ++ lineFrom d1 0 d1.size ++ utf16 "\"" ∧
+      (∀ x, x < H.size → Y.get? x = H.get? x) ∧ Y.statics = H.statics ∧ Y.done = H.done := by
+  obtain ⟨cF, hszF, hscan, hlat, hrest, hP, hQ⟩ := badFmt_facts
+  obtain ⟨vF, hsfF, stF, dnF, belowF, grF, -⟩ := intern_latin cF (by rw [hszF]; decide) hlF
+  obtain ⟨F, eF⟩ : ∃ y, y = (H.intern badFmt).2 := ⟨_, rfl⟩
+  obtain ⟨fr, efr⟩ : ∃ y, y = (H.intern badFmt).1 := ⟨_, rfl⟩
+  rw [← eF, ← efr] at hsfF; rw [← eF] at stF dnF belowF grF
+  obtain ⟨H8a, eH8a⟩ : ∃ y, y = F.alloc (.rarr (.cls 0) (Array.replicate (BitVec.toNat 1#32) Ref.null)) := ⟨_, rfl⟩
+  obtain ⟨H8, eH8⟩ : ∃ y, y = H8a.put F.size (.rarr (.cls 0) #[.addr S1]) := ⟨_, rfl⟩
+  have hsFa : F.size < H8a.size := by rw [eH8a, size_alloc]; omega
+  have keepF : ∀ z, z < F.size → H8a.get? z = F.get? z := fun z hz => by rw [eH8a]; exact get?_alloc_lt hz
+  have keep8 : ∀ z, z < F.size → H8.get? z = F.get? z := fun z hz => by rw [eH8, get?_put_ne (by omega)]; exact keepF z hz
+  have kH : ∀ z, z < H.size → H8.get? z = H.get? z := fun z hz => by rw [keep8 z (by omega), belowF z hz]
+  have st8 : H8.statics = H.statics := by rw [eH8, eH8a]; exact stF
+  have dn8 : H8.done = H.done := by rw [eH8, eH8a]; exact dnF
+  have hs8 : ∀ c, H8.staticsOf? c = H.staticsOf? c := fun c => by simp [Heap.staticsOf?, st8]
+  have hst8 : ∀ c, H8.started c = H.started c := fun c => by simp [Heap.started, hs8, dn8]
+  have hS1 := get?_lt hsf.obj.choose_spec.1
+  have hS1' := get?_lt hsf.arr
+  have hsfS8a : StrFields H8a S1 (S1 + 1) 0#32 d1 := Specs.HttpFormat.StrFields.keep hsf
+    (by rw [keepF S1 (by omega), belowF S1 hS1]) (by rw [keepF (S1 + 1) (by omega), belowF (S1 + 1) hS1'])
+  have hsfS8 : StrFields H8 S1 (S1 + 1) 0#32 d1 := Specs.HttpFormat.StrFields.keep hsf (kH S1 hS1) (kH (S1 + 1) hS1')
+  have hsfF8 : StrFields H8 fr vF 0#32 (strBytes (utf16 badFmt)) := Specs.HttpFormat.StrFields.keep hsfF
+    (keep8 _ (get?_lt hsfF.obj.choose_spec.1)) (keep8 _ (get?_lt hsfF.arr))
+  have har8 : H8.get? F.size = some (.rarr (.cls 0) #[.addr S1]) := by rw [eH8]; exact get?_put_self hsFa
+  obtain ⟨Y, r, d', fs', hpe, hYa, hY1, hsfY, hfu, hszY, hkY, hstY, hdnY⟩ :=
+    protocolException_oneSpec env (p := p) (n := 22) (hPR.of_statics st8 dn8) (hR.keep st8 dn8 kH)
+    (hr.of_statics st8 dn8) (hLR.of_statics st8 dn8) (by simp only [hs8]; exact hff) (by rw [hst8]; exact hits)
+    (by rw [hst8]; exact hfl) (by simp only [hs8]; exact hpre)
+    hsfF8 badFmt_bytes (by rw [hszF]; exact hscan) (by decide) hlat (by rw [hszF]; decide) (by rw [hszF]; exact hrest)
+    hsfS8 hbv har8 rfl (by simp) (by rw [hszF]; exact hL)
+  obtain ⟨sfs8, so8, -, -⟩ := hsfS8a.obj
+  have h8ap : H8a.get? p = some (.obj 12176 pf) := by rw [keepF p (by have := get?_lt hp; omega), belowF p (get?_lt hp)]; exact hp
+  have hsub : (GenHttp.Prog env).subTy (.cls 1) (.cls 0) = true := by kernel_rfl
+  have e1 : (Array.replicate (BitVec.toNat 1#32) Ref.null).setIfInBounds (BitVec.toNat 0#32) (Ref.addr S1) = #[.addr S1] := rfl
+  have run56 : AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step (GenHttp.Prog env)) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».St.b56 (.addr p) input c) H (.threw H8.size Y) := by
+    simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».step_b56, show BitVec.slt (1#32 : I32) 0#32 = false by decide, Bool.cond_false]
+    rw [← eF, ← efr, ← eH8a]
+    simp only [Heap.withField, Heap.withObj, h8ap, hp1, RetTy.proj, Heap.withRArr]
+    rw [show H8a.get? F.size = some (.rarr (.cls 0) (Array.replicate (BitVec.toNat 1#32) Ref.null)) by
+      rw [eH8a]; exact get?_alloc_self _ _]
+    simp only [show inBounds 0#32 (Array.replicate (BitVec.toNat 1#32) Ref.null).size = true by decide, Bool.cond_true,
+      Heap.withAssignable, Heap.tyOf?, so8, hsub, e1]
+    rw [← eH8]
+    refine ARun.callRet hpe rfl ?_
+    simp only [Heap.withObj, hYa]
+    exact ARun.halt
+  have hQ' : lineFrom (strBytes (utf16 badFmt)) (22 + 2) ((strBytes (utf16 badFmt)).size - (22 + 2)) = utf16 "\"" := by
+    rw [hszF]; exact hQ
+  refine ⟨Y, H8.size, r, d', fs', run56, run56, run56, hYa, hY1, hsfY, by rw [hfu, hP, hQ'], fun x hx => ?_,
+    by rw [hstY, st8], by rw [hdnY, dn8]⟩
+  have g8 : H.size < H8.size := by rw [eH8, size_put, eH8a, size_alloc]; have := grF; omega
+  rw [hkY x (by omega), kH x hx]
+
 end Specs.HttpProto
