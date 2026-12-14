@@ -816,6 +816,17 @@
     9285
    ],
    "quote": "public static Character valueOf(char c) { if (c <= 127) { // must cache return CharacterCache.cache[(int)c]; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.endLF",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    370,
+    377
+   ],
+   "quote": "char c = get(input); if (c == LF) { state = State.FINISHED; headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; } else { throw protocolException(\"Unexpected \\\"%s\\\", after CR LF CR\", c); }"
   }
  ],
  "claims": [
@@ -2818,6 +2829,24 @@
     "Specs.HttpChar.charValueOf_runs",
     "Specs.HttpChar.endCRFmt_facts",
     "Specs.HttpChar.iter_5_threw"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrEndHeaders.bad",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.endLF",
+    "jdk.Character.valueOf",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Character.toString"
+   ],
+   "statement": "resumeOrEndHeaders(input) in state HEADER_FOUND_CR_LF_CR on a character c other than LF, below 128: the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after CR LF CR. Nothing else that was there changes but the buffer.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpChar.resumeOrEndHeaders_bad"
+   ],
+   "lemmas": [
+    "Specs.HttpChar.endLFFmt_facts"
    ]
   }
  ]
