@@ -288,7 +288,9 @@ the parser catches, to throw `Invalid status line: "…"` (`parse_nfe`), and `Sp
 line longer than the limit: `Header size too big: s > max` (`parse_tooLong`, through `Long.toString` and
 `Integer.toString` of three-digit numbers, `Specs/HttpNum.lean`, and a format ending with `%s`,
 `Specs/HttpSizeFmt.lean`), and `Specs/HttpTooBig.lean` for a header line longer than the limit
-(`parse_headerTooLong`). `Specs/HttpChar.lean` formats a
+(`parse_headerTooLong`) and a field's first character after a status line near the limit (`parse_statusNearLimit`), and
+`Specs/HttpTooBig2.lean` for the next field's first character after a field that takes the head near the limit
+(`parse_secondFieldTooBig`). `Specs/HttpChar.lean` formats a
 `Character` (`%s` of any object whose `toString()` is known) and proves `parse` on a head whose empty line is a
 CR and then not an LF: `Unexpected "…", after status line CR` (`parse_badEndCR`), and on a head with a field
 whose last CR is not followed by an LF: `Unexpected "…", after CR LF CR` (`parse_oneFieldBadEnd`). `Specs/HttpLong.lean` lifts the
