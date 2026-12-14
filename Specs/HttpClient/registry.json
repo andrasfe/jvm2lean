@@ -1727,6 +1727,127 @@
     "Specs.HttpSplit.canContinue_empty",
     "Specs.HttpSplit.iter_out"
    ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.collision",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "map.computeIfAbsent(key, k -> new ArrayList<>()) through Map, on a HashMap with a table of 16 below its threshold, for a LATIN1 string key whose bucket holds one node of another hash: computeIfAbsent walks that node (not a TreeNode; another hash; no next), then puts a new empty list in a new node at the head of the bucket, its next the old node; modCount and size one more.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.computeIfAbsent_coll"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.headerField.collision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "addHeaderFromString(line) on a header line name: value and a parser whose map has a table of 16 with room, the name's bucket holding one node of another hash: as Http1HeaderParser.headerField.second, but the new node goes at the head of the bucket before the other (Filed2N).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.addHeaderFromString_coll"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.Filed2N.elems",
+    "Specs.HttpColl.Filed2N.list",
+    "Specs.HttpColl.Filed2N.map",
+    "Specs.HttpColl.Filed2N.name",
+    "Specs.HttpColl.Filed2N.node",
+    "Specs.HttpColl.Filed2N.parser",
+    "Specs.HttpColl.Filed2N.table",
+    "Specs.HttpColl.Filed2N.value"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.crCollision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a CR, with the second field's line in the builder and the map holding the first field in the second name's bucket (another hash): the line is filed into that bucket before the first (Filed2N), the state becomes HEADER_FOUND_CR_LF_CR, the buffer moves past the CR.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.resumeOrSecondCR_cr2coll"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "HashMap.forEach.chain",
+   "method": "java/util/HashMap.forEach:(Ljava/util/function/BiConsumer;)V",
+   "evidence": [
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "map.forEach(action) through Map on a HashMap with two entries in one bucket of a table of 16 (the first node's next the second): the action runs on the first node of the chain, then on the second, for runs that leave the map, its table and the nodes as they were.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.forEach_coll"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.fe_chain"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.collision",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of a HashMap with two entries in one bucket of a table of 16: an HttpHeaders over a TreeMap of size 2, its root the entry first in the bucket's chain, the other its only child (left or right by the first differing character).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.of_coll",
+    "Specs.HttpColl.headersOf_coll"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.CollReady.keep",
+    "Specs.HttpColl.CollReady.run",
+    "Specs.HttpColl.collReady_mk",
+    "Specs.HttpColl.collReady_of_filed2n",
+    "Specs.HttpColl.tab1_facts",
+    "Specs.HttpColl.resumeOrEndHeaders_lfc"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headCollision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "A head with two header fields whose names fall in the same bucket of the HashMap's table of 16 with different hashes (for example a and q), from the status line's LF to its end: the parser's nine steps leave it FINISHED with the status line and code, no map, and as its headers an HttpHeaders over a TreeMap of the two fields, the second field at the root (its node is first in the bucket's chain, so forEach visits it first).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.head_collFields",
+    "Specs.HttpColl.fieldsColl_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.coll_example"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.collision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with two header fields whose names fall in the same bucket with different hashes, from INITIAL: it returns true; the parser is FINISHED with the status line and its code, no map, and as its headers an HttpHeaders over a TreeMap of both fields, the second field at the root; the buffer is past the head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.parse_collFields"
+   ],
+   "lemmas": []
   }
  ]
 }
