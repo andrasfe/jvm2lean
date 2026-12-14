@@ -559,10 +559,21 @@
    "source": "jdk",
    "file": "java.base/java/util/Formatter.java",
    "lines": [
-    2984,
-    2984
+    2987,
+    2987
    ],
    "quote": "throws IOException { fmt.a.append(s, start, end); }"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.string",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    649,
+    653
+   ],
+   "quote": "if (needsNewBuffer(value, coder, count + len, newCoder)) { this.value = value = ensureCapacityNewCoder(value, coder, count, count + len, newCoder); this.coder = newCoder; } str.getBytes(value, count, newCoder);"
   }
  ],
  "claims": [
@@ -2209,6 +2220,22 @@
     "Specs.HttpFormat.fixedPrint_runs"
    ],
    "lemmas": []
+  },
+  {
+   "id": "StringBuilder.append.string",
+   "method": "java/lang/AbstractStringBuilder.append:(Ljava/lang/String;)Ljava/lang/AbstractStringBuilder;",
+   "evidence": [
+    "jdk.AbstractStringBuilder.append.string",
+    "jdk.AbstractStringBuilder.newCapacity"
+   ],
+   "statement": "The pieces of StringBuilder.append(String) (the specifier of %s appends its argument so): needsNewBuffer(value, LATIN1, n, LATIN1) is whether n exceeds the array's length; ensureCapacityNewCoder(value, LATIN1, count, m, LATIN1) for m above it makes a new array of newCapacity's length that begins with the old bytes.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.ensureCapacity_gen"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.needsNewBuffer_gen"
+   ]
   }
  ]
 }
