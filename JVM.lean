@@ -16,5 +16,6 @@ import JVM.ThreadsOne
 import JVM.RelyGuarantee
 import JVM.Counter
 import JVM.TraceSend
+import JVM.Link
 import JVM.Trace
 import JVM.Done

@@ -35,6 +35,1161 @@
     651
    ],
    "quote": "Parses the string argument as a signed decimal integer. The characters in the string must all be decimal digits, except that the first character may be an ASCII minus sign {@code '-'} ({@code '\\u005Cu002D'}) to indicate a negative value or an ASCII plus sign {@code '+'} ({@code '\\u005Cu002B'}) to indicate a positive value. The resulting integer value is returned"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.get",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    154,
+    161
+   ],
+   "quote": "Returns a character (char) corresponding to the next byte in the input, interpreted as an ISO-8859-1 encoded character."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.unsigned",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    159,
+    161
+   ],
+   "quote": "means each byte in the input should be interpreted as an unsigned value from [0, 255] representing the character code."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.flush",
+   "kind": "comment",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    315,
+    317
+   ],
+   "quote": "header value will be flushed by resumeOrSecondCR if next line does not begin by SP or HT"
+  },
+  {
+   "id": "jdk.Utils.tchar",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    474,
+    483
+   ],
+   "quote": "char[] lcase = (\"!#$%&'*+-.^_`|~0123456789\" + \"abcdefghijklmnopqrstuvwxyz\").toCharArray(); for (char c : lcase) { tchar[c] = true; LOWER_CASE_CHARS[c] = true; } char[] ucase = (\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\").toCharArray(); for (char c : ucase) { tchar[c] = true; }"
+  },
+  {
+   "id": "jdk.Utils.fieldvchar",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    484,
+    487
+   ],
+   "quote": "for (char c = 0x21; c <= 0xFF; c++) { fieldvchar[c] = true; } fieldvchar[0x7F] = false; // a little hole (DEL) in the range"
+  },
+  {
+   "id": "jdk.Utils.isValidName",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    503,
+    511
+   ],
+   "quote": "public static boolean isValidName(String token) { for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255 || !tchar[c]) { return false; } } return !token.isEmpty(); }"
+  },
+  {
+   "id": "jdk.String.trim.same",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    3817,
+    3821
+   ],
+   "quote": "If this {@code String} object represents an empty character sequence, or the first and last characters of character sequence represented by this {@code String} object both have codes that are not space (as defined above), then a reference to this {@code String} object is returned."
+  },
+  {
+   "id": "jdk.String.trim.cut",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    3827,
+    3834
+   ],
+   "quote": "Otherwise, let <i>k</i> be the index of the first character in the string whose code is not a space (as defined above) and let <i>m</i> be the index of the last character in the string whose code is not a space (as defined above). A {@code String} object is returned, representing the substring of this string that begins with the character at index <i>k</i> and ends with the character at index <i>m</i>-that is, the result of {@code this.substring(k, m + 1)}."
+  },
+  {
+   "id": "jdk.StringLatin1.toLowerCase.same",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringLatin1.java",
+   "lines": [
+    422,
+    429
+   ],
+   "quote": "// Now check if there are any characters that need to be changed for (first = 0 ; first < len; first++) { if (CharacterDataLatin1.instance.isUpperCase(value[first] & 0xff)) { break; } } if (first == len) return str;"
+  },
+  {
+   "id": "jdk.CharacterDataLatin1.isUpperCase",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/CharacterDataLatin1.java",
+   "lines": [
+    96,
+    98
+   ],
+   "quote": "boolean isUpperCase(int ch) { return (getPropertiesEx(ch) & 0x0002) != 0; }"
+  },
+  {
+   "id": "jdk.String.hashCode",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2409,
+    2417
+   ],
+   "quote": "Returns a hash code for this string. The hash code for a {@code String} object is computed as <blockquote><pre> s[0]*31^(n-1) + s[1]*31^(n-2) + ... + s[n-1] </pre></blockquote> using {@code int} arithmetic, where {@code s[i]} is the <i>i</i>th character of the string, {@code n} is the length of the string, and {@code ^} indicates exponentiation. (The hash value of the empty string is zero.)"
+  },
+  {
+   "id": "jdk.ArrayList.new",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/ArrayList.java",
+   "lines": [
+    167,
+    167
+   ],
+   "quote": "Constructs an empty list with an initial capacity of ten."
+  },
+  {
+   "id": "jdk.ArrayList.add",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/ArrayList.java",
+   "lines": [
+    490,
+    490
+   ],
+   "quote": "Appends the specified element to the end of this list."
+  },
+  {
+   "id": "jdk.HashMap.new",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/HashMap.java",
+   "lines": [
+    474,
+    475
+   ],
+   "quote": "Constructs an empty {@code HashMap} with the default initial capacity (16) and the default load factor (0.75)."
+  },
+  {
+   "id": "jdk.Map.computeIfAbsent",
+   "kind": "javadoc",
+   "source": "jdk",
+   "file": "java.base/java/util/Map.java",
+   "lines": [
+    989,
+    991
+   ],
+   "quote": "If the specified key is not already associated with a value (or is mapped to {@code null}), attempts to compute its value using the given mapping function and enters it into this map unless {@code null} (optional operation)."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    291,
+    308
+   ],
+   "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx);"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString.value",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    302,
+    302
+   ],
+   "quote": "String value = headerString.substring(idx + 1).trim();"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString.map",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    307,
+    308
+   ],
+   "quote": "privateMap.computeIfAbsent(name.toLowerCase(Locale.US), k -> new ArrayList<>()).add(value);"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.noHeaders",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    256,
+    259
+   ],
+   "quote": "if (c == LF) { headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; state = State.FINISHED; // no headers"
+  },
+  {
+   "id": "jdk.HttpHeaders.headersOf.empty",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/java/net/http/HttpHeaders.java",
+   "lines": [
+    263,
+    263
+   ],
+   "quote": "return other.isEmpty() ? NO_HEADERS : new HttpHeaders(unmodifiableMap(other));"
+  },
+  {
+   "id": "jdk.FileOutputStream.write",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileOutputStream.java",
+   "lines": [
+    259,
+    259
+   ],
+   "quote": "Writes the specified byte to this file output stream."
+  },
+  {
+   "id": "jdk.FileInputStream.read",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileInputStream.java",
+   "lines": [
+    189,
+    189
+   ],
+   "quote": "Reads a byte of data from this input stream."
+  },
+  {
+   "id": "jdk.FileInputStream.read.eof",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileInputStream.java",
+   "lines": [
+    192,
+    192
+   ],
+   "quote": "the next byte of data, or {@code -1} if the end of the"
+  },
+  {
+   "id": "jdk.FileDescriptor.in",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileDescriptor.java",
+   "lines": [
+    145,
+    145
+   ],
+   "quote": "A handle to the standard input stream."
+  },
+  {
+   "id": "jdk.FileDescriptor.out",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileDescriptor.java",
+   "lines": [
+    154,
+    154
+   ],
+   "quote": "A handle to the standard output stream."
+  },
+  {
+   "id": "jdk.FileDescriptor.attach",
+   "kind": "comment",
+   "source": "jdk",
+   "file": "java.base/java/io/FileDescriptor.java",
+   "lines": [
+    320,
+    320
+   ],
+   "quote": "Attach a Closeable to this FD for tracking."
+  },
+  {
+   "id": "jdk.FileOutputStream.newFd",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileOutputStream.java",
+   "lines": [
+    215,
+    215
+   ],
+   "quote": "Creates a file output stream to write to the specified file"
+  },
+  {
+   "id": "jdk.FileInputStream.newFd",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/io/FileInputStream.java",
+   "lines": [
+    144,
+    144
+   ],
+   "quote": "Creates a {@code FileInputStream} by using the file descriptor"
+  },
+  {
+   "id": "demo.PipeClient",
+   "kind": "comment",
+   "source": "subject",
+   "file": "PipeClient.java",
+   "lines": [
+    8,
+    10
+   ],
+   "quote": "it writes the request byte '?' to its standard output, reads one byte of the reply from its standard input, and returns it (-1 if the reply is empty)."
+  },
+  {
+   "id": "demo.PipeServer",
+   "kind": "comment",
+   "source": "subject",
+   "file": "PipeServer.java",
+   "lines": [
+    8,
+    9
+   ],
+   "quote": "it reads one byte of the request from its standard input and, if one came, writes the next byte value as the reply to its standard output."
+  },
+  {
+   "id": "jdk.HttpHeaders.of",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.net.http/java/net/http/HttpHeaders.java",
+   "lines": [
+    178,
+    180
+   ],
+   "quote": "Returns an HTTP headers from the given map. The given map's key represents the header name, and its value the list of string header"
+  },
+  {
+   "id": "jdk.TreeMap.put",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/TreeMap.java",
+   "lines": [
+    550,
+    550
+   ],
+   "quote": "Associates the specified value with the specified key in this map."
+  },
+  {
+   "id": "jdk.List.copyOf",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/List.java",
+   "lines": [
+    1175,
+    1175
+   ],
+   "quote": "Returns an <a href=\"#unmodifiable\">unmodifiable List</a> containing the elements of"
+  },
+  {
+   "id": "jdk.String.CASE_INSENSITIVE_ORDER",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2116,
+    2116
+   ],
+   "quote": "A Comparator that orders {@code String} objects as by"
+  },
+  {
+   "id": "jdk.ArrayList.clear",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/util/ArrayList.java",
+   "lines": [
+    729,
+    729
+   ],
+   "quote": "Removes all of the elements from this list."
+  },
+  {
+   "id": "jdk.String.compareToIgnoreCase",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2157,
+    2157
+   ],
+   "quote": "Compares two strings lexicographically, ignoring case"
+  },
+  {
+   "id": "jdk.String.equals",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    1903,
+    1906
+   ],
+   "quote": "Compares this string to the specified object.  The result is {@code true} if and only if the argument is not {@code null} and is a {@code String} object that represents the same sequence of characters as this object."
+  },
+  {
+   "id": "jdk.String.toLowerCase",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    3650,
+    3651
+   ],
+   "quote": "Converts all of the characters in this {@code String} to lower case using the rules of the given {@code Locale}."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.parse.requireNonNull",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    122,
+    122
+   ],
+   "quote": "requireNonNull(input, \"null input\");"
+  },
+  {
+   "id": "jdk.String.indexOf.from",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2525,
+    2526
+   ],
+   "quote": "fromIndex = Math.max(fromIndex, 0); return isLatin1() ? StringLatin1.indexOf(value, ch, Math.min(fromIndex, value.length), value.length)"
+  },
+  {
+   "id": "jdk.Formatter.FixedString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2980,
+    2980
+   ],
+   "quote": "private record FixedString(String s, int start, int end) implements FormatString {"
+  },
+  {
+   "id": "jdk.Formatter.parse",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2785,
+    2786
+   ],
+   "quote": "while (i < max) { int n = s.indexOf('%', i);"
+  },
+  {
+   "id": "jdk.Locale.getDefault.format",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Locale.java",
+   "lines": [
+    1126,
+    1127
+   ],
+   "quote": "Locale loc = defaultFormatLocale; // volatile read if (loc == null) {"
+  },
+  {
+   "id": "jdk.Formatter.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2110,
+    2110
+   ],
+   "quote": "this(Locale.getDefault(Locale.Category.FORMAT), new StringBuilder());"
+  },
+  {
+   "id": "jdk.Formatter.format.loop",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2744,
+    2746
+   ],
+   "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index();"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.range",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    757,
+    757
+   ],
+   "quote": "Preconditions.checkFromToIndex(start, end, s.length(), Preconditions.IOOBE_FORMATTER);"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.ensureCapacitySameCoder",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    308,
+    310
+   ],
+   "quote": "if (minimumCapacity - oldCapacity > 0) { value = Arrays.copyOf(value, newCapacity(value, coder, minimumCapacity) << coder);"
+  },
+  {
+   "id": "jdk.Formatter.FixedString.print",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2987,
+    2987
+   ],
+   "quote": "throws IOException { fmt.a.append(s, start, end); }"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.string",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    649,
+    653
+   ],
+   "quote": "if (needsNewBuffer(value, coder, count + len, newCoder)) { this.value = value = ensureCapacityNewCoder(value, coder, count, count + len, newCoder); this.coder = newCoder; } str.getBytes(value, count, newCoder);"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.charSequence",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    696,
+    697
+   ],
+   "quote": "if (s instanceof String str) { return this.append(str);"
+  },
+  {
+   "id": "jdk.Formatter.printString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    3289,
+    3292
+   ],
+   "quote": "if (arg == null) print(fmt, \"null\", l); else print(fmt, arg.toString(), l);"
+  },
+  {
+   "id": "jdk.Formatter.print.string",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    3315,
+    3319
+   ],
+   "quote": "if (precision != -1 && precision < s.length()) s = s.substring(0, precision); if (Flags.contains(flags, Flags.UPPERCASE)) s = toUpperCaseWithLocale(s, l); appendJustified(fmt.a, s);"
+  },
+  {
+   "id": "jdk.Formatter.format",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2744,
+    2774
+   ],
+   "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index(); try { switch (index) { case -2 -> // fixed string, \"%n\", or \"%%\" fs.print(this, null, l); case -1 -> { // relative index if (last < 0 || (args != null && last > args.length - 1)) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[last]), l); } case 0 -> { // ordinary index lasto++; last = lasto; if (args != null && lasto > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[lasto]), l); } default -> { // explicit index last = index - 1; if (args != null && last > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[last]), l); } } } catch (IOException x) { lastException = x; } } return this;"
+  },
+  {
+   "id": "jdk.Formatter.toString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2596,
+    2599
+   ],
+   "quote": "public String toString() { ensureOpen(); return a.toString(); }"
+  },
+  {
+   "id": "jdk.String.format",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    4454,
+    4456
+   ],
+   "quote": "public static String format(String format, Object... args) { return new Formatter().format(format, args).toString(); }"
+  },
+  {
+   "id": "jdk.Formatter.format.default",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2697,
+    2699
+   ],
+   "quote": "public Formatter format(String format, Object ... args) { return format(l, format, args); }"
+  },
+  {
+   "id": "jdk.ProtocolException.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/net/ProtocolException.java",
+   "lines": [
+    47,
+    49
+   ],
+   "quote": "public ProtocolException(String message) { super(message); }"
+  },
+  {
+   "id": "jdk.IOException.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/io/IOException.java",
+   "lines": [
+    56,
+    58
+   ],
+   "quote": "public IOException(String message) { super(message); }"
+  },
+  {
+   "id": "jdk.Throwable.new.message",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Throwable.java",
+   "lines": [
+    282,
+    284
+   ],
+   "quote": "public Throwable(String message) { fillInStackTrace(); detailMessage = message;"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.protocolException",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    380,
+    382
+   ],
+   "quote": "private ProtocolException protocolException(String format, Object... args) { return new ProtocolException(format(format, args)); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badStatusLine",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    199,
+    204
+   ],
+   "quote": "statusLine = sb.toString(); size = size + 32 + statusLine.length(); sb = new StringBuilder(); if (!statusLine.startsWith(\"HTTP/1.\")) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.shortStatusLine",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    205,
+    207
+   ],
+   "quote": "if (statusLine.length() < 12) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.lowCode",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    214,
+    216
+   ],
+   "quote": "if (responseCode < 100) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.Utils.isValidName.loop",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    504,
+    508
+   ],
+   "quote": "for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255 || !tchar[c]) { return false; } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badName",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    291,
+    301
+   ],
+   "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx); compatibility with HttpURLConnection; if (name.isEmpty()) return; if (!Utils.isValidName(name)) { throw protocolException(\"Invalid header name \\\"%s\\\"\", name); }"
+  },
+  {
+   "id": "jdk.String.valueOf.char",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    4625,
+    4630
+   ],
+   "quote": "public static String valueOf(char c) { if (COMPACT_STRINGS && StringLatin1.canEncode(c)) { return new String(StringLatin1.toBytes(c), LATIN1); } return new String(StringUTF16.toBytes(c), UTF16); }"
+  },
+  {
+   "id": "jdk.StringLatin1.toBytes.char",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringLatin1.java",
+   "lines": [
+    752,
+    754
+   ],
+   "quote": "public static byte[] toBytes(char c) { return new byte[] { (byte)c }; }"
+  },
+  {
+   "id": "jdk.StringLatin1.canEncode.char",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringLatin1.java",
+   "lines": [
+    49,
+    51
+   ],
+   "quote": "public static boolean canEncode(char cp) { return cp <= 0xff; }"
+  },
+  {
+   "id": "jdk.Character.toString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Character.java",
+   "lines": [
+    9350,
+    9352
+   ],
+   "quote": "public String toString() { return String.valueOf(value); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.endCR",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    255,
+    262
+   ],
+   "quote": "char c = state == State.STATUS_LINE_END_LF ? LF : get(input); if (c == LF) { headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; state = State.FINISHED;  // no headers } else { throw protocolException(\"Unexpected \\\"%s\\\", after status line CR\", c); }"
+  },
+  {
+   "id": "jdk.Character.valueOf",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Character.java",
+   "lines": [
+    9282,
+    9285
+   ],
+   "quote": "public static Character valueOf(char c) { if (c <= 127) { // must cache return CharacterCache.cache[(int)c]; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.endLF",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    370,
+    377
+   ],
+   "quote": "char c = get(input); if (c == LF) { state = State.FINISHED; headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; } else { throw protocolException(\"Unexpected \\\"%s\\\", after CR LF CR\", c); }"
+  },
+  {
+   "id": "jdk.Utils.isValidValue.loop",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    556,
+    566
+   ],
+   "quote": "for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255) { return false; } if (c == ' ' || c == '\\t') { continue; } else if (!fieldvchar[c]) { return false; // forbidden byte } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badValue",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    302,
+    305
+   ],
+   "quote": "String value = headerString.substring(idx + 1).trim(); if (!Utils.isValidValue(value)) { throw protocolException(\"Invalid header value \\\"%s: %s\\\"\", name, value); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badTrailing",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    193,
+    197
+   ],
+   "quote": "char c = state == State.STATUS_LINE_FOUND_LF ? LF : get(input); if (c != LF) { throw protocolException(\"Bad trailing char, \\\"%s\\\", when parsing status line, \\\"%s\\\"\", c, sb.toString()); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.nfe",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    208,
+    212
+   ],
+   "quote": "try { responseCode = Integer.parseInt(statusLine.substring(9, 12)); } catch (NumberFormatException nfe) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.NumberFormatException.forInputString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/NumberFormatException.java",
+   "lines": [
+    63,
+    67
+   ],
+   "quote": "static NumberFormatException forInputString(String s, int radix) { return new NumberFormatException(\"For input string: \\\"\" + s + \"\\\"\" + (radix == 10 ? \"\" : \" under radix \" + radix));"
+  },
+  {
+   "id": "jdk.Integer.parseInt.firstChar",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    546,
+    550
+   ],
+   "quote": "char firstChar = s.charAt(i++); if (firstChar != '-' && firstChar != '+') { digit = digit(firstChar, radix); } if (digit >= 0 || digit == ~0xFF && len > 1) {"
+  },
+  {
+   "id": "jdk.Integer.parseInt.nfe",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    565,
+    565
+   ],
+   "quote": "throw NumberFormatException.forInputString(s, radix);"
+  },
+  {
+   "id": "jdk.CharacterDataLatin1.digit",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/CharacterDataLatin1.java",
+   "lines": [
+    251,
+    254
+   ],
+   "quote": "int digit(int ch, int radix) { int value = DIGITS[ch]; return (value >= 0 && value < radix && radix >= Character.MIN_RADIX && radix <= Character.MAX_RADIX) ? value : -1;"
+  },
+  {
+   "id": "jdk.DecimalDigits.DIGITS",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    64,
+    75
+   ],
+   "quote": "static { short[] digits = new short[128];  for (int i = 0; i < 10; i++) { short hi = (short) (i + '0'); for (int j = 0; j < 10; j++) { short lo = (short) ((j + '0') << 8); digits[i * 10 + j] = (short) (hi | lo); } } DIGITS = digits; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.stringSizeJ",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    120,
+    133
+   ],
+   "quote": "public static int stringSize(long x) { int d = 1; if (x >= 0) { d = 0; x = -x; } long p = -10; for (int i = 1; i < 19; i++) { if (x > p) return i + d; p = 10 * p; } return 19 + d; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.getCharsLatin1J",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    205,
+    244
+   ],
+   "quote": "public static int uncheckedGetCharsLatin1(long i, int index, byte[] buf) { long q; int charPos = index; boolean negative = (i < 0); if (!negative) { i = -i; } Get 2 digits/iteration using longs until quotient fits into an int while (i < Integer.MIN_VALUE) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (int)((q * 100) - i)); i = q; } Get 2 digits/iteration using ints int q2; int i2 = (int)i; while (i2 <= -100) { q2 = i2 / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q2 * 100) - i2); i2 = q2; } We know there are at most two digits left at this point. if (i2 <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i2); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i2); } if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.putPairLatin1",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    415,
+    419
+   ],
+   "quote": "public static void uncheckedPutPairLatin1(byte[] buf, int charPos, int v) { int packed = DIGITS[v & 0x7f]; uncheckedPutCharLatin1(buf, charPos, packed & 0xFF); uncheckedPutCharLatin1(buf, charPos + 1, packed >> 8); }"
+  },
+  {
+   "id": "jdk.DecimalDigits.putCharLatin1",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    437,
+    440
+   ],
+   "quote": "private static void uncheckedPutCharLatin1(byte[] buf, int charPos, int c) { assert charPos >= 0 && charPos < buf.length; UNSAFE.putByte(buf, ARRAY_BYTE_BASE_OFFSET + charPos, (byte) c); }"
+  },
+  {
+   "id": "jdk.Long.toStringJ",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Long.java",
+   "lines": [
+    461,
+    472
+   ],
+   "quote": "public static String toString(long i) { int size = DecimalDigits.stringSize(i); if (COMPACT_STRINGS) { byte[] buf = new byte[size]; DecimalDigits.uncheckedGetCharsLatin1(i, size, buf); return new String(buf, LATIN1); } else { byte[] buf = new byte[size * 2]; DecimalDigits.uncheckedGetCharsUTF16(i, size, buf); return new String(buf, UTF16); } }"
+  },
+  {
+   "id": "jdk.Long.toString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Long.java",
+   "lines": [
+    1204,
+    1206
+   ],
+   "quote": "public String toString() { return toString(value); }"
+  },
+  {
+   "id": "jdk.Long.valueOf",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Long.java",
+   "lines": [
+    995,
+    1001
+   ],
+   "quote": "public static Long valueOf(long l) { final int offset = 128; if (l >= -128 && l <= 127) { // will cache return LongCache.cache[(int)l + offset]; } return new Long(l); }"
+  },
+  {
+   "id": "jdk.Long.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Long.java",
+   "lines": [
+    1113,
+    1115
+   ],
+   "quote": "public Long(long value) { this.value = value; }"
+  },
+  {
+   "id": "jdk.Integer.toStringI",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    432,
+    443
+   ],
+   "quote": "public static String toString(int i) { int size = DecimalDigits.stringSize(i); if (COMPACT_STRINGS) { byte[] buf = new byte[size]; DecimalDigits.uncheckedGetCharsLatin1(i, size, buf); return new String(buf, LATIN1); } else { byte[] buf = new byte[size * 2]; DecimalDigits.uncheckedGetCharsUTF16(i, size, buf); return new String(buf, UTF16); } }"
+  },
+  {
+   "id": "jdk.Integer.toString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    1120,
+    1122
+   ],
+   "quote": "public String toString() { return toString(value); }"
+  },
+  {
+   "id": "jdk.Integer.valueOf",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    1003,
+    1007
+   ],
+   "quote": "public static Integer valueOf(int i) { if (i >= IntegerCache.low && i <= IntegerCache.high) return IntegerCache.cache[i + (-IntegerCache.low)]; return new Integer(i); }"
+  },
+  {
+   "id": "jdk.Integer.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    1029,
+    1031
+   ],
+   "quote": "public Integer(int value) { this.value = value; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.checkMaxHeaderSize",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    221,
+    227
+   ],
+   "quote": "private void checkMaxHeaderSize(int sz) throws ProtocolException { long s = size + sz + 32; if (MAX_HTTP_HEADER_SIZE > 0 && s > MAX_HTTP_HEADER_SIZE) { throw new ProtocolException(String.format(\"Header size too big: %s > %s\", s, MAX_HTTP_HEADER_SIZE)); } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.readResumeStatusLine.max",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    174,
+    184
+   ],
+   "quote": "private void readResumeStatusLine(ByteBuffer input) throws ProtocolException { final long max = MAX_HTTP_HEADER_SIZE - size - 32 - sb.length(); int count = 0; char c = 0; while (input.hasRemaining() && (c = get(input)) != CR) { if (c == LF) break; sb.append(c); if (++count > max) { checkMaxHeaderSize(sb.length()); } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.newSize",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    228,
+    235
+   ],
+   "quote": "static private long newSize(long size, int name, int value) throws ProtocolException { long newSize = size + name + value + 32; if (MAX_HTTP_HEADER_SIZE > 0 && newSize > MAX_HTTP_HEADER_SIZE) { throw new ProtocolException(String.format(\"Header size too big: %s > %s\", newSize, MAX_HTTP_HEADER_SIZE)); } return newSize; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.addHeaderFromString.size",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    306,
+    306
+   ],
+   "quote": "size = newSize(size, name.length(), value.length());"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.maybeStartHeaders",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    237,
+    250
+   ],
+   "quote": "private void maybeStartHeaders(ByteBuffer input) throws ProtocolException { assert state == State.STATUS_LINE_END; assert sb.length() == 0; char c = get(input); if (c == CR) { state = State.STATUS_LINE_END_CR; } else if (c == LF) { state = State.STATUS_LINE_END_LF; } else { sb.append(c); checkMaxHeaderSize(sb.length()); state = State.HEADER; } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.resumeOrSecondCR.next",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    354,
+    365
+   ],
+   "quote": "} else { if (sb.length() > 0) { no continuation line - flush previous header value. String headerString = sb.toString(); sb = new StringBuilder(); addHeaderFromString(headerString); } sb.append(c); checkMaxHeaderSize(sb.length()); state = State.HEADER; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.resumeOrSecondCR.fold",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    349,
+    353
+   ],
+   "quote": "} else if (c == SP || c == HT) { assert sb.length() != 0; sb.append(SP); // continuation line checkMaxHeaderSize(sb.length()); state = State.HEADER;"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.resumeOrLF.space",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    311,
+    322
+   ],
+   "quote": "private void resumeOrLF(ByteBuffer input) throws ProtocolException { assert state == State.HEADER_FOUND_CR || state == State.HEADER_FOUND_LF; char c = state == State.HEADER_FOUND_LF ? LF : get(input); if (c == LF) { header value will be flushed by resumeOrSecondCR if next line does not begin by SP or HT state = State.HEADER_FOUND_CR_LF; } else if (c == SP || c == HT) { sb.append(SP); // parity with MessageHeaders checkMaxHeaderSize(sb.length()); state = State.HEADER;"
+  },
+  {
+   "id": "jdk.DecimalDigits.stringSizeI",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    94,
+    107
+   ],
+   "quote": "public static int stringSize(int x) { int d = 1; if (x >= 0) { d = 0; x = -x; } int p = -10; for (int i = 1; i < 10; i++) { if (x > p) return i + d; p = 10 * p; } return 10 + d; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.getCharsLatin1I",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    154,
+    183
+   ],
+   "quote": "public static int uncheckedGetCharsLatin1(int i, int index, byte[] buf) { int q; int charPos = index; boolean negative = i < 0; if (!negative) { i = -i; } Generate two digits per iteration while (i <= -100) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q * 100) - i); i = q; } We know there are at most two digits left at this point. if (i <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i); } if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.newCapacity",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    344,
+    344
+   ],
+   "quote": "int length = ArraysSupport.newLength(oldLength, growth, oldLength + (2 << coder));"
+  },
+  {
+   "id": "jdk.ArraysSupport.newLength",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/ArraysSupport.java",
+   "lines": [
+    902,
+    904
+   ],
+   "quote": "int prefLength = oldLength + Math.max(minGrowth, prefGrowth); // might overflow if (0 < prefLength && prefLength <= SOFT_MAX_ARRAY_LENGTH) { return prefLength;"
   }
  ],
  "claims": [
@@ -94,7 +1249,2332 @@
     "Specs.HttpStatusLine.uchar",
     "Specs.HttpStatusLine.uchar_byte",
     "Specs.HttpStatusLine.units_ranged",
-    "Specs.JDKString.SB.frame"
+    "Specs.JDKString.SB.frame",
+    "Specs.HttpStatusLine.sbMade_sb",
+    "Specs.HttpStatusLine.intern_mirrors",
+    "Specs.HttpStatusLine.Kept.mirrors",
+    "Specs.HttpStatusLine.Read.mirrors",
+    "Specs.HttpStatusLine.Read.others",
+    "Specs.HttpStatusLine.Read.strs",
+    "Specs.HttpStatusLine.intern_lookup'"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headerLine",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readResumeHeader:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.get",
+    "jdk.Http1HeaderParser.unsigned",
+    "jdk.Http1HeaderParser.flush"
+   ],
+   "statement": "The JDK's HTTP/1.1 parser (in GenHttp) reading a header line after the status line, with assertions disabled and the head within MAX_HTTP_HEADER_SIZE: maybeStartHeaders on a CR or an LF sets the state STATUS_LINE_END_CR or STATUS_LINE_END_LF (no header fields follow); on another character (read as an unsigned byte, ISO-8859-1) it appends it to the builder, passes checkMaxHeaderSize and sets HEADER. readResumeHeader on the rest of the line (n characters, no CR or LF) and its CR appends them, a tab as a space, and sets HEADER_FOUND_CR; resumeOrLF on the LF sets HEADER_FOUND_CR_LF, where the parser decides whether the next line continues this one. headerLine_runs chains the three over one line and its CR LF. Every JDK method on the way is the lifted bytecode (Buffer, StringBuilder). Not covered: lines longer than the builder's array (16 characters with what it holds), what the parser makes of a complete line (addHeaderFromString: name, value, the map of headers), continuation lines, and the end of the head (HttpHeaders.of).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderLine.checkMax_runs",
+    "Specs.HttpHeaderLine.maybeStartHeaders_cr",
+    "Specs.HttpHeaderLine.maybeStartHeaders_lf",
+    "Specs.HttpHeaderLine.maybeStartHeaders_char",
+    "Specs.HttpHeaderLine.readResumeHeader_runs",
+    "Specs.HttpHeaderLine.resumeOrLF_lf",
+    "Specs.HttpHeaderLine.headerLine_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderLine.Parser.after",
+    "Specs.HttpHeaderLine.Parser.cls",
+    "Specs.HttpHeaderLine.Parser.obj",
+    "Specs.HttpHeaderLine.Parser.sb",
+    "Specs.HttpHeaderLine.Parser.size",
+    "Specs.HttpHeaderLine.Parser.st",
+    "Specs.HttpHeaderLine.ReadH.buf",
+    "Specs.HttpHeaderLine.ReadH.done",
+    "Specs.HttpHeaderLine.ReadH.parser",
+    "Specs.HttpHeaderLine.ReadH.sb",
+    "Specs.HttpHeaderLine.ReadH.statics",
+    "Specs.HttpHeaderLine.hdr_lt",
+    "Specs.HttpHeaderLine.headerFrom_length",
+    "Specs.HttpHeaderLine.headerFrom_succ",
+    "Specs.HttpHeaderLine.header_loop",
+    "Specs.HttpHeaderLine.noassert",
+    "Specs.HttpHeaderLine.setIf_twice",
+    "Specs.HttpHeaderLine.ReadH.others",
+    "Specs.HttpHeaderLine.ReadH.mirrors",
+    "Specs.HttpHeaderLine.ReadH.strs"
+   ]
+  },
+  {
+   "id": "Utils.headerChecks",
+   "method": "jdk/internal/net/http/common/Utils.isValidName:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.Utils.tchar",
+    "jdk.Utils.fieldvchar",
+    "jdk.Utils.isValidName"
+   ],
+   "statement": "The checks the HTTP client makes of a header field (in GenHttp): Utils.isValidName of a LATIN1 string whose characters are all tchars (the characters Utils' static initialiser marks in its table tchar: !#$%&'*+-.^_`|~, digits, letters), and at least one, is true; Utils.isValidValue of a LATIN1 string whose characters are all spaces, tabs or visible (0x21 to 0xFF but DEL, the table fieldvchar), possibly none, is true. The tables are hypotheses: as the static initialiser leaves them (TcharTable, VcharTable). Through the lifted bytecode of isValidName, isValidValue and String.isEmpty, and the specifications of String.length and charAt. Not covered: names or values that fail the checks (the parser then throws ProtocolException), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderField.isValidName_runs",
+    "Specs.HttpHeaderField.isValidValue_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderField.isEmpty_runs",
+    "Specs.HttpHeaderField.name_loop",
+    "Specs.HttpHeaderField.value_loop"
+   ]
+  },
+  {
+   "id": "String.trim.latin1",
+   "method": "java/lang/String.trim:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.trim.same",
+    "jdk.String.trim.cut"
+   ],
+   "statement": "String.trim() of a LATIN1 string (in GenHttp, through the lifted String.trim and StringLatin1.trim and the specification of StringLatin1.newString): if the first and the last characters are after ' ', the string itself (trim_same); if the characters before L and from E on are up to ' ' and those at L and E-1 are not, and something is cut, a new LATIN1 string of the bytes from L to E (trim_cut), i.e. substring(k, m + 1). Not covered: a string of spaces only (the empty string), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderField.trim_same",
+    "Specs.HttpHeaderField.trim_cut"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderField.Cut.first",
+    "Specs.HttpHeaderField.Cut.last",
+    "Specs.HttpHeaderField.Cut.le",
+    "Specs.HttpHeaderField.Cut.lt",
+    "Specs.HttpHeaderField.Cut.post",
+    "Specs.HttpHeaderField.Cut.pre",
+    "Specs.HttpHeaderField.and255",
+    "Specs.HttpHeaderField.byte_at",
+    "Specs.HttpHeaderField.inBounds_ofNat",
+    "Specs.HttpHeaderField.latin1Trim_cut",
+    "Specs.HttpHeaderField.latin1Trim_none",
+    "Specs.HttpHeaderField.slt32",
+    "Specs.HttpHeaderField.sub_ofNat",
+    "Specs.HttpHeaderField.sub_one",
+    "Specs.HttpHeaderField.trim_loop1",
+    "Specs.HttpHeaderField.trim_loop2"
+   ]
+  },
+  {
+   "id": "String.toLowerCase.noCapital",
+   "method": "java/lang/String.toLowerCase:(Ljava/util/Locale;)Ljava/lang/String;",
+   "evidence": [
+    "jdk.StringLatin1.toLowerCase.same",
+    "jdk.CharacterDataLatin1.isUpperCase"
+   ],
+   "statement": "String.toLowerCase(locale) of a LATIN1 string whose characters are all ASCII and none 'A' to 'Z', for a locale that is not null, is the string itself (in GenHttp, through the lifted String.toLowerCase, StringLatin1.toLowerCase, CharacterDataLatin1.isUpperCase and getPropertiesEx), with CharacterDataLatin1's table B as the JDK lists it (upper-case bit 2 clear at the ASCII characters that are not capitals; a hypothesis, LowerReady). Not covered: strings with capitals or non-ASCII characters (a new string is made), the locales tr, az and lt (only reached with a capital), UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderField.toLowerCase_same"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderField.char_of_byte",
+    "Specs.HttpHeaderField.isUpperCase_false",
+    "Specs.HttpHeaderField.latin1Lower_same",
+    "Specs.HttpHeaderField.lower_loop"
+   ]
+  },
+  {
+   "id": "String.hashCode.latin1",
+   "method": "java/lang/String.hashCode:()I",
+   "evidence": [
+    "jdk.String.hashCode"
+   ],
+   "statement": "String.hashCode() of a LATIN1 string that has not computed it yet (hash 0, hashIsZero false) is s[0]*31^(n-1) + ... + s[n-1] in int arithmetic (hashFrom 0 over its bytes, unsigned), which the string keeps in its field hash (or, if it is 0, sets hashIsZero). In GenHttp, through the lifted String.hashCode, StringLatin1.hashCode, ArraysSupport.hashCodeOfUnsigned, vectorizedHashCode, unsignedHashCode and Byte.toUnsignedInt, for strings of any length (0, 1, and the vectorized path). Not covered: a string whose hash is already kept, UTF16 strings.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderMap.hashCode_fresh"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderMap.hashCodeOfUnsigned_runs",
+    "Specs.HttpHeaderMap.latin1Hash_runs",
+    "Specs.HttpHeaderMap.lineFrom_cons",
+    "Specs.HttpHeaderMap.toUnsignedInt_runs",
+    "Specs.HttpHeaderMap.unsigned_loop"
+   ]
+  },
+  {
+   "id": "ArrayList.newAndAdd",
+   "method": "java/util/ArrayList.add:(Ljava/lang/Object;)Z",
+   "evidence": [
+    "jdk.ArrayList.new",
+    "jdk.ArrayList.add"
+   ],
+   "statement": "The list the header parser makes for a new header name (the lambda k -> new ArrayList<>() of addHeaderFromString) is an empty ArrayList on the shared empty array DEFAULTCAPACITY_EMPTY_ELEMENTDATA (newList_runs, through the constructors of ArrayList, AbstractList, AbstractCollection and Object); list.add(e) on it, through the interface List, returns true, makes a new Object[10] (capacity ten: grow, Math.max(10, 1)) with e first, and the list then has one element and its modCount one more (add_empty). In GenHttp, through the lifted bytecode. Not covered: adding to a list that is not empty.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderMap.newList_runs",
+    "Specs.HttpHeaderMap.add_empty"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderMap.add3_empty",
+    "Specs.HttpHeaderMap.arrayListInit_runs",
+    "Specs.HttpHeaderMap.emptyList_0",
+    "Specs.HttpHeaderMap.emptyList_1",
+    "Specs.HttpHeaderMap.emptyList_2",
+    "Specs.HttpHeaderMap.grow_empty",
+    "Specs.HttpHeaderMap.max_runs",
+    "Specs.HttpHeaderMap.objectInit_runs",
+    "Specs.HttpHeaderMap.runs_interface_of_select",
+    "Specs.HttpHeaderMap.withNewList_frame",
+    "Specs.HttpHeaderMap.withNewList_get"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.new",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.HashMap.new",
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "map.computeIfAbsent(key, k -> new ArrayList<>()) through the interface Map, as the header parser calls it, on a HashMap without a table (new: table null, size 0, threshold 0) and a LATIN1 string key that has not computed its hash code: HashMap.hash(key) (String.hashCode, spread), resize() to a table of 16 with threshold 12 (16 * 0.75), the lambda's object (made the first time, make_new, or as kept, make_cached) applies to the key and makes a new empty ArrayList, newNode files key and list at (16 - 1) & hash, modCount one more, size 1; the list is returned. In GenHttp, through the lifted bytecode of HashMap (computeIfAbsent, hash, resize, newNode, afterNodeInsertion), HashMap$Node, the lambda's class and the parser's lambda. Not covered: a map that already has a table or the key, collisions, tree bins, a full table (resize of a non-empty table).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderMap.computeIfAbsent_new"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderMap.and15_lt",
+    "Specs.HttpHeaderMap.apply_runs",
+    "Specs.HttpHeaderMap.done_put",
+    "Specs.HttpHeaderMap.hash_runs",
+    "Specs.HttpHeaderMap.inBounds_and15",
+    "Specs.HttpHeaderMap.make_cached",
+    "Specs.HttpHeaderMap.make_new",
+    "Specs.HttpHeaderMap.newNode_runs",
+    "Specs.HttpHeaderMap.resize_new",
+    "Specs.HttpHeaderMap.resized_done",
+    "Specs.HttpHeaderMap.resized_get_m",
+    "Specs.HttpHeaderMap.resized_get_ne",
+    "Specs.HttpHeaderMap.resized_get_tab",
+    "Specs.HttpHeaderMap.resized_size",
+    "Specs.HttpHeaderMap.resized_statics",
+    "Specs.HttpHeaderMap.started_of",
+    "Specs.HttpHeaderMap.statics_put",
+    "Specs.HttpHeaderMap.withNewList_lt",
+    "Specs.HttpHeaderMap.withNode_frame",
+    "Specs.HttpHeaderMap.withNode_get",
+    "Specs.HttpHeaderMap.withNode_lt"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headerField",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.value",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "The JDK's HTTP/1.1 parser (GenHttp) files a header field: addHeaderFromString on a LATIN1 line 'name: value' — its first ':' at idx >= 1, before it a name of tchars without capitals, after it a value whose kept characters (cut of the spaces around them by trim, at least one space after the colon) are spaces, tabs or visible — with the head within MAX_HTTP_HEADER_SIZE and the parser's map new: the parser's size grows by name, value and 32 (newSize); the map gets a table of 16 with, at (16-1) & spread(hashCode(name)), a node holding the name (as cut from the line: toLowerCase(Locale.US) of a name without capitals is the name) and a new list whose one element is the value (Filed). Every JDK method on the way is the lifted bytecode: indexOf, substring (two and one argument), isEmpty, Utils.isValidName/isValidValue, trim, length, newSize, toLowerCase, the lambda's make, HashMap.computeIfAbsent and List.add. The classes' state is a hypothesis (FieldReady: Utils' tables, CharacterDataLatin1's table, ArrayList's empty array, Locale.US, the lambda's object already made). Not covered: a second field (a map that is not new, a name already there), names with capitals (a new lower-case string), values without a space after the colon or that trim leaves alone, the checks failing (ProtocolException), continuation lines.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeaderAdd.addHeaderFromString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpHeaderAdd.FieldReady.arrays",
+    "Specs.HttpHeaderAdd.FieldReady.byte",
+    "Specs.HttpHeaderAdd.FieldReady.hashMap",
+    "Specs.HttpHeaderAdd.FieldReady.keep",
+    "Specs.HttpHeaderAdd.FieldReady.lam",
+    "Specs.HttpHeaderAdd.FieldReady.list",
+    "Specs.HttpHeaderAdd.FieldReady.locale",
+    "Specs.HttpHeaderAdd.FieldReady.lower",
+    "Specs.HttpHeaderAdd.FieldReady.node",
+    "Specs.HttpHeaderAdd.FieldReady.parser",
+    "Specs.HttpHeaderAdd.FieldReady.sb",
+    "Specs.HttpHeaderAdd.FieldReady.tchar",
+    "Specs.HttpHeaderAdd.FieldReady.vchar",
+    "Specs.HttpHeaderAdd.Filed.elems",
+    "Specs.HttpHeaderAdd.Filed.list",
+    "Specs.HttpHeaderAdd.Filed.map",
+    "Specs.HttpHeaderAdd.Filed.name",
+    "Specs.HttpHeaderAdd.Filed.node",
+    "Specs.HttpHeaderAdd.Filed.parser",
+    "Specs.HttpHeaderAdd.Filed.table",
+    "Specs.HttpHeaderAdd.Filed.value",
+    "Specs.HttpHeaderAdd.addedHeap_get_arr",
+    "Specs.HttpHeaderAdd.addedHeap_get_b",
+    "Specs.HttpHeaderAdd.addedHeap_get_ne",
+    "Specs.HttpHeaderAdd.colon_at",
+    "Specs.HttpHeaderAdd.colon_not_tchar",
+    "Specs.HttpHeaderAdd.hashed_0",
+    "Specs.HttpHeaderAdd.hashed_1",
+    "Specs.HttpHeaderAdd.mem_units",
+    "Specs.HttpHeaderAdd.newSize_runs",
+    "Specs.HttpHeaderAdd.ranged_size",
+    "Specs.HttpHeaderAdd.substring1_runs",
+    "Specs.HttpHeaderAdd.ubyte_ranged",
+    "Specs.JDKString.StrFields.keep"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.noHeaders",
+   "method": "jdk/internal/net/http/Http1HeaderParser.maybeEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.noHeaders",
+    "jdk.HttpHeaders.headersOf.empty",
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "The end of a head without header fields: maybeEndHeaders in state STATUS_LINE_END_CR on an LF, with the parser's map empty, makes the parser's headers HttpHeaders.of(privateMap, ACCEPT_ALL) — which, of an empty map, is HttpHeaders.NO_HEADERS: headersOf makes a TreeMap and a TreeSet with String.CASE_INSENSITIVE_ORDER and an ArrayList, its forEach lambda, finds nothing in the map (HashMap.forEach of size 0) and the TreeMap empty (AbstractMap.isEmpty, TreeMap.size) — drops the map (null) and sets the state FINISHED; the buffer moves past the LF. In GenHttp, through the lifted bytecode of maybeEndHeaders, HttpHeaders.of/headersOf, Objects.requireNonNull, the constructors of TreeMap, TreeSet, AbstractMap, AbstractSet, ArrayList and the lambda's class, HashMap.forEach, AbstractMap.isEmpty and TreeMap.size; the classes' state a hypothesis (OfReady). Not covered: a head with fields (HttpHeaders.of of a non-empty map), the LF without a CR (state STATUS_LINE_END_LF).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadEnd.maybeEndHeaders_crlf"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadEnd.OfReady.headers",
+    "Specs.HttpHeadEnd.OfReady.lam",
+    "Specs.HttpHeadEnd.OfReady.list",
+    "Specs.HttpHeadEnd.OfReady.string",
+    "Specs.HttpHeadEnd.OfReady.treeMap",
+    "Specs.HttpHeadEnd.OfReady.treeSet",
+    "Specs.HttpHeadEnd.absCollInit_runs",
+    "Specs.HttpHeadEnd.absMapInit_runs",
+    "Specs.HttpHeadEnd.absSetInit_runs",
+    "Specs.HttpHeadEnd.forEach_empty",
+    "Specs.HttpHeadEnd.headersOf_empty",
+    "Specs.HttpHeadEnd.indy1Init_runs",
+    "Specs.HttpHeadEnd.indy1Make_runs",
+    "Specs.HttpHeadEnd.isEmpty_tree",
+    "Specs.HttpHeadEnd.of_empty",
+    "Specs.HttpHeadEnd.requireNonNull_runs",
+    "Specs.HttpHeadEnd.started_frame",
+    "Specs.HttpHeadEnd.staticsOf_frame",
+    "Specs.HttpHeadEnd.treeMapInit_runs",
+    "Specs.HttpHeadEnd.treeSetInitCmp_runs",
+    "Specs.HttpHeadEnd.treeSetInitNM_runs",
+    "Specs.HttpHeaderMap.ListReady.frame",
+    "Specs.JDKString.Frame.mono"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headNoFields",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.Http1HeaderParser.noHeaders",
+    "jdk.HttpHeaders.headersOf.empty"
+   ],
+   "statement": "A head without header fields, from the status line's LF to its end: with the status line HTTP/1.x DDD... in the parser's builder (state STATUS_LINE_FOUND_CR; 12 to 15 characters, DDD digits worth at least 100) and LF CR LF in the buffer, readStatusLineFeed, maybeStartHeaders and maybeEndHeaders — the three steps the parser's parse loop takes — leave the parser with the line as its statusLine (a LATIN1 string), Integer.parseInt(DDD) as its responseCode, HttpHeaders.NO_HEADERS as its headers, no map, the state FINISHED, and the buffer past the head. Through the lifted bytecode of GenHttp (Specs/HttpStatusLine.lean, HttpHeaderLine.lean, HttpHeadEnd.lean). Not covered: heads with fields (HttpHeaders.of of a non-empty map), the parse loop itself (its switch on the state).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHead.head_noFields"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "FileOutputStream.write.stdout",
+   "method": "java/io/FileOutputStream.write:(I)V",
+   "evidence": [
+    "jdk.FileOutputStream.write",
+    "jdk.FileDescriptor.out"
+   ],
+   "statement": "out.write(b) on a FileOutputStream on descriptor 1 (standard output), with JFR's tracing off: the byte b mod 256 is written to standard output (the heap's record of output gets (1, [b mod 256])); nothing else changes. Through the lifted write(int), FileDescriptor$1.getAppend and the model's native write(int, boolean).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.writeI_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.write_runs",
+    "Specs.PipeIO.nativeCall_write",
+    "Specs.PipeIO.fos_fd",
+    "Specs.PipeIO.fdo_fd",
+    "Specs.PipeIO.done_wrote",
+    "Specs.PipeIO.get?_wrote",
+    "Specs.PipeIO.locks_wrote",
+    "Specs.PipeIO.named_wrote",
+    "Specs.PipeIO.out_wrote",
+    "Specs.PipeIO.size_wrote",
+    "Specs.PipeIO.statics_wrote"
+   ]
+  },
+  {
+   "id": "FileInputStream.read.stdin",
+   "method": "java/io/FileInputStream.read:()I",
+   "evidence": [
+    "jdk.FileInputStream.read",
+    "jdk.FileInputStream.read.eof",
+    "jdk.FileDescriptor.in"
+   ],
+   "statement": "in.read() on a FileInputStream on descriptor 0 (standard input), with JFR's tracing off, when standard input has not been read before and is not a device: it returns the first byte of standard input (0..255), or -1 if it is empty. Through the lifted read() and the model's native read0().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.readI_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.read0_runs",
+    "Specs.PipeIO.nativeCall_read0",
+    "Specs.PipeIO.fis_fd",
+    "Specs.PipeIO.key0",
+    "Specs.PipeIO.key0dev",
+    "Specs.PipeIO.key0data",
+    "Specs.PipeIO.out_readHeap",
+    "Specs.PipeIO.readHeap_facts"
+   ]
+  },
+  {
+   "id": "FileDescriptor.attach.second",
+   "method": "java/io/FileDescriptor.attach:(Ljava/io/Closeable;)V",
+   "evidence": [
+    "jdk.FileDescriptor.attach"
+   ],
+   "statement": "fd.attach(c) on a descriptor that has a parent stream and no other (as the standard descriptors have once System has made its streams), whose monitor is free: the parent and c go into a new ArrayList, the descriptor's otherParents; no other object below the heap's size changes, the statics, named objects, output and monitors are as before. Through the lifted attach, ArrayList.<init> and two List.add.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.attach_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.Attached.done",
+    "Specs.PipeIO.Attached.fd",
+    "Specs.PipeIO.Attached.locks",
+    "Specs.PipeIO.Attached.named",
+    "Specs.PipeIO.Attached.objs",
+    "Specs.PipeIO.Attached.out",
+    "Specs.PipeIO.Attached.size",
+    "Specs.PipeIO.Attached.statics",
+    "Specs.PipeIO.add3_room",
+    "Specs.PipeIO.add_room",
+    "Specs.PipeIO.filter_of_lookup",
+    "Specs.PipeIO.listOf_0",
+    "Specs.PipeIO.listOf_1",
+    "Specs.PipeIO.listOf_2",
+    "Specs.PipeIO.ofNat_ne",
+    "Specs.PipeIO.done_alloc'",
+    "Specs.PipeIO.done_lock'",
+    "Specs.PipeIO.done_put'",
+    "Specs.PipeIO.done_unlock'",
+    "Specs.PipeIO.done_wrote",
+    "Specs.PipeIO.get?_lock",
+    "Specs.PipeIO.get?_unlock",
+    "Specs.PipeIO.locks_alloc",
+    "Specs.PipeIO.locks_put",
+    "Specs.PipeIO.named_alloc",
+    "Specs.PipeIO.named_lock",
+    "Specs.PipeIO.named_put",
+    "Specs.PipeIO.named_unlock",
+    "Specs.PipeIO.named_wrote",
+    "Specs.PipeIO.out_alloc",
+    "Specs.PipeIO.out_lock",
+    "Specs.PipeIO.out_put",
+    "Specs.PipeIO.out_unlock",
+    "Specs.PipeIO.size_lock",
+    "Specs.PipeIO.size_unlock",
+    "Specs.PipeIO.started_lock",
+    "Specs.PipeIO.staticsOf_lock",
+    "Specs.PipeIO.statics_alloc",
+    "Specs.PipeIO.statics_lock",
+    "Specs.PipeIO.statics_put",
+    "Specs.PipeIO.statics_unlock",
+    "Specs.PipeIO.statics_wrote"
+   ]
+  },
+  {
+   "id": "FileStreams.newOnFd",
+   "method": "java/io/FileOutputStream.<init>:(Ljava/io/FileDescriptor;)V",
+   "evidence": [
+    "jdk.FileOutputStream.newFd",
+    "jdk.FileInputStream.newFd"
+   ],
+   "statement": "new FileOutputStream(fd) and new FileInputStream(fd) on such a descriptor: the stream's fd field is the descriptor, which now tracks it (attach); nothing else below the heap's size changes. Through the lifted constructors, OutputStream()/InputStream() and Object().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.fosInit_runs",
+    "Specs.PipeIO.fisInit_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.Opened.done",
+    "Specs.PipeIO.Opened.locks",
+    "Specs.PipeIO.Opened.made",
+    "Specs.PipeIO.Opened.named",
+    "Specs.PipeIO.Opened.objs",
+    "Specs.PipeIO.Opened.onFd",
+    "Specs.PipeIO.Opened.out",
+    "Specs.PipeIO.Opened.size",
+    "Specs.PipeIO.Opened.statics",
+    "Specs.PipeIO.inputStreamInit_runs",
+    "Specs.PipeIO.outputStreamInit_runs"
+   ]
+  },
+  {
+   "id": "PipeClient.run",
+   "method": "demo/PipeClient.run:()I",
+   "evidence": [
+    "demo.PipeClient",
+    "jdk.FileDescriptor.in",
+    "jdk.FileDescriptor.out"
+   ],
+   "statement": "PipeClient.run() (tools/httpclient/demo, compiled and lifted with GenHttp), in a heap with the standard streams as System makes them (Std): it writes '?' (63) to standard output and returns the first byte of standard input, or -1 if it is empty — in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.client_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.Std.dev",
+    "Specs.PipeIO.Std.fdCls",
+    "Specs.PipeIO.Std.fdStatics",
+    "Specs.PipeIO.Std.fisCls",
+    "Specs.PipeIO.Std.fisStatics",
+    "Specs.PipeIO.Std.fosCls",
+    "Specs.PipeIO.Std.fosStatics",
+    "Specs.PipeIO.Std.fresh",
+    "Specs.PipeIO.Std.in0",
+    "Specs.PipeIO.Std.in2",
+    "Specs.PipeIO.Std.in3",
+    "Specs.PipeIO.Std.inObj",
+    "Specs.PipeIO.Std.jaObj",
+    "Specs.PipeIO.Std.list",
+    "Specs.PipeIO.Std.listCls",
+    "Specs.PipeIO.Std.lockIn",
+    "Specs.PipeIO.Std.lockOut",
+    "Specs.PipeIO.Std.mathCls",
+    "Specs.PipeIO.Std.o0",
+    "Specs.PipeIO.Std.out0",
+    "Specs.PipeIO.Std.out2",
+    "Specs.PipeIO.Std.out3",
+    "Specs.PipeIO.Std.out5",
+    "Specs.PipeIO.Std.outObj",
+    "Specs.PipeIO.Std.pinObj",
+    "Specs.PipeIO.Std.poutObj",
+    "Specs.PipeIO.runs_static",
+    "Specs.PipeIO.started_eq",
+    "Specs.PipeIO.staticsOf_eq"
+   ]
+  },
+  {
+   "id": "PipeServer.run",
+   "method": "demo/PipeServer.run:()I",
+   "evidence": [
+    "demo.PipeServer",
+    "jdk.FileDescriptor.in",
+    "jdk.FileDescriptor.out"
+   ],
+   "statement": "PipeServer.run() in such a heap: if standard input has a first byte b, it writes (b + 1) mod 256 to standard output and returns 1; if it is empty, it writes nothing and returns 0 — in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.server_runs"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.reply_byte"
+   ]
+  },
+  {
+   "id": "Pipes.clientServer",
+   "method": "demo/PipeClient.run:()I",
+   "evidence": [
+    "demo.PipeClient",
+    "demo.PipeServer"
+   ],
+   "statement": "Issue #17, generated programs: two JVMs, each with the standard streams as System makes them, the client's standard output carried to the server's standard input and the server's to the client's. With pipes that deliver what was written, the server is asked 63, answers 64 and returns 1, and the client returns 64; with pipes that may close early (each side gets a prefix), the client returns 64 or -1 and the server 1 or 0. Not covered: the processes' scheduling (each run reads its whole input from the environment), sockets between generated programs.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PipeIO.pipe_pair",
+    "Specs.PipeIO.pipe_pair_cut"
+   ],
+   "lemmas": [
+    "Specs.PipeIO.prefix_single"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.oneField",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.ArrayList.clear"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of the parser's HashMap with one entry (a table of 16 with one node, as addHeaderFromString leaves it): a name and a list of one value, neither changed by trim. It returns a new HttpHeaders whose headers is an UnmodifiableMap of a TreeMap of size 1, whose root entry holds the name and an immutable List12 of the value; no object that was there changes. Through the lifted headersOf, HashMap.forEach (over the 16 buckets), both lambdas (ACCEPT_ALL's test is lambda$static$0), ArrayList.forEach/isEmpty/add/clear, List.copyOf, TreeMap.put, Collections.unmodifiableMap and the HttpHeaders constructor. Assumes the class objects of Object[], TreeMap and Collections$UnmodifiableMap exist (the model makes them when first asked for). Not covered: maps with more entries or lists with more values.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadersOf.of_one",
+    "Specs.HttpHeadersOf.headersOf_one"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadersOf.Frame.toUpd",
+    "Specs.HttpHeadersOf.Upd.alloc",
+    "Specs.HttpHeadersOf.Upd.done",
+    "Specs.HttpHeadersOf.Upd.grows",
+    "Specs.HttpHeadersOf.Upd.mirrors",
+    "Specs.HttpHeadersOf.Upd.mono",
+    "Specs.HttpHeadersOf.Upd.objs",
+    "Specs.HttpHeadersOf.Upd.put",
+    "Specs.HttpHeadersOf.Upd.restrict",
+    "Specs.HttpHeadersOf.Upd.started",
+    "Specs.HttpHeadersOf.Upd.statics",
+    "Specs.HttpHeadersOf.Upd.staticsOf",
+    "Specs.HttpHeadersOf.Upd.strings",
+    "Specs.HttpHeadersOf.Upd.trans",
+    "Specs.HttpHeadersOf.acceptAll_runs",
+    "Specs.HttpHeadersOf.addV_empty",
+    "Specs.HttpHeadersOf.addedHeap_facts",
+    "Specs.HttpHeadersOf.clear_one",
+    "Specs.HttpHeadersOf.elementAt0_runs",
+    "Specs.HttpHeadersOf.fe_skip",
+    "Specs.HttpHeadersOf.forEach_map",
+    "Specs.HttpHeadersOf.forEach_one",
+    "Specs.HttpHeadersOf.getClass_tree",
+    "Specs.HttpHeadersOf.httpHeadersInit_runs",
+    "Specs.HttpHeadersOf.indy1Accept_runs",
+    "Specs.HttpHeadersOf.indy1Made_runs",
+    "Specs.HttpHeadersOf.indy2Accept_runs",
+    "Specs.HttpHeadersOf.indy2Make_runs",
+    "Specs.HttpHeadersOf.lambda0_runs",
+    "Specs.HttpHeadersOf.lambda1_runs",
+    "Specs.HttpHeadersOf.listIsEmpty_one",
+    "Specs.HttpHeadersOf.mapAfter_2",
+    "Specs.HttpHeadersOf.mapAfter_4",
+    "Specs.HttpHeadersOf.mapAfter_5",
+    "Specs.HttpHeadersOf.unmodifiable_runs",
+    "Specs.JDKString.StringReady.upd",
+    "Specs.JDKString.StrFields.upd"
+   ]
+  },
+  {
+   "id": "TreeMap.put.caseInsensitive",
+   "method": "java/util/TreeMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "put(k, v) on an empty TreeMap ordered by String.CASE_INSENSITIVE_ORDER, for a LATIN1 key: null; the map's root is a new black entry (k, v), its size 1, its modCount one more. CASE_INSENSITIVE_ORDER.compare(s, s) is 0 (StringLatin1.compareToCI of an array with itself, by induction over its length).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadersOf.treePut_empty",
+    "Specs.HttpHeadersOf.ciCompare_self",
+    "Specs.HttpHeadersOf.compareToCI_same"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadersOf.ci_loop",
+    "Specs.HttpHeadersOf.entryInit_runs",
+    "Specs.HttpHeadersOf.min_self_runs",
+    "Specs.HttpHeadersOf.put_put",
+    "Specs.HttpHeadersOf.treeCompare_self",
+    "Specs.HttpHeadersOf.treeIsEmpty_one",
+    "Specs.HttpHeadersOf.treePut_facts"
+   ]
+  },
+  {
+   "id": "List.copyOf.one",
+   "method": "java/util/List.copyOf:(Ljava/util/Collection;)Ljava/util/List;",
+   "evidence": [
+    "jdk.List.copyOf"
+   ],
+   "statement": "List.copyOf(list) of an ArrayList with one element: a new ImmutableCollections.List12 holding the element (and EMPTY), through listCopy, Collection.isEmpty, toArray (Arrays.copyOf with Object[].class, Math.min, System.arraycopy) and List.of(Object[]).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadersOf.copyOf_one"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadersOf.absCollInit'",
+    "Specs.HttpHeadersOf.ailInit_runs",
+    "Specs.HttpHeadersOf.arraycopy1_runs",
+    "Specs.HttpHeadersOf.copied_facts",
+    "Specs.HttpHeadersOf.copied_upd",
+    "Specs.HttpHeadersOf.copyOf2_runs",
+    "Specs.HttpHeadersOf.copyOf3_runs",
+    "Specs.HttpHeadersOf.copy_one",
+    "Specs.HttpHeadersOf.getClass_arr",
+    "Specs.HttpHeadersOf.list12Init_runs",
+    "Specs.HttpHeadersOf.listCopy_one",
+    "Specs.HttpHeadersOf.listIsEmptyI_one",
+    "Specs.HttpHeadersOf.listOf1_runs",
+    "Specs.HttpHeadersOf.listed_facts",
+    "Specs.HttpHeadersOf.min_le_runs",
+    "Specs.HttpHeadersOf.nativeCall_getClass",
+    "Specs.HttpHeadersOf.started_alloc''",
+    "Specs.HttpHeadersOf.started_put''",
+    "Specs.HttpHeadersOf.toArray_one"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.cr",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a CR, with a field's line name: value in the parser's builder and its map new: the line (sb.toString()) is filed by addHeaderFromString (Filed: the map's table, node, name, list and value), the builder is a new one, the state becomes HEADER_FOUND_CR_LF_CR, the buffer moves past the CR; no other object below the heap's size, no static and no class object changes. addHeaderFromString_runs and computeIfAbsent_new now also state what they leave as it was.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.resumeOrSecondCR_cr"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.AddPre.bv",
+    "Specs.HttpHeadOne.AddPre.colon",
+    "Specs.HttpHeadOne.AddPre.cut",
+    "Specs.HttpHeadOne.AddPre.l1",
+    "Specs.HttpHeadOne.AddPre.lt",
+    "Specs.HttpHeadOne.AddPre.name",
+    "Specs.HttpHeadOne.AddPre.ok",
+    "Specs.HttpHeadOne.AddPre.one",
+    "Specs.HttpHeadOne.AddPre.val",
+    "Specs.HttpHeaderAdd.FieldReady.keepG",
+    "Specs.HttpHeadOne.ne_obj",
+    "Specs.HttpHeadOne.ne_iarr",
+    "Specs.HttpHeadOne.ne_rarr"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrEndHeaders.lf",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "resumeOrEndHeaders(input) in state HEADER_FOUND_CR_LF_CR on an LF, with the parser's map holding one field (OneReady): the state becomes FINISHED, the headers HttpHeaders.of(privateMap, ACCEPT_ALL) — an HttpHeaders with that one field (OneHeader) — and the map null; the buffer moves past the LF.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.resumeOrEndHeaders_lf"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.OneReady.run",
+    "Specs.HttpHeadOne.OneReady.keep"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headOneField",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "A head with one header field, from the status line's LF to its end: with the status line HTTP/1.x DDD... in the parser's builder and, in the buffer, LF, a field's line name: value (a name of tchars without capitals, a value of visible characters; no CR or LF in it), CR LF, CR LF, the parser's six steps (readStatusLineFeed, maybeStartHeaders, readResumeHeader, resumeOrLF, resumeOrSecondCR, resumeOrEndHeaders) leave it with the status line and Integer.parseInt(DDD) as responseCode, the state FINISHED, no map, and as headers an HttpHeaders with that one field — the name with a list of the value cut of spaces — and the buffer past the head. Through the lifted bytecode of GenHttp. Assumes the class objects of Object[], TreeMap and UnmodifiableMap exist. Not covered: more fields, continuation lines, the parse loop itself.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.head_oneField"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.oneReady_of_filed",
+    "Specs.HttpHeadOne.tchar_gt"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.oneField",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.code",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder, a new map) and a buffer holding a whole response head with one header field — the status line HTTP/1.x DDD... (12 to 15 characters), CR LF, a field's line name: value, CR LF, CR LF: parse returns true (the end of the head is reached), and the parser holds the status line, Integer.parseInt(DDD) as responseCode, the state FINISHED, no map, and as headers an HttpHeaders with that one field (the name with a list of the value cut of spaces); the buffer is past the head. Through the lifted parse (its loop over canContinueParsing and its switch on state.ordinal()) and the lifted steps it calls, from INITIAL through STATUS_LINE, STATUS_LINE_FOUND_CR, STATUS_LINE_END, HEADER, HEADER_FOUND_CR, HEADER_FOUND_CR_LF, HEADER_FOUND_CR_LF_CR to FINISHED. Assumes the class objects of Object[], TreeMap and UnmodifiableMap exist, and that the buffer's array is not the builder's. Not covered: heads with more fields, continuation lines, heads split over several buffers.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpHeadOne.parse_oneField"
+   ],
+   "lemmas": [
+    "Specs.HttpHeadOne.canContinue_fin",
+    "Specs.HttpHeadOne.canContinue_more",
+    "Specs.HttpHeadOne.digitReady_keep4",
+    "Specs.HttpHeadOne.intern_facts",
+    "Specs.HttpHeadOne.iter_0",
+    "Specs.HttpHeadOne.iter_1",
+    "Specs.HttpHeadOne.iter_10",
+    "Specs.HttpHeadOne.iter_11",
+    "Specs.HttpHeadOne.iter_2",
+    "Specs.HttpHeadOne.iter_4",
+    "Specs.HttpHeadOne.iter_7",
+    "Specs.HttpHeadOne.iter_8",
+    "Specs.HttpHeadOne.iter_fin",
+    "Specs.HttpHeadOne.litOK_intern",
+    "Specs.HttpHeadOne.litOK_keep4",
+    "Specs.HttpHeadOne.ordinal_runs",
+    "Specs.HttpHeadOne.requireNonNull2_runs",
+    "Specs.HttpHeadOne.StatesOK.at",
+    "Specs.HttpHeadOne.StatesOK.keep",
+    "Specs.HttpHeadOne.StatesOK.ne",
+    "Specs.HttpHeaderAdd.FieldReady.keep4"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.more",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "map.computeIfAbsent(key, k -> new ArrayList<>()) through Map, on a HashMap that already has a table of 16 and whose size is below its threshold, for a LATIN1 string key whose bucket is empty: a new empty list, in a new node at that bucket; modCount and size one more; nothing else below the heap's size changes but the key's cached hash. The second field of a head goes this way when its name falls in another bucket.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.computeIfAbsent_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.mirrors_put"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headerField.second",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "addHeaderFromString(line) on a header line name: value (as for Http1HeaderParser.headerField) and a parser whose map already has a table of 16 with room, the name's bucket empty: the parser's size grows by the field's, the map's modCount and size are one more, and in the name's bucket a new node holds the name and a new list whose one element is the value cut of spaces (Filed2); nothing else below the heap's size changes. The second field of a head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.addHeaderFromString_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.Filed2.elems",
+    "Specs.HttpTwo.Filed2.list",
+    "Specs.HttpTwo.Filed2.map",
+    "Specs.HttpTwo.Filed2.name",
+    "Specs.HttpTwo.Filed2.node",
+    "Specs.HttpTwo.Filed2.parser",
+    "Specs.HttpTwo.Filed2.table",
+    "Specs.HttpTwo.Filed2.value"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.char",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on the first character of the next field's line (not CR, LF, space or tab), with the previous field's line in the builder and the parser's map new: the previous line is filed by addHeaderFromString (Filed), a new builder holds the character, the state becomes HEADER, the buffer moves past it; no other object below the heap's size, no static and no class object changes. Between the first and the second field of a head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.resumeOrSecondCR_char"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.crSecond",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a CR, with the second field's line in the builder and the parser's map holding the first field (a table of 16 with room, the second name's bucket empty): the line is filed into the map (Filed2), the builder is a new one, the state becomes HEADER_FOUND_CR_LF_CR, the buffer moves past the CR.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.resumeOrSecondCR_cr2"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "StringLatin1.compareToCI.differ",
+   "method": "java/lang/StringLatin1.compareToCI:([B[B)I",
+   "evidence": [
+    "jdk.String.compareToIgnoreCase",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "StringLatin1.compareToCI(v1, v2) of two LATIN1 byte arrays equal up to k0 and different at k0, whose characters there are tchars without capitals: the difference of those two characters. Through the lifted compareToCI, StringLatin1.getChar, CharacterDataLatin1.toUpperCase/toLowerCase (their arithmetic fast paths below 128), Character.toLowerCase and CharacterData.of: for these characters toUpperCase is one-to-one and toLowerCase undoes it.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.compareToCI_diff"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.char_of_and255",
+    "Specs.HttpTwo.charLower_runs",
+    "Specs.HttpTwo.getChar_runs",
+    "Specs.HttpTwo.lowc_upc",
+    "Specs.HttpTwo.lower_runs",
+    "Specs.HttpTwo.min_ofNat",
+    "Specs.HttpTwo.min_runs",
+    "Specs.HttpTwo.raw_of_ubyte",
+    "Specs.HttpTwo.tchar_cases",
+    "Specs.HttpTwo.upc_inj",
+    "Specs.HttpTwo.upc_lt",
+    "Specs.HttpTwo.upper_runs"
+   ]
+  },
+  {
+   "id": "TreeMap.put.secondKey",
+   "method": "java/util/TreeMap.put:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "put(k, v) on a TreeMap ordered by CASE_INSENSITIVE_ORDER whose only entry is its black root, for a name k (tchars without capitals) that differs from the root's key: null; a new red entry (k, v) under the root — its left child if k comes first (by the first differing character), its right child otherwise; the root stays black (fixAfterInsertion stops at a black parent); the map's size and modCount one more. Through the lifted put, addEntry, fixAfterInsertion, the Entry constructor and the comparator.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.treePut_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.addEntry_runs",
+    "Specs.HttpTwo.ciCompare_diff",
+    "Specs.HttpTwo.entryInitP_runs",
+    "Specs.HttpTwo.fixBlack_runs",
+    "Specs.HttpTwo.toInt_sub_small"
+   ]
+  },
+  {
+   "id": "HttpHeaders.headersOf.secondEntry",
+   "method": "java/net/http/HttpHeaders.lambda$headersOf$0:(Ljava/util/function/BiPredicate;Ljava/util/ArrayList;Ljava/util/TreeMap;Ljava/util/TreeSet;Ljava/lang/String;Ljava/util/List;)V",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.ArrayList.clear"
+   ],
+   "statement": "headersOf's outer lambda on a second entry: a name (trimmed, tchars without capitals) with a list of one value, ACCEPT_ALL, tempList emptied by clear() (size 0 on its array), and other a TreeMap whose only entry is its black root (another name): the value goes into tempList, a List12 of it is filed under the name as a new entry under the root (left or right by the first differing character), tempList is cleared again.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.lambda0_more"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.addedRoom_facts",
+    "Specs.HttpTwo.addV_room",
+    "Specs.HttpTwo.lambda1_more",
+    "Specs.HttpTwo.treePut2_facts"
+   ]
+  },
+  {
+   "id": "HashMap.forEach.two",
+   "method": "java/util/HashMap.forEach:(Ljava/util/function/BiConsumer;)V",
+   "evidence": [
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "map.forEach(action) through Map on a HashMap with two entries in different buckets of a table of 16: the action runs on the entry of the lower bucket, then on the other (buckets in index order), for runs that leave the map, its table and the nodes as they were.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.forEach_two"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.fe_bucket"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.twoFields",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of a HashMap with two entries in different buckets of a table of 16 (names of tchars without capitals that differ, each with a list of one value, none changed by trim): an HttpHeaders whose map is an UnmodifiableMap of a TreeMap of size 2 — its root the entry of the lower bucket, the other entry its only child (left if that name comes first by the first differing character, right otherwise), each name with a List12 of its value. Changes no object that existed before.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.of_two",
+    "Specs.HttpTwo.headersOf_two"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.treeIsEmpty_ne"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headTwoFields",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "A head with two header fields, from the status line's LF to its end (LF, line 1, CR LF, line 2, CR LF, CR LF): the parser's nine steps (readStatusLineFeed, maybeStartHeaders, readResumeHeader, resumeOrLF, resumeOrSecondCR, readResumeHeader, resumeOrLF, resumeOrSecondCR, resumeOrEndHeaders) leave it FINISHED with the status line and code, no map, and as its headers an HttpHeaders over a TreeMap of the two fields (each name, the line up to its ':', with a List12 of its value cut of spaces), the field of the lower bucket of the HashMap's table at the root. The names are tchars without capitals, differ, and hash to different buckets of a table of 16.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.head_twoFields"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.fieldsTwo_runs",
+    "Specs.HttpTwo.resumeOrEndHeaders_lf2",
+    "Specs.HttpTwo.TwoHeader.frame",
+    "Specs.HttpTwo.TwoReady.run",
+    "Specs.HttpTwo.TwoReady.keep",
+    "Specs.HttpTwo.twoReady_mk",
+    "Specs.HttpTwo.twoReady_of_filed2",
+    "Specs.HttpTwo.tab2_facts",
+    "Specs.HttpTwo.fieldFacts_of",
+    "Specs.HttpTwo.byteVals_ranged",
+    "Specs.HttpHeaderAdd.FieldReady.keep3"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.twoFields",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with two header fields, from INITIAL (status line CR LF, two field lines each with CR LF, CR LF): it returns true; the parser is FINISHED with the status line and its code, no map, and as its headers an HttpHeaders over a TreeMap of both fields (each name with a List12 of its value; the field of the lower bucket of the HashMap's table of 16 at the root); the buffer is past the head. Through the lifted parse loop (canContinueParsing, the state's ordinal, the switch) and each state's step. The names are tchars without capitals, differ, and fall in different buckets.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.parse_twoFields"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "String.equals.sameBytes",
+   "method": "java/lang/String.equals:(Ljava/lang/Object;)Z",
+   "evidence": [
+    "jdk.String.equals"
+   ],
+   "statement": "s1.equals(s2) (virtual, Object.equals) of two different LATIN1 String objects with the same bytes: true, the heap unchanged. Through the lifted String.equals (COMPACT_STRINGS, the coders) and StringLatin1.equals, whose loop over the bytes is proved by induction.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.equals_same"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.equalsL_same",
+    "Specs.HttpRepeat.eqL_loop"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.present",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.Map.computeIfAbsent",
+    "jdk.String.equals"
+   ],
+   "statement": "map.computeIfAbsent(key, f) through Map on a HashMap with a table of 16 whose bucket for the key holds, first, a node with another String of the same bytes: that node's value; the function is not called; the map is unchanged (the key caches its hash code).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.computeIfAbsent_found"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.addHeaderFromString.sameName",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.ArrayList.add"
+   ],
+   "statement": "addHeaderFromString(line) on a header line whose name the parser's map already has (first in its bucket, with a list of one value): the value is added to that list after the first; the map is as it was; the parser's size grows by the field. resumeOrSecondCR on the CR after such a line files it so (resumeOrSecondCR_crSame).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.addHeaderFromString_same",
+    "Specs.HttpRepeat.resumeOrSecondCR_crSame"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.FiledSame.parser",
+    "Specs.HttpRepeat.FiledSame.list",
+    "Specs.HttpRepeat.FiledSame.elems",
+    "Specs.HttpRepeat.FiledSame.name",
+    "Specs.HttpRepeat.FiledSame.value"
+   ]
+  },
+  {
+   "id": "List.copyOf.two",
+   "method": "java/util/List.copyOf:(Ljava/util/Collection;)Ljava/util/List;",
+   "evidence": [
+    "jdk.List.copyOf"
+   ],
+   "statement": "List.copyOf(list) of an ArrayList with two elements (array of at least 3): a new List12 of both, in order, through listCopy, toArray, Arrays.copyOf (Math.min, System.arraycopy of 2) and List.of(array) of length 2. Also list.forEach over two elements, isEmpty of size 2, and clear of two (ArrayList).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.copyOf_two",
+    "Specs.HttpRepeat.forEach_twoL",
+    "Specs.HttpRepeat.clear_two"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.elementAt_runs",
+    "Specs.HttpRepeat.listIsEmpty_two",
+    "Specs.HttpRepeat.listIsEmptyI_two",
+    "Specs.HttpRepeat.arraycopy2_runs",
+    "Specs.HttpRepeat.copy_two",
+    "Specs.HttpRepeat.copyOf3_two",
+    "Specs.HttpRepeat.copyOf2_two",
+    "Specs.HttpRepeat.toArray_two",
+    "Specs.HttpRepeat.list12Init2_runs",
+    "Specs.HttpRepeat.listOf2_runs",
+    "Specs.HttpRepeat.copied2_facts",
+    "Specs.HttpRepeat.listCopy_two"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.oneNameTwoValues",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.List.copyOf",
+    "jdk.TreeMap.put"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of a HashMap with one entry, a name with a list of two values (none changed by trim): an HttpHeaders whose map is an UnmodifiableMap of a TreeMap with that name and a List12 of both values, in order.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.of_oneTwo",
+    "Specs.HttpRepeat.headersOf_oneTwo"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.lambda0_two"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.sameName",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head whose two field lines have the same name, from INITIAL: it returns true; the parser is FINISHED with the status line and code, no map, and as its headers an HttpHeaders with that one name and a List12 of both values in the order of the lines; the buffer is past the head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.parse_sameName"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.fieldsSame_runs",
+    "Specs.HttpRepeat.resumeOrEndHeaders_lfSame",
+    "Specs.HttpRepeat.OneReady2.run",
+    "Specs.HttpRepeat.OneReady2.keep",
+    "Specs.HttpRepeat.OneHeader2.frame",
+    "Specs.HttpRepeat.oneReady2_of_filedSame",
+    "Specs.HttpRepeat.nameFacts",
+    "Specs.HttpRepeat.valFacts"
+   ]
+  },
+  {
+   "id": "String.toLowerCase.capitals",
+   "method": "java/lang/String.toLowerCase:(Ljava/util/Locale;)Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.toLowerCase"
+   ],
+   "statement": "name.toLowerCase(locale) of a LATIN1 string of ASCII bytes with a capital (the first at fi), for a locale whose language object is not the interned \"tr\", \"az\" or \"lt\": a new LATIN1 string (at the end of the heap, after the interned strings and its new byte array) whose bytes are the name's lowered ('A'-'Z' to 'a'-'z', the rest as is), its hash not yet computed. Through the lifted StringLatin1.toLowerCase: the scan for the first capital (CharacterDataLatin1.isUpperCase), Locale.getLanguage, System.arraycopy of the bytes before it, the lowering loop (by induction) and new String(result, LATIN1).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.toLowerCase_caps",
+    "Specs.HttpCaps.latin1Lower_caps"
+   ],
+   "lemmas": [
+    "Specs.HttpCaps.isUpperCase_true",
+    "Specs.HttpCaps.lower_scan",
+    "Specs.HttpCaps.getLanguage_runs",
+    "Specs.HttpCaps.intern_ne",
+    "Specs.HttpCaps.intern_lookup",
+    "Specs.HttpCaps.intern_size",
+    "Specs.HttpCaps.lowered_size",
+    "Specs.HttpCaps.lowered_get",
+    "Specs.HttpCaps.lowc_lt",
+    "Specs.HttpCaps.lowc_nocap",
+    "Specs.HttpCaps.store_ascii",
+    "Specs.HttpCaps.sext_ascii",
+    "Specs.HttpCaps.byte_ascii",
+    "Specs.HttpCaps.lowerL_runs",
+    "Specs.HttpCaps.lower_fill",
+    "Specs.HttpCaps.strNew_runs",
+    "Specs.HttpCaps.interned3_facts",
+    "Specs.HttpCaps.lowHeap_facts",
+    "Specs.HttpCaps.lowHeap_str"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.addHeaderFromString.capitals",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.String.toLowerCase"
+   ],
+   "statement": "addHeaderFromString(line) on a header line whose name (tchars) has capitals, the parser's map new, for a locale whose language is not the interned \"tr\", \"az\" or \"lt\": the value goes in a new list under the name lowered (a new string, 'A'-'Z' to 'a'-'z') in the map (FiledC); resumeOrSecondCR on the CR after such a line files it so (resumeOrSecondCR_crC); and what HttpHeaders.of needs then holds with the lowered name as the key (oneReady_of_filedC).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.addHeaderFromString_caps",
+    "Specs.HttpCaps.resumeOrSecondCR_crC",
+    "Specs.HttpCaps.oneReady_of_filedC"
+   ],
+   "lemmas": [
+    "Specs.HttpCaps.FiledC.parser",
+    "Specs.HttpCaps.FiledC.map",
+    "Specs.HttpCaps.FiledC.table",
+    "Specs.HttpCaps.FiledC.node",
+    "Specs.HttpCaps.FiledC.name",
+    "Specs.HttpCaps.FiledC.list",
+    "Specs.HttpCaps.FiledC.elems",
+    "Specs.HttpCaps.FiledC.value",
+    "Specs.HttpCaps.AddPreC.bv",
+    "Specs.HttpCaps.AddPreC.colon",
+    "Specs.HttpCaps.AddPreC.one",
+    "Specs.HttpCaps.AddPreC.lt",
+    "Specs.HttpCaps.AddPreC.name",
+    "Specs.HttpCaps.AddPreC.fiLt",
+    "Specs.HttpCaps.AddPreC.pre",
+    "Specs.HttpCaps.AddPreC.c65",
+    "Specs.HttpCaps.AddPreC.c90",
+    "Specs.HttpCaps.AddPreC.cut",
+    "Specs.HttpCaps.AddPreC.l1",
+    "Specs.HttpCaps.AddPreC.val",
+    "Specs.HttpCaps.AddPreC.ok",
+    "Specs.HttpCaps.tchar_lt",
+    "Specs.HttpCaps.lowc_gt",
+    "Specs.HttpCaps.ubyte_lowered"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.capitals",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.String.toLowerCase",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with one header field whose name has capitals, from INITIAL: it returns true; the parser is FINISHED with the status line and code, no map, and as its headers an HttpHeaders with that field under the name lowered (a new string) with a List12 of the value; the buffer is past the head. For a locale whose language is a string object that is not the interned \"tr\", \"az\" or \"lt\" (the step lemmas now state that they intern nothing else than \"null input\" and \"HTTP/1.\").",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.parse_oneFieldC"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.twoFieldsCapitals",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.String.toLowerCase",
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with two header fields whose names have capitals (as Content-Type and Content-Length), from INITIAL: it returns true; the parser is FINISHED with the status line and code, no map, and as its headers an HttpHeaders over a TreeMap of both fields under their names lowered (new strings), each with a List12 of its value; the field of the lower bucket at the root. For a locale whose language is a string that is not the interned \"tr\", \"az\" or \"lt\" (LangSafe, which interning the three keeps); the lowered names differ and fall in different buckets.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.parse_twoFieldsC"
+   ],
+   "lemmas": [
+    "Specs.HttpCaps.fieldsTwoC_runs",
+    "Specs.HttpCaps.addHeaderFromString_moreC",
+    "Specs.HttpCaps.resumeOrSecondCR_charC",
+    "Specs.HttpCaps.resumeOrSecondCR_cr2C",
+    "Specs.HttpCaps.twoReady_of_filed2C",
+    "Specs.HttpCaps.fieldFactsC_of",
+    "Specs.HttpCaps.byteVals_lowered",
+    "Specs.HttpCaps.lowc_tchar",
+    "Specs.HttpCaps.lowc_nocap'",
+    "Specs.HttpCaps.sx8_ascii",
+    "Specs.HttpCaps.intern_self",
+    "Specs.HttpCaps.langSafe_interned3",
+    "Specs.HttpCaps.LangSafe.of_strings",
+    "Specs.HttpCaps.lowHeap_strings",
+    "Specs.HttpCaps.addedHeap_strings",
+    "Specs.HttpCaps.Filed2C.parser",
+    "Specs.HttpCaps.Filed2C.map",
+    "Specs.HttpCaps.Filed2C.table",
+    "Specs.HttpCaps.Filed2C.node",
+    "Specs.HttpCaps.Filed2C.name",
+    "Specs.HttpCaps.Filed2C.list",
+    "Specs.HttpCaps.Filed2C.elems",
+    "Specs.HttpCaps.Filed2C.value"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.split",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.flush"
+   ],
+   "statement": "A head in two buffers: parse(input) on a new parser and a buffer holding the status line, CR LF and the start of a field's line, which then ends, returns false and leaves the parser in state HEADER with the line so far in its builder (readResumeHeader returns at the end of the buffer; canContinueParsing is false; the state is not FINISHED). The next parse(input) on a second buffer with the rest of the line, CR LF, CR LF returns true and leaves an HttpHeaders with the field, its line the two parts together.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSplit.parse_split"
+   ],
+   "lemmas": [
+    "Specs.HttpSplit.header_loop_out",
+    "Specs.HttpSplit.readResumeHeader_out",
+    "Specs.HttpSplit.canContinue_empty",
+    "Specs.HttpSplit.iter_out"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.collision",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "map.computeIfAbsent(key, k -> new ArrayList<>()) through Map, on a HashMap with a table of 16 below its threshold, for a LATIN1 string key whose bucket holds one node of another hash: computeIfAbsent walks that node (not a TreeNode; another hash; no next), then puts a new empty list in a new node at the head of the bucket, its next the old node; modCount and size one more.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.computeIfAbsent_coll"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.headerField.collision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Map.computeIfAbsent"
+   ],
+   "statement": "addHeaderFromString(line) on a header line name: value and a parser whose map has a table of 16 with room, the name's bucket holding one node of another hash: as Http1HeaderParser.headerField.second, but the new node goes at the head of the bucket before the other (Filed2N).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.addHeaderFromString_coll"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.Filed2N.elems",
+    "Specs.HttpColl.Filed2N.list",
+    "Specs.HttpColl.Filed2N.map",
+    "Specs.HttpColl.Filed2N.name",
+    "Specs.HttpColl.Filed2N.node",
+    "Specs.HttpColl.Filed2N.parser",
+    "Specs.HttpColl.Filed2N.table",
+    "Specs.HttpColl.Filed2N.value"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.crCollision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a CR, with the second field's line in the builder and the map holding the first field in the second name's bucket (another hash): the line is filed into that bucket before the first (Filed2N), the state becomes HEADER_FOUND_CR_LF_CR, the buffer moves past the CR.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.resumeOrSecondCR_cr2coll"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "HashMap.forEach.chain",
+   "method": "java/util/HashMap.forEach:(Ljava/util/function/BiConsumer;)V",
+   "evidence": [
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "map.forEach(action) through Map on a HashMap with two entries in one bucket of a table of 16 (the first node's next the second): the action runs on the first node of the chain, then on the second, for runs that leave the map, its table and the nodes as they were.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.forEach_coll"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.fe_chain"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.collision",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.TreeMap.put",
+    "jdk.String.CASE_INSENSITIVE_ORDER"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of a HashMap with two entries in one bucket of a table of 16: an HttpHeaders over a TreeMap of size 2, its root the entry first in the bucket's chain, the other its only child (left or right by the first differing character).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.of_coll",
+    "Specs.HttpColl.headersOf_coll"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.CollReady.keep",
+    "Specs.HttpColl.CollReady.run",
+    "Specs.HttpColl.collReady_mk",
+    "Specs.HttpColl.collReady_of_filed2n",
+    "Specs.HttpColl.tab1_facts",
+    "Specs.HttpColl.resumeOrEndHeaders_lfc"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.headCollision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "A head with two header fields whose names fall in the same bucket of the HashMap's table of 16 with different hashes (for example a and q), from the status line's LF to its end: the parser's nine steps leave it FINISHED with the status line and code, no map, and as its headers an HttpHeaders over a TreeMap of the two fields, the second field at the root (its node is first in the bucket's chain, so forEach visits it first).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.head_collFields",
+    "Specs.HttpColl.fieldsColl_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpColl.coll_example"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.collision",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with two header fields whose names fall in the same bucket with different hashes, from INITIAL: it returns true; the parser is FINISHED with the status line and its code, no map, and as its headers an HttpHeaders over a TreeMap of both fields, the second field at the root; the buffer is past the head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpColl.parse_collFields"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrSecondCR.continuation",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrSecondCR:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "resumeOrSecondCR(input) in state HEADER_FOUND_CR_LF on a space or a tab (a continuation line, obs-fold): the builder, holding the field's line so far, gets one space; the check of the header size passes; the state becomes HEADER; the buffer moves past the character; nothing is filed.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFold.resumeOrSecondCR_sp"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.continuation",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with one header field continued on a second line (status line CR LF, the field's line CR LF, a space or a tab and the rest CR LF, CR LF), from INITIAL: it returns true; the parser is FINISHED with the status line and its code, no map, and an HttpHeaders with one field whose line is the first line, one space and the continuation (a tab in the continuation kept as a space). Through the parse loop: readResumeHeader, resumeOrLF, resumeOrSecondCR on the space, readResumeHeader again, resumeOrLF, resumeOrSecondCR on the CR, resumeOrEndHeaders.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFold.parse_fold"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.empty",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "parse(input) on a buffer with nothing left, the parser in a state that waits for input (neither one of the three states canContinueParsing lets go on without input nor FINISHED): it returns false at once (canContinueParsing is false: nothing remains) and changes nothing but the interned string \"null input\" that requireNonNull uses. The parser can be given the rest of its input later.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSplit.parse_empty"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.finished",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "parse(input) on a parser in state FINISHED returns true at once, whatever the buffer holds: canContinueParsing is false in FINISHED, so it reads nothing; nothing changes but the interned string \"null input\" that requireNonNull uses.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSplit.parse_finished"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.null",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse.requireNonNull"
+   ],
+   "statement": "parse(null) throws a new NullPointerException whose detailMessage is the interned string \"null input\" (Objects.requireNonNull(input, \"null input\")): through the constructors NullPointerException(String), RuntimeException(String), Exception(String), Throwable(String) — cause the exception itself, stackTrace UNASSIGNED_STACK, suppressedExceptions the sentinel, no JFR tracing — and fillInStackTrace(): NullPointerException's (synchronized; extendedMessageState 0 to 1), Throwable's (synchronized) and the model's native fillInStackTrace(int), which records the stack as one new object. Nothing that was there before changes; every monitor's entry count is as it was. In a heap where NullPointerException is initialised and Throwable's statics are as its initialiser leaves them (NullReady).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNull.parse_null"
+   ],
+   "lemmas": [
+    "Specs.HttpNull.NullReady.npe",
+    "Specs.HttpNull.NullReady.of_statics",
+    "Specs.HttpNull.NullReady.thr",
+    "Specs.HttpNull.fill_runs",
+    "Specs.HttpNull.lockCount_alloc",
+    "Specs.HttpNull.lockCount_lock",
+    "Specs.HttpNull.lockCount_lock_ne",
+    "Specs.HttpNull.lockCount_put",
+    "Specs.HttpNull.lockCount_unlock",
+    "Specs.HttpNull.lockCount_unlock_ne",
+    "Specs.HttpNull.lookup_filter_ne",
+    "Specs.HttpNull.nFilled_done",
+    "Specs.HttpNull.nFilled_locks",
+    "Specs.HttpNull.nFilled_other",
+    "Specs.HttpNull.nFilled_self",
+    "Specs.HttpNull.nFilled_size",
+    "Specs.HttpNull.nFilled_statics",
+    "Specs.HttpNull.nativeCall_fill",
+    "Specs.HttpNull.nfill_runs",
+    "Specs.HttpNull.npeInit_runs",
+    "Specs.HttpNull.requireNonNull_null",
+    "Specs.HttpNull.tfill_runs",
+    "Specs.HttpNull.throwableInit_runs"
+   ]
+  },
+  {
+   "id": "String.indexOf.from",
+   "method": "java/lang/String.indexOf:(II)I",
+   "evidence": [
+    "jdk.String.indexOf.from"
+   ],
+   "statement": "s.indexOf(ch, from) of a LATIN1 string, from within it: the first index from from whose byte is ch, or -1; -1 for a character that is no byte (StringLatin1.indexOf). With Math.max of the third subject's program. Formatter.parse finds the format's % with it. With ArrayList.add called virtually (as Formatter.parse calls it on its list), on an empty list and on a list with room.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.indexOfFrom_latin1"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.max_runs",
+    "Specs.HttpFormat.addV_emptyList",
+    "Specs.HttpFormat.addV_roomList"
+   ]
+  },
+  {
+   "id": "Formatter.parse.pieces",
+   "method": "java/util/Formatter.parse:(Ljava/lang/String;)Ljava/util/List;",
+   "evidence": [
+    "jdk.Formatter.FixedString"
+   ],
+   "statement": "The pieces Formatter.parse makes of a format: new FixedString(s, start, end) (a record of the format's text from start to end) sets its three fields, through Record() and Object(); Character.isUpperCase(c) of an ASCII character that is not a capital (as FormatSpecifier(c) asks of its conversion) is false, through Character.isUpperCase(int), CharacterData.of and CharacterDataLatin1.isUpperCase. Conversion.isValid('s') is true and Conversion.isText('s') false. new FormatSpecifier('s') makes the specifier of %s: index 0, flags 0, width -1, precision -1, dt false, conversion 's'. index() (through FormatString) is -2 for a FixedString and the specifier's index field for a FormatSpecifier.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fixedInit_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.recordInit_runs",
+    "Specs.HttpFormat.charIsUpper_false",
+    "Specs.HttpFormat.isUpperCase_false'",
+    "Specs.HttpFormat.isText_s",
+    "Specs.HttpFormat.isValid_s",
+    "Specs.HttpFormat.specInit_s",
+    "Specs.HttpFormat.fixedIndex_runs",
+    "Specs.HttpFormat.specIndex_runs"
+   ]
+  },
+  {
+   "id": "Formatter.parse.oneSpec",
+   "method": "java/util/Formatter.parse:(Ljava/lang/String;)Ljava/util/List;",
+   "evidence": [
+    "jdk.Formatter.parse",
+    "jdk.Formatter.FixedString"
+   ],
+   "statement": "Formatter.parse(s) of a format P%sQ (P and Q not empty and without %; s a LATIN1 string): a new ArrayList of three pieces — a FixedString of P (from 0 to n), the specifier of %s (FormatSpecifier('s')), a FixedString of Q (from n + 2 to the end) — in a new Object[10]; nothing that was there before changes. Through String.length, String.indexOf('%', i), String.charAt, Conversion.isValid, the pieces' constructors and ArrayList.add (the first add grows the list to 10). The parser's messages with one %s have this shape. With two specifiers, Formatter.parse of P%sM%sQ (M not empty) returns a list of five pieces: P, the specifier of %s, M, another, Q.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.parse_oneSpec"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.ParseReady.conv",
+    "Specs.HttpFormat.ParseReady.fixed",
+    "Specs.HttpFormat.ParseReady.formatter",
+    "Specs.HttpFormat.ParseReady.latin",
+    "Specs.HttpFormat.ParseReady.list",
+    "Specs.HttpFormat.ParseReady.listReady",
+    "Specs.HttpFormat.ParseReady.lower",
+    "Specs.HttpFormat.ParseReady.math",
+    "Specs.HttpFormat.ParseReady.spec",
+    "Specs.HttpFormat.ParseReady.str",
+    "Specs.HttpChar.parse_twoSpec"
+   ]
+  },
+  {
+   "id": "Locale.getDefault.format",
+   "method": "java/util/Locale.getDefault:(Ljava/util/Locale$Category;)Ljava/util/Locale;",
+   "evidence": [
+    "jdk.Locale.getDefault.format"
+   ],
+   "statement": "Locale.getDefault(Locale.Category.FORMAT), in a heap where the JVM has set the default locale for formatting (defaultFormatLocale) and assertions are off: that locale, changing nothing.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.getDefaultFormat"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.LocaleReady.category",
+    "Specs.HttpFormat.LocaleReady.cats",
+    "Specs.HttpFormat.LocaleReady.locale",
+    "Specs.HttpFormat.LocaleReady.statics"
+   ]
+  },
+  {
+   "id": "Formatter.new",
+   "method": "java/util/Formatter.<init>:()V",
+   "evidence": [
+    "jdk.Formatter.new",
+    "jdk.Locale.getDefault.format"
+   ],
+   "statement": "new Formatter() on a new Formatter: its destination a is a new, empty StringBuilder (at the heap's end), its locale l the default locale for formatting (Locale.getDefault(FORMAT)); nothing that was there before changes but the Formatter.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.formatterInit_runs"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "ArrayList.iterate",
+   "method": "java/util/ArrayList.iterator:()Ljava/util/Iterator;",
+   "evidence": [
+    "jdk.Formatter.format.loop"
+   ],
+   "statement": "list.iterator() of an ArrayList (through List), whose modCount is mc: a new ArrayList.Itr at the heap's end, before the first element (cursor 0, lastRet -1, expectedModCount mc). Formatter.format walks the pieces parse made with it. it.hasNext() is whether the cursor is not at the list's size; it.next() with an element left returns the element at the cursor (after checkForComodification finds the list unchanged), moves the cursor on and records lastRet.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.iterator_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.alloc_put_self",
+    "Specs.HttpFormat.push_set",
+    "Specs.HttpFormat.hasNext_runs",
+    "Specs.HttpFormat.next_runs"
+   ]
+  },
+  {
+   "id": "StringBuilder.append.range",
+   "method": "java/lang/AbstractStringBuilder.append:(Ljava/lang/CharSequence;II)Ljava/lang/AbstractStringBuilder;",
+   "evidence": [
+    "jdk.AbstractStringBuilder.append.range",
+    "jdk.ArraysSupport.newLength",
+    "jdk.AbstractStringBuilder.newCapacity",
+    "jdk.AbstractStringBuilder.ensureCapacitySameCoder"
+   ],
+   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start. System.arraycopy(src, sp, dst, dp, n) of byte arrays, within both, copies the n bytes (the model's native). appendChars(value, LATIN1, count, s, off, end) of a LATIN1 string copies the bytes of s from off to end into value at count (s.value(), System.arraycopy). When the builder must grow by g, newCapacity asks ArraysSupport.newLength(len, g, len + 2) = len + max g (len + 2) (at most SOFT_MAX_ARRAY_LENGTH). ensureCapacitySameCoder(value, LATIN1, m) returns value when m is at most its length, and otherwise a new array of newCapacity's length that begins with the old bytes. AbstractStringBuilder.append(s, start, end) of a range of a LATIN1 string to a LATIN1 builder copies the range's bytes after the builder's characters and grows count by its length — into the same array when it has room, into ensureCapacitySameCoder's new one otherwise. So builder.append(s, start, end) through Appendable, on a LATIN1 builder of any capacity (SBC), leaves a builder of its characters followed by the range's (for a string whose bytes are as the JDK stores them).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.sbc_appendRange",
+    "Specs.HttpFormat.checkFromTo_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.arraycopyAt_runs",
+    "Specs.HttpFormat.appendChars_latin1",
+    "Specs.HttpFormat.strValue_runs",
+    "Specs.HttpFormat.newCapacity_gen",
+    "Specs.HttpFormat.newLength_gen",
+    "Specs.HttpFormat.sbGrowProg_http",
+    "Specs.HttpFormat.ensureSame_grow",
+    "Specs.HttpFormat.ensureSame_room",
+    "Specs.HttpFormat.copyWithin_at",
+    "Specs.HttpFormat.csLength_runs",
+    "Specs.HttpFormat.asbAppendRange_room",
+    "Specs.HttpFormat.asbAppendRange_grow",
+    "Specs.HttpFormat.appendRange_bridge",
+    "Specs.HttpFormat.byte_canon",
+    "Specs.HttpFormat.contents_after"
+   ]
+  },
+  {
+   "id": "Formatter.FixedString.print",
+   "method": "java/util/Formatter$FixedString.print:(Ljava/util/Formatter;Ljava/lang/Object;Ljava/util/Locale;)V",
+   "evidence": [
+    "jdk.Formatter.FixedString.print"
+   ],
+   "statement": "FixedString.print(fmt, arg, l) (through FormatString) appends the format's text from start to end to the formatter's builder: the builder then holds its characters followed by that text.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fixedPrint_runs"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "StringBuilder.append.string",
+   "method": "java/lang/AbstractStringBuilder.append:(Ljava/lang/String;)Ljava/lang/AbstractStringBuilder;",
+   "evidence": [
+    "jdk.AbstractStringBuilder.append.string",
+    "jdk.AbstractStringBuilder.newCapacity",
+    "jdk.AbstractStringBuilder.append.charSequence"
+   ],
+   "statement": "The pieces of StringBuilder.append(String) (the specifier of %s appends its argument so): needsNewBuffer(value, LATIN1, n, LATIN1) is whether n exceeds the array's length; ensureCapacityNewCoder(value, LATIN1, count, m, LATIN1) for m above it makes a new array of newCapacity's length that begins with the old bytes. s.getBytes(dst, at, LATIN1) of a LATIN1 string copies its bytes into dst at at. AbstractStringBuilder.append(str) of a LATIN1 string to a LATIN1 builder copies its bytes after the builder's characters and grows count by its length — into the same array with room, into ensureCapacityNewCoder's new one otherwise. Appendable.append(s) of a string on a StringBuilder reaches append(String): AbstractStringBuilder.append(CharSequence) sees a String. So builder.append(s) through Appendable, on a LATIN1 builder of any capacity (SBC), leaves a builder of its characters followed by the string's.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.ensureCapacity_gen",
+    "Specs.HttpFormat.sbc_appendString"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.needsNewBuffer_gen",
+    "Specs.HttpFormat.getBytes_latin1",
+    "Specs.HttpFormat.asbAppendString_room",
+    "Specs.HttpFormat.asbAppendString_grow",
+    "Specs.HttpFormat.appendCS_bridge"
+   ]
+  },
+  {
+   "id": "Formatter.FormatSpecifier.print.s",
+   "method": "java/util/Formatter$FormatSpecifier.print:(Ljava/util/Formatter;Ljava/lang/Object;Ljava/util/Locale;)V",
+   "evidence": [
+    "jdk.Formatter.printString",
+    "jdk.Formatter.print.string"
+   ],
+   "statement": "The specifier of %s (no flags, no width, no precision) prints a string argument: Flags.contains(0, f) is false for every flag; a string's toString() is itself. print(fmt, arg, l) of the specifier of %s (through FormatString) with a LATIN1 string argument appends the string to the formatter's builder: printString (not Formattable), print(String), appendJustified (width -1: Appendable.append). More generally, for an argument that is not Formattable and whose toString() returns a LATIN1 string (a new one, as a Character's), that string is appended.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.strToString_runs",
+    "Specs.HttpFormat.specPrint_s"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.flagsNone_runs",
+    "Specs.HttpChar.specPrint_gen"
+   ]
+  },
+  {
+   "id": "Formatter.format.oneSpec",
+   "method": "java/util/Formatter.format:(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/util/Formatter;",
+   "evidence": [
+    "jdk.Formatter.format"
+   ],
+   "statement": "Formatter.format(l, format, args) walks the pieces parse returns: a FixedString (index -2) is printed with no argument; a specifier of ordinary index is printed with args[lasto + 1], last and lasto moving to it; when the iterator has no more pieces it returns the formatter. So formatter.format(l, \"P%sQ\", args) with a LATIN1 string args[0], on an open formatter whose builder holds cs, leaves the builder holding cs, P, the argument and Q, and returns the formatter. The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string: the builder holds P, that string and Q. With two specifiers, format(l, \"P%sM%sQ\", args) leaves the builder holding P, args[0]'s string, M, args[1]'s string and Q. With two specifiers and nothing after the second (P%sM%s, P and M not empty and without %), parse returns four pieces and String.format(\"P%sM%s\", args) a new string of P, args[0]'s toString(), M, args[1]'s toString().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fmtLoop_spec",
+    "Specs.HttpFormat.format_oneSpec",
+    "Specs.HttpSizeFmt.stringFormatTwoEndGen"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.fmtLoop_end",
+    "Specs.HttpFormat.fmtLoop_fixed",
+    "Specs.HttpFormat.FmtInv.done",
+    "Specs.HttpFormat.FmtInv.keep",
+    "Specs.HttpFormat.FmtInv.print",
+    "Specs.HttpFormat.FmtInv.put_it",
+    "Specs.HttpFormat.FmtInv.size",
+    "Specs.HttpFormat.FmtInv.statics",
+    "Specs.HttpFormat.FmtInv.v_ne",
+    "Specs.HttpFormat.FmtInv.va",
+    "Specs.HttpFormat.SBC.keep",
+    "Specs.HttpFormat.StrFields.keep",
+    "Specs.HttpFormat.ensureOpen_runs",
+    "Specs.HttpChar.format_oneSpecGen",
+    "Specs.HttpTwoArg.bound_step",
+    "Specs.HttpTwoArg.format_twoSpecGen",
+    "Specs.HttpTwoArg.max_le_sum",
+    "Specs.HttpSizeFmt.format_twoSpecEndGen",
+    "Specs.HttpSizeFmt.parse_twoSpecEnd"
+   ]
+  },
+  {
+   "id": "Formatter.toString",
+   "method": "java/util/Formatter.toString:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.Formatter.toString"
+   ],
+   "statement": "formatter.toString() of an open formatter whose StringBuilder holds the LATIN1 characters cs (not empty) returns a new LATIN1 string of cs (ensureOpen, then the builder's toString through Appendable).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fmtToString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.runs_interface_of_virtual"
+   ]
+  },
+  {
+   "id": "String.format.oneSpec",
+   "method": "java/lang/String.format:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.format",
+    "jdk.Formatter.format.default",
+    "jdk.Formatter.format"
+   ],
+   "statement": "String.format(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new LATIN1 string of P, the argument and Q: new Formatter() (a new StringBuilder, the default locale for formatting), format(format, args) with the formatter's locale, toString(). The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string, a Character among them. With two specifiers and two such arguments, String.format(\"P%sM%sQ\", args) returns P, the first's string, M, the second's, Q.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.stringFormat_oneSpec"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.LocaleReady.of_statics",
+    "Specs.HttpFormat.ParseReady.keep"
+   ]
+  },
+  {
+   "id": "ProtocolException.new",
+   "method": "java/net/ProtocolException.<init>:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.ProtocolException.new",
+    "jdk.IOException.new",
+    "jdk.Throwable.new.message"
+   ],
+   "statement": "new ProtocolException(message)'s constructor, through IOException(message), Exception(message) and Throwable(message): detailMessage is message, cause the exception itself, stackTrace UNASSIGNED_STACK, suppressedExceptions the sentinel; fillInStackTrace() is Throwable's (synchronized), the native recording the stack as one new object. Nothing else below the heap's end changes and every monitor's entry count is as it was.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.protoInit_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.pFilled_done",
+    "Specs.HttpProto.pFilled_locks",
+    "Specs.HttpProto.pFilled_other",
+    "Specs.HttpProto.pFilled_self",
+    "Specs.HttpProto.pFilled_size",
+    "Specs.HttpProto.pFilled_statics",
+    "Specs.HttpProto.pTfill_runs",
+    "Specs.HttpProto.pThrowableInit_runs",
+    "Specs.HttpProto.pfill_runs"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.protocolException",
+   "method": "jdk/internal/net/http/Http1HeaderParser.protocolException:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/net/ProtocolException;",
+   "evidence": [
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.String.format",
+    "jdk.ProtocolException.new"
+   ],
+   "statement": "protocolException(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new ProtocolException whose detailMessage is a new LATIN1 string of P, the argument and Q (the exception is allocated first, then String.format runs, then its constructor). Nothing below the heap's end changes. The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string, a Character holding a LATIN1 character among them (its string that character). With two specifiers and two such arguments, the message of protocolException(\"P%sM%sQ\", args) is P, the first's string, M, the second's, Q.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.protocolException_oneSpec"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.ProtoReady.of_statics",
+    "Specs.HttpProto.ProtoReady.pe",
+    "Specs.HttpProto.ProtoReady.thr",
+    "Specs.HttpChar.charTS",
+    "Specs.HttpChar.protocolExceptionGen",
+    "Specs.HttpChar.stringFormatGen",
+    "Specs.HttpTwoArg.protocolExceptionTwoGen",
+    "Specs.HttpTwoArg.stringFormatTwoGen"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.readStatusLineFeed.badPrefix",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.badStatusLine",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "On a status line whose first seven characters are not HTTP/1., statusLine.startsWith(\"HTTP/1.\") is false; the format \"Invalid status line: \\\"%s\\\"\" is LATIN1 with its one %s after 22 characters, so its message is Invalid status line: \", the line, \". So readStatusLineFeed(input), its LF read, on a status line of at least seven characters that does not start with HTTP/1., throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \" — the line as sb.toString() made it, the args array new Object[]{statusLine}. Nothing else that was there changes but the parser and the buffer.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.sx_ubyte",
+    "Specs.HttpProto.readStatusLineFeed_badPrefix"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.badFmt_bytes",
+    "Specs.HttpProto.badFmt_facts",
+    "Specs.HttpProto.byteVals_of",
+    "Specs.HttpProto.byteVals_strBytes",
+    "Specs.HttpProto.intern_latin",
+    "Specs.HttpProto.lineFrom_bytes",
+    "Specs.HttpProto.sameFrom_lit_false",
+    "Specs.HttpProto.setWidth_signExtend8",
+    "Specs.HttpStatusLine.Kept.intern",
+    "Specs.HttpStatusLine.Kept.parseReady"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.badStatus",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.badStatusLine",
+    "jdk.Http1HeaderParser.lowCode",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Http1HeaderParser.shortStatusLine"
+   ],
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder), the buffer holding a status line of 7 to 15 characters whose first seven are not HTTP/1., then CR LF: parse throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \" — readResumeStatusLine reads the line, readStatusLineFeed its LF and throws protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine). The same exception, the same message, when the line starts with HTTP/1. but has 7 to 11 characters (parse_shortStatus), and when it is HTTP/1.x DDD... of 12 to 15 characters with the three digits DDD worth less than 100 (parse_lowCode).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadStatus.parse_badStatus"
+   ],
+   "lemmas": [
+    "Specs.HttpBadStatus.iter_2_threw",
+    "Specs.HttpBadStatus.latinLitOK_intern_null",
+    "Specs.HttpBadStatus.latinLitOK_keep4",
+    "Specs.HttpBadStatus.parseReady_keep4",
+    "Specs.HttpBadStatus.parse_lowCode",
+    "Specs.HttpBadStatus.parse_shortStatus"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.readStatusLineFeed.invalid",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.badStatusLine",
+    "jdk.Http1HeaderParser.shortStatusLine",
+    "jdk.Http1HeaderParser.lowCode",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "readStatusLineFeed's three throws of protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine) — the line does not start with HTTP/1., it is shorter than 12 characters, its code is below 100 — are the same code: with the parser's statusLine a LATIN1 string, they throw a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \". So readStatusLineFeed(input), its LF read, throws that exception on a status line that starts with HTTP/1. but has 7 to 11 characters, and on one HTTP/1.x DDD... of at least 12 characters whose code DDD (three digits) is below 100.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.statusThrow_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.latinLitOK_of_kept",
+    "Specs.HttpProto.readStatusLineFeed_lowCode",
+    "Specs.HttpProto.readStatusLineFeed_short"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.badName",
+   "method": "jdk/internal/net/http/common/Utils.isValidName:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.badName",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Utils.isValidName.loop"
+   ],
+   "statement": "Utils.isValidName(name) of a LATIN1 string with a character whose entry in Utils.tchar is false — the characters before it all tchars — returns false. So addHeaderFromString(line), on a LATIN1 line whose name before its first colon has such a character, throws a new ProtocolException whose detailMessage is a new string Invalid header name \", the name, \"; nothing that was there changes.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadName.isValidName_bad",
+    "Specs.HttpBadName.addHeaderFromString_badName"
+   ],
+   "lemmas": [
+    "Specs.HttpBadName.name_loop_bad",
+    "Specs.HttpBadName.LatinLitOK.frame",
+    "Specs.HttpBadName.lineFrom_ranged0",
+    "Specs.HttpBadName.nameFmt_facts",
+    "Specs.HttpBadName.BadNamePre.bad",
+    "Specs.HttpBadName.BadNamePre.bv",
+    "Specs.HttpBadName.BadNamePre.colon",
+    "Specs.HttpBadName.BadNamePre.good",
+    "Specs.HttpBadName.BadNamePre.hj",
+    "Specs.HttpBadName.BadNamePre.lt",
+    "Specs.HttpBadName.BadNamePre.noc",
+    "Specs.HttpBadName.lineFrom_rep",
+    "Specs.HttpBadName.resumeOrSecondCR_badName",
+    "Specs.HttpStatusLine.Kept.latinLit"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.badName",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.badName",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder, a new map), the buffer holding a good status line HTTP/1.x DDD... (12 to 15 characters, DDD digits worth at least 100), CR LF, a field's line whose name (before its first colon) has a character that is not a tchar, CR LF, CR: parse throws a new ProtocolException whose detailMessage is a new string Invalid header name \", the name, \" — resumeOrSecondCR on the CR calls addHeaderFromString, which throws.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadName.parse_badName"
+   ],
+   "lemmas": [
+    "Specs.HttpBadName.iter_10_threw",
+    "Specs.HttpBadName.latinLit_keep4"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.long",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readResumeStatusLine:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.AbstractStringBuilder.newCapacity",
+    "jdk.Http1HeaderParser.code",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Integer.parseInt"
+   ],
+   "statement": "Lines longer than the builder's first array: readResumeStatusLine on a status line of n characters (no CR or LF) and a CR, with the parser's StringBuilder of any capacity cap, puts the characters into the builder — growing it as append(char) does when it is full, so its array is the first one or a new one at the heap's end and its capacity at most max(cap, 2 * length) — moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; nothing else below the heap's start changes but the parser, the buffer and the builder. readStatusLineFeed, on the LF after such a line HTTP/1.x DDD... (at least 12 characters, DDD digits worth at least 100) in a builder of any capacity, makes it the parser's statusLine (a new LATIN1 string of it) and Integer.parseInt(DDD) its responseCode, with a new builder. So parse(input) on a new parser (state INITIAL, an empty builder, a new map), the buffer holding a status line HTTP/1.x DDD... of 12 characters or more (DDD digits worth at least 100), CR LF, CR LF, returns true and leaves the line as statusLine, DDD as responseCode, NO_HEADERS as headers, no map, the state FINISHED. readResumeHeader on the rest of a header line of n characters (no CR or LF) and a CR, with a builder of any capacity, adds them to it (a tab as a space), growing it as needed, moves the buffer past the CR and sets the state HEADER_FOUND_CR; resumeOrLF on the LF after it keeps such a builder. So parse(input) of a whole head with one header field — a status line of 12 characters or more, CR LF, a field's line of any length, CR LF, CR LF — on a new parser returns true and files the field as parse_oneField says for short lines. Likewise for two header fields (resumeOrSecondCR on the second line's first character and on the CR after it with the previous line in a builder of any capacity): parse(input) of a head with a status line of 12 characters or more, CR LF, two fields' lines of any length each followed by CR LF, CR LF, on a new parser returns true and files both fields as parse_twoFields says for short lines. And for a name given twice (resumeOrSecondCR on the CR after the second line, the name found, with that line in a builder of any capacity): parse(input) of such a head, its lines of any length, returns true and files one name with a list of both values as parse_sameName says for short lines. And for names with capitals (filed under their lower-case form; one field or two): parse(input) of such a head, its lines of any length, returns true and files the fields as parse_oneFieldC and parse_twoFieldsC say for short lines. And for two names in one bucket of the HashMap's table: parse(input) of such a head, its lines of any length, returns true and files both fields as parse_collFields says for short lines. And for a field continued on a second line (obs-fold): resumeOrSecondCR on a space or a tab appends one space to a builder of any capacity (replacing its array by a larger one when it is full), and parse(input) of such a head, its lines of any length, returns true and files the field as parse_fold says for short lines. readResumeHeader on a buffer that ends inside a field's line, with a builder of any capacity: it adds what the buffer holds of the line to the builder, growing it, leaves the state HEADER and the buffer at its limit (the first half of a head split across two buffers).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpLong.readResumeStatusLineC",
+    "Specs.HttpLong.parse_longNoFields",
+    "Specs.HttpLong.parse_oneFieldLong",
+    "Specs.HttpTwoLong.parse_twoFieldsLong",
+    "Specs.HttpRepeatLong.parse_sameNameLong",
+    "Specs.HttpCapsLong.parse_twoFieldsCLong",
+    "Specs.HttpCollLong.parse_collFieldsLong",
+    "Specs.HttpFoldLong.parse_foldLong"
+   ],
+   "lemmas": [
+    "Specs.HttpLong.ReadC.buf",
+    "Specs.HttpLong.ReadC.done",
+    "Specs.HttpLong.ReadC.grows",
+    "Specs.HttpLong.ReadC.mirrors",
+    "Specs.HttpLong.ReadC.others",
+    "Specs.HttpLong.ReadC.parser",
+    "Specs.HttpLong.ReadC.sb",
+    "Specs.HttpLong.ReadC.statics",
+    "Specs.HttpLong.ReadC.strs",
+    "Specs.HttpLong.status_loopC",
+    "Specs.HttpLong.readStatusLineFeedC",
+    "Specs.HttpLong.sbc_toString_any",
+    "Specs.HttpLong.iter_5",
+    "Specs.HttpLong.ReadHC.buf",
+    "Specs.HttpLong.ReadHC.done",
+    "Specs.HttpLong.ReadHC.grows",
+    "Specs.HttpLong.ReadHC.mirrors",
+    "Specs.HttpLong.ReadHC.others",
+    "Specs.HttpLong.ReadHC.parser",
+    "Specs.HttpLong.ReadHC.sb",
+    "Specs.HttpLong.ReadHC.statics",
+    "Specs.HttpLong.ReadHC.strs",
+    "Specs.HttpLong.header_loopC",
+    "Specs.HttpLong.readResumeHeaderC",
+    "Specs.HttpLong.resumeOrLF_lfC",
+    "Specs.HttpLong.resumeOrSecondCR_crC",
+    "Specs.HttpTwoLong.fieldsTwo_runsC",
+    "Specs.HttpTwoLong.resumeOrSecondCR_charC",
+    "Specs.HttpTwoLong.resumeOrSecondCR_cr2C",
+    "Specs.HttpRepeatLong.fieldsSame_runsC",
+    "Specs.HttpRepeatLong.resumeOrSecondCR_crSameC",
+    "Specs.HttpCapsLong.fieldsTwoC_runsL",
+    "Specs.HttpCapsLong.parse_oneFieldCLong",
+    "Specs.HttpCapsLong.resumeOrSecondCR_charCL",
+    "Specs.HttpCapsLong.resumeOrSecondCR_cr2CL",
+    "Specs.HttpCapsLong.resumeOrSecondCR_crCL",
+    "Specs.HttpCollLong.fieldsColl_runsL",
+    "Specs.HttpCollLong.resumeOrSecondCR_cr2collL",
+    "Specs.HttpFoldLong.resumeOrSecondCR_spC",
+    "Specs.HttpSplitLong.header_loop_outC",
+    "Specs.HttpSplitLong.readResumeHeader_outC"
+   ]
+  },
+  {
+   "id": "Character.toString",
+   "method": "java/lang/Character.toString:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.Character.toString",
+    "jdk.String.valueOf.char",
+    "jdk.StringLatin1.canEncode.char",
+    "jdk.StringLatin1.toBytes.char"
+   ],
+   "statement": "c.toString() (through Object) of a Character holding a LATIN1 character returns a new LATIN1 string of that one character: String.valueOf(value) with COMPACT_STRINGS, StringLatin1.canEncode true, StringLatin1.toBytes a new byte[1], new String(bytes, LATIN1); nothing below the heap's end changes.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpChar.charToString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpChar.bytesOf_eq",
+    "Specs.HttpChar.canEncodeC_runs",
+    "Specs.HttpChar.strValueOfC_runs",
+    "Specs.HttpChar.toBytesC_runs"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.maybeEndHeaders.bad",
+   "method": "jdk/internal/net/http/Http1HeaderParser.maybeEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Character.toString",
+    "jdk.Character.valueOf",
+    "jdk.Http1HeaderParser.endCR",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "maybeEndHeaders(input) in state STATUS_LINE_END_CR on a character c other than LF, below 128: Character.valueOf(c) is the cached Character, and the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after status line CR. Nothing else that was there changes but the buffer. So parse(input) on a new parser, the buffer holding a status line HTTP/1.x DDD... (12 characters or more), CR LF, CR and a character other than LF (below 128), throws that exception.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpChar.maybeEndHeaders_bad",
+    "Specs.HttpChar.parse_badEndCR"
+   ],
+   "lemmas": [
+    "Specs.HttpChar.CharCached.keep",
+    "Specs.HttpChar.charValueOf_runs",
+    "Specs.HttpChar.endCRFmt_facts",
+    "Specs.HttpChar.iter_5_threw"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.resumeOrEndHeaders.bad",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Character.toString",
+    "jdk.Character.valueOf",
+    "jdk.Http1HeaderParser.endLF",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "resumeOrEndHeaders(input) in state HEADER_FOUND_CR_LF_CR on a character c other than LF, below 128: the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after CR LF CR. Nothing else that was there changes but the buffer. So parse(input) on a new parser, the buffer holding a status line (12 characters or more), CR LF, a field's line, CR LF, CR and a character other than LF (below 128), throws that exception.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpChar.resumeOrEndHeaders_bad",
+    "Specs.HttpChar.parse_oneFieldBadEnd"
+   ],
+   "lemmas": [
+    "Specs.HttpChar.endLFFmt_facts",
+    "Specs.HttpChar.LatinLitOK.keepTy",
+    "Specs.HttpChar.ParseReady.keepTy",
+    "Specs.HttpChar.iter_11_threw"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.badValue",
+   "method": "jdk/internal/net/http/common/Utils.isValidValue:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.badValue",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Utils.isValidValue.loop"
+   ],
+   "statement": "Utils.isValidValue(value) of a LATIN1 string with a character that is neither a space, a tab, nor marked in Utils.fieldvchar — the characters before it spaces, tabs or visible — returns false. So addHeaderFromString(line), on a LATIN1 line name: value whose name is a token and whose value, cut of the spaces around it, has such a character, throws a new ProtocolException whose detailMessage is a new string Invalid header value \", the name, \": \", the value, \"; nothing that was there changes but the parser. So parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line whose value has such a character, CR LF, CR, throws that exception (resumeOrSecondCR on the CR calls addHeaderFromString).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadValue.isValidValue_bad",
+    "Specs.HttpBadValue.addHeaderFromString_badValue",
+    "Specs.HttpBadValue.parse_badValue"
+   ],
+   "lemmas": [
+    "Specs.HttpBadValue.value_loop_bad",
+    "Specs.HttpBadValue.lineFrom_ranged2",
+    "Specs.HttpBadValue.strTS",
+    "Specs.HttpBadValue.valueFmt_facts",
+    "Specs.HttpBadValue.BadValuePre.bad",
+    "Specs.HttpBadValue.BadValuePre.bv",
+    "Specs.HttpBadValue.BadValuePre.colon",
+    "Specs.HttpBadValue.BadValuePre.cut",
+    "Specs.HttpBadValue.BadValuePre.good",
+    "Specs.HttpBadValue.BadValuePre.jE",
+    "Specs.HttpBadValue.BadValuePre.jL",
+    "Specs.HttpBadValue.BadValuePre.l1",
+    "Specs.HttpBadValue.BadValuePre.lt",
+    "Specs.HttpBadValue.BadValuePre.n32",
+    "Specs.HttpBadValue.BadValuePre.n9",
+    "Specs.HttpBadValue.BadValuePre.name",
+    "Specs.HttpBadValue.BadValuePre.one",
+    "Specs.HttpBadValue.lineFrom_rep_gen",
+    "Specs.HttpBadValue.resumeOrSecondCR_badValue"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.badTrailing",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Character.toString",
+    "jdk.Character.valueOf",
+    "jdk.Http1HeaderParser.badTrailing",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "readStatusLineFeed(input) in state STATUS_LINE_FOUND_CR on a character c other than LF, below 128, the status line read so far in a StringBuilder of any capacity: the parser throws a new ProtocolException whose detailMessage is a new string Bad trailing char, \", c, \", when parsing status line, \", the line, \" — Character.valueOf(c) and sb.toString() its two arguments. Nothing else that was there changes but the buffer. So parse(input) on a new parser, the buffer holding a status line of 1 to 15 characters, CR and a character other than LF (below 128), throws that exception.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadTrail.readStatusLineFeed_badTrailing",
+    "Specs.HttpBadTrail.parse_badTrailing"
+   ],
+   "lemmas": [
+    "Specs.HttpBadTrail.trailFmt_facts"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.nfe",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.nfe",
+    "jdk.NumberFormatException.forInputString",
+    "jdk.Integer.parseInt.firstChar",
+    "jdk.Integer.parseInt.nfe",
+    "jdk.CharacterDataLatin1.digit",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "readStatusLineFeed(input) after a status line HTTP/1.x c.. (at least 12 characters) whose code starts with a character c that is no digit and no sign: Integer.parseInt(statusLine.substring(9, 12)) — Character.digit(c, 10) is -1 — throws NumberFormatException.forInputString(s, 10), a new NumberFormatException (its message For input string: \", s, \"); the parser catches it and throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \". So parse(input) on a new parser, the buffer holding such a line of 12 to 15 characters and CR LF, throws that exception. In a heap whose DigitReady states the JDK's DIGITS table (digits 0..9, every other character below 256 negative or at least 10), NumberFormatException initialised.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNFE.parse_nfe"
+   ],
+   "lemmas": [
+    "Specs.HttpNFE.Grown.below",
+    "Specs.HttpNFE.Grown.done",
+    "Specs.HttpNFE.Grown.grows",
+    "Specs.HttpNFE.Grown.mirrors",
+    "Specs.HttpNFE.Grown.sbGrow",
+    "Specs.HttpNFE.Grown.statics",
+    "Specs.HttpNFE.Grown.strFields",
+    "Specs.HttpNFE.Grown.trans",
+    "Specs.HttpNFE.LatinLitOK.mono",
+    "Specs.HttpNFE.appendStr_bridge",
+    "Specs.HttpNFE.forInputString_runs",
+    "Specs.HttpNFE.grown_sbc",
+    "Specs.HttpNFE.intern_grown",
+    "Specs.HttpNFE.latinLit_gen",
+    "Specs.HttpNFE.nFilled_done",
+    "Specs.HttpNFE.nFilled_locks",
+    "Specs.HttpNFE.nFilled_other",
+    "Specs.HttpNFE.nFilled_self",
+    "Specs.HttpNFE.nFilled_size",
+    "Specs.HttpNFE.nFilled_statics",
+    "Specs.HttpNFE.nTfill_runs",
+    "Specs.HttpNFE.nThrowableInit_runs",
+    "Specs.HttpNFE.nfeInit_runs",
+    "Specs.HttpNFE.nfeLit_facts",
+    "Specs.HttpNFE.nfill_runs",
+    "Specs.HttpNFE.readStatusLineFeed_nfe",
+    "Specs.HttpNFE.sbc_appendStr",
+    "Specs.HttpNFE.statusThrow92_runs",
+    "Specs.JDKInteger.char_facts",
+    "Specs.JDKInteger.digit_calls_none",
+    "Specs.JDKInteger.latin1Digit_none",
+    "Specs.JDKInteger.ofNat_ne_lit",
+    "Specs.JDKInteger.of_calls_any",
+    "Specs.JDKInteger.parseInt_none",
+    "Specs.JDKInteger.parseInt_radix10_none"
+   ]
+  },
+  {
+   "id": "DecimalDigits.threeDigits",
+   "method": "jdk/internal/util/DecimalDigits.uncheckedGetCharsLatin1:(JI[B)I",
+   "evidence": [
+    "jdk.DecimalDigits.DIGITS",
+    "jdk.DecimalDigits.stringSizeJ",
+    "jdk.DecimalDigits.getCharsLatin1J",
+    "jdk.DecimalDigits.putPairLatin1",
+    "jdk.DecimalDigits.putCharLatin1"
+   ],
+   "statement": "In a heap in which DecimalDigits and Unsafe are initialised with the JDK's values (NumReady: DIGITS the table of digit pairs its static initialiser builds, UNSAFE the Unsafe object, assertions off, ARRAY_BYTE_BASE_OFFSET the model's 16): DecimalDigits.stringSize(v) of a long v of 100..999 returns 3, and uncheckedGetCharsLatin1(v, 3, buf) of a byte array of 3 writes the characters of v's three digits into it (two through uncheckedPutPairLatin1 from DIGITS, one through uncheckedPutCharLatin1, each byte by Unsafe.putByte, the model's native) and returns 0, changing nothing else. Toward Long.toString for the parser's \"Header size too big: %s > %s\".",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNum.getCharsJ_calls"
+   ],
+   "lemmas": [
+    "Specs.HttpNum.NumReady.dd",
+    "Specs.HttpNum.NumReady.keep",
+    "Specs.HttpNum.NumReady.putBytes",
+    "Specs.HttpNum.NumReady.st",
+    "Specs.HttpNum.NumReady.un",
+    "Specs.HttpNum.nativeCall_putByte",
+    "Specs.HttpNum.num3",
+    "Specs.HttpNum.num3_facts",
+    "Specs.HttpNum.off_facts",
+    "Specs.HttpNum.pair_facts",
+    "Specs.HttpNum.putByte_runs",
+    "Specs.HttpNum.putChar_calls",
+    "Specs.HttpNum.putPair_calls",
+    "Specs.HttpNum.stringSizeJ_calls",
+    "Specs.HttpNum.sx_small",
+    "Specs.HttpNum.unsafePut_byte"
+   ]
+  },
+  {
+   "id": "Long.toString.threeDigits",
+   "method": "java/lang/Long.toString:(J)Ljava/lang/String;",
+   "evidence": [
+    "jdk.Long.toStringJ",
+    "jdk.Long.toString",
+    "jdk.Long.valueOf",
+    "jdk.Long.new",
+    "jdk.Integer.toStringI",
+    "jdk.Integer.toString",
+    "jdk.Integer.valueOf",
+    "jdk.Integer.new",
+    "jdk.DecimalDigits.stringSizeJ",
+    "jdk.DecimalDigits.getCharsLatin1J"
+   ],
+   "statement": "In a heap in which String, DecimalDigits (NumReady), Long and Integer are initialised with the JDK's values: Long.toString(v) and Integer.toString(v) of a number v of 100..999 return a new LATIN1 string of v's three digits (COMPACT_STRINGS; DecimalDigits.stringSize is 3, uncheckedGetCharsLatin1 writes the digits), changing nothing that was there. Long.valueOf(v) and Integer.valueOf(v) of 128..999 return a new box at the heap's end (no cached one; IntegerCache.high 127), and the boxes' toString() (virtual: Long's and Integer's) gives that string in every heap that keeps the box.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNum.longTS"
+   ],
+   "lemmas": [
+    "Specs.HttpNum.BoxReady.int",
+    "Specs.HttpNum.BoxReady.keep",
+    "Specs.HttpNum.BoxReady.long",
+    "Specs.HttpNum.BoxReady.num",
+    "Specs.HttpNum.BoxReady.str",
+    "Specs.HttpNum.NumReady.keepB",
+    "Specs.HttpNum.box_facts",
+    "Specs.HttpNum.digits3_bytes",
+    "Specs.HttpNum.digits3_eq",
+    "Specs.HttpNum.getCharsI_calls",
+    "Specs.HttpNum.intTS",
+    "Specs.HttpNum.intToString_calls",
+    "Specs.HttpNum.intValueOf_calls",
+    "Specs.HttpNum.longToString_calls",
+    "Specs.HttpNum.longValueOf_calls",
+    "Specs.HttpNum.num3i",
+    "Specs.HttpNum.num3i_facts",
+    "Specs.HttpNum.numHeap_facts",
+    "Specs.HttpNum.numberInit_runs",
+    "Specs.HttpNum.stringSizeI_calls"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.checkMaxHeaderSize",
+   "method": "jdk/internal/net/http/Http1HeaderParser.checkMaxHeaderSize:(I)V",
+   "evidence": [
+    "jdk.DecimalDigits.getCharsLatin1J",
+    "jdk.DecimalDigits.stringSizeJ",
+    "jdk.Http1HeaderParser.addHeaderFromString.size",
+    "jdk.Http1HeaderParser.checkMaxHeaderSize",
+    "jdk.Http1HeaderParser.maybeStartHeaders",
+    "jdk.Http1HeaderParser.newSize",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.readResumeStatusLine.max",
+    "jdk.Http1HeaderParser.resumeOrLF.space",
+    "jdk.Http1HeaderParser.resumeOrSecondCR.fold",
+    "jdk.Http1HeaderParser.resumeOrSecondCR.next",
+    "jdk.Integer.toString",
+    "jdk.Integer.valueOf",
+    "jdk.Long.toString",
+    "jdk.Long.valueOf"
+   ],
+   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s below 10^9 above MAX_HTTP_HEADER_SIZE, a number m of at least 128 (the JDK's default, jdk.http.maxHeaderSize, is 393216): it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's digits, \" > \", m's digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (below 10^9) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.) So parse(input) on a new parser, the buffer holding a good status line, CR LF, and a header line of more than max characters (none a CR or an LF), throws that exception. And maybeStartHeaders(input) on a field's first character, the head with it over the limit, throws that exception; so parse(input) on a new parser, the buffer holding a good status line of n0 characters (within its own limit), CR LF and a character, n0 + 65 above MAX, throws it. And resumeOrSecondCR(input) after a field's line and its CR LF, on the first character of the next field's line (not CR, LF, space or tab): the line is filed (addHeaderFromString; newSize adds name, value and 32 to the size), the character goes into a new builder, and when size + 1 + 32 is above MAX checkMaxHeaderSize(1) throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line within the limits, CR LF and the next field's first character, the head with the field and that character over the limit, throws it. And resumeOrSecondCR(input) on a space or a tab (a continuation line), the field's line in a builder of any capacity: the builder gets one space and, when size + its length + 32 is above MAX, checkMaxHeaderSize throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line read within the limit, CR LF and a space or a tab, the line with one more character over the limit, throws it. Likewise resumeOrLF(input) on a space or a tab after the line's CR: the builder gets one space and the check throws; so parse(input) on a buffer holding a good status line, CR LF, a field's line read within the limit, CR and a space or a tab, the line with one more character over the limit, throws it. (resumeOrLF's checkMaxHeaderSize(1) after a CR and another character cannot fire through parse: maybeStartHeaders made the same check on the line's first character, with the same size.)",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSizeFmt.checkMax_throws",
+    "Specs.HttpTooLong.readResumeStatusLine_tooLong",
+    "Specs.HttpTooLong.parse_tooLong",
+    "Specs.HttpTooBig.addHeaderFromString_tooBig",
+    "Specs.HttpTooBig.readResumeHeader_tooLong",
+    "Specs.HttpTooBig.parse_headerTooLong",
+    "Specs.HttpTooBig.parse_statusNearLimit"
+   ],
+   "lemmas": [
+    "Specs.HttpSizeFmt.lcmp_gt",
+    "Specs.HttpSizeFmt.sizeFmt_facts",
+    "Specs.HttpTooLong.boxReady_keep4",
+    "Specs.HttpTooLong.lcmp_over",
+    "Specs.HttpTooLong.status_loopTo",
+    "Specs.HttpTooLong.toInt64_small",
+    "Specs.HttpTooLong.iter_1_threw",
+    "Specs.HttpSizeFmt.newSize_throws",
+    "Specs.HttpTooBig.header_loopTo",
+    "Specs.HttpTooBig.iter_7_threw",
+    "Specs.HttpTooBig.iter_4_threw",
+    "Specs.HttpTooBig.maybeStartHeaders_tooBig",
+    "Specs.HttpTooBig2.boxReady_keep3m",
+    "Specs.HttpTooBig2.latinLit_keep3m",
+    "Specs.HttpTooBig2.parseReady_keep3m",
+    "Specs.HttpTooBig2.parse_secondFieldTooBig",
+    "Specs.HttpTooBig2.resumeOrSecondCR_charTooBig",
+    "Specs.HttpTooBig2.parse_foldTooBig",
+    "Specs.HttpTooBig2.resumeOrSecondCR_spTooBigC",
+    "Specs.HttpTooBig2.iter_8_threw",
+    "Specs.HttpTooBig2.parse_crSpTooBig",
+    "Specs.HttpTooBig2.resumeOrLF_spTooBigC"
+   ]
+  },
+  {
+   "id": "Long.toString.anyDigits",
+   "method": "java/lang/Long.toString:(J)Ljava/lang/String;",
+   "evidence": [
+    "jdk.Long.toStringJ",
+    "jdk.Long.toString",
+    "jdk.Long.valueOf",
+    "jdk.Long.new",
+    "jdk.Integer.toStringI",
+    "jdk.Integer.toString",
+    "jdk.Integer.valueOf",
+    "jdk.Integer.new",
+    "jdk.DecimalDigits.DIGITS",
+    "jdk.DecimalDigits.stringSizeJ",
+    "jdk.DecimalDigits.stringSizeI",
+    "jdk.DecimalDigits.getCharsLatin1J",
+    "jdk.DecimalDigits.getCharsLatin1I",
+    "jdk.DecimalDigits.putPairLatin1",
+    "jdk.DecimalDigits.putCharLatin1"
+   ],
+   "statement": "In a heap in which String, DecimalDigits (NumReady), Long and Integer are initialised with the JDK's values: DecimalDigits.stringSize(v) of an int or a long v below 10^9 returns its number of digits (the loop compares -v with -10, -100, ... until it is above), and uncheckedGetCharsLatin1(v, n, buf), n that number, of a new byte array of n writes v's digit characters into it (two per round from the end through uncheckedPutPairLatin1 from DIGITS while -v is at most -100, then one pair or one character) and returns 0 (by induction on v). So Long.toString(v) and Integer.toString(v) return a new LATIN1 string of v's digits, changing nothing that was there. Long.valueOf(v) and Integer.valueOf(v) of 128 to below 2^31 return a new box at the heap's end (no cached one; IntegerCache.high 127), and the boxes' toString() gives that string in every heap that keeps the box.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNumGen.longTSg"
+   ],
+   "lemmas": [
+    "Specs.HttpNumGen.chr_of",
+    "Specs.HttpNumGen.cp1",
+    "Specs.HttpNumGen.cp2",
+    "Specs.HttpNumGen.decStrF_eq",
+    "Specs.HttpNumGen.decStr_chars",
+    "Specs.HttpNumGen.decStr_eq",
+    "Specs.HttpNumGen.decStr_one",
+    "Specs.HttpNumGen.decStr_pair",
+    "Specs.HttpNumGen.decStr_two",
+    "Specs.HttpNumGen.digArr_bytes",
+    "Specs.HttpNumGen.digArr_size",
+    "Specs.HttpNumGen.digits_len",
+    "Specs.HttpNumGen.getCharsI_gen",
+    "Specs.HttpNumGen.getCharsI_loop",
+    "Specs.HttpNumGen.getCharsJ_gen",
+    "Specs.HttpNumGen.getCharsJ_loop",
+    "Specs.HttpNumGen.intTSg",
+    "Specs.HttpNumGen.intToString_gen",
+    "Specs.HttpNumGen.intValueOf_gen",
+    "Specs.HttpNumGen.lcmp_above",
+    "Specs.HttpNumGen.lcmp_min",
+    "Specs.HttpNumGen.lcmp_negs",
+    "Specs.HttpNumGen.lcmp_nonneg",
+    "Specs.HttpNumGen.longToString_gen",
+    "Specs.HttpNumGen.longValueOf_gen",
+    "Specs.HttpNumGen.mul10",
+    "Specs.HttpNumGen.mul10_64",
+    "Specs.HttpNumGen.ndig_eq",
+    "Specs.HttpNumGen.ndig_ge",
+    "Specs.HttpNumGen.ndig_le",
+    "Specs.HttpNumGen.ndig_lt",
+    "Specs.HttpNumGen.ndig_pair",
+    "Specs.HttpNumGen.ndig_pos",
+    "Specs.HttpNumGen.neg_lit",
+    "Specs.HttpNumGen.neg_neg_ofNat",
+    "Specs.HttpNumGen.numHeapG_facts",
+    "Specs.HttpNumGen.pair_rem",
+    "Specs.HttpNumGen.pos_sub",
+    "Specs.HttpNumGen.rep2",
+    "Specs.HttpNumGen.sdiv100",
+    "Specs.HttpNumGen.sdiv_negs",
+    "Specs.HttpNumGen.set1",
+    "Specs.HttpNumGen.set2",
+    "Specs.HttpNumGen.sle_negs",
+    "Specs.HttpNumGen.slt_m10",
+    "Specs.HttpNumGen.slt_m100",
+    "Specs.HttpNumGen.slt_ndig",
+    "Specs.HttpNumGen.slt_negs",
+    "Specs.HttpNumGen.stringSizeI_gen",
+    "Specs.HttpNumGen.stringSizeI_loop",
+    "Specs.HttpNumGen.stringSizeJ_gen",
+    "Specs.HttpNumGen.stringSizeJ_loop",
+    "Specs.HttpNumGen.toInt64_neg_small",
+    "Specs.HttpNumGen.toInt64_small",
+    "Specs.HttpNumGen.toInt_neg_small",
+    "Specs.HttpNumGen.toNat_ndig",
+    "Specs.HttpNumGen.trunc_neg"
    ]
   }
  ]

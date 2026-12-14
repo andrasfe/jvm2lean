@@ -19,7 +19,7 @@ open Gen.com_thealgorithms_strings_AlternativeStringArrange
 
 /-- A frame for objects below `n` is one for objects below any `m ≤ n`. -/
 theorem Frame.weaken {h h' : Heap} {n m : Nat} (fr : Frame h h' n) (hm : m ≤ n) : Frame h h' m :=
-  ⟨fr.statics, fr.done, fun a ha => fr.below a (by omega), fr.grows, fr.strings⟩
+  ⟨fr.statics, fr.done, fun a ha => fr.below a (by omega), fr.grows, fr.strings, fr.mirrors⟩
 
 /-- The characters of `as` and `bs` taken in turn: `a0 b0 a1 b1 …` (as far as both go). -/
 def alternate (as bs : List Nat) : List Nat := (as.zip bs).flatMap fun p => [p.1, p.2]

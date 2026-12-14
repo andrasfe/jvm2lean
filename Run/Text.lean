@@ -260,6 +260,8 @@ structure Loaded where
   reads : Std.HashMap String (List String) := {}
   /-- Line tables by class and `name:descriptor`. -/
   lines : Std.HashMap (Nat × String) (List Nat) := {}
+  /-- Bytecode-index tables by class and `name:descriptor` (classes that are not the JDK's). -/
+  bcis : Std.HashMap (Nat × String) (List Nat) := {}
 
 def Loaded.refl (l : Loaded) : Meta where
   declared := fun c s =>
@@ -301,6 +303,7 @@ def Loaded.refl (l : Loaded) : Meta where
   cpEntry := fun c i => l.cpEntries.get? (c, i)
   methodParameters := fun c n => l.methodParams.get? (c, n)
   lines := fun c s => (l.lines.get? (c, s)).getD []
+  bcis := fun c s => (l.bcis.get? (c, s)).getD []
 
 def Loaded.program (l : Loaded) (env : Env) : Program where
   methods := fun i => (l.methods[i]?).join
@@ -715,6 +718,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
         (if args == [0xffff, 4] || args == [1, 2] then 1 else 0)
       | "option lets sockets share a port" =>
         (if args == [0xffff, 0x200] || args == [1, 15] then 1 else 0)
+      -- SO_OOBINLINE, likewise
+      | "option puts urgent data inline" =>
+        (if args == [0xffff, 0x100] || args == [1, 10] then 1 else 0)
       | "connection" => 0
       | "reuse port" => 0
       | "ephemeral port" => BitVec.ofNat 64 (1000 * seed + k % 1000)
@@ -1169,6 +1175,10 @@ def parseProgram (text : String) : Except String Loaded := do
             match c.toNat?, unhex n with
             | some c, some n => out := { out with lines := out.lines.insert (c, n) (xs.filterMap (·.toNat?)) }
             | _, _ => throw s!"line {lineNo}: bad lines line"
+          | "bcis" :: c :: n :: xs =>
+            match c.toNat?, unhex n with
+            | some c, some n => out := { out with bcis := out.bcis.insert (c, n) (xs.filterMap (·.toNat?)) }
+            | _, _ => throw s!"line {lineNo}: bad bcis line"
           | ["avail", ld, n] =>
             match ld.toNat?, unhex n with
             | some ld, some n => out := { out with otherClasses := out.otherClasses.insert n ld }

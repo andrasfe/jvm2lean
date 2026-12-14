@@ -152,6 +152,9 @@ structure Read (H : Heap) (j : Nat) : Prop where
   parser : H.get? p = h0.get? p
   statics : H.statics = h0.statics
   done : H.done = h0.done
+  others : ∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H.get? a = h0.get? a
+  mirrors : H.mirrors = h0.mirrors
+  strs : H.strings = h0.strings
 
 end
 
@@ -175,7 +178,9 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       ∃ h', AReaches (GenHttp.Prog env) (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step (GenHttp.Prog env))
           (.b17 (.addr p) (.addr b) M (BitVec.ofNat 32 j) c) H (.returned none h') ∧
         SB h' sbA va (cs ++ lineFrom data (pos + off) n) ∧ (∃ fs, BufAt h' b hb fs (pos + n + 1) lim off data) ∧
-        h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h0.statics ∧ h'.done = h0.done := by
+        h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h0.statics ∧ h'.done = h0.done ∧
+        (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h0.get? a) ∧ h'.mirrors = h0.mirrors ∧
+        h'.strings = h0.strings := by
   obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hne
   intro k
   induction k with
@@ -189,7 +194,7 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
     have h1p : (advanced H b fs (pos + j)).get? p = some (.obj 12176 pfs) := by simp only [advanced]; rw [get?_put_ne n1]; exact hHp
     have hst1 : (advanced H b fs (pos + j)).staticsOf? 12181 = some vs := by
       simp only [advanced, Heap.put, Heap.staticsOf?]; rw [hR.statics]; exact hst
-    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(advanced H b fs (pos + j)).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b17]
       refine ARun.callRet (hasRemaining_runs (bufProg_http env) hB) rfl ?_
       simp only [show decide (pos + j < lim) = true by simp; omega, Bool.cond_true,
@@ -217,6 +222,10 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
     · exact get?_put_self (get?_lt h1p)
     · simp only [advanced, Heap.put]; exact hR.statics
     · simp only [advanced, Heap.put]; exact hR.done
+    · intro a hap hab has hav
+      rw [get?_put_ne hap]; simp only [advanced]; rw [get?_put_ne hab]; exact hR.others a hap hab has hav
+    · simp only [advanced, Heap.put]; exact hR.mirrors
+    · simp only [advanced, Heap.put]; exact hR.strs
   | succ k ih =>
     intro j c H hj hR
     obtain ⟨fs, hB⟩ := hR.buf
@@ -237,13 +246,17 @@ theorem status_loop (env : Env) {h0 : Heap} {p sbA va b hb : Nat} {cs : List Nat
       simp [lineFrom_length]; omega
     obtain ⟨H2, hap, hsb2, hfr2, -, honly⟩ := sb_append (sbProg_http env) hr1 hsb1 ch (hch ▸ ubyte_lt _ _) hroom'
     have hR2 : Read h0 p sbA va b hb cs pos lim off data H2 (j + 1) := by
-      refine ⟨?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [lineFrom_succ, ← List.append_assoc, ← hch]; exact hsb2
       · rw [show pos + (j + 1) = pos + j + 1 by omega]
         exact ⟨_, (hB.advance (by omega)).frame (honly b n5 n6) (honly hb n7 n8)⟩
       · rw [honly p n2 n3]; exact h1p.trans hp.symm
       · rw [hfr2.statics]; simp only [advanced, Heap.put]; exact hR.statics
       · rw [hfr2.done]; simp only [advanced, Heap.put]; exact hR.done
+      · intro a hap hab has hav
+        rw [honly a has hav]; simp only [advanced]; rw [get?_put_ne hab]; exact hR.others a hap hab has hav
+      · rw [hfr2.mirrors]; simp only [advanced, Heap.put]; exact hR.mirrors
+      · rw [hfr2.strings]; simp only [advanced, Heap.put]; exact hR.strs
     obtain ⟨h', hrun, rest⟩ := ih (j + 1) (BitVec.ofNat 32 ch) H2 (by omega) hR2
     refine ⟨h', ?_, rest⟩
     simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b17]
@@ -288,9 +301,11 @@ theorem readResumeStatusLine_runs (env : Env) {h : Heap} {p sbA va b hb : Nat} {
     (hlen : cs.length + n < 16) (hM : (n : Int) ≤ (readMax MAX S cs.length).toInt) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       SB h' sbA va (cs ++ lineFrom data (pos + off) n) ∧ (∃ fs', BufAt h' b hb fs' (pos + n + 1) lim off data) ∧
-      h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+      h'.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref x))) ∧ h'.statics = h.statics ∧ h'.done = h.done ∧
+      (∀ a, a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → h'.get? a = h.get? a) ∧ h'.mirrors = h.mirrors ∧
+      h'.strings = h.strings := by
   have hR : Read h p sbA va b hb cs pos lim off data h 0 :=
-    ⟨by simpa [lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl⟩
+    ⟨by simpa [lineFrom] using hsb, ⟨fs, by simpa using hB⟩, rfl, rfl, rfl, fun _ _ _ _ _ => rfl, rfl, rfl⟩
   obtain ⟨h', hrun, rest⟩ := status_loop env hr hp hp0 hst hx hne hline hcr hroom hlen hM n 0 0#32 h (by omega) hR
   refine ⟨h', runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».correct _ _ _ h _).2 ?_), rest⟩
   simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».step_b0]
@@ -359,12 +374,28 @@ theorem subProg_http (env : Env) : SubProg (GenHttp.Prog env) := by
 /-- `new StringBuilder()` changes no object that was there and interns nothing. -/
 theorem sbMade_frame (H : Heap) : Frame H (sbMade H) H.size ∧ (sbMade H).size = H.size + 2 := by
   refine ⟨?_, ?_⟩
-  · refine ⟨rfl, rfl, fun a ha => ?_, ?_, rfl⟩
+  · refine ⟨rfl, rfl, fun a ha => ?_, ?_, rfl, rfl⟩
     · unfold sbMade
       rw [get?_put_ne (by omega), get?_put_ne (by omega), get?_alloc_lt (by rw [size_alloc]; omega),
         get?_alloc_lt ha]
     · simp [sbMade, size_put, size_alloc]; omega
   · simp [sbMade, size_put, size_alloc]
+
+/-- The new builder `sbMade` makes is empty. -/
+theorem sbMade_sb (h : Heap) : SB (sbMade h) h.size (h.size + 1) [] := by
+  refine ⟨⟨(#[Value.ref .null, .int 0#32, .int 0#32, .int 0#32].setIfInBounds 0 (.ref (.addr (h.size + 1)))).setIfInBounds 1
+      (.int (BitVec.signExtend 32 (BitVec.setWidth 8 0#32))), ?_, ?_, ?_, ?_, ?_⟩, ⟨Array.replicate 16 0#32, ?_, by simp, fun i hi => absurd hi (by simp)⟩, by simp,
+    fun c hc => absurd hc (by simp), by omega⟩
+  · exact get?_put_self (by simp [size_put, size_alloc]; omega)
+  · simp
+  · simp
+  · simp
+  · simp
+  · simp only [sbMade]
+    rw [get?_put_ne (by omega), get?_put_ne (by omega)]
+    have := get?_alloc_self (h.alloc (.obj 2314 #[.ref .null, .int 0#32, .int 0#32, .int 0#32])) (.iarr .byte (Array.replicate 16 0#32))
+    rw [size_alloc] at this
+    exact this
 
 /-- The heap `H` keeps what `h` had, but for the parser at `p` and the buffer at `b`: the static
     fields, the completed initialisations, every other object. -/
@@ -373,17 +404,33 @@ structure Kept (h H : Heap) (p b : Nat) : Prop where
   done : H.done = h.done
   objs : ∀ a, a < h.size → a ≠ p → a ≠ b → H.get? a = h.get? a
   grows : h.size ≤ H.size
+  mirrors : H.mirrors = h.mirrors
 
-theorem Kept.refl (h : Heap) (p b : Nat) : Kept h h p b := ⟨rfl, rfl, fun _ _ _ _ => rfl, Nat.le_refl _⟩
+theorem intern_lookup' {h : Heap} {s : String} {u : List Nat} (hu : u ≠ utf16 s) :
+    (h.intern s).2.strings.lookup u = h.strings.lookup u := by
+  unfold Heap.intern Heap.internUnits
+  split
+  · rfl
+  · simp only [Heap.newStringUnits, List.lookup, show (u == utf16 s) = false by simp [hu]]
+    rfl
+
+theorem intern_mirrors (h : Heap) (s : String) : (h.intern s).2.mirrors = h.mirrors := by
+  unfold Heap.intern Heap.internUnits
+  split
+  · rfl
+  · rfl
+
+theorem Kept.refl (h : Heap) (p b : Nat) : Kept h h p b := ⟨rfl, rfl, fun _ _ _ _ => rfl, Nat.le_refl _, rfl⟩
 
 theorem Kept.frame {h H H' : Heap} {p b : Nat} (k : Kept h H p b) (f : Frame H H' H.size) : Kept h H' p b :=
   ⟨f.statics.trans k.statics, f.done.trans k.done,
-    fun a ha hp hb => (f.below a (by have := k.grows; omega)).trans (k.objs a ha hp hb), Nat.le_trans k.grows f.grows⟩
+    fun a ha hp hb => (f.below a (by have := k.grows; omega)).trans (k.objs a ha hp hb), Nat.le_trans k.grows f.grows,
+    f.mirrors.trans k.mirrors⟩
 
 theorem Kept.put {h H : Heap} {p b : Nat} (k : Kept h H p b) (x : Nat) (o : HeapObj) (hx : x = p ∨ x = b ∨ h.size ≤ x) :
     Kept h (H.put x o) p b :=
   ⟨k.statics, k.done, fun a ha hp hb => by rw [get?_put_ne (by omega)]; exact k.objs a ha hp hb,
-    by rw [size_put]; exact k.grows⟩
+    by rw [size_put]; exact k.grows, k.mirrors⟩
 
 theorem Kept.alloc {h H : Heap} {p b : Nat} (k : Kept h H p b) (o : HeapObj) : Kept h (H.alloc o) p b :=
   k.frame (Frame.alloc H o (Nat.le_refl _))
@@ -397,13 +444,13 @@ theorem Kept.digitReady {h H : Heap} {p b : Nat} {pfs : Array Value} {bfs : Arra
     DigitReady H := by
   have hs : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k.statics]
   have hst : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hs, k.done]
-  obtain ⟨vs, da, ia, D, fs, h2194, hd, hi, hD, hsz, hsm, hvals, hobj⟩ := hr.latin1
+  obtain ⟨vs, da, ia, D, fs, h2194, hd, hi, hD, hsz, hsm, hvals, hnd, hobj⟩ := hr.latin1
   have nda_p : da ≠ p := fun e => by rw [e, hp] at hD; cases hD
   have nda_b : da ≠ b := fun e => by rw [e, hb] at hD; cases hD
   have nia_p : ia ≠ p := fun e => by rw [e, hp] at hobj; cases hobj
   have nia_b : ia ≠ b := fun e => by rw [e, hb] at hobj; cases hobj
   refine ⟨by rw [hst]; exact hr.integer, by rw [hst]; exact hr.character,
-    ⟨vs, da, ia, D, fs, by rw [hs]; exact h2194, hd, hi, ?_, hsz, hsm, hvals, ?_⟩⟩
+    ⟨vs, da, ia, D, fs, by rw [hs]; exact h2194, hd, hi, ?_, hsz, hsm, hvals, hnd, ?_⟩⟩
   · rw [k.objs da (get?_lt hD) nda_p nda_b]; exact hD
   · rw [k.objs ia (get?_lt hobj) nia_p nia_b]; exact hobj
 
@@ -518,8 +565,12 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       (∃ pfs' S1 va1 d1, h'.get? p = some (.obj 12176 pfs') ∧ pfs'[1]? = some (.ref (.addr S1)) ∧
         StrFields h' S1 va1 0#32 d1 ∧ fieldUnits 0#32 d1 = cs ∧
-        pfs'[2]? = some (.int (BitVec.ofNat 32 (decVal ((cs.drop 9).take 3)))) ∧ pfs'[6]? = some (.ref z)) ∧
-      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) := by
+        pfs'[2]? = some (.int (BitVec.ofNat 32 (decVal ((cs.drop 9).take 3)))) ∧ pfs'[6]? = some (.ref z) ∧
+        pfs'.size = pfs.size ∧ pfs'[4]? = pfs[4]? ∧
+        pfs'[5]? = some (.long ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length))) ∧
+        (∃ nsb nva, pfs'[0]? = some (.ref (.addr nsb)) ∧ SB h' nsb nva [] ∧ h.size ≤ nsb ∧ h.size ≤ nva)) ∧
+      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ Kept h h' p b ∧
+      (∀ u, u ≠ utf16 "HTTP/1." → h'.strings.lookup u = h.strings.lookup u) := by
   -- the objects
   have hbo := hB.obj
   have npb : p ≠ b := fun e => by rw [e, hbo] at hp; cases hp
@@ -576,7 +627,8 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   obtain ⟨vL, hsfL, st7, dn7, below7, gr7, _⟩ := intern_lit hl6
   let H7 := (H6.intern "HTTP/1.").2
   have k7 : Kept h H7 p b := ⟨st7.trans k6.statics, dn7.trans k6.done,
-    fun a ha hpa hba => (below7 a (by have := k6.grows; omega)).trans (k6.objs a ha hpa hba), Nat.le_trans k6.grows gr7⟩
+    fun a ha hpa hba => (below7 a (by have := k6.grows; omega)).trans (k6.objs a ha hpa hba), Nat.le_trans k6.grows gr7,
+    (intern_mirrors H6 "HTTP/1.").trans k6.mirrors⟩
   have hr7 : SBReady H7 := k7.sbReady hrS
   have h7p : H7.get? p = some (.obj 12176 pfs3) := by rw [below7 p (by have := k6.grows; omega)]; exact h6p
   have hS1 : S1 + 1 < H4.size := by
@@ -604,7 +656,7 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   have hlen7 := length_runs (strProg_http env) hr7.str hsf7
   rw [hu] at hlen7
   -- (b86, b89) the code
-  obtain ⟨H8, hsub, hsf8, fr8, hsz8⟩ := substring_runs (subProg_http env) hr7 hsf7 9 12 (by omega) (by omega) (by omega)
+  obtain ⟨H8, hsub, hsf8, fr8, hsz8, -⟩ := substring_runs (subProg_http env) hr7 hsf7 9 12 (by omega) (by omega) (by omega)
   have k8 : Kept h H8 p b := k7.frame fr8
   have hunits : fieldUnits 0#32 (ranged d1 9 12) = (cs.drop 9).take 3 :=
     units_ranged hlen hd1 hsb.chars hbytes
@@ -659,7 +711,7 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   have f4_2 : pfs4[2]? = some (.int code) := setIf_self (by rw [sz3]; omega)
   have hst9 : H9.staticsOf? 12181 = some vs := by
     simp only [H9, Heap.put, Heap.staticsOf?]; rw [k8.statics]; exact hst
-  refine ⟨H10, ?_, ⟨pfs5, S1, S1 + 1, d1, ?_, ?_, ?_, hu, ?_, ?_⟩, ?_⟩
+  refine ⟨H10, ?_, ⟨pfs5, S1, S1 + 1, d1, ?_, ?_, ?_, hu, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · -- the run
     refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».correct _ _ _ h _).2 ?_)
     dsimp only [H10, H9, H7, H6, H5, H4, H3, H1, pfs5, pfs4, pfs3, pfs2, pfs1, S1, code] at h1p h2p h3p h4p h5p h6p h7p h8p h9p f1_1 f1_5 f3_1 f4_2 hsw hlen3 hlen7 hsub hpi hst9 hts ⊢
@@ -723,9 +775,38 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
       hsf7.coder01, hsf7.small, hsf7.even⟩
   · simp only [pfs5, pfs4]; rw [setIf_other (by decide)]; exact setIf_self (by rw [sz3]; omega)
   · exact setIf_self (by rw [sz4]; omega)
+  · simp only [pfs5, Array.size_setIfInBounds]; exact sz4
+  · simp only [pfs5, pfs4, pfs3, pfs2, pfs1]
+    rw [setIf_other (by decide), setIf_other (by decide), setIf_other (by decide), setIf_other (by decide),
+      setIf_other (by decide)]
+  · show pfs5[5]? = _
+    simp only [pfs5, pfs4, pfs3]
+    rw [setIf_other (by decide), setIf_other (by decide), setIf_other (by decide)]
+    exact setIf_self (by rw [sz1]; omega)
+  · have hgr : h.size ≤ H4.size := k4.grows
+    refine ⟨H4.size, H4.size + 1, ?_, ?_, hgr, by omega⟩
+    · simp only [pfs5, pfs4]
+      rw [setIf_other (by decide), setIf_other (by decide)]
+      exact setIf_self (by rw [sz2]; omega)
+    · have hp4 : p < H4.size := by have := k4.grows; omega
+      have h6s : H6.size = H4.size + 2 := by simp only [H6, size_put]; exact hsz5
+      have h76 : H6.size ≤ H7.size := gr7
+      refine (sbMade_sb H4).frame ?_ ?_
+      · simp only [H10, H9]
+        rw [get?_put_ne (by omega), get?_put_ne (by omega), fr8.below _ (by omega), below7 _ (by omega)]
+        simp only [H6]; rw [get?_put_ne (by omega)]
+      · simp only [H10, H9]
+        rw [get?_put_ne (by omega), get?_put_ne (by omega), fr8.below _ (by omega), below7 _ (by omega)]
+        simp only [H6]; rw [get?_put_ne (by omega)]
   · have hB1 := hB.advance hlt
     have hbs : b < H1.size := by rw [hs1]; exact get?_lt hbo
     have hhbs : hb < H1.size := by rw [hs1]; exact get?_lt hB.fdata
     exact ⟨_, hB1.frame (chain b hbs (Ne.symm npb)) (chain hb hhbs (Ne.symm nphb))⟩
+  · exact (k8.put p _ (Or.inl rfl)).put p _ (Or.inl rfl)
+  · intro u hu
+    show H8.strings.lookup u = h.strings.lookup u
+    rw [fr8.strings]
+    show (H6.intern "HTTP/1.").2.strings.lookup u = h.strings.lookup u
+    rw [intern_lookup' hu, str6]
 
 end Specs.HttpStatusLine

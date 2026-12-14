@@ -419,6 +419,50 @@
     2856
    ],
    "quote": "Returns a string that is a substring of this string. The substring begins at the specified {@code beginIndex} and extends to the character at index {@code endIndex - 1}."
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.char.grow",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    896,
+    897
+   ],
+   "quote": "if (needsNewBuffer(value, coder, count + 1, newCoder)) { this.value = value = ensureCapacityNewCoder(value, coder, count, count + 1, newCoder);"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.newCapacity",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    344,
+    344
+   ],
+   "quote": "int length = ArraysSupport.newLength(oldLength, growth, oldLength + (2 << coder));"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.ensureCapacityNewCoder.copy",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    282,
+    282
+   ],
+   "quote": "value = Arrays.copyOf(value, newCapacity << newCoder);"
+  },
+  {
+   "id": "jdk.ArraysSupport.newLength",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/ArraysSupport.java",
+   "lines": [
+    902,
+    904
+   ],
+   "quote": "int prefLength = oldLength + Math.max(minGrowth, prefGrowth); // might overflow if (0 < prefLength && prefLength <= SOFT_MAX_ARRAY_LENGTH) { return prefLength;"
   }
  ],
  "claims": [
@@ -892,7 +936,7 @@
     "jdk.AbstractStringBuilder.append.char.return",
     "jdk.CharSequence.toString"
    ],
-   "statement": "In a heap in which the classes the builder uses are ready (SBReady): new StringBuilder() makes an empty builder with an array of 16 bytes; append(c) of a character below 256 to a builder of fewer than 15 characters adds c at the end and returns the builder, changing only the builder and its array; toString() of a builder of 1 to 15 characters returns a new string (LATIN1) of exactly those characters, changing no object that was there before. Through the lifted bytecode of StringBuilder, AbstractStringBuilder, Arrays.copyOfRange and String(AbstractStringBuilder, Void), and the model's System.arraycopy (its branch of the native dispatch, by kernel evaluation) and Object.<init>. Not covered: growth of the array (16 characters or more), characters of 256 or more (UTF16 builders), the empty builder's toString.",
+   "statement": "In a heap in which the classes the builder uses are ready (SBReady): new StringBuilder() makes an empty builder with an array of 16 bytes; append(c) of a character below 256 to a builder of fewer than 15 characters adds c at the end and returns the builder, changing only the builder and its array; toString() of a builder of 1 to 15 characters returns a new string (LATIN1) of exactly those characters, changing no object that was there before. Through the lifted bytecode of StringBuilder, AbstractStringBuilder, Arrays.copyOfRange and String(AbstractStringBuilder, Void), and the model's System.arraycopy (its branch of the native dispatch, by kernel evaluation) and Object.<init>. Not covered here: growth of the array (16 characters or more: StringBuilder.grow), characters of 256 or more (UTF16 builders), the empty builder's toString.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.JDKString.sb_new",
@@ -984,7 +1028,8 @@
     "Specs.JDKString.SBProg.strNew",
     "Specs.JDKString.SBProg.toStrProg",
     "Specs.JDKString.object_init_native",
-    "Specs.JDKString.Frame.strings"
+    "Specs.JDKString.Frame.strings",
+    "Specs.JDKString.Frame.mirrors"
    ]
   },
   {
@@ -1032,7 +1077,7 @@
     "jdk.Integer.parseInt",
     "jdk.Character.digit"
    ],
-   "statement": "In a heap in which String's classes are ready (StringReady) and Integer, Character and CharacterDataLatin1 are initialised with the JDK's values (DigitReady: DIGITS maps '0'..'9' to 0..9, instance is an object of the class): Character.digit(c, 10) of '0'..'9' returns its value, and Integer.parseInt(s) (and parseInt(s, 10)) of a string of one to nine decimal digits returns their value (decVal), changing nothing. Through the lifted bytecode of Integer.parseInt, Character.digit, CharacterData.of and CharacterDataLatin1.digit, and of String.length and charAt; in any program with the JDK's bytecode at these ids (IntProg). Not covered: signs, ten digits (values near the int range's ends), other radixes, characters that are not digits (NumberFormatException). Issue #16 stage 1: both of the JDK's HTTP clients read the status code and Content-Length with parseInt.",
+   "statement": "In a heap in which String's classes are ready (StringReady) and Integer, Character and CharacterDataLatin1 are initialised with the JDK's values (DigitReady: DIGITS maps '0'..'9' to 0..9 and every other character below 256 to a value that is negative or at least 10, as the JDK's table does; instance is an object of the class): Character.digit(c, 10) of '0'..'9' returns its value, and Integer.parseInt(s) (and parseInt(s, 10)) of a string of one to nine decimal digits returns their value (decVal), changing nothing. Through the lifted bytecode of Integer.parseInt, Character.digit, CharacterData.of and CharacterDataLatin1.digit, and of String.length and charAt; in any program with the JDK's bytecode at these ids (IntProg). Not covered: signs, ten digits (values near the int range's ends), other radixes, characters that are not digits (NumberFormatException; a first character that is no digit and no sign: Specs/HttpClient/registry.json, Http1HeaderParser.nfe). Issue #16 stage 1: both of the JDK's HTTP clients read the status code and Content-Length with parseInt.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.JDKInteger.parseInt_digits",
@@ -1166,6 +1211,76 @@
     "Specs.JDKSubstring.ctor_runs",
     "Specs.JDKSubstring.newString_calls",
     "Specs.JDKSubstring.subProg_gen"
+   ]
+  },
+  {
+   "id": "StringBuilder.grow",
+   "method": "java/lang/StringBuilder.append:(C)Ljava/lang/StringBuilder;",
+   "evidence": [
+    "jdk.AbstractStringBuilder.append.char",
+    "jdk.AbstractStringBuilder.append.char.return",
+    "jdk.AbstractStringBuilder.append.char.grow",
+    "jdk.AbstractStringBuilder.newCapacity",
+    "jdk.AbstractStringBuilder.ensureCapacityNewCoder.copy",
+    "jdk.ArraysSupport.newLength"
+   ],
+   "statement": "append(c) of a character below 256 to a LATIN1 builder whose array has any length cap (SBC), in a heap where the classes it uses are ready (SBGrowReady): with room, c goes at the end of the array; on a full builder, needsNewBuffer says so, ensureCapacityNewCoder asks newCapacity for ArraysSupport.newLength(cap, 1, cap + 2) = 2 * cap + 2 (at most SOFT_MAX_ARRAY_LENGTH) and Arrays.copyOf makes a new array of that length beginning with the old bytes (at the heap's end), which becomes the builder's value; then c goes at the end. The builder holds one character more and returns itself; below the heap's old end only the builder and its old array may change. Through the lifted bytecode of StringBuilder, AbstractStringBuilder, ArraysSupport, Arrays and Math, and the model's System.arraycopy. A builder of SB (16 bytes) is one of these (SB.toSBC).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.sbc_append"
+   ],
+   "lemmas": [
+    "Specs.JDKString.SB.toSBC",
+    "Specs.JDKString.SBC.arr",
+    "Specs.JDKString.SBC.chars",
+    "Specs.JDKString.SBC.fits",
+    "Specs.JDKString.SBC.ne",
+    "Specs.JDKString.SBC.obj",
+    "Specs.JDKString.SBC.small",
+    "Specs.JDKString.SBGrowProg.arraysSupport",
+    "Specs.JDKString.SBGrowProg.copyOf",
+    "Specs.JDKString.SBGrowProg.ensureCap",
+    "Specs.JDKString.SBGrowProg.max",
+    "Specs.JDKString.SBGrowProg.newCap",
+    "Specs.JDKString.SBGrowProg.newLength",
+    "Specs.JDKString.SBGrowProg.toSBProg",
+    "Specs.JDKString.SBGrowReady.noAssert",
+    "Specs.JDKString.SBGrowReady.of_statics",
+    "Specs.JDKString.SBGrowReady.support",
+    "Specs.JDKString.SBGrowReady.toSBReady",
+    "Specs.JDKString.copyOf_calls",
+    "Specs.JDKString.cw_size",
+    "Specs.JDKString.ensureCapacity_grow",
+    "Specs.JDKString.max_int",
+    "Specs.JDKString.needsNewBuffer_any",
+    "Specs.JDKString.newCapacity_calls",
+    "Specs.JDKString.newLength_calls",
+    "Specs.JDKString.sbGrowProg_gen",
+    "Specs.JDKString.toInt_small"
+   ]
+  },
+  {
+   "id": "StringBuilder.toString.grown",
+   "method": "java/lang/StringBuilder.toString:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.CharSequence.toString"
+   ],
+   "statement": "toString() of a LATIN1 builder of any capacity (SBC) with one or more characters: a new string (LATIN1) at the heap's end with exactly those characters, in a new array (Arrays.copyOfRange of the builder's array, of any length), changing no object that was there before. With length(), getValue() and isLatin1() of such a builder. A builder with room takes Arrays.copyOfRange's copy; a full one (as many characters as its array has bytes) takes its clone(), which copyOfRange makes for the whole array (the model's Object.clone of a byte array).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.JDKString.sbc_toString",
+    "Specs.JDKString.sbc_toString_full"
+   ],
+   "lemmas": [
+    "Specs.JDKString.copyOfRange_any",
+    "Specs.JDKString.sbc_getValue",
+    "Specs.JDKString.sbc_isLatin1",
+    "Specs.JDKString.sbc_length",
+    "Specs.JDKString.SBGrowProg.clone",
+    "Specs.JDKString.SBGrowProg.cloneSel",
+    "Specs.JDKString.clone_bytes_runs",
+    "Specs.JDKString.copyOfRange_full",
+    "Specs.JDKString.nativeCall_clone"
    ]
   }
  ]

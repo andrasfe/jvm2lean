@@ -537,6 +537,34 @@ public final class Emit {
         return out;
     }
 
+    /** The bytecode indices of a method's instructions, for the model's instruction indices:
+     *  index, bytecode index, ... (the instructions the model adds have none). */
+    private static List<Integer> bciTable(MethodIr m) {
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < m.code.size(); i++) {
+            int b = m.code.get(i).bci;
+            if (b >= 0) {
+                out.add(i);
+                out.add(b);
+            }
+        }
+        return out;
+    }
+
+    /** Per class of the program that is not the JDK's: its id and the bytecode-index tables of
+     *  its methods ("name:descriptor" -> table). */
+    private Map<Integer, Map<String, List<Integer>>> bciTables() {
+        Map<Integer, Map<String, List<Integer>>> out = new TreeMap<>();
+        for (MethodIr m : an.program) {
+            if (m == null || !m.inProgram || m.isNative) continue;
+            ClassInfo c = t.classes.get(m.owner);
+            if (c == null || c.hidden || c.fromJdk) continue;
+            List<Integer> bt = bciTable(m);
+            if (!bt.isEmpty()) out.computeIfAbsent(an.cls(m.owner), k -> new TreeMap<>()).put(m.name + ":" + m.desc, bt);
+        }
+        return out;
+    }
+
     /** Classes whose constants describe the platform the JDK was built for. */
     private static final List<String> PLATFORM_CONSTANTS = List.of("sun/nio/fs/UnixConstants");
 
@@ -1567,6 +1595,13 @@ public final class Emit {
         for (Map.Entry<Integer, Map<String, List<Integer>>> ce : e.lineTables().entrySet()) {
             for (Map.Entry<String, List<Integer>> me : ce.getValue().entrySet()) {
                 ir.append("lines ").append(ce.getKey()).append(' ').append(Ir.hex(me.getKey()));
+                for (int x : me.getValue()) ir.append(' ').append(x);
+                ir.append('\n');
+            }
+        }
+        for (Map.Entry<Integer, Map<String, List<Integer>>> ce : e.bciTables().entrySet()) {
+            for (Map.Entry<String, List<Integer>> me : ce.getValue().entrySet()) {
+                ir.append("bcis ").append(ce.getKey()).append(' ').append(Ir.hex(me.getKey()));
                 for (int x : me.getValue()) ir.append(' ').append(x);
                 ir.append('\n');
             }

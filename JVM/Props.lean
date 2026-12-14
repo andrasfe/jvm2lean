@@ -842,12 +842,12 @@ theorem made_mask_bits : madeMode { twoEnv with umask := 530 } 438 = 420 := by d
 theorem made_all_masked : madeMode { twoEnv with umask := 511 } 511 = 0 := by decide
 
 /-- The times of the last modification and of the making that the environment gives at a
-    `stat` are kept for the file (seconds and nanoseconds, as nanoseconds) — not for a file
+    `stat` are kept for the file (seconds and nanoseconds, as nanoseconds: `stampNat`) — not for a file
     that is mapped into memory, and not in place of a time that is kept already. -/
 theorem stat_keeps_modified :
-    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some 1000000006 := by decide
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some (stampNat 1000000006) := by decide
 theorem stat_keeps_made :
-    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "btime@5") = some 3000000008 := by decide
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "btime@5") = some (stampNat 3000000008) := by decide
 theorem stat_keeps_not_access :
     ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "atime@5") = none := by decide
 theorem stat_mapped :
@@ -855,7 +855,7 @@ theorem stat_mapped :
 theorem stat_kept_already :
     ((({ named := [("mtime@5", 77)] } : Heap).statInto kindEnv oneClass 0 [47, 97] .file 3 5).named.lookup "mtime@5") = some 77 := by decide
 theorem stat_keeps_by_path :
-    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .dir 0).named.lookup "mtime /a") = some 1000000006 := by decide
+    ((({} : Heap).statInto kindEnv oneClass 0 [47, 97] .dir 0).named.lookup "mtime /a") = some (stampNat 1000000006) := by decide
 
 /-- 2^28 bytes are held one by one; one more is outside the model. -/
 theorem long_most : tooLong (2 ^ 28) = false := by decide
@@ -1097,13 +1097,16 @@ theorem stamp_both :
 theorem stamp_made :
     ((({} : Heap).fsKeep (fsAbout "btime" 5 [47, 97]) 100).fsStamp 5 [47, 97] 7 50).named.lookup (fsAbout "btime" 5 [47, 97]) = some 50 := by decide
 
-/-! ### Times before 1970 are outside the model; the start of 1970 is not -/
+/-! ### Times before 1970: whole seconds are the file's; parts of a second are outside the model -/
 
-/-- Is the call refused as one with a time before 1970? -/
+/-- Is the call refused as one with a time before 1970 that is no whole second? -/
 def before1970 (refl : Meta) (key : String) (args : List Value) (h : Heap) : Bool :=
   match nioCall twoEnv refl oneClass key args h with
-  | some (.fail (.unsupported what)) => what == "a time of a file before 1970"
+  | some (.fail (.unsupported what)) => what == "a time of a file before 1970 that is no whole second"
   | _ => false
+
+/-- One second before 1970, in nanoseconds. -/
+def secBefore : I64 := -1000000000#64
 
 theorem futimens_access_before :
     before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long (-1#64), .long 0#64] {} = true := by decide
@@ -1111,6 +1114,8 @@ theorem futimens_modification_before :
     before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long (-1#64)] {} = true := by decide
 theorem futimens_epoch :
     before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long 0#64, .long 0#64] {} = false := by decide
+theorem futimens_second_before :
+    before1970 netMeta "sun/nio/fs/UnixNativeDispatcher.futimens0:(IJJ)V" [.int 3#32, .long secBefore, .long secBefore] {} = false := by decide
 
 /-- A platform on which the attribute "time of creation" has the number 512. -/
 def crtimeMeta : Meta := { netMeta with platformConst := fun name => if name = "sun/nio/fs/UnixConstants.ATTR_CMN_CRTIME" then some 512 else none }
@@ -1120,6 +1125,9 @@ theorem fsetattrlist_before :
 theorem fsetattrlist_epoch :
     before1970 crtimeMeta "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V"
       [.int 3#32, .int 512#32, .long 0#64, .long 0#64, .long 0#64, .long 0#64] {} = false := by decide
+theorem fsetattrlist_second_before :
+    before1970 crtimeMeta "sun/nio/fs/BsdNativeDispatcher.fsetattrlist0:(IIJJJJ)V"
+      [.int 3#32, .int 512#32, .long 0#64, .long 0#64, .long secBefore, .long 0#64] {} = false := by decide
 
 /-- `utimensat` of the path `/r` (in memory, as the JDK passes it). -/
 def utimens (access modification : I64) : Option Bool :=
@@ -1128,6 +1136,20 @@ def utimens (access modification : I64) : Option Bool :=
 theorem utimensat_access_before : utimens (-1#64) 0#64 = some true := by decide
 theorem utimensat_modification_before : utimens 0#64 (-1#64) = some true := by decide
 theorem utimensat_epoch : utimens 0#64 0#64 = some false := by decide
+theorem utimensat_second_before : utimens secBefore secBefore = some false := by decide
+
+/-- How the heap keeps a time: in the order of the times, and back to its nanoseconds; `stat`'s
+    seconds and nanoseconds of the second (rounded down) and `lastModified`'s milliseconds of
+    a time 1.5 seconds before 1970. -/
+theorem stamp_order : stampNat (-1000000000) < stampNat 0 ∧ stampTime (stampNat (-4000000000)) = -4000000000 := by decide
+theorem stamp_parts : (stampTime (stampNat (-1500000000))).fdiv 1000000000 = -2 ∧
+    (stampTime (stampNat (-1500000000))).fmod 1000000000 = 500000000 ∧
+    (stampTime (stampNat (-1500000000))).fdiv 1000000 = -1500 := by decide
+/-- A time of modification before 1970 leaves a time of creation at 1970 as it is; one of
+    creation before 1970 is lowered to an earlier one. -/
+theorem made_before_epoch : madeAfter (some (stampNat 0)) (stampNat (-1000000000)) = (some (stampNat 0), some (stampNat (-1000000000))) ∧
+    madeAfter (some (stampNat (-1000000000))) (stampNat (-4000000000)) = (some (stampNat (-4000000000)), some (stampNat (-4000000000))) := by
+  decide
 
 /-- The names of a directory with one name in it have one order, whatever the environment says. -/
 theorem listed_single : listed (sayEnv 3) 5 [[97, 98]] = [[97, 98]] := by decide
@@ -2057,12 +2079,16 @@ theorem deflate_asks :
     (zRun #[] 0 0 #[1, 2, 3] 4 0).map (·.1) = some (zresult 2 4 false false) := by
   decide +kernel
 /-- The question tells the environment how much room is left once the waiting output is out
-    (here 4 − 1 = 3); an environment that has zlib take that many input bytes (of 3). -/
+    (here 4 − 1 = 3); an environment that has zlib take that many input bytes (of 3).  zlib
+    takes at most the input it is given: an answer beyond the range (4) still names one of
+    the 4 numbers 0 to 3. -/
+def deflateTaken (answer : BitVec 64 → BitVec 64) : Nat :=
+  match deflateCall { twoEnv with answer := fun _ what args => if what = "deflater input taken" then answer (args.getD 1 0) else 2#64 }
+      (zHeap #[7] 0 0 #[1, 2, 3]) 0 (.inl (.addr 3)) 0 3 (.inl (.addr 4)) 0 4 0 0 with
+  | .ret (some (.long v)) _ => v.toNat % 2 ^ 31
+  | _ => 99
 theorem deflate_room :
-    (match deflateCall { twoEnv with answer := fun _ what args => if what = "deflater input taken" then args.getD 1 0 else 2#64 }
-        (zHeap #[7] 0 0 #[1, 2, 3]) 0 (.inl (.addr 3)) 0 3 (.inl (.addr 4)) 0 4 0 0 with
-     | .ret (some (.long v)) _ => v.toNat % 2 ^ 31
-     | _ => 99) = 3 := by
+    deflateTaken id = 3 ∧ deflateTaken (fun _ => 4#64) = 0 := by
   decide +kernel
 
 /-- `sendto` on datagram socket 7 (port 5000, the wildcard address) to port 6000, where socket 8
@@ -2553,12 +2579,22 @@ def ziThen (env1 env2 : Env) (nowrap : Nat) (bs : List Nat) (len1 m1 m2 : Nat) :
     fills the buffer (zlib took the 7 bytes the output needed: the environment's choice); the
     next hands out `C` and throws, having taken 2 more bytes (the environment's), with the
     numbers in the object.  A zlib header asking for a dictionary, in two pieces: the second
-    call takes the rest of the header and says so — with room for output or without. -/
+    call takes the rest of the header and says so — with room for output or without.  On the
+    invalid data zlib takes at most the input it is given (2 bytes): an answer of the
+    environment's beyond that range (3) still names one of the 3 numbers 0 to 2. -/
 theorem inflate_bad_and_dictionary :
     ziThen (sayEnv 0) twoEnv 1 [0, 3, 0, 252, 255, 65, 66, 67, 7] 9 2 2 = [1, 9, 3, 2, 1] ∧
+    ziThen (sayEnv 0) (sayEnv 3) 1 [0, 3, 0, 252, 255, 65, 66, 67, 7] 9 2 2 = [1, 7, 3, 0, 1] ∧
     ziSum (ziCall twoEnv (ziH 0 [0x78, 0xBB, 0, 0, 0, 1]) 0 3 2) = [0, 3, 0, 0, 3, 0] ∧
     ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 2 = [0, 3, 0, 1, 6, 0] ∧
     ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 0 = [0, 3, 0, 0, 6, 0] := by
+  decide +kernel
+
+/-- `Continuation.pin` and `unpin` do nothing: a platform thread has no continuation mounted
+    (HotSpot's `Continuation::pin` returns at once), and the model has no virtual threads. -/
+theorem linkageOnly_continuation :
+    isLinkageOnly "jdk/internal/vm/Continuation.pin:()V" = true ∧
+    isLinkageOnly "jdk/internal/vm/Continuation.unpin:()V" = true := by
   decide +kernel
 
 /-- More natives of files: descriptor 3 holds `1 2 3 4 5` read up to 2, descriptor 4 an empty
@@ -2822,6 +2858,13 @@ theorem small_functions :
     lineAt [0, 10, 5, 20] 5 = 20 ∧ lineAt [0, 10, 5, 20] 4 = 10 := by
   decide +kernel
 
+/-- The bytecode index of an instruction, by the converter's table (index, bytecode index, ...):
+    that of its own entry; an instruction the model added (no entry) has none. -/
+theorem bci_table :
+    bciAt [0, 0, 1, 3, 3, 7] 1 = some 3 ∧ bciAt [0, 0, 1, 3, 3, 7] 3 = some 7 ∧ bciAt [0, 0, 1, 3, 3, 7] 2 = none ∧
+    bciAt [0, 0, 1, 3, 3, 7] 0 = some 0 := by
+  decide
+
 /-- Null where a native wants an object: `MethodHandle.linkTo*` with a null member name, and a
     read into a null array, are NullPointerException. -/
 theorem null_arguments :
@@ -3062,7 +3105,7 @@ def stTable : ClassTable := fun c =>
 theorem link_follow_flags :
     ([0#32, 1#32].map fun f => (nio lnHeap "sun/nio/fs/UnixNativeDispatcher.utimensat0:(IJJJI)V"
        [.int 0#32, .long (BitVec.ofNat 64 memBase), .long 5#64, .long 6#64, .int f]).map fun r => r.2.fsStampOf "atime" 0 [47, 108])
-      = [some none, some (some 5)] ∧
+      = [some none, some (some (stampNat 5))] ∧
     ([0#32, 1#32].map fun f => (nioCall twoEnv netMeta stTable "sun/nio/fs/UnixNativeDispatcher.fstatat0:(IJILsun/nio/fs/UnixFileAttributes;)V"
        [.int 0#32, .long (BitVec.ofNat 64 memBase), .int f, .ref (.addr 3)] (lnHeap.alloc (.obj 31 #[.int 0#32]))).map fun r =>
          match r with | .ret _ h => h.field? stTable 3 "st_mode" | _ => none)

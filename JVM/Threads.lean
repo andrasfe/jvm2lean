@@ -1144,6 +1144,28 @@ def threadNative (env : Env) (refl : Meta) (P : Program) (cfg : Config) (key : S
             else (cfg.setStatus P me .runnable).afterNative (.ret v h')
           | r => (cfg.setStatus P me .runnable).afterNative r)
      | none => .error (.unsupported "a socket operation on a closed descriptor"))
+  -- `Net.sendOOB(fd, b)`: one byte sent "out of turn" (urgent, `MSG_OOB`) on a connection.  When
+  -- the other end has asked to read such bytes among the others (`SO_OOBINLINE`: which option
+  -- that is, in the system's numbering, is the environment's to say), it is a byte written like
+  -- any other (the probe `Probe6_.urgent` sees it there on the JVM's machine); what an end that
+  -- has not asked for that sees is outside the model.
+  | "sun/nio/ch/Net.sendOOB:(Ljava/io/FileDescriptor;B)I", [.ref fd, .int d] =>
+    (match fdNum P.classes h fd with
+     | some n =>
+       (match h.sstate n, h.sget n "peer" with
+        | some 3, some m =>
+          let (inline, h1) := h.anyAt env h.asked "option puts urgent data inline"
+            ((h.soptions m).map fun o => [BitVec.ofNat 64 o.1, BitVec.ofNat 64 o.2]) fun x => !agrees x
+          bif !inline then .error (.unsupported "urgent data to a socket that does not read it among the others")
+          else
+            let cfg1 := { cfg with heap := h1 }.setStatus P me .runnable
+            (match sockWriteBytes env refl cfg1.heap n [d.toNat % 256] false (!(h1.sget n "nonblocking").isSome) with
+             | .ret v h' =>
+               bif (h'.sget n "writing").isSome then .ok ({ cfg1 with heap := h' }.setStatus P me (.blockedFd n 4 false))
+               else cfg1.afterNative (.ret v h')
+             | r => cfg1.afterNative r)
+        | _, _ => .error (.unsupported "urgent data on what is no connection of the program's"))
+     | none => .error (.unsupported "a socket operation on a closed descriptor"))
   | "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J", [.ref fd, .long addr, .int len] =>
     (match fdNum P.classes h fd, iovecs h addr.toNat len.toNat with
      | some n, some bufs =>
