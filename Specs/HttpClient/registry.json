@@ -464,6 +464,17 @@
     122
    ],
    "quote": "requireNonNull(input, \"null input\");"
+  },
+  {
+   "id": "jdk.String.indexOf.from",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    2525,
+    2526
+   ],
+   "quote": "fromIndex = Math.max(fromIndex, 0); return isLatin1() ? StringLatin1.indexOf(value, ch, Math.min(fromIndex, value.length), value.length)"
   }
  ],
  "claims": [
@@ -1949,6 +1960,21 @@
     "Specs.HttpNull.requireNonNull_null",
     "Specs.HttpNull.tfill_runs",
     "Specs.HttpNull.throwableInit_runs"
+   ]
+  },
+  {
+   "id": "String.indexOf.from",
+   "method": "java/lang/String.indexOf:(II)I",
+   "evidence": [
+    "jdk.String.indexOf.from"
+   ],
+   "statement": "s.indexOf(ch, from) of a LATIN1 string, from within it: the first index from from whose byte is ch, or -1; -1 for a character that is no byte (StringLatin1.indexOf). With Math.max of the third subject's program. Formatter.parse finds the format's % with it.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.indexOfFrom_latin1"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.max_runs"
    ]
   }
  ]
