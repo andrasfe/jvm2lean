@@ -684,6 +684,17 @@
     284
    ],
    "quote": "public Throwable(String message) { fillInStackTrace(); detailMessage = message;"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.protocolException",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    380,
+    382
+   ],
+   "quote": "private ProtocolException protocolException(String format, Object... args) { return new ProtocolException(format(format, args)); }"
   }
  ],
  "claims": [
@@ -2454,6 +2465,25 @@
     "Specs.HttpProto.pTfill_runs",
     "Specs.HttpProto.pThrowableInit_runs",
     "Specs.HttpProto.pfill_runs"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.protocolException",
+   "method": "jdk/internal/net/http/Http1HeaderParser.protocolException:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/net/ProtocolException;",
+   "evidence": [
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.String.format",
+    "jdk.ProtocolException.new"
+   ],
+   "statement": "protocolException(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new ProtocolException whose detailMessage is a new LATIN1 string of P, the argument and Q (the exception is allocated first, then String.format runs, then its constructor). Nothing below the heap's end changes.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.protocolException_oneSpec"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.ProtoReady.of_statics",
+    "Specs.HttpProto.ProtoReady.pe",
+    "Specs.HttpProto.ProtoReady.thr"
    ]
   }
  ]

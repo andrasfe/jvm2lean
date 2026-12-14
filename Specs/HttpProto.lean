@@ -1,6 +1,7 @@
 import Specs.HttpFormat
 import GenHttp.Facts.java_net_ProtocolException
 import GenHttp.Facts.java_io_IOException
+import GenHttp.Facts.jdk_internal_net_http_Http1HeaderParser
 
 /-!
 # The JDK's HTTP/1.1 parser: its `ProtocolException`s
@@ -17,7 +18,7 @@ set_option maxRecDepth 100000
 namespace Specs.HttpProto
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
-  Specs.HttpHeadersOf Specs.HttpNull
+  Specs.HttpHeadersOf Specs.HttpNull Specs.HttpFormat
 
 /-- The heap after the native `fillInStackTrace(int)` on the `ProtocolException` at `a`. -/
 abbrev pRecorded (h : Heap) (a : Nat) (fs : Array Value) : Heap :=
@@ -182,5 +183,73 @@ theorem protoInit_runs (env : Env) {h : Heap} {a u : Nat} {tw : Array Value} {ms
   refine runs_special (GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».at_prog env) rfl ((GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».correct _ _ _ h _).2 ?_)
   simp only [AReaches, GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».step, GenHttp.java_lang_Exception.«new_Ljava_lang_String_V».step_b0]
   exact ARun.callRet (rv := none) hrun rfl ARun.halt
+
+/-- What a new `ProtocolException` needs: its class initialised, `Throwable`'s statics as its
+    initialiser leaves them (no JFR tracing; `UNASSIGNED_STACK` an object). -/
+structure ProtoReady (h : Heap) : Prop where
+  pe : h.started 11404 = true
+  thr : ∃ tw u s3, h.staticsOf? 2339 = some tw ∧ tw[1]? = some (.int 0#32) ∧ tw[2]? = some (.ref (.addr u)) ∧
+    tw[3]? = some (.ref s3)
+
+theorem ProtoReady.of_statics {h h' : Heap} (hr : ProtoReady h) (e : h'.statics = h.statics) (ed : h'.done = h.done) :
+    ProtoReady h' := by
+  obtain ⟨tw, u, s3, hst, h1, h2, h3⟩ := hr.thr
+  refine ⟨?_, tw, u, s3, by simp only [Heap.staticsOf?, e]; exact hst, h1, h2, h3⟩
+  have := hr.pe; simp only [Heap.started, Heap.staticsOf?, e, ed] at this ⊢; exact this
+
+/-- **`protocolException("P%sQ", args)`** with a `LATIN1` string `args[0]`: a new
+    `ProtocolException` (at the heap's end) whose `detailMessage` is a new string of `P`, the
+    argument and `Q` (`String.format`). -/
+theorem protocolException_oneSpec (env : Env) {h : Heap} {p s sva a asv ar e0 ia n loc f : Nat}
+    {fdata data : Array I32} {argv : Array Ref}
+    (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hf : StrFields h s sva 0#32 fdata) (hfb : ByteVals fdata)
+    (hpct : scanFrom fdata 37#32 0 fdata.size = some n) (hn0 : 0 < n) (hsl : latin1At fdata (n + 1) = 115)
+    (hn2 : n + 2 < fdata.size) (hrest : scanFrom fdata 37#32 (n + 2) (fdata.size - (n + 2)) = none)
+    (ha : StrFields h a asv 0#32 data) (hab : ByteVals data)
+    (har : h.get? ar = some (.rarr (.cls 0) argv)) (ha0 : argv[0]? = some (.addr a)) (hargs : argv.size < 2 ^ 31)
+    (hL : 8 * (16 + fdata.size + data.size) + 16 ≤ softMax) :
+    ∃ Y r data' fs', Runs (GenHttp.Prog env) (.invoke (.special 68786) [.ref (.addr p), .ref (.addr s), .ref (.addr ar)] h)
+        (.returned (some (.ref (.addr h.size))) Y) ∧
+      Y.get? h.size = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧
+      StrFields Y r (r + 1) 0#32 data' ∧
+      fieldUnits 0#32 data' = lineFrom fdata 0 n ++ lineFrom data 0 data.size ++ lineFrom fdata (n + 2) (fdata.size - (n + 2)) ∧
+      h.size < Y.size ∧ (∀ x, x < h.size → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
+  obtain ⟨H, eH⟩ : ∃ y, y = h.alloc (.obj 11404 pNew) := ⟨_, rfl⟩
+  have sH : H.size = h.size + 1 := by rw [eH, size_alloc]
+  have kH : ∀ x, x < h.size → H.get? x = h.get? x := fun x hx => by rw [eH]; exact get?_alloc_lt hx
+  have hpH : H.get? h.size = some (.obj 11404 pNew) := by rw [eH]; exact get?_alloc_self _ _
+  have stH : H.statics = h.statics := by rw [eH]; rfl
+  have dnH : H.done = h.done := by rw [eH]; rfl
+  have hsH : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, stH]
+  have hstH : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hsH, dnH]
+  obtain ⟨K, r, d', hcall, hsf, hfu, hszK, hkK, hstK, hdnK⟩ :=
+    stringFormat_oneSpec env (hR.keep stH dnH kH) (hr.of_statics stH dnH) (hLR.of_statics stH dnH)
+      (by simp only [hsH]; exact hff) (by rw [hstH]; exact hits) (by rw [hstH]; exact hfl) (by simp only [hsH]; exact hpre)
+      (Specs.HttpFormat.StrFields.keep hf (kH s (get?_lt hf.obj.choose_spec.1)) (kH sva (get?_lt hf.arr))) hfb hpct hn0 hsl hn2 hrest
+      (Specs.HttpFormat.StrFields.keep ha (kH a (get?_lt ha.obj.choose_spec.1)) (kH asv (get?_lt ha.arr))) hab
+      (by rw [kH ar (get?_lt har)]; exact har) ha0 hargs hL
+  have hpK : K.get? h.size = some (.obj 11404 pNew) := by rw [hkK h.size (by omega)]; exact hpH
+  obtain ⟨tw, u, s3, hst, ht1, ht2, ht3⟩ := hPR.thr
+  have hsK : ∀ c, K.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, hstK, stH]
+  obtain ⟨Y, hinit, fs', hYa, hY1, hYk, hYs, hYst, hYdn, -⟩ := protoInit_runs env (msg := .addr r) hpK
+    (by simp [Heap.started, hsK, hst]) (by rw [hsK]; exact hst) ht1 ht2 ht3
+  obtain ⟨sfs, hro, -, -⟩ := hsf.obj
+  have hrne : r ≠ h.size := by intro e; rw [e, hpK] at hro; cases hro
+  have hr1ne : r + 1 ≠ h.size := by intro e; have := hsf.arr; rw [e, hpK] at this; cases this
+  refine ⟨Y, r, d', fs', ?_, hYa, hY1, Specs.HttpFormat.StrFields.keep hsf (hYk r (get?_lt hro) hrne)
+    (hYk (r + 1) (get?_lt hsf.arr) hr1ne), hfu, by omega,
+    fun x hx => by rw [hYk x (by omega) (by omega), hkK x (by omega), kH x hx],
+    by rw [hYst, hstK, stH], by rw [hYdn, hdnK, dnH]⟩
+  refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».correct _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hPR.pe) ?_
+  rw [show (GenHttp.Prog env).fieldsOf 11404 = pNew by kernel_rfl, ← eH]
+  refine ARun.callRet hcall rfl ?_
+  refine ARun.callRet (rv := none) hinit rfl ?_
+  exact ARun.halt
 
 end Specs.HttpProto
