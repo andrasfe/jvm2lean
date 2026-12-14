@@ -239,6 +239,10 @@ structure Meta where
       instruction indices: index, line, index, line, ... (each line from its index up to the
       next index; indices ascending). -/
   lines : Nat → String → List Nat := fun _ _ => []
+  /-- The bytecode indices of the method `name:descriptor` of class `c`, for the model's
+      instruction indices: index, bytecode index, ... (the converter's, for the classes that
+      are not the JDK's; an instruction the model adds has none). -/
+  bcis : Nat → String → List Nat := fun _ _ => []
 
 /-- One more question has been asked. -/
 def Heap.ask (h : Heap) : Heap := { h with asked := h.asked + 1 }
@@ -6215,6 +6219,11 @@ record it stores is an object of which only the identity is known.  The machine 
 knows the stack of each thread and keeps the record itself; these are the pieces it turns a
 record into `StackTraceElement`s with. -/
 
+/-- The bytecode index of the instruction `pc` in a table of `Meta.bcis`. -/
+def bciAt : List Nat → Nat → Option Nat
+  | i :: b :: rest, pc => bif decide (i = pc) then some b else bciAt rest pc
+  | _, _ => none
+
 /-- The line of the instruction at index `pc`, by a table `index, line, index, line, ...`
     (−1 without one): that of the last entry at or before `pc`, as HotSpot reads a
     `LineNumberTable`. -/
@@ -7377,8 +7386,29 @@ def nativeBody (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args :
            | none => .fail (h.notMirror cr))
         | _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
      | _, _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
-  | "jvm2lean/Boot.bytecodeIndex:()I", [] =>
-    .fail (.unsupported "the bytecode index of a stack frame (the model numbers instructions, not bytes)")
+  -- Boot.bytecodeIndex(frame) (StackFrameInfo.getByteCodeIndex of a frame not of a native
+  -- method): the bytecode index of the instruction the frame is at — the machine put its own
+  -- instruction number in the frame (`bci`), and the converter's table of the method gives the
+  -- bytecode index of the instruction it transcribes.  Frames of the JDK's methods have no
+  -- table: outside the model.
+  | "jvm2lean/Boot.bytecodeIndex:(Ljava/lang/StackFrameInfo;)I", [.ref (.addr f)] =>
+    (match h.field? P f "classOrMemberName", h.field? P f "name", h.field? P f "type", h.field? P f "bci" with
+     | some (.ref (.addr rm)), some (.ref (.addr na)), some (.ref (.addr ta)), some (.int pc) =>
+       let desc : Option String :=
+         match h.strUnits? ta with
+         | some us => some (String.ofList (us.map Char.ofNat))
+         | none => (methodTypeOf P h (.addr ta)).map fun p => "(" ++ String.join (p.1.map P.descOf) ++ ")" ++ P.descOf p.2
+       (match h.field? P rm "vmholder", h.strUnits? na, desc with
+        | some (.ref cr), some nus, some d =>
+          (match h.mirrorTy? cr with
+           | some (.cls c) =>
+             (match bciAt (refl.bcis c (String.ofList (nus.map Char.ofNat) ++ ":" ++ d)) pc.toNat with
+              | some b => .ret (some (.int (BitVec.ofNat 32 b))) h
+              | none => .fail (.unsupported "the bytecode index of a frame of a method without the converter's table (a method of the JDK)"))
+           | some _ => .fail .stuck
+           | none => .fail (h.notMirror cr))
+        | _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
+     | _, _, _, _ => .fail (.unsupported "a frame of a stack walk the model cannot read (a frame of the program's caller)"))
   -- Finalizer.isFinalizationEnabled (`JVM_IsFinalizationEnabled`): yes, unless the JVM is
   -- started with --finalization=disabled
   | "java/lang/ref/Finalizer.isFinalizationEnabled:()Z", [] => .ret (boolVal true) h

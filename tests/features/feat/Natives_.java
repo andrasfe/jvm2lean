@@ -271,8 +271,21 @@ public class Natives_ {
         }
     }
 
-    /** The index of the instruction a frame is at: the model numbers instructions, not bytes. */
+    /** The bytecode index of the instruction a frame is at (the model numbers its instructions
+     *  its own way: the converter's table gives the bytecode index of each).  (The harness
+     *  compares a run with one of instrumented bytecode, whose indices are others: what the
+     *  two have in common is compared.) */
     public static boolean bytecodeIndex() {
         return StackWalker.getInstance().walk(s -> s.findFirst().get().getByteCodeIndex()) >= 0;
+    }
+
+    /** ... in a synchronized method (to whose body the model adds instructions of its own), at
+     *  two places: the later one has the larger index. */
+    public static synchronized String bytecodeIndices(int a) {
+        int first = StackWalker.getInstance().walk(s -> s.findFirst().get().getByteCodeIndex());
+        long x = a;
+        for (int i = 0; i < (a & 3); i++) x = x * 31 + i;
+        int second = StackWalker.getInstance().walk(s -> s.findFirst().get().getByteCodeIndex());
+        return (first >= 0) + " " + (second > first) + " " + x;
     }
 }

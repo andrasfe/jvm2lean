@@ -2844,6 +2844,13 @@ theorem small_functions :
     lineAt [0, 10, 5, 20] 5 = 20 ∧ lineAt [0, 10, 5, 20] 4 = 10 := by
   decide +kernel
 
+/-- The bytecode index of an instruction, by the converter's table (index, bytecode index, ...):
+    that of its own entry; an instruction the model added (no entry) has none. -/
+theorem bci_table :
+    bciAt [0, 0, 1, 3, 3, 7] 1 = some 3 ∧ bciAt [0, 0, 1, 3, 3, 7] 3 = some 7 ∧ bciAt [0, 0, 1, 3, 3, 7] 2 = none ∧
+    bciAt [0, 0, 1, 3, 3, 7] 0 = some 0 := by
+  decide
+
 /-- Null where a native wants an object: `MethodHandle.linkTo*` with a null member name, and a
     read into a null array, are NullPointerException. -/
 theorem null_arguments :

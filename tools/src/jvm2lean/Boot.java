@@ -68,8 +68,9 @@ public final class Boot {
     /** Native methods of {@code jvm2lean/Boot}, implemented in JVM/Native.lean. */
     public static final Map<String, String> NATIVES = new LinkedHashMap<>();
     static {
-        // the bytecode index of a frame of a stack walk: outside the model
-        NATIVES.put("bytecodeIndex", "()I");
+        // the bytecode index of a frame of a stack walk (JVM/Native.lean: from the converter's
+        // table of the frame's method)
+        NATIVES.put("bytecodeIndex", "(Ljava/lang/StackFrameInfo;)I");
         // a new object of the class, its fields zero (no constructor runs)
         NATIVES.put("allocate", "(Ljava/lang/Class;)Ljava/lang/Object;");
         // ClassLoader.defineClass1 without what a JVM asks the loader for while it defines the class
@@ -295,12 +296,13 @@ public final class Boot {
                 .aload(1).invokestatic(SELF, "allocate", MethodTypeDesc.of(ConstantDescs.CD_Object, CD_Class)).areturn());
         // StackFrameInfo.getByteCodeIndex: -1 for a native method, else the index the JVM stored.
         // The model stores its own number of the instruction there (for the line numbers); the
-        // bytecode index it does not have.
+        // bytecode index is that of the instruction it transcribes (Boot.bytecodeIndex).
         PATCHES.put("java/lang/StackFrameInfo.getByteCodeIndex:()I", cb -> {
             Label notNative = cb.newLabel();
             cb.aload(0).invokevirtual(ClassDesc.of("java.lang.StackFrameInfo"), "isNativeMethod", MethodTypeDesc.of(ConstantDescs.CD_boolean))
                 .ifeq(notNative).iconst_m1().ireturn();
-            cb.labelBinding(notNative).invokestatic(SELF, "bytecodeIndex", MethodTypeDesc.of(ConstantDescs.CD_int)).ireturn();
+            cb.labelBinding(notNative).aload(0).invokestatic(SELF, "bytecodeIndex",
+                MethodTypeDesc.of(ConstantDescs.CD_int, ClassDesc.of("java.lang.StackFrameInfo"))).ireturn();
         });
         // Lambda forms are interpreted (tools/rt: java.lang.invoke.ModelHandles has the whole
         // story).  HotSpot runs a method handle through bytecode the JDK generates from the

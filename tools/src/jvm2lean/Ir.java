@@ -85,6 +85,8 @@ public final class Ir {
         public String category;
         /** Source line, if known (diagnostics only). */
         public int line = -1;
+        /** The bytecode index of the instruction this one transcribes (-1: one the model adds). */
+        public int bci = -1;
 
         public Ins(Op op) {
             this.op = op;

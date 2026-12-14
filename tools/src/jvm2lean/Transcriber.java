@@ -2037,7 +2037,9 @@ public final class Transcriber {
         Map<Label, Integer> labelIdx = new HashMap<>();
         List<Instruction> instrs = new ArrayList<>();
         List<Integer> lines = new ArrayList<>();
+        List<Integer> offsets = new ArrayList<>();
         int curLine = -1;
+        int offset = 0;
         for (CodeElement e : code.get().elementList()) {
             if (e instanceof LabelTarget lt) {
                 labelIdx.put(lt.label(), instrs.size());
@@ -2046,6 +2048,8 @@ public final class Transcriber {
             } else if (e instanceof Instruction ins) {
                 instrs.add(ins);
                 lines.add(curLine);
+                offsets.add(offset);
+                offset += ins.sizeInBytes();
             }
         }
         for (CodeElement e : code.get().elementList()) {
@@ -2125,6 +2129,7 @@ public final class Transcriber {
                 throw new IllegalStateException("while transcribing " + m.key() + " instruction " + idx, e);
             }
             out.line = lines.get(idx);
+            out.bci = offsets.get(idx);
             m.code.add(out);
         }
         if (mi.is(AccessFlag.SYNCHRONIZED)) synchronizedBody(m, owner);
