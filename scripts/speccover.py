@@ -39,6 +39,8 @@ def s(text):
 DOMAINS = {
     # MaxValue.max.returns_larger: for all a, b
     "com/thealgorithms/maths/MaxValue.max:(II)I": [[a, b] for a in INT for b in INT],
+    # MinValue.min.returns_smaller: for all a, b
+    "com/thealgorithms/maths/MinValue.min:(II)I": [[a, b] for a in INT for b in INT],
     # IsPowerTwo.is_power_of_two: for all n
     "com/thealgorithms/bitmanipulation/IsPowerTwo.isPowerTwo:(I)Z":
         [["int %d" % n] for n in list(range(-5, 70)) + [1023, 1024, 1 << 30, (1 << 30) + 1, 2147483647, -2147483648]],

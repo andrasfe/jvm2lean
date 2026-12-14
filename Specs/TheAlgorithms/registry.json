@@ -593,6 +593,16 @@
     30
    ],
    "quote": "Step 4 : single(int n) calculates the sum of digits of number n recursively"
+  },
+  {
+   "id": "MinValue.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/MinValue.java",
+   "lines": [
+    13,
+    13
+   ],
+   "quote": "@return the smaller of {@code a} and {@code b}."
   }
  ],
  "claims": [
@@ -1744,6 +1754,18 @@
    ],
    "lemmas": [
     "Specs.DigitalRoot.dsum_facts"
+   ]
+  },
+  {
+   "id": "MinValue.min.returns_smaller",
+   "method": "com/thealgorithms/maths/MinValue.min:(II)I",
+   "evidence": [
+    "MinValue.javadoc.return"
+   ],
+   "statement": "For all int arguments a and b, in every environment and every heap, min(a, b) returns the smaller of a and b as signed integers and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.MinValue.min_returns_smaller"
    ]
   }
  ]
