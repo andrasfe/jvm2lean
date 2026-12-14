@@ -2228,7 +2228,7 @@
     "jdk.AbstractStringBuilder.append.string",
     "jdk.AbstractStringBuilder.newCapacity"
    ],
-   "statement": "The pieces of StringBuilder.append(String) (the specifier of %s appends its argument so): needsNewBuffer(value, LATIN1, n, LATIN1) is whether n exceeds the array's length; ensureCapacityNewCoder(value, LATIN1, count, m, LATIN1) for m above it makes a new array of newCapacity's length that begins with the old bytes. s.getBytes(dst, at, LATIN1) of a LATIN1 string copies its bytes into dst at at.",
+   "statement": "The pieces of StringBuilder.append(String) (the specifier of %s appends its argument so): needsNewBuffer(value, LATIN1, n, LATIN1) is whether n exceeds the array's length; ensureCapacityNewCoder(value, LATIN1, count, m, LATIN1) for m above it makes a new array of newCapacity's length that begins with the old bytes. s.getBytes(dst, at, LATIN1) of a LATIN1 string copies its bytes into dst at at. AbstractStringBuilder.append(str) of a LATIN1 string to a LATIN1 builder copies its bytes after the builder's characters and grows count by its length — into the same array with room, into ensureCapacityNewCoder's new one otherwise.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.ensureCapacity_gen"
@@ -2236,7 +2236,8 @@
    "lemmas": [
     "Specs.HttpFormat.needsNewBuffer_gen",
     "Specs.HttpFormat.getBytes_latin1",
-    "Specs.HttpFormat.asbAppendString_room"
+    "Specs.HttpFormat.asbAppendString_room",
+    "Specs.HttpFormat.asbAppendString_grow"
    ]
   }
  ]

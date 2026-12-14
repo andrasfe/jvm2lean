@@ -1410,4 +1410,77 @@ theorem asbAppendString_room (env : Env) {h : Heap} {b va a sva : Nat} {fs : Arr
   rw [← esum]
   exact ARun.halt
 
+/-- As `asbAppendString_room`, on a builder without room for the string: its array is first
+    replaced by `ensureCapacityNewCoder`'s new one (at the heap's end). -/
+theorem asbAppendString_grow (env : Env) {h : Heap} {b va a sva : Nat} {fs : Array Value} {d data : Array I32}
+    {cs : List Nat} (hr : SBGrowReady h)
+    (hb : h.get? b = some (.obj 2314 fs)) (hf0 : fs[0]? = some (.ref (.addr va))) (hf1 : fs[1]? = some (.int 0#32))
+    (hf3 : fs[3]? = some (.int (BitVec.ofNat 32 cs.length)))
+    (hv : h.get? va = some (.iarr .byte d)) (hf : StrFields h a sva 0#32 data)
+    (hgrow : d.size < cs.length + data.size) (hcs : cs.length ≤ d.size)
+    (hL : d.size + max (cs.length + data.size - d.size) (d.size + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
+    Runs (GenHttp.Prog env) (.invoke (.special 8254) [.ref (.addr b), .ref (.addr a)] h)
+      (.returned (some (.ref (.addr b)))
+        ((((copiedOf h d (d.size + max (cs.length + data.size - d.size) (d.size + 2))).put b
+          (.obj 2314 ((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 1
+            (.int (BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32))))))).put h.size
+          (.iarr .byte (copyWithin data 0 (copyWithin d 0 (Array.replicate (d.size + max (cs.length + data.size - d.size)
+            (d.size + 2)) 0#32) 0 d.size) cs.length data.size))).put b
+          (.obj 2314 (((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 1
+            (.int (BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32))))).setIfInBounds 3
+            (.int (BitVec.ofNat 32 cs.length + BitVec.ofNat 32 data.size)))))) := by
+  have hL' : d.size + max (cs.length + data.size - d.size) (d.size + 2) ≤ 2147483639 := hL
+  have hQ := strProg_http env
+  have hbv : b ≠ va := by intro e; rw [e, hv] at hb; cases hb
+  have hbl := get?_lt hb
+  obtain ⟨N, eN⟩ : ∃ y, y = d.size + max (cs.length + data.size - d.size) (d.size + 2) := ⟨_, rfl⟩
+  rw [← eN]
+  have hsC : (copiedOf h d N).size = h.size + 1 := by simp [copiedOf, size_put, size_alloc]
+  have kC : ∀ x, x < h.size → (copiedOf h d N).get? x = h.get? x := fun x hx => by
+    simp only [copiedOf]; rw [get?_put_ne (by omega), get?_alloc_lt hx]
+  have hCs : (copyWithin d 0 (Array.replicate N 0#32) 0 d.size).size = N := by rw [cw_size]; simp
+  refine runs_special (GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».at_prog env) rfl ((GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b0, show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b5, Heap.withField, Heap.withObj, hb, hf1, hf3, hf0, RetTy.proj]
+  have hlen := length_runs hQ hr.str hf
+  simp only [fieldUnits, decide_true, Bool.cond_true, List.length_map, Array.length_toList] at hlen
+  refine ARun.callRet hlen rfl ?_
+  refine ARun.callRet (coder_runs hQ hr.str hf) rfl ?_
+  have e0 : BitVec.signExtend 32 (BitVec.setWidth 8 ((0#32 : I32) ||| 0#32)) = 0#32 := by decide
+  have esum : BitVec.ofNat 32 cs.length + BitVec.ofNat 32 data.size = BitVec.ofNat 32 (cs.length + data.size) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  rw [e0, esum]
+  have hnb := needsNewBuffer_gen (sbGrowProg_http env) hr.toSBReady hv (by omega) (cs.length + data.size) (by omega)
+  simp only [show decide (d.size < cs.length + data.size) = true by simp; omega, Bool.cond_true] at hnb
+  refine ARun.callRet hnb rfl ?_
+  simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b31]
+  rw [esum]
+  have hens := ensureCapacity_gen (sbGrowProg_http env) hr hv cs.length (cs.length + data.size) hcs hgrow hL
+  rw [← eN] at hens
+  refine ARun.callRet hens rfl ?_
+  simp only [Heap.withObj, kC _ hbl, hb, get?_put_self (show b < (copiedOf h d N).size by rw [hsC]; omega), put_put]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b46]
+  have hCA : ((copiedOf h d N).put b (.obj 2314 ((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 1
+      (.int (BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32))))))).get? h.size =
+      some (.iarr .byte (copyWithin d 0 (Array.replicate N 0#32) 0 d.size)) := by
+    rw [get?_put_ne (by omega)]; simp only [copiedOf]; exact get?_put_self (by simp [size_alloc])
+  have hfC : StrFields ((copiedOf h d N).put b (.obj 2314 ((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 1
+      (.int (BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32))))))) a sva 0#32 data := by
+    obtain ⟨sfs, so, s0, s1⟩ := hf.obj
+    have hab : a ≠ b := by intro e; rw [e, hb] at so; simp at so
+    exact ⟨⟨sfs, by rw [get?_put_ne hab, kC _ (get?_lt so)]; exact so, s0, s1⟩,
+      by rw [get?_put_ne (by intro e; have := hf.arr; rw [e, hb] at this; cases this), kC _ (get?_lt hf.arr)]; exact hf.arr,
+      hf.coder01, hf.small, hf.even⟩
+  have hrC : SBReady ((copiedOf h d N).put b (.obj 2314 ((fs.setIfInBounds 0 (.ref (.addr h.size))).setIfInBounds 1
+      (.int (BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32))))))) := hr.toSBReady.of_statics rfl rfl
+  have e00 : BitVec.signExtend 32 (BitVec.setWidth 8 (0#32 : I32)) = 0#32 := by decide
+  refine ARun.callRet (getBytes_latin1 env hrC hfC hCA cs.length (by rw [hCs]; omega) (by rw [hCs]; omega)) rfl ?_
+  simp only [Heap.withObj, get?_put_ne (show b ≠ h.size by omega), get?_put_self (show b < (copiedOf h d N).size by rw [hsC]; omega)]
+  rw [← esum]
+  exact ARun.halt
+
 end Specs.HttpFormat
