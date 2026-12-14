@@ -290,7 +290,8 @@ line longer than the limit: `Header size too big: s > max` (`parse_tooLong`, thr
 `Specs/HttpSizeFmt.lean`), and `Specs/HttpTooBig.lean` for a header line longer than the limit
 (`parse_headerTooLong`) and a field's first character after a status line near the limit (`parse_statusNearLimit`), and
 `Specs/HttpTooBig2.lean` for the next field's first character after a field that takes the head near the limit
-(`parse_secondFieldTooBig`) and a continuation line after a field's line at the limit (`parse_foldTooBig`). `Specs/HttpChar.lean` formats a
+(`parse_secondFieldTooBig`) and a continuation line after a field's line at the limit (`parse_foldTooBig`), or a space right after its CR
+(`parse_crSpTooBig`). `Specs/HttpChar.lean` formats a
 `Character` (`%s` of any object whose `toString()` is known) and proves `parse` on a head whose empty line is a
 CR and then not an LF: `Unexpected "…", after status line CR` (`parse_badEndCR`), and on a head with a field
 whose last CR is not followed by an LF: `Unexpected "…", after CR LF CR` (`parse_oneFieldBadEnd`). `Specs/HttpLong.lean` lifts the
