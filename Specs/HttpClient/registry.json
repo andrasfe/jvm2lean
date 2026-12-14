@@ -2175,7 +2175,8 @@
     "Specs.HttpFormat.newLength_gen",
     "Specs.HttpFormat.sbGrowProg_http",
     "Specs.HttpFormat.ensureSame_grow",
-    "Specs.HttpFormat.ensureSame_room"
+    "Specs.HttpFormat.ensureSame_room",
+    "Specs.HttpFormat.copyWithin_at"
    ]
   }
  ]

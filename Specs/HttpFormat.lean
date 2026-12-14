@@ -932,4 +932,28 @@ theorem ensureSame_grow (env : Env) {h : Heap} {va : Nat} {data : Array I32} (hr
   simp only [GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step, GenHttp.java_lang_AbstractStringBuilder.«ensureCapacitySameCoder».step_b18]
   exact ARun.halt
 
+/-- A copy of `len` elements from `sp` into `dst` at `dp`: those elements, and `dst` elsewhere. -/
+theorem copyWithin_at {α : Type} (src dst : Array α) (sp dp len i : Nat) (hl : sp + len ≤ src.size) (hd : dp + len ≤ dst.size) :
+    (copyWithin src sp dst dp len)[i]? = if dp ≤ i ∧ i < dp + len then src[sp + (i - dp)]? else dst[i]? := by
+  induction len with
+  | zero => simp [copyWithin]; omega
+  | succ k ih =>
+    have ih := ih (by omega) (by omega)
+    unfold copyWithin at ih ⊢
+    rw [List.range_succ, List.foldl_append]
+    simp only [List.foldl_cons, List.foldl_nil]
+    rw [Array.getElem?_eq_getElem (show sp + k < src.size by omega)]
+    simp only []
+    rw [Array.getElem?_setIfInBounds]
+    by_cases hik : dp + k = i
+    · subst hik
+      rw [foldl_size _ (fun acc j => by split <;> simp)]
+      simp [show dp + k < dst.size by omega, Array.getElem?_eq_getElem (show sp + k < src.size by omega)]
+    · simp only [hik, ite_false]
+      rw [ih]
+      by_cases h1 : dp ≤ i ∧ i < dp + k
+      · simp [h1, show dp ≤ i ∧ i < dp + (k + 1) by omega]
+      · have : ¬ (dp ≤ i ∧ i < dp + (k + 1)) := by omega
+        simp [h1, this]
+
 end Specs.HttpFormat
