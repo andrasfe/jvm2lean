@@ -1670,4 +1670,123 @@ theorem specPrint_s (env : Env) {h : Heap} {sp fmt b va cap a sva : Nat} {cs : L
     simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step_b66]
     exact ARun.halt
 
+/-! ### `Formatter.format(l, format, args)`'s loop over the pieces -/
+
+/-- The loop's head (`hasNext`, `next`, the cast to `FormatString`, `index`) and a
+    `FixedString` piece: printed with no argument, then back to the head. -/
+theorem fmtLoop_fixed (env : Env) {h h' : Heap} {o : Outcome} {this_ l format args fsa : Ref} {last lasto : I32}
+    {l8 l9 l10 : Value} {it al ea f : Nat} {lf fs : Array Value} {arr : Array Ref} {lr mc : I32} {c k : Nat}
+    (hit : h.get? it = some (.obj 3419 (itrOf (BitVec.ofNat 32 c) lr mc al))) (hal : h.get? al = some (.obj 3417 lf))
+    (h0 : lf[0]? = some (.int mc)) (h1 : lf[1]? = some (.ref (.addr ea))) (hk : lf[2]? = some (.int (BitVec.ofNat 32 k)))
+    (hea : h.get? ea = some (.rarr (.cls 0) arr)) (hck : c < k) (hca : c < arr.size) (hsz : arr.size < 2 ^ 31)
+    (hks : k < 2 ^ 31) (hp : arr.getD c .null = .addr f) (hf : h.get? f = some (.obj 3531 fs)) (hfi : f ≠ it)
+    (hprint : Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr f), .ref this_, .ref .null, .ref l]
+      (h.put it (.obj 3419 (itrOf (BitVec.ofNat 32 (c + 1)) (BitVec.ofNat 32 c) mc al)))) (.returned none h'))
+    (hnext : AReaches (GenHttp.Prog env) (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step (GenHttp.Prog env))
+      (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».St.b12 this_ l format args last lasto fsa (.addr it) (.ref (.addr f)) (.int (-2#32)) l10) h' o) :
+    AReaches (GenHttp.Prog env) (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step (GenHttp.Prog env))
+      (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».St.b12 this_ l format args last lasto fsa (.addr it) l8 l9 l10) h o := by
+  have hne : decide (BitVec.ofNat 32 c = BitVec.ofNat 32 k) = false := by
+    apply decide_eq_false; intro e; have := congrArg BitVec.toNat e; simp [BitVec.toNat_ofNat] at this; omega
+  have hf' : (h.put it (.obj 3419 (itrOf (BitVec.ofNat 32 (c + 1)) (BitVec.ofNat 32 c) mc al))).get? f = some (.obj 3531 fs) := by
+    rw [get?_put_ne hfi]; exact hf
+  have hsub : (GenHttp.Prog env).subTy (.cls 3531) (.cls 3536) = true := by kernel_rfl
+  simp only [AReaches, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b12]
+  refine ARun.callRet (hasNext_runs env hit hal hk) rfl ?_
+  simp only [hne, Bool.cond_false, show decide (((1#32 : I32) &&& 1#32) = 0#32) = false by decide]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b15]
+  refine ARun.callRet (next_runs env hit hal h0 h1 hk hea hck hca hsz hks) rfl ?_
+  simp only [hp, Heap.withAssignable, Heap.tyOf?, hf', hsub, Bool.cond_true]
+  refine ARun.callRet (fixedIndex_runs env hf') rfl ?_
+  simp only [decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b24]
+  refine ARun.callRet (rv := none) hprint rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b29]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b116]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b121]
+  exact ARun.jump hnext
+
+/-- The loop's head and a specifier of ordinary index (`lasto + 1`, the argument `j`): printed
+    with `args[j]`, then back to the head with `last` and `lasto` at `j`. -/
+theorem fmtLoop_spec (env : Env) {h h' : Heap} {o : Outcome} {this_ l format fsa : Ref} {last lasto : I32}
+    {l8 l9 l10 : Value} {it al ea f ar : Nat} {lf fs : Array Value} {arr argv : Array Ref} {lr mc : I32} {c k j : Nat}
+    (hit : h.get? it = some (.obj 3419 (itrOf (BitVec.ofNat 32 c) lr mc al))) (hal : h.get? al = some (.obj 3417 lf))
+    (h0 : lf[0]? = some (.int mc)) (h1 : lf[1]? = some (.ref (.addr ea))) (hk : lf[2]? = some (.int (BitVec.ofNat 32 k)))
+    (hea : h.get? ea = some (.rarr (.cls 0) arr)) (hck : c < k) (hca : c < arr.size) (hsz : arr.size < 2 ^ 31)
+    (hks : k < 2 ^ 31) (hp : arr.getD c .null = .addr f) (hf : h.get? f = some (.obj 3533 fs)) (hfi : f ≠ it)
+    (hfs0 : fs[0]? = some (.int 0#32))
+    (har : h.get? ar = some (.rarr (.cls 0) argv)) (hai : ar ≠ it) (hj : lasto + 1#32 = BitVec.ofNat 32 j)
+    (hjn : j < argv.size) (hargs : argv.size < 2 ^ 31)
+    (hprint : Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr f), .ref this_, .ref (argv.getD j .null), .ref l]
+      (h.put it (.obj 3419 (itrOf (BitVec.ofNat 32 (c + 1)) (BitVec.ofNat 32 c) mc al)))) (.returned none h'))
+    (hnext : AReaches (GenHttp.Prog env) (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step (GenHttp.Prog env))
+      (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».St.b12 this_ l format (.addr ar) (BitVec.ofNat 32 j) (BitVec.ofNat 32 j) fsa (.addr it) (.ref (.addr f)) (.int 0#32) l10) h' o) :
+    AReaches (GenHttp.Prog env) (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step (GenHttp.Prog env))
+      (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».St.b12 this_ l format (.addr ar) last lasto fsa (.addr it) l8 l9 l10) h o := by
+  have hne : decide (BitVec.ofNat 32 c = BitVec.ofNat 32 k) = false := by
+    apply decide_eq_false; intro e; have := congrArg BitVec.toNat e; simp [BitVec.toNat_ofNat] at this; omega
+  have hf' : (h.put it (.obj 3419 (itrOf (BitVec.ofNat 32 (c + 1)) (BitVec.ofNat 32 c) mc al))).get? f = some (.obj 3533 fs) := by
+    rw [get?_put_ne hfi]; exact hf
+  have har' : (h.put it (.obj 3419 (itrOf (BitVec.ofNat 32 (c + 1)) (BitVec.ofNat 32 c) mc al))).get? ar = some (.rarr (.cls 0) argv) := by
+    rw [get?_put_ne hai]; exact har
+  have hsub : (GenHttp.Prog env).subTy (.cls 3533) (.cls 3536) = true := by kernel_rfl
+  have hsle : BitVec.sle (BitVec.ofNat 32 j) (BitVec.ofNat 32 argv.size - 1#32) = true := by
+    have e : BitVec.ofNat 32 argv.size - 1#32 = BitVec.ofNat 32 (argv.size - 1) := by
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega
+    rw [e]; simp only [BitVec.sle_eq_decide, toInt_ofNat_small (show j < 2 ^ 31 by omega),
+      toInt_ofNat_small (show argv.size - 1 < 2 ^ 31 by omega)]; simp; omega
+  have hin : inBounds (BitVec.ofNat 32 j) argv.size = true := by
+    simp only [inBounds, BitVec.slt_eq_decide, toInt_ofNat_small (show j < 2 ^ 31 by omega)]
+    simp [BitVec.toNat_ofNat]; omega
+  have hjn' : (BitVec.ofNat 32 j).toNat = j := by simp [BitVec.toNat_ofNat]; omega
+  simp only [AReaches, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b12]
+  refine ARun.callRet (hasNext_runs env hit hal hk) rfl ?_
+  simp only [hne, Bool.cond_false, show decide (((1#32 : I32) &&& 1#32) = 0#32) = false by decide]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b15]
+  refine ARun.callRet (next_runs env hit hal h0 h1 hk hea hck hca hsz hks) rfl ?_
+  simp only [hp, Heap.withAssignable, Heap.tyOf?, hf', hsub, Bool.cond_true]
+  refine ARun.callRet (specIndex_runs env hf' hfs0) rfl ?_
+  simp only [show decide ((0#32 : I32) = -2#32) = false by decide, show decide ((0#32 : I32) = -1#32) = false by decide,
+    decide_true, Bool.cond_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b58, show decide (Ref.addr ar = Ref.null) = false by simp, Bool.cond_false, hj]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b63, Heap.withArrLen, har']
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b66, hsle, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b75, show decide (Ref.addr ar = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b81, Heap.withRArr, har', hin, Bool.cond_true, hjn']
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b84]
+  refine ARun.callRet (rv := none) hprint rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b86]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b116]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b121]
+  exact ARun.jump hnext
+
+/-- The loop's head after the last piece: `format` returns the formatter. -/
+theorem fmtLoop_end (env : Env) {h : Heap} {this_ l format args fsa : Ref} {last lasto : I32}
+    {l8 l9 l10 : Value} {it al : Nat} {lf : Array Value} {lr mc : I32} {k : Nat}
+    (hit : h.get? it = some (.obj 3419 (itrOf (BitVec.ofNat 32 k) lr mc al))) (hal : h.get? al = some (.obj 3417 lf))
+    (hk : lf[2]? = some (.int (BitVec.ofNat 32 k))) :
+    AReaches (GenHttp.Prog env) (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step (GenHttp.Prog env))
+      (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».St.b12 this_ l format args last lasto fsa (.addr it) l8 l9 l10) h (.returned (some (.ref this_)) h) := by
+  simp only [AReaches, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b12]
+  refine ARun.callRet (hasNext_runs env hit hal hk) rfl ?_
+  simp only [decide_true, Bool.cond_true, show decide (((0#32 : I32) &&& 1#32) = 0#32) = true by decide]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b122]
+  exact ARun.halt
+
 end Specs.HttpFormat

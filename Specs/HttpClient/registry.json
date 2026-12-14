@@ -607,6 +607,17 @@
     3319
    ],
    "quote": "if (precision != -1 && precision < s.length()) s = s.substring(0, precision); if (Flags.contains(flags, Flags.UPPERCASE)) s = toUpperCaseWithLocale(s, l); appendJustified(fmt.a, s);"
+  },
+  {
+   "id": "jdk.Formatter.format",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2744,
+    2774
+   ],
+   "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index(); ... case -2 -> fs.print(this, null, l); ... case 0 -> { lasto++; last = lasto; if (args != null && lasto > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[lasto]), l); } ... } return this;"
   }
  ],
  "claims": [
@@ -2291,6 +2302,22 @@
    ],
    "lemmas": [
     "Specs.HttpFormat.flagsNone_runs"
+   ]
+  },
+  {
+   "id": "Formatter.format.oneSpec",
+   "method": "java/util/Formatter.format:(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/util/Formatter;",
+   "evidence": [
+    "jdk.Formatter.format"
+   ],
+   "statement": "Formatter.format(l, format, args) walks the pieces parse returns: a FixedString (index -2) is printed with no argument; a specifier of ordinary index is printed with args[lasto + 1], last and lasto moving to it; when the iterator has no more pieces it returns the formatter.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fmtLoop_spec"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.fmtLoop_end",
+    "Specs.HttpFormat.fmtLoop_fixed"
    ]
   }
  ]
