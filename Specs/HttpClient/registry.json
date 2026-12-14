@@ -585,6 +585,28 @@
     697
    ],
    "quote": "if (s instanceof String str) { return this.append(str);"
+  },
+  {
+   "id": "jdk.Formatter.printString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    3289,
+    3292
+   ],
+   "quote": "if (arg == null) print(fmt, \"null\", l); else print(fmt, arg.toString(), l);"
+  },
+  {
+   "id": "jdk.Formatter.print.string",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    3315,
+    3319
+   ],
+   "quote": "if (precision != -1 && precision < s.length()) s = s.substring(0, precision); if (Flags.contains(flags, Flags.UPPERCASE)) s = toUpperCaseWithLocale(s, l); appendJustified(fmt.a, s);"
   }
  ],
  "claims": [
@@ -2252,6 +2274,22 @@
     "Specs.HttpFormat.asbAppendString_room",
     "Specs.HttpFormat.asbAppendString_grow",
     "Specs.HttpFormat.appendCS_bridge"
+   ]
+  },
+  {
+   "id": "Formatter.FormatSpecifier.print.s",
+   "method": "java/util/Formatter$FormatSpecifier.print:(Ljava/util/Formatter;Ljava/lang/Object;Ljava/util/Locale;)V",
+   "evidence": [
+    "jdk.Formatter.printString",
+    "jdk.Formatter.print.string"
+   ],
+   "statement": "The specifier of %s (no flags, no width, no precision) prints a string argument: Flags.contains(0, f) is false for every flag; a string's toString() is itself.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.strToString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.flagsNone_runs"
    ]
   }
  ]

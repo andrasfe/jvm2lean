@@ -14,6 +14,7 @@ import GenHttp.Facts.java_util_ArrayList
 import GenHttp.Facts.jdk_internal_util_Preconditions
 import GenHttp.Facts.java_lang_AbstractStringBuilder
 import GenHttp.Facts.java_lang_StringBuilder
+import GenHttp.Facts.java_util_Formatter_S_Flags
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -1577,5 +1578,27 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
     · intro x hx hxb _
       rw [get?_put_ne hxb, get?_put_ne (by omega), get?_put_ne hxb]; simp only [copiedOf]
       rw [get?_put_ne (by omega), get?_alloc_lt hx]
+
+/-! ### The specifier's printing of `%s` -/
+
+/-- `Flags.contains(0, f)` of a flag `f ≠ 0`: false. -/
+theorem flagsNone_runs (env : Env) {h : Heap} (hs : h.started 3532 = true) (f : I32) (hf : f ≠ 0#32) :
+    Calls (GenHttp.Prog env) 3532 18116 [.int 0#32, .int f] h (.returned (some (.int 0#32)) h) := by
+  rw [GenHttp.java_util_Formatter_S_Flags.«contains».calls_iff env _ _ h hs]
+  simp only [AReaches, GenHttp.java_util_Formatter_S_Flags.«contains».step, GenHttp.java_util_Formatter_S_Flags.«contains».step_b0, BitVec.zero_and, show decide ((0#32 : I32) = f) = false by simp; exact Ne.symm hf,
+    Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter_S_Flags.«contains».step, GenHttp.java_util_Formatter_S_Flags.«contains».step_b7]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter_S_Flags.«contains».step, GenHttp.java_util_Formatter_S_Flags.«contains».step_b8]
+  exact ARun.halt
+
+/-- `s.toString()` of a string: `s`. -/
+theorem strToString_runs (env : Env) {h : Heap} {a : Nat} {sfs : Array Value} (ha : h.get? a = some (.obj 1 sfs)) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 9337) [.ref (.addr a)] h) (.returned (some (.ref (.addr a))) h) := by
+  refine runs_virtual_of_select ha (show (GenHttp.Prog env).select 1 9337 = some 9673 by kernel_rfl)
+    (GenHttp.java_lang_String.«toString».at_prog env) rfl ((GenHttp.java_lang_String.«toString».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_String.«toString».step, GenHttp.java_lang_String.«toString».step_b0]
+  exact ARun.halt
 
 end Specs.HttpFormat
