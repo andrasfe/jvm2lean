@@ -518,7 +518,8 @@
     "Specs.HttpStatusLine.Kept.mirrors",
     "Specs.HttpStatusLine.Read.mirrors",
     "Specs.HttpStatusLine.Read.others",
-    "Specs.HttpStatusLine.Read.strs"
+    "Specs.HttpStatusLine.Read.strs",
+    "Specs.HttpStatusLine.intern_lookup'"
    ]
   },
   {
@@ -560,7 +561,8 @@
     "Specs.HttpHeaderLine.noassert",
     "Specs.HttpHeaderLine.setIf_twice",
     "Specs.HttpHeaderLine.ReadH.others",
-    "Specs.HttpHeaderLine.ReadH.mirrors"
+    "Specs.HttpHeaderLine.ReadH.mirrors",
+    "Specs.HttpHeaderLine.ReadH.strs"
    ]
   },
   {
@@ -1648,6 +1650,22 @@
     "Specs.HttpCaps.lowc_gt",
     "Specs.HttpCaps.ubyte_lowered"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.capitals",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.String.toLowerCase",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with one header field whose name has capitals, from INITIAL: it returns true; the parser is FINISHED with the status line and code, no map, and as its headers an HttpHeaders with that field under the name lowered (a new string) with a List12 of the value; the buffer is past the head. For a locale whose language is a string object that is not the interned \"tr\", \"az\" or \"lt\" (the step lemmas now state that they intern nothing else than \"null input\" and \"HTTP/1.\").",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.parse_oneFieldC"
+   ],
+   "lemmas": []
   }
  ]
 }

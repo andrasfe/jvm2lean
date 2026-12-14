@@ -406,6 +406,14 @@ structure Kept (h H : Heap) (p b : Nat) : Prop where
   grows : h.size ≤ H.size
   mirrors : H.mirrors = h.mirrors
 
+theorem intern_lookup' {h : Heap} {s : String} {u : List Nat} (hu : u ≠ utf16 s) :
+    (h.intern s).2.strings.lookup u = h.strings.lookup u := by
+  unfold Heap.intern Heap.internUnits
+  split
+  · rfl
+  · simp only [Heap.newStringUnits, List.lookup, show (u == utf16 s) = false by simp [hu]]
+    rfl
+
 theorem intern_mirrors (h : Heap) (s : String) : (h.intern s).2.mirrors = h.mirrors := by
   unfold Heap.intern Heap.internUnits
   split
@@ -561,7 +569,8 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
         pfs'.size = pfs.size ∧ pfs'[4]? = pfs[4]? ∧
         pfs'[5]? = some (.long ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length))) ∧
         (∃ nsb nva, pfs'[0]? = some (.ref (.addr nsb)) ∧ SB h' nsb nva [] ∧ h.size ≤ nsb ∧ h.size ≤ nva)) ∧
-      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ Kept h h' p b := by
+      (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧ Kept h h' p b ∧
+      (∀ u, u ≠ utf16 "HTTP/1." → h'.strings.lookup u = h.strings.lookup u) := by
   -- the objects
   have hbo := hB.obj
   have npb : p ≠ b := fun e => by rw [e, hbo] at hp; cases hp
@@ -702,7 +711,7 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
   have f4_2 : pfs4[2]? = some (.int code) := setIf_self (by rw [sz3]; omega)
   have hst9 : H9.staticsOf? 12181 = some vs := by
     simp only [H9, Heap.put, Heap.staticsOf?]; rw [k8.statics]; exact hst
-  refine ⟨H10, ?_, ⟨pfs5, S1, S1 + 1, d1, ?_, ?_, ?_, hu, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  refine ⟨H10, ?_, ⟨pfs5, S1, S1 + 1, d1, ?_, ?_, ?_, hu, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · -- the run
     refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«readStatusLineFeed».correct _ _ _ h _).2 ?_)
     dsimp only [H10, H9, H7, H6, H5, H4, H3, H1, pfs5, pfs4, pfs3, pfs2, pfs1, S1, code] at h1p h2p h3p h4p h5p h6p h7p h8p h9p f1_1 f1_5 f3_1 f4_2 hsw hlen3 hlen7 hsub hpi hst9 hts ⊢
@@ -794,5 +803,10 @@ theorem readStatusLineFeed_runs (env : Env) {h : Heap} {p b hb sbA va : Nat} {cs
     have hhbs : hb < H1.size := by rw [hs1]; exact get?_lt hB.fdata
     exact ⟨_, hB1.frame (chain b hbs (Ne.symm npb)) (chain hb hhbs (Ne.symm nphb))⟩
   · exact (k8.put p _ (Or.inl rfl)).put p _ (Or.inl rfl)
+  · intro u hu
+    show H8.strings.lookup u = h.strings.lookup u
+    rw [fr8.strings]
+    show (H6.intern "HTTP/1.").2.strings.lookup u = h.strings.lookup u
+    rw [intern_lookup' hu, str6]
 
 end Specs.HttpStatusLine

@@ -1605,11 +1605,11 @@ theorem fieldsSame_runs (env : Env) {h : Heap} {p sbA va b hb m e0 f loc cmp noh
     · rw [setIf_other (by decide)]; exact setIf_self (by simp; omega)
   have hr4 : SBReady g4 := hR.sb.of_statics st4 dn4
   -- (2) the rest of the second line, to its CR
-  obtain ⟨g5, r5, af5, sb5, ⟨fs5, hB5⟩, s5, d5, o5, m5⟩ := readResumeHeader_runs (n := n2) env hr4 P4 hx8 sb4 hB4
+  obtain ⟨g5, r5, af5, sb5, ⟨fs5, hB5⟩, s5, d5, o5, m5, -⟩ := readResumeHeader_runs (n := n2) env hr4 P4 hx8 sb4 hB4
     ⟨npb, nphb, by omega, by omega, by omega, by omega⟩ hline hcr (by omega) (by simp; omega) (by simpa using hM2)
   have P5 := P4.after af5 s5
   -- (3) its LF
-  obtain ⟨g6, r6, af6, sb6, ⟨fs6, hB6⟩, s6, d6, o6, m6⟩ := resumeOrLF_lf env P5 (setIf_self (by simp; omega)) hx9 h89 hx10
+  obtain ⟨g6, r6, af6, sb6, ⟨fs6, hB6⟩, s6, d6, o6, m6, -⟩ := resumeOrLF_lf env P5 (setIf_self (by simp; omega)) hx9 h89 hx10
     sb5 hB5 (by omega) (by rw [show pos + 1 + n2 + 1 + off = pos + n2 + 2 + off by omega]; exact hlf)
     ⟨npb, nphb, by omega, by omega⟩
   have P6 := P5.after af6 s6
@@ -1901,7 +1901,7 @@ theorem parse_sameName (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh 
   -- (3) STATUS_LINE_FOUND_CR: the status line's LF
   have hlenS := lineFrom_length data (pos + off) n0
   obtain ⟨H2, r2, ⟨pfs2, S1, va1, d1, h2p, f2_1, hsf2, hu2, f2_2, f2_6, sz2, f2_4, f2_5, ⟨nsb, nva, f2_0, hsb2, gn1, gn2⟩⟩,
-    ⟨fs2, B2⟩, k2⟩ := readStatusLineFeed_runs env hR1.sb hrD1 hR1.arrays hl1 h1p (by simp; omega)
+    ⟨fs2, B2⟩, k2, -⟩ := readStatusLineFeed_runs env hR1.sb hrD1 hR1.arrays hl1 h1p (by simp; omega)
       (by rw [setIf_other (by decide), setIf_other (by decide)]; exact hP.sb)
       (by rw [setIf_other (by decide), setIf_other (by decide)]; exact hP.size) (setIf_self (by simp; omega))
       (by rw [soH1]; exact hP.st) v3 (by simpa using n12) v4 sb1 (by rw [hlenS]; exact hn0) hpre hdig h100 B1 (by omega)
@@ -1920,7 +1920,7 @@ theorem parse_sameName (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh 
   have hS2 : StatesOK H2 vs := hS1.keep (fun a fs ha => by
     rw [k2.objs a (get?_lt ha) (ne_obj ha h1p (by decide)) (ne_obj ha B1.obj (by decide))]; exact ha)
   -- (4) STATUS_LINE_END: the field's first character
-  obtain ⟨H3, r3, af3, sb3, ⟨fs3, B3⟩, st3, dn3, o3, mi3⟩ := maybeStartHeaders_char env (k2.sbReady hR1.sb) hP2 v7 hsb2 B2
+  obtain ⟨H3, r3, af3, sb3, ⟨fs3, B3⟩, st3, dn3, o3, mi3, -⟩ := maybeStartHeaders_char env (k2.sbReady hR1.sb) hP2 v7 hsb2 B2
     (by omega) (by rw [show pos + n0 + 1 + 1 + off = pos + n0 + 2 + off by omega]; exact hc0) (by simp)
     (by simpa using hok) ⟨npb, nphb, nbn, nbv', nhn, nhv'⟩
   have hP3 := hP2.after af3 st3
@@ -1928,7 +1928,7 @@ theorem parse_sameName (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh 
     rw [o3 a (ne_obj ha h2p (by decide)) (ne_obj ha B2.obj (by decide)) (by obtain ⟨_, o, _⟩ := hsb2.obj; exact ne_obj ha o (by decide))
       (by obtain ⟨_, o, _⟩ := hsb2.arr; intro e; rw [e, o] at ha; cases ha)]; exact ha)
   -- (5) HEADER: the rest of its line, up to its CR
-  obtain ⟨H4, r4, af4, sb4, ⟨fs4, B4⟩, st4, dn4, o4, mi4⟩ := readResumeHeader_runs (n := n) env
+  obtain ⟨H4, r4, af4, sb4, ⟨fs4, B4⟩, st4, dn4, o4, mi4, -⟩ := readResumeHeader_runs (n := n) env
     ((k2.sbReady hR1.sb).of_statics st3 dn3) hP3 v8 sb3 B3 ⟨npb, nphb, nbn, nbv', nhn, nhv'⟩
     (by intro i hi; rw [show pos + n0 + 1 + 1 + 1 + off + i = pos + n0 + 3 + off + i by omega]; exact hline i hi)
     (by rw [show pos + n0 + 1 + 1 + 1 + off + n = pos + n0 + 3 + off + n by omega]; exact hcr) (by omega)
@@ -1942,7 +1942,7 @@ theorem parse_sameName (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh 
       (by obtain ⟨_, o, _⟩ := sb3.arr; intro e; rw [e, o] at ha; cases ha)]; exact ha)
   -- (6) HEADER_FOUND_CR: its LF
   have n89 : (s8 : Nat) ≠ s9 := by have := hS.ne (by omega) (by omega) (show 8 ≠ 9 by decide) v8 v9; simpa using this
-  obtain ⟨H5, r5, af5, sb5, ⟨fs5, B5⟩, st5, dn5, o5, mi5⟩ := resumeOrLF_lf env hP4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) v9
+  obtain ⟨H5, r5, af5, sb5, ⟨fs5, B5⟩, st5, dn5, o5, mi5, -⟩ := resumeOrLF_lf env hP4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) v9
     (by simpa using n89) v10 sb4 B4 (by omega)
     (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + off = pos + n0 + 3 + n + 1 + off by omega]; exact hlf1) ⟨npb, nphb, nbn, nbv'⟩
   have hP5 := hP4.after af5 st5

@@ -56,7 +56,7 @@ theorem head_noFields (env : Env) {h : Heap} {p b hb sbA va m e0 cmp noh filt : 
   have nmp : m ≠ p := fun e => by rw [e, hP.obj] at hm; cases hm
   -- (1) the status line's LF
   obtain ⟨h1, r1, ⟨pfs1, S1, va1, d1, h1p, f1_1, hsf1, hu1, f1_2, f1_6, sz1, f1_4, f1_5, ⟨nsb, nva, f1_0, hsb1, -, -⟩⟩,
-    ⟨fs1, hB1⟩, k1⟩ := readStatusLineFeed_runs env hrS hrD hA hl hP.obj hpsz hP.sb hP.size hp6 hP.st hy hxy hz hsb hlen hpre
+    ⟨fs1, hB1⟩, k1, -⟩ := readStatusLineFeed_runs env hrS hrD hA hl hP.obj hpsz hP.sb hP.size hp6 hP.st hy hxy hz hsb hlen hpre
       hdig h100 hB (by omega) hlf
   have hso1 : ∀ c, h1.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k1.statics]
   have hP1 : Parser h1 p nsb pfs1 _ MAX vs :=

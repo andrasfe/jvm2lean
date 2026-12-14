@@ -260,7 +260,10 @@ two buckets in order (`forEach_two`), and the `TreeMap` gets a second entry unde
 (`TreeMap.put` through `addEntry` and `fixAfterInsertion`, with `compareToIgnoreCase` on names
 that differ). `Specs/HttpRepeat.lean` covers a name given twice (`parse_sameName`): the second
 line's value goes into the first's list (`computeIfAbsent` finds the name by `String.equals`),
-and `HttpHeaders.of` makes one entry with a `List12` of both values. The evidence is in
+and `HttpHeaders.of` makes one entry with a `List12` of both values. `Specs/HttpCaps.lean`
+covers a name with capitals (`parse_oneFieldC`): `toLowerCase` makes a new string
+(`toLowerCase_caps`, through `Locale.getLanguage` and the interned `"tr"`, `"az"`, `"lt"`), and the
+field is filed under it. The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
