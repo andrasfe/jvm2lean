@@ -728,6 +728,17 @@
     216
    ],
    "quote": "if (responseCode < 100) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.Utils.isValidName.loop",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/common/Utils.java",
+   "lines": [
+    504,
+    508
+   ],
+   "quote": "for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255 || !tchar[c]) { return false; } }"
   }
  ],
  "claims": [
@@ -2587,6 +2598,21 @@
     "Specs.HttpProto.latinLitOK_of_kept",
     "Specs.HttpProto.readStatusLineFeed_lowCode",
     "Specs.HttpProto.readStatusLineFeed_short"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.badName",
+   "method": "jdk/internal/net/http/common/Utils.isValidName:(Ljava/lang/String;)Z",
+   "evidence": [
+    "jdk.Utils.isValidName.loop"
+   ],
+   "statement": "Utils.isValidName(name) of a LATIN1 string with a character whose entry in Utils.tchar is false — the characters before it all tchars — returns false.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadName.isValidName_bad"
+   ],
+   "lemmas": [
+    "Specs.HttpBadName.name_loop_bad"
    ]
   }
  ]
