@@ -849,6 +849,17 @@
     305
    ],
    "quote": "String value = headerString.substring(idx + 1).trim(); if (!Utils.isValidValue(value)) { throw protocolException(\"Invalid header value \\\"%s: %s\\\"\", name, value); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badTrailing",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    193,
+    197
+   ],
+   "quote": "char c = state == State.STATUS_LINE_FOUND_LF ? LF : get(input); if (c != LF) { throw protocolException(\"Bad trailing char, \\\"%s\\\", when parsing status line, \\\"%s\\\"\", c, sb.toString()); }"
   }
  ],
  "claims": [
@@ -2918,6 +2929,24 @@
     "Specs.HttpBadValue.BadValuePre.one",
     "Specs.HttpBadValue.lineFrom_rep_gen",
     "Specs.HttpBadValue.resumeOrSecondCR_badValue"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.badTrailing",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.badTrailing",
+    "jdk.Character.valueOf",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Character.toString"
+   ],
+   "statement": "readStatusLineFeed(input) in state STATUS_LINE_FOUND_CR on a character c other than LF, below 128, the status line read so far in a StringBuilder of any capacity: the parser throws a new ProtocolException whose detailMessage is a new string Bad trailing char, \", c, \", when parsing status line, \", the line, \" — Character.valueOf(c) and sb.toString() its two arguments. Nothing else that was there changes but the buffer.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadTrail.readStatusLineFeed_badTrailing"
+   ],
+   "lemmas": [
+    "Specs.HttpBadTrail.trailFmt_facts"
    ]
   }
  ]
