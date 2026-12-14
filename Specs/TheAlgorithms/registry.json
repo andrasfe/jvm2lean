@@ -1265,16 +1265,22 @@
    "evidence": [
     "jdk.CharSequence.toString"
    ],
-   "statement": "toString() of a LATIN1 builder of any capacity (SBC) with one or more characters and room for one more (so of every builder that has grown): a new string (LATIN1) at the heap's end with exactly those characters, in a new array (Arrays.copyOfRange of the builder's array, of any length), changing no object that was there before. With length(), getValue() and isLatin1() of such a builder.",
+   "statement": "toString() of a LATIN1 builder of any capacity (SBC) with one or more characters: a new string (LATIN1) at the heap's end with exactly those characters, in a new array (Arrays.copyOfRange of the builder's array, of any length), changing no object that was there before. With length(), getValue() and isLatin1() of such a builder. A builder with room takes Arrays.copyOfRange's copy; a full one (as many characters as its array has bytes) takes its clone(), which copyOfRange makes for the whole array (the model's Object.clone of a byte array).",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.JDKString.sbc_toString"
+    "Specs.JDKString.sbc_toString",
+    "Specs.JDKString.sbc_toString_full"
    ],
    "lemmas": [
     "Specs.JDKString.copyOfRange_any",
     "Specs.JDKString.sbc_getValue",
     "Specs.JDKString.sbc_isLatin1",
-    "Specs.JDKString.sbc_length"
+    "Specs.JDKString.sbc_length",
+    "Specs.JDKString.SBGrowProg.clone",
+    "Specs.JDKString.SBGrowProg.cloneSel",
+    "Specs.JDKString.clone_bytes_runs",
+    "Specs.JDKString.copyOfRange_full",
+    "Specs.JDKString.nativeCall_clone"
    ]
   }
  ]
