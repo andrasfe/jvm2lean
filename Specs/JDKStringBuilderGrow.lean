@@ -322,7 +322,7 @@ theorem sbc_append {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGrowRead
     (hsb : SBC h b va cs cap) (c : Nat) (hc : c < 256) (hgrow : 2 * cap + 2 ≤ softMax) :
     ∃ h' va', Runs Q (.invoke (.virtual 9730) [.ref (.addr b), .int (BitVec.ofNat 32 c)] h)
         (.returned (some (.ref (.addr b))) h') ∧ SBC h' b va' (cs ++ [c]) (capAfter cs.length cap) ∧
-      h.size ≤ h'.size ∧ (∀ a, a < h.size → a ≠ b → a ≠ va → h'.get? a = h.get? a) ∧
+      (va' = va ∨ h.size ≤ va') ∧ h.size ≤ h'.size ∧ (∀ a, a < h.size → a ≠ b → a ≠ va → h'.get? a = h.get? a) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
   have hgrow' : 2 * cap + 2 ≤ 2147483639 := hgrow
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
@@ -363,7 +363,7 @@ theorem sbc_append {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGrowRead
   · -- with room
     have g1 : (h.put va (.iarr .byte (data.setIfInBounds (BitVec.toNat (BitVec.ofNat 32 cs.length)) (byteOfChar c)))).get? b =
         some (.obj 2314 fs) := by rw [get?_put_ne hsb.ne]; exact hobj
-    refine ⟨appended h b va fs data cs.length c, va, pre _ _ rfl ?_, ?_, by simp [appended, size_put], ?_, rfl, rfl, rfl, rfl⟩
+    refine ⟨appended h b va fs data cs.length c, va, pre _ _ rfl ?_, ?_, Or.inl rfl, by simp [appended, size_put], ?_, rfl, rfl, rfl, rfl⟩
     · have hf : decide (data.size < cs.length + 1) = false := by simp; omega
       simp only [hf, Bool.cond_false, decide_true, Bool.cond_true]
       simp only [AReaches, java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».step,
@@ -440,7 +440,7 @@ theorem sbc_append {Q : Program} (hQ : SBGrowProg Q) {h : Heap} (hr : SBGrowRead
     have H3A : H3.get? h.size = some (.iarr .byte dataC) := by rw [eH3, get?_put_ne (Ne.symm hbA), get?_put_ne (Ne.symm hbA)]; exact H1A
     have stH3 : H3.statics = h.statics := by rw [eH3, eH1]; rfl
     have dnH3 : H3.done = h.done := by rw [eH3, eH1]; rfl
-    refine ⟨H5, h.size, pre _ _ rfl ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨H5, h.size, pre _ _ rfl ?_, ?_, Or.inr (Nat.le_refl _), ?_, ?_, ?_, ?_, ?_, ?_⟩
     · have hf : decide (data.size < cs.length + 1) = true := by simp; omega
       simp only [hf, Bool.cond_true, show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
       simp only [AReaches, java_lang_AbstractStringBuilder.«append_C_Ljava_lang_AbstractStringBuilder».step,

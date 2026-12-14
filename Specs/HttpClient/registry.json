@@ -2659,6 +2659,31 @@
     "Specs.HttpBadName.iter_10_threw",
     "Specs.HttpBadName.latinLit_keep4"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.long",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readResumeStatusLine:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.AbstractStringBuilder.newCapacity"
+   ],
+   "statement": "Lines longer than the builder's first array: readResumeStatusLine on a status line of n characters (no CR or LF) and a CR, with the parser's StringBuilder of any capacity cap, puts the characters into the builder — growing it as append(char) does when it is full, so its array is the first one or a new one at the heap's end and its capacity at most max(cap, 2 * length) — moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; nothing else below the heap's start changes but the parser, the buffer and the builder.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpLong.readResumeStatusLineC"
+   ],
+   "lemmas": [
+    "Specs.HttpLong.ReadC.buf",
+    "Specs.HttpLong.ReadC.done",
+    "Specs.HttpLong.ReadC.grows",
+    "Specs.HttpLong.ReadC.mirrors",
+    "Specs.HttpLong.ReadC.others",
+    "Specs.HttpLong.ReadC.parser",
+    "Specs.HttpLong.ReadC.sb",
+    "Specs.HttpLong.ReadC.statics",
+    "Specs.HttpLong.ReadC.strs",
+    "Specs.HttpLong.status_loopC"
+   ]
   }
  ]
 }
