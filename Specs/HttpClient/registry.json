@@ -2935,15 +2935,17 @@
    "id": "Http1HeaderParser.badTrailing",
    "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
    "evidence": [
-    "jdk.Http1HeaderParser.badTrailing",
+    "jdk.Character.toString",
     "jdk.Character.valueOf",
-    "jdk.Http1HeaderParser.protocolException",
-    "jdk.Character.toString"
+    "jdk.Http1HeaderParser.badTrailing",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException"
    ],
-   "statement": "readStatusLineFeed(input) in state STATUS_LINE_FOUND_CR on a character c other than LF, below 128, the status line read so far in a StringBuilder of any capacity: the parser throws a new ProtocolException whose detailMessage is a new string Bad trailing char, \", c, \", when parsing status line, \", the line, \" — Character.valueOf(c) and sb.toString() its two arguments. Nothing else that was there changes but the buffer.",
+   "statement": "readStatusLineFeed(input) in state STATUS_LINE_FOUND_CR on a character c other than LF, below 128, the status line read so far in a StringBuilder of any capacity: the parser throws a new ProtocolException whose detailMessage is a new string Bad trailing char, \", c, \", when parsing status line, \", the line, \" — Character.valueOf(c) and sb.toString() its two arguments. Nothing else that was there changes but the buffer. So parse(input) on a new parser, the buffer holding a status line of 1 to 15 characters, CR and a character other than LF (below 128), throws that exception.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpBadTrail.readStatusLineFeed_badTrailing"
+    "Specs.HttpBadTrail.readStatusLineFeed_badTrailing",
+    "Specs.HttpBadTrail.parse_badTrailing"
    ],
    "lemmas": [
     "Specs.HttpBadTrail.trailFmt_facts"
