@@ -645,4 +645,67 @@ theorem iterator_runs (env : Env) {h : Heap} {al : Nat} {lf : Array Value} {mc :
     .ref .null])).size by rw [size_alloc]; omega), put_put, alloc_put_self]
   exact ARun.halt
 
+/-- **`it.hasNext()`** (through `Iterator`): whether the cursor is not at the list's size. -/
+theorem hasNext_runs (env : Env) {h : Heap} {it al : Nat} {lf : Array Value} {c lr emc k : I32}
+    (hit : h.get? it = some (.obj 3419 (itrOf c lr emc al))) (hal : h.get? al = some (.obj 3417 lf))
+    (hk : lf[2]? = some (.int k)) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3603 18762) [.ref (.addr it)] h)
+      (.returned (some (.int ((bif decide (c = k) then 0#32 else 1#32) &&& 1#32))) h) := by
+  refine runs_interface_of_select hit rfl (show (GenHttp.Prog env).select 3419 18762 = some 17043 by kernel_rfl)
+    (GenHttp.java_util_ArrayList_S_Itr.«hasNext».at_prog env) rfl ((GenHttp.java_util_ArrayList_S_Itr.«hasNext».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList_S_Itr.«hasNext».step, GenHttp.java_util_ArrayList_S_Itr.«hasNext».step_b0, Heap.withField, Heap.withObj, hit, hal, hk, RetTy.proj,
+    show (itrOf c lr emc al)[0]? = some (.int c) from rfl, show (itrOf c lr emc al)[3]? = some (.ref (.addr al)) from rfl]
+  cases hck : decide (c = k)
+  · simp only [Bool.cond_false]; refine ARun.jump ?_
+    simp only [GenHttp.java_util_ArrayList_S_Itr.«hasNext».step, GenHttp.java_util_ArrayList_S_Itr.«hasNext».step_b6]; refine ARun.jump ?_
+    simp only [GenHttp.java_util_ArrayList_S_Itr.«hasNext».step, GenHttp.java_util_ArrayList_S_Itr.«hasNext».step_b9]; exact ARun.halt
+  · simp only [Bool.cond_true]; refine ARun.jump ?_
+    simp only [GenHttp.java_util_ArrayList_S_Itr.«hasNext».step, GenHttp.java_util_ArrayList_S_Itr.«hasNext».step_b8]; refine ARun.jump ?_
+    simp only [GenHttp.java_util_ArrayList_S_Itr.«hasNext».step, GenHttp.java_util_ArrayList_S_Itr.«hasNext».step_b9]; exact ARun.halt
+
+/-- **`it.next()`** (through `Iterator`) with an element left: the element at the cursor; the cursor
+    moves on, `lastRet` is the element's index. -/
+theorem next_runs (env : Env) {h : Heap} {it al ea : Nat} {lf : Array Value} {arr : Array Ref} {lr mc : I32} {c k : Nat}
+    (hit : h.get? it = some (.obj 3419 (itrOf (BitVec.ofNat 32 c) lr mc al))) (hal : h.get? al = some (.obj 3417 lf))
+    (h0 : lf[0]? = some (.int mc)) (h1 : lf[1]? = some (.ref (.addr ea))) (hk : lf[2]? = some (.int (BitVec.ofNat 32 k)))
+    (hea : h.get? ea = some (.rarr (.cls 0) arr)) (hck : c < k) (hca : c < arr.size) (hsz : arr.size < 2 ^ 31)
+    (hks : k < 2 ^ 31) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3603 18763) [.ref (.addr it)] h)
+      (.returned (some (.ref (arr.getD c .null)))
+        (h.put it (.obj 3419 (itrOf (BitVec.ofNat 32 (c + 1)) (BitVec.ofNat 32 c) mc al)))) := by
+  have hitl := get?_lt hit
+  have hne : it ≠ ea := by intro e; rw [e, hea] at hit; cases hit
+  refine runs_interface_of_select hit rfl (show (GenHttp.Prog env).select 3419 18763 = some 17044 by kernel_rfl)
+    (GenHttp.java_util_ArrayList_S_Itr.«next».at_prog env) rfl ((GenHttp.java_util_ArrayList_S_Itr.«next».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList_S_Itr.«next».step, GenHttp.java_util_ArrayList_S_Itr.«next».step_b0]
+  have hcf : Runs (GenHttp.Prog env) (.invoke (.virtual 17041) [.ref (.addr it)] h) (.returned none h) := by
+    refine runs_virtual_of_select hit (show (GenHttp.Prog env).select 3419 17041 = some 17041 by kernel_rfl)
+      (GenHttp.java_util_ArrayList_S_Itr.«checkForComodification».at_prog env) rfl ((GenHttp.java_util_ArrayList_S_Itr.«checkForComodification».correct _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_util_ArrayList_S_Itr.«checkForComodification».step, GenHttp.java_util_ArrayList_S_Itr.«checkForComodification».step_b0, Heap.withField, Heap.withObj, hit, hal, h0, RetTy.proj,
+      show (itrOf (BitVec.ofNat 32 c) lr mc al)[3]? = some (.ref (.addr al)) from rfl,
+      show (itrOf (BitVec.ofNat 32 c) lr mc al)[2]? = some (.int mc) from rfl, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_ArrayList_S_Itr.«checkForComodification».step, GenHttp.java_util_ArrayList_S_Itr.«checkForComodification».step_b10]
+    exact ARun.halt
+  refine ARun.callRet hcf rfl ?_
+  have lt1 : BitVec.slt (BitVec.ofNat 32 c) (BitVec.ofNat 32 k) = true := by
+    simp [BitVec.slt_eq_decide, toInt_ofNat_small (show c < 2 ^ 31 by omega), toInt_ofNat_small hks]; omega
+  simp only [Heap.withField, Heap.withObj, hit, hal, hk, RetTy.proj, lt1, Bool.cond_true,
+    show (itrOf (BitVec.ofNat 32 c) lr mc al)[0]? = some (.int (BitVec.ofNat 32 c)) from rfl,
+    show (itrOf (BitVec.ofNat 32 c) lr mc al)[3]? = some (.ref (.addr al)) from rfl]
+  refine ARun.jump ?_
+  have lt2 : BitVec.slt (BitVec.ofNat 32 c) (BitVec.ofNat 32 arr.size) = true := by
+    simp [BitVec.slt_eq_decide, toInt_ofNat_small (show c < 2 ^ 31 by omega), toInt_ofNat_small hsz]; omega
+  simp only [GenHttp.java_util_ArrayList_S_Itr.«next».step, GenHttp.java_util_ArrayList_S_Itr.«next».step_b14, Heap.withField, Heap.withObj, hit, hal, h1, RetTy.proj, Heap.withArrLen, hea, lt2,
+    Bool.cond_true, show (itrOf (BitVec.ofNat 32 c) lr mc al)[3]? = some (.ref (.addr al)) from rfl]
+  refine ARun.jump ?_
+  have hib : inBounds (BitVec.ofNat 32 c) arr.size = true := inBounds_ofNat c arr.size hca hsz
+  simp only [GenHttp.java_util_ArrayList_S_Itr.«next».step, GenHttp.java_util_ArrayList_S_Itr.«next».step_b26, Heap.withObj, Heap.withRArr, hit, get?_put_self hitl, put_put,
+    get?_put_ne (Ne.symm hne), hea, hib, Bool.cond_true]
+  have e1 : BitVec.ofNat 32 c + 1#32 = BitVec.ofNat 32 (c + 1) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have e2 : (BitVec.ofNat 32 c).toNat = c := by simp [BitVec.toNat_ofNat]; omega
+  rw [e1, e2]
+  exact ARun.halt
+
 end Specs.HttpFormat

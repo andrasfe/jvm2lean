@@ -2117,14 +2117,16 @@
    "evidence": [
     "jdk.Formatter.format.loop"
    ],
-   "statement": "list.iterator() of an ArrayList (through List), whose modCount is mc: a new ArrayList.Itr at the heap's end, before the first element (cursor 0, lastRet -1, expectedModCount mc). Formatter.format walks the pieces parse made with it.",
+   "statement": "list.iterator() of an ArrayList (through List), whose modCount is mc: a new ArrayList.Itr at the heap's end, before the first element (cursor 0, lastRet -1, expectedModCount mc). Formatter.format walks the pieces parse made with it. it.hasNext() is whether the cursor is not at the list's size; it.next() with an element left returns the element at the cursor (after checkForComodification finds the list unchanged), moves the cursor on and records lastRet.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.iterator_runs"
    ],
    "lemmas": [
     "Specs.HttpFormat.alloc_put_self",
-    "Specs.HttpFormat.push_set"
+    "Specs.HttpFormat.push_set",
+    "Specs.HttpFormat.hasNext_runs",
+    "Specs.HttpFormat.next_runs"
    ]
   }
  ]
