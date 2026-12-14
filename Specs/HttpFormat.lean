@@ -12,6 +12,7 @@ import GenHttp.Facts.java_util_Locale
 import GenHttp.Facts.java_util_ArrayList_S_Itr
 import GenHttp.Facts.java_util_ArrayList
 import GenHttp.Facts.jdk_internal_util_Preconditions
+import GenHttp.Facts.java_lang_AbstractStringBuilder
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -777,5 +778,43 @@ theorem arraycopyAt_runs (env : Env) {h : Heap} (hsys : h.started 2322 = true) {
       toInt_ofNat_small (show n < 2 ^ 31 by omega)]; omega
   simp [hs, hd, hr, hsn, hdn, hnn, NativeResult.keepDone]
   rfl
+
+/-- `s.value()` of a string: its array. -/
+theorem strValue_runs (env : Env) {h : Heap} {a va : Nat} {coder : I32} {data : Array I32} (hf : StrFields h a va coder data) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 9678) [.ref (.addr a)] h) (.returned (some (.ref (.addr va))) h) := by
+  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
+  refine runs_virtual_of_select hobj (show (GenHttp.Prog env).select 1 9678 = some 9678 by kernel_rfl)
+    (GenHttp.java_lang_String.«value».at_prog env) rfl ((GenHttp.java_lang_String.«value».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_String.«value».step, GenHttp.java_lang_String.«value».step_b0, Heap.withField, Heap.withObj, hobj, h0, RetTy.proj]
+  exact ARun.halt
+
+/-- **`appendChars(value, LATIN1, count, s, off, end)`** of a `LATIN1` string: the bytes of `s`
+    from `off` to `end` copied into `value` at `count`; `value` returned. -/
+theorem appendChars_latin1 (env : Env) {h : Heap} {v a sva : Nat} {d data : Array I32} (hr : SBReady h)
+    (hv : h.get? v = some (.iarr .byte d)) (hf : StrFields h a sva 0#32 data) (count off en : Nat)
+    (hoe : off ≤ en) (hen : en ≤ data.size) (hroom : count + (en - off) ≤ d.size) (hd : d.size < 2 ^ 31) :
+    Calls (GenHttp.Prog env) 2169 8260 [.ref (.addr v), .int 0#32, .int (BitVec.ofNat 32 count), .ref (.addr a),
+        .int (BitVec.ofNat 32 off), .int (BitVec.ofNat 32 en)] h
+      (.returned (some (.ref (.addr v))) (h.put v (.iarr .byte (copyWithin data off d count (en - off))))) := by
+  have hQ := sbProg_http env
+  have hs := hf.small
+  rw [GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».calls_iff env _ _ _ _ _ _ h hr.asb]
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step, GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step_b0]
+  refine ARun.callRet (isLatin1B_calls hQ hr) rfl ?_
+  simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step, GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step_b3]
+  refine ARun.callRet (isLatin1_runs hQ.toStrProg hr.str hf) rfl ?_
+  simp only [decide_true, Bool.cond_true, show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step, GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step_b6]
+  refine ARun.callRet (strValue_runs env hf) rfl ?_
+  have esub : BitVec.ofNat 32 en - BitVec.ofNat 32 off = BitVec.ofNat 32 (en - off) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega
+  rw [esub]
+  refine ARun.callRet (arraycopyAt_runs env hr.system hf.arr hv off count (en - off) (by omega) (by omega) hs hd) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step, GenHttp.java_lang_AbstractStringBuilder.«appendChars_ABBILjava_lang_StringII_AB».step_b86]
+  exact ARun.halt
 
 end Specs.HttpFormat
