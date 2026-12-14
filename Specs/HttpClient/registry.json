@@ -2235,7 +2235,8 @@
    ],
    "lemmas": [
     "Specs.HttpFormat.needsNewBuffer_gen",
-    "Specs.HttpFormat.getBytes_latin1"
+    "Specs.HttpFormat.getBytes_latin1",
+    "Specs.HttpFormat.asbAppendString_room"
    ]
   }
  ]

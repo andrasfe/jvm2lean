@@ -1372,4 +1372,42 @@ theorem getBytes_latin1 (env : Env) {h : Heap} {a sva v : Nat} {data d : Array I
   simp only [GenHttp.java_lang_String.«getBytes_ABIB_V».step, GenHttp.java_lang_String.«getBytes_ABIB_V».step_b25]
   exact ARun.halt
 
+/-- **`AbstractStringBuilder.append(str)`** of a `LATIN1` string to a `LATIN1` builder with room:
+    its bytes copied after the builder's characters; `count` grows by its length. -/
+theorem asbAppendString_room (env : Env) {h : Heap} {b va a sva : Nat} {fs : Array Value} {d data : Array I32}
+    {cs : List Nat} (hr : SBGrowReady h)
+    (hb : h.get? b = some (.obj 2314 fs)) (hf0 : fs[0]? = some (.ref (.addr va))) (hf1 : fs[1]? = some (.int 0#32))
+    (hf3 : fs[3]? = some (.int (BitVec.ofNat 32 cs.length)))
+    (hv : h.get? va = some (.iarr .byte d)) (hf : StrFields h a sva 0#32 data)
+    (hroom : cs.length + data.size ≤ d.size) (hd : d.size < 2 ^ 30) :
+    Runs (GenHttp.Prog env) (.invoke (.special 8254) [.ref (.addr b), .ref (.addr a)] h)
+      (.returned (some (.ref (.addr b)))
+        ((h.put va (.iarr .byte (copyWithin data 0 d cs.length data.size))).put b
+          (.obj 2314 (fs.setIfInBounds 3 (.int (BitVec.ofNat 32 cs.length + BitVec.ofNat 32 data.size)))))) := by
+  have hQ := strProg_http env
+  have hbv : b ≠ va := by intro e; rw [e, hv] at hb; cases hb
+  have hbl := get?_lt hb
+  refine runs_special (GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».at_prog env) rfl ((GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b0, show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b5, Heap.withField, Heap.withObj, hb, hf1, hf3, hf0, RetTy.proj]
+  have hlen := length_runs hQ hr.str hf
+  simp only [fieldUnits, decide_true, Bool.cond_true, List.length_map, Array.length_toList] at hlen
+  refine ARun.callRet hlen rfl ?_
+  refine ARun.callRet (coder_runs hQ hr.str hf) rfl ?_
+  have e0 : BitVec.signExtend 32 (BitVec.setWidth 8 ((0#32 : I32) ||| 0#32)) = 0#32 := by decide
+  have esum : BitVec.ofNat 32 cs.length + BitVec.ofNat 32 data.size = BitVec.ofNat 32 (cs.length + data.size) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  rw [e0, esum]
+  have hnb := needsNewBuffer_gen (sbGrowProg_http env) hr.toSBReady hv (by omega) (cs.length + data.size) (by omega)
+  simp only [show decide (d.size < cs.length + data.size) = false by simp; omega, Bool.cond_false] at hnb
+  refine ARun.callRet hnb rfl ?_
+  simp only [decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_String_Ljava_lang_AbstractStringBuilder».step_b46]
+  refine ARun.callRet (getBytes_latin1 env hr.toSBReady hf hv cs.length hroom (by omega)) rfl ?_
+  simp only [Heap.withObj, get?_put_ne hbv, hb]
+  rw [← esum]
+  exact ARun.halt
+
 end Specs.HttpFormat
