@@ -93,6 +93,7 @@ public final class Transcriber {
         "sun/nio/ch/Net.remotePort:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.setIntOption0:(Ljava/io/FileDescriptor;ZIIIZ)V",
         "sun/nio/ch/Net.getIntOption0:(Ljava/io/FileDescriptor;ZII)I", "sun/nio/ch/Net.pollConnect:(Ljava/io/FileDescriptor;J)Z",
         "sun/nio/ch/Net.available:(Ljava/io/FileDescriptor;)I", "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I",
+        "sun/nio/ch/Net.sendOOB:(Ljava/io/FileDescriptor;B)I",
         "sun/nio/ch/SocketDispatcher.read0:(Ljava/io/FileDescriptor;JI)I", "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I",
         "sun/nio/ch/UnixDispatcher.close0:(Ljava/io/FileDescriptor;)V", "sun/nio/ch/UnixDispatcher.preClose0:(Ljava/io/FileDescriptor;)V",
         "sun/nio/ch/IOUtil.makePipe:(Z)J", "sun/nio/ch/IOUtil.write1:(IB)I", "sun/nio/ch/IOUtil.drain:(I)Z", "sun/nio/ch/IOUtil.drain1:(I)I",
