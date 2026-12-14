@@ -5,6 +5,7 @@
 import Specs.Lib
 import Specs.JDK
 import Gen.Facts.com_thealgorithms_maths_GCD
+import Specs.TheAlgorithms.Throws
 import Gen.Entries
 
 open JVM Gen SpecLib
@@ -158,6 +159,25 @@ theorem gcd_negative_throws (env : Env) :
     (∃ a h', Calls (Prog env) cls gcd_II_I.id [.int (-5#32), .int (-3#32)] {} (.threw a h') ∧
       IsExn h' a java_lang_ArithmeticException.cls) :=
   ⟨throws_of_run 100000 (by kernel_rfl), throws_of_run 100000 (by kernel_rfl), throws_of_run 100000 (by kernel_rfl)⟩
+
+/-- Evidence `GCDTest.negative`, for every input: **whenever an argument is negative, the
+    method throws a new `ArithmeticException`** (without a message), in every environment and
+    in every heap in which `ArithmeticException` is initialised and `Throwable`'s statics are
+    as its initialiser leaves them; the objects there were are left as they were. -/
+theorem gcd_negative_throws_all (env : Env) (a b : I32) (h : Heap) (hneg : a.toInt < 0 ∨ b.toInt < 0)
+    (hA : h.started java_lang_ArithmeticException.cls = true) (hT : Throws.ThrowableReady h) :
+    ∃ e Y, Calls (Prog env) cls gcd_II_I.id [.int a, .int b] h (.threw e Y) ∧
+      Throws.ThrewNew h Y java_lang_ArithmeticException.cls e .null := by
+  have hT' : Throws.ThrowableReady (h.alloc (.obj 2173 ((Prog env).fieldsOf 2173))) := hT.of_statics rfl rfl
+  obtain ⟨Y, hrun, fs', hY, hm, hother, -, -, -, -⟩ := Throws.arithInit_runs env hT'
+    (by rw [Throws.arith_fields]; exact Specs.JDKString.get?_alloc_self _ _)
+  refine ⟨h.size, Y, negative_reaches_throw env a b h hneg _ ?_, fs', hY, hm, Nat.le_refl _, fun x hx => ?_⟩
+  · simp only [AReaches, gcd_II_I.step, gcd_II_I.step_b4]
+    refine ARun.initOk (Specs.JDKString.init_of ⟨_, rfl⟩ hA) ?_
+    refine ARun.callRet hrun rfl ?_
+    simp only [Heap.withObj, hY]
+    exact ARun.halt
+  · rw [hother x (by rw [Specs.JDKString.size_alloc]; omega) (by omega), Specs.JDKString.get?_alloc_lt hx]
 
 /-- `gcd_correct`, with the method named by its signature (`JVM.RunsEntry`): the statement
     names no id of the generated program, and reads the same for any program that has the

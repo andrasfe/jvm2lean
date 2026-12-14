@@ -4,6 +4,9 @@
 -/
 import Specs.Lib
 import Gen.Facts.com_thealgorithms_maths_SumOfOddNumbers
+import Specs.TheAlgorithms.Throws
+
+set_option maxRecDepth 100000
 
 open JVM Gen SpecLib
 open Gen.com_thealgorithms_maths_SumOfOddNumbers
@@ -94,5 +97,33 @@ theorem negative_throws (env : Env) :
     ∃ a h', Calls (Prog env) cls sumOfFirstNOddNumbers.id [.int (-1#32)] {} (.threw a h') ∧
       IsExn h' a java_lang_IllegalArgumentException.cls :=
   throws_of_run 100000 (by kernel_rfl)
+
+/-- Evidence `SumOfOddNumbers.negative` (the cited test), for every input: **a negative argument
+    makes the method throw a new `IllegalArgumentException`** whose message is the interned
+    string "n must be non-negative.", in every environment and in every heap in which
+    `IllegalArgumentException` is initialised and `Throwable`'s statics are as its initialiser
+    leaves them; the objects there were are left as they were. -/
+theorem negative_throws_all (env : Env) (n : I32) (h : Heap) (hn : n.toInt < 0)
+    (hI : h.started java_lang_IllegalArgumentException.cls = true) (hT : Throws.ThrowableReady h) :
+    ∃ e Y, Calls (Prog env) cls sumOfFirstNOddNumbers.id [.int n] h (.threw e Y) ∧
+      Throws.ThrewNew h Y java_lang_IllegalArgumentException.cls e
+        (.addr ((h.alloc (.obj 2232 ((Prog env).fieldsOf 2232))).intern "n must be non-negative.").1) := by
+  let H1 := h.alloc (.obj 2232 ((Prog env).fieldsOf 2232))
+  obtain ⟨hs1, hd1, hsz1, hg1⟩ := Throws.intern_facts' H1 "n must be non-negative."
+  have hT' : Throws.ThrowableReady (H1.intern "n must be non-negative.").2 := hT.of_statics hs1 hd1
+  have ha : (H1.intern "n must be non-negative.").2.get? h.size = some (.obj 2232 Throws.fresh) := by
+    rw [hg1 _ (by simp [H1, Specs.JDKString.size_alloc])]
+    simp only [H1]; rw [Throws.illegalArg_fields]; exact Specs.JDKString.get?_alloc_self _ _
+  obtain ⟨Y, hrun, fs', hY, hm, hother, -, -, -, -⟩ := Throws.illegalArgInit_runs env hT' ha
+    (.addr (H1.intern "n must be non-negative.").1)
+  refine ⟨h.size, Y, (negative_reaches_throw env n h hn _).2 ?_, fs', hY, hm, Nat.le_refl _, fun x hx => ?_⟩
+  · simp only [AReaches, sumOfFirstNOddNumbers.step, sumOfFirstNOddNumbers.step_b2]
+    refine ARun.initOk (Specs.JDKString.init_of ⟨_, rfl⟩ hI) ?_
+    refine ARun.callRet hrun rfl ?_
+    simp only [Heap.withObj, hY]
+    exact ARun.halt
+  · have hx1 : x < H1.size := by simp [H1, Specs.JDKString.size_alloc]; omega
+    rw [hother x (by omega) (by omega), hg1 x hx1]
+    simp only [H1]; rw [Specs.JDKString.get?_alloc_lt hx]
 
 end Specs.SumOfOddNumbers

@@ -83,6 +83,19 @@ theorem counterexample (env : Env) :
 theorem claim_refuted : ¬ Claim
 ```
 
+A negative argument throws, for every input and not only for the test's `-1`: the exception's
+constructors (`IllegalArgumentException(String)` down to `Throwable(String)`, its
+`fillInStackTrace()` and the model's native) are proved once, in `Specs/TheAlgorithms/Throws.lean`,
+for every heap in which the classes are ready:
+
+```lean
+theorem negative_throws_all (env : Env) (n : I32) (h : Heap) (hn : n.toInt < 0)
+    (hI : h.started java_lang_IllegalArgumentException.cls = true) (hT : Throws.ThrowableReady h) :
+    ∃ e Y, Calls (Prog env) cls sumOfFirstNOddNumbers.id [.int n] h (.threw e Y) ∧
+      Throws.ThrewNew h Y java_lang_IllegalArgumentException.cls e
+        (.addr ((h.alloc (.obj 2232 ((Prog env).fieldsOf 2232))).intern "n must be non-negative.").1)
+```
+
 The lifted form the proofs are about reads like the source (`Gen/Lift/..._GCD.lean`; the
 call is `Math.abs`, the `sys` leaf is the JVM raising `ArithmeticException`):
 
