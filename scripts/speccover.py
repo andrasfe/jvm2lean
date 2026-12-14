@@ -63,6 +63,10 @@ DOMAINS = {
     "com/thealgorithms/maths/AbsoluteMax.getMaxValue:([I)I":
         [["null"]] + [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in
          ([], [1], [-5], [3, -7, 2], [-3, 3], [3, -3], [2147483647, -2147483647], [-2147483647, 2147483647], [0, 0, -1], [4, -4, 9, -9, 1])],
+    # PalindromeNumber.isPalindrome: n >= 0 (returns_palindrome) and n < 0 (negative_rejected)
+    "com/thealgorithms/maths/PalindromeNumber.isPalindrome:(I)Z":
+        [["int %d" % n] for n in (0, 1, 7, 10, 11, 12, 22, 121, 123, 990, 1001, 2332, 12321, 12345, 123454321,
+                                  1000000001, 1234554321, 2147447412, 2147483647, -1, -121, -2147483648)],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in

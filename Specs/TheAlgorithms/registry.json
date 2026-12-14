@@ -543,6 +543,26 @@
     12
    ],
    "quote": "@throws IllegalArgumentException If the input array is empty or null."
+  },
+  {
+   "id": "PalindromeNumber.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/PalindromeNumber.java",
+   "lines": [
+    21,
+    22
+   ],
+   "quote": "@return {@code true} if {@code n} is palindrome number, otherwise {@code false}"
+  },
+  {
+   "id": "PalindromeNumberTest.negative",
+   "kind": "test",
+   "file": "src/test/java/com/thealgorithms/maths/PalindromeNumberTest.java",
+   "lines": [
+    27,
+    28
+   ],
+   "quote": "IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class, () -> PalindromeNumber.isPalindrome(-1)); Assertions.assertEquals(\"Input parameter must not be negative!\", exception.getMessage());"
   }
  ],
  "claims": [
@@ -1606,6 +1626,44 @@
    ],
    "lemmas": [
     "Specs.AbsoluteMax.b5_throws"
+   ]
+  },
+  {
+   "id": "PalindromeNumber.isPalindrome.returns_palindrome",
+   "method": "com/thealgorithms/maths/PalindromeNumber.isPalindrome:(I)Z",
+   "evidence": [
+    "PalindromeNumber.javadoc.return"
+   ],
+   "statement": "For every int n >= 0, in every environment and every heap, the method returns true exactly when the decimal digits of n read the same in reverse, and leaves the heap as it was. The reversal it computes in int arithmetic may overflow, but it equals n only when the true reversal does: a reversal below 10^10 that agrees with n modulo 2^32 and modulo 9 (the same digits) is n.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.PalindromeNumber.returns_palindrome",
+    "Specs.PalindromeNumber.wrapped_rev_eq"
+   ],
+   "lemmas": [
+    "Specs.PalindromeNumber.loop",
+    "Specs.PalindromeNumber.revAll_mod9",
+    "Specs.PalindromeNumber.revAll_lt",
+    "Specs.PalindromeNumber.eq_of_mods",
+    "Specs.PalindromeNumber.mod32_eq",
+    "Specs.PalindromeNumber.of_mod32",
+    "Specs.PalindromeNumber.wraps_le_two",
+    "Specs.PalindromeNumber.wraps_cases",
+    "Specs.PalindromeNumber.not_once",
+    "Specs.PalindromeNumber.not_twice",
+    "Specs.PalindromeNumber.revAll.eq_def"
+   ]
+  },
+  {
+   "id": "PalindromeNumber.isPalindrome.negative_rejected",
+   "method": "com/thealgorithms/maths/PalindromeNumber.isPalindrome:(I)Z",
+   "evidence": [
+    "PalindromeNumberTest.negative"
+   ],
+   "statement": "For every negative int the method throws a new IllegalArgumentException whose message is the interned string \"Input parameter must not be negative!\", in every environment and in every heap in which IllegalArgumentException is initialised and Throwable's statics are as its initialiser leaves them, leaving the objects there were as they were.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.PalindromeNumber.negative_throws"
    ]
   }
  ]
