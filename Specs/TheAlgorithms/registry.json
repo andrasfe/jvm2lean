@@ -623,6 +623,36 @@
     34
    ],
    "quote": "assertThrows(ArithmeticException.class, () -> GCDRecursion.gcd(negativeValue, 15)); assertThrows(ArithmeticException.class, () -> GCDRecursion.gcd(15, negativeValue));"
+  },
+  {
+   "id": "LeonardoNumber.javadoc.recurrence",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/LeonardoNumber.java",
+   "lines": [
+    6,
+    7
+   ],
+   "quote": "Leonardo numbers are a sequence of numbers defined by the recurrence: L(n) = L(n-1) + L(n-2) + 1, with L(0) = 1 and L(1) = 1"
+  },
+  {
+   "id": "LeonardoNumber.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/LeonardoNumber.java",
+   "lines": [
+    34,
+    34
+   ],
+   "quote": "@return the nth Leonardo Number"
+  },
+  {
+   "id": "LeonardoNumber.javadoc.returnIterative",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/LeonardoNumber.java",
+   "lines": [
+    57,
+    57
+   ],
+   "quote": "@return the nth Leonardo Number"
   }
  ],
  "claims": [
@@ -1810,6 +1840,39 @@
    "verdict": "verified",
    "theorems": [
     "Specs.GCDRecursion.negative_throws"
+   ]
+  },
+  {
+   "id": "LeonardoNumber.leonardoNumber.value",
+   "method": "com/thealgorithms/maths/LeonardoNumber.leonardoNumber:(I)I",
+   "evidence": [
+    "LeonardoNumber.javadoc.recurrence",
+    "LeonardoNumber.javadoc.return"
+   ],
+   "statement": "For every int n >= 0, in every environment and every heap, the recursive method returns L(n) in int arithmetic (L(n) modulo 2^32: from n = 44 on L(n) does not fit in an int and the result wraps), and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.LeonardoNumber.recursive_correct"
+   ],
+   "lemmas": [
+    "Specs.LeonardoNumber.ofNat_sub",
+    "Specs.LeonardoNumber.toInt_ofNat_small"
+   ]
+  },
+  {
+   "id": "LeonardoNumber.leonardoNumberIterative.value",
+   "method": "com/thealgorithms/maths/LeonardoNumber.leonardoNumberIterative:(I)I",
+   "evidence": [
+    "LeonardoNumber.javadoc.recurrence",
+    "LeonardoNumber.javadoc.returnIterative"
+   ],
+   "statement": "For every int n from 0 to Integer.MAX_VALUE - 1, in every environment and every heap, the iterative method returns L(n) in int arithmetic, the same as the recursive one, and leaves the heap as it was. (For Integer.MAX_VALUE its loop i <= n does not end: i overflows.)",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.LeonardoNumber.iterative_correct"
+   ],
+   "lemmas": [
+    "Specs.LeonardoNumber.loop"
    ]
   }
  ]
