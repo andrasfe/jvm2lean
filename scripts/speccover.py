@@ -58,6 +58,11 @@ DOMAINS = {
     "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFaster:(I)I": [["int %d" % n] for n in (100, -100, 0, 12, -12, 123, -123, 1234, -1234, 12345, -12345, 123456, -123456, 1234567, -1234567, 12345678, -12345678, 123456789, -123456789, 987654321, -987654321)],
     # NumberOfDigits.numberOfDigitsFast.zero
     "com/thealgorithms/maths/NumberOfDigits.numberOfDigitsFast:(I)I": [["int 0"]],
+    # AbsoluteMax.empty_or_null_rejected: null and the empty array (and, of the refuted claim's
+    # domain where it holds, arrays without Integer.MIN_VALUE: AbsoluteMax.holds_without_min_value)
+    "com/thealgorithms/maths/AbsoluteMax.getMaxValue:([I)I":
+        [["null"]] + [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in
+         ([], [1], [-5], [3, -7, 2], [-3, 3], [3, -3], [2147483647, -2147483647], [-2147483647, 2147483647], [0, 0, -1], [4, -4, 9, -9, 1])],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in

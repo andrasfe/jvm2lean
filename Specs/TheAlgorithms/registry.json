@@ -533,6 +533,16 @@
     36
    ],
    "quote": "final IntFunction<Integer>[] methods = new IntFunction[] {NumberOfDigits::numberOfDigits, NumberOfDigits::numberOfDigitsFast, NumberOfDigits::numberOfDigitsFaster, NumberOfDigits::numberOfDigitsRecursion};"
+  },
+  {
+   "id": "AbsoluteMax.javadoc.throws",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/AbsoluteMax.java",
+   "lines": [
+    12,
+    12
+   ],
+   "quote": "@throws IllegalArgumentException If the input array is empty or null."
   }
  ],
  "claims": [
@@ -799,10 +809,12 @@
    ],
    "statement": "For a non-empty array the method returns an element whose absolute value is maximal.",
    "verdict": "refuted",
-   "finding": "With Integer.MIN_VALUE in the array the answer is wrong: getMaxValue(Integer.MIN_VALUE, 1) is 1, because Math.abs(Integer.MIN_VALUE) is negative.",
+   "finding": "With Integer.MIN_VALUE in the array the answer is wrong: getMaxValue(Integer.MIN_VALUE, 1) is 1, because Math.abs(Integer.MIN_VALUE) is negative. For every non-empty array, in every heap in which java.lang.Math is initialised, the method returns the element with the greatest Math.abs (ties: the greater element); Math.abs(Integer.MIN_VALUE) is negative, and the claim holds for every array without Integer.MIN_VALUE.",
    "theorems": [
     "Specs.AbsoluteMax.claim_refuted",
-    "Specs.AbsoluteMax.counterexample"
+    "Specs.AbsoluteMax.counterexample",
+    "Specs.AbsoluteMax.returns_best",
+    "Specs.AbsoluteMax.holds_without_min_value"
    ],
    "counterexamples": [
     {
@@ -811,6 +823,12 @@
      ],
      "jvm": "ret int 1 | a0 iarr int 2 -2147483648 1"
     }
+   ],
+   "lemmas": [
+    "Specs.AbsoluteMax.loop",
+    "Specs.AbsoluteMax.jabs_toInt",
+    "Specs.AbsoluteMax.toInt_ofNat_small",
+    "Specs.AbsoluteMax.sle_ofNat"
    ]
   },
   {
@@ -821,7 +839,7 @@
    ],
    "statement": "For n >= 0 the method returns the number with the decimal digits of n in reverse order.",
    "verdict": "refuted",
-   "finding": "Silent int overflow when the reversed number exceeds Integer.MAX_VALUE: reverseNumber(1000000009) is 410065409. For every n >= 0, in every heap, the method returns the reversal modulo 2^32, so the claim holds exactly when the reversal is below 2^31.",
+   "finding": "Silent int overflow when the reversed number exceeds Integer.MAX_VALUE: reverseNumber(1000000009) is 410065409. For every n >= 0, in every heap, the method returns the reversal modulo 2^32, and the claim holds whenever the reversal is below 2^31.",
    "theorems": [
     "Specs.ReverseNumber.claim_refuted",
     "Specs.ReverseNumber.counterexample",
@@ -1567,6 +1585,21 @@
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.NumberOfDigits.fast_zero"
+   ]
+  },
+  {
+   "id": "AbsoluteMax.empty_or_null_rejected",
+   "method": "com/thealgorithms/maths/AbsoluteMax.getMaxValue:([I)I",
+   "evidence": [
+    "AbsoluteMax.javadoc.throws"
+   ],
+   "statement": "For null and for an empty int array the method throws a new IllegalArgumentException whose message is the interned string \"Numbers array cannot be empty or null\", in every environment and in every heap in which IllegalArgumentException is initialised and Throwable's statics are as its initialiser leaves them, leaving the objects there were as they were.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.AbsoluteMax.empty_or_null_throws"
+   ],
+   "lemmas": [
+    "Specs.AbsoluteMax.b5_throws"
    ]
   }
  ]
