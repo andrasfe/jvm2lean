@@ -1385,6 +1385,34 @@
    "lemmas": [
     "Specs.HttpTwo.treeIsEmpty_ne"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.headTwoFields",
+   "method": "jdk/internal/net/http/Http1HeaderParser.resumeOrEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "A head with two header fields, from the status line's LF to its end (LF, line 1, CR LF, line 2, CR LF, CR LF): the parser's nine steps (readStatusLineFeed, maybeStartHeaders, readResumeHeader, resumeOrLF, resumeOrSecondCR, readResumeHeader, resumeOrLF, resumeOrSecondCR, resumeOrEndHeaders) leave it FINISHED with the status line and code, no map, and as its headers an HttpHeaders over a TreeMap of the two fields (each name, the line up to its ':', with a List12 of its value cut of spaces), the field of the lower bucket of the HashMap's table at the root. The names are tchars without capitals, differ, and hash to different buckets of a table of 16.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.head_twoFields"
+   ],
+   "lemmas": [
+    "Specs.HttpTwo.fieldsTwo_runs",
+    "Specs.HttpTwo.resumeOrEndHeaders_lf2",
+    "Specs.HttpTwo.TwoHeader.frame",
+    "Specs.HttpTwo.TwoReady.run",
+    "Specs.HttpTwo.TwoReady.keep",
+    "Specs.HttpTwo.twoReady_mk",
+    "Specs.HttpTwo.twoReady_of_filed2",
+    "Specs.HttpTwo.tab2_facts",
+    "Specs.HttpTwo.fieldFacts_of",
+    "Specs.HttpTwo.byteVals_ranged",
+    "Specs.HttpHeaderAdd.FieldReady.keep3"
+   ]
   }
  ]
 }

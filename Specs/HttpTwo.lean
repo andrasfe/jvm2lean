@@ -18,6 +18,8 @@ namespace Specs.HttpTwo
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeaderField Specs.HttpHeaderMap
   Specs.HttpHeaderAdd Specs.HttpHeadEnd Specs.HttpHeadersOf Specs.PipeIO Specs.JDKBuffer Specs.HttpHeadOne
 
+open Specs.JDKInteger (DigitReady decVal)
+
 theorem mirrors_put (h : Heap) (a : Nat) (o : HeapObj) : (h.put a o).mirrors = h.mirrors := rfl
 
 open GenHttp.java_util_HashMap in
@@ -1896,5 +1898,737 @@ theorem of_two (env : Env) {h : Heap} {m e0 cmp noh filt tb n1 n2 i1 i2 ia kk mo
   refine ARun.callRet (requireNonNull_runs env h m) rfl ?_
   refine ARun.callRet (requireNonNull_runs env h filt) rfl ?_
   exact ARun.callRet hrun rfl ARun.halt
+
+/-! ### The head with two fields -/
+
+/-- What `of_two` needs: a map with two entries, `k1` (with `vs1`) in the lower bucket. -/
+def TwoReady (h : Heap) (m filt k1 vs1 k2 vs2 : Nat) (left : Bool) (x : Ref) : Prop :=
+  ∃ (e0 cmp noh tb n1 n2 i1 i2 ia kk mo mt mu : Nat) (ka1 VL1 va1 vva1 ka2 VL2 va2 vva2 : Nat) (mfs ffs cfs : Array Value) (d varr1 varr2 : Array Ref) (kd1 vd1 kd2 vd2 : Array I32) (mc sz hs1 hs2 vmc1 vmc2 : I32),
+    OfReady h e0 cmp noh ∧
+    h.started 12763 = true ∧
+    h.started 2251 = true ∧
+    h.started 11886 = true ∧
+    h.started 3417 = true ∧
+    h.started 3582 = true ∧
+    h.started 3588 = true ∧
+    h.started 3424 = true ∧
+    h.started 2322 = true ∧
+    h.started 3745 = true ∧
+    h.started 3440 = true ∧
+    h.started 3467 = true ∧
+    StringReady h ∧
+    LatinReady h ia ∧
+    h.get? filt = some (.obj 12764 ffs) ∧
+    h.get? cmp = some (.obj 2312 cfs) ∧
+    h.get? m = some (.obj 3539 mfs) ∧
+    mfs[2]? = some (.ref (.addr tb)) ∧
+    mfs[4]? = some (.int sz) ∧
+    BitVec.sle sz 0#32 = false ∧
+    mfs[5]? = some (.int mc) ∧
+    h.get? tb = some (.rarr (.cls 3548) d) ∧
+    d.size = 16 ∧
+    i1 < i2 ∧
+    i2 < 16 ∧
+    d[i1]? = some (.addr n1) ∧
+    d[i2]? = some (.addr n2) ∧
+    (∀ j, j < 16 → j ≠ i1 → j ≠ i2 → d[j]? = some .null) ∧
+    h.get? n1 = some (.obj 3548 (nodeFields hs1 (.addr k1) (.addr VL1) .null)) ∧
+    h.get? n2 = some (.obj 3548 (nodeFields hs2 (.addr k2) (.addr VL2) .null)) ∧
+    StrFields h k1 ka1 0#32 kd1 ∧
+    0 < kd1.size ∧
+    32 < ubyte kd1 0 ∧
+    32 < ubyte kd1 (kd1.size - 1) ∧
+    h.get? VL1 = some (.obj 3417 (listOf vmc1 va1 1)) ∧
+    h.get? va1 = some (.rarr (.cls 0) varr1) ∧
+    varr1[0]? = some (.addr vs1) ∧
+    2 ≤ varr1.size ∧
+    varr1.size < 2 ^ 31 ∧
+    StrFields h vs1 vva1 0#32 vd1 ∧
+    0 < vd1.size ∧
+    32 < ubyte vd1 0 ∧
+    32 < ubyte vd1 (vd1.size - 1) ∧
+    StrFields h k2 ka2 0#32 kd2 ∧
+    0 < kd2.size ∧
+    32 < ubyte kd2 0 ∧
+    32 < ubyte kd2 (kd2.size - 1) ∧
+    h.get? VL2 = some (.obj 3417 (listOf vmc2 va2 1)) ∧
+    h.get? va2 = some (.rarr (.cls 0) varr2) ∧
+    varr2[0]? = some (.addr vs2) ∧
+    2 ≤ varr2.size ∧
+    varr2.size < 2 ^ 31 ∧
+    StrFields h vs2 vva2 0#32 vd2 ∧
+    0 < vd2.size ∧
+    32 < ubyte vd2 0 ∧
+    32 < ubyte vd2 (vd2.size - 1) ∧
+    ByteVals kd2 ∧
+    ByteVals kd1 ∧
+    kk < kd2.size ∧
+    kk < kd1.size ∧
+    (∀ i < kk, ubyte kd2 i = ubyte kd1 i) ∧
+    ubyte kd2 kk ≠ ubyte kd1 kk ∧
+    ubyte kd2 kk ∈ tchars ∧
+    ubyte kd1 kk ∈ tchars ∧
+    NoCap (ubyte kd2 kk) ∧
+    NoCap (ubyte kd1 kk) ∧
+    EmptyIs h x ∧
+    h.mirrors.lookup (.arr (.cls 0)) = some mo ∧
+    h.mirrors.lookup (.cls 3742) = some mt ∧
+    h.mirrors.lookup (.cls 3467) = some mu ∧
+    mt ≠ mu ∧
+    left = decide (ubyte kd2 kk < ubyte kd1 kk)
+
+theorem TwoReady.run (env : Env) {h : Heap} {m filt k1 vs1 k2 vs2 : Nat} {left : Bool} {x : Ref}
+    (hT : TwoReady h m filt k1 vs1 k2 vs2 left x) :
+    ∃ h' hh, Calls (GenHttp.Prog env) 11884 GenHttp.java_net_http_HttpHeaders.«of».id [.ref (.addr m), .ref (.addr filt)] h
+        (.returned (some (.ref (.addr hh))) h') ∧ Upd h h' [] ∧ TwoHeader h' hh k1 vs1 k2 vs2 left x := by
+  obtain ⟨e0, cmp, noh, tb, n1, n2, i1, i2, ia, kk, mo, mt, mu, ka1, VL1, va1, vva1, ka2, VL2, va2, vva2, mfs, ffs, cfs, d, varr1, varr2, kd1, vd1, kd2, vd2, mc, sz, hs1, hs2, vmc1, vmc2,
+    hR, hU, hM, hI2, hA, hIC, h12, hAr, hS, hE, hCo, hUM, hr, hLR, hf, hc, hm, hm2, hm4, hsz, hm5, htb, hd, hi12, hi2, hd1, hd2, hnull, hn1, hn2, hk1, hk10, hk11, hk12, hVL1, hva1, hv10, hv12, hv1s, hv1, hvd10, hvd11, hvd12, hk2, hk20, hk21, hk22, hVL2, hva2, hv20, hv22, hv2s, hv2, hvd20, hvd21, hvd22, b1, b2, q1, q2, heq, hdiff, t1, t2, c1, c2, hX, hmo, hmt, hmu, hne, hleft⟩ := hT
+  subst hleft
+  exact of_two env hR hU hM hI2 hA hIC h12 hAr hS hE hCo hUM hr hLR hf hc hm hm2 hm4 hsz hm5 htb hd hi12 hi2 hd1 hd2 hnull hn1 hn2 hk1 hk10 hk11 hk12 hVL1 hva1 hv10 hv12 hv1s hv1 hvd10 hvd11 hvd12 hk2 hk20 hk21 hk22 hVL2 hva2 hv20 hv22 hv2s hv2 hvd20 hvd21 hvd22 b1 b2 q1 q2 heq hdiff t1 t2 c1 c2 hX hmo hmt hmu hne
+
+/-- **Carried over** a step that changed only the parser `p` and the buffer `b` (and added
+    objects), keeping the statics, interned strings and class objects. -/
+theorem TwoReady.keep {h h' : Heap} {m filt k1 vs1 k2 vs2 p b : Nat} {left : Bool} {x : Ref} {pfs bfs : Array Value}
+    (hT : TwoReady h m filt k1 vs1 k2 vs2 left x)
+    (hst : h'.statics = h.statics) (hd' : h'.done = h.done) (hmi : h'.mirrors = h.mirrors)
+    (hobj : ∀ a, a < h.size → a ≠ p → a ≠ b → h'.get? a = h.get? a)
+    (hp : h.get? p = some (.obj 12176 pfs)) (hb : h.get? b = some (.obj 2935 bfs)) :
+    TwoReady h' m filt k1 vs1 k2 vs2 left x := by
+  obtain ⟨e0, cmp, noh, tb, n1, n2, i1, i2, ia, kk, mo, mt, mu, ka1, VL1, va1, vva1, ka2, VL2, va2, vva2, mfs, ffs, cfs, d, varr1, varr2, kd1, vd1, kd2, vd2, mc, sz, hs1, hs2, vmc1, vmc2,
+    hR, hU, hM, hI2, hA, hIC, h12, hAr, hS, hE, hCo, hUM, hr, hLR, hf, hc, hm, hm2, hm4, hsz, hm5, htb, hd, hi12, hi2, hd1, hd2, hnull, hn1, hn2, hk1, hk10, hk11, hk12, hVL1, hva1, hv10, hv12, hv1s, hv1, hvd10, hvd11, hvd12, hk2, hk20, hk21, hk22, hVL2, hva2, hv20, hv22, hv2s, hv2, hvd20, hvd21, hvd22, b1, b2, q1, q2, heq, hdiff, t1, t2, c1, c2, hX, hmo, hmt, hmu, hne, hleft⟩ := hT
+  have sted : ∀ c, h'.started c = h.started c := fun c => by simp only [Heap.started, Heap.staticsOf?, hst, hd']
+  have sto : ∀ c, h'.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, hst]
+  have go : ∀ {a c : Nat} {fs : Array Value}, h.get? a = some (.obj c fs) → c ≠ 12176 → c ≠ 2935 →
+      h'.get? a = some (.obj c fs) := fun ha h1 h2 => by
+    rw [hobj _ (get?_lt ha) (ne_obj ha hp h1) (ne_obj ha hb h2)]; exact ha
+  have gr : ∀ {a : Nat} {t : Ty} {xs : Array Ref}, h.get? a = some (.rarr t xs) → h'.get? a = some (.rarr t xs) :=
+    fun ha => by rw [hobj _ (get?_lt ha) (ne_rarr ha hp) (ne_rarr ha hb)]; exact ha
+  have gi : ∀ {a : Nat} {kd : ElemKind} {xs : Array I32}, h.get? a = some (.iarr kd xs) → h'.get? a = some (.iarr kd xs) :=
+    fun ha => by rw [hobj _ (get?_lt ha) (ne_iarr ha hp) (ne_iarr ha hb)]; exact ha
+  have sf : ∀ {a va : Nat} {dd : Array I32}, StrFields h a va 0#32 dd → StrFields h' a va 0#32 dd := fun hf => by
+    obtain ⟨fs, ho, f0, f1⟩ := hf.obj
+    exact ⟨⟨fs, go ho (by decide) (by decide), f0, f1⟩, gi hf.arr, hf.coder01, hf.small, hf.even⟩
+  have oR : OfReady h' e0 cmp noh := by
+    obtain ⟨r1, r2, ⟨svs, s1, s2⟩, ⟨lws, l1, l2, l3⟩, r5, ⟨hvs', v1, v2⟩⟩ := hR
+    exact ⟨by rw [sted]; exact r1, by rw [sted]; exact r2, ⟨svs, by rw [sto]; exact s1, s2⟩, ⟨lws, by rw [sto]; exact l1, l2, gr l3⟩,
+      by rw [sted]; exact r5, ⟨hvs', by rw [sto]; exact v1, v2⟩⟩
+  have oStr : StringReady h' := by
+    obtain ⟨⟨q1, q2, q3⟩, q4, ⟨q5, q6, q7⟩, ⟨q8, q9, q10, q11⟩⟩ := hr
+    exact ⟨⟨q1, by rw [sto]; exact q2, q3⟩, by rw [sted]; exact q4, ⟨q5, by rw [sto]; exact q6, q7⟩, ⟨q8, q9, by rw [sto]; exact q10, q11⟩⟩
+  have oLR : LatinReady h' ia := by
+    obtain ⟨l1, l2, lvs, lfs, l3, l4, l5⟩ := hLR
+    exact ⟨by rw [sted]; exact l1, by rw [sted]; exact l2, lvs, lfs, by rw [sto]; exact l3, l4, go l5 (by decide) (by decide)⟩
+  have oX : EmptyIs h' x := by obtain ⟨xw, x1, x2⟩ := hX; exact ⟨xw, by rw [sto]; exact x1, x2⟩
+  exact ⟨e0, cmp, noh, tb, n1, n2, i1, i2, ia, kk, mo, mt, mu, ka1, VL1, va1, vva1, ka2, VL2, va2, vva2, mfs, ffs, cfs, d, varr1, varr2, kd1, vd1, kd2, vd2, mc, sz, hs1, hs2, vmc1, vmc2,
+    oR, by rw [sted]; exact hU, by rw [sted]; exact hM, by rw [sted]; exact hI2, by rw [sted]; exact hA, by rw [sted]; exact hIC, by rw [sted]; exact h12, by rw [sted]; exact hAr, by rw [sted]; exact hS, by rw [sted]; exact hE, by rw [sted]; exact hCo, by rw [sted]; exact hUM, oStr, oLR, go hf (by decide) (by decide), go hc (by decide) (by decide), go hm (by decide) (by decide), hm2, hm4, hsz, hm5, gr htb, hd, hi12, hi2, hd1, hd2, hnull, go hn1 (by decide) (by decide), go hn2 (by decide) (by decide), sf hk1, hk10, hk11, hk12, go hVL1 (by decide) (by decide), gr hva1, hv10, hv12, hv1s, sf hv1, hvd10, hvd11, hvd12, sf hk2, hk20, hk21, hk22, go hVL2 (by decide) (by decide), gr hva2, hv20, hv22, hv2s, sf hv2, hvd20, hvd21, hvd22, b1, b2, q1, q2, heq, hdiff, t1, t2, c1, c2, oX, by rw [hmi]; exact hmo, by rw [hmi]; exact hmt, by rw [hmi]; exact hmu, hne, hleft⟩
+
+theorem byteVals_ranged {D : Array I32} (hb : ByteVals D) (b e : Nat) (he : e ≤ D.size) (hbe : b ≤ e) :
+    ByteVals (Specs.JDKSubstring.ranged D b e) := by
+  intro x hx
+  rw [Array.mem_toList_iff, Array.mem_iff_getElem?] at hx
+  obtain ⟨i, hi⟩ := hx
+  simp only [Specs.JDKSubstring.ranged] at hi
+  rw [copyWithin_from_getElem? _ _ _ _ _ (by omega) (by simp)] at hi
+  split at hi
+  · exact hb x (by rw [Array.mem_toList_iff, Array.mem_iff_getElem?]; exact ⟨_, hi⟩)
+  · rw [Array.getElem?_replicate] at hi
+    split at hi
+    · simp at hi; subst hi; decide
+    · simp at hi
+
+/-- What `of_two` needs of one field: its name `k`, a list `VL` of its one value `vs`. -/
+def FieldFacts (h : Heap) (k ka VL va vs vva : Nat) (kd vd : Array I32) (varr : Array Ref) (vmc : I32) : Prop :=
+  StrFields h k ka 0#32 kd ∧ 0 < kd.size ∧ 32 < ubyte kd 0 ∧ 32 < ubyte kd (kd.size - 1) ∧
+  h.get? VL = some (.obj 3417 (listOf vmc va 1)) ∧ h.get? va = some (.rarr (.cls 0) varr) ∧
+  varr[0]? = some (.addr vs) ∧ 2 ≤ varr.size ∧ varr.size < 2 ^ 31 ∧
+  StrFields h vs vva 0#32 vd ∧ 0 < vd.size ∧ 32 < ubyte vd 0 ∧ 32 < ubyte vd (vd.size - 1) ∧ ByteVals kd
+
+/-- The facts of a field `addHeaderFromString` filed. -/
+theorem fieldFacts_of {h : Heap} {k ka VL va vs vva : Nat} {D : Array I32} {idx L E : Nat} {MAX : I32} {S : I64}
+    (hA : AddPre D idx L E MAX S) (name : StrFields h k ka 0#32 (Specs.JDKSubstring.ranged D 0 idx))
+    (list : h.get? VL = some (.obj 3417 #[.int 1#32, .ref (.addr va), .int 1#32]))
+    (elems : h.get? va = some (.rarr (.cls 0) ((Array.replicate 10 .null).setIfInBounds 0 (.addr vs))))
+    (value : StrFields h vs vva 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E)) :
+    FieldFacts h k ka VL va vs vva (Specs.JDKSubstring.ranged D 0 idx)
+      (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E)
+      ((Array.replicate 10 .null).setIfInBounds 0 (.addr vs)) 1#32 := by
+  have hNs : (Specs.JDKSubstring.ranged D 0 idx).size = idx := by rw [ranged_size]; omega
+  have hNu : ∀ i < idx, ubyte (Specs.JDKSubstring.ranged D 0 idx) i = ubyte D i := by
+    intro i hi; rw [ubyte_ranged _ _ _ _ (by omega) (by have := hA.lt; omega)]; simp
+  have hcut := hA.cut
+  have hle := hcut.le; rw [ranged_size] at hle
+  have hlt := hcut.lt
+  have hVs : (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E).size = E - L := by
+    rw [ranged_size]
+  have hVu : ∀ i < E - L, ubyte (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D (idx + 1) D.size) L E) i =
+      ubyte (Specs.JDKSubstring.ranged D (idx + 1) D.size) (L + i) := by
+    intro i hi; rw [ubyte_ranged _ _ _ _ hi (by rw [ranged_size]; omega)]
+  have hone := hA.one
+  refine ⟨name, by rw [hNs]; omega, ?_, ?_, list, elems, by simp, by simp, by simp, value, by rw [hVs]; omega, ?_, ?_,
+    byteVals_ranged hA.bv 0 idx (by have := hA.lt; omega) (by omega)⟩
+  · rw [hNu 0 (by omega)]; exact tchar_gt (hA.name 0 (by omega)).1
+  · rw [hNs, hNu (idx - 1) (by omega)]; exact tchar_gt (hA.name (idx - 1) (by omega)).1
+  · rw [hVu 0 (by omega), Nat.add_zero]; exact hcut.first
+  · rw [hVs, hVu (E - L - 1) (by omega), show L + (E - L - 1) = E - 1 by omega]; exact hcut.last
+
+theorem twoReady_mk {h : Heap} {m e0 cmp noh filt tb n1 n2 i1 i2 ia kk mo mt mu : Nat} {k1 ka1 VL1 va1 vs1 vva1 k2 ka2 VL2 va2 vs2 vva2 : Nat} {mfs ffs cfs : Array Value} {d varr1 varr2 : Array Ref} {kd1 vd1 kd2 vd2 : Array I32} {mc sz hs1 hs2 vmc1 vmc2 : I32} {x : Ref}
+    (hR : OfReady h e0 cmp noh) (hU : h.started 12763 = true) (hM : h.started 2251 = true) (hI2 : h.started 11886 = true) (hA : h.started 3417 = true) (hIC : h.started 3582 = true) (h12 : h.started 3588 = true) (hAr : h.started 3424 = true) (hS : h.started 2322 = true) (hE : h.started 3745 = true) (hCo : h.started 3440 = true) (hUM : h.started 3467 = true) (hr : StringReady h) (hLR : LatinReady h ia) (hf : h.get? filt = some (.obj 12764 ffs)) (hc : h.get? cmp = some (.obj 2312 cfs)) (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref (.addr tb))) (hm4 : mfs[4]? = some (.int sz)) (hsz : BitVec.sle sz 0#32 = false) (hm5 : mfs[5]? = some (.int mc)) (htb : h.get? tb = some (.rarr (.cls 3548) d)) (hd : d.size = 16) (hi12 : i1 < i2) (hi2 : i2 < 16) (hd1 : d[i1]? = some (.addr n1)) (hd2 : d[i2]? = some (.addr n2)) (hnull : ∀ j, j < 16 → j ≠ i1 → j ≠ i2 → d[j]? = some .null) (hn1 : h.get? n1 = some (.obj 3548 (nodeFields hs1 (.addr k1) (.addr VL1) .null))) (hn2 : h.get? n2 = some (.obj 3548 (nodeFields hs2 (.addr k2) (.addr VL2) .null))) (F1 : FieldFacts h k1 ka1 VL1 va1 vs1 vva1 kd1 vd1 varr1 vmc1) (F2 : FieldFacts h k2 ka2 VL2 va2 vs2 vva2 kd2 vd2 varr2 vmc2) (q1 : kk < kd2.size) (q2 : kk < kd1.size) (heq : ∀ i < kk, ubyte kd2 i = ubyte kd1 i) (hdiff : ubyte kd2 kk ≠ ubyte kd1 kk) (t1 : ubyte kd2 kk ∈ tchars) (t2 : ubyte kd1 kk ∈ tchars) (c1 : NoCap (ubyte kd2 kk)) (c2 : NoCap (ubyte kd1 kk)) (hX : EmptyIs h x) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo) (hmt : h.mirrors.lookup (.cls 3742) = some mt) (hmu : h.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu) :
+    TwoReady h m filt k1 vs1 k2 vs2 (decide (ubyte kd2 kk < ubyte kd1 kk)) x := by
+  obtain ⟨hk1, hk10, hk11, hk12, hVL1, hva1, hv10, hv12, hv1s, hv1, hvd10, hvd11, hvd12, b2⟩ := F1
+  obtain ⟨hk2, hk20, hk21, hk22, hVL2, hva2, hv20, hv22, hv2s, hv2, hvd20, hvd21, hvd22, b1⟩ := F2
+  exact ⟨e0, cmp, noh, tb, n1, n2, i1, i2, ia, kk, mo, mt, mu, ka1, VL1, va1, vva1, ka2, VL2, va2, vva2, mfs, ffs, cfs, d, varr1, varr2, kd1, vd1, kd2, vd2, mc, sz, hs1, hs2, vmc1, vmc2, hR, hU, hM, hI2, hA, hIC, h12, hAr, hS, hE, hCo, hUM, hr, hLR, hf, hc, hm, hm2, hm4, hsz, hm5, htb, hd, hi12, hi2, hd1, hd2, hnull, hn1, hn2, hk1, hk10, hk11, hk12, hVL1, hva1, hv10, hv12, hv1s, hv1, hvd10, hvd11, hvd12, hk2, hk20, hk21, hk22, hVL2, hva2, hv20, hv22, hv2s, hv2, hvd20, hvd21, hvd22, b1, b2, q1, q2, heq, hdiff, t1, t2, c1, c2, hX, hmo, hmt, hmu, hne, rfl⟩
+
+theorem tab2_facts (B1 B2 a b : Nat) (h1 : B1 < 16) (h2 : B2 < 16) (hne : B1 ≠ B2) :
+    (((Array.replicate 16 Ref.null).setIfInBounds B1 (.addr a)).setIfInBounds B2 (.addr b)).size = 16 ∧
+    (((Array.replicate 16 Ref.null).setIfInBounds B1 (.addr a)).setIfInBounds B2 (.addr b))[B1]? = some (.addr a) ∧
+    (((Array.replicate 16 Ref.null).setIfInBounds B1 (.addr a)).setIfInBounds B2 (.addr b))[B2]? = some (.addr b) ∧
+    ∀ j, j < 16 → j ≠ B1 → j ≠ B2 →
+      (((Array.replicate 16 Ref.null).setIfInBounds B1 (.addr a)).setIfInBounds B2 (.addr b))[j]? = some .null := by
+  refine ⟨by simp, ?_, ?_, ?_⟩
+  · rw [Array.getElem?_setIfInBounds_ne (Ne.symm hne), Array.getElem?_setIfInBounds_self_of_lt (by simp; omega)]
+  · rw [Array.getElem?_setIfInBounds_self_of_lt (by simp; omega)]
+  · intro j hj e1 e2
+    rw [Array.getElem?_setIfInBounds_ne (Ne.symm e2), Array.getElem?_setIfInBounds_ne (Ne.symm e1)]; simp [hj]
+
+/-- The bucket of a name in a table of 16. -/
+abbrev bucketOf (D : Array I32) (idx : Nat) : Nat := ((16#32 - 1#32) &&& spread (hashFrom 0#32 (lineFrom D 0 idx))).toNat
+
+/-- What `of_two` needs, from the two fields `addHeaderFromString` filed: the first (`D1`, at
+    `n1`, its objects as `Filed` made them) and the second (`Filed2`, into the first's table). The
+    entry of the lower bucket comes first. -/
+theorem twoReady_of_filed2 {H : Heap} {n1 n2 p m filt e0 cmp noh mo mt mu ia kk : Nat} {pfsB mfs ffs cfs : Array Value}
+    {mc MAX : I32} {S1 S2 : I64} {D1 D2 : Array I32} {idx1 L1 E1 idx2 L2 E2 : Nat} {xE : Ref}
+    (g1n : H.get? (n1 + 8) = some (.obj 3548 (nodeFields (spread (hashFrom 0#32 (lineFrom D1 0 idx1))) (.addr n1) (.addr (n1 + 7)) .null)))
+    (g1name : StrFields H n1 (n1 + 1) 0#32 (Specs.JDKSubstring.ranged D1 0 idx1))
+    (g1list : H.get? (n1 + 7) = some (.obj 3417 #[.int 1#32, .ref (.addr (n1 + 9)), .int 1#32]))
+    (g1elems : H.get? (n1 + 9) = some (.rarr (.cls 0) ((Array.replicate 10 .null).setIfInBounds 0 (.addr (n1 + 4)))))
+    (g1value : StrFields H (n1 + 4) (n1 + 5) 0#32
+      (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D1 (idx1 + 1) D1.size) L1 E1))
+    (hF2 : Filed2 H n2 p m (n1 + 6) pfsB (mapAfter mfs (n1 + 6) mc) (mc + 1#32) (0#32 + 1#32) S2 D2 idx2 L2 E2
+      ((Array.replicate 16 .null).setIfInBounds (bucketOf D1 idx1) (.addr (n1 + 8))))
+    (hmsz : 7 ≤ mfs.size) (hA1 : AddPre D1 idx1 L1 E1 MAX S1) (hA2 : AddPre D2 idx2 L2 E2 MAX S2)
+    (hne12 : bucketOf D1 idx1 ≠ bucketOf D2 idx2)
+    (hk1 : kk < idx1) (hk2 : kk < idx2) (heq : ∀ i < kk, ubyte D1 i = ubyte D2 i) (hdiff : ubyte D1 kk ≠ ubyte D2 kk)
+    (hOf : OfReady H e0 cmp noh) (a1 : H.started 12763 = true) (a2 : H.started 2251 = true)
+    (a3 : H.started 11886 = true) (a4 : H.started 3417 = true) (a5 : H.started 3582 = true)
+    (a6 : H.started 3588 = true) (a7 : H.started 3424 = true) (a8 : H.started 2322 = true)
+    (a9 : H.started 3745 = true) (a10 : H.started 3440 = true) (a11 : H.started 3467 = true)
+    (hr : StringReady H) (hLR : LatinReady H ia) (hf : H.get? filt = some (.obj 12764 ffs))
+    (hc : H.get? cmp = some (.obj 2312 cfs))
+    (hX : EmptyIs H xE) (hmo : H.mirrors.lookup (.arr (.cls 0)) = some mo)
+    (hmt : H.mirrors.lookup (.cls 3742) = some mt) (hmu : H.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu) :
+    ∃ left, (bucketOf D1 idx1 < bucketOf D2 idx2 ∧ TwoReady H m filt n1 (n1 + 4) n2 (n2 + 4) left xE) ∨
+      (bucketOf D2 idx2 < bucketOf D1 idx1 ∧ TwoReady H m filt n2 (n2 + 4) n1 (n1 + 4) left xE) := by
+  have F1 := fieldFacts_of hA1 g1name g1list g1elems g1value
+  have F2 := fieldFacts_of hA2 hF2.name hF2.list hF2.elems hF2.value
+  have u1 : ∀ i < idx1, ubyte (Specs.JDKSubstring.ranged D1 0 idx1) i = ubyte D1 i := by
+    intro i hi; rw [ubyte_ranged _ _ _ _ (by omega) (by have := hA1.lt; omega)]; simp
+  have u2 : ∀ i < idx2, ubyte (Specs.JDKSubstring.ranged D2 0 idx2) i = ubyte D2 i := by
+    intro i hi; rw [ubyte_ranged _ _ _ _ (by omega) (by have := hA2.lt; omega)]; simp
+  have s1 : (Specs.JDKSubstring.ranged D1 0 idx1).size = idx1 := by rw [ranged_size]; omega
+  have s2 : (Specs.JDKSubstring.ranged D2 0 idx2).size = idx2 := by rw [ranged_size]; omega
+  have b1lt := and15_lt (spread (hashFrom 0#32 (lineFrom D1 0 idx1)))
+  have b2lt := and15_lt (spread (hashFrom 0#32 (lineFrom D2 0 idx2)))
+  have hM := hF2.map
+  have hT := hF2.table
+  obtain ⟨n1t, n1c⟩ := hA1.name kk hk1
+  obtain ⟨n2t, n2c⟩ := hA2.name kk hk2
+  have m2 : (((mapAfter mfs (n1 + 6) mc).setIfInBounds 5 (.int (mc + 1#32 + 1#32))).setIfInBounds 4
+      (.int (0#32 + 1#32 + 1#32)))[2]? = some (.ref (.addr (n1 + 6))) := by simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  have m4 : (((mapAfter mfs (n1 + 6) mc).setIfInBounds 5 (.int (mc + 1#32 + 1#32))).setIfInBounds 4
+      (.int (0#32 + 1#32 + 1#32)))[4]? = some (.int (0#32 + 1#32 + 1#32)) := by simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  have m5 : (((mapAfter mfs (n1 + 6) mc).setIfInBounds 5 (.int (mc + 1#32 + 1#32))).setIfInBounds 4
+      (.int (0#32 + 1#32 + 1#32)))[5]? = some (.int (mc + 1#32 + 1#32)) := by simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  obtain ⟨hd, d1, d2, dn⟩ := tab2_facts _ _ (n1 + 8) (n2 + 7) b1lt b2lt hne12
+  rcases Nat.lt_or_gt_of_ne hne12 with hlt | hgt
+  · refine ⟨_, Or.inl ⟨hlt, twoReady_mk hOf a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 hr hLR hf hc hM m2 m4 (by decide) m5 hT hd hlt
+      (by omega) d1 d2 dn g1n hF2.node F1 F2 (by rw [s2]; omega) (by rw [s1]; omega)
+      (fun i hi => by rw [u1 i (by omega), u2 i (by omega)]; exact (heq i hi).symm)
+      (by rw [u1 kk hk1, u2 kk hk2]; exact Ne.symm hdiff) (by rw [u2 kk hk2]; exact n2t) (by rw [u1 kk hk1]; exact n1t)
+      (by rw [u2 kk hk2]; exact n2c) (by rw [u1 kk hk1]; exact n1c) hX hmo hmt hmu hne⟩⟩
+  · refine ⟨_, Or.inr ⟨hgt, twoReady_mk hOf a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 hr hLR hf hc hM m2 m4 (by decide) m5 hT hd hgt
+      (by omega) d2 d1 (fun j hj h1 h2 => dn j hj h2 h1) hF2.node g1n F2 F1 (by rw [s1]; omega) (by rw [s2]; omega)
+      (fun i hi => by rw [u1 i (by omega), u2 i (by omega)]; exact heq i hi)
+      (by rw [u1 kk hk1, u2 kk hk2]; exact hdiff) (by rw [u1 kk hk1]; exact n1t) (by rw [u2 kk hk2]; exact n2t)
+      (by rw [u1 kk hk1]; exact n1c) (by rw [u2 kk hk2]; exact n2c) hX hmo hmt hmu hne⟩⟩
+
+
+theorem TwoHeader.frame {h h' : Heap} {hh k1 v1 k2 v2 : Nat} {left : Bool} {x : Ref} (hT : TwoHeader h hh k1 v1 k2 v2 left x)
+    (hobj : ∀ a o, h.get? a = some o → (∀ fs, o ≠ .obj 12176 fs) → h'.get? a = some o) :
+    TwoHeader h' hh k1 v1 k2 v2 left x := by
+  obtain ⟨um, t, e1, e2, l1, l2, tfs, ufs, e1fs, e2fs, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13, o14, o15, o16,
+    o17, o18, o19⟩ := hT
+  exact ⟨um, t, e1, e2, l1, l2, tfs, ufs, e1fs, e2fs, hobj _ _ o1 (by simp), hobj _ _ o2 (by simp), o3, hobj _ _ o4 (by simp),
+    o5, o6, hobj _ _ o7 (by simp), o8, o9, o10, o11, hobj _ _ o12 (by simp), o13, o14, o15, o16, o17, hobj _ _ o18 (by simp),
+    hobj _ _ o19 (by simp)⟩
+
+/-- **`resumeOrEndHeaders(input)`** (state `HEADER_FOUND_CR_LF_CR`) on an LF: the state becomes
+    `FINISHED` (static 12), the headers `HttpHeaders.of(privateMap, ACCEPT_ALL)` — for a map with
+    two entries, an `HttpHeaders` with those two fields — and the map null; the buffer moves past the LF. -/
+theorem resumeOrEndHeaders_lf2 (env : Env) {h : Heap} {p sbA m b hb filt k1 vs1 k2 vs2 : Nat} {left : Bool} {pfs vs' fs us : Array Value}
+    {S : I64} {MAX : I32} {pos lim off : Nat} {data : Array I32} {x fin : Ref}
+    (hP : Parser h p sbA pfs S MAX vs') (hp4 : pfs[4]? = some (.ref (.addr m))) (hfin : vs'[12]? = some (.ref fin))
+    (hU : h.staticsOf? 12763 = some us) (hU10 : us[10]? = some (.ref (.addr filt)))
+    (hO : TwoReady h m filt k1 vs1 k2 vs2 left x) (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim)
+    (hc : ubyte data (pos + off) = 10) (hpb : p ≠ b) :
+    ∃ h' hh, Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
+      h'.get? p = some (.obj 12176 (((pfs.setIfInBounds 6 (.ref fin)).setIfInBounds 3 (.ref (.addr hh))).setIfInBounds 4
+        (.ref .null))) ∧ TwoHeader h' hh k1 vs1 k2 vs2 left x ∧ (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ (∀ a, a < h.size → a ≠ p → a ≠ b → h'.get? a = h.get? a) := by
+  obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
+  have hps := get?_lt hP.obj
+  have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+  -- (1) the LF
+  obtain ⟨h1, e1⟩ : ∃ y, y = advanced h b fs pos := ⟨_, rfl⟩
+  have h1p : h1.get? p = some (.obj 12176 pfs) := by rw [e1, advanced, get?_put_ne hpb]; exact hP.obj
+  -- (2) the state
+  obtain ⟨h2, e2⟩ : ∃ y, y = h1.put p (.obj 12176 (pfs.setIfInBounds 6 (.ref fin))) := ⟨_, rfl⟩
+  have s2 : h2.size = h.size := by rw [e2, e1, advanced, size_put, size_put]
+  have h2p : h2.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref fin))) := by
+    rw [e2, get?_put_self (by rw [e1, advanced, size_put]; exact hps)]
+  have k2 : ∀ a, a < h.size → a ≠ p → a ≠ b → h2.get? a = h.get? a := fun a _ hap hab => by
+    rw [e2, get?_put_ne hap, e1, advanced, get?_put_ne hab]
+  have st2 : h2.statics = h.statics ∧ h2.done = h.done ∧ h2.mirrors = h.mirrors := by
+    rw [e2, e1, advanced]; exact ⟨rfl, rfl, rfl⟩
+  have hO2 := hO.keep st2.1 st2.2.1 st2.2.2 k2 hP.obj hB.obj
+  -- (3) HttpHeaders.of(privateMap, ACCEPT_ALL)
+  obtain ⟨h3, hh, rof, u3, oh3⟩ := hO2.run env
+  have h3p : h3.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref fin))) := by
+    rw [u3.objs p (by rw [s2]; exact hps) (by simp)]; exact h2p
+  have hps3 : p < h3.size := get?_lt h3p
+  refine ⟨(h3.put p (.obj 12176 ((pfs.setIfInBounds 6 (.ref fin)).setIfInBounds 3 (.ref (.addr hh))))).put p
+      (.obj 12176 (((pfs.setIfInBounds 6 (.ref fin)).setIfInBounds 3 (.ref (.addr hh))).setIfInBounds 4 (.ref .null))), hh,
+    ?_, get?_put_self (by rw [size_put]; exact hps3), ?_, ?_, ?_, ?_, ?_⟩
+  · refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».correct _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step_b0]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hsp, hD, RetTy.proj, noassert hD0, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step_b10]
+    refine ARun.callRet (get_runs env hB hlt) rfl ?_
+    rw [hc, ← e1]
+    simp only [show decide (BitVec.ofNat 32 10 = 10#32) = true by decide, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    have hst1 : h1.staticsOf? 12181 = some vs' := by rw [e1]; exact hP.st
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step_b17]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hst1])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hst1, hfin, RetTy.proj, Heap.withObj, h1p]
+    rw [← e2]
+    simp only [Heap.withField, Heap.withObj, h2p, setIf_other (show 6 ≠ 4 by decide), hp4, RetTy.proj]
+    have hU2 : h2.staticsOf? 12763 = some us := by rw [e2, e1]; exact hU
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hU2])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hU2, hU10, RetTy.proj]
+    refine ARun.callRet rof rfl ?_
+    simp only [Heap.withObj, h3p, get?_put_self hps3]
+    refine ARun.jump ?_
+    simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«resumeOrEndHeaders».step_b41]
+    exact ARun.halt
+  · refine oh3.frame (fun a o ha hno => ?_)
+    have hap : a ≠ p := fun e => by rw [e, h3p] at ha; cases ha; exact hno _ rfl
+    rw [get?_put_ne hap, get?_put_ne hap]; exact ha
+  · refine ⟨_, (hB.advance hlt).frame ?_ ?_⟩
+    · rw [get?_put_ne (Ne.symm hpb), get?_put_ne (Ne.symm hpb), u3.objs b (by rw [s2]; exact get?_lt hB.obj) (by simp),
+        e2, get?_put_ne (Ne.symm hpb), e1]
+    · rw [get?_put_ne (Ne.symm nphb), get?_put_ne (Ne.symm nphb), u3.objs hb (by rw [s2]; exact get?_lt hB.fdata) (by simp),
+        e2, get?_put_ne (Ne.symm nphb), e1, advanced, get?_put_ne hB.ne.symm]
+  · simp only [Heap.put]; rw [u3.statics, st2.1]
+  · simp only [Heap.put]; rw [u3.done, st2.2.1]
+  · intro a ha hap hab
+    rw [get?_put_ne hap, get?_put_ne hap, u3.objs a (by rw [s2]; exact ha) (by simp), k2 a ha hap hab]
+
+
+/-- `FieldReady` carried over a step that changed the parser, the buffer and the map. -/
+theorem _root_.Specs.HttpHeaderAdd.FieldReady.keep3 {h H : Heap} {e0 f loc p b m : Nat} {MAX : I32}
+    {pfs bfs mfs : Array Value}
+    (hR : FieldReady h e0 f loc MAX) (hp : h.get? p = some (.obj 12176 pfs)) (hb : h.get? b = some (.obj 2935 bfs))
+    (hm : h.get? m = some (.obj 3539 mfs))
+    (hs : H.statics = h.statics) (hd : H.done = h.done)
+    (hkeep : ∀ x, x < h.size → x ≠ p → x ≠ b → x ≠ m → H.get? x = h.get? x) : FieldReady H e0 f loc MAX := by
+  have hso : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, hs]
+  have hst : ∀ c, H.started c = h.started c := fun c => started_of hs hd c
+  have kept : ∀ x o, h.get? x = some o → (∀ fs, o ≠ .obj 12176 fs) → (∀ fs, o ≠ .obj 2935 fs) →
+      (∀ fs, o ≠ .obj 3539 fs) → H.get? x = some o := by
+    intro x o hx n1 n2 n3
+    rw [hkeep x (get?_lt hx) (by intro e; rw [e, hp] at hx; cases hx; exact n1 _ rfl)
+      (by intro e; rw [e, hb] at hx; cases hx; exact n2 _ rfl) (by intro e; rw [e, hm] at hx; cases hx; exact n3 _ rfl)]; exact hx
+  obtain ⟨sb, ha, hb', hhm, hn, ⟨us, t, T, hu, hu30, ht, hT, hTc⟩, ⟨us', t', T', hu', hu31, ht', hT', hTc'⟩,
+    ⟨vs, ia, fs, ba, B, hv, hv2, hia, hv4, hB, hBs, hBs2, hBc⟩, ⟨ws, hw, hw3, he0⟩, ⟨ls, ffs, hl, hl0, hf⟩,
+    ⟨cs, hc, hc15⟩, ⟨ps, hps, hps5, D, hD, hD0⟩⟩ := hR
+  refine ⟨sb.of_statics hs hd, by rw [hst]; exact ha, by rw [hst]; exact hb', by rw [hst]; exact hhm, by rw [hst]; exact hn,
+    ⟨us, t, T, by rw [hso]; exact hu, hu30, kept _ _ ht (by simp) (by simp) (by simp), hT, hTc⟩,
+    ⟨us', t', T', by rw [hso]; exact hu', hu31, kept _ _ ht' (by simp) (by simp) (by simp), hT', hTc'⟩,
+    ⟨vs, ia, fs, ba, B, by rw [hso]; exact hv, hv2, kept _ _ hia (by simp) (by simp) (by simp), hv4,
+      kept _ _ hB (by simp) (by simp) (by simp), hBs, hBs2, hBc⟩,
+    ⟨ws, by rw [hso]; exact hw, hw3, kept _ _ he0 (by simp) (by simp) (by simp)⟩,
+    ⟨ls, ffs, by rw [hso]; exact hl, hl0, kept _ _ hf (by simp) (by simp) (by simp)⟩,
+    ⟨cs, by rw [hso]; exact hc, hc15⟩, ⟨ps, by rw [hso]; exact hps, hps5, D, hD, hD0⟩⟩
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser in
+/-- **The second field and the end of the head**: from `HEADER_FOUND_CR_LF` with the first field's
+    line `cs1` in the builder and the parser's map new, on a buffer holding the second field's
+    line (its first character, then `n2` more, no CR or LF among them), CR LF, CR LF, the
+    parser's five steps (`resumeOrSecondCR`, `readResumeHeader`, `resumeOrLF`,
+    `resumeOrSecondCR`, `resumeOrEndHeaders`) file both fields and leave the parser `FINISHED`,
+    with no map and as its headers an `HttpHeaders` with the two fields: the field of the lower
+    bucket of the map's table first. The names are to differ (`hpair`), and to hash to different
+    buckets of a table of 16. -/
+theorem fieldsTwo_runs (env : Env) {h : Heap} {p sbA va b hb m e0 f loc cmp noh filt mo mt mu ia : Nat} {cs1 : List Nat}
+    {pos lim off n2 idx1 L1 E1 idx2 L2 E2 : Nat} {data : Array I32} {fs pfs vs mfs us ffs cfs : Array Value} {S : I64}
+    {MAX mc : I32} {x7 x8 x9 x10 xcr fin xE : Ref}
+    (hR : FieldReady h e0 f loc MAX) (hP : Parser h p sbA pfs S MAX vs) (hpsz : 7 ≤ pfs.size)
+    (hp4 : pfs[4]? = some (.ref (.addr m)))
+    (hx7 : vs[7]? = some (.ref x7)) (hx8 : vs[8]? = some (.ref x8)) (hx9 : vs[9]? = some (.ref x9))
+    (hx10 : vs[10]? = some (.ref x10)) (h89 : x8 ≠ x9) (hx11 : vs[11]? = some (.ref xcr)) (hfin : vs[12]? = some (.ref fin))
+    (hsb : SB h sbA va cs1) (hcs1 : cs1 ≠ [])
+    (hU : h.staticsOf? 12763 = some us) (hU10 : us[10]? = some (.ref (.addr filt)))
+    (hOf : OfReady h e0 cmp noh) (a1 : h.started 12763 = true) (a2 : h.started 2251 = true)
+    (a3 : h.started 11886 = true) (a4 : h.started 3417 = true) (a5 : h.started 3582 = true)
+    (a6 : h.started 3588 = true) (a7 : h.started 3424 = true) (a8 : h.started 2322 = true)
+    (a9 : h.started 3745 = true) (a10 : h.started 3440 = true) (a11 : h.started 3467 = true)
+    (hLR : LatinReady h ia) (hf : h.get? filt = some (.obj 12764 ffs)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hX : EmptyIs h xE) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo)
+    (hmt : h.mirrors.lookup (.cls 3742) = some mt) (hmu : h.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu)
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref .null)) (hm4 : mfs[4]? = some (.int 0#32))
+    (hm5 : mfs[5]? = some (.int mc)) (hm6 : mfs[6]? = some (.int 0#32)) (hmsz : 8 ≤ mfs.size)
+    (hB : BufAt h b hb fs pos lim off data) (hroom : pos + n2 + 4 < lim)
+    (hc1 : ubyte data (pos + off) ≠ 13 ∧ ubyte data (pos + off) ≠ 10 ∧ ubyte data (pos + off) ≠ 32 ∧ ubyte data (pos + off) ≠ 9)
+    (hline : ∀ i < n2, ubyte data (pos + 1 + off + i) ≠ 13 ∧ ubyte data (pos + 1 + off + i) ≠ 10)
+    (hcr : ubyte data (pos + 1 + off + n2) = 13) (hlf : ubyte data (pos + n2 + 2 + off) = 10)
+    (hcr2 : ubyte data (pos + n2 + 3 + off) = 13) (hlf2 : ubyte data (pos + n2 + 4 + off) = 10)
+    (hne' : p ≠ b ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va)
+    (hpre1 : ∀ D, Rep D cs1 → AddPre D idx1 L1 E1 MAX S)
+    (hok2 : MaxOK MAX (grown S idx1 (E1 - L1)) (BitVec.ofNat 32 1)) (hlen2 : 1 + n2 < 16)
+    (hM2 : (n2 : Int) ≤ (readMax MAX (grown S idx1 (E1 - L1)) 1).toInt)
+    (hpre2 : ∀ D, Rep D (ubyte data (pos + off) :: headerFrom data (pos + 1 + off) n2) →
+      AddPre D idx2 L2 E2 MAX (grown S idx1 (E1 - L1)))
+    (hpair : ∀ D1 D2, Rep D1 cs1 → Rep D2 (ubyte data (pos + off) :: headerFrom data (pos + 1 + off) n2) →
+      bucketOf D1 idx1 ≠ bucketOf D2 idx2 ∧
+      ∃ kk, kk < idx1 ∧ kk < idx2 ∧ (∀ i < kk, ubyte D1 i = ubyte D2 i) ∧ ubyte D1 kk ≠ ubyte D2 kk) :
+    ∃ g4 g5 g6 g7 g8,
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none g4) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «readResumeHeader».id) [.ref (.addr p), .ref (.addr b)] g4) (.returned none g5) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrLF».id) [.ref (.addr p), .ref (.addr b)] g5) (.returned none g6) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] g6) (.returned none g7) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrEndHeaders».id) [.ref (.addr p), .ref (.addr b)] g7) (.returned none g8) ∧
+      ∃ pf hh k1 k2 D1 D2, g8.get? p = some (.obj 12176 pf) ∧ pf[1]? = pfs[1]? ∧ pf[2]? = pfs[2]? ∧
+        pf[3]? = some (.ref (.addr hh)) ∧ pf[4]? = some (.ref .null) ∧ pf[6]? = some (.ref fin) ∧
+        Rep D1 cs1 ∧ Rep D2 (ubyte data (pos + off) :: headerFrom data (pos + 1 + off) n2) ∧
+        (∃ ka kb left, ((bucketOf D1 idx1 < bucketOf D2 idx2 ∧ ka = k1 ∧ kb = k2) ∨
+            (bucketOf D2 idx2 < bucketOf D1 idx1 ∧ ka = k2 ∧ kb = k1)) ∧ TwoHeader g8 hh ka (ka + 4) kb (kb + 4) left xE) ∧
+        StrFields g8 k1 (k1 + 1) 0#32 (Specs.JDKSubstring.ranged D1 0 idx1) ∧
+        StrFields g8 (k1 + 4) (k1 + 5) 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D1 (idx1 + 1) D1.size) L1 E1) ∧
+        StrFields g8 k2 (k2 + 1) 0#32 (Specs.JDKSubstring.ranged D2 0 idx2) ∧
+        StrFields g8 (k2 + 4) (k2 + 5) 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D2 (idx2 + 1) D2.size) L2 E2) ∧
+        (∃ fs', BufAt g8 b hb fs' (pos + n2 + 5) lim off data) ∧
+        (∀ a o, h.get? a = some o → a ≠ p → a ≠ b → a ≠ m → g8.get? a = some o) := by
+  obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
+  obtain ⟨npb, nbs, nbv, nhs, nhv⟩ := hne'
+  have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+  have hps := get?_lt hP.obj
+  have hbl := get?_lt hB.obj
+  have hhbl := get?_lt hB.fdata
+  have hml := get?_lt hm
+  have npm : p ≠ m := ne_obj hP.obj hm (by decide)
+  have nbm : b ≠ m := ne_obj hB.obj hm (by decide)
+  have nhm : hb ≠ m := by intro e; have := hB.fdata; rw [e, hm] at this; cases this
+  -- (1) the first character of the second line: the first field is filed
+  obtain ⟨g4, HA, D1, r4, hRep1, filed1, g4p, g4k, ⟨fs4, hB4⟩, sb4, st4, dn4, mi4, gr4, k4⟩ :=
+    resumeOrSecondCR_char env hP hp4 hpsz hsb hcs1 hR hm hm2 hm4 hm5 hm6 hmsz hB (by omega) hc1 hx7
+      ⟨npb, nbs, nbv, nhs, nhv⟩ hpre1 hok2
+  have hA1 := hpre1 D1 hRep1
+  have hso4 : ∀ c, g4.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, st4]
+  have P4 : Parser g4 p (h.size + 2) (((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
+      (.long (grown S idx1 (E1 - L1)))).setIfInBounds 6 (.ref x7)) (grown S idx1 (E1 - L1)) MAX vs := by
+    refine ⟨g4p, ?_, ?_, ⟨ws, by rw [hso4]; exact hsp, hmax, D0, hD, hD0⟩, by rw [hso4]; exact hP.st⟩
+    · rw [setIf_other (by decide), setIf_other (by decide)]; exact setIf_self (by omega)
+    · rw [setIf_other (by decide)]; exact setIf_self (by simp; omega)
+  have hr4 : SBReady g4 := hR.sb.of_statics st4 dn4
+  -- (2) the rest of the second line, to its CR
+  obtain ⟨g5, r5, af5, sb5, ⟨fs5, hB5⟩, s5, d5, o5, m5⟩ := readResumeHeader_runs (n := n2) env hr4 P4 hx8 sb4 hB4
+    ⟨npb, nphb, by omega, by omega, by omega, by omega⟩ hline hcr (by omega) (by simp; omega) (by simpa using hM2)
+  have P5 := P4.after af5 s5
+  -- (3) its LF
+  obtain ⟨g6, r6, af6, sb6, ⟨fs6, hB6⟩, s6, d6, o6, m6⟩ := resumeOrLF_lf env P5 (setIf_self (by simp; omega)) hx9 h89 hx10
+    sb5 hB5 (by omega) (by rw [show pos + 1 + n2 + 1 + off = pos + n2 + 2 + off by omega]; exact hlf)
+    ⟨npb, nphb, by omega, by omega⟩
+  have P6 := P5.after af6 s6
+  simp only [After] at af6
+  simp only [setIf_twice] at P6 af6
+  -- (4) the CR after it: the second field is filed, into the first's table
+  have kHA6 : ∀ a, a ≠ p → a ≠ b → a ≠ h.size + 2 → a ≠ h.size + 3 → g6.get? a = HA.get? a := fun a hap hab h2 h3 => by
+    rw [o6 a hap hab, o5 a hap hab h2 h3, g4k a hap h2 h3]
+  have kh6 : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ m → g6.get? a = h.get? a := fun a ha hap hab ham => by
+    rw [o6 a hap hab, o5 a hap hab (by omega) (by omega), k4 a ha hap hab ham]
+  have hR6 : FieldReady g6 e0 f loc MAX := hR.keep3 hP.obj hB.obj hm (s6.trans (s5.trans st4)) (d6.trans (d5.trans dn4)) kh6
+  have hm6' : g6.get? m = some (.obj 3539 (mapAfter mfs (h.size + 4 + 6) mc)) := by
+    rw [kHA6 m (Ne.symm npm) (Ne.symm nbm) (by omega) (by omega)]; exact filed1.map
+  have htb6 : g6.get? (h.size + 4 + 6) = some (.rarr (.cls 3548) ((Array.replicate 16 .null).setIfInBounds
+      (bucketOf D1 idx1) (.addr (h.size + 4 + 8)))) := by
+    rw [kHA6 _ (by omega) (by omega) (by omega) (by omega)]; exact filed1.table
+  have M2 : (mapAfter mfs (h.size + 4 + 6) mc)[2]? = some (.ref (.addr (h.size + 4 + 6))) := by
+    simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  have M4 : (mapAfter mfs (h.size + 4 + 6) mc)[4]? = some (.int (0#32 + 1#32)) := by
+    simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  have M5 : (mapAfter mfs (h.size + 4 + 6) mc)[5]? = some (.int (mc + 1#32)) := by
+    simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  have M6 : (mapAfter mfs (h.size + 4 + 6) mc)[6]? = some (.int 12#32) := by
+    simp [mapAfter, Array.getElem?_setIfInBounds]; omega
+  have hpre2' : ∀ D, Rep D ([ubyte data (pos + off)] ++ headerFrom data (pos + 1 + off) n2) →
+      AddPre D idx2 L2 E2 MAX (grown S idx1 (E1 - L1)) ∧
+      ((Array.replicate 16 Ref.null).setIfInBounds (bucketOf D1 idx1) (.addr (h.size + 4 + 8)))[
+        ((16#32 - 1#32) &&& spread (hashFrom 0#32 (lineFrom D 0 idx2))).toNat]? = some .null := by
+    intro D hD
+    have hD' : Rep D (ubyte data (pos + off) :: headerFrom data (pos + 1 + off) n2) := by simpa using hD
+    refine ⟨hpre2 D hD', ?_⟩
+    have hlt := and15_lt (spread (hashFrom 0#32 (lineFrom D 0 idx2)))
+    rw [Array.getElem?_setIfInBounds_ne (hpair D1 D hRep1 hD').1, Array.getElem?_replicate]
+    simp only [hlt, ↓reduceIte]
+  obtain ⟨g7, HA2, D2, r7, hRep2, filed2, eg7, ⟨fs7, hB7⟩, sb7, s7, d7, mi7, gr7, k7⟩ :=
+    resumeOrSecondCR_cr2 env P6 (by (repeat rw [setIf_other (by decide)]); exact hp4)
+      (by simp; omega) sb6 (by simp) hR6 hm6' M2 M4 M5 M6 (by decide) (by simp [mapAfter]; omega) htb6 (by simp) hB6
+      (by omega) (by rw [show pos + 1 + n2 + 1 + 1 + off = pos + n2 + 3 + off by omega]; exact hcr2) hx11
+      ⟨npb, by omega, by omega, by omega, by omega⟩ hpre2'
+  have hRep2' : Rep D2 (ubyte data (pos + off) :: headerFrom data (pos + 1 + off) n2) := by simpa using hRep2
+  have hA2 := hpre2 D2 hRep2'
+  obtain ⟨hne12, kk, hk1, hk2, heq, hdiff⟩ := hpair D1 D2 hRep1 hRep2'
+  -- (5) what the last step needs: both fields, the classes
+  have kA2 : ∀ a, a ≠ p → g7.get? a = HA2.get? a := fun a hap => by rw [eg7, get?_put_ne hap]
+  have fwd1 : ∀ a o, HA.get? a = some o → h.size + 4 ≤ a → a ≠ h.size + 4 + 6 → HA2.get? a = some o := by
+    intro a o ha h4 h6
+    have e6 : g6.get? a = some o := by rw [kHA6 a (by omega) (by omega) (by omega) (by omega)]; exact ha
+    rw [← kA2 a (by omega), k7 a (get?_lt e6) (by omega) (by omega) (by omega) h6]; exact e6
+  have sfw1 : ∀ {a va' : Nat} {dd : Array I32}, StrFields HA a va' 0#32 dd → h.size + 4 ≤ a → h.size + 4 ≤ va' →
+      a ≠ h.size + 4 + 6 → va' ≠ h.size + 4 + 6 → StrFields HA2 a va' 0#32 dd := by
+    intro a va' dd hf' h1 h2 h3 h4
+    obtain ⟨ffs', fo, f0', f1'⟩ := hf'.obj
+    exact ⟨⟨ffs', fwd1 a _ fo h1 h3, f0', f1'⟩, fwd1 va' _ hf'.arr h2 h4, hf'.coder01, hf'.small, hf'.even⟩
+  have back : ∀ a o, h.get? a = some o → a ≠ p → a ≠ b → a ≠ m → HA2.get? a = some o := by
+    intro a o ha hap hab ham
+    have e6 : g6.get? a = some o := by rw [kh6 a (get?_lt ha) hap hab ham]; exact ha
+    rw [← kA2 a hap, k7 a (get?_lt e6) hap hab ham (by have := get?_lt ha; omega)]; exact e6
+  have stA2 : HA2.statics = h.statics := by have := s7; rw [eg7] at this; exact this.trans (s6.trans (s5.trans st4))
+  have dnA2 : HA2.done = h.done := by have := d7; rw [eg7] at this; exact this.trans (d6.trans (d5.trans dn4))
+  have miA2 : HA2.mirrors = h.mirrors := by have := mi7; rw [eg7] at this; exact this.trans (m6.trans (m5.trans mi4))
+  have stdA : ∀ c, HA2.started c = h.started c := fun c => started_of stA2 dnA2 c
+  have soA : ∀ c, HA2.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, stA2]
+  have hOfA : OfReady HA2 e0 cmp noh := by
+    obtain ⟨r1', r2', ⟨svs, s1', s2'⟩, ⟨lws, l1, l2, l3⟩, r5', ⟨hvs', v1, v2⟩⟩ := hOf
+    exact ⟨by rw [stdA]; exact r1', by rw [stdA]; exact r2', ⟨svs, by rw [soA]; exact s1', s2'⟩,
+      ⟨lws, by rw [soA]; exact l1, l2, back e0 _ l3 (ne_rarr l3 hP.obj) (ne_rarr l3 hB.obj) (ne_rarr l3 hm)⟩,
+      by rw [stdA]; exact r5', ⟨hvs', by rw [soA]; exact v1, v2⟩⟩
+  have hLRA : LatinReady HA2 ia := by
+    obtain ⟨l1, l2, lvs, lfs, l3, l4, l5⟩ := hLR
+    exact ⟨by rw [stdA]; exact l1, by rw [stdA]; exact l2, lvs, lfs, by rw [soA]; exact l3, l4,
+      back ia _ l5 (ne_obj l5 hP.obj (by decide)) (ne_obj l5 hB.obj (by decide)) (ne_obj l5 hm (by decide))⟩
+  obtain ⟨left, hcase⟩ := twoReady_of_filed2 (n1 := h.size + 4) (H := HA2)
+    (fwd1 _ _ filed1.node (by omega) (by omega)) (sfw1 filed1.name (by omega) (by omega) (by omega) (by omega))
+    (fwd1 _ _ filed1.list (by omega) (by omega)) (fwd1 _ _ filed1.elems (by omega) (by omega))
+    (sfw1 filed1.value (by omega) (by omega) (by omega) (by omega)) filed2 (by omega) hA1 hA2 hne12 hk1 hk2 heq hdiff
+    hOfA (by rw [stdA]; exact a1) (by rw [stdA]; exact a2) (by rw [stdA]; exact a3)
+    (by rw [stdA]; exact a4) (by rw [stdA]; exact a5) (by rw [stdA]; exact a6) (by rw [stdA]; exact a7)
+    (by rw [stdA]; exact a8) (by rw [stdA]; exact a9) (by rw [stdA]; exact a10) (by rw [stdA]; exact a11)
+    (hR.sb.of_statics stA2 dnA2).str hLRA
+    (back filt _ hf (ne_obj hf hP.obj (by decide)) (ne_obj hf hB.obj (by decide)) (ne_obj hf hm (by decide)))
+    (back cmp _ hc (ne_obj hc hP.obj (by decide)) (ne_obj hc hB.obj (by decide)) (ne_obj hc hm (by decide)))
+    (by obtain ⟨xw, x1, x2⟩ := hX; exact ⟨xw, by rw [soA]; exact x1, x2⟩)
+    (by rw [miA2]; exact hmo) (by rw [miA2]; exact hmt) (by rw [miA2]; exact hmu) hne
+  obtain ⟨ka, kb, hord, hT⟩ : ∃ ka kb, ((bucketOf D1 idx1 < bucketOf D2 idx2 ∧ ka = h.size + 4 ∧ kb = g6.size + 4) ∨
+      (bucketOf D2 idx2 < bucketOf D1 idx1 ∧ ka = g6.size + 4 ∧ kb = h.size + 4)) ∧
+      TwoReady HA2 m filt ka (ka + 4) kb (kb + 4) left xE := by
+    rcases hcase with ⟨hlt, hT⟩ | ⟨hgt, hT⟩
+    · exact ⟨_, _, Or.inl ⟨hlt, rfl, rfl⟩, hT⟩
+    · exact ⟨_, _, Or.inr ⟨hgt, rfl, rfl⟩, hT⟩
+  have hbA2 : HA2.get? b = some (.obj 2935 fs7) := by rw [← kA2 b (Ne.symm npb)]; exact hB7.obj
+  have hO7 := hT.keep (h' := g7) (by rw [eg7]; rfl) (by rw [eg7]; rfl) (by rw [eg7]; rfl)
+    (fun a _ hap _ => kA2 a hap) filed2.parser hbA2
+  -- (6) the final LF
+  have hso7 : ∀ c, g7.staticsOf? c = h.staticsOf? c := fun c => by
+    rw [eg7]; simp only [Heap.staticsOf?]; exact congrArg (fun st => st.lookup c) stA2
+  have hpA := get?_lt filed2.parser
+  have P7 : Parser g7 p (g6.size + 2) ((((((pfs.setIfInBounds 0 (.ref (.addr (h.size + 2)))).setIfInBounds 5
+      (.long (grown S idx1 (E1 - L1)))).setIfInBounds 6 (.ref x10)).setIfInBounds 0 (.ref (.addr (g6.size + 2)))).setIfInBounds 5
+      (.long (grown (grown S idx1 (E1 - L1)) idx2 (E2 - L2)))).setIfInBounds 6 (.ref xcr))
+      (grown (grown S idx1 (E1 - L1)) idx2 (E2 - L2)) MAX vs := by
+    refine ⟨by rw [eg7]; exact get?_put_self hpA, ?_, ?_, ⟨ws, by rw [hso7]; exact hsp, hmax, D0, hD, hD0⟩,
+      by rw [hso7]; exact hP.st⟩
+    · rw [setIf_other (by decide), setIf_other (by decide)]; exact setIf_self (by simp; omega)
+    · rw [setIf_other (by decide)]; exact setIf_self (by simp; omega)
+  obtain ⟨g8, hh, r8, g8p, oh, ⟨fs8, hB8⟩, s8, d8, k8⟩ := resumeOrEndHeaders_lf2 env P7
+    (by (repeat rw [setIf_other (by decide)]); exact hp4) hfin (by rw [hso7]; exact hU) hU10 hO7 hB7 (by omega)
+    (by rw [show pos + 1 + n2 + 1 + 1 + 1 + off = pos + n2 + 4 + off by omega]; exact hlf2) npb
+  have sfw8 : ∀ {a va' : Nat} {dd : Array I32}, StrFields HA2 a va' 0#32 dd → StrFields g8 a va' 0#32 dd := by
+    intro a va' dd hf'
+    obtain ⟨ffs', fo, f0', f1'⟩ := hf'.obj
+    have go : ∀ x o, HA2.get? x = some o → x ≠ p → x ≠ b → g8.get? x = some o := fun x o hx hxp hxb => by
+      have e7 : g7.get? x = some o := by rw [kA2 x hxp]; exact hx
+      rw [k8 x (get?_lt e7) hxp hxb]; exact e7
+    exact ⟨⟨ffs', go a _ fo (ne_obj fo filed2.parser (by decide)) (ne_obj fo hbA2 (by decide)), f0', f1'⟩,
+      go va' _ hf'.arr (ne_iarr hf'.arr filed2.parser) (ne_iarr hf'.arr hbA2), hf'.coder01, hf'.small, hf'.even⟩
+  refine ⟨g4, g5, g6, g7, g8, r4, r5, r6, r7, r8, _, hh, h.size + 4, g6.size + 4, D1, D2, g8p, ?_, ?_, ?_, ?_, ?_,
+    hRep1, hRep2', ⟨ka, kb, left, hord, oh⟩, sfw8 (sfw1 filed1.name (by omega) (by omega) (by omega) (by omega)),
+    sfw8 (sfw1 filed1.value (by omega) (by omega) (by omega) (by omega)), sfw8 filed2.name, sfw8 filed2.value,
+    ⟨fs8, by rw [show pos + n2 + 5 = pos + 1 + n2 + 1 + 1 + 1 + 1 by omega]; exact hB8⟩, ?_⟩
+  · repeat rw [setIf_other (by decide)]
+  · repeat rw [setIf_other (by decide)]
+  · rw [setIf_other (by decide)]; exact setIf_self (by simp; omega)
+  · exact setIf_self (by simp; omega)
+  · rw [setIf_other (by decide), setIf_other (by decide)]; exact setIf_self (by simp; omega)
+  · intro a o ha hap hab ham
+    have e7 : g7.get? a = some o := by rw [kA2 a hap]; exact back a o ha hap hab ham
+    rw [k8 a (get?_lt e7) hap hab]; exact e7
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser in
+/-- **A head with two header fields**, from the status line's LF to its end: as `head_oneField`,
+    with a second field's line after the first's CR LF. The parser's nine steps leave it
+    `FINISHED`, with no map, and as its headers an `HttpHeaders` with both fields: each name with a
+    list of its value, the field of the lower bucket of a table of 16 at the root of the
+    `TreeMap`. The two names are to differ and to fall in different buckets (`hpair`). -/
+theorem head_twoFields (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cmp noh filt mo mt mu ia : Nat} {cs : List Nat}
+    {pos lim off n n2 idx L E idx2 L2 E2 : Nat} {data : Array I32} {fs pfs vs mfs us ffs cfs : Array Value} {S : I64} {MAX mc : I32}
+    {x y z x7 x8 x9 x10 xcr fin xE : Ref}
+    (hrD : DigitReady h) (hl : LitOK h) (hR : FieldReady h e0 f loc MAX)
+    (hP : Parser h p sbA pfs S MAX vs) (hpsz : 7 ≤ pfs.size) (hp4 : pfs[4]? = some (.ref (.addr m)))
+    (hp6 : pfs[6]? = some (.ref x)) (hy : vs[3]? = some (.ref y)) (hxy : x ≠ y) (hz : vs[4]? = some (.ref z))
+    (hx7 : vs[7]? = some (.ref x7)) (hx8 : vs[8]? = some (.ref x8)) (hx9 : vs[9]? = some (.ref x9))
+    (hx10 : vs[10]? = some (.ref x10)) (h89 : x8 ≠ x9) (hx11 : vs[11]? = some (.ref xcr)) (hfin : vs[12]? = some (.ref fin))
+    (hsb : SB h sbA va cs) (hlen : 12 ≤ cs.length) (hpre : cs.take 7 = lit)
+    (hdig : ∀ c ∈ (cs.drop 9).take 3, 48 ≤ c ∧ c < 58) (h100 : 100 ≤ decVal ((cs.drop 9).take 3))
+    (hU : h.staticsOf? 12763 = some us) (hU10 : us[10]? = some (.ref (.addr filt)))
+    (hOf : OfReady h e0 cmp noh) (a1 : h.started 12763 = true) (a2 : h.started 2251 = true)
+    (a3 : h.started 11886 = true) (a4 : h.started 3417 = true) (a5 : h.started 3582 = true)
+    (a6 : h.started 3588 = true) (a7 : h.started 3424 = true) (a8 : h.started 2322 = true)
+    (a9 : h.started 3745 = true) (a10 : h.started 3440 = true) (a11 : h.started 3467 = true)
+    (hLR : LatinReady h ia) (hf : h.get? filt = some (.obj 12764 ffs)) (hc : h.get? cmp = some (.obj 2312 cfs))
+    (hX : EmptyIs h xE) (hmo : h.mirrors.lookup (.arr (.cls 0)) = some mo)
+    (hmt : h.mirrors.lookup (.cls 3742) = some mt) (hmu : h.mirrors.lookup (.cls 3467) = some mu) (hne : mt ≠ mu)
+    (hm : h.get? m = some (.obj 3539 mfs)) (hm2 : mfs[2]? = some (.ref .null)) (hm4 : mfs[4]? = some (.int 0#32))
+    (hm5 : mfs[5]? = some (.int mc)) (hm6 : mfs[6]? = some (.int 0#32)) (hmsz : 8 ≤ mfs.size)
+    (hB : BufAt h b hb fs pos lim off data) (hroom : pos + n + n2 + 8 < lim)
+    (hlf : ubyte data (pos + off) = 10)
+    (hc0 : ubyte data (pos + 1 + off) ≠ 13 ∧ ubyte data (pos + 1 + off) ≠ 10)
+    (hline : ∀ i < n, ubyte data (pos + 1 + off + 1 + i) ≠ 13 ∧ ubyte data (pos + 1 + off + 1 + i) ≠ 10)
+    (hcr : ubyte data (pos + 1 + off + 1 + n) = 13) (hlf1 : ubyte data (pos + 1 + off + 2 + n) = 10)
+    (hc1 : ubyte data (pos + n + 4 + off) ≠ 13 ∧ ubyte data (pos + n + 4 + off) ≠ 10 ∧ ubyte data (pos + n + 4 + off) ≠ 32 ∧
+      ubyte data (pos + n + 4 + off) ≠ 9)
+    (hline2 : ∀ i < n2, ubyte data (pos + n + 4 + 1 + off + i) ≠ 13 ∧ ubyte data (pos + n + 4 + 1 + off + i) ≠ 10)
+    (hcr2 : ubyte data (pos + n + 4 + 1 + off + n2) = 13) (hlf2 : ubyte data (pos + n + 4 + n2 + 2 + off) = 10)
+    (hcr3 : ubyte data (pos + n + 4 + n2 + 3 + off) = 13) (hlf3 : ubyte data (pos + n + 4 + n2 + 4 + off) = 10)
+    (hn16 : n + 1 < 16)
+    (hok : MaxOK MAX ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)) (BitVec.ofNat 32 1))
+    (hM : (n : Int) ≤ (readMax MAX ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)) 1).toInt)
+    (hfield : ∀ D, Rep D (ubyte data (pos + 1 + off) :: headerFrom data (pos + 1 + off + 1) n) → AddPre D idx L E MAX ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)))
+    (hok2 : MaxOK MAX (grown ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)) idx (E - L)) (BitVec.ofNat 32 1)) (hlen2 : 1 + n2 < 16)
+    (hM2 : (n2 : Int) ≤ (readMax MAX (grown ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)) idx (E - L)) 1).toInt)
+    (hfield2 : ∀ D, Rep D (ubyte data (pos + n + 4 + off) :: headerFrom data (pos + n + 4 + 1 + off) n2) → AddPre D idx2 L2 E2 MAX (grown ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 cs.length)) idx (E - L)))
+    (hpair : ∀ D1 D2, Rep D1 (ubyte data (pos + 1 + off) :: headerFrom data (pos + 1 + off + 1) n) → Rep D2 (ubyte data (pos + n + 4 + off) :: headerFrom data (pos + n + 4 + 1 + off) n2) →
+      bucketOf D1 idx ≠ bucketOf D2 idx2 ∧
+      ∃ kk, kk < idx ∧ kk < idx2 ∧ (∀ i < kk, ubyte D1 i = ubyte D2 i) ∧ ubyte D1 kk ≠ ubyte D2 kk) :
+    ∃ h1 h2 h3 h4 h5 h6 h7 h8 h9,
+      Runs (GenHttp.Prog env) (.invoke (.special «readStatusLineFeed».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h1) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «maybeStartHeaders».id) [.ref (.addr p), .ref (.addr b)] h1) (.returned none h2) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «readResumeHeader».id) [.ref (.addr p), .ref (.addr b)] h2) (.returned none h3) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrLF».id) [.ref (.addr p), .ref (.addr b)] h3) (.returned none h4) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h4) (.returned none h5) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «readResumeHeader».id) [.ref (.addr p), .ref (.addr b)] h5) (.returned none h6) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrLF».id) [.ref (.addr p), .ref (.addr b)] h6) (.returned none h7) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h7) (.returned none h8) ∧
+      Runs (GenHttp.Prog env) (.invoke (.special «resumeOrEndHeaders».id) [.ref (.addr p), .ref (.addr b)] h8) (.returned none h9) ∧
+      ∃ pf S1 va1 d1 hh k1 k2 D1 D2, h9.get? p = some (.obj 12176 pf) ∧ pf[1]? = some (.ref (.addr S1)) ∧
+        StrFields h9 S1 va1 0#32 d1 ∧ fieldUnits 0#32 d1 = cs ∧
+        pf[2]? = some (.int (BitVec.ofNat 32 (decVal ((cs.drop 9).take 3)))) ∧
+        pf[3]? = some (.ref (.addr hh)) ∧ pf[4]? = some (.ref .null) ∧ pf[6]? = some (.ref fin) ∧
+        Rep D1 (ubyte data (pos + 1 + off) :: headerFrom data (pos + 1 + off + 1) n) ∧ Rep D2 (ubyte data (pos + n + 4 + off) :: headerFrom data (pos + n + 4 + 1 + off) n2) ∧
+        (∃ ka kb left, ((bucketOf D1 idx < bucketOf D2 idx2 ∧ ka = k1 ∧ kb = k2) ∨
+            (bucketOf D2 idx2 < bucketOf D1 idx ∧ ka = k2 ∧ kb = k1)) ∧ TwoHeader h9 hh ka (ka + 4) kb (kb + 4) left xE) ∧
+        StrFields h9 k1 (k1 + 1) 0#32 (Specs.JDKSubstring.ranged D1 0 idx) ∧
+        StrFields h9 (k1 + 4) (k1 + 5) 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D1 (idx + 1) D1.size) L E) ∧
+        StrFields h9 k2 (k2 + 1) 0#32 (Specs.JDKSubstring.ranged D2 0 idx2) ∧
+        StrFields h9 (k2 + 4) (k2 + 5) 0#32 (Specs.JDKSubstring.ranged (Specs.JDKSubstring.ranged D2 (idx2 + 1) D2.size) L2 E2) ∧
+        (∃ fs', BufAt h9 b hb fs' (pos + n + n2 + 9) lim off data) := by
+  obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
+  have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
+  have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+  have hbl := get?_lt hB.obj
+  have hhbl := get?_lt hB.fdata
+  -- (1) the status line's LF
+  obtain ⟨h1, r1, ⟨pfs1, S1, va1, d1, h1p, f1_1, hsf1, hu1, f1_2, f1_6, sz1, f1_4, f1_5, ⟨nsb, nva, f1_0, hsb1, gn1, gn2⟩⟩,
+    ⟨fs1, hB1⟩, k1⟩ := readStatusLineFeed_runs env hR.sb hrD hR.arrays hl hP.obj hpsz hP.sb hP.size hp6 hP.st hy hxy hz hsb
+      hlen hpre hdig h100 hB (by omega) hlf
+  have hso1 : ∀ c, h1.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k1.statics]
+  have hP1 : Parser h1 p nsb pfs1 _ MAX vs :=
+    ⟨h1p, f1_0, f1_5, ⟨ws, by rw [hso1]; exact hsp, hmax, D0, hD, hD0⟩, by rw [hso1]; exact hP.st⟩
+  have hr1 : SBReady h1 := hR.sb.of_statics k1.statics k1.done
+  -- (2) the field's line, up to its LF
+  have nbn : b ≠ nsb := by omega
+  have nbv : b ≠ nva := by omega
+  have nhn : hb ≠ nsb := by omega
+  have nhv : hb ≠ nva := by omega
+  obtain ⟨g1, g2, g3, r2, r3, r4, a4', sb4, ⟨fs4, hB4⟩, s4, d4, o4, m4⟩ := headerLine_runs (pos := pos + 1) (n := n) env hr1 hP1
+    (by rw [sz1]; exact hpsz) hsb1 hB1 hx7 hx8 hx9 hx10 h89 ⟨npb, nphb, nbn, nbv, nhn, nhv⟩ hc0 hline hcr hlf1 (by omega)
+    (by simp; omega) (by simpa using hok) (by simpa using hM)
+  simp only [List.nil_append] at sb4
+  have hP3 := hP1.after a4' s4
+  have st3 : g3.statics = h.statics := s4.trans k1.statics
+  have dn3 : g3.done = h.done := d4.trans k1.done
+  have mi3 : g3.mirrors = h.mirrors := m4.trans k1.mirrors
+  have kh3 : ∀ a, a < h.size → a ≠ p → a ≠ b → g3.get? a = h.get? a := fun a ha hap hab => by
+    rw [o4 a hap hab (by omega) (by omega), k1.objs a ha hap hab]
+  have hR3 : FieldReady g3 e0 f loc MAX :=
+    hR.keepG hP.obj hB.obj (by decide) (by decide) (by decide) (by decide) st3 dn3 kh3
+  have hml := get?_lt hm
+  have nmp : m ≠ p := ne_obj hm hP.obj (by decide)
+  have nmb : m ≠ b := ne_obj hm hB.obj (by decide)
+  have hm3 : g3.get? m = some (.obj 3539 mfs) := by rw [kh3 m hml nmp nmb]; exact hm
+  -- (3) the readiness facts, after the first line
+  have stdg : ∀ c, g3.started c = h.started c := fun c => started_of st3 dn3 c
+  have sog : ∀ c, g3.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, st3]
+  have kept3 : ∀ a o, h.get? a = some o → a ≠ p → a ≠ b → g3.get? a = some o := fun a o ha hap hab => by
+    rw [kh3 a (get?_lt ha) hap hab]; exact ha
+  have hOf3 : OfReady g3 e0 cmp noh := by
+    obtain ⟨r1', r2', ⟨svs, s1', s2'⟩, ⟨lws, l1, l2, l3⟩, r5', ⟨hvs', v1, v2⟩⟩ := hOf
+    exact ⟨by rw [stdg]; exact r1', by rw [stdg]; exact r2', ⟨svs, by rw [sog]; exact s1', s2'⟩,
+      ⟨lws, by rw [sog]; exact l1, l2, kept3 e0 _ l3 (ne_rarr l3 hP.obj) (ne_rarr l3 hB.obj)⟩,
+      by rw [stdg]; exact r5', ⟨hvs', by rw [sog]; exact v1, v2⟩⟩
+  have hLR3 : LatinReady g3 ia := by
+    obtain ⟨l1, l2, lvs, lfs, l3, l4, l5⟩ := hLR
+    exact ⟨by rw [stdg]; exact l1, by rw [stdg]; exact l2, lvs, lfs, by rw [sog]; exact l3, l4,
+      kept3 ia _ l5 (ne_obj l5 hP.obj (by decide)) (ne_obj l5 hB.obj (by decide))⟩
+  rw [show pos + 1 + n + 3 = pos + n + 4 by omega] at hB4
+  -- (4) the second field, and the end of the head
+  obtain ⟨g4, g5, g6, g7, g8, r5, r6, r7, r8, r9, pf, hh, k1', k2', D1, D2, g8p, pf1, pf2, pf3, pf4, pf6, hRep1, hRep2,
+    hTH, n1s, v1s, n2s, v2s, ⟨fs8, hB8⟩, back8⟩ := fieldsTwo_runs (pos := pos + n + 4) (n2 := n2) env hR3 hP3
+      (by simp; rw [sz1]; omega) (by rw [setIf_other (by decide), f1_4]; exact hp4) hx7 hx8 hx9 hx10 h89 hx11 hfin sb4
+      (by simp) (by rw [sog]; exact hU) hU10 hOf3 (by rw [stdg]; exact a1) (by rw [stdg]; exact a2) (by rw [stdg]; exact a3)
+      (by rw [stdg]; exact a4) (by rw [stdg]; exact a5) (by rw [stdg]; exact a6) (by rw [stdg]; exact a7)
+      (by rw [stdg]; exact a8) (by rw [stdg]; exact a9) (by rw [stdg]; exact a10) (by rw [stdg]; exact a11) hLR3
+      (kept3 filt _ hf (ne_obj hf hP.obj (by decide)) (ne_obj hf hB.obj (by decide)))
+      (kept3 cmp _ hc (ne_obj hc hP.obj (by decide)) (ne_obj hc hB.obj (by decide)))
+      (by obtain ⟨xw, x1, x2⟩ := hX; exact ⟨xw, by rw [sog]; exact x1, x2⟩)
+      (by rw [mi3]; exact hmo) (by rw [mi3]; exact hmt) (by rw [mi3]; exact hmu) hne hm3 hm2 hm4 hm5 hm6 hmsz hB4
+      (by omega) hc1 hline2 hcr2 hlf2 hcr3 hlf3 ⟨npb, nbn, nbv, nhn, nhv⟩ hfield hok2 hlen2 hM2 hfield2 hpair
+  -- the status line, as it was
+  obtain ⟨sfs, so, sf0, sf1⟩ := hsf1.obj
+  have hm1 : h1.get? m = some (.obj 3539 mfs) := by rw [k1.objs m hml nmp nmb]; exact hm
+  have nSn : S1 ≠ nsb := by obtain ⟨_, o, _⟩ := hsb1.obj; exact ne_obj so o (by decide)
+  have nSv : S1 ≠ nva := by obtain ⟨_, o, _⟩ := hsb1.arr; intro e; rw [e, o] at so; cases so
+  have nvn : va1 ≠ nsb := by obtain ⟨_, o, _⟩ := hsb1.obj; intro e; have := hsf1.arr; rw [e, o] at this; cases this
+  have nvv : va1 ≠ nva := by
+    obtain ⟨dd, o, hdd, _⟩ := hsb1.arr; intro e; have hx := hsf1.arr; rw [e, o] at hx; simp at hx
+    have hl1 := fieldUnits_length (data := d1) (Or.inl rfl); rw [hu1] at hl1; simp at hl1
+    have := hsb.short; rw [← hx, hdd] at hl1; omega
+  have back : ∀ a o, h1.get? a = some o → a ≠ p → a ≠ b → a ≠ nsb → a ≠ nva → a ≠ m → g8.get? a = some o := by
+    intro a o ha hap hab han hav ham
+    have e3 : g3.get? a = some o := by rw [o4 a hap hab han hav]; exact ha
+    exact back8 a o e3 hap hab ham
+  have hsfin : StrFields g8 S1 va1 0#32 d1 :=
+    ⟨⟨sfs, back S1 _ so (ne_obj so h1p (by decide)) (ne_obj so hB1.obj (by decide)) nSn nSv (ne_obj so hm1 (by decide)),
+      sf0, sf1⟩,
+      back va1 _ hsf1.arr (ne_iarr hsf1.arr h1p) (ne_iarr hsf1.arr hB1.obj) nvn nvv (ne_iarr hsf1.arr hm1),
+      hsf1.coder01, hsf1.small, hsf1.even⟩
+  refine ⟨h1, g1, g2, g3, g4, g5, g6, g7, g8, r1, r2, r3, r4, r5, r6, r7, r8, r9, pf, S1, va1, d1, hh, k1', k2', D1, D2,
+    g8p, ?_, hsfin, hu1, ?_, pf3, pf4, pf6, hRep1, hRep2, hTH, n1s, v1s, n2s, v2s,
+    ⟨fs8, by rw [show pos + n + n2 + 9 = pos + n + 4 + n2 + 5 by omega]; exact hB8⟩⟩
+  · rw [pf1, setIf_other (by decide)]; exact f1_1
+  · rw [pf2, setIf_other (by decide)]; exact f1_2
 
 end Specs.HttpTwo
