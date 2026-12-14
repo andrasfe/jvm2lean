@@ -563,6 +563,16 @@
     28
    ],
    "quote": "IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class, () -> PalindromeNumber.isPalindrome(-1)); Assertions.assertEquals(\"Input parameter must not be negative!\", exception.getMessage());"
+  },
+  {
+   "id": "PowerOfFour.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/PowerOfFour.java",
+   "lines": [
+    26,
+    26
+   ],
+   "quote": "@return true if the number is a power of four, false otherwise"
   }
  ],
  "claims": [
@@ -1664,6 +1674,24 @@
    "verdict": "verified",
    "theorems": [
     "Specs.PalindromeNumber.negative_throws"
+   ]
+  },
+  {
+   "id": "PowerOfFour.isPowerOfFour.correct",
+   "method": "com/thealgorithms/maths/PowerOfFour.isPowerOfFour:(I)Z",
+   "evidence": [
+    "PowerOfFour.javadoc.return"
+   ],
+   "statement": "For every int, in every environment and every heap, the method returns true exactly for the powers of four (1, 4, 16, ..., 4^15), false otherwise, and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.PowerOfFour.correct",
+    "Specs.PowerOfFour.pow4_iff"
+   ],
+   "lemmas": [
+    "Specs.PowerOfFour.mask_pow2",
+    "Specs.PowerOfFour.four_pow",
+    "Specs.PowerOfFour.not_pow4_of_nonpos"
    ]
   }
  ]

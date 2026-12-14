@@ -67,6 +67,9 @@ DOMAINS = {
     "com/thealgorithms/maths/PalindromeNumber.isPalindrome:(I)Z":
         [["int %d" % n] for n in (0, 1, 7, 10, 11, 12, 22, 121, 123, 990, 1001, 2332, 12321, 12345, 123454321,
                                   1000000001, 1234554321, 2147447412, 2147483647, -1, -121, -2147483648)],
+    # PowerOfFour.isPowerOfFour.correct: for all n
+    "com/thealgorithms/maths/PowerOfFour.isPowerOfFour:(I)Z":
+        [["int %d" % n] for n in [0, -1, -4, -2147483648, 2147483647, 3, 5, 6, 12, 15, 17, 63, 65] + [1 << k for k in range(31)] + [(1 << k) + 1 for k in range(2, 31, 2)]],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in
