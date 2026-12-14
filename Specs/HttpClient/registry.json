@@ -497,6 +497,17 @@
     2786
    ],
    "quote": "while (i < max) { int n = s.indexOf('%', i);"
+  },
+  {
+   "id": "jdk.Locale.getDefault.format",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Locale.java",
+   "lines": [
+    1126,
+    1127
+   ],
+   "quote": "Locale loc = defaultFormatLocale; // volatile read if (loc == null) {"
   }
  ],
  "claims": [
@@ -2044,6 +2055,24 @@
     "Specs.HttpFormat.ParseReady.math",
     "Specs.HttpFormat.ParseReady.spec",
     "Specs.HttpFormat.ParseReady.str"
+   ]
+  },
+  {
+   "id": "Locale.getDefault.format",
+   "method": "java/util/Locale.getDefault:(Ljava/util/Locale$Category;)Ljava/util/Locale;",
+   "evidence": [
+    "jdk.Locale.getDefault.format"
+   ],
+   "statement": "Locale.getDefault(Locale.Category.FORMAT), in a heap where the JVM has set the default locale for formatting (defaultFormatLocale) and assertions are off: that locale, changing nothing.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.getDefaultFormat"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.LocaleReady.category",
+    "Specs.HttpFormat.LocaleReady.cats",
+    "Specs.HttpFormat.LocaleReady.locale",
+    "Specs.HttpFormat.LocaleReady.statics"
    ]
   }
  ]

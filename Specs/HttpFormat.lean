@@ -8,6 +8,7 @@ import GenHttp.Facts.java_util_Formatter_S_FormatSpecifier
 import GenHttp.Facts.java_util_Formatter_S_Conversion
 import GenHttp.Facts.java_lang_Record
 import GenHttp.Facts.java_lang_Character
+import GenHttp.Facts.java_util_Locale
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -23,7 +24,7 @@ set_option maxRecDepth 100000
 namespace Specs.HttpFormat
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
-  Specs.HttpHeaderMap Specs.HttpHeadersOf Specs.HttpHeaderField Specs.HttpTwo
+  Specs.HttpHeaderMap Specs.HttpHeadersOf Specs.HttpHeaderField Specs.HttpTwo Specs.HttpHeadEnd
 
 /-- `Math.max(int, int)` in the third subject's program. -/
 theorem max_runs (env : Env) (a b : I32) {h : Heap} (hs : h.started 2251 = true) :
@@ -531,5 +532,41 @@ theorem parse_oneSpec (env : Env) {h : Heap} {s sva e0 ia n : Nat} {data : Array
   · intro x hx; rw [k7 _ (by omega) (by omega), k6 _ (by omega), kh5 _ hx]
   · rw [eH7, eH6]; exact st5
   · rw [eH7, eH6]; exact dn5
+
+/-- The default locale for formatting as the JVM has set it up: `Locale.Category`'s `DISPLAY` and
+    `FORMAT` (two objects), `Locale`'s `defaultFormatLocale` set (at `loc`), its assertions off. -/
+structure LocaleReady (h : Heap) (loc : Nat) : Prop where
+  category : h.started 3632 = true
+  locale : h.started 3624 = true
+  cats : ∃ cs d f, h.staticsOf? 3632 = some cs ∧ cs[0]? = some (.ref (.addr d)) ∧ cs[1]? = some (.ref (.addr f)) ∧ d ≠ f
+  statics : ∃ ls D, h.staticsOf? 3624 = some ls ∧ ls[38]? = some (.int D) ∧ D ≠ 0#32 ∧ ls[34]? = some (.ref (.addr loc))
+
+/-- **`Locale.getDefault(FORMAT)`**: the default locale for formatting. -/
+theorem getDefaultFormat (env : Env) {h : Heap} {loc f : Nat} (hR : LocaleReady h loc)
+    (hf : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f))) :
+    Calls (GenHttp.Prog env) 3624 19065 [.ref (.addr f)] h (.returned (some (.ref (.addr loc))) h) := by
+  obtain ⟨cs, d, f', hcs, hc0, hc1, hdf⟩ := hR.cats
+  obtain ⟨cs', hcs', hc1'⟩ := hf
+  rw [hcs] at hcs'; cases hcs'; rw [hc1] at hc1'; cases hc1'
+  obtain ⟨ls, D, hls, hl38, hD, hl34⟩ := hR.statics
+  rw [GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».calls_iff env _ h hR.locale]
+  simp only [AReaches, GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step, GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step_b0]
+  refine ARun.callRet (requireNonNull_runs env h f) rfl ?_
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hR.category) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hcs, hc0, RetTy.proj,
+    show decide (Ref.addr f = Ref.addr d) = false by simp; omega, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step, GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step_b14]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hR.locale) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hls, hl38, RetTy.proj, show (!decide (D = 0#32)) = true by simp [hD],
+    Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step, GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step_b24]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hR.locale) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hls, hl34, RetTy.proj,
+    show decide (Ref.addr loc = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step, GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step_b30]
+  exact ARun.halt
 
 end Specs.HttpFormat
