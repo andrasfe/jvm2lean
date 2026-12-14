@@ -973,4 +973,56 @@ theorem csLength_runs (env : Env) {h : Heap} {a va : Nat} {data : Array I32} (hr
   simp only [this, decide_true, Bool.cond_true]
   exact ARun.halt
 
+/-- **`AbstractStringBuilder.append(s, start, end)`** of a range of a `LATIN1` string to a `LATIN1`
+    builder with room for it: the bytes copied into the builder's array after its characters;
+    `count` grows by the range's length. -/
+theorem asbAppendRange_room (env : Env) {h : Heap} {b va a sva : Nat} {fs : Array Value} {d data : Array I32}
+    {cs : List Nat} (hr : SBReady h)
+    (hb : h.get? b = some (.obj 2314 fs)) (hf0 : fs[0]? = some (.ref (.addr va))) (hf1 : fs[1]? = some (.int 0#32))
+    (hf3 : fs[3]? = some (.int (BitVec.ofNat 32 cs.length)))
+    (hv : h.get? va = some (.iarr .byte d)) (hf : StrFields h a sva 0#32 data) (st en : Nat) (hse : st ≤ en)
+    (hen : en ≤ data.size) (hroom : cs.length + (en - st) ≤ d.size) (hd : d.size < 2 ^ 31)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f)) :
+    Runs (GenHttp.Prog env) (.invoke (.special 8253) [.ref (.addr b), .ref (.addr a), .int (BitVec.ofNat 32 st),
+        .int (BitVec.ofNat 32 en)] h)
+      (.returned (some (.ref (.addr b)))
+        (((h.put va (.iarr .byte (copyWithin data st d cs.length (en - st)))).put b
+          (.obj 2314 (fs.setIfInBounds 3 (.int (BitVec.ofNat 32 cs.length + BitVec.ofNat 32 (en - st)))))).put b
+          (.obj 2314 ((fs.setIfInBounds 3 (.int (BitVec.ofNat 32 cs.length + BitVec.ofNat 32 (en - st)))).setIfInBounds 0
+            (.ref (.addr va)))))) := by
+  obtain ⟨ps, hps, f, hp2⟩ := hpre
+  have hs := hf.small
+  have hbv : b ≠ va := by intro e; rw [e, hv] at hb; cases hb
+  have hvl := get?_lt hv
+  have hbl := get?_lt hb
+  refine runs_special (GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».at_prog env) rfl ((GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step_b0, show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step_b4]
+  refine ARun.callRet (csLength_runs env hr.str hf) rfl ?_
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hps])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hps, hp2, RetTy.proj]
+  refine ARun.callRet (checkFromTo_runs env st en data.size hse hen hs f (by simp [Heap.started, hps])) rfl ?_
+  simp only [Heap.withField, Heap.withObj, hb, hf1, hf3, hf0, RetTy.proj]
+  have esub : BitVec.ofNat 32 cs.length + (BitVec.ofNat 32 en - BitVec.ofNat 32 st) =
+      BitVec.ofNat 32 (cs.length + (en - st)) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub, BitVec.toNat_add]; omega
+  rw [esub]
+  refine ARun.callRet (ensureSame_room env hr hv _ hroom hd) rfl ?_
+  have hsub : (GenHttp.Prog env).subTy (.cls 1) (.cls 1) = true := by kernel_rfl
+  obtain ⟨sfs, so, -, -⟩ := hf.obj
+  simp only [Heap.withAssignable, Heap.tyOf?, so, hsub, Bool.cond_true, show decide ((1#32 : I32) = 0#32) = false by decide,
+    Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step_b32, Heap.withAssignable, Heap.tyOf?, so, hsub, Bool.cond_true]
+  refine ARun.callRet (appendChars_latin1 env hr hv hf cs.length st en hse hen hroom hd) rfl ?_
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step_b50, decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  have esub2 : BitVec.ofNat 32 en - BitVec.ofNat 32 st = BitVec.ofNat 32 (en - st) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_sub]; omega
+  simp only [GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step, GenHttp.java_lang_AbstractStringBuilder.«append_Ljava_lang_CharSequenceII_Ljava_lang_AbstractStringBuilder».step_b57, Heap.withObj, get?_put_ne hbv, hb, esub2]
+  rw [get?_put_self (by rw [size_put]; exact hbl)]
+  exact ARun.halt
+
 end Specs.HttpFormat
