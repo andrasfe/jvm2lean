@@ -298,7 +298,7 @@ whose last CR is not followed by an LF: `Unexpected "…", after CR LF CR` (`par
 limit of 16 characters on the status line: the parser's builder grows as the line is read, and `parse` of a
 head without fields takes a status line of any length (`parse_longNoFields`), a head with one field a status
 line and a field line of any length (`parse_oneFieldLong`), and `Specs/HttpTwoLong.lean` a head with two fields
-of any length (`parse_twoFieldsLong`). The evidence is in
+of any length (`parse_twoFieldsLong`), `Specs/HttpRepeatLong.lean` one with a name given twice (`parse_sameNameLong`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
