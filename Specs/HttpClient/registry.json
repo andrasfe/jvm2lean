@@ -1124,6 +1124,17 @@
     365
    ],
    "quote": "} else { if (sb.length() > 0) { // no continuation line - flush // previous header value. String headerString = sb.toString(); sb = new StringBuilder(); addHeaderFromString(headerString); } sb.append(c); checkMaxHeaderSize(sb.length()); state = State.HEADER; }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.resumeOrSecondCR.fold",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    349,
+    353
+   ],
+   "quote": "} else if (c == SP || c == HT) { assert sb.length() != 0; sb.append(SP); // continuation line checkMaxHeaderSize(sb.length()); state = State.HEADER;"
   }
  ],
  "claims": [
@@ -3360,13 +3371,14 @@
     "jdk.Http1HeaderParser.newSize",
     "jdk.Http1HeaderParser.parse",
     "jdk.Http1HeaderParser.readResumeStatusLine.max",
+    "jdk.Http1HeaderParser.resumeOrSecondCR.fold",
     "jdk.Http1HeaderParser.resumeOrSecondCR.next",
     "jdk.Integer.toString",
     "jdk.Integer.valueOf",
     "jdk.Long.toString",
     "jdk.Long.valueOf"
    ],
-   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (three digits) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.) So parse(input) on a new parser, the buffer holding a good status line, CR LF, and a header line of more than max characters (none a CR or an LF), throws that exception. And maybeStartHeaders(input) on a field's first character, the head with it over the limit, throws that exception; so parse(input) on a new parser, the buffer holding a good status line of n0 characters (within its own limit), CR LF and a character, n0 + 65 above MAX, throws it. And resumeOrSecondCR(input) after a field's line and its CR LF, on the first character of the next field's line (not CR, LF, space or tab): the line is filed (addHeaderFromString; newSize adds name, value and 32 to the size), the character goes into a new builder, and when size + 1 + 32 is above MAX checkMaxHeaderSize(1) throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line within the limits, CR LF and the next field's first character, the head with the field and that character over the limit, throws it.",
+   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (three digits) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.) So parse(input) on a new parser, the buffer holding a good status line, CR LF, and a header line of more than max characters (none a CR or an LF), throws that exception. And maybeStartHeaders(input) on a field's first character, the head with it over the limit, throws that exception; so parse(input) on a new parser, the buffer holding a good status line of n0 characters (within its own limit), CR LF and a character, n0 + 65 above MAX, throws it. And resumeOrSecondCR(input) after a field's line and its CR LF, on the first character of the next field's line (not CR, LF, space or tab): the line is filed (addHeaderFromString; newSize adds name, value and 32 to the size), the character goes into a new builder, and when size + 1 + 32 is above MAX checkMaxHeaderSize(1) throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line within the limits, CR LF and the next field's first character, the head with the field and that character over the limit, throws it. And resumeOrSecondCR(input) on a space or a tab (a continuation line), the field's line in a builder of any capacity: the builder gets one space and, when size + its length + 32 is above MAX, checkMaxHeaderSize throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line read within the limit, CR LF and a space or a tab, the line with one more character over the limit, throws it.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpSizeFmt.checkMax_throws",
@@ -3394,7 +3406,9 @@
     "Specs.HttpTooBig2.latinLit_keep3m",
     "Specs.HttpTooBig2.parseReady_keep3m",
     "Specs.HttpTooBig2.parse_secondFieldTooBig",
-    "Specs.HttpTooBig2.resumeOrSecondCR_charTooBig"
+    "Specs.HttpTooBig2.resumeOrSecondCR_charTooBig",
+    "Specs.HttpTooBig2.parse_foldTooBig",
+    "Specs.HttpTooBig2.resumeOrSecondCR_spTooBigC"
    ]
   }
  ]

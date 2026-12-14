@@ -462,4 +462,335 @@ theorem parse_secondFieldTooBig (env : Env) {h : Heap} {p b hb sbA va m e0 f loc
   refine iter_8 env af4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o8' k8' B4 (by omega) r5 ?_
   exact iter_10_threw env af5 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o10' k10' B5 (by omega) r6
 
+/-! ### A continuation line at the limit -/
+
+/-- **`resumeOrSecondCR(input)`** (state `HEADER_FOUND_CR_LF`) on a space or a tab, the field's line
+    `cs` in a builder of any capacity, the head with the line and one more character over the limit
+    (`size + cs.length + 1 + 32`, a number `s` of three digits, above `MAX_HTTP_HEADER_SIZE`, `m`):
+    the builder gets one space and `checkMaxHeaderSize(sb.length())` throws "Header size too big:
+    s > m". What the check needs is said of a heap `h0` from before the head's builder was made: in
+    `h`, what was in `h0` is kept but for the parser, the buffer and a first builder. -/
+theorem resumeOrSecondCR_spTooBigC (env : Env) {h0 h : Heap} {p sbA va b hb cap sb0 va0 e0 ia loc f sv mv : Nat}
+    {cs : List Nat} {pfs vs fs pfs0 bfs0 sfs0 : Array Value} {V0 : Array I32} {S : I64} {pos lim off : Nat}
+    {data : Array I32}
+    (hP : Parser h p sbA pfs S (BitVec.ofNat 32 mv) vs) (hr : SBGrowReady h)
+    (hsb : SBC h sbA va cs cap) (hgrow : 2 * cap + 2 ≤ softMax)
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim)
+    (hc : ubyte data (pos + off) = 32 ∨ ubyte data (pos + off) = 9)
+    (hne : p ≠ b ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ va)
+    (hsS : (S + BitVec.signExtend 64 (BitVec.ofNat 32 (cs.length + 1))) + 32#64 = BitVec.ofNat 64 sv)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hk : ∀ a, a < h0.size → a ≠ p → a ≠ b → a ≠ sb0 → a ≠ va0 → h.get? a = h0.get? a)
+    (hst : h.statics = h0.statics) (hdn : h.done = h0.done)
+    (hstr : h.strings.lookup (utf16 sizeFmt) = h0.strings.lookup (utf16 sizeFmt))
+    (hnew : h0.size ≤ sbA ∧ h0.size ≤ va) (hsz : h0.size ≤ h.size)
+    (hp0 : h0.get? p = some (.obj 12176 pfs0)) (hb0 : h0.get? b = some (.obj 2935 bfs0))
+    (hs0 : h0.get? sb0 = some (.obj 2314 sfs0)) (hv0 : h0.get? va0 = some (.iarr .byte V0)) (hV0 : V0.size = 16)
+    (hPR : ProtoReady h0) (hR : ParseReady h0 e0 ia) (hLR : LocaleReady h0 loc)
+    (hff : ∃ cs, h0.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h0.started 3419 = true) (hfl : h0.started 3532 = true)
+    (hpre : ∃ ps, h0.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hlF : LatinLitOK h0 sizeFmt) (hBx : BoxReady h0)
+    (hC : ∃ cs, h0.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32)) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h)
+        (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+  obtain ⟨n1, n2, n3, n4, n6⟩ := hne
+  obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
+  obtain ⟨h1, e1⟩ : ∃ y, y = advanced h b fs pos := ⟨_, rfl⟩
+  have k1 : ∀ a, a ≠ b → h1.get? a = h.get? a := fun a ha => by rw [e1, advanced, get?_put_ne ha]
+  have s1 : h1.size = h.size := by rw [e1, advanced, size_put]
+  have h1p : h1.get? p = some (.obj 12176 pfs) := by rw [k1 p n1]; exact hP.obj
+  have hsb1 : SBC h1 sbA va cs cap := Specs.HttpFormat.SBC.keep hsb (k1 sbA (Ne.symm n3)) (k1 va (Ne.symm n4))
+  have hr1 : SBGrowReady h1 := hr.of_statics (by rw [e1]; rfl) (by rw [e1]; rfl)
+  obtain ⟨H2, va2, hap, hsb2, hv2, hgr2, hk2, hst2, hdn2, hmi2, hstr2⟩ :=
+    sbc_append (sbGrowProg_http env) hr1 hsb1 32 (by decide) hgrow
+  have nps : p ≠ sbA := by obtain ⟨_, o, _⟩ := hsb.obj; intro e; rw [← e, hP.obj] at o; cases o
+  have npv : p ≠ va := by obtain ⟨_, o, _⟩ := hsb.arr; intro e; rw [← e, hP.obj] at o; cases o
+  have hps := get?_lt hP.obj
+  have h2p : H2.get? p = some (.obj 12176 pfs) := by rw [hk2 p (by rw [s1]; exact hps) nps npv]; exact h1p
+  have stH2 : H2.statics = h0.statics := by rw [hst2, e1]; exact hst
+  have dnH2 : H2.done = h0.done := by rw [hdn2, e1]; exact hdn
+  have strH2 : H2.strings.lookup (utf16 sizeFmt) = h0.strings.lookup (utf16 sizeFmt) := by
+    rw [hstr2, e1]; exact hstr
+  have kH2 : ∀ a, a < h0.size → a ≠ p → a ≠ b → a ≠ sb0 → a ≠ va0 → H2.get? a = h0.get? a := fun a ha hap hab has hav => by
+    rw [hk2 a (by rw [s1]; omega) (by omega) (by omega), k1 a hab, hk a ha hap hab has hav]
+  have hsH2 : ∀ c, H2.staticsOf? c = h0.staticsOf? c := fun c => by simp [Heap.staticsOf?, stH2]
+  have hstH2 : ∀ c, H2.started c = h0.started c := fun c => by simp [Heap.started, hsH2, dnH2]
+  have hsp2 : H2.staticsOf? 12176 = some ws := by
+    simp only [Heap.staticsOf?]; rw [hst2, e1]; exact hsp
+  have hlen2 : (cs ++ [32]).length = cs.length + 1 := by simp
+  obtain ⟨Y, e, r, d', fs', hck, hYe, hY1, hsfY, hfu, -, -, -⟩ :=
+    checkMax_throws env (sz := BitVec.ofNat 32 (cs.length + 1)) h2p hP.size hsp2 hmax hsS hm1 hms hs1
+    (hPR.of_statics stH2 dnH2) (parseReady_keep4 hR stH2 dnH2 kH2 hp0 hb0 hs0 hv0) (hr.of_statics (by rw [hst2, e1]; rfl) (by rw [hdn2, e1]; rfl))
+    (hLR.of_statics stH2 dnH2) (by simp only [hsH2]; exact hff) (by rw [hstH2]; exact hits) (by rw [hstH2]; exact hfl)
+    (by simp only [hsH2]; exact hpre)
+    (latinLit_keep4 hlF strH2 kH2 hp0 hb0 hs0 hv0 hV0 (by rw [sizeFmt_facts.2.1]; decide))
+    (boxReady_keep4 hBx stH2 dnH2 kH2 hp0 hb0 hs0 hv0) (by simp only [hsH2]; exact hC)
+  refine ⟨Y, e, r, d', fs', ?_, hYe, hY1, hsfY, hfu⟩
+  refine runs_special («resumeOrSecondCR».at_prog env) rfl ((«resumeOrSecondCR».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, «resumeOrSecondCR».step, «resumeOrSecondCR».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hsp, hD, RetTy.proj, noassert hD0, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«resumeOrSecondCR».step, «resumeOrSecondCR».step_b10]
+  refine ARun.callRet (get_runs env hB hlt) rfl ?_
+  rw [← e1]
+  have hn13 : ubyte data (pos + off) ≠ 13 := by omega
+  have hn10 : ubyte data (pos + off) ≠ 10 := by omega
+  have e13 := ofNat_ne_of_lt (ubyte_lt data (pos + off)) (by decide : 13 < 256) hn13
+  have e10 := ofNat_ne_of_lt (ubyte_lt data (pos + off)) (by decide : 10 < 256) hn10
+  simp only [show (13#32 : I32) = BitVec.ofNat 32 13 from rfl, e13, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [«resumeOrSecondCR».step, «resumeOrSecondCR».step_b17, show (10#32 : I32) = BitVec.ofNat 32 10 from rfl, e10,
+    Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  have rest : AReaches (GenHttp.Prog env) («resumeOrSecondCR».step (GenHttp.Prog env))
+      (.b62 (.addr p) (.addr b) (BitVec.ofNat 32 (ubyte data (pos + off)))) h1 (.threw e Y) := by
+    simp only [AReaches, «resumeOrSecondCR».step, «resumeOrSecondCR».step_b62]
+    have hsp1 : h1.staticsOf? 12176 = some ws := by rw [e1]; simp only [advanced, Heap.put, Heap.staticsOf?]; exact hsp
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp1])) ?_
+    simp only [Heap.withStatic, Heap.withStatics, hsp1, hD, RetTy.proj, noassert hD0, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [«resumeOrSecondCR».step, «resumeOrSecondCR».step_b72, Heap.withField, Heap.withObj, h1p, hP.sb, RetTy.proj]
+    refine ARun.callRet hap rfl ?_
+    simp only [Heap.withField, Heap.withObj, h2p, hP.sb, RetTy.proj]
+    refine ARun.callRet (sbc_length (sbGrowProg_http env).toSBProg hsb2 9767 (sbGrowProg_http env).toSBProg.sbLengthSel) rfl ?_
+    rw [hlen2]
+    exact ARun.callThrew hck ARun.halt
+  rcases hc with h32 | h9
+  · simp only [«resumeOrSecondCR».step, «resumeOrSecondCR».step_b56, h32,
+      show (BitVec.ofNat 32 32 : I32) = 32#32 from rfl, decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    rw [h32] at rest; exact rest
+  · simp only [«resumeOrSecondCR».step, «resumeOrSecondCR».step_b56, h9,
+      show decide ((BitVec.ofNat 32 9 : I32) = 32#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [«resumeOrSecondCR».step, «resumeOrSecondCR».step_b59,
+      show (BitVec.ofNat 32 9 : I32) = 9#32 from rfl, decide_true, Bool.not_true, Bool.cond_false]
+    refine ARun.jump ?_
+    rw [h9] at rest; exact rest
+
+
+/-- **`parse(input)` on a continuation line at the limit**, on a new parser: the buffer holds a good
+    status line, CR LF, a field's line of `n + 1` characters (read without going over the limit),
+    CR LF, and a space or a tab; the head with the line and one more character is over the limit
+    (`size + n + 2 + 32 > MAX_HTTP_HEADER_SIZE`, which, the line being within the limit, is
+    `MAX + 1`). `resumeOrSecondCR` appends the space and `checkMaxHeaderSize` throws "Header size
+    too big: s > MAX" (both numbers of three digits), and so does `parse`. -/
+theorem parse_foldTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv mv : Nat}
+    {pos lim off n0 n : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64}
+    (hrD : DigitReady h) (hl : LitOK h)
+    (hP : Parser h p sbA pfs S (BitVec.ofNat 32 mv) vs) (hpsz : 7 ≤ pfs.size)
+    (hS : StatesOK h vs) (hp6 : pfs[6]? = vs[0]?) (hsb : SB h sbA va []) (hhv : hb ≠ va)
+    (hB : BufAt h b hb fs pos lim off data)
+    -- the status line, its CR LF
+    (hsl : ∀ i < n0, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10)
+    (hscr : ubyte data (pos + off + n0) = 13) (hn0 : 12 ≤ n0) (hbig0 : 4 * (16 + n0) + 2 ≤ softMax)
+    (hpre : (lineFrom data (pos + off) n0).take 7 = lit)
+    (hdig : ∀ c ∈ ((lineFrom data (pos + off) n0).drop 9).take 3, 48 ≤ c ∧ c < 58)
+    (h100 : 100 ≤ decVal (((lineFrom data (pos + off) n0).drop 9).take 3))
+    (hM0 : (n0 : Int) ≤ (readMax (BitVec.ofNat 32 mv) S 0).toInt)
+    (hlf : ubyte data (pos + n0 + 1 + off) = 10)
+    -- the field's line: its first character, n more, CR LF; then a space or a tab
+    (hc0 : ubyte data (pos + n0 + 2 + off) ≠ 13 ∧ ubyte data (pos + n0 + 2 + off) ≠ 10)
+    (hline : ∀ i < n, ubyte data (pos + n0 + 3 + off + i) ≠ 13 ∧ ubyte data (pos + n0 + 3 + off + i) ≠ 10)
+    (hcr : ubyte data (pos + n0 + 3 + off + n) = 13) (hlf1 : ubyte data (pos + n0 + 3 + n + 1 + off) = 10)
+    (hsp : ubyte data (pos + n0 + 3 + n + 2 + off) = 32 ∨ ubyte data (pos + n0 + 3 + n + 2 + off) = 9)
+    (hroom : pos + n0 + n + 5 < lim) (hbigH : 4 * (17 + n) + 2 ≤ softMax) (hrG : SBGrowReady h)
+    (hok : MaxOK (BitVec.ofNat 32 mv) ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) (BitVec.ofNat 32 1))
+    (hM : (n : Int) ≤ (readMax (BitVec.ofNat 32 mv) ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) 1).toInt)
+    (hsS : (((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) + BitVec.signExtend 64 (BitVec.ofNat 32 (n + 2))) +
+      32#64 = BitVec.ofNat 64 sv)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hlF : LatinLitOK h sizeFmt) (hPR : ProtoReady h) (hPa : ParseReady h e0' ia)
+    (hLR : LocaleReady h locF) (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr fF)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre5 : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hBx : BoxReady h) (hIC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32)) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
+        (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+  obtain ⟨ws, hsp0, hmax, D0, hD, hD0⟩ := hP.cls
+  have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
+  have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
+  obtain ⟨sbfs, sbo, -⟩ := hsb.obj
+  obtain ⟨sbd, sbv, sbsz, -⟩ := hsb.arr
+  have nps : p ≠ sbA := ne_obj hP.obj sbo (by decide)
+  have npv : p ≠ va := by intro e; have := hP.obj; rw [e, sbv] at this; cases this
+  have nbs : b ≠ sbA := ne_obj hB.obj sbo (by decide)
+  have nbv : b ≠ va := by intro e; have := hB.obj; rw [e, sbv] at this; cases this
+  have nhs : hb ≠ sbA := by intro e; have := hB.fdata; rw [e, sbo] at this; cases this
+  -- the states
+  obtain ⟨s0, -, v0, -, -⟩ := hS 0 (by omega)
+  obtain ⟨s1, -, v1, -, -⟩ := hS 1 (by omega)
+  obtain ⟨s2, -, v2, -, -⟩ := hS 2 (by omega)
+  obtain ⟨s3, -, v3, -, -⟩ := hS 3 (by omega)
+  obtain ⟨s4, -, v4, -, -⟩ := hS 4 (by omega)
+  obtain ⟨s7, -, v7, -, -⟩ := hS 7 (by omega)
+  obtain ⟨s8, -, v8, -, -⟩ := hS 8 (by omega)
+  obtain ⟨s9, -, v9, -, -⟩ := hS 9 (by omega)
+  obtain ⟨s10, -, v10, -, -⟩ := hS 10 (by omega)
+  -- (0) `requireNonNull(input, "null input")`: the string is interned
+  obtain ⟨iS, iD, iM, iG, iO⟩ := intern_facts h "null input"
+  obtain ⟨hI, eI⟩ : ∃ y, y = (h.intern "null input").2 := ⟨_, rfl⟩
+  rw [← eI] at iS iD iM iG iO
+  have soI : ∀ c, hI.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, iS]
+  have hSI : StatesOK hI vs := hS.keep (fun a fs ha => by rw [iO a (get?_lt ha)]; exact ha)
+  have hpI : hI.get? p = some (.obj 12176 pfs) := by rw [iO p (get?_lt hP.obj)]; exact hP.obj
+  have hBI : BufAt hI b hb fs pos lim off data :=
+    hB.frame (iO b (get?_lt hB.obj)) (iO hb (get?_lt hB.fdata))
+  have hsbI : SB hI sbA va [] := hsb.frame (iO sbA (get?_lt sbo)) (iO va (get?_lt sbv))
+  -- (1) INITIAL: the state becomes STATUS_LINE
+  obtain ⟨H0, eH0⟩ : ∃ y, y = hI.put p (.obj 12176 (pfs.setIfInBounds 6 (.ref (.addr s1)))) := ⟨_, rfl⟩
+  have h0p : H0.get? p = some (.obj 12176 (pfs.setIfInBounds 6 (.ref (.addr s1)))) := by
+    rw [eH0]; exact get?_put_self (get?_lt hpI)
+  have k0 : ∀ a, a ≠ p → H0.get? a = hI.get? a := fun a hap => by rw [eH0, get?_put_ne hap]
+  have hS0 : StatesOK H0 vs := hSI.keep (fun a fs ha => by rw [k0 a (ne_obj ha hpI (by decide))]; exact ha)
+  have hB0 : BufAt H0 b hb fs pos lim off data := hBI.frame (k0 b (Ne.symm npb)) (k0 hb (Ne.symm nphb))
+  have hsb0 : SB H0 sbA va [] := hsbI.frame (k0 sbA (Ne.symm nps)) (k0 va (Ne.symm npv))
+  have st0 : H0.statics = h.statics := by rw [eH0]; exact iS
+  have so0 : ∀ c, H0.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, st0]
+  have sH0 : H0.size = hI.size := by rw [eH0, size_put]
+  -- (2) STATUS_LINE: the status line, up to its CR
+  have hrI : SBGrowReady hI := hrG.of_statics iS iD
+  obtain ⟨H1, r1, ⟨vB1, cB1, sb1, hvB1, hcB1⟩, ⟨fs1, B1⟩, h1p, st1, dn1, o1, gr1, mi1, str1⟩ := readResumeStatusLineC (n := n0) env
+    (hrI.of_statics (by rw [eH0]; rfl) (by rw [eH0]; rfl)) h0p (by rw [setIf_other (by decide)]; exact hP.sb)
+    (by rw [setIf_other (by decide)]; exact hP.size) (by rw [so0]; exact hsp0) hmax (by rw [so0]; exact hP.st) v2
+    ⟨npb, nps, npv, nphb, nbs, nbv, nhs, hhv⟩ hsb0.toSBC hB0 hsl hscr (by omega) (by simp; unfold softMax at hbig0; omega)
+    (by simpa using hM0)
+  simp only [List.nil_append] at sb1
+  -- what is unchanged, from h
+  have kh1 : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H1.get? a = h.get? a := fun a ha hap hab has hav => by
+    rw [o1 a (by rw [sH0]; omega) hap hab has hav, k0 a hap, iO a ha]
+  have stH1 : H1.statics = h.statics := st1.trans st0
+  have dnH1 : H1.done = h.done := by rw [dn1, eH0]; exact iD
+  have soH1 : ∀ c, H1.staticsOf? c = h.staticsOf? c := fun c => by simp only [Heap.staticsOf?, stH1]
+  have hS1 : StatesOK H1 vs := hS.keep (fun a fs ha => by
+    rw [kh1 a (get?_lt ha) (ne_obj ha hP.obj (by decide)) (ne_obj ha hB.obj (by decide)) (ne_obj ha sbo (by decide))
+      (by intro e; rw [e, sbv] at ha; cases ha)]; exact ha)
+  have hrD1 : DigitReady H1 := digitReady_keep4 hrD stH1 dnH1 kh1 hP.obj hB.obj sbo sbv sbsz
+  have hl1 : LitOK H1 := by
+    refine litOK_keep4 (h := hI) (by rw [eI]; exact litOK_intern hl) (by rw [str1, eH0]; rfl) (fun a ha hap hab has hav => ?_) hpI hBI.obj
+      (by rw [iO sbA (get?_lt sbo)]; exact sbo) (by rw [iO va (get?_lt sbv)]; exact sbv) sbsz
+    rw [o1 a (by rw [sH0]; exact ha) hap hab has hav, k0 a hap]
+  have n12 : (s2 : Nat) ≠ s3 := by have := hS.ne (by omega) (by omega) (show 2 ≠ 3 by decide) v2 v3; simpa using this
+  -- (3) STATUS_LINE_FOUND_CR: the status line's LF
+  have hlenS := lineFrom_length data (pos + off) n0
+  have hRS1 : SBReady H1 := (hrG.of_statics stH1 dnH1).toSBReady
+  obtain ⟨H2, r2, ⟨pfs2, S1, va1, d1, h2p, f2_1, hsf2, hu2, f2_2, f2_6, sz2, f2_4, f2_5, ⟨nsb, nva, f2_0, hsb2, gn1, gn2, gva⟩⟩,
+    ⟨fs2, B2⟩, k2, lk2⟩ := readStatusLineFeedC env hRS1 hrD1 (by rw [started_of stH1 dnH1]; exact hrG.support) hl1 h1p (by simp; omega)
+      (by rw [setIf_other (by decide), setIf_other (by decide)]; exact hP.sb)
+      (by rw [setIf_other (by decide), setIf_other (by decide)]; exact hP.size) (setIf_self (by simp; omega))
+      (by rw [soH1]; exact hP.st) v3 (by simpa using n12) v4 sb1 (by rw [hlenS]; exact hn0) hpre hdig h100 B1 (by omega)
+      (by rw [show pos + n0 + 1 + off = pos + n0 + 1 + off from rfl]; exact hlf)
+  rw [hlenS] at f2_5
+  have soH2 : ∀ c, H2.staticsOf? c = h.staticsOf? c := fun c => by
+    simp only [Heap.staticsOf?, k2.statics, stH1]
+  have hP2 : Parser H2 p nsb pfs2 ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) (BitVec.ofNat 32 mv) vs :=
+    ⟨h2p, f2_0, f2_5, ⟨ws, by rw [soH2]; exact hsp0, hmax, D0, hD, hD0⟩, by rw [soH2]; exact hP.st⟩
+  have hb1 : b < H1.size := get?_lt B1.obj
+  have hhb1 : hb < H1.size := get?_lt B1.fdata
+  have nbn : b ≠ nsb := by omega
+  have nbv' : b ≠ nva := by omega
+  have nhn : hb ≠ nsb := by omega
+  have nhv' : hb ≠ nva := by omega
+  have hS2 : StatesOK H2 vs := hS1.keep (fun a fs ha => by
+    rw [k2.objs a (get?_lt ha) (ne_obj ha h1p (by decide)) (ne_obj ha B1.obj (by decide))]; exact ha)
+  -- (4) STATUS_LINE_END: the field's first character
+  obtain ⟨H3, r3, af3, sb3, ⟨fs3, B3⟩, st3, dn3, o3, mi3, str3⟩ := maybeStartHeaders_char env (k2.sbReady hRS1) hP2 v7 hsb2 B2
+    (by omega) (by rw [show pos + n0 + 1 + 1 + off = pos + n0 + 2 + off by omega]; exact hc0) (by simp)
+    (by simpa using hok) ⟨npb, nphb, nbn, nbv', nhn, nhv'⟩
+  have hP3 := hP2.after af3 st3
+  have hS3 : StatesOK H3 vs := hS2.keep (fun a fs ha => by
+    rw [o3 a (ne_obj ha h2p (by decide)) (ne_obj ha B2.obj (by decide)) (by obtain ⟨_, o, _⟩ := hsb2.obj; exact ne_obj ha o (by decide))
+      (by obtain ⟨_, o, _⟩ := hsb2.arr; intro e; rw [e, o] at ha; cases ha)]; exact ha)
+  have hn3 : nsb < H3.size := by obtain ⟨_, o, _⟩ := sb3.obj; exact get?_lt o
+  -- (5) HEADER: the rest of its line, up to its CR
+  obtain ⟨H4, r4, af4, ⟨v4b, c4b, sb4, hv4b, hc4b⟩, ⟨fs4, B4⟩, st4, dn4, o4, gr4, mi4, str4⟩ := readResumeHeaderC (n := n) env
+    (hrG.of_statics (by rw [st3, k2.statics, stH1]) (by rw [dn3, k2.done, dnH1])) hP3 v8 sb3.toSBC B3
+    ⟨npb, nphb, nbn, nbv', nhn, nhv'⟩
+    (by intro i hi; rw [show pos + n0 + 1 + 1 + 1 + off + i = pos + n0 + 3 + off + i by omega]; exact hline i hi)
+    (by rw [show pos + n0 + 1 + 1 + 1 + off + n = pos + n0 + 3 + off + n by omega]; exact hcr) (by omega)
+    (by simp; unfold softMax at hbigH; omega) (by simpa using hM)
+  have nbv4 : b ≠ v4b := by
+    rcases hv4b with e | e
+    · rw [e]; exact nbv'
+    · have := get?_lt B3.obj; omega
+  have nhv4 : hb ≠ v4b := by
+    rcases hv4b with e | e
+    · rw [e]; exact nhv'
+    · have := get?_lt B3.fdata; omega
+  have hP4 := hP3.after af4 st4
+  simp only [After] at af4
+  rw [setIf_twice] at hP4 af4
+  have hS4 : StatesOK H4 vs := hS3.keep (fun a fs ha => by
+    have h3p : H3.get? p = some (.obj 12176 (pfs2.setIfInBounds 6 (.ref (.addr s7)))) := af3
+    rw [o4 a (get?_lt ha) (ne_obj ha h3p (by decide)) (ne_obj ha B3.obj (by decide)) (by obtain ⟨_, o, _⟩ := sb3.obj; exact ne_obj ha o (by decide))
+      (by obtain ⟨_, o, _⟩ := sb3.arr; intro e; rw [e, o] at ha; cases ha)]; exact ha)
+  -- (6) HEADER_FOUND_CR: its LF
+  have n89 : (s8 : Nat) ≠ s9 := by have := hS.ne (by omega) (by omega) (show 8 ≠ 9 by decide) v8 v9; simpa using this
+  obtain ⟨H5, r5, af5, sb5, ⟨fs5, B5⟩, st5, dn5, o5, mi5, str5⟩ := resumeOrLF_lfC env hP4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) v9
+    (by simpa using n89) v10 sb4 B4 (by omega)
+    (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + off = pos + n0 + 3 + n + 1 + off by omega]; exact hlf1) ⟨npb, nphb, nbn, nbv4⟩
+  have hP5 := hP4.after af5 st5
+  simp only [After] at af5
+  rw [setIf_twice] at hP5 af5
+  have hS5 : StatesOK H5 vs := hS4.keep (fun a fs ha => by
+    rw [o5 a (ne_obj ha af4 (by decide)) (ne_obj ha B4.obj (by decide))]; exact ha)
+  -- what is unchanged at H5, from h
+  have ex : ∀ a, a < h.size → ∃ o, h.get? a = some o := fun a ha => by
+    unfold Heap.size at ha; exact ⟨h.objs[a]'ha, by unfold Heap.get?; exact Array.getElem?_eq_getElem ha⟩
+  have kh5 : ∀ a, a < h.size → a ≠ p → a ≠ b → a ≠ sbA → a ≠ va → H5.get? a = h.get? a := fun a ha hap hab has hav => by
+    obtain ⟨o, ho⟩ := ex a ha
+    have h1a : H1.get? a = some o := (kh1 a ha hap hab has hav).trans ho
+    have := get?_lt h1a
+    have h2a : H2.get? a = some o := (k2.objs a this hap hab).trans h1a
+    have h3a : H3.get? a = some o := (o3 a hap hab (by omega) (by omega)).trans h2a
+    rw [o5 a hap hab, o4 a (get?_lt h3a) hap hab (by omega) (by omega), h3a, ho]
+  have st5' : H5.statics = h.statics := by rw [st5, st4, st3, k2.statics, stH1]
+  have dn5' : H5.done = h.done := by rw [dn5, dn4, dn3, k2.done, dnH1]
+  have hstr5 : H5.strings.lookup (utf16 sizeFmt) = h.strings.lookup (utf16 sizeFmt) := by
+    rw [str5, str4, str3, lk2 _ (by decide), str1, eH0]
+    show hI.strings.lookup _ = _
+    rw [eI, intern_lookup' (by decide)]
+  have hn5 : nsb < H5.size := by obtain ⟨_, o, _⟩ := sb5.obj; exact get?_lt o
+  -- (7) HEADER_FOUND_CR_LF: the space; the head is over the limit
+  have e2 : pos + n0 + 1 + 1 + off = pos + n0 + 2 + off := by omega
+  have e3 : pos + n0 + 1 + 1 + off + 1 = pos + n0 + 3 + off := by omega
+  simp only [List.nil_append, List.singleton_append, e2, e3] at sb5
+  obtain ⟨Y, e, r, d', fs', r6, hYe, hY1, hsfY, hfu⟩ :=
+    resumeOrSecondCR_spTooBigC env (h0 := h) hP5 (hrG.of_statics st5' dn5') sb5
+      (by unfold softMax at hbigH ⊢; simp at hc4b; omega) B5 (by omega)
+      (by rw [show pos + n0 + 1 + 1 + 1 + n + 1 + 1 + off = pos + n0 + 3 + n + 2 + off by omega]; exact hsp)
+      ⟨npb, nphb, nbn, nbv4, nhv4⟩
+      (by rw [show (ubyte data (pos + n0 + 2 + off) :: headerFrom data (pos + n0 + 3 + off) n).length + 1 = n + 2 by
+            simp [headerFrom_length]]; exact hsS)
+      hm1 hms hs1 kh5 st5' dn5' hstr5
+      ⟨by have := iG; rw [← sH0] at this; omega, by rcases hv4b with e' | e' <;> omega⟩ (by have := iG; omega)
+      hP.obj hB.obj sbo sbv sbsz hPR hPa hLR hff hits hfl hpre5 hlF hBx hIC
+  obtain ⟨q0, o0', k0'⟩ := hSI.at (by omega) v0
+  obtain ⟨q1, o1', k1'⟩ := hS0.at (by omega) v1
+  obtain ⟨q2, o2', k2'⟩ := hS1.at (by omega) v2
+  obtain ⟨q4, o4', k4'⟩ := hS2.at (by omega) v4
+  obtain ⟨q7, o7', k7'⟩ := hS3.at (by omega) v7
+  obtain ⟨q8, o8', k8'⟩ := hS4.at (by omega) v8
+  obtain ⟨q10, o10', k10'⟩ := hS5.at (by omega) v10
+  refine ⟨Y, e, r, d', fs', ?_, hYe, hY1, hsfY, hfu⟩
+  refine runs_virtual_of_select hP.obj rfl (GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».step_b0]
+  rw [← eI]
+  refine ARun.callRet (requireNonNull2_runs env hI b _) rfl ?_
+  refine ARun.jump ?_
+  refine iter_0 env hpI (by rw [hp6]; exact v0) o0' k0' hBI (by omega) (by rw [soI]; exact hP.st) v1 ?_
+  rw [← eH0]
+  refine iter_1 env h0p (setIf_self (by omega)) o1' k1' hB0 (by omega) r1 ?_
+  refine iter_2 env h1p (setIf_self (by simp only [Array.size_setIfInBounds]; omega)) o2' k2' B1 (by omega) r2 ?_
+  refine iter_4 env h2p f2_6 o4' k4' B2 (by omega) r3 ?_
+  refine iter_7 env af3 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o7' k7' B3 (by omega) r4 ?_
+  refine iter_8 env af4 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o8' k8' B4 (by omega) r5 ?_
+  exact iter_10_threw env af5 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o10' k10' B5 (by omega) r6
+
 end Specs.HttpTooBig2
