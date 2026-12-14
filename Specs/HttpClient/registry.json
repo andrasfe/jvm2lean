@@ -442,6 +442,17 @@
     1906
    ],
    "quote": "Compares this string to the specified object.  The result is {@code true} if and only if the argument is not {@code null} and is a {@code String} object that represents the same sequence of characters as this object."
+  },
+  {
+   "id": "jdk.String.toLowerCase",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    3650,
+    3651
+   ],
+   "quote": "Converts all of the characters in this {@code String} to lower case using the rules of the given {@code Locale}."
   }
  ],
  "claims": [
@@ -1560,6 +1571,40 @@
     "Specs.HttpRepeat.oneReady2_of_filedSame",
     "Specs.HttpRepeat.nameFacts",
     "Specs.HttpRepeat.valFacts"
+   ]
+  },
+  {
+   "id": "String.toLowerCase.capitals",
+   "method": "java/lang/String.toLowerCase:(Ljava/util/Locale;)Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.toLowerCase"
+   ],
+   "statement": "name.toLowerCase(locale) of a LATIN1 string of ASCII bytes with a capital (the first at fi), for a locale whose language object is not the interned \"tr\", \"az\" or \"lt\": a new LATIN1 string (at the end of the heap, after the interned strings and its new byte array) whose bytes are the name's lowered ('A'-'Z' to 'a'-'z', the rest as is), its hash not yet computed. Through the lifted StringLatin1.toLowerCase: the scan for the first capital (CharacterDataLatin1.isUpperCase), Locale.getLanguage, System.arraycopy of the bytes before it, the lowering loop (by induction) and new String(result, LATIN1).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpCaps.toLowerCase_caps",
+    "Specs.HttpCaps.latin1Lower_caps"
+   ],
+   "lemmas": [
+    "Specs.HttpCaps.isUpperCase_true",
+    "Specs.HttpCaps.lower_scan",
+    "Specs.HttpCaps.getLanguage_runs",
+    "Specs.HttpCaps.intern_ne",
+    "Specs.HttpCaps.intern_lookup",
+    "Specs.HttpCaps.intern_size",
+    "Specs.HttpCaps.lowered_size",
+    "Specs.HttpCaps.lowered_get",
+    "Specs.HttpCaps.lowc_lt",
+    "Specs.HttpCaps.lowc_nocap",
+    "Specs.HttpCaps.store_ascii",
+    "Specs.HttpCaps.sext_ascii",
+    "Specs.HttpCaps.byte_ascii",
+    "Specs.HttpCaps.lowerL_runs",
+    "Specs.HttpCaps.lower_fill",
+    "Specs.HttpCaps.strNew_runs",
+    "Specs.HttpCaps.interned3_facts",
+    "Specs.HttpCaps.lowHeap_facts",
+    "Specs.HttpCaps.lowHeap_str"
    ]
   }
  ]
