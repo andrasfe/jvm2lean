@@ -2533,7 +2533,7 @@
     "jdk.Formatter.format.default",
     "jdk.Formatter.format"
    ],
-   "statement": "String.format(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new LATIN1 string of P, the argument and Q: new Formatter() (a new StringBuilder, the default locale for formatting), format(format, args) with the formatter's locale, toString().",
+   "statement": "String.format(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new LATIN1 string of P, the argument and Q: new Formatter() (a new StringBuilder, the default locale for formatting), format(format, args) with the formatter's locale, toString(). The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string, a Character among them.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.stringFormat_oneSpec"
@@ -2576,7 +2576,7 @@
     "jdk.String.format",
     "jdk.ProtocolException.new"
    ],
-   "statement": "protocolException(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new ProtocolException whose detailMessage is a new LATIN1 string of P, the argument and Q (the exception is allocated first, then String.format runs, then its constructor). Nothing below the heap's end changes.",
+   "statement": "protocolException(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new ProtocolException whose detailMessage is a new LATIN1 string of P, the argument and Q (the exception is allocated first, then String.format runs, then its constructor). Nothing below the heap's end changes. The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string, a Character holding a LATIN1 character among them (its string that character).",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpProto.protocolException_oneSpec"
@@ -2584,7 +2584,10 @@
    "lemmas": [
     "Specs.HttpProto.ProtoReady.of_statics",
     "Specs.HttpProto.ProtoReady.pe",
-    "Specs.HttpProto.ProtoReady.thr"
+    "Specs.HttpProto.ProtoReady.thr",
+    "Specs.HttpChar.charTS",
+    "Specs.HttpChar.protocolExceptionGen",
+    "Specs.HttpChar.stringFormatGen"
    ]
   },
   {

@@ -359,4 +359,151 @@ theorem format_oneSpecGen (env : Env) {h : Heap} {fm b va cap s sva a ar e0 ia n
     g2 (by rw [kN I2 (h.size + 4) (by omega) (by omega)]; exact hfx2) (by omega) (by rw [← eG3]; exact hrun3) ?_
   exact fmtLoop_end env hit3 (hel I3) hlf2
 
+/-- **`String.format("P%sQ", args)`** with any argument as `format_oneSpecGen` takes it (as
+    `stringFormat_oneSpec`, the case of a string). -/
+theorem stringFormatGen (env : Env) {h : Heap} {s sva a ar e0 ia n loc f ca : Nat} {afs : Array Value}
+    {fdata : Array I32} {units : List Nat} {argv : Array Ref}
+    (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hf : StrFields h s sva 0#32 fdata) (hfb : ByteVals fdata)
+    (hpct : scanFrom fdata 37#32 0 fdata.size = some n) (hn0 : 0 < n) (hsl : latin1At fdata (n + 1) = 115)
+    (hn2 : n + 2 < fdata.size) (hrest : scanFrom fdata 37#32 (n + 2) (fdata.size - (n + 2)) = none)
+    (ha : h.get? a = some (.obj ca afs)) (hnf : (GenHttp.Prog env).subTy (.cls ca) (.cls 3526) = false) (hca : ca ≠ 2314)
+    (hts : ∀ G : Heap, G.statics = h.statics → G.done = h.done → (∀ x, x < h.size → G.get? x = h.get? x) →
+      ∃ G1 s' sva' data, Runs (GenHttp.Prog env) (.invoke (.virtual 9337) [.ref (.addr a)] G) (.returned (some (.ref (.addr s'))) G1) ∧
+        Frame G G1 G.size ∧ StrFields G1 s' sva' 0#32 data ∧ ByteVals data ∧ lineFrom data 0 data.size = units)
+    (har : h.get? ar = some (.rarr (.cls 0) argv)) (ha0 : argv[0]? = some (.addr a)) (hargs : argv.size < 2 ^ 31)
+    (hL : 8 * (16 + fdata.size + units.length) + 16 ≤ softMax) :
+    ∃ h' r data', Calls (GenHttp.Prog env) 1 9608 [.ref (.addr s), .ref (.addr ar)] h (.returned (some (.ref (.addr r))) h') ∧
+      StrFields h' r (r + 1) 0#32 data' ∧
+      fieldUnits 0#32 data' = lineFrom fdata 0 n ++ units ++ lineFrom fdata (n + 2) (fdata.size - (n + 2)) ∧
+      h.size ≤ h'.size ∧ (∀ x, x < h.size → h'.get? x = h.get? x) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+  obtain ⟨H, eH⟩ : ∃ y, y = h.alloc (.obj 3527 #[.ref .null, .ref .null, .ref .null]) := ⟨_, rfl⟩
+  have sH : H.size = h.size + 1 := by rw [eH, size_alloc]
+  have hfmH : H.get? h.size = some (.obj 3527 #[.ref .null, .ref .null, .ref .null]) := by rw [eH]; exact get?_alloc_self _ _
+  obtain ⟨K, eK⟩ : ∃ y, y = (sbMade H).put h.size (.obj 3527 #[.ref (.addr H.size), .ref (.addr loc), .ref .null]) := ⟨_, rfl⟩
+  obtain ⟨frM, sM⟩ := sbMade_frame H
+  have sK : K.size = h.size + 3 := by rw [eK, size_put, sM, sH]
+  have stK : K.statics = h.statics := by rw [eK, PipeIO.statics_put, frM.statics, eH]; rfl
+  have dnK : K.done = h.done := by rw [eK]; show (sbMade H).done = h.done; rw [frM.done, eH]; rfl
+  have kK : ∀ x, x < h.size → K.get? x = h.get? x := fun x hx => by
+    rw [eK, get?_put_ne (by omega), frM.below x (by omega), eH, get?_alloc_lt hx]
+  have hfmK : K.get? h.size = some (.obj 3527 #[.ref (.addr H.size), .ref (.addr loc), .ref .null]) := by
+    rw [eK]; exact get?_put_self (by rw [sM]; omega)
+  have hsbK : SBC K H.size (H.size + 1) [] 16 :=
+    Specs.HttpFormat.SBC.keep (sbMade_sb H).toSBC (by rw [eK, get?_put_ne (by omega)]) (by rw [eK, get?_put_ne (by omega)])
+  have hsK : ∀ c, K.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, stK]
+  have hstK : ∀ c, K.started c = h.started c := fun c => by simp [Heap.started, hsK, dnK]
+  have hrK : SBGrowReady K := hr.of_statics stK dnK
+  have hfK : StrFields K s sva 0#32 fdata := Specs.HttpFormat.StrFields.keep hf (kK s (get?_lt hf.obj.choose_spec.1)) (kK sva (get?_lt hf.arr))
+  have hsvs := get?_lt hf.arr
+  obtain ⟨K', va', cap', hfmt, hsb', hsz', hk', hst', hdn'⟩ :=
+    format_oneSpecGen env (.addr loc) hfmK rfl (hR.keep stK dnK kK) hrK (by rw [hstK]; exact hits) (by rw [hstK]; exact hfl)
+      (by simp only [hsK]; exact hpre) hsbK hfK hfb hpct hn0 hsl hn2 hrest (by rw [kK a (get?_lt ha)]; exact ha) hnf hca
+      (fun G e1 e2 hk => hts G (e1.trans stK) (e2.trans dnK) (fun x hx => (hk x (by omega) (by omega) (by omega)).trans (kK x hx)))
+      (by rw [kK ar (get?_lt har)]; exact har) ha0 hargs (by omega) (by simpa using hL)
+  have hne : ([] ++ lineFrom fdata 0 n ++ units ++ lineFrom fdata (n + 2) (fdata.size - (n + 2))) ≠ [] := by
+    intro e; have := congrArg List.length e; simp [lineFrom_length] at this; omega
+  obtain ⟨K'', d', hts, hsf, hfu, hfr, hsz''⟩ :=
+    fmtToString_runs env (by rw [hk' h.size (by omega) (by omega) (by omega)]; exact hfmK) rfl (hrK.of_statics hst' hdn') hsb' hne
+  refine ⟨K'', K'.size, d', ?_, hsf, by rw [hfu]; simp, by have := hfr.grows; omega,
+    fun x hx => by rw [hfr.below x (by omega), hk' x (by omega) (by omega) (by omega), kK x hx],
+    by rw [hfr.statics, hst', stK], by rw [hfr.done, hdn', dnK]⟩
+  rw [GenHttp.java_lang_String.«format_Ljava_lang_StringALjava_lang_Object_Ljava_lang_String».calls_iff env _ _ h hR.str.started1]
+  simp only [AReaches, GenHttp.java_lang_String.«format_Ljava_lang_StringALjava_lang_Object_Ljava_lang_String».step, GenHttp.java_lang_String.«format_Ljava_lang_StringALjava_lang_Object_Ljava_lang_String».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hR.formatter) ?_
+  rw [show (GenHttp.Prog env).fieldsOf 3527 = #[.ref .null, .ref .null, .ref .null] by kernel_rfl, ← eH]
+  refine ARun.callRet (formatterInit_runs env hfmH (hLR.of_statics (by rw [eH]; rfl) (by rw [eH]; rfl)) (by rw [eH]; exact hff)
+    (hr.toSBReady.of_statics (by rw [eH]; rfl) (by rw [eH]; rfl))) rfl ?_
+  rw [← eK]
+  refine ARun.callRet (rv := some (.ref (.addr h.size))) (h2 := K') ?_ rfl ?_
+  · refine runs_virtual_of_select hfmK (show (GenHttp.Prog env).select 3527 18201 = some 18201 by kernel_rfl)
+      (GenHttp.java_util_Formatter.«format_Ljava_lang_StringALjava_lang_Object_Ljava_util_Formatter».at_prog env) rfl ((GenHttp.java_util_Formatter.«format_Ljava_lang_StringALjava_lang_Object_Ljava_util_Formatter».correct _ _ _ _ K _).2 ?_)
+    simp only [AReaches, GenHttp.java_util_Formatter.«format_Ljava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b0, Heap.withField, Heap.withObj, hfmK, RetTy.proj,
+      show (#[Value.ref (.addr H.size), .ref (.addr loc), .ref .null])[1]? = some (.ref (.addr loc)) from rfl]
+    exact ARun.callRet hfmt rfl ARun.halt
+  refine ARun.callRet hts rfl ?_
+  exact ARun.halt
+
+/-- **`protocolException("P%sQ", args)`** with any argument as `stringFormatGen` takes it (as
+    `protocolException_oneSpec`, the case of a string). -/
+theorem protocolExceptionGen (env : Env) {h : Heap} {p s sva a ar e0 ia n loc f ca : Nat} {afs : Array Value}
+    {fdata : Array I32} {units : List Nat} {argv : Array Ref}
+    (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hf : StrFields h s sva 0#32 fdata) (hfb : ByteVals fdata)
+    (hpct : scanFrom fdata 37#32 0 fdata.size = some n) (hn0 : 0 < n) (hsl : latin1At fdata (n + 1) = 115)
+    (hn2 : n + 2 < fdata.size) (hrest : scanFrom fdata 37#32 (n + 2) (fdata.size - (n + 2)) = none)
+    (ha : h.get? a = some (.obj ca afs)) (hnf : (GenHttp.Prog env).subTy (.cls ca) (.cls 3526) = false) (hca : ca ≠ 2314)
+    (hts : ∀ G : Heap, G.statics = h.statics → G.done = h.done → (∀ x, x < h.size → G.get? x = h.get? x) →
+      ∃ G1 s' sva' data, Runs (GenHttp.Prog env) (.invoke (.virtual 9337) [.ref (.addr a)] G) (.returned (some (.ref (.addr s'))) G1) ∧
+        Frame G G1 G.size ∧ StrFields G1 s' sva' 0#32 data ∧ ByteVals data ∧ lineFrom data 0 data.size = units)
+    (har : h.get? ar = some (.rarr (.cls 0) argv)) (ha0 : argv[0]? = some (.addr a)) (hargs : argv.size < 2 ^ 31)
+    (hL : 8 * (16 + fdata.size + units.length) + 16 ≤ softMax) :
+    ∃ Y r data' fs', Runs (GenHttp.Prog env) (.invoke (.special 68786) [.ref (.addr p), .ref (.addr s), .ref (.addr ar)] h)
+        (.returned (some (.ref (.addr h.size))) Y) ∧
+      Y.get? h.size = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧
+      StrFields Y r (r + 1) 0#32 data' ∧
+      fieldUnits 0#32 data' = lineFrom fdata 0 n ++ units ++ lineFrom fdata (n + 2) (fdata.size - (n + 2)) ∧
+      h.size < Y.size ∧ (∀ x, x < h.size → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
+  obtain ⟨H, eH⟩ : ∃ y, y = h.alloc (.obj 11404 pNew) := ⟨_, rfl⟩
+  have sH : H.size = h.size + 1 := by rw [eH, size_alloc]
+  have kH : ∀ x, x < h.size → H.get? x = h.get? x := fun x hx => by rw [eH]; exact get?_alloc_lt hx
+  have hpH : H.get? h.size = some (.obj 11404 pNew) := by rw [eH]; exact get?_alloc_self _ _
+  have stH : H.statics = h.statics := by rw [eH]; rfl
+  have dnH : H.done = h.done := by rw [eH]; rfl
+  have hsH : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, stH]
+  have hstH : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hsH, dnH]
+  obtain ⟨K, r, d', hcall, hsf, hfu, hszK, hkK, hstK, hdnK⟩ :=
+    stringFormatGen env (hR.keep stH dnH kH) (hr.of_statics stH dnH) (hLR.of_statics stH dnH)
+      (by simp only [hsH]; exact hff) (by rw [hstH]; exact hits) (by rw [hstH]; exact hfl) (by simp only [hsH]; exact hpre)
+      (Specs.HttpFormat.StrFields.keep hf (kH s (get?_lt hf.obj.choose_spec.1)) (kH sva (get?_lt hf.arr))) hfb hpct hn0 hsl hn2 hrest
+      (by rw [kH a (get?_lt ha)]; exact ha) hnf hca
+      (fun G e1 e2 hk => hts G (e1.trans stH) (e2.trans dnH) (fun x hx => (hk x (by omega)).trans (kH x hx)))
+      (by rw [kH ar (get?_lt har)]; exact har) ha0 hargs hL
+  have hpK : K.get? h.size = some (.obj 11404 pNew) := by rw [hkK h.size (by omega)]; exact hpH
+  obtain ⟨tw, u, s3, hst, ht1, ht2, ht3⟩ := hPR.thr
+  have hsK : ∀ c, K.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, hstK, stH]
+  obtain ⟨Y, hinit, fs', hYa, hY1, hYk, hYs, hYst, hYdn, -⟩ := protoInit_runs env (msg := .addr r) hpK
+    (by simp [Heap.started, hsK, hst]) (by rw [hsK]; exact hst) ht1 ht2 ht3
+  obtain ⟨sfs, hro, -, -⟩ := hsf.obj
+  have hrne : r ≠ h.size := by intro e; rw [e, hpK] at hro; cases hro
+  have hr1ne : r + 1 ≠ h.size := by intro e; have := hsf.arr; rw [e, hpK] at this; cases this
+  refine ⟨Y, r, d', fs', ?_, hYa, hY1, Specs.HttpFormat.StrFields.keep hsf (hYk r (get?_lt hro) hrne)
+    (hYk (r + 1) (get?_lt hsf.arr) hr1ne), hfu, by omega,
+    fun x hx => by rw [hYk x (by omega) (by omega), hkK x (by omega), kH x hx],
+    by rw [hYst, hstK, stH], by rw [hYdn, hdnK, dnH]⟩
+  refine runs_special (GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».at_prog env) rfl ((GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».correct _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«protocolException».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hPR.pe) ?_
+  rw [show (GenHttp.Prog env).fieldsOf 11404 = pNew by kernel_rfl, ← eH]
+  refine ARun.callRet hcall rfl ?_
+  refine ARun.callRet (rv := none) hinit rfl ?_
+  exact ARun.halt
+
+/-- A `Character` holding a `LATIN1` character `c`: its `toString()` in every heap that keeps it
+    gives a new string of `c` (in the form `stringFormatGen` takes). -/
+theorem charTS (env : Env) {h : Heap} {a : Nat} {fs : Array Value} (hr : StringReady h)
+    (ha : h.get? a = some (.obj 2183 fs)) (c : Nat) (hc : c < 256) (hf0 : fs[0]? = some (.int (BitVec.ofNat 32 c))) :
+    ∀ G : Heap, G.statics = h.statics → G.done = h.done → (∀ x, x < h.size → G.get? x = h.get? x) →
+      ∃ G1 s' sva' data, Runs (GenHttp.Prog env) (.invoke (.virtual 9337) [.ref (.addr a)] G) (.returned (some (.ref (.addr s'))) G1) ∧
+        Frame G G1 G.size ∧ StrFields G1 s' sva' 0#32 data ∧ ByteVals data ∧ lineFrom data 0 data.size = [c] := by
+  intro G e1 e2 hk
+  have hrG : StringReady G := by
+    obtain ⟨⟨s1, s2, s3, s4⟩⟩ := (⟨hr⟩ : Nonempty (StringReady h))
+    have hs : ∀ c, G.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, e1]
+    have hst : ∀ c, G.started c = h.started c := fun c => by simp [Heap.started, hs, e2]
+    exact ⟨by simp only [hs]; exact s1, by rw [hst]; exact s2, by simp only [hs]; exact s3, by simp only [hs]; exact s4⟩
+  obtain ⟨H, hrun, hsf, hfr, -⟩ := charToString_runs env hrG (by rw [hk a (get?_lt ha)]; exact ha) c hc hf0
+  refine ⟨H, G.size, G.size + 1, #[byteOf c], hrun, hfr, hsf, ?_, ?_⟩
+  · intro x hx; simp at hx; subst hx; simp [byteOf, Specs.JDKString.setWidth_signExtend8]
+  · have := sx_ubyte ⟨c, hc⟩
+    simp only [lineFrom, ubyte, byteOf, Array.size, List.range_one, List.map_cons, List.map_nil]
+    simp only at this ⊢
+    simpa using this
+
 end Specs.HttpChar
