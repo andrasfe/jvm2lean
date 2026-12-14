@@ -838,6 +838,17 @@
     566
    ],
    "quote": "for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255) { return false; } if (c == ' ' || c == '\\t') { continue; } else if (!fieldvchar[c]) { return false; // forbidden byte } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badValue",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    302,
+    305
+   ],
+   "quote": "String value = headerString.substring(idx + 1).trim(); if (!Utils.isValidValue(value)) { throw protocolException(\"Invalid header value \\\"%s: %s\\\"\", name, value); }"
   }
  ],
  "claims": [
@@ -2875,15 +2886,21 @@
    "id": "Http1HeaderParser.badValue",
    "method": "jdk/internal/net/http/common/Utils.isValidValue:(Ljava/lang/String;)Z",
    "evidence": [
+    "jdk.Http1HeaderParser.badValue",
+    "jdk.Http1HeaderParser.protocolException",
     "jdk.Utils.isValidValue.loop"
    ],
-   "statement": "Utils.isValidValue(value) of a LATIN1 string with a character that is neither a space, a tab, nor marked in Utils.fieldvchar — the characters before it spaces, tabs or visible — returns false.",
+   "statement": "Utils.isValidValue(value) of a LATIN1 string with a character that is neither a space, a tab, nor marked in Utils.fieldvchar — the characters before it spaces, tabs or visible — returns false. So addHeaderFromString(line), on a LATIN1 line name: value whose name is a token and whose value, cut of the spaces around it, has such a character, throws a new ProtocolException whose detailMessage is a new string Invalid header value \", the name, \": \", the value, \"; nothing that was there changes but the parser.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpBadValue.isValidValue_bad"
+    "Specs.HttpBadValue.isValidValue_bad",
+    "Specs.HttpBadValue.addHeaderFromString_badValue"
    ],
    "lemmas": [
-    "Specs.HttpBadValue.value_loop_bad"
+    "Specs.HttpBadValue.value_loop_bad",
+    "Specs.HttpBadValue.lineFrom_ranged2",
+    "Specs.HttpBadValue.strTS",
+    "Specs.HttpBadValue.valueFmt_facts"
    ]
   }
  ]
