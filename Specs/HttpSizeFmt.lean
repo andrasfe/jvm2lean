@@ -832,4 +832,156 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
   simp only [Heap.withObj, hYa]
   exact ARun.halt
 
+/-- **`newSize(size, name, value)`** when `size + name + value + 32` (a number `s` of three digits)
+    is above `MAX_HTTP_HEADER_SIZE` (a number `m` of three digits, at least 128): it throws a new
+    `ProtocolException` whose message is `Header size too big: `, `s`, ` > `, `m`. -/
+theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array Value} {S : I64} {nl vl sv mv : Nat}
+    (hcs : h.staticsOf? 12176 = some vsP) (hm5 : vsP[5]? = some (.int (BitVec.ofNat 32 mv)))
+    (hsS : grown S nl vl = BitVec.ofNat 64 sv)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hLR : LocaleReady h loc)
+    (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hlF : LatinLitOK h sizeFmt) (hB : BoxReady h) (hC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32)) :
+    ∃ Y e r d' fs', Calls (GenHttp.Prog env) 12176 GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».id [.long S, .int (BitVec.ofNat 32 nl), .int (BitVec.ofNat 32 vl)] h (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv ∧
+      (∀ x, x < h.size → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
+  obtain ⟨cF, hszF, hscan, hlat, hmidF, hlat2, hPf, hMf⟩ := sizeFmt_facts
+  -- the new exception
+  obtain ⟨H0, eH0⟩ : ∃ y, y = h.alloc (.obj 11404 pNew) := ⟨_, rfl⟩
+  have g0 : Grown h H0 := ⟨by rw [eH0]; rfl, by rw [eH0]; rfl, fun x hx => by rw [eH0]; exact get?_alloc_lt hx,
+    by rw [eH0, size_alloc]; omega, by rw [eH0]; rfl⟩
+  have hpe0 : H0.get? h.size = some (.obj 11404 pNew) := by rw [eH0]; exact get?_alloc_self _ _
+  -- the format
+  obtain ⟨vF, hsfF, giF⟩ := intern_grown cF (by rw [hszF]; decide) (LatinLitOK.mono hlF g0 (by rw [eH0]; rfl))
+  obtain ⟨F, eF⟩ : ∃ y, y = (H0.intern sizeFmt).2 := ⟨_, rfl⟩
+  obtain ⟨fr, efr⟩ : ∃ y, y = (H0.intern sizeFmt).1 := ⟨_, rfl⟩
+  rw [← eF, ← efr] at hsfF; rw [← eF] at giF
+  have gF := g0.trans giF
+  -- `new Object[2]`
+  obtain ⟨A, eA⟩ : ∃ y, y = F.alloc (.rarr (.cls 0) (Array.replicate (BitVec.toNat 2#32) Ref.null)) := ⟨_, rfl⟩
+  have gA : Grown F A := ⟨by rw [eA]; rfl, by rw [eA]; rfl, fun x hx => by rw [eA]; exact get?_alloc_lt hx,
+    by rw [eA, size_alloc]; omega, by rw [eA]; rfl⟩
+  have hAar : A.get? F.size = some (.rarr (.cls 0) (Array.replicate (BitVec.toNat 2#32) Ref.null)) := by
+    rw [eA]; exact get?_alloc_self _ _
+  -- `Long.valueOf(s)`
+  have hLA : A.started 2248 = true := by rw [started_of (gF.trans gA).statics (gF.trans gA).done]; exact hB.long
+  obtain ⟨A1, eA1⟩ : ∃ y, y = A.alloc (.obj 2248 #[.long (BitVec.ofNat 64 sv)]) := ⟨_, rfl⟩
+  have hlv := longValueOf_calls env hLA (show 128 ≤ sv by omega) hs1
+  rw [← eA1] at hlv
+  have gA1 : Grown A A1 := ⟨by rw [eA1]; rfl, by rw [eA1]; rfl, fun x hx => by rw [eA1]; exact get?_alloc_lt hx,
+    by rw [eA1, size_alloc]; omega, by rw [eA1]; rfl⟩
+  have hbox1 : A1.get? A.size = some (.obj 2248 #[.long (BitVec.ofNat 64 sv)]) := by rw [eA1]; exact get?_alloc_self _ _
+  obtain ⟨A2, eA2⟩ : ∃ y, y = A1.put F.size (.rarr (.cls 0) ((Array.replicate (BitVec.toNat 2#32) Ref.null).setIfInBounds
+      (BitVec.toNat 0#32) (.addr A.size))) := ⟨_, rfl⟩
+  have hFA : F.size < A.size := by rw [eA, size_alloc]; omega
+  have kA2 : ∀ x, x ≠ F.size → A2.get? x = A1.get? x := fun x hx => by rw [eA2, get?_put_ne hx]
+  have sA2 : A2.size = A.size + 1 := by rw [eA2, size_put, eA1, size_alloc]
+  -- `Integer.valueOf(MAX)`
+  have stA2 : A2.statics = h.statics := by rw [eA2]; show A1.statics = _; exact (gF.trans (gA.trans gA1)).statics
+  have dnA2 : A2.done = h.done := by rw [eA2]; show A1.done = _; exact (gF.trans (gA.trans gA1)).done
+  have hIA2 : A2.started 2240 = true := by rw [started_of stA2 dnA2]; exact hB.int
+  have hCA2 : ∃ cs, A2.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32) := by
+    obtain ⟨cs, h1, h2⟩ := hC; exact ⟨cs, by simp only [Heap.staticsOf?, stA2]; exact h1, h2⟩
+  obtain ⟨A3, eA3⟩ : ∃ y, y = A2.alloc (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := ⟨_, rfl⟩
+  have hiv := intValueOf_calls env hIA2 hCA2 (show 128 ≤ mv by omega) (by omega)
+  rw [← eA3] at hiv
+  have hbox2 : A3.get? A2.size = some (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := by rw [eA3]; exact get?_alloc_self _ _
+  obtain ⟨A4, eA4⟩ : ∃ y, y = A3.put F.size (.rarr (.cls 0) #[.addr A.size, .addr A2.size]) := ⟨_, rfl⟩
+  have kA4 : ∀ x, x ≠ F.size → A4.get? x = A3.get? x := fun x hx => by rw [eA4, get?_put_ne hx]
+  have sA4 : A4.size = A.size + 2 := by rw [eA4, size_put, eA3, size_alloc, sA2]
+  have stA4 : A4.statics = h.statics := by
+    rw [eA4]; show A3.statics = _; rw [eA3]; show A2.statics = _; rw [eA2]; show A1.statics = _
+    exact (gF.trans (gA.trans gA1)).statics
+  have dnA4 : A4.done = h.done := by
+    rw [eA4]; show A3.done = _; rw [eA3]; show A2.done = _; rw [eA2]; show A1.done = _
+    exact (gF.trans (gA.trans gA1)).done
+  have bA4 : ∀ x, x < F.size → A4.get? x = F.get? x := fun x hx => by
+    rw [kA4 x (by omega), eA3, get?_alloc_lt (by rw [sA2]; omega), kA2 x (by omega), gA1.below x (by omega), gA.below x hx]
+  have khA4 : ∀ x, x < h.size → A4.get? x = h.get? x := fun x hx => by
+    rw [bA4 x (by have := gF.grows; omega)]; exact gF.below x hx
+  have hsA4 : ∀ c, A4.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, stA4]
+  have hstA4 : ∀ c, A4.started c = h.started c := fun c => by simp [Heap.started, hsA4, dnA4]
+  have hb1 : A4.get? A.size = some (.obj 2248 #[.long (BitVec.ofNat 64 sv)]) := by
+    rw [kA4 _ (by omega), eA3, get?_alloc_lt (by rw [sA2]; omega), kA2 _ (by omega)]; exact hbox1
+  have hb2 : A4.get? A2.size = some (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := by
+    rw [kA4 _ (by rw [sA2]; omega)]; exact hbox2
+  have har4 : A4.get? F.size = some (.rarr (.cls 0) #[.addr A.size, .addr A2.size]) := by
+    rw [eA4]; exact get?_put_self (by rw [eA3, size_alloc, sA2]; omega)
+  have hBA4 : BoxReady A4 := hB.keep stA4 dnA4 khA4
+  have hsfF4 : StrFields A4 fr vF 0#32 (strBytes (utf16 sizeFmt)) := Specs.HttpFormat.StrFields.keep hsfF
+    (bA4 _ (get?_lt hsfF.obj.choose_spec.1)) (bA4 _ (get?_lt hsfF.arr))
+  -- `String.format(fmt, args)`
+  obtain ⟨K, r, d', hcall, hsf, hfu, hszK, hkK, hstK, hdnK⟩ :=
+    stringFormatTwoEndGen env (n := 21) (n2 := 26) (hR.keep stA4 dnA4 khA4) (hr.of_statics stA4 dnA4) (hLR.of_statics stA4 dnA4)
+      (by simp only [hsA4]; exact hff) (by rw [hstA4]; exact hits) (by rw [hstA4]; exact hfl) (by simp only [hsA4]; exact hpre)
+      hsfF4 (byteVals_strBytes cF) (by rw [hszF]; exact hscan) (by decide) hlat (by rw [hszF]; exact hmidF) (by decide) hlat2
+      (by rw [hszF]) hb1 (by kernel_rfl) (by decide) (longTS env hBA4 (by omega) hs1 hb1) hb2 (by kernel_rfl) (by decide)
+      (intTS env hBA4 (by omega) (by omega) hb2) har4 rfl rfl (by simp) (by simp; unfold softMax; omega)
+  -- `new ProtocolException(message)`
+  have sH0 : H0.size = h.size + 1 := by rw [eH0, size_alloc]
+  have hFs : H0.size ≤ F.size := giF.grows
+  have hhK : h.size < K.size := by omega
+  have hpK : K.get? h.size = some (.obj 11404 pNew) := by
+    rw [hkK h.size (by omega), bA4 _ (by omega), giF.below _ (by omega)]; exact hpe0
+  obtain ⟨tw, u, s3, htw, ht1, ht2, ht3⟩ := hPR.thr
+  have hsK : ∀ c, K.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, hstK, stA4]
+  obtain ⟨Y, hinit, fs', hYa, hY1, hYk, hYs, hYst, hYdn, -⟩ := protoInit_runs env (msg := .addr r) hpK
+    (by simp [Heap.started, hsK, htw]) (by rw [hsK]; exact htw) ht1 ht2 ht3
+  obtain ⟨sfs, hro, -, -⟩ := hsf.obj
+  have hrne : r ≠ h.size := by intro e; rw [e, hpK] at hro; cases hro
+  have hr1ne : r + 1 ≠ h.size := by intro e; have := hsf.arr; rw [e, hpK] at this; cases this
+  refine ⟨Y, h.size, r, d', fs', ?_, hYa, hY1, Specs.HttpFormat.StrFields.keep hsf (hYk r (get?_lt hro) hrne)
+    (hYk (r + 1) (get?_lt hsf.arr) hr1ne), ?_,
+    fun x hx => by rw [hYk x (by omega) (by omega), hkK x (by omega), khA4 x hx],
+    by rw [hYst, hstK, stA4], by rw [hYdn, hdnK, dnA4]⟩
+  rotate_left
+  · rw [hfu, hPf, show (26 - (21 + 2) : Nat) = 3 from rfl, show (21 + 2 : Nat) = 23 from rfl, hMf]
+  have hsub1 : (GenHttp.Prog env).subTy (.cls 2248) (.cls 0) = true := by kernel_rfl
+  have hsub2 : (GenHttp.Prog env).subTy (.cls 2240) (.cls 0) = true := by kernel_rfl
+  have hm0 : BitVec.sle (BitVec.ofNat 32 mv) 0#32 = false := by
+    simp [BitVec.sle, toInt_ofNat_small (show mv < 2 ^ 31 by omega)]; omega
+  have hcs2 : A2.staticsOf? 12176 = some vsP := by simp only [Heap.staticsOf?, stA2]; exact hcs
+  rw [GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».calls_iff env _ _ _ h (by simp [Heap.started, hcs])]
+  simp only [AReaches, GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hcs])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hcs, hm5, RetTy.proj, hm0, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step_b12]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hcs])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hcs, hm5, RetTy.proj, show
+      ((S + BitVec.signExtend 64 (BitVec.ofNat 32 nl)) + BitVec.signExtend 64 (BitVec.ofNat 32 vl)) + 32#64 = grown S nl vl
+      from rfl, hsS, lcmp_gt sv mv hms hs1, show BitVec.sle (1#32 : I32) 0#32 = false by decide, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step_b17]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hPR.pe) ?_
+  simp only [show BitVec.slt (2#32 : I32) 0#32 = false by decide, Bool.cond_false]
+  rw [show (GenHttp.Prog env).fieldsOf 11404 = pNew by kernel_rfl, ← eH0, ← eF, ← efr, ← eA]
+  refine ARun.callRet hlv rfl ?_
+  simp only [Heap.withRArr]
+  rw [show A1.get? F.size = some (.rarr (.cls 0) (Array.replicate (BitVec.toNat 2#32) Ref.null)) by
+    rw [gA1.below _ hFA]; exact hAar]
+  simp only [show inBounds 0#32 (Array.replicate (BitVec.toNat 2#32) Ref.null).size = true by decide, Bool.cond_true,
+    Heap.withAssignable, Heap.tyOf?, hbox1, hsub1]
+  rw [← eA2]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hcs2])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hcs2, hm5, RetTy.proj]
+  refine ARun.callRet hiv rfl ?_
+  simp only [Heap.withRArr]
+  rw [show A3.get? F.size = some (.rarr (.cls 0) ((Array.replicate (BitVec.toNat 2#32) Ref.null).setIfInBounds
+      (BitVec.toNat 0#32) (.addr A.size))) by
+    rw [eA3, get?_alloc_lt (by rw [sA2]; omega), eA2]; exact get?_put_self (by rw [eA1, size_alloc]; omega)]
+  have e2 : ((Array.replicate (BitVec.toNat 2#32) Ref.null).setIfInBounds (BitVec.toNat 0#32) (Ref.addr A.size)).setIfInBounds
+      (BitVec.toNat 1#32) (Ref.addr A2.size) = #[.addr A.size, .addr A2.size] := rfl
+  simp only [show inBounds 1#32 ((Array.replicate (BitVec.toNat 2#32) Ref.null).setIfInBounds (BitVec.toNat 0#32)
+      (Ref.addr A.size)).size = true by simp only [Array.size_setIfInBounds]; decide, Bool.cond_true,
+    Heap.withAssignable, Heap.tyOf?, hbox2, hsub2, e2]
+  rw [← eA4]
+  refine ARun.callRet hcall rfl ?_
+  refine ARun.callRet (rv := none) hinit rfl ?_
+  simp only [Heap.withObj, hYa]
+  exact ARun.halt
+
 end Specs.HttpSizeFmt
