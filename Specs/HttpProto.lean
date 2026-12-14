@@ -18,7 +18,7 @@ set_option maxRecDepth 100000
 namespace Specs.HttpProto
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
-  Specs.HttpHeadersOf Specs.HttpNull Specs.HttpFormat
+  Specs.HttpHeadersOf Specs.HttpNull Specs.HttpFormat Specs.JDKStartsWith
 
 /-- The heap after the native `fillInStackTrace(int)` on the `ProtocolException` at `a`. -/
 abbrev pRecorded (h : Heap) (a : Nat) (fs : Array Value) : Heap :=
@@ -251,5 +251,120 @@ theorem protocolException_oneSpec (env : Env) {h : Heap} {p s sva a asv ar e0 ia
   refine ARun.callRet hcall rfl ?_
   refine ARun.callRet (rv := none) hinit rfl ?_
   exact ARun.halt
+
+/-! ### `readStatusLineFeed` on a line that does not start with `HTTP/1.` -/
+
+theorem sx_ubyte : ∀ n : Fin 256, (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 n.val))).toNat % 256 = n.val := by
+  decide
+
+/-- The bytes of a `LATIN1` string of the characters `cs`, read back: `cs`. -/
+theorem lineFrom_bytes {d : Array I32} {cs : List Nat} (hsz : d.size = cs.length) (hch : ∀ c ∈ cs, c < 256)
+    (hb : ∀ (i : Nat) (hi : i < cs.length), d[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i])))) :
+    lineFrom d 0 d.size = cs := by
+  apply List.ext_getElem (by simp [lineFrom_length, hsz])
+  intro i h1 h2
+  simp only [lineFrom, List.getElem_map, List.getElem_range, Nat.zero_add, ubyte]
+  have hi := hb i h2
+  obtain ⟨hid, hdi⟩ := Array.getElem?_eq_some_iff.1 hi
+  rw [show d.getD i 0#32 = d[i] by simp [Array.getD, hid], hdi]
+  exact sx_ubyte ⟨cs[i], hch _ (List.getElem_mem h2)⟩
+
+theorem byteVals_of {d : Array I32} {cs : List Nat} (hsz : d.size = cs.length)
+    (hb : ∀ (i : Nat) (hi : i < cs.length), d[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i])))) :
+    ByteVals d := by
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+  have hi' : i < cs.length := by simp at hi; omega
+  obtain ⟨hid, hdi⟩ := Array.getElem?_eq_some_iff.1 (hb i hi')
+  simp only [Array.getElem_toList, hdi]
+  have : ∀ x : BitVec 8, BitVec.setWidth 8 (BitVec.signExtend 32 x) = x := by decide
+  rw [this]
+
+/-- A string whose characters do not start with `HTTP/1.` does not have the literal's bytes first. -/
+theorem sameFrom_lit_false {d : Array I32} {cs : List Nat} (h7 : 7 ≤ cs.length) (hbad : cs.take 7 ≠ lit)
+    (hch : ∀ c ∈ cs, c < 256)
+    (hb : ∀ (i : Nat) (hi : i < cs.length), d[i]? = some (BitVec.signExtend 32 (BitVec.setWidth 8 (BitVec.ofNat 32 cs[i])))) :
+    sameFrom d (strBytes lit) 0 7 = false := by
+  apply Bool.eq_false_iff.2
+  intro hs
+  apply hbad
+  simp only [sameFrom, List.all_eq_true, List.mem_range, decide_eq_true_eq, Nat.zero_add] at hs
+  have hl : lit.length = 7 := by decide
+  apply List.ext_getElem (by simp; omega)
+  intro j h1 h2
+  have hj : j < 7 := by omega
+  have e := hs j hj
+  obtain ⟨hjd, hdj⟩ := Array.getElem?_eq_some_iff.1 (hb j (by omega))
+  rw [show d.getD j 0#32 = d[j] by simp [Array.getD, hjd], hdj, sx_lit ⟨j, hj⟩] at e
+  have e2 := congrArg (fun x : I32 => x.toNat % 256) e
+  simp only at e2
+  have hlit : lit.getD j 0 < 256 := by
+    have : ∀ k : Fin 7, lit.getD k.val 0 < 256 := by decide
+    exact this ⟨j, hj⟩
+  have k1 := sx_ubyte ⟨cs[j], hch _ (List.getElem_mem _)⟩
+  have k2 := sx_ubyte ⟨lit.getD j 0, hlit⟩
+  simp only at k1 k2
+  have key : cs[j] = lit.getD j 0 := by rw [← k1, ← k2]; exact e2
+  simp only [List.getElem_take]
+  rw [key]; simp [List.getD, List.getElem?_eq_getElem h2]
+
+/-- The heap's interned string of `s`, if it has one, is a `LATIN1` string of its bytes. -/
+def LatinLitOK (h : Heap) (s : String) : Prop :=
+  h.strings.lookup (utf16 s) = none ∨ ∃ a va, h.strings.lookup (utf16 s) = some a ∧ StrFields h a va 0#32 (strBytes (utf16 s))
+
+/-- **`ldc s`** of a `LATIN1` literal: a `LATIN1` string of its bytes; the heap only grows. -/
+theorem intern_latin {h : Heap} {s : String} (hc : strCoder (utf16 s) = 0#32) (hsm : (strBytes (utf16 s)).size < 2 ^ 31)
+    (hl : LatinLitOK h s) :
+    ∃ va, StrFields (h.intern s).2 (h.intern s).1 va 0#32 (strBytes (utf16 s)) ∧
+      (h.intern s).2.statics = h.statics ∧ (h.intern s).2.done = h.done ∧
+      (∀ x, x < h.size → (h.intern s).2.get? x = h.get? x) ∧
+      h.size ≤ (h.intern s).2.size ∧ (h.intern s).2.size ≤ h.size + 2 := by
+  unfold Heap.intern
+  unfold Heap.internUnits
+  rcases hl with hn | ⟨a, va, hs, hf⟩
+  · rw [hn]
+    simp only [Heap.newStringUnits]
+    refine ⟨h.size, ⟨⟨#[.ref (.addr h.size), .int (strCoder (utf16 s)), .int 0#32, .int 0#32], ?_, rfl, ?_⟩, ?_, Or.inl rfl, hsm, ?_⟩, ?_, ?_⟩
+    · show ((h.alloc _).alloc _).get? (h.alloc _).size = _
+      exact get?_alloc_self _ _
+    · simp [hc]
+    · show ((h.alloc _).alloc _).get? h.size = _
+      rw [get?_alloc_lt (by rw [size_alloc]; omega)]; exact get?_alloc_self _ _
+    · intro e; cases e
+    · rfl
+    · refine ⟨rfl, fun x hx => ?_, ?_, ?_⟩
+      · show ((h.alloc _).alloc _).get? x = h.get? x
+        rw [get?_alloc_lt (by rw [size_alloc]; omega), get?_alloc_lt hx]
+      · show h.size ≤ ((h.alloc _).alloc _).size
+        rw [size_alloc, size_alloc]; omega
+      · show ((h.alloc _).alloc _).size ≤ h.size + 2
+        rw [size_alloc, size_alloc]; omega
+  · simp only [hs]
+    refine ⟨va, hf, ?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | (intros; trivial) | omega
+
+/-- The format of the status line's errors. -/
+abbrev badFmt : String := "Invalid status line: \"%s\""
+
+theorem setWidth_signExtend8 : ∀ x : BitVec 8, BitVec.setWidth 8 (BitVec.signExtend 32 x) = x := by decide
+
+/-- The bytes of a `LATIN1` literal are byte values. -/
+theorem byteVals_strBytes {u : List Nat} (hc : strCoder u = 0#32) : ByteVals (strBytes u) := by
+  have hall : u.all (fun u => decide (u < 256)) = true := by
+    unfold strCoder at hc; cases e : u.all (fun u => decide (u < 256)) <;> simp_all
+  unfold ByteVals strBytes
+  rw [hall]
+  intro x hx
+  simp only [cond_true, List.mem_map] at hx
+  obtain ⟨v, -, rfl⟩ := hx
+  rw [setWidth_signExtend8]
+
+theorem badFmt_facts : strCoder (utf16 badFmt) = 0#32 ∧ (strBytes (utf16 badFmt)).size = 25 ∧
+    scanFrom (strBytes (utf16 badFmt)) 37#32 0 25 = some 22 ∧ latin1At (strBytes (utf16 badFmt)) 23 = 115 ∧
+    scanFrom (strBytes (utf16 badFmt)) 37#32 24 1 = none ∧
+    lineFrom (strBytes (utf16 badFmt)) 0 22 = utf16 "Invalid status line: \"" ∧
+    lineFrom (strBytes (utf16 badFmt)) 24 1 = utf16 "\"" := by
+  decide +kernel
+
+theorem badFmt_bytes : ByteVals (strBytes (utf16 badFmt)) := byteVals_strBytes badFmt_facts.1
 
 end Specs.HttpProto

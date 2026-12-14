@@ -695,6 +695,17 @@
     382
    ],
    "quote": "private ProtocolException protocolException(String format, Object... args) { return new ProtocolException(format(format, args)); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badStatusLine",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    199,
+    204
+   ],
+   "quote": "statusLine = sb.toString(); size = size + 32 + statusLine.length(); sb = new StringBuilder(); if (!statusLine.startsWith(\"HTTP/1.\")) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
   }
  ],
  "claims": [
@@ -2484,6 +2495,29 @@
     "Specs.HttpProto.ProtoReady.of_statics",
     "Specs.HttpProto.ProtoReady.pe",
     "Specs.HttpProto.ProtoReady.thr"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.readStatusLineFeed.badPrefix",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.badStatusLine",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "On a status line whose first seven characters are not HTTP/1., statusLine.startsWith(\"HTTP/1.\") is false; the format \"Invalid status line: \\\"%s\\\"\" is LATIN1 with its one %s after 22 characters, so its message is Invalid status line: \", the line, \".",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpProto.sx_ubyte"
+   ],
+   "lemmas": [
+    "Specs.HttpProto.badFmt_bytes",
+    "Specs.HttpProto.badFmt_facts",
+    "Specs.HttpProto.byteVals_of",
+    "Specs.HttpProto.byteVals_strBytes",
+    "Specs.HttpProto.intern_latin",
+    "Specs.HttpProto.lineFrom_bytes",
+    "Specs.HttpProto.sameFrom_lit_false",
+    "Specs.HttpProto.setWidth_signExtend8"
    ]
   }
  ]
