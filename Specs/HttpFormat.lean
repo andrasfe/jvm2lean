@@ -956,4 +956,21 @@ theorem copyWithin_at {α : Type} (src dst : Array α) (sp dp len i : Nat) (hl :
       · have : ¬ (dp ≤ i ∧ i < dp + (k + 1)) := by omega
         simp [h1, this]
 
+/-- `s.length()` of a `LATIN1` string called through `CharSequence`: its length. -/
+theorem csLength_runs (env : Env) {h : Heap} {a va : Nat} {data : Array I32} (hr : StringReady h)
+    (hf : StrFields h a va 0#32 data) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 2182 8360) [.ref (.addr a)] h)
+      (.returned (some (.int (BitVec.ofNat 32 data.size))) h) := by
+  have hQ := strProg_http env
+  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
+  refine runs_interface_of_select hobj rfl (show (GenHttp.Prog env).select 1 8360 = some 9643 by kernel_rfl) hQ.length rfl
+    ((Gen.java_lang_String.«length».correct _ _ h _).2 ?_)
+  simp only [AReaches, Gen.java_lang_String.«length».step, Gen.java_lang_String.«length».step_b0, Heap.withField, Heap.withObj,
+    hobj, h0, RetTy.proj, Heap.withArrLen, hf.arr]
+  refine ARun.callRet (coder_runs hQ hr hf) rfl ?_
+  have : BitVec.sshiftRight (BitVec.ofNat 32 data.size) (BitVec.toNat ((0#32 : I32) &&& 31#32)) = BitVec.ofNat 32 data.size := by
+    simp
+  simp only [this, decide_true, Bool.cond_true]
+  exact ARun.halt
+
 end Specs.HttpFormat
