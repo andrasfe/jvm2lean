@@ -794,6 +794,28 @@
     9352
    ],
    "quote": "public String toString() { return String.valueOf(value); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.endCR",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    255,
+    262
+   ],
+   "quote": "char c = state == State.STATUS_LINE_END_LF ? LF : get(input); if (c == LF) { headers = HttpHeaders.of(privateMap, ACCEPT_ALL); privateMap = null; state = State.FINISHED;  // no headers } else { throw protocolException(\"Unexpected \\\"%s\\\", after status line CR\", c); }"
+  },
+  {
+   "id": "jdk.Character.valueOf",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Character.java",
+   "lines": [
+    9282,
+    9285
+   ],
+   "quote": "public static Character valueOf(char c) { if (c <= 127) { // must cache return CharacterCache.cache[(int)c]; }"
   }
  ],
  "claims": [
@@ -2773,6 +2795,26 @@
     "Specs.HttpChar.canEncodeC_runs",
     "Specs.HttpChar.strValueOfC_runs",
     "Specs.HttpChar.toBytesC_runs"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.maybeEndHeaders.bad",
+   "method": "jdk/internal/net/http/Http1HeaderParser.maybeEndHeaders:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.endCR",
+    "jdk.Character.valueOf",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Character.toString"
+   ],
+   "statement": "maybeEndHeaders(input) in state STATUS_LINE_END_CR on a character c other than LF, below 128: Character.valueOf(c) is the cached Character, and the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after status line CR. Nothing else that was there changes but the buffer.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpChar.maybeEndHeaders_bad"
+   ],
+   "lemmas": [
+    "Specs.HttpChar.CharCached.keep",
+    "Specs.HttpChar.charValueOf_runs",
+    "Specs.HttpChar.endCRFmt_facts"
    ]
   }
  ]

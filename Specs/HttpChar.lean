@@ -506,4 +506,172 @@ theorem charTS (env : Env) {h : Heap} {a : Nat} {fs : Array Value} (hr : StringR
     simp only at this ⊢
     simpa using this
 
+/-- The format of the error after the status line's CR. -/
+abbrev endCRFmt : String := "Unexpected \"%s\", after status line CR"
+
+theorem endCRFmt_facts : strCoder (utf16 endCRFmt) = 0#32 ∧ (strBytes (utf16 endCRFmt)).size = 37 ∧
+    scanFrom (strBytes (utf16 endCRFmt)) 37#32 0 37 = some 12 ∧ latin1At (strBytes (utf16 endCRFmt)) 13 = 115 ∧
+    scanFrom (strBytes (utf16 endCRFmt)) 37#32 14 23 = none ∧
+    lineFrom (strBytes (utf16 endCRFmt)) 0 12 = utf16 "Unexpected \"" ∧
+    lineFrom (strBytes (utf16 endCRFmt)) 14 23 = utf16 "\", after status line CR" := by
+  decide +kernel
+
+/-- `Character.valueOf(c)` for `c ≤ 127` reads `CharacterCache.cache`: the classes initialised, the
+    array holding at `c` a `Character` of `c`. -/
+def CharCached (h : Heap) (c co : Nat) : Prop :=
+  h.started 2183 = true ∧ h.started 2184 = true ∧ ∃ vs ca cache cfs, h.staticsOf? 2184 = some vs ∧
+    vs[0]? = some (.ref (.addr ca)) ∧ h.get? ca = some (.rarr (.cls 2183) cache) ∧ cache.size = 128 ∧
+    cache.getD c .null = .addr co ∧ h.get? co = some (.obj 2183 cfs) ∧ cfs[0]? = some (.int (BitVec.ofNat 32 c))
+
+/-- **`Character.valueOf(c)`** for `c ≤ 127`: the cached `Character`. -/
+theorem charValueOf_runs (env : Env) {h : Heap} {c co : Nat} (hC : CharCached h c co) (hc : c < 128) :
+    Calls (GenHttp.Prog env) 2183 8455 [.int (BitVec.ofNat 32 c)] h (.returned (some (.ref (.addr co))) h) := by
+  obtain ⟨h1, h2, vs, ca, cache, cfs, hv, hv0, hca, hsz, hget, -, -⟩ := hC
+  rw [GenHttp.java_lang_Character.«valueOf».calls_iff env _ h h1]
+  have hslt : BitVec.slt 127#32 (BitVec.ofNat 32 c) = false := by
+    rw [BitVec.slt_eq_decide, toInt_ofNat_small (show c < 2 ^ 31 by omega)]; simp; omega
+  have hin : inBounds (BitVec.ofNat 32 c) cache.size = true := by
+    simp only [inBounds, hsz, BitVec.slt_eq_decide, toInt_ofNat_small (show c < 2 ^ 31 by omega)]
+    simp [BitVec.toNat_ofNat]; omega
+  have hcn : (BitVec.ofNat 32 c).toNat = c := by simp [BitVec.toNat_ofNat]; omega
+  simp only [AReaches, GenHttp.java_lang_Character.«valueOf».step, GenHttp.java_lang_Character.«valueOf».step_b0, hslt, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_lang_Character.«valueOf».step, GenHttp.java_lang_Character.«valueOf».step_b3]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ h2) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hv, hv0, RetTy.proj, Heap.withRArr, hca, hin, Bool.cond_true, hcn, hget]
+  exact ARun.halt
+
+theorem CharCached.keep {h H : Heap} {c co : Nat} (hC : CharCached h c co) (est : H.statics = h.statics)
+    (edn : H.done = h.done) (hk : ∀ x, x < h.size → (∀ fs, h.get? x ≠ some (.obj 12176 fs)) → (∀ fs, h.get? x ≠ some (.obj 2935 fs)) →
+      H.get? x = h.get? x) : CharCached H c co := by
+  have hs : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, est]
+  have hst : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hs, edn]
+  obtain ⟨h1, h2, vs, ca, cache, cfs, hv, hv0, hca, hsz, hget, hco, hc0⟩ := hC
+  exact ⟨by rw [hst]; exact h1, by rw [hst]; exact h2, vs, ca, cache, cfs, by rw [hs]; exact hv, hv0,
+    by rw [hk ca (get?_lt hca) (fun fs e => by rw [hca] at e; cases e) (fun fs e => by rw [hca] at e; cases e)]; exact hca, hsz,
+    hget, by rw [hk co (get?_lt hco) (fun fs e => by rw [hco] at e; cases e) (fun fs e => by rw [hco] at e; cases e)]; exact hco,
+    hc0⟩
+
+open GenHttp.jdk_internal_net_http_Http1HeaderParser in
+/-- **`maybeEndHeaders(input)`** (state `STATUS_LINE_END_CR`) on a character other than LF (below
+    128): it throws a new `ProtocolException` whose message is `Unexpected "`, the character,
+    `", after status line CR`. -/
+theorem maybeEndHeaders_bad (env : Env) {h : Heap} {p sbA b hb co e0 ia loc f : Nat} {pfs vs fs : Array Value}
+    {S : I64} {MAX : I32} {pos lim off : Nat} {data : Array I32} {x y : Ref}
+    (hP : Parser h p sbA pfs S MAX vs) (hp6 : pfs[6]? = some (.ref x)) (hy : vs[6]? = some (.ref y)) (hxy : x ≠ y)
+    (hB : BufAt h b hb fs pos lim off data) (hlt : pos < lim)
+    (hc10 : ubyte data (pos + off) ≠ 10) (hc128 : ubyte data (pos + off) < 128)
+    (hC : CharCached h (ubyte data (pos + off)) co)
+    (hr : SBGrowReady h) (hlF : LatinLitOK h endCRFmt) (hPR : ProtoReady h) (hPa : ParseReady h e0 ia)
+    (hLR : LocaleReady h loc) (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
+    (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre5 : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f)) :
+    ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special «maybeEndHeaders».id) [.ref (.addr p), .ref (.addr b)] h)
+        (.threw e Y) ∧
+      Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
+      fieldUnits 0#32 d' = utf16 "Unexpected \"" ++ [ubyte data (pos + off)] ++ utf16 "\", after status line CR" ∧
+      (∀ z, z < h.size → z ≠ b → Y.get? z = h.get? z) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
+  obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
+  obtain ⟨cc, ecc⟩ : ∃ y, y = ubyte data (pos + off) := ⟨_, rfl⟩
+  rw [← ecc] at hc10 hc128 hC ⊢
+  have npb : p ≠ b := fun e => by have := hP.obj; rw [e, hB.obj] at this; cases this
+  -- (1) the character
+  obtain ⟨h1, e1⟩ : ∃ z, z = advanced h b fs pos := ⟨_, rfl⟩
+  have s1 : h1.size = h.size := by rw [e1, advanced, size_put]
+  have kb1 : ∀ z, z ≠ b → h1.get? z = h.get? z := fun z hz => by rw [e1, advanced, get?_put_ne hz]
+  have k1 : Kept h h1 p b := ⟨by rw [e1]; rfl, by rw [e1]; rfl, fun z _ _ hzb => kb1 z hzb, by omega, by rw [e1]; rfl⟩
+  have h1p : h1.get? p = some (.obj 12176 pfs) := by rw [kb1 p npb]; exact hP.obj
+  have hs1 : ∀ c, h1.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k1.statics]
+  have hst1 : ∀ c, h1.started c = h.started c := fun c => by simp [Heap.started, hs1, k1.done]
+  have hC1 : CharCached h1 cc co := hC.keep k1.statics k1.done (fun z _ _ hz2 => kb1 z (fun e => by
+    subst e; exact hz2 _ hB.obj))
+  -- (2) the format interned, `new Object[1]`, `Character.valueOf(c)`
+  obtain ⟨cF, hszF, hscan, hlat, hrest, hPf, hQf⟩ := endCRFmt_facts
+  obtain ⟨vF, hsfF, stF, dnF, belowF, grF, -⟩ := intern_latin cF (by rw [hszF]; decide)
+    (k1.latinLit (by rw [e1]; rfl) hlF hP.obj hB.obj)
+  obtain ⟨F, eF⟩ : ∃ z, z = (h1.intern endCRFmt).2 := ⟨_, rfl⟩
+  obtain ⟨fr, efr⟩ : ∃ z, z = (h1.intern endCRFmt).1 := ⟨_, rfl⟩
+  rw [← eF, ← efr] at hsfF; rw [← eF] at stF dnF belowF grF
+  obtain ⟨A, eA⟩ : ∃ z, z = F.alloc (.rarr (.cls 0) (Array.replicate (BitVec.toNat 1#32) Ref.null)) := ⟨_, rfl⟩
+  have hsFA : F.size < A.size := by rw [eA, size_alloc]; omega
+  have kFA : ∀ z, z < F.size → A.get? z = F.get? z := fun z hz => by rw [eA]; exact get?_alloc_lt hz
+  have kA1 : ∀ z, z < h1.size → A.get? z = h1.get? z := fun z hz => by rw [kFA z (by omega), belowF z hz]
+  have stA : A.statics = h.statics := by rw [eA]; exact stF.trans k1.statics
+  have dnA : A.done = h.done := by rw [eA]; exact dnF.trans k1.done
+  have hCA : CharCached A cc co := hC1.keep (by rw [stA, k1.statics]) (by rw [dnA, k1.done]) (fun z hz _ _ => kA1 z hz)
+  have hCA' := hCA
+  have hcoh : co < h.size := by
+    obtain ⟨-, -, vs0, ca0, cache0, cfs0, -, -, -, -, -, hco0, -⟩ := hC
+    exact get?_lt hco0
+  obtain ⟨-, -, vsC, caC, cacheC, cfs, -, -, -, -, -, hcoA, hc0⟩ := hCA
+  obtain ⟨H8, eH8⟩ : ∃ z, z = A.put F.size (.rarr (.cls 0) #[.addr co]) := ⟨_, rfl⟩
+  have k8A : ∀ z, z < F.size → H8.get? z = A.get? z := fun z hz => by rw [eH8, get?_put_ne (by omega)]
+  have kh8 : ∀ z, z < h.size → z ≠ b → H8.get? z = h.get? z := fun z hz hzb => by
+    rw [k8A z (by omega), kFA z (by omega), belowF z (by omega), kb1 z hzb]
+  have st8 : H8.statics = h.statics := by rw [eH8]; exact stA
+  have dn8 : H8.done = h.done := by rw [eH8]; exact dnA
+  have hs8 : ∀ c, H8.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, st8]
+  have hst8 : ∀ c, H8.started c = h.started c := fun c => by simp [Heap.started, hs8, dn8]
+  have hcoS := get?_lt hcoA
+  have hco8 : H8.get? co = some (.obj 2183 cfs) := by
+    rw [eH8, get?_put_ne (by have := grF; omega)]; exact hcoA
+  have hsfF8 : StrFields H8 fr vF 0#32 (strBytes (utf16 endCRFmt)) := Specs.HttpFormat.StrFields.keep hsfF
+    (by rw [k8A _ (get?_lt hsfF.obj.choose_spec.1), kFA _ (get?_lt hsfF.obj.choose_spec.1)])
+    (by rw [k8A _ (get?_lt hsfF.arr), kFA _ (get?_lt hsfF.arr)])
+  have har8 : H8.get? F.size = some (.rarr (.cls 0) #[.addr co]) := by rw [eH8]; exact get?_put_self hsFA
+  have k81 : ∀ z, z < h1.size → H8.get? z = h1.get? z := fun z hz => by rw [k8A z (by omega), kA1 z hz]
+  have k1' : Kept h1 H8 p b := ⟨by rw [st8, k1.statics], by rw [dn8, k1.done], fun z hz _ _ => k81 z hz,
+    by rw [eH8, size_put]; omega, by rw [eH8, eA]; show F.mirrors = h1.mirrors; rw [eF]; exact intern_mirrors h1 endCRFmt⟩
+  have hR8 : StringReady H8 := (hr.toSBReady.of_statics st8 dn8).str
+  obtain ⟨Y, r, d', fs', hpe, hYa, hY1, hsfY, hfu, hszY, hkY, hstY, hdnY⟩ :=
+    protocolExceptionGen env (p := p) (n := 12) (hPR.of_statics st8 dn8) ((k1.parseReady hPa hP.obj hB.obj).keep
+      (by rw [st8, k1.statics]) (by rw [dn8, k1.done]) k81)
+    (hr.of_statics st8 dn8) (hLR.of_statics st8 dn8) (by simp only [hs8]; exact hff) (by rw [hst8]; exact hits)
+    (by rw [hst8]; exact hfl) (by simp only [hs8]; exact hpre5)
+    hsfF8 (byteVals_strBytes cF) (by rw [hszF]; exact hscan) (by decide) hlat (by rw [hszF]; decide) (by rw [hszF]; exact hrest)
+    hco8 (by kernel_rfl) (by decide) (charTS env hR8 hco8 cc (by omega) hc0) har8 rfl (by simp)
+    (by simp only [hszF, List.length_singleton]; unfold softMax; omega)
+  have hQ' : lineFrom (strBytes (utf16 endCRFmt)) (12 + 2) ((strBytes (utf16 endCRFmt)).size - (12 + 2)) =
+      utf16 "\", after status line CR" := by rw [hszF]; exact hQf
+  have g8 : h.size < H8.size := by rw [eH8, size_put, eA, size_alloc]; have := grF; omega
+  refine ⟨Y, H8.size, r, d', fs', ?_, hYa, hY1, hsfY, by rw [hfu, hPf, hQ'],
+    fun z hz hzb => by rw [hkY z (by omega), kh8 z hz hzb], by rw [hstY, st8], by rw [hdnY, dn8]⟩
+  have hsub : (GenHttp.Prog env).subTy (.cls 2183) (.cls 0) = true := by kernel_rfl
+  have e1r : (Array.replicate (BitVec.toNat 1#32) Ref.null).setIfInBounds (BitVec.toNat 0#32) (Ref.addr co) = #[.addr co] := rfl
+  refine runs_special («maybeEndHeaders».at_prog env) rfl ((«maybeEndHeaders».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, «maybeEndHeaders».step, «maybeEndHeaders».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hsp, hD, RetTy.proj, noassert hD0, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«maybeEndHeaders».step, «maybeEndHeaders».step_b14]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hsp, hD, RetTy.proj, noassert hD0, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«maybeEndHeaders».step, «maybeEndHeaders».step_b24, Heap.withField, Heap.withObj, hP.obj, hp6, RetTy.proj]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hP.st])) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hP.st, hy, RetTy.proj, show decide (x = y) = false by simp [hxy],
+    Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«maybeEndHeaders».step, «maybeEndHeaders».step_b30]
+  refine ARun.callRet (get_runs env hB hlt) rfl ?_
+  rw [← ecc, ← e1]
+  refine ARun.jump ?_
+  have e10 := ofNat_ne_of_lt (show cc < 256 by omega) (by decide : 10 < 256) hc10
+  simp only [«maybeEndHeaders».step, «maybeEndHeaders».step_b33, show (10#32 : I32) = BitVec.ofNat 32 10 from rfl, e10,
+    Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [«maybeEndHeaders».step, «maybeEndHeaders».step_b50, show BitVec.slt (1#32 : I32) 0#32 = false by decide,
+    Bool.cond_false]
+  rw [← eF, ← efr, ← eA]
+  refine ARun.callRet (charValueOf_runs env hCA' (by omega)) rfl ?_
+  simp only [Heap.withRArr]
+  rw [show A.get? F.size = some (.rarr (.cls 0) (Array.replicate (BitVec.toNat 1#32) Ref.null)) by
+    rw [eA]; exact get?_alloc_self _ _]
+  simp only [show inBounds 0#32 (Array.replicate (BitVec.toNat 1#32) Ref.null).size = true by decide, Bool.cond_true,
+    Heap.withAssignable, Heap.tyOf?, show A.get? co = some (.obj 2183 cfs) from hcoA, hsub, e1r]
+  rw [← eH8]
+  refine ARun.callRet hpe rfl ?_
+  simp only [Heap.withObj, hYa]
+  exact ARun.halt
+
 end Specs.HttpChar
