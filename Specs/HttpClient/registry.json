@@ -2470,14 +2470,15 @@
     "jdk.Formatter.printString",
     "jdk.Formatter.print.string"
    ],
-   "statement": "The specifier of %s (no flags, no width, no precision) prints a string argument: Flags.contains(0, f) is false for every flag; a string's toString() is itself. print(fmt, arg, l) of the specifier of %s (through FormatString) with a LATIN1 string argument appends the string to the formatter's builder: printString (not Formattable), print(String), appendJustified (width -1: Appendable.append).",
+   "statement": "The specifier of %s (no flags, no width, no precision) prints a string argument: Flags.contains(0, f) is false for every flag; a string's toString() is itself. print(fmt, arg, l) of the specifier of %s (through FormatString) with a LATIN1 string argument appends the string to the formatter's builder: printString (not Formattable), print(String), appendJustified (width -1: Appendable.append). More generally, for an argument that is not Formattable and whose toString() returns a LATIN1 string (a new one, as a Character's), that string is appended.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.strToString_runs",
     "Specs.HttpFormat.specPrint_s"
    ],
    "lemmas": [
-    "Specs.HttpFormat.flagsNone_runs"
+    "Specs.HttpFormat.flagsNone_runs",
+    "Specs.HttpChar.specPrint_gen"
    ]
   },
   {

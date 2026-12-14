@@ -112,4 +112,92 @@ theorem charToString_runs (env : Env) {h : Heap} {a : Nat} {fs : Array Value} (h
   simp only [AReaches, GenHttp.java_lang_Character.«toString__Ljava_lang_String».step, GenHttp.java_lang_Character.«toString__Ljava_lang_String».step_b0, Heap.withField, Heap.withObj, ha, hf0, RetTy.proj]
   exact ARun.callRet hv rfl ARun.halt
 
+/-- **`print(fmt, arg, l)` of the specifier of `%s`** with any argument that is not
+    `Formattable` and whose `toString()` (through `Object`) runs from `h` to `G1` and returns a
+    `LATIN1` string (as `specPrint_s`, the case of a string, its own `toString()`). -/
+theorem specPrint_gen (env : Env) {h G1 : Heap} {sp fmt b va cap a s sva ca : Nat} {cs : List Nat} {data : Array I32}
+    {ffs afs : Array Value} (l : Ref)
+    (hsp : h.get? sp = some (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])))
+    (hfm : h.get? fmt = some (.obj 3527 ffs)) (hfa : ffs[0]? = some (.ref (.addr b)))
+    (ha : h.get? a = some (.obj ca afs)) (hnf : (GenHttp.Prog env).subTy (.cls ca) (.cls 3526) = false)
+    (hfl : h.started 3532 = true)
+    (hts : Runs (GenHttp.Prog env) (.invoke (.virtual 9337) [.ref (.addr a)] h) (.returned (some (.ref (.addr s))) G1))
+    (hfr : Frame h G1 h.size)
+    (hr : SBGrowReady h) (hsb : SBC h b va cs cap) (hf : StrFields G1 s sva 0#32 data) (hbv : ByteVals data)
+    (hL : cap + max (cs.length + data.size - cap) (cap + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
+    ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr sp), .ref (.addr fmt), .ref (.addr a), .ref l] h)
+        (.returned none h') ∧
+      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ (va' = va ∨ h.size ≤ va') ∧ h.size ≤ h'.size ∧
+      (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
+  obtain ⟨bfs, hbo, -, -, -, -⟩ := hsb.obj
+  obtain ⟨vd, hvo, -, -⟩ := hsb.arr
+  have hsb1 : SBC G1 b va cs cap := Specs.HttpFormat.SBC.keep hsb (hfr.below b (get?_lt hbo)) (hfr.below va (get?_lt hvo))
+  obtain ⟨h', va', cap', hrun, hsb', hc', hva', hsz, hk, hst, hdn, hmi, hstr⟩ :=
+    sbc_appendString env (hr.of_statics hfr.statics hfr.done) hsb1 hf hbv hL hn30
+  have hg := hfr.grows
+  refine ⟨h', va', cap', ?_, hsb', hc', ?_, by omega,
+    fun x hx hxb hxv => by rw [hk x (by omega) hxb hxv, hfr.below x hx], by rw [hst, hfr.statics], by rw [hdn, hfr.done],
+    by rw [hmi, hfr.mirrors], by rw [hstr, hfr.strings]⟩
+  rotate_left
+  · rcases hva' with e | e
+    · exact Or.inl e
+    · exact Or.inr (by omega)
+  have hsp1 : G1.get? sp = some (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) := by
+    rw [hfr.below sp (get?_lt hsp)]; exact hsp
+  have hfm1 : G1.get? fmt = some (.obj 3527 ffs) := by rw [hfr.below fmt (get?_lt hfm)]; exact hfm
+  have hfl1 : G1.started 3532 = true := by
+    simp only [Heap.started, Heap.staticsOf?, hfr.statics, hfr.done] at hfl ⊢; exact hfl
+  have f1 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[1]? = some (.int 0#32) := rfl
+  have f2 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[2]? = some (.int (-1#32)) := rfl
+  have f3 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[3]? = some (.int (-1#32)) := rfl
+  have f4 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[4]? = some (.int (0#32 &&& 1#32)) := rfl
+  have f5 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[5]? = some (.int 115#32) := rfl
+  refine runs_interface_of_select hsp rfl (show (GenHttp.Prog env).select 3533 18192 = some 18161 by kernel_rfl)
+    (GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».correct _ _ _ _ _ h _).2 ?_)
+  simp (config := { decide := true }) only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step_b0, Heap.withField, Heap.withObj, hsp, f4,
+    RetTy.proj, Bool.cond_true]
+  refine ARun.jump ?_
+  simp (config := { decide := true }) only [GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step_b9, Heap.withField, Heap.withObj, hsp, f5, RetTy.proj,
+    Bool.cond_true, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step_b36]
+  refine ARun.callRet (rv := none) (h2 := h') ?_ rfl ?_
+  · refine runs_special (GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».correct _ _ _ _ _ h _).2 ?_)
+    simp only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step_b0, Heap.withAssignable, Heap.tyOf?, ha, hnf, Bool.cond_false, decide_true,
+      Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step_b25, Heap.withField, Heap.withObj, hsp, f1, RetTy.proj]
+    refine ARun.callRet (flagsNone_runs env hfl 4#32 (by decide)) rfl ?_
+    simp only [decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step_b34, show decide (Ref.addr a = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step_b42]
+    refine ARun.callRet hts rfl ?_
+    refine ARun.callRet (rv := none) (h2 := h') ?_ rfl ?_
+    · refine runs_special (GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».correct _ _ _ _ _ G1 _).2 ?_)
+      simp only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».step_b0, Heap.withField, Heap.withObj, hsp1, f3, RetTy.proj, decide_true,
+        Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».step_b15, Heap.withField, Heap.withObj, hsp1, f1, RetTy.proj]
+      refine ARun.callRet (flagsNone_runs env hfl1 2#32 (by decide)) rfl ?_
+      simp only [decide_true, Bool.cond_true]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_StringLjava_util_Locale_V».step_b25, Heap.withField, Heap.withObj, hfm1, hfa, RetTy.proj]
+      refine ARun.callRet (rv := none) ?_ rfl ARun.halt
+      refine runs_special (GenHttp.java_util_Formatter_S_FormatSpecifier.«appendJustified».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«appendJustified».correct _ _ _ _ G1 _).2 ?_)
+      simp only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«appendJustified».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«appendJustified».step_b0, Heap.withField, Heap.withObj, hsp1, f2, RetTy.proj, decide_true,
+        Bool.not_true, Bool.cond_false]
+      refine ARun.jump ?_
+      simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«appendJustified».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«appendJustified».step_b4]
+      exact ARun.callRet hrun rfl ARun.halt
+    · refine ARun.jump ?_
+      simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«printString».step_b48]
+      exact ARun.halt
+  · refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«print_Ljava_util_FormatterLjava_lang_ObjectLjava_util_Locale_V».step_b66]
+    exact ARun.halt
+
+
 end Specs.HttpChar
