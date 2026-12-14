@@ -2079,12 +2079,16 @@ theorem deflate_asks :
     (zRun #[] 0 0 #[1, 2, 3] 4 0).map (·.1) = some (zresult 2 4 false false) := by
   decide +kernel
 /-- The question tells the environment how much room is left once the waiting output is out
-    (here 4 − 1 = 3); an environment that has zlib take that many input bytes (of 3). -/
+    (here 4 − 1 = 3); an environment that has zlib take that many input bytes (of 3).  zlib
+    takes at most the input it is given: an answer beyond the range (4) still names one of
+    the 4 numbers 0 to 3. -/
+def deflateTaken (answer : BitVec 64 → BitVec 64) : Nat :=
+  match deflateCall { twoEnv with answer := fun _ what args => if what = "deflater input taken" then answer (args.getD 1 0) else 2#64 }
+      (zHeap #[7] 0 0 #[1, 2, 3]) 0 (.inl (.addr 3)) 0 3 (.inl (.addr 4)) 0 4 0 0 with
+  | .ret (some (.long v)) _ => v.toNat % 2 ^ 31
+  | _ => 99
 theorem deflate_room :
-    (match deflateCall { twoEnv with answer := fun _ what args => if what = "deflater input taken" then args.getD 1 0 else 2#64 }
-        (zHeap #[7] 0 0 #[1, 2, 3]) 0 (.inl (.addr 3)) 0 3 (.inl (.addr 4)) 0 4 0 0 with
-     | .ret (some (.long v)) _ => v.toNat % 2 ^ 31
-     | _ => 99) = 3 := by
+    deflateTaken id = 3 ∧ deflateTaken (fun _ => 4#64) = 0 := by
   decide +kernel
 
 /-- `sendto` on datagram socket 7 (port 5000, the wildcard address) to port 6000, where socket 8
@@ -2575,12 +2579,22 @@ def ziThen (env1 env2 : Env) (nowrap : Nat) (bs : List Nat) (len1 m1 m2 : Nat) :
     fills the buffer (zlib took the 7 bytes the output needed: the environment's choice); the
     next hands out `C` and throws, having taken 2 more bytes (the environment's), with the
     numbers in the object.  A zlib header asking for a dictionary, in two pieces: the second
-    call takes the rest of the header and says so — with room for output or without. -/
+    call takes the rest of the header and says so — with room for output or without.  On the
+    invalid data zlib takes at most the input it is given (2 bytes): an answer of the
+    environment's beyond that range (3) still names one of the 3 numbers 0 to 2. -/
 theorem inflate_bad_and_dictionary :
     ziThen (sayEnv 0) twoEnv 1 [0, 3, 0, 252, 255, 65, 66, 67, 7] 9 2 2 = [1, 9, 3, 2, 1] ∧
+    ziThen (sayEnv 0) (sayEnv 3) 1 [0, 3, 0, 252, 255, 65, 66, 67, 7] 9 2 2 = [1, 7, 3, 0, 1] ∧
     ziSum (ziCall twoEnv (ziH 0 [0x78, 0xBB, 0, 0, 0, 1]) 0 3 2) = [0, 3, 0, 0, 3, 0] ∧
     ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 2 = [0, 3, 0, 1, 6, 0] ∧
     ziThen twoEnv twoEnv 0 [0x78, 0xBB, 0, 0, 0, 1] 3 2 0 = [0, 3, 0, 0, 6, 0] := by
+  decide +kernel
+
+/-- `Continuation.pin` and `unpin` do nothing: a platform thread has no continuation mounted
+    (HotSpot's `Continuation::pin` returns at once), and the model has no virtual threads. -/
+theorem linkageOnly_continuation :
+    isLinkageOnly "jdk/internal/vm/Continuation.pin:()V" = true ∧
+    isLinkageOnly "jdk/internal/vm/Continuation.unpin:()V" = true := by
   decide +kernel
 
 /-- More natives of files: descriptor 3 holds `1 2 3 4 5` read up to 2, descriptor 4 an empty
