@@ -530,6 +530,17 @@
     2746
    ],
    "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index();"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.append.range",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    757,
+    757
+   ],
+   "quote": "Preconditions.checkFromToIndex(start, end, s.length(), Preconditions.IOOBE_FORMATTER);"
   }
  ],
  "claims": [
@@ -2130,6 +2141,19 @@
     "Specs.HttpFormat.hasNext_runs",
     "Specs.HttpFormat.next_runs"
    ]
+  },
+  {
+   "id": "StringBuilder.append.range",
+   "method": "java/lang/AbstractStringBuilder.append:(Ljava/lang/CharSequence;II)Ljava/lang/AbstractStringBuilder;",
+   "evidence": [
+    "jdk.AbstractStringBuilder.append.range"
+   ],
+   "statement": "The pieces of StringBuilder.append(s, start, end) of a range of a string (FixedString.print appends so): Preconditions.checkFromToIndex(start, end, s.length(), f) of a range within the length returns start.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.checkFromTo_runs"
+   ],
+   "lemmas": []
   }
  ]
 }

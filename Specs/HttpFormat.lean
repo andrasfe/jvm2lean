@@ -11,6 +11,7 @@ import GenHttp.Facts.java_lang_Character
 import GenHttp.Facts.java_util_Locale
 import GenHttp.Facts.java_util_ArrayList_S_Itr
 import GenHttp.Facts.java_util_ArrayList
+import GenHttp.Facts.jdk_internal_util_Preconditions
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -725,6 +726,28 @@ theorem specIndex_runs (env : Env) {h : Heap} {f : Nat} {fs : Array Value} {i : 
   refine runs_interface_of_select hf rfl (show (GenHttp.Prog env).select 3533 18191 = some 18149 by kernel_rfl)
     (GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».correct _ _ h _).2 ?_)
   simp only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».step_b0, Heap.withField, Heap.withObj, hf, hi, RetTy.proj]
+  exact ARun.halt
+
+/-! ### Appending a range of a string to a builder -/
+
+/-- `Preconditions.checkFromToIndex(from, to, length, f)` of a range within the length: `from`. -/
+theorem checkFromTo_runs (env : Env) {h : Heap} (st en len : Nat) (hse : st ≤ en) (hel : en ≤ len) (hl : len < 2 ^ 31)
+    (f : Ref) (hs : h.started 5466 = true) :
+    Calls (GenHttp.Prog env) 5466 29288 [.int (BitVec.ofNat 32 st), .int (BitVec.ofNat 32 en), .int (BitVec.ofNat 32 len), .ref f] h
+      (.returned (some (.int (BitVec.ofNat 32 st))) h) := by
+  rw [GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».calls_iff env _ _ _ _ h hs]
+  have a : BitVec.slt (BitVec.ofNat 32 st) 0#32 = false := by simp [BitVec.slt_eq_decide, toInt_ofNat_small (show st < 2 ^ 31 by omega)]
+  have b : BitVec.slt (BitVec.ofNat 32 en) (BitVec.ofNat 32 st) = false := by
+    simp [BitVec.slt_eq_decide, toInt_ofNat_small (show st < 2 ^ 31 by omega), toInt_ofNat_small (show en < 2 ^ 31 by omega)]; omega
+  have c : BitVec.sle (BitVec.ofNat 32 en) (BitVec.ofNat 32 len) = true := by
+    simp [BitVec.sle_eq_decide, toInt_ofNat_small hl, toInt_ofNat_small (show en < 2 ^ 31 by omega)]; omega
+  simp only [AReaches, GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step, GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step_b0, a, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step, GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step_b2, b, Bool.cond_false]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step, GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step_b5, c, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step, GenHttp.jdk_internal_util_Preconditions.«checkFromToIndex».step_b14]
   exact ARun.halt
 
 end Specs.HttpFormat
