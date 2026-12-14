@@ -2549,11 +2549,13 @@
    "id": "Http1HeaderParser.parse.badStatus",
    "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
    "evidence": [
-    "jdk.Http1HeaderParser.parse",
     "jdk.Http1HeaderParser.badStatusLine",
-    "jdk.Http1HeaderParser.protocolException"
+    "jdk.Http1HeaderParser.lowCode",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Http1HeaderParser.shortStatusLine"
    ],
-   "statement": "parse(input) on a new parser (state INITIAL, an empty builder), the buffer holding a status line of 7 to 15 characters whose first seven are not HTTP/1., then CR LF: parse throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \" — readResumeStatusLine reads the line, readStatusLineFeed its LF and throws protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine).",
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder), the buffer holding a status line of 7 to 15 characters whose first seven are not HTTP/1., then CR LF: parse throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \" — readResumeStatusLine reads the line, readStatusLineFeed its LF and throws protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine). The same exception, the same message, when the line starts with HTTP/1. but has 7 to 11 characters (parse_shortStatus), and when it is HTTP/1.x DDD... of 12 to 15 characters with the three digits DDD worth less than 100 (parse_lowCode).",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpBadStatus.parse_badStatus"
@@ -2562,7 +2564,9 @@
     "Specs.HttpBadStatus.iter_2_threw",
     "Specs.HttpBadStatus.latinLitOK_intern_null",
     "Specs.HttpBadStatus.latinLitOK_keep4",
-    "Specs.HttpBadStatus.parseReady_keep4"
+    "Specs.HttpBadStatus.parseReady_keep4",
+    "Specs.HttpBadStatus.parse_lowCode",
+    "Specs.HttpBadStatus.parse_shortStatus"
    ]
   },
   {
