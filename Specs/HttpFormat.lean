@@ -285,7 +285,7 @@ theorem parse_oneSpec (env : Env) {h : Heap} {s sva e0 ia n : Nat} {data : Array
     (hn2 : n + 2 < data.size) (hrest : scanFrom data 37#32 (n + 2) (data.size - (n + 2)) = none) :
     ∃ h' arr, Calls (GenHttp.Prog env) 3527 18213 [.ref (.addr s)] h (.returned (some (.ref (.addr h.size))) h') ∧
       (∃ lf, h'.get? h.size = some (.obj 3417 lf) ∧ lf[1]? = some (.ref (.addr (h.size + 2))) ∧
-        lf[2]? = some (.int (BitVec.ofNat 32 3))) ∧
+        lf[2]? = some (.int (BitVec.ofNat 32 3)) ∧ ∃ mc, lf[0]? = some (.int mc)) ∧
       h'.get? (h.size + 2) = some (.rarr (.cls 0) arr) ∧ arr.size = 10 ∧
       arr[0]? = some (.addr (h.size + 1)) ∧ arr[1]? = some (.addr (h.size + 3)) ∧ arr[2]? = some (.addr (h.size + 4)) ∧
       h'.get? (h.size + 1) = some (.obj 3531 (fixedOf s 0 n)) ∧
@@ -527,7 +527,7 @@ theorem parse_oneSpec (env : Env) {h : Heap} {s sva e0 ia n : Nat} {data : Array
   have k7 : ∀ x, x ≠ h.size → x ≠ h.size + 2 → H7.get? x = H6.get? x := fun x h1 h2 => by
     rw [eH7, get?_put_ne h1, get?_put_ne h2, get?_put_ne h1]
   have sH7 : H7.size = h.size + 5 := by rw [eH7]; simp [size_put, sH6]
-  refine ⟨⟨_, by rw [eH7]; exact get?_put_self (by simp [size_put, sH6]), by simp [listOf], by simp [listOf]⟩,
+  refine ⟨⟨_, by rw [eH7]; exact get?_put_self (by simp [size_put, sH6]), by simp [listOf], by simp [listOf], 0#32 + 1#32 + 1#32 + 1#32, rfl⟩,
     by rw [eH7, get?_put_ne (by omega)]; exact get?_put_self (by simp [size_put, sH6]),
     by rw [earr3, earr2]; simp, by rw [earr3, earr2]; simp, by rw [earr3, earr2]; simp, by rw [earr3, earr2]; simp, ?_, ?_, ?_,
     sH7, ?_, ?_, ?_⟩
@@ -1153,7 +1153,7 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     (hL : cap + max (cs.length + (en - st) - cap) (cap + 2) ≤ softMax) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 2170 8305) [.ref (.addr b), .ref (.addr a),
         .int (BitVec.ofNat 32 st), .int (BitVec.ofNat 32 en)] h) (.returned (some (.ref (.addr b))) h') ∧
-      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ cap' ≤ max (cs.length + (en - st)) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
@@ -1179,7 +1179,7 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     refine ⟨_, va, cap, appendRange_bridge env hobj _ _ _ hrun, ⟨⟨_, get?_put_self (by simp [size_put]; exact hbl),
       by simp [hfs4], by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf1], by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (Ne.symm hbv')]; exact get?_put_self hvl, by rw [Specs.JDKSubstring.copyWithin_size, hcap], ?_⟩,
-      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
+      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by omega, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
     · exact contents_after hbv hdata (by omega) (by omega)
     · intro x _ hxb hxv; rw [get?_put_ne hxb, get?_put_ne hxv]
   · have hrun := asbAppendRange_grow env hr hobj hf0 hf1 hf3 harr hf st en hse hen (by omega) (by omega)
@@ -1192,7 +1192,7 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     refine ⟨_, h.size, N, appendRange_bridge env hobj _ _ _ hrun, ⟨⟨_, get?_put_self (by rw [size_put, hsC]; omega),
       by simp [hfs4], by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf1], by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (by omega)]; exact get?_put_self (by rw [hsC]; omega), by rw [Specs.JDKSubstring.copyWithin_size, hCs], ?_⟩,
-      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by simp [size_put, size_alloc], ?_, ?_, ?_, ?_, ?_⟩
+      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by rw [eN]; omega, by simp [size_put, size_alloc], ?_, ?_, ?_, ?_, ?_⟩
     · refine contents_after hbv ?_ (by omega) (by rw [hCs]; omega)
       intro i hi
       rw [← hcap, copyWithin_getElem? _ _ _ _ (by omega) (by simp; omega), if_pos (by omega)]
@@ -1216,11 +1216,11 @@ theorem fixedPrint_runs (env : Env) {h : Heap} {f fmt b va cap a sva : Nat} {cs 
     (hL : cap + max (cs.length + (en - st) - cap) (cap + 2) ≤ softMax) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr f), .ref (.addr fmt), .ref arg, .ref l] h)
         (.returned none h') ∧
-      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ cap' ≤ max (cs.length + (en - st)) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
-  obtain ⟨h', va', cap', hrun, hsb', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendRange env hr hsb hf hbv st en hse hen hpre hL
-  refine ⟨h', va', cap', ?_, hsb', hsz, hk, hst, hdn, hmi, hstr⟩
+  obtain ⟨h', va', cap', hrun, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendRange env hr hsb hf hbv st en hse hen hpre hL
+  refine ⟨h', va', cap', ?_, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩
   refine runs_interface_of_select hfx rfl (show (GenHttp.Prog env).select 3531 18192 = some 18113 by kernel_rfl)
     (GenHttp.java_util_Formatter_S_FixedString.«print».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FixedString.«print».correct _ _ _ _ _ h _).2 ?_)
   simp only [AReaches, GenHttp.java_util_Formatter_S_FixedString.«print».step, GenHttp.java_util_Formatter_S_FixedString.«print».step_b0, Heap.withField, Heap.withObj, hfm, hfa, hfx, RetTy.proj,
@@ -1526,7 +1526,7 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
     (hL : cap + max (cs.length + data.size - cap) (cap + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 2170 8304) [.ref (.addr b), .ref (.addr a)] h)
         (.returned (some (.ref (.addr b))) h') ∧
-      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
@@ -1554,7 +1554,7 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
       by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf0], by simp [Array.getElem?_setIfInBounds, hf1],
       by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (Ne.symm hbv')]; exact get?_put_self hvl, by rw [Specs.JDKSubstring.copyWithin_size, hcap], ?_⟩,
-      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
+      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by omega, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
     · have := contents_after (st := 0) (len := data.size) hbv hdata (by omega) (by omega)
       simpa using this
     · intro x _ hxb hxv; rw [get?_put_ne hxb, get?_put_ne hxv]
@@ -1570,7 +1570,7 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
       by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (by omega)]; exact get?_put_self (by rw [size_put, hsC]; omega),
         by rw [Specs.JDKSubstring.copyWithin_size, hCs], ?_⟩,
-      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by simp [size_put, size_alloc], ?_, rfl, rfl, rfl, rfl⟩
+      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by rw [eN]; omega, by simp [size_put, size_alloc], ?_, rfl, rfl, rfl, rfl⟩
     · have := contents_after (cs := cs) (st := 0) (len := data.size) (D := copyWithin d 0 (Array.replicate N 0#32) 0 cap) hbv
         (fun i hi => by rw [← hcap, copyWithin_getElem? _ _ _ _ (by omega) (by simp; omega), if_pos (by omega)]; exact hdata i hi)
         (by omega) (by rw [hCs]; omega)
@@ -1613,11 +1613,11 @@ theorem specPrint_s (env : Env) {h : Heap} {sp fmt b va cap a sva : Nat} {cs : L
     (hL : cap + max (cs.length + data.size - cap) (cap + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr sp), .ref (.addr fmt), .ref (.addr a), .ref l] h)
         (.returned none h') ∧
-      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
-  obtain ⟨h', va', cap', hrun, hsb', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendString env hr hsb hf hbv hL hn30
-  refine ⟨h', va', cap', ?_, hsb', hsz, hk, hst, hdn, hmi, hstr⟩
+  obtain ⟨h', va', cap', hrun, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendString env hr hsb hf hbv hL hn30
+  refine ⟨h', va', cap', ?_, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩
   have f1 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[1]? = some (.int 0#32) := rfl
   have f2 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[2]? = some (.int (-1#32)) := rfl
   have f3 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[3]? = some (.int (-1#32)) := rfl
