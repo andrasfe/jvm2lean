@@ -6,6 +6,8 @@ import GenHttp.Facts.java_util_Formatter
 import GenHttp.Facts.java_util_Formatter_S_FixedString
 import GenHttp.Facts.java_util_Formatter_S_FormatSpecifier
 import GenHttp.Facts.java_util_Formatter_S_Conversion
+import GenHttp.Facts.java_lang_Record
+import GenHttp.Facts.java_lang_Character
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -118,5 +120,24 @@ theorem addV_roomList (env : Env) {h : Heap} {b a e c n : Nat} {mc : I32} {arr :
   rw [show (listOf mc a n).setIfInBounds 0 (.int (mc + 1#32)) = listOf (mc + 1#32) a n from rfl]
   simp only [hb0, listOf_1, listOf_2, RetTy.proj]
   exact ARun.callRet (add3_room env hb0 ha0 hn hsz he0 hab hsub) rfl ARun.halt
+
+/-- `Object()`, then nothing: `Record()`. -/
+theorem recordInit_runs (env : Env) (h : Heap) (b : Nat) :
+    Runs (GenHttp.Prog env) (.invoke (.special 9361) [.ref (.addr b)] h) (.returned none h) := by
+  refine runs_special (GenHttp.java_lang_Record.«new».at_prog env) rfl ((GenHttp.java_lang_Record.«new».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_lang_Record.«new».step, GenHttp.java_lang_Record.«new».step_b0]
+  exact ARun.callRet (runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩) rfl ARun.halt
+
+/-- **`new FixedString(s, start, end)`**'s constructor (a record): its three fields. -/
+theorem fixedInit_runs (env : Env) {h : Heap} {b : Nat} {fs : Array Value} (hb : h.get? b = some (.obj 3531 fs))
+    (s : Ref) (st en : I32) :
+    Runs (GenHttp.Prog env) (.invoke (.special 18109) [.ref (.addr b), .ref s, .int st, .int en] h)
+      (.returned none (h.put b (.obj 3531 (((fs.setIfInBounds 0 (.ref s)).setIfInBounds 1 (.int st)).setIfInBounds 2 (.int en))))) := by
+  have hbl := get?_lt hb
+  refine runs_special (GenHttp.java_util_Formatter_S_FixedString.«new».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FixedString.«new».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter_S_FixedString.«new».step, GenHttp.java_util_Formatter_S_FixedString.«new».step_b0]
+  refine ARun.callRet (recordInit_runs env h b) rfl ?_
+  simp only [Heap.withObj, hb, get?_put_self hbl, put_put]
+  exact ARun.halt
 
 end Specs.HttpFormat

@@ -475,6 +475,17 @@
     2526
    ],
    "quote": "fromIndex = Math.max(fromIndex, 0); return isLatin1() ? StringLatin1.indexOf(value, ch, Math.min(fromIndex, value.length), value.length)"
+  },
+  {
+   "id": "jdk.Formatter.FixedString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2980,
+    2980
+   ],
+   "quote": "private record FixedString(String s, int start, int end) implements FormatString {"
   }
  ],
  "claims": [
@@ -1977,6 +1988,21 @@
     "Specs.HttpFormat.max_runs",
     "Specs.HttpFormat.addV_emptyList",
     "Specs.HttpFormat.addV_roomList"
+   ]
+  },
+  {
+   "id": "Formatter.parse.pieces",
+   "method": "java/util/Formatter.parse:(Ljava/lang/String;)Ljava/util/List;",
+   "evidence": [
+    "jdk.Formatter.FixedString"
+   ],
+   "statement": "The pieces Formatter.parse makes of a format: new FixedString(s, start, end) (a record of the format's text from start to end) sets its three fields, through Record() and Object().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fixedInit_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.recordInit_runs"
    ]
   }
  ]
