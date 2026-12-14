@@ -2522,6 +2522,26 @@
     "Specs.HttpStatusLine.Kept.intern",
     "Specs.HttpStatusLine.Kept.parseReady"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.badStatus",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.badStatusLine",
+    "jdk.Http1HeaderParser.protocolException"
+   ],
+   "statement": "parse(input) on a new parser (state INITIAL, an empty builder), the buffer holding a status line of 7 to 15 characters whose first seven are not HTTP/1., then CR LF: parse throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \" — readResumeStatusLine reads the line, readStatusLineFeed its LF and throws protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpBadStatus.parse_badStatus"
+   ],
+   "lemmas": [
+    "Specs.HttpBadStatus.iter_2_threw",
+    "Specs.HttpBadStatus.latinLitOK_intern_null",
+    "Specs.HttpBadStatus.latinLitOK_keep4",
+    "Specs.HttpBadStatus.parseReady_keep4"
+   ]
   }
  ]
 }

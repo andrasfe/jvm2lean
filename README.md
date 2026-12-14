@@ -274,7 +274,10 @@ walks the bucket's node and puts the new one before it, and `forEach` visits the
 `Specs/HttpFormat.lean` works toward the other error paths, whose messages come from `String.format`:
 `formatter.format(l, "P%sQ", args)` with a string argument (`format_oneSpec`) parses the format into
 three pieces, walks them, and leaves `P`, the argument and `Q` in the formatter's builder, growing it as
-needed. The evidence is in
+needed; `String.format` and the parser's `protocolException` build on it (`Specs/HttpProto.lean`, which also
+has `new ProtocolException(message)`). `Specs/HttpBadStatus.lean` proves the first `ProtocolException` path:
+`parse` on a status line that does not start with `HTTP/1.` throws one whose message is
+`Invalid status line: "…"` with the line in it (`parse_badStatus`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
