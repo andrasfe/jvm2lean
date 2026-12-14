@@ -1203,4 +1203,28 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     · rfl
     · rfl
 
+/-- **`FixedString.print(fmt, arg, l)`** (through `FormatString`): the format's text from `start`
+    to `end` appended to the formatter's builder. -/
+theorem fixedPrint_runs (env : Env) {h : Heap} {f fmt b va cap a sva : Nat} {cs : List Nat} {data : Array I32}
+    {ffs : Array Value} {st en : Nat} (arg l : Ref)
+    (hfx : h.get? f = some (.obj 3531 (fixedOf a st en))) (hfm : h.get? fmt = some (.obj 3527 ffs))
+    (hfa : ffs[0]? = some (.ref (.addr b)))
+    (hr : SBGrowReady h) (hsb : SBC h b va cs cap) (hf : StrFields h a sva 0#32 data) (hbv : ByteVals data)
+    (hse : st ≤ en) (hen : en ≤ data.size)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hL : cap + max (cs.length + (en - st) - cap) (cap + 2) ≤ softMax) :
+    ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr f), .ref (.addr fmt), .ref arg, .ref l] h)
+        (.returned none h') ∧
+      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ h.size ≤ h'.size ∧
+      (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
+      h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
+  obtain ⟨h', va', cap', hrun, hsb', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendRange env hr hsb hf hbv st en hse hen hpre hL
+  refine ⟨h', va', cap', ?_, hsb', hsz, hk, hst, hdn, hmi, hstr⟩
+  refine runs_interface_of_select hfx rfl (show (GenHttp.Prog env).select 3531 18192 = some 18113 by kernel_rfl)
+    (GenHttp.java_util_Formatter_S_FixedString.«print».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FixedString.«print».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter_S_FixedString.«print».step, GenHttp.java_util_Formatter_S_FixedString.«print».step_b0, Heap.withField, Heap.withObj, hfm, hfa, hfx, RetTy.proj,
+    show (fixedOf a st en)[0]? = some (.ref (.addr a)) from rfl, show (fixedOf a st en)[1]? = some (.int (BitVec.ofNat 32 st)) from rfl,
+    show (fixedOf a st en)[2]? = some (.int (BitVec.ofNat 32 en)) from rfl]
+  exact ARun.callRet hrun rfl ARun.halt
+
 end Specs.HttpFormat

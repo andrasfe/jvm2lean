@@ -552,6 +552,17 @@
     310
    ],
    "quote": "if (minimumCapacity - oldCapacity > 0) { value = Arrays.copyOf(value, newCapacity(value, coder, minimumCapacity) << coder);"
+  },
+  {
+   "id": "jdk.Formatter.FixedString.print",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2984,
+    2984
+   ],
+   "quote": "throws IOException { fmt.a.append(s, start, end); }"
   }
  ],
  "claims": [
@@ -2185,6 +2196,19 @@
     "Specs.HttpFormat.byte_canon",
     "Specs.HttpFormat.contents_after"
    ]
+  },
+  {
+   "id": "Formatter.FixedString.print",
+   "method": "java/util/Formatter$FixedString.print:(Ljava/util/Formatter;Ljava/lang/Object;Ljava/util/Locale;)V",
+   "evidence": [
+    "jdk.Formatter.FixedString.print"
+   ],
+   "statement": "FixedString.print(fmt, arg, l) (through FormatString) appends the format's text from start to end to the formatter's builder: the builder then holds its characters followed by that text.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fixedPrint_runs"
+   ],
+   "lemmas": []
   }
  ]
 }
