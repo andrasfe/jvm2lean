@@ -16,7 +16,7 @@ namespace Specs.HttpTooLong
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeaderField Specs.HttpHeaderMap
   Specs.HttpHeaderAdd Specs.HttpHeadEnd Specs.HttpHeadersOf Specs.PipeIO Specs.JDKBuffer Specs.JDKInteger Specs.HttpHeadOne
   Specs.HttpFormat Specs.JDKStartsWith Specs.JDKSubstring Specs.HttpLong Specs.HttpProto Specs.HttpBadStatus Specs.HttpBadName
-  Specs.HttpNFE Specs.HttpNum Specs.HttpSizeFmt
+  Specs.HttpNFE Specs.HttpNum Specs.HttpNumGen Specs.HttpSizeFmt
 
 /-- **The loop** of `readResumeStatusLine` for `L` characters, none a CR or an LF (and no more than
     `max`): from `j` of them read to all `L`, the builder holding them. -/
@@ -157,9 +157,9 @@ theorem readResumeStatusLine_tooLong (env : Env) {h : Heap} {p sbA va b hb e0 ia
     (hne : p ≠ b ∧ p ≠ sbA ∧ p ≠ va ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va)
     (hsb : SB h sbA va []) (hB : BufAt h b hb fs pos lim off data)
     (hline : ∀ i < L + 1, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10) (hroom : pos + L < lim)
-    (hML : readMax (BitVec.ofNat 32 mv) S 0 = BitVec.ofNat 64 L) (hL : L + 1 < 1000)
+    (hML : readMax (BitVec.ofNat 32 mv) S 0 = BitVec.ofNat 64 L) (hL : L + 1 < 10 ^ 8)
     (hsS : (S + BitVec.signExtend 64 (BitVec.ofNat 32 (L + 1))) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hLR : LocaleReady h loc)
     (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -167,7 +167,7 @@ theorem readResumeStatusLine_tooLong (env : Env) {h : Heap} {p sbA va b hb e0 ia
     (hlF : LatinLitOK h sizeFmt) (hBx : BoxReady h) (hC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32)) :
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«readResumeStatusLine».id) [.ref (.addr p), .ref (.addr b)] h) (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv ∧
       (∀ x, x < h.size → x ≠ p → x ≠ b → x ≠ sbA → x ≠ va → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧
       Y.done = h.done := by
   obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hne
@@ -278,7 +278,7 @@ theorem iter_1_threw (env : Env) {H H' : Heap} {p a b hb e : Nat} {pf fs bfs : A
 /-- **`parse(input)` on a status line too long**, on a new parser (state `INITIAL`, an empty
     builder): the buffer holds more than `max = MAX_HTTP_HEADER_SIZE - size - 32` characters, none a
     CR or an LF. `parse` throws a new `ProtocolException` whose message is `Header size too big: `,
-    `s`, ` > `, `MAX_HTTP_HEADER_SIZE` (`s = MAX + 1`; both numbers of three digits). -/
+    `s`, ` > `, `MAX_HTTP_HEADER_SIZE` (`s = MAX + 1`; both numbers below 10^9). -/
 theorem parse_tooLong (env : Env) {h : Heap} {p b hb sbA va e0 ia loc f : Nat}
     {pos lim off L sv mv : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64}
     (hlF : LatinLitOK h sizeFmt) (hBx : BoxReady h) (hC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32))
@@ -290,12 +290,12 @@ theorem parse_tooLong (env : Env) {h : Heap} {p b hb sbA va e0 ia loc f : Nat}
     (hS : StatesOK h vs) (hp6 : pfs[6]? = vs[0]?) (hsb : SB h sbA va []) (hhv : hb ≠ va)
     (hB : BufAt h b hb fs pos lim off data)
     (hline : ∀ i < L + 1, ubyte data (pos + off + i) ≠ 13 ∧ ubyte data (pos + off + i) ≠ 10) (hroom : pos + L < lim)
-    (hML : readMax (BitVec.ofNat 32 mv) S 0 = BitVec.ofNat 64 L) (hL : L + 1 < 1000)
+    (hML : readMax (BitVec.ofNat 32 mv) S 0 = BitVec.ofNat 64 L) (hL : L + 1 < 10 ^ 8)
     (hsS : (S + BitVec.signExtend 64 (BitVec.ofNat 32 (L + 1))) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000) :
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9) :
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h) (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
   have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
   have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this

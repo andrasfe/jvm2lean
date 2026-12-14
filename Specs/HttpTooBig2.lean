@@ -19,7 +19,7 @@ namespace Specs.HttpTooBig2
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeaderField Specs.HttpHeaderMap
   Specs.HttpHeaderAdd Specs.HttpHeadEnd Specs.HttpHeadersOf Specs.PipeIO Specs.JDKBuffer Specs.JDKInteger Specs.HttpHeadOne
   Specs.HttpFormat Specs.JDKStartsWith Specs.JDKSubstring Specs.HttpLong Specs.HttpProto Specs.HttpBadStatus Specs.HttpBadName
-  Specs.HttpNFE Specs.HttpNum Specs.HttpSizeFmt Specs.HttpTooLong Specs.HttpTooBig
+  Specs.HttpNFE Specs.HttpNum Specs.HttpNumGen Specs.HttpSizeFmt Specs.HttpTooLong Specs.HttpTooBig
 open GenHttp.jdk_internal_net_http_Http1HeaderParser
 
 /-! ### What a step that changes the parser, the buffer and the map keeps -/
@@ -93,7 +93,7 @@ theorem boxReady_keep3m {h H : Heap} {p b m : Nat} {pfs bfs mfs : Array Value}
     field's line (not CR, LF, space or tab), with the previous field's line `cs` in the builder
     and the parser's map new: the previous line is filed (`addHeaderFromString`; the head's size
     becomes `grown S idx (E - L)`), a new builder gets the character, and the head with it is over
-    the limit (`size + 1 + 32`, a number `s` of three digits, above `MAX_HTTP_HEADER_SIZE`, `m`):
+    the limit (`size + 1 + 32`, a number `s` below 10^9, above `MAX_HTTP_HEADER_SIZE`, `m`):
     `checkMaxHeaderSize(sb.length())` throws "Header size too big: s > m", and so does
     `resumeOrSecondCR`. -/
 theorem resumeOrSecondCR_charTooBig (env : Env) {h : Heap} {p sbA va b hb m e0 f loc e0' ia loc' f' sv mv : Nat}
@@ -109,7 +109,7 @@ theorem resumeOrSecondCR_charTooBig (env : Env) {h : Heap} {p sbA va b hb m e0 f
     (hne' : p ≠ b ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ sbA ∧ hb ≠ va)
     (hpre : ∀ D, Rep D cs → AddPre D idx L E (BitVec.ofNat 32 mv) S)
     (hsS : (grown S idx (E - L) + BitVec.signExtend 64 (BitVec.ofNat 32 1)) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hrG : SBGrowReady h) (hPR : ProtoReady h) (hPa : ParseReady h e0' ia) (hLR : LocaleReady h loc')
     (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f')))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -118,7 +118,7 @@ theorem resumeOrSecondCR_charTooBig (env : Env) {h : Heap} {p sbA va b hb m e0 f
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h)
         (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
   obtain ⟨npb, nbs, nbv, nhs, nhv⟩ := hne'
   obtain ⟨hn13, hn10, hn32, hn9⟩ := hc
@@ -247,7 +247,7 @@ theorem resumeOrSecondCR_charTooBig (env : Env) {h : Heap} {p sbA va b hb m e0 f
     (within the limits), CR LF, and the first character of a next field's line; the head with the
     first field (`size`, as `newSize` adds it) and that character is over the limit
     (`size + 1 + 32 > MAX_HTTP_HEADER_SIZE`). `resumeOrSecondCR` throws "Header size too big: s > MAX"
-    (both numbers of three digits), and so does `parse`. -/
+    (both numbers below 10^9), and so does `parse`. -/
 theorem parse_secondFieldTooBig (env : Env) {h : Heap} {p b hb sbA va m e0 f loc e0' ia locF fF sv mv : Nat}
     {pos lim off n0 n idx L E : Nat} {data : Array I32} {fs pfs vs mfs : Array Value} {S : I64} {mc : I32}
     (hrD : DigitReady h) (hl : LitOK h) (hR : FieldReady h e0 f loc (BitVec.ofNat 32 mv))
@@ -277,7 +277,7 @@ theorem parse_secondFieldTooBig (env : Env) {h : Heap} {p b hb sbA va m e0 f loc
       AddPre D idx L E (BitVec.ofNat 32 mv) ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)))
     (hsS : (grown ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) idx (E - L) +
       BitVec.signExtend 64 (BitVec.ofNat 32 1)) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hrG : SBGrowReady h) (hlF : LatinLitOK h sizeFmt) (hPR : ProtoReady h) (hPa : ParseReady h e0' ia)
     (hLR : LocaleReady h locF) (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr fF)))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -286,7 +286,7 @@ theorem parse_secondFieldTooBig (env : Env) {h : Heap} {p b hb sbA va m e0 f loc
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
         (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨ws, hsp, hmax, D0, hD, hD0⟩ := hP.cls
   have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
   have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
@@ -467,7 +467,7 @@ theorem parse_secondFieldTooBig (env : Env) {h : Heap} {p b hb sbA va m e0 f loc
 
 /-- **`resumeOrSecondCR(input)`** (state `HEADER_FOUND_CR_LF`) on a space or a tab, the field's line
     `cs` in a builder of any capacity, the head with the line and one more character over the limit
-    (`size + cs.length + 1 + 32`, a number `s` of three digits, above `MAX_HTTP_HEADER_SIZE`, `m`):
+    (`size + cs.length + 1 + 32`, a number `s` below 10^9, above `MAX_HTTP_HEADER_SIZE`, `m`):
     the builder gets one space and `checkMaxHeaderSize(sb.length())` throws "Header size too big:
     s > m". What the check needs is said of a heap `h0` from before the head's builder was made: in
     `h`, what was in `h0` is kept but for the parser, the buffer and a first builder. -/
@@ -480,7 +480,7 @@ theorem resumeOrSecondCR_spTooBigC (env : Env) {h0 h : Heap} {p sbA va b hb cap 
     (hc : ubyte data (pos + off) = 32 ∨ ubyte data (pos + off) = 9)
     (hne : p ≠ b ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ va)
     (hsS : (S + BitVec.signExtend 64 (BitVec.ofNat 32 (cs.length + 1))) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hk : ∀ a, a < h0.size → a ≠ p → a ≠ b → a ≠ sb0 → a ≠ va0 → h.get? a = h0.get? a)
     (hst : h.statics = h0.statics) (hdn : h.done = h0.done)
     (hstr : h.strings.lookup (utf16 sizeFmt) = h0.strings.lookup (utf16 sizeFmt))
@@ -496,7 +496,7 @@ theorem resumeOrSecondCR_spTooBigC (env : Env) {h0 h : Heap} {p sbA va b hb cap 
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special «resumeOrSecondCR».id) [.ref (.addr p), .ref (.addr b)] h)
         (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨n1, n2, n3, n4, n6⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   obtain ⟨h1, e1⟩ : ∃ y, y = advanced h b fs pos := ⟨_, rfl⟩
@@ -579,7 +579,7 @@ theorem resumeOrSecondCR_spTooBigC (env : Env) {h0 h : Heap} {p sbA va b hb cap 
     CR LF, and a space or a tab; the head with the line and one more character is over the limit
     (`size + n + 2 + 32 > MAX_HTTP_HEADER_SIZE`, which, the line being within the limit, is
     `MAX + 1`). `resumeOrSecondCR` appends the space and `checkMaxHeaderSize` throws "Header size
-    too big: s > MAX" (both numbers of three digits), and so does `parse`. -/
+    too big: s > MAX" (both numbers below 10^9), and so does `parse`. -/
 theorem parse_foldTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv mv : Nat}
     {pos lim off n0 n : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64}
     (hrD : DigitReady h) (hl : LitOK h)
@@ -604,7 +604,7 @@ theorem parse_foldTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv
     (hM : (n : Int) ≤ (readMax (BitVec.ofNat 32 mv) ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) 1).toInt)
     (hsS : (((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) + BitVec.signExtend 64 (BitVec.ofNat 32 (n + 2))) +
       32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hlF : LatinLitOK h sizeFmt) (hPR : ProtoReady h) (hPa : ParseReady h e0' ia)
     (hLR : LocaleReady h locF) (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr fF)))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -613,7 +613,7 @@ theorem parse_foldTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
         (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨ws, hsp0, hmax, D0, hD, hD0⟩ := hP.cls
   have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
   have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this
@@ -808,7 +808,7 @@ theorem resumeOrLF_spTooBigC (env : Env) {h0 h : Heap} {p sbA va b hb cap sb0 va
     (hc : ubyte data (pos + off) = 32 ∨ ubyte data (pos + off) = 9)
     (hne : p ≠ b ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va ∧ hb ≠ va)
     (hsS : (S + BitVec.signExtend 64 (BitVec.ofNat 32 (cs.length + 1))) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hk : ∀ a, a < h0.size → a ≠ p → a ≠ b → a ≠ sb0 → a ≠ va0 → h.get? a = h0.get? a)
     (hst : h.statics = h0.statics) (hdn : h.done = h0.done)
     (hstr : h.strings.lookup (utf16 sizeFmt) = h0.strings.lookup (utf16 sizeFmt))
@@ -824,7 +824,7 @@ theorem resumeOrLF_spTooBigC (env : Env) {h0 h : Heap} {p sbA va b hb cap sb0 va
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special «resumeOrLF».id) [.ref (.addr p), .ref (.addr b)] h)
         (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨n1, n2, n3, n4, n6⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   obtain ⟨h1, e1⟩ : ∃ y, y = advanced h b fs pos := ⟨_, rfl⟩
@@ -922,7 +922,7 @@ theorem iter_8_threw (env : Env) {H H' : Heap} {p a b hb e : Nat} {pf fs bfs : A
     limit), CR, and a space or a tab; the head with the line and one more character is over the limit
     (`size + n + 2 + 32 > MAX_HTTP_HEADER_SIZE`, which, the line being within the limit, is
     `MAX + 1`). `resumeOrLF` appends the space and `checkMaxHeaderSize` throws "Header size
-    too big: s > MAX" (both numbers of three digits), and so does `parse`. -/
+    too big: s > MAX" (both numbers below 10^9), and so does `parse`. -/
 theorem parse_crSpTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv mv : Nat}
     {pos lim off n0 n : Nat} {data : Array I32} {fs pfs vs : Array Value} {S : I64}
     (hrD : DigitReady h) (hl : LitOK h)
@@ -947,7 +947,7 @@ theorem parse_crSpTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv
     (hM : (n : Int) ≤ (readMax (BitVec.ofNat 32 mv) ((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) 1).toInt)
     (hsS : (((S + 32#64) + BitVec.signExtend 64 (BitVec.ofNat 32 n0)) + BitVec.signExtend 64 (BitVec.ofNat 32 (n + 2))) +
       32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hlF : LatinLitOK h sizeFmt) (hPR : ProtoReady h) (hPa : ParseReady h e0' ia)
     (hLR : LocaleReady h locF) (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr fF)))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -956,7 +956,7 @@ theorem parse_crSpTooBig (env : Env) {h : Heap} {p b hb sbA va e0' ia locF fF sv
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.virtual GenHttp.jdk_internal_net_http_Http1HeaderParser.«parse».id) [.ref (.addr p), .ref (.addr b)] h)
         (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv := by
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv := by
   obtain ⟨ws, hsp0, hmax, D0, hD, hD0⟩ := hP.cls
   have npb : p ≠ b := ne_obj hP.obj hB.obj (by decide)
   have nphb : p ≠ hb := by intro e; have := hB.fdata; rw [← e, hP.obj] at this; cases this

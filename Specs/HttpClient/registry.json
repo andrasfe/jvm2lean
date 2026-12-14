@@ -1146,6 +1146,28 @@
     322
    ],
    "quote": "private void resumeOrLF(ByteBuffer input) throws ProtocolException { assert state == State.HEADER_FOUND_CR || state == State.HEADER_FOUND_LF; char c = state == State.HEADER_FOUND_LF ? LF : get(input); if (c == LF) { // header value will be flushed by // resumeOrSecondCR if next line does not // begin by SP or HT state = State.HEADER_FOUND_CR_LF; } else if (c == SP || c == HT) { sb.append(SP); // parity with MessageHeaders checkMaxHeaderSize(sb.length()); state = State.HEADER;"
+  },
+  {
+   "id": "jdk.DecimalDigits.stringSizeI",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    94,
+    107
+   ],
+   "quote": "public static int stringSize(int x) { int d = 1; if (x >= 0) { d = 0; x = -x; } int p = -10; for (int i = 1; i < 10; i++) { if (x > p) return i + d; p = 10 * p; } return 10 + d; }"
+  },
+  {
+   "id": "jdk.DecimalDigits.getCharsLatin1I",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/DecimalDigits.java",
+   "lines": [
+    154,
+    183
+   ],
+   "quote": "public static int uncheckedGetCharsLatin1(int i, int index, byte[] buf) { int q; int charPos = index; boolean negative = i < 0; if (!negative) { i = -i; } // Generate two digits per iteration while (i <= -100) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q * 100) - i); i = q; } // We know there are at most two digits left at this point. if (i <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i); } if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
   }
  ],
  "claims": [
@@ -3376,6 +3398,8 @@
    "id": "Http1HeaderParser.checkMaxHeaderSize",
    "method": "jdk/internal/net/http/Http1HeaderParser.checkMaxHeaderSize:(I)V",
    "evidence": [
+    "jdk.DecimalDigits.getCharsLatin1J",
+    "jdk.DecimalDigits.stringSizeJ",
     "jdk.Http1HeaderParser.addHeaderFromString.size",
     "jdk.Http1HeaderParser.checkMaxHeaderSize",
     "jdk.Http1HeaderParser.maybeStartHeaders",
@@ -3390,7 +3414,7 @@
     "jdk.Long.toString",
     "jdk.Long.valueOf"
    ],
-   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (three digits) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.) So parse(input) on a new parser, the buffer holding a good status line, CR LF, and a header line of more than max characters (none a CR or an LF), throws that exception. And maybeStartHeaders(input) on a field's first character, the head with it over the limit, throws that exception; so parse(input) on a new parser, the buffer holding a good status line of n0 characters (within its own limit), CR LF and a character, n0 + 65 above MAX, throws it. And resumeOrSecondCR(input) after a field's line and its CR LF, on the first character of the next field's line (not CR, LF, space or tab): the line is filed (addHeaderFromString; newSize adds name, value and 32 to the size), the character goes into a new builder, and when size + 1 + 32 is above MAX checkMaxHeaderSize(1) throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line within the limits, CR LF and the next field's first character, the head with the field and that character over the limit, throws it. And resumeOrSecondCR(input) on a space or a tab (a continuation line), the field's line in a builder of any capacity: the builder gets one space and, when size + its length + 32 is above MAX, checkMaxHeaderSize throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line read within the limit, CR LF and a space or a tab, the line with one more character over the limit, throws it. Likewise resumeOrLF(input) on a space or a tab after the line's CR: the builder gets one space and the check throws; so parse(input) on a buffer holding a good status line, CR LF, a field's line read within the limit, CR and a space or a tab, the line with one more character over the limit, throws it. (resumeOrLF's checkMaxHeaderSize(1) after a CR and another character cannot fire through parse: maybeStartHeaders made the same check on the line's first character, with the same size.)",
+   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s below 10^9 above MAX_HTTP_HEADER_SIZE, a number m of at least 128 (the JDK's default, jdk.http.maxHeaderSize, is 393216): it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's digits, \" > \", m's digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (below 10^9) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.) So parse(input) on a new parser, the buffer holding a good status line, CR LF, and a header line of more than max characters (none a CR or an LF), throws that exception. And maybeStartHeaders(input) on a field's first character, the head with it over the limit, throws that exception; so parse(input) on a new parser, the buffer holding a good status line of n0 characters (within its own limit), CR LF and a character, n0 + 65 above MAX, throws it. And resumeOrSecondCR(input) after a field's line and its CR LF, on the first character of the next field's line (not CR, LF, space or tab): the line is filed (addHeaderFromString; newSize adds name, value and 32 to the size), the character goes into a new builder, and when size + 1 + 32 is above MAX checkMaxHeaderSize(1) throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line within the limits, CR LF and the next field's first character, the head with the field and that character over the limit, throws it. And resumeOrSecondCR(input) on a space or a tab (a continuation line), the field's line in a builder of any capacity: the builder gets one space and, when size + its length + 32 is above MAX, checkMaxHeaderSize throws that exception; so parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line read within the limit, CR LF and a space or a tab, the line with one more character over the limit, throws it. Likewise resumeOrLF(input) on a space or a tab after the line's CR: the builder gets one space and the check throws; so parse(input) on a buffer holding a good status line, CR LF, a field's line read within the limit, CR and a space or a tab, the line with one more character over the limit, throws it. (resumeOrLF's checkMaxHeaderSize(1) after a CR and another character cannot fire through parse: maybeStartHeaders made the same check on the line's first character, with the same size.)",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpSizeFmt.checkMax_throws",
@@ -3424,6 +3448,91 @@
     "Specs.HttpTooBig2.iter_8_threw",
     "Specs.HttpTooBig2.parse_crSpTooBig",
     "Specs.HttpTooBig2.resumeOrLF_spTooBigC"
+   ]
+  },
+  {
+   "id": "Long.toString.anyDigits",
+   "method": "java/lang/Long.toString:(J)Ljava/lang/String;",
+   "evidence": [
+    "jdk.Long.toStringJ",
+    "jdk.Long.toString",
+    "jdk.Long.valueOf",
+    "jdk.Long.new",
+    "jdk.Integer.toStringI",
+    "jdk.Integer.toString",
+    "jdk.Integer.valueOf",
+    "jdk.Integer.new",
+    "jdk.DecimalDigits.DIGITS",
+    "jdk.DecimalDigits.stringSizeJ",
+    "jdk.DecimalDigits.stringSizeI",
+    "jdk.DecimalDigits.getCharsLatin1J",
+    "jdk.DecimalDigits.getCharsLatin1I",
+    "jdk.DecimalDigits.putPairLatin1",
+    "jdk.DecimalDigits.putCharLatin1"
+   ],
+   "statement": "In a heap in which String, DecimalDigits (NumReady), Long and Integer are initialised with the JDK's values: DecimalDigits.stringSize(v) of an int or a long v below 10^9 returns its number of digits (the loop compares -v with -10, -100, ... until it is above), and uncheckedGetCharsLatin1(v, n, buf), n that number, of a new byte array of n writes v's digit characters into it (two per round from the end through uncheckedPutPairLatin1 from DIGITS while -v is at most -100, then one pair or one character) and returns 0 (by induction on v). So Long.toString(v) and Integer.toString(v) return a new LATIN1 string of v's digits, changing nothing that was there. Long.valueOf(v) and Integer.valueOf(v) of 128 to below 2^31 return a new box at the heap's end (no cached one; IntegerCache.high 127), and the boxes' toString() gives that string in every heap that keeps the box.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNumGen.longTSg"
+   ],
+   "lemmas": [
+    "Specs.HttpNumGen.chr_of",
+    "Specs.HttpNumGen.cp1",
+    "Specs.HttpNumGen.cp2",
+    "Specs.HttpNumGen.decStrF_eq",
+    "Specs.HttpNumGen.decStr_chars",
+    "Specs.HttpNumGen.decStr_eq",
+    "Specs.HttpNumGen.decStr_one",
+    "Specs.HttpNumGen.decStr_pair",
+    "Specs.HttpNumGen.decStr_two",
+    "Specs.HttpNumGen.digArr_bytes",
+    "Specs.HttpNumGen.digArr_size",
+    "Specs.HttpNumGen.digits_len",
+    "Specs.HttpNumGen.getCharsI_gen",
+    "Specs.HttpNumGen.getCharsI_loop",
+    "Specs.HttpNumGen.getCharsJ_gen",
+    "Specs.HttpNumGen.getCharsJ_loop",
+    "Specs.HttpNumGen.intTSg",
+    "Specs.HttpNumGen.intToString_gen",
+    "Specs.HttpNumGen.intValueOf_gen",
+    "Specs.HttpNumGen.lcmp_above",
+    "Specs.HttpNumGen.lcmp_min",
+    "Specs.HttpNumGen.lcmp_negs",
+    "Specs.HttpNumGen.lcmp_nonneg",
+    "Specs.HttpNumGen.longToString_gen",
+    "Specs.HttpNumGen.longValueOf_gen",
+    "Specs.HttpNumGen.mul10",
+    "Specs.HttpNumGen.mul10_64",
+    "Specs.HttpNumGen.ndig_eq",
+    "Specs.HttpNumGen.ndig_ge",
+    "Specs.HttpNumGen.ndig_le",
+    "Specs.HttpNumGen.ndig_lt",
+    "Specs.HttpNumGen.ndig_pair",
+    "Specs.HttpNumGen.ndig_pos",
+    "Specs.HttpNumGen.neg_lit",
+    "Specs.HttpNumGen.neg_neg_ofNat",
+    "Specs.HttpNumGen.numHeapG_facts",
+    "Specs.HttpNumGen.pair_rem",
+    "Specs.HttpNumGen.pos_sub",
+    "Specs.HttpNumGen.rep2",
+    "Specs.HttpNumGen.sdiv100",
+    "Specs.HttpNumGen.sdiv_negs",
+    "Specs.HttpNumGen.set1",
+    "Specs.HttpNumGen.set2",
+    "Specs.HttpNumGen.sle_negs",
+    "Specs.HttpNumGen.slt_m10",
+    "Specs.HttpNumGen.slt_m100",
+    "Specs.HttpNumGen.slt_ndig",
+    "Specs.HttpNumGen.slt_negs",
+    "Specs.HttpNumGen.stringSizeI_gen",
+    "Specs.HttpNumGen.stringSizeI_loop",
+    "Specs.HttpNumGen.stringSizeJ_gen",
+    "Specs.HttpNumGen.stringSizeJ_loop",
+    "Specs.HttpNumGen.toInt64_neg_small",
+    "Specs.HttpNumGen.toInt64_small",
+    "Specs.HttpNumGen.toInt_neg_small",
+    "Specs.HttpNumGen.toNat_ndig",
+    "Specs.HttpNumGen.trunc_neg"
    ]
   }
  ]

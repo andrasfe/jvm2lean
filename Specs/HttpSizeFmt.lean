@@ -4,7 +4,7 @@
   NOT trusted.  The format ends with its second `%s`: `Formatter.parse` makes four pieces, not
   five (`parse_twoSpecEnd`, from `parse_twoSpec`), and the format loop prints them.
 -/
-import Specs.HttpNum
+import Specs.HttpNumGen
 
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
@@ -15,7 +15,7 @@ namespace Specs.HttpSizeFmt
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeaderField Specs.HttpHeaderMap
   Specs.HttpHeaderAdd Specs.HttpHeadEnd Specs.HttpHeadersOf Specs.PipeIO Specs.JDKBuffer Specs.JDKInteger Specs.HttpHeadOne
   Specs.HttpFormat Specs.HttpProto Specs.HttpCaps Specs.HttpLong Specs.HttpBadStatus Specs.HttpChar Specs.HttpTwoArg
-  Specs.HttpNull Specs.JDKSubstring Specs.HttpNFE Specs.HttpNum
+  Specs.HttpNull Specs.JDKSubstring Specs.HttpNFE Specs.HttpNum Specs.HttpNumGen
 
 /-- **`Formatter.parse(s)` of a format `P%sM%s`** (`P`, `M` not empty and without `%`, nothing after
     the second `%s`): a new `ArrayList` of four pieces — `P`, the specifier of `%s`, `M`, another —
@@ -667,7 +667,7 @@ theorem sizeFmt_facts : strCoder (utf16 sizeFmt) = 0#32 ∧ (strBytes (utf16 siz
 /-- The three digit characters of a number of three digits. -/
 abbrev dig3 (v : Nat) : List Nat := [48 + v / 100, 48 + v / 10 % 10, 48 + v % 10]
 
-theorem lcmp_gt (s m : Nat) (hm : m < s) (hs : s < 1000) :
+theorem lcmp_gt (s m : Nat) (hm : m < s) (hs : s < 2 ^ 31) :
     lcmpVal (BitVec.ofNat 64 s) (BitVec.signExtend 64 (BitVec.ofNat 32 m)) = 1#32 := by
   have hmsb : (BitVec.ofNat 32 m).msb = false := by simp [BitVec.msb_eq_decide, BitVec.toNat_ofNat]; omega
   rw [BitVec.signExtend_eq_setWidth_of_msb_false hmsb]
@@ -680,14 +680,14 @@ theorem lcmp_gt (s m : Nat) (hm : m < s) (hs : s < 1000) :
     simp only [decide_eq_false_iff_not]; intro e; have := congrArg BitVec.toNat e; simp [BitVec.toNat_ofNat] at this; omega
   simp only [lcmpVal, h1, h2, Bool.cond_false]
 
-/-- **`checkMaxHeaderSize(sz)`** when `size + sz + 32` (a number `s` of three digits) is above
-    `MAX_HTTP_HEADER_SIZE` (a number `m` of three digits, at least 128): it throws a new
+/-- **`checkMaxHeaderSize(sz)`** when `size + sz + 32` (a number `s` below 10^9) is above
+    `MAX_HTTP_HEADER_SIZE` (a number `m`, at least 128): it throws a new
     `ProtocolException` whose message is `Header size too big: `, `s`, ` > `, `m`. -/
 theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : Array Value} {S : I64} {sz : I32} {sv mv : Nat}
     (hp : h.get? p = some (.obj 12176 pfs)) (hp5 : pfs[5]? = some (.long S))
     (hcs : h.staticsOf? 12176 = some vsP) (hm5 : vsP[5]? = some (.int (BitVec.ofNat 32 mv)))
     (hsS : (S + BitVec.signExtend 64 sz) + 32#64 = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hLR : LocaleReady h loc)
     (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -695,7 +695,7 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
     (hlF : LatinLitOK h sizeFmt) (hB : BoxReady h) (hC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32)) :
     ∃ Y e r d' fs', Runs (GenHttp.Prog env) (.invoke (.special GenHttp.jdk_internal_net_http_Http1HeaderParser.«checkMaxHeaderSize».id) [.ref (.addr p), .int sz] h) (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv ∧
       (∀ x, x < h.size → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
   obtain ⟨cF, hszF, hscan, hlat, hmidF, hlat2, hPf, hMf⟩ := sizeFmt_facts
   -- the new exception
@@ -718,7 +718,7 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
   -- `Long.valueOf(s)`
   have hLA : A.started 2248 = true := by rw [started_of (gF.trans gA).statics (gF.trans gA).done]; exact hB.long
   obtain ⟨A1, eA1⟩ : ∃ y, y = A.alloc (.obj 2248 #[.long (BitVec.ofNat 64 sv)]) := ⟨_, rfl⟩
-  have hlv := longValueOf_calls env hLA (show 128 ≤ sv by omega) hs1
+  have hlv := longValueOf_gen env hLA (show 128 ≤ sv by omega) (by omega)
   rw [← eA1] at hlv
   have gA1 : Grown A A1 := ⟨by rw [eA1]; rfl, by rw [eA1]; rfl, fun x hx => by rw [eA1]; exact get?_alloc_lt hx,
     by rw [eA1, size_alloc]; omega, by rw [eA1]; rfl⟩
@@ -735,7 +735,7 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
   have hCA2 : ∃ cs, A2.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32) := by
     obtain ⟨cs, h1, h2⟩ := hC; exact ⟨cs, by simp only [Heap.staticsOf?, stA2]; exact h1, h2⟩
   obtain ⟨A3, eA3⟩ : ∃ y, y = A2.alloc (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := ⟨_, rfl⟩
-  have hiv := intValueOf_calls env hIA2 hCA2 (show 128 ≤ mv by omega) (by omega)
+  have hiv := intValueOf_gen env hIA2 hCA2 (show 128 ≤ mv by omega) (by omega)
   rw [← eA3] at hiv
   have hbox2 : A3.get? A2.size = some (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := by rw [eA3]; exact get?_alloc_self _ _
   obtain ⟨A4, eA4⟩ : ∃ y, y = A3.put F.size (.rarr (.cls 0) #[.addr A.size, .addr A2.size]) := ⟨_, rfl⟩
@@ -767,8 +767,11 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
     stringFormatTwoEndGen env (n := 21) (n2 := 26) (hR.keep stA4 dnA4 khA4) (hr.of_statics stA4 dnA4) (hLR.of_statics stA4 dnA4)
       (by simp only [hsA4]; exact hff) (by rw [hstA4]; exact hits) (by rw [hstA4]; exact hfl) (by simp only [hsA4]; exact hpre)
       hsfF4 (byteVals_strBytes cF) (by rw [hszF]; exact hscan) (by decide) hlat (by rw [hszF]; exact hmidF) (by decide) hlat2
-      (by rw [hszF]) hb1 (by kernel_rfl) (by decide) (longTS env hBA4 (by omega) hs1 hb1) hb2 (by kernel_rfl) (by decide)
-      (intTS env hBA4 (by omega) (by omega) hb2) har4 rfl rfl (by simp) (by simp; unfold softMax; omega)
+      (by rw [hszF]) hb1 (by kernel_rfl) (by decide) (longTSg env hBA4 hs1 hb1) hb2 (by kernel_rfl) (by decide)
+      (intTSg env hBA4 (by omega) hb2) har4 rfl rfl (by simp)
+      (by have h1 : (decStr sv).length ≤ 9 := ndig_le (by omega) hs1
+          have h2 : (decStr mv).length ≤ 9 := ndig_le (by omega) (by omega)
+          simp; unfold softMax; omega)
   -- `new ProtocolException(message)`
   have sH0 : H0.size = h.size + 1 := by rw [eH0, size_alloc]
   have hFs : H0.size ≤ F.size := giF.grows
@@ -800,7 +803,7 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
   refine ARun.jump ?_
   simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«checkMaxHeaderSize».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«checkMaxHeaderSize».step_b10]
   refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hcs])) ?_
-  simp only [Heap.withStatic, Heap.withStatics, hcs, hm5, RetTy.proj, lcmp_gt sv mv hms hs1,
+  simp only [Heap.withStatic, Heap.withStatics, hcs, hm5, RetTy.proj, lcmp_gt sv mv hms (by omega),
     show BitVec.sle (1#32 : I32) 0#32 = false by decide, Bool.cond_false]
   refine ARun.jump ?_
   simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«checkMaxHeaderSize».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«checkMaxHeaderSize».step_b15]
@@ -832,13 +835,13 @@ theorem checkMax_throws (env : Env) {h : Heap} {p e0 ia loc f : Nat} {pfs vsP : 
   simp only [Heap.withObj, hYa]
   exact ARun.halt
 
-/-- **`newSize(size, name, value)`** when `size + name + value + 32` (a number `s` of three digits)
-    is above `MAX_HTTP_HEADER_SIZE` (a number `m` of three digits, at least 128): it throws a new
+/-- **`newSize(size, name, value)`** when `size + name + value + 32` (a number `s` below 10^9)
+    is above `MAX_HTTP_HEADER_SIZE` (a number `m`, at least 128): it throws a new
     `ProtocolException` whose message is `Header size too big: `, `s`, ` > `, `m`. -/
 theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array Value} {S : I64} {nl vl sv mv : Nat}
     (hcs : h.staticsOf? 12176 = some vsP) (hm5 : vsP[5]? = some (.int (BitVec.ofNat 32 mv)))
     (hsS : grown S nl vl = BitVec.ofNat 64 sv)
-    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 1000)
+    (hm1 : 128 ≤ mv) (hms : mv < sv) (hs1 : sv < 10 ^ 9)
     (hPR : ProtoReady h) (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hLR : LocaleReady h loc)
     (hff : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f)))
     (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
@@ -846,7 +849,7 @@ theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array V
     (hlF : LatinLitOK h sizeFmt) (hB : BoxReady h) (hC : ∃ cs, h.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32)) :
     ∃ Y e r d' fs', Calls (GenHttp.Prog env) 12176 GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».id [.long S, .int (BitVec.ofNat 32 nl), .int (BitVec.ofNat 32 vl)] h (.threw e Y) ∧
       Y.get? e = some (.obj 11404 fs') ∧ fs'[1]? = some (.ref (.addr r)) ∧ StrFields Y r (r + 1) 0#32 d' ∧
-      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ dig3 sv ++ utf16 " > " ++ dig3 mv ∧
+      fieldUnits 0#32 d' = utf16 "Header size too big: " ++ decStr sv ++ utf16 " > " ++ decStr mv ∧
       (∀ x, x < h.size → Y.get? x = h.get? x) ∧ Y.statics = h.statics ∧ Y.done = h.done := by
   obtain ⟨cF, hszF, hscan, hlat, hmidF, hlat2, hPf, hMf⟩ := sizeFmt_facts
   -- the new exception
@@ -869,7 +872,7 @@ theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array V
   -- `Long.valueOf(s)`
   have hLA : A.started 2248 = true := by rw [started_of (gF.trans gA).statics (gF.trans gA).done]; exact hB.long
   obtain ⟨A1, eA1⟩ : ∃ y, y = A.alloc (.obj 2248 #[.long (BitVec.ofNat 64 sv)]) := ⟨_, rfl⟩
-  have hlv := longValueOf_calls env hLA (show 128 ≤ sv by omega) hs1
+  have hlv := longValueOf_gen env hLA (show 128 ≤ sv by omega) (by omega)
   rw [← eA1] at hlv
   have gA1 : Grown A A1 := ⟨by rw [eA1]; rfl, by rw [eA1]; rfl, fun x hx => by rw [eA1]; exact get?_alloc_lt hx,
     by rw [eA1, size_alloc]; omega, by rw [eA1]; rfl⟩
@@ -886,7 +889,7 @@ theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array V
   have hCA2 : ∃ cs, A2.staticsOf? 2241 = some cs ∧ cs[1]? = some (.int 127#32) := by
     obtain ⟨cs, h1, h2⟩ := hC; exact ⟨cs, by simp only [Heap.staticsOf?, stA2]; exact h1, h2⟩
   obtain ⟨A3, eA3⟩ : ∃ y, y = A2.alloc (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := ⟨_, rfl⟩
-  have hiv := intValueOf_calls env hIA2 hCA2 (show 128 ≤ mv by omega) (by omega)
+  have hiv := intValueOf_gen env hIA2 hCA2 (show 128 ≤ mv by omega) (by omega)
   rw [← eA3] at hiv
   have hbox2 : A3.get? A2.size = some (.obj 2240 #[.int (BitVec.ofNat 32 mv)]) := by rw [eA3]; exact get?_alloc_self _ _
   obtain ⟨A4, eA4⟩ : ∃ y, y = A3.put F.size (.rarr (.cls 0) #[.addr A.size, .addr A2.size]) := ⟨_, rfl⟩
@@ -918,8 +921,11 @@ theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array V
     stringFormatTwoEndGen env (n := 21) (n2 := 26) (hR.keep stA4 dnA4 khA4) (hr.of_statics stA4 dnA4) (hLR.of_statics stA4 dnA4)
       (by simp only [hsA4]; exact hff) (by rw [hstA4]; exact hits) (by rw [hstA4]; exact hfl) (by simp only [hsA4]; exact hpre)
       hsfF4 (byteVals_strBytes cF) (by rw [hszF]; exact hscan) (by decide) hlat (by rw [hszF]; exact hmidF) (by decide) hlat2
-      (by rw [hszF]) hb1 (by kernel_rfl) (by decide) (longTS env hBA4 (by omega) hs1 hb1) hb2 (by kernel_rfl) (by decide)
-      (intTS env hBA4 (by omega) (by omega) hb2) har4 rfl rfl (by simp) (by simp; unfold softMax; omega)
+      (by rw [hszF]) hb1 (by kernel_rfl) (by decide) (longTSg env hBA4 hs1 hb1) hb2 (by kernel_rfl) (by decide)
+      (intTSg env hBA4 (by omega) hb2) har4 rfl rfl (by simp)
+      (by have h1 : (decStr sv).length ≤ 9 := ndig_le (by omega) hs1
+          have h2 : (decStr mv).length ≤ 9 := ndig_le (by omega) (by omega)
+          simp; unfold softMax; omega)
   -- `new ProtocolException(message)`
   have sH0 : H0.size = h.size + 1 := by rw [eH0, size_alloc]
   have hFs : H0.size ≤ F.size := giF.grows
@@ -953,7 +959,7 @@ theorem newSize_throws (env : Env) {h : Heap} {e0 ia loc f : Nat} {vsP : Array V
   refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hcs])) ?_
   simp only [Heap.withStatic, Heap.withStatics, hcs, hm5, RetTy.proj, show
       ((S + BitVec.signExtend 64 (BitVec.ofNat 32 nl)) + BitVec.signExtend 64 (BitVec.ofNat 32 vl)) + 32#64 = grown S nl vl
-      from rfl, hsS, lcmp_gt sv mv hms hs1, show BitVec.sle (1#32 : I32) 0#32 = false by decide, Bool.cond_false]
+      from rfl, hsS, lcmp_gt sv mv hms (by omega), show BitVec.sle (1#32 : I32) 0#32 = false by decide, Bool.cond_false]
   refine ARun.jump ?_
   simp only [GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step, GenHttp.jdk_internal_net_http_Http1HeaderParser.«newSize».step_b17]
   refine ARun.initOk (init_of ⟨_, rfl⟩ hPR.pe) ?_

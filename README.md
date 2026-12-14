@@ -286,7 +286,7 @@ other than an LF: `Bad trailing char, "…", when parsing status line, "…"` (`
 status code that is no number: `Integer.parseInt` throws `NumberFormatException.forInputString`'s exception, which
 the parser catches, to throw `Invalid status line: "…"` (`parse_nfe`), and `Specs/HttpTooLong.lean` for a status
 line longer than the limit: `Header size too big: s > max` (`parse_tooLong`, through `Long.toString` and
-`Integer.toString` of three-digit numbers, `Specs/HttpNum.lean`, and a format ending with `%s`,
+`Integer.toString` of numbers below 10^9, `Specs/HttpNumGen.lean` (`Specs/HttpNum.lean` for three digits), and a format ending with `%s`,
 `Specs/HttpSizeFmt.lean`), and `Specs/HttpTooBig.lean` for a header line longer than the limit
 (`parse_headerTooLong`) and a field's first character after a status line near the limit (`parse_statusNearLimit`), and
 `Specs/HttpTooBig2.lean` for the next field's first character after a field that takes the head near the limit
