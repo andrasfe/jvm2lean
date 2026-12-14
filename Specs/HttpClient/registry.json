@@ -2887,20 +2887,37 @@
    "method": "jdk/internal/net/http/common/Utils.isValidValue:(Ljava/lang/String;)Z",
    "evidence": [
     "jdk.Http1HeaderParser.badValue",
+    "jdk.Http1HeaderParser.parse",
     "jdk.Http1HeaderParser.protocolException",
     "jdk.Utils.isValidValue.loop"
    ],
-   "statement": "Utils.isValidValue(value) of a LATIN1 string with a character that is neither a space, a tab, nor marked in Utils.fieldvchar — the characters before it spaces, tabs or visible — returns false. So addHeaderFromString(line), on a LATIN1 line name: value whose name is a token and whose value, cut of the spaces around it, has such a character, throws a new ProtocolException whose detailMessage is a new string Invalid header value \", the name, \": \", the value, \"; nothing that was there changes but the parser.",
+   "statement": "Utils.isValidValue(value) of a LATIN1 string with a character that is neither a space, a tab, nor marked in Utils.fieldvchar — the characters before it spaces, tabs or visible — returns false. So addHeaderFromString(line), on a LATIN1 line name: value whose name is a token and whose value, cut of the spaces around it, has such a character, throws a new ProtocolException whose detailMessage is a new string Invalid header value \", the name, \": \", the value, \"; nothing that was there changes but the parser. So parse(input) on a new parser, the buffer holding a good status line, CR LF, a field's line whose value has such a character, CR LF, CR, throws that exception (resumeOrSecondCR on the CR calls addHeaderFromString).",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpBadValue.isValidValue_bad",
-    "Specs.HttpBadValue.addHeaderFromString_badValue"
+    "Specs.HttpBadValue.addHeaderFromString_badValue",
+    "Specs.HttpBadValue.parse_badValue"
    ],
    "lemmas": [
     "Specs.HttpBadValue.value_loop_bad",
     "Specs.HttpBadValue.lineFrom_ranged2",
     "Specs.HttpBadValue.strTS",
-    "Specs.HttpBadValue.valueFmt_facts"
+    "Specs.HttpBadValue.valueFmt_facts",
+    "Specs.HttpBadValue.BadValuePre.bad",
+    "Specs.HttpBadValue.BadValuePre.bv",
+    "Specs.HttpBadValue.BadValuePre.colon",
+    "Specs.HttpBadValue.BadValuePre.cut",
+    "Specs.HttpBadValue.BadValuePre.good",
+    "Specs.HttpBadValue.BadValuePre.jE",
+    "Specs.HttpBadValue.BadValuePre.jL",
+    "Specs.HttpBadValue.BadValuePre.l1",
+    "Specs.HttpBadValue.BadValuePre.lt",
+    "Specs.HttpBadValue.BadValuePre.n32",
+    "Specs.HttpBadValue.BadValuePre.n9",
+    "Specs.HttpBadValue.BadValuePre.name",
+    "Specs.HttpBadValue.BadValuePre.one",
+    "Specs.HttpBadValue.lineFrom_rep_gen",
+    "Specs.HttpBadValue.resumeOrSecondCR_badValue"
    ]
   }
  ]
