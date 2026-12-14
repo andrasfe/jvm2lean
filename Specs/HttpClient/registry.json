@@ -453,6 +453,17 @@
     3651
    ],
    "quote": "Converts all of the characters in this {@code String} to lower case using the rules of the given {@code Locale}."
+  },
+  {
+   "id": "jdk.Http1HeaderParser.parse.requireNonNull",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    122,
+    122
+   ],
+   "quote": "requireNonNull(input, \"null input\");"
   }
  ],
  "claims": [
@@ -1902,6 +1913,43 @@
     "Specs.HttpSplit.parse_finished"
    ],
    "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.parse.null",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse.requireNonNull"
+   ],
+   "statement": "parse(null) throws a new NullPointerException whose detailMessage is the interned string \"null input\" (Objects.requireNonNull(input, \"null input\")): through the constructors NullPointerException(String), RuntimeException(String), Exception(String), Throwable(String) — cause the exception itself, stackTrace UNASSIGNED_STACK, suppressedExceptions the sentinel, no JFR tracing — and fillInStackTrace(): NullPointerException's (synchronized; extendedMessageState 0 to 1), Throwable's (synchronized) and the model's native fillInStackTrace(int), which records the stack as one new object. Nothing that was there before changes; every monitor's entry count is as it was. In a heap where NullPointerException is initialised and Throwable's statics are as its initialiser leaves them (NullReady).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNull.parse_null"
+   ],
+   "lemmas": [
+    "Specs.HttpNull.NullReady.npe",
+    "Specs.HttpNull.NullReady.of_statics",
+    "Specs.HttpNull.NullReady.thr",
+    "Specs.HttpNull.fill_runs",
+    "Specs.HttpNull.lockCount_alloc",
+    "Specs.HttpNull.lockCount_lock",
+    "Specs.HttpNull.lockCount_lock_ne",
+    "Specs.HttpNull.lockCount_put",
+    "Specs.HttpNull.lockCount_unlock",
+    "Specs.HttpNull.lockCount_unlock_ne",
+    "Specs.HttpNull.lookup_filter_ne",
+    "Specs.HttpNull.nFilled_done",
+    "Specs.HttpNull.nFilled_locks",
+    "Specs.HttpNull.nFilled_other",
+    "Specs.HttpNull.nFilled_self",
+    "Specs.HttpNull.nFilled_size",
+    "Specs.HttpNull.nFilled_statics",
+    "Specs.HttpNull.nativeCall_fill",
+    "Specs.HttpNull.nfill_runs",
+    "Specs.HttpNull.npeInit_runs",
+    "Specs.HttpNull.requireNonNull_null",
+    "Specs.HttpNull.tfill_runs",
+    "Specs.HttpNull.throwableInit_runs"
+   ]
   }
  ]
 }
