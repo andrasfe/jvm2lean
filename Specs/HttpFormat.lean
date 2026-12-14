@@ -1153,7 +1153,7 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     (hL : cap + max (cs.length + (en - st) - cap) (cap + 2) ≤ softMax) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 2170 8305) [.ref (.addr b), .ref (.addr a),
         .int (BitVec.ofNat 32 st), .int (BitVec.ofNat 32 en)] h) (.returned (some (.ref (.addr b))) h') ∧
-      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ cap' ≤ max (cs.length + (en - st)) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ cap' ≤ max (cs.length + (en - st)) (2 * cap + 2) ∧ (va' = va ∨ h.size ≤ va') ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
@@ -1179,7 +1179,7 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     refine ⟨_, va, cap, appendRange_bridge env hobj _ _ _ hrun, ⟨⟨_, get?_put_self (by simp [size_put]; exact hbl),
       by simp [hfs4], by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf1], by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (Ne.symm hbv')]; exact get?_put_self hvl, by rw [Specs.JDKSubstring.copyWithin_size, hcap], ?_⟩,
-      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by omega, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
+      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by omega, Or.inl rfl, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
     · exact contents_after hbv hdata (by omega) (by omega)
     · intro x _ hxb hxv; rw [get?_put_ne hxb, get?_put_ne hxv]
   · have hrun := asbAppendRange_grow env hr hobj hf0 hf1 hf3 harr hf st en hse hen (by omega) (by omega)
@@ -1192,7 +1192,7 @@ theorem sbc_appendRange (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : List
     refine ⟨_, h.size, N, appendRange_bridge env hobj _ _ _ hrun, ⟨⟨_, get?_put_self (by rw [size_put, hsC]; omega),
       by simp [hfs4], by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf1], by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (by omega)]; exact get?_put_self (by rw [hsC]; omega), by rw [Specs.JDKSubstring.copyWithin_size, hCs], ?_⟩,
-      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by rw [eN]; omega, by simp [size_put, size_alloc], ?_, ?_, ?_, ?_, ?_⟩
+      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by rw [eN]; omega, Or.inr (Nat.le_refl _), by simp [size_put, size_alloc], ?_, ?_, ?_, ?_, ?_⟩
     · refine contents_after hbv ?_ (by omega) (by rw [hCs]; omega)
       intro i hi
       rw [← hcap, copyWithin_getElem? _ _ _ _ (by omega) (by simp; omega), if_pos (by omega)]
@@ -1216,11 +1216,11 @@ theorem fixedPrint_runs (env : Env) {h : Heap} {f fmt b va cap a sva : Nat} {cs 
     (hL : cap + max (cs.length + (en - st) - cap) (cap + 2) ≤ softMax) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr f), .ref (.addr fmt), .ref arg, .ref l] h)
         (.returned none h') ∧
-      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ cap' ≤ max (cs.length + (en - st)) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data st (en - st)) cap' ∧ cap' ≤ max (cs.length + (en - st)) (2 * cap + 2) ∧ (va' = va ∨ h.size ≤ va') ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
-  obtain ⟨h', va', cap', hrun, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendRange env hr hsb hf hbv st en hse hen hpre hL
-  refine ⟨h', va', cap', ?_, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩
+  obtain ⟨h', va', cap', hrun, hsb', hc', hva', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendRange env hr hsb hf hbv st en hse hen hpre hL
+  refine ⟨h', va', cap', ?_, hsb', hc', hva', hsz, hk, hst, hdn, hmi, hstr⟩
   refine runs_interface_of_select hfx rfl (show (GenHttp.Prog env).select 3531 18192 = some 18113 by kernel_rfl)
     (GenHttp.java_util_Formatter_S_FixedString.«print».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FixedString.«print».correct _ _ _ _ _ h _).2 ?_)
   simp only [AReaches, GenHttp.java_util_Formatter_S_FixedString.«print».step, GenHttp.java_util_Formatter_S_FixedString.«print».step_b0, Heap.withField, Heap.withObj, hfm, hfa, hfx, RetTy.proj,
@@ -1526,7 +1526,7 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
     (hL : cap + max (cs.length + data.size - cap) (cap + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 2170 8304) [.ref (.addr b), .ref (.addr a)] h)
         (.returned (some (.ref (.addr b))) h') ∧
-      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ (va' = va ∨ h.size ≤ va') ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
   obtain ⟨fs, hobj, hfs4, hf0, hf1, hf3⟩ := hsb.obj
@@ -1554,7 +1554,7 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
       by simp [hfs4], by simp [Array.getElem?_setIfInBounds, hf0], by simp [Array.getElem?_setIfInBounds, hf1],
       by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (Ne.symm hbv')]; exact get?_put_self hvl, by rw [Specs.JDKSubstring.copyWithin_size, hcap], ?_⟩,
-      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by omega, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
+      by rw [hlenl]; exact hroom, hsb.small, hchars, hbv'⟩, by omega, Or.inl rfl, by simp [size_put], ?_, rfl, rfl, rfl, rfl⟩
     · have := contents_after (st := 0) (len := data.size) hbv hdata (by omega) (by omega)
       simpa using this
     · intro x _ hxb hxv; rw [get?_put_ne hxb, get?_put_ne hxv]
@@ -1570,7 +1570,7 @@ theorem sbc_appendString (env : Env) {h : Heap} {b va cap a sva : Nat} {cs : Lis
       by simp [Array.getElem?_setIfInBounds, hfs4, hcnt]⟩,
       ⟨_, by rw [get?_put_ne (by omega)]; exact get?_put_self (by rw [size_put, hsC]; omega),
         by rw [Specs.JDKSubstring.copyWithin_size, hCs], ?_⟩,
-      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by rw [eN]; omega, by simp [size_put, size_alloc], ?_, rfl, rfl, rfl, rfl⟩
+      by rw [hlenl]; omega, by rw [eN]; exact hL, hchars, by omega⟩, by rw [eN]; omega, Or.inr (Nat.le_refl _), by simp [size_put, size_alloc], ?_, rfl, rfl, rfl, rfl⟩
     · have := contents_after (cs := cs) (st := 0) (len := data.size) (D := copyWithin d 0 (Array.replicate N 0#32) 0 cap) hbv
         (fun i hi => by rw [← hcap, copyWithin_getElem? _ _ _ _ (by omega) (by simp; omega), if_pos (by omega)]; exact hdata i hi)
         (by omega) (by rw [hCs]; omega)
@@ -1613,11 +1613,11 @@ theorem specPrint_s (env : Env) {h : Heap} {sp fmt b va cap a sva : Nat} {cs : L
     (hL : cap + max (cs.length + data.size - cap) (cap + 2) ≤ softMax) (hn30 : cs.length + data.size < 2 ^ 30) :
     ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.interface 3536 18192) [.ref (.addr sp), .ref (.addr fmt), .ref (.addr a), .ref l] h)
         (.returned none h') ∧
-      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ h.size ≤ h'.size ∧
+      SBC h' b va' (cs ++ lineFrom data 0 data.size) cap' ∧ cap' ≤ max (cs.length + data.size) (2 * cap + 2) ∧ (va' = va ∨ h.size ≤ va') ∧ h.size ≤ h'.size ∧
       (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
       h'.statics = h.statics ∧ h'.done = h.done ∧ h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
-  obtain ⟨h', va', cap', hrun, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendString env hr hsb hf hbv hL hn30
-  refine ⟨h', va', cap', ?_, hsb', hc', hsz, hk, hst, hdn, hmi, hstr⟩
+  obtain ⟨h', va', cap', hrun, hsb', hc', hva', hsz, hk, hst, hdn, hmi, hstr⟩ := sbc_appendString env hr hsb hf hbv hL hn30
+  refine ⟨h', va', cap', ?_, hsb', hc', hva', hsz, hk, hst, hdn, hmi, hstr⟩
   have f1 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[1]? = some (.int 0#32) := rfl
   have f2 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[2]? = some (.int (-1#32)) := rfl
   have f3 : (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])[3]? = some (.int (-1#32)) := rfl
@@ -1788,5 +1788,211 @@ theorem fmtLoop_end (env : Env) {h : Heap} {this_ l format args fsa : Ref} {last
   refine ARun.jump ?_
   simp only [GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b122]
   exact ARun.halt
+
+theorem SBC.keep {h h' : Heap} {b va : Nat} {cs : List Nat} {cap : Nat} (hsb : SBC h b va cs cap)
+    (kb : h'.get? b = h.get? b) (kv : h'.get? va = h.get? va) : SBC h' b va cs cap := by
+  obtain ⟨fs, hobj, a1, a2, a3, a4⟩ := hsb.obj
+  obtain ⟨d, harr, hcap, hd⟩ := hsb.arr
+  exact ⟨⟨fs, by rw [kb]; exact hobj, a1, a2, a3, a4⟩, ⟨d, by rw [kv]; exact harr, hcap, hd⟩, hsb.fits, hsb.small,
+    hsb.chars, hsb.ne⟩
+
+theorem StrFields.keep {h h' : Heap} {a va : Nat} {coder : I32} {data : Array I32} (hf : StrFields h a va coder data)
+    (ka : h'.get? a = h.get? a) (kv : h'.get? va = h.get? va) : StrFields h' a va coder data := by
+  obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
+  exact ⟨⟨fs, by rw [ka]; exact hobj, h0, h1⟩, by rw [kv]; exact hf.arr, hf.coder01, hf.small, hf.even⟩
+
+/-- What stays put while `format` prints its pieces: below `H`'s size, everything but the
+    builder `b`, its first array `va0` and the iterator `it`; the builder's array `v` is `va0` or
+    new. -/
+structure FmtInv (H G : Heap) (b va0 it v : Nat) : Prop where
+  keep : ∀ x, x < H.size → x ≠ b → x ≠ va0 → x ≠ it → G.get? x = H.get? x
+  va : v = va0 ∨ H.size ≤ v
+  size : H.size ≤ G.size
+  statics : G.statics = H.statics
+  done : G.done = H.done
+
+theorem FmtInv.put_it {H G : Heap} {b va0 it v : Nat} (I : FmtInv H G b va0 it v) (o : HeapObj) :
+    FmtInv H (G.put it o) b va0 it v :=
+  ⟨fun x hx h1 h2 h3 => by rw [get?_put_ne h3]; exact I.keep x hx h1 h2 h3, I.va, by simp [size_put]; exact I.size,
+    I.statics, I.done⟩
+
+theorem FmtInv.print {H G G' : Heap} {b va0 it v v' : Nat} (I : FmtInv H G b va0 it v)
+    (hk : ∀ x, x < G.size → x ≠ b → x ≠ v → G'.get? x = G.get? x) (hv : v' = v ∨ G.size ≤ v')
+    (hs : G.size ≤ G'.size) (est : G'.statics = G.statics) (edn : G'.done = G.done) : FmtInv H G' b va0 it v' := by
+  have h1 := I.size
+  refine ⟨fun x hx hb hva hit => ?_, ?_, by omega, by rw [est, I.statics], by rw [edn, I.done]⟩
+  · rw [hk x (by omega) hb (by rcases I.va with e | e <;> omega)]; exact I.keep x hx hb hva hit
+  · rcases hv with e | e
+    · rw [e]; exact I.va
+    · right; omega
+
+theorem FmtInv.v_ne {H G : Heap} {b va0 it v : Nat} (I : FmtInv H G b va0 it v) (hit : it < H.size) (hv : va0 ≠ it) :
+    v ≠ it := by rcases I.va with e | e <;> omega
+
+/-- `ensureOpen()` of an open formatter (its `a` set): nothing. -/
+theorem ensureOpen_runs (env : Env) {h : Heap} {fm b : Nat} {ffs : Array Value} (hfm : h.get? fm = some (.obj 3527 ffs))
+    (hfa : ffs[0]? = some (.ref (.addr b))) :
+    Runs (GenHttp.Prog env) (.invoke (.special 18200) [.ref (.addr fm)] h) (.returned none h) := by
+  refine runs_special (GenHttp.java_util_Formatter.«ensureOpen».at_prog env) rfl ((GenHttp.java_util_Formatter.«ensureOpen».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter.«ensureOpen».step, GenHttp.java_util_Formatter.«ensureOpen».step_b0, Heap.withField, Heap.withObj, hfm, hfa, RetTy.proj,
+    show decide (Ref.addr b = Ref.null) = false by simp, Bool.not_false, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter.«ensureOpen».step, GenHttp.java_util_Formatter.«ensureOpen».step_b7]
+  exact ARun.halt
+
+/-- **`formatter.format(l, "P%sQ", args)`** with a `LATIN1` string `args[0]`, on an open formatter
+    whose builder holds `cs`: the builder then holds `cs`, `P`, the argument, `Q`; `format` returns
+    the formatter. -/
+theorem format_oneSpec (env : Env) {h : Heap} {fm b va cap s sva a asv ar e0 ia n : Nat} {ffs : Array Value}
+    {cs : List Nat} {fdata data : Array I32} {argv : Array Ref} (l : Ref)
+    (hfm : h.get? fm = some (.obj 3527 ffs)) (hfa : ffs[0]? = some (.ref (.addr b)))
+    (hR : ParseReady h e0 ia) (hr : SBGrowReady h) (hits : h.started 3419 = true) (hfl : h.started 3532 = true)
+    (hpre : ∃ ps, h.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f))
+    (hsb : SBC h b va cs cap) (hf : StrFields h s sva 0#32 fdata) (hfb : ByteVals fdata)
+    (hpct : scanFrom fdata 37#32 0 fdata.size = some n) (hn0 : 0 < n) (hsl : latin1At fdata (n + 1) = 115)
+    (hn2 : n + 2 < fdata.size) (hrest : scanFrom fdata 37#32 (n + 2) (fdata.size - (n + 2)) = none)
+    (ha : StrFields h a asv 0#32 data) (hab : ByteVals data)
+    (har : h.get? ar = some (.rarr (.cls 0) argv)) (ha0 : argv[0]? = some (.addr a)) (hargs : argv.size < 2 ^ 31)
+    (hsv : sva ≠ va) (hav : asv ≠ va)
+    (hL : 8 * (cap + cs.length + fdata.size + data.size) + 16 ≤ softMax) :
+    ∃ h' va' cap', Runs (GenHttp.Prog env) (.invoke (.virtual 18202) [.ref (.addr fm), .ref l, .ref (.addr s), .ref (.addr ar)] h)
+        (.returned (some (.ref (.addr fm))) h') ∧
+      SBC h' b va' (cs ++ lineFrom fdata 0 n ++ lineFrom data 0 data.size ++ lineFrom fdata (n + 2) (fdata.size - (n + 2))) cap' ∧
+      h.size ≤ h'.size ∧ (∀ x, x < h.size → x ≠ b → x ≠ va → h'.get? x = h.get? x) ∧
+      h'.statics = h.statics ∧ h'.done = h.done := by
+  have hL' : 8 * (cap + cs.length + fdata.size + data.size) + 16 ≤ 2147483639 := hL
+  have hfits := hsb.fits
+  obtain ⟨bfs, hbo, -, -, -, -⟩ := hsb.obj
+  obtain ⟨vd, hvo, -, -⟩ := hsb.arr
+  obtain ⟨sfs, hso, -, -⟩ := hf.obj
+  obtain ⟨afs, hao, -, -⟩ := ha.obj
+  have hsvo := hf.arr
+  have hasvo := ha.arr
+  have ne_of : ∀ {x y : Nat} {o1 o2 : HeapObj}, h.get? x = some o1 → h.get? y = some o2 → o1 ≠ o2 → x ≠ y := by
+    intro x y o1 o2 e1 e2 hne e; rw [e, e2] at e1; exact hne (Option.some.inj e1).symm
+  have hbs := get?_lt hbo
+  have hvs := get?_lt hvo
+  have hfms := get?_lt hfm
+  have hss := get?_lt hso
+  have hsvs := get?_lt hsvo
+  have has := get?_lt hao
+  have hasvs := get?_lt hasvo
+  have hars := get?_lt har
+  have fmb : fm ≠ b := ne_of hfm hbo (by simp)
+  have fmv : fm ≠ va := ne_of hfm hvo (by simp)
+  have sb : s ≠ b := ne_of hso hbo (by simp)
+  have sv : s ≠ va := ne_of hso hvo (by simp)
+  have svb : sva ≠ b := ne_of hsvo hbo (by simp)
+  have ab : a ≠ b := ne_of hao hbo (by simp)
+  have av : a ≠ va := ne_of hao hvo (by simp)
+  have asb : asv ≠ b := ne_of hasvo hbo (by simp)
+  have arb : ar ≠ b := ne_of har hbo (by simp)
+  have arv : ar ≠ va := ne_of har hvo (by simp)
+  -- parse
+  obtain ⟨H1, arr, hparse, ⟨lf, hlf, hlf1, hlf2, mc, hlf0⟩, hea, hasz, hp0, hp1, hp2, hfx1, hsp, hfx2, hsz1, hk1, hst1, hdn1⟩ :=
+    parse_oneSpec env hR hf hpct hn0 hsl hn2 hrest
+  have hits1 : H1.started 3419 = true := by simpa [Heap.started, Heap.staticsOf?, hst1, hdn1] using hits
+  obtain ⟨H2, eH2⟩ : ∃ y, y = H1.alloc (.obj 3419 (itrOf 0#32 (-1#32) mc h.size)) := ⟨_, rfl⟩
+  have sH2 : H2.size = h.size + 6 := by rw [eH2, size_alloc, hsz1]
+  have k2 : ∀ x, x < H1.size → H2.get? x = H1.get? x := fun x hx => by rw [eH2]; exact get?_alloc_lt hx
+  have k2h : ∀ x, x < h.size → H2.get? x = h.get? x := fun x hx => by rw [k2 x (by omega)]; exact hk1 x hx
+  have hit2 : H2.get? (h.size + 5) = some (.obj 3419 (itrOf 0#32 (-1#32) mc h.size)) := by
+    rw [eH2, ← hsz1]; exact get?_alloc_self _ _
+  have st2 : H2.statics = h.statics := by rw [eH2]; exact hst1
+  have dn2 : H2.done = h.done := by rw [eH2]; exact hdn1
+  have I0 : FmtInv H2 H2 b va (h.size + 5) va := ⟨fun _ _ _ _ _ => rfl, Or.inl rfl, Nat.le_refl _, rfl, rfl⟩
+  have stG : ∀ {G : Heap}, G.statics = H2.statics → G.done = H2.done → ∀ c, G.started c = h.started c := by
+    intro G e1 e2 c; simp [Heap.started, Heap.staticsOf?, e1, e2, st2, dn2]
+  have preG : ∀ {G : Heap}, G.statics = H2.statics → ∃ ps, G.staticsOf? 5466 = some ps ∧ ∃ f, ps[2]? = some (.ref f) := by
+    intro G e1; simpa [Heap.staticsOf?, e1, st2] using hpre
+  have rG : ∀ {G : Heap}, G.statics = H2.statics → G.done = H2.done → SBGrowReady G := fun e1 e2 =>
+    hr.of_statics (by rw [e1, st2]) (by rw [e2, dn2])
+  -- the objects below `H2`'s size that the loop reads
+  have kI : ∀ {G v}, FmtInv H2 G b va (h.size + 5) v → ∀ x, x < h.size → x ≠ b → x ≠ va → G.get? x = h.get? x :=
+    fun I x hx h1 h2 => by rw [I.keep x (by omega) h1 h2 (by omega)]; exact k2h x hx
+  have kN : ∀ {G v}, FmtInv H2 G b va (h.size + 5) v → ∀ x, h.size ≤ x → x < h.size + 5 → G.get? x = H1.get? x :=
+    fun I x h1 h2 => by rw [I.keep x (by omega) (by omega) (by omega) (by omega)]; exact k2 x (by omega)
+  have hel : ∀ {G v}, FmtInv H2 G b va (h.size + 5) v → G.get? h.size = some (.obj 3417 lf) :=
+    fun I => by rw [kN I h.size (Nat.le_refl _) (by omega)]; exact hlf
+  have hea' : ∀ {G v}, FmtInv H2 G b va (h.size + 5) v → G.get? (h.size + 2) = some (.rarr (.cls 0) arr) :=
+    fun I => by rw [kN I (h.size + 2) (by omega) (by omega)]; exact hea
+  have g0 : arr.getD 0 .null = .addr (h.size + 1) := by simp [Array.getD_eq_getD_getElem?, hp0]
+  have g1 : arr.getD 1 .null = .addr (h.size + 3) := by simp [Array.getD_eq_getD_getElem?, hp1]
+  have g2 : arr.getD 2 .null = .addr (h.size + 4) := by simp [Array.getD_eq_getD_getElem?, hp2]
+  have ga : argv.getD 0 .null = .addr a := by simp [Array.getD_eq_getD_getElem?, ha0]
+  have hj0 : argv.size > 0 := by
+    rcases Nat.eq_zero_or_pos argv.size with e | e
+    · simp [Array.getElem?_eq_none (show argv.size ≤ 0 by omega)] at ha0
+    · exact e
+  have hlen1 : (cs ++ lineFrom fdata 0 n).length = cs.length + n := by simp [lineFrom_length]
+  have hlen2 : (cs ++ lineFrom fdata 0 n ++ lineFrom data 0 data.size).length = cs.length + n + data.size := by
+    simp [lineFrom_length]; omega
+  -- piece 1: `P`
+  obtain ⟨G1, eG1⟩ : ∃ y, y = H2.put (h.size + 5) (.obj 3419 (itrOf (BitVec.ofNat 32 (0 + 1)) (BitVec.ofNat 32 0) mc h.size)) :=
+    ⟨_, rfl⟩
+  have I0' : FmtInv H2 G1 b va (h.size + 5) va := by rw [eG1]; exact I0.put_it _
+  have hfxG1 : G1.get? (h.size + 1) = some (.obj 3531 (fixedOf s 0 n)) := by rw [kN I0' _ (by omega) (by omega)]; exact hfx1
+  have hsbG1 : SBC G1 b va cs cap := Specs.HttpFormat.SBC.keep hsb (by rw [eG1, get?_put_ne (by omega)]; exact k2h b hbs)
+    (by rw [eG1, get?_put_ne (by omega)]; exact k2h va hvs)
+  have hfG1 : StrFields G1 s sva 0#32 fdata := Specs.HttpFormat.StrFields.keep hf (kI I0' s hss sb sv) (kI I0' sva hsvs svb hsv)
+  obtain ⟨G1', v1, c1, hrun1, hsb1, hc1, hv1, hsz1', hk1', hst1', hdn1', -, -⟩ :=
+    fixedPrint_runs env .null l hfxG1 (by rw [kI I0' fm hfms fmb fmv]; exact hfm) hfa (rG I0'.statics I0'.done) hsbG1 hfG1 hfb
+      (Nat.zero_le n) (by omega) (preG I0'.statics) (by simp only [Nat.sub_zero]; omega)
+  simp only [Nat.sub_zero] at hsb1 hc1
+  have I1 : FmtInv H2 G1' b va (h.size + 5) v1 := I0'.print hk1' hv1 hsz1' hst1' hdn1'
+  have hit1 : G1'.get? (h.size + 5) = some (.obj 3419 (itrOf (BitVec.ofNat 32 (0 + 1)) (BitVec.ofNat 32 0) mc h.size)) := by
+    rw [hk1' _ (by have := I0'.size; omega) (by omega) (by omega), eG1]; exact get?_put_self (by rw [sH2]; omega)
+  -- piece 2: `%s`
+  obtain ⟨G2, eG2⟩ : ∃ y, y = G1'.put (h.size + 5) (.obj 3419 (itrOf (BitVec.ofNat 32 (1 + 1)) (BitVec.ofNat 32 1) mc h.size)) :=
+    ⟨_, rfl⟩
+  have I1' : FmtInv H2 G2 b va (h.size + 5) v1 := by rw [eG2]; exact I1.put_it _
+  have v1ne := I1.v_ne (by omega) (by omega)
+  have hsbG2 : SBC G2 b v1 (cs ++ lineFrom fdata 0 n) c1 := Specs.HttpFormat.SBC.keep hsb1 (by rw [eG2, get?_put_ne (by omega)])
+    (by rw [eG2, get?_put_ne v1ne])
+  have haG2 : StrFields G2 a asv 0#32 data := Specs.HttpFormat.StrFields.keep ha (kI I1' a has ab av) (kI I1' asv hasvs asb hav)
+  obtain ⟨G2', v2, c2, hrun2, hsb2, hc2, hv2, hsz2', hk2', hst2', hdn2', -, -⟩ :=
+    specPrint_s env l (by rw [kN I1' (h.size + 3) (by omega) (by omega)]; exact hsp)
+      (by rw [kI I1' fm hfms fmb fmv]; exact hfm) hfa (by rw [kI I1' a has ab av]; exact hao)
+      (by rw [stG I1'.statics I1'.done]; exact hfl) (rG I1'.statics I1'.done) hsbG2 haG2 hab
+      (by rw [hlen1]; omega) (by rw [hlen1]; omega)
+  have I2 : FmtInv H2 G2' b va (h.size + 5) v2 := I1'.print hk2' hv2 hsz2' hst2' hdn2'
+  have hit2' : G2'.get? (h.size + 5) = some (.obj 3419 (itrOf (BitVec.ofNat 32 (1 + 1)) (BitVec.ofNat 32 1) mc h.size)) := by
+    rw [hk2' _ (by have := I1'.size; omega) (by omega) v1ne.symm, eG2]
+    exact get?_put_self (by have := I1.size; omega)
+  -- piece 3: `Q`
+  obtain ⟨G3, eG3⟩ : ∃ y, y = G2'.put (h.size + 5) (.obj 3419 (itrOf (BitVec.ofNat 32 (2 + 1)) (BitVec.ofNat 32 2) mc h.size)) :=
+    ⟨_, rfl⟩
+  have I2' : FmtInv H2 G3 b va (h.size + 5) v2 := by rw [eG3]; exact I2.put_it _
+  have v2ne := I2.v_ne (by omega) (by omega)
+  have hsbG3 : SBC G3 b v2 (cs ++ lineFrom fdata 0 n ++ lineFrom data 0 data.size) c2 :=
+    Specs.HttpFormat.SBC.keep hsb2 (by rw [eG3, get?_put_ne (by omega)]) (by rw [eG3, get?_put_ne v2ne])
+  have hfG3 : StrFields G3 s sva 0#32 fdata := Specs.HttpFormat.StrFields.keep hf (kI I2' s hss sb sv) (kI I2' sva hsvs svb hsv)
+  obtain ⟨G3', v3, c3, hrun3, hsb3, hc3, hv3, hsz3', hk3', hst3', hdn3', -, -⟩ :=
+    fixedPrint_runs env .null l (by rw [kN I2' (h.size + 4) (by omega) (by omega)]; exact hfx2)
+      (by rw [kI I2' fm hfms fmb fmv]; exact hfm) hfa (rG I2'.statics I2'.done) hsbG3 hfG3 hfb
+      (by omega) (Nat.le_refl _) (preG I2'.statics) (by rw [hlen2]; omega)
+  have I3 : FmtInv H2 G3' b va (h.size + 5) v3 := I2'.print hk3' hv3 hsz3' hst3' hdn3'
+  have hit3 : G3'.get? (h.size + 5) = some (.obj 3419 (itrOf (BitVec.ofNat 32 (2 + 1)) (BitVec.ofNat 32 2) mc h.size)) := by
+    rw [hk3' _ (by have := I2'.size; omega) (by omega) v2ne.symm, eG3]
+    exact get?_put_self (by have := I2.size; omega)
+  refine ⟨G3', v3, c3, ?_, by simpa only [List.append_assoc] using hsb3, by have := I3.size; omega,
+    fun x hx h1 h2 => kI I3 x hx h1 h2, by rw [I3.statics, st2], by rw [I3.done, dn2]⟩
+  -- the run
+  refine runs_virtual_of_select hfm (show (GenHttp.Prog env).select 3527 18202 = some 18202 by kernel_rfl)
+    (GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».at_prog env) rfl ((GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».correct _ _ _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step, GenHttp.java_util_Formatter.«format_Ljava_util_LocaleLjava_lang_StringALjava_lang_Object_Ljava_util_Formatter».step_b0]
+  refine ARun.callRet (ensureOpen_runs env hfm hfa) rfl ?_
+  refine ARun.callRet hparse rfl ?_
+  refine ARun.callRet (iterator_runs env hlf hlf0 hits1) rfl ?_
+  rw [← eH2, hsz1]
+  refine ARun.jump ?_
+  refine fmtLoop_fixed env (c := 0) (k := 3) hit2 (hel I0) hlf0 hlf1 hlf2 (hea' I0) (by omega) (by omega) (by omega) (by omega)
+    g0 (by rw [kN I0 (h.size + 1) (by omega) (by omega)]; exact hfx1) (by omega) (by rw [← eG1]; exact hrun1) ?_
+  refine fmtLoop_spec env (c := 1) (k := 3) (j := 0) hit1 (hel I1) hlf0 hlf1 hlf2 (hea' I1) (by omega) (by omega) (by omega)
+    (by omega) g1 (by rw [kN I1 (h.size + 3) (by omega) (by omega)]; exact hsp) (by omega) rfl
+    (by rw [kI I1 ar hars arb arv]; exact har) (by omega) (by decide) hj0 hargs (by rw [ga, ← eG2]; exact hrun2) ?_
+  refine fmtLoop_fixed env (c := 2) (k := 3) hit2' (hel I2) hlf0 hlf1 hlf2 (hea' I2) (by omega) (by omega) (by omega) (by omega)
+    g2 (by rw [kN I2 (h.size + 4) (by omega) (by omega)]; exact hfx2) (by omega) (by rw [← eG3]; exact hrun3) ?_
+  exact fmtLoop_end env hit3 (hel I3) hlf2
 
 end Specs.HttpFormat

@@ -270,7 +270,11 @@ covers two names in the same bucket of the `HashMap`'s table (`parse_collFields`
 walks the bucket's node and puts the new one before it, and `forEach` visits the chain.
 `Specs/HttpFold.lean` covers a field continued on a second line (obs-fold, `parse_fold`).
 `Specs/HttpNull.lean` proves the first error path: `parse(null)` throws a `NullPointerException("null input")`
-(`parse_null`), through the exception's constructors and both `fillInStackTrace()`s. The evidence is in
+(`parse_null`), through the exception's constructors and both `fillInStackTrace()`s.
+`Specs/HttpFormat.lean` works toward the other error paths, whose messages come from `String.format`:
+`formatter.format(l, "P%sQ", args)` with a string argument (`format_oneSpec`) parses the format into
+three pieces, walks them, and leaves `P`, the argument and `Q` in the formatter's builder, growing it as
+needed. The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
