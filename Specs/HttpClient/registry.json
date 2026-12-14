@@ -617,7 +617,7 @@
     2744,
     2774
    ],
-   "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index(); ... case -2 -> fs.print(this, null, l); ... case 0 -> { lasto++; last = lasto; if (args != null && lasto > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[lasto]), l); } ... } return this;"
+   "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index(); try { switch (index) { case -2 -> // fixed string, \"%n\", or \"%%\" fs.print(this, null, l); case -1 -> { // relative index if (last < 0 || (args != null && last > args.length - 1)) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[last]), l); } case 0 -> { // ordinary index lasto++; last = lasto; if (args != null && lasto > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[lasto]), l); } default -> { // explicit index last = index - 1; if (args != null && last > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[last]), l); } } } catch (IOException x) { lastException = x; } } return this;"
   },
   {
    "id": "jdk.Formatter.toString",
@@ -749,7 +749,7 @@
     291,
     301
    ],
-   "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx); // compatibility with HttpURLConnection; if (name.isEmpty()) return; if (!Utils.isValidName(name)) { throw protocolException(\"Invalid header name \\\"%s\\\"\", name); }"
+   "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx); compatibility with HttpURLConnection; if (name.isEmpty()) return; if (!Utils.isValidName(name)) { throw protocolException(\"Invalid header name \\\"%s\\\"\", name); }"
   },
   {
    "id": "jdk.String.valueOf.char",
@@ -947,7 +947,7 @@
     205,
     244
    ],
-   "quote": "public static int uncheckedGetCharsLatin1(long i, int index, byte[] buf) { long q; int charPos = index;  boolean negative = (i < 0); if (!negative) { i = -i; }  // Get 2 digits/iteration using longs until quotient fits into an int while (i < Integer.MIN_VALUE) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (int)((q * 100) - i)); i = q; }  // Get 2 digits/iteration using ints int q2; int i2 = (int)i; while (i2 <= -100) { q2 = i2 / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q2 * 100) - i2); i2 = q2; }  // We know there are at most two digits left at this point. if (i2 <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i2); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i2); }  if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
+   "quote": "public static int uncheckedGetCharsLatin1(long i, int index, byte[] buf) { long q; int charPos = index; boolean negative = (i < 0); if (!negative) { i = -i; } Get 2 digits/iteration using longs until quotient fits into an int while (i < Integer.MIN_VALUE) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (int)((q * 100) - i)); i = q; } Get 2 digits/iteration using ints int q2; int i2 = (int)i; while (i2 <= -100) { q2 = i2 / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q2 * 100) - i2); i2 = q2; } We know there are at most two digits left at this point. if (i2 <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i2); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i2); } if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
   },
   {
    "id": "jdk.DecimalDigits.putPairLatin1",
@@ -1123,7 +1123,7 @@
     354,
     365
    ],
-   "quote": "} else { if (sb.length() > 0) { // no continuation line - flush // previous header value. String headerString = sb.toString(); sb = new StringBuilder(); addHeaderFromString(headerString); } sb.append(c); checkMaxHeaderSize(sb.length()); state = State.HEADER; }"
+   "quote": "} else { if (sb.length() > 0) { no continuation line - flush previous header value. String headerString = sb.toString(); sb = new StringBuilder(); addHeaderFromString(headerString); } sb.append(c); checkMaxHeaderSize(sb.length()); state = State.HEADER; }"
   },
   {
    "id": "jdk.Http1HeaderParser.resumeOrSecondCR.fold",
@@ -1145,7 +1145,7 @@
     311,
     322
    ],
-   "quote": "private void resumeOrLF(ByteBuffer input) throws ProtocolException { assert state == State.HEADER_FOUND_CR || state == State.HEADER_FOUND_LF; char c = state == State.HEADER_FOUND_LF ? LF : get(input); if (c == LF) { // header value will be flushed by // resumeOrSecondCR if next line does not // begin by SP or HT state = State.HEADER_FOUND_CR_LF; } else if (c == SP || c == HT) { sb.append(SP); // parity with MessageHeaders checkMaxHeaderSize(sb.length()); state = State.HEADER;"
+   "quote": "private void resumeOrLF(ByteBuffer input) throws ProtocolException { assert state == State.HEADER_FOUND_CR || state == State.HEADER_FOUND_LF; char c = state == State.HEADER_FOUND_LF ? LF : get(input); if (c == LF) { header value will be flushed by resumeOrSecondCR if next line does not begin by SP or HT state = State.HEADER_FOUND_CR_LF; } else if (c == SP || c == HT) { sb.append(SP); // parity with MessageHeaders checkMaxHeaderSize(sb.length()); state = State.HEADER;"
   },
   {
    "id": "jdk.DecimalDigits.stringSizeI",
@@ -1167,7 +1167,29 @@
     154,
     183
    ],
-   "quote": "public static int uncheckedGetCharsLatin1(int i, int index, byte[] buf) { int q; int charPos = index; boolean negative = i < 0; if (!negative) { i = -i; } // Generate two digits per iteration while (i <= -100) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q * 100) - i); i = q; } // We know there are at most two digits left at this point. if (i <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i); } if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
+   "quote": "public static int uncheckedGetCharsLatin1(int i, int index, byte[] buf) { int q; int charPos = index; boolean negative = i < 0; if (!negative) { i = -i; } Generate two digits per iteration while (i <= -100) { q = i / 100; charPos -= 2; uncheckedPutPairLatin1(buf, charPos, (q * 100) - i); i = q; } We know there are at most two digits left at this point. if (i <= -10) { charPos -= 2; uncheckedPutPairLatin1(buf, charPos, -i); } else { uncheckedPutCharLatin1(buf, --charPos, '0' - i); } if (negative) { uncheckedPutCharLatin1(buf, --charPos, '-'); } return charPos; }"
+  },
+  {
+   "id": "jdk.AbstractStringBuilder.newCapacity",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/AbstractStringBuilder.java",
+   "lines": [
+    344,
+    344
+   ],
+   "quote": "int length = ArraysSupport.newLength(oldLength, growth, oldLength + (2 << coder));"
+  },
+  {
+   "id": "jdk.ArraysSupport.newLength",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/jdk/internal/util/ArraysSupport.java",
+   "lines": [
+    902,
+    904
+   ],
+   "quote": "int prefLength = oldLength + Math.max(minGrowth, prefGrowth); // might overflow if (0 < prefLength && prefLength <= SOFT_MAX_ARRAY_LENGTH) { return prefLength;"
   }
  ],
  "claims": [
