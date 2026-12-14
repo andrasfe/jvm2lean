@@ -21,6 +21,7 @@ set_option maxRecDepth 100000
 namespace Specs.HttpFormat
 
 open JVM SpecLib Specs.JDKString Specs.HttpStatusLine Specs.HttpHeaderLine Specs.HttpHeadOne Specs.JDKBuffer Specs.PipeIO
+  Specs.HttpHeaderMap Specs.HttpHeadersOf
 
 /-- `Math.max(int, int)` in the third subject's program. -/
 theorem max_runs (env : Env) (a b : I32) {h : Heap} (hs : h.started 2251 = true) :
@@ -66,5 +67,56 @@ theorem indexOfFrom_latin1 (env : Env) {h : Heap} {a va : Nat} {data : Array I32
   refine ARun.jump ?_
   simp only [GenHttp.java_lang_String.«indexOf_II_I».step, GenHttp.java_lang_String.«indexOf_II_I».step_b36]
   exact ARun.halt
+
+/-- `al.add(e)` called virtually (as `ArrayList.add`) on an empty list: as `add_empty`. -/
+theorem addV_emptyList (env : Env) {h : Heap} {b e e0 c : Nat} {mc : I32} {efs : Array Value} (hL : ListReady h e0)
+    (hM : h.started 2251 = true) (hb : h.get? b = some (.obj 3417 (emptyList mc e0)))
+    (he : h.get? e = some (.obj c efs))
+    (hsub : (GenHttp.Prog env).subTy (.cls c) (.cls 0) = true := by rfl) (hc : c ≠ 3417 := by decide) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 17106) [.ref (.addr b), .ref (.addr e)] h)
+      (.returned (some (.int (1#32 &&& 1#32)))
+        (addedHeap (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))) b e e0 (mc + 1#32))) := by
+  obtain ⟨ws, hsw, hw3, he0⟩ := hL
+  have hne0 : e0 ≠ b := by intro x; rw [x, hb] at he0; cases he0
+  have hneE : e ≠ b := by intro x; rw [x, hb] at he; simp at he; exact absurd he.1.symm hc
+  have hL0 : ListReady (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))) e0 :=
+    ⟨ws, hsw, hw3, by rw [get?_put_ne hne0]; exact he0⟩
+  have hb0 : (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))).get? b = some (.obj 3417 (emptyList (mc + 1#32) e0)) :=
+    get?_put_self (get?_lt hb)
+  have he' : (h.put b (.obj 3417 (emptyList (mc + 1#32) e0))).get? e = some (.obj c efs) := by
+    rw [get?_put_ne hneE]; exact he
+  refine runs_virtual_of_select hb rfl (GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».at_prog env) rfl
+    ((GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».step,
+    GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».step_b0, Heap.withField, Heap.withObj, hb, emptyList_0,
+    RetTy.proj]
+  rw [show (emptyList mc e0).setIfInBounds 0 (.int (mc + 1#32)) = emptyList (mc + 1#32) e0 from rfl]
+  simp only [hb0, emptyList_1, emptyList_2, RetTy.proj]
+  exact ARun.callRet (add3_empty env hL0 hM hb0 he' hsub hc) rfl ARun.halt
+
+/-- `al.add(e)` called virtually on a list with room: as `add_room`. -/
+theorem addV_roomList (env : Env) {h : Heap} {b a e c n : Nat} {mc : I32} {arr : Array Ref} {efs : Array Value}
+    (hb : h.get? b = some (.obj 3417 (listOf mc a n))) (ha : h.get? a = some (.rarr (.cls 0) arr)) (hn : n < arr.size)
+    (hsz : arr.size < 2 ^ 31) (he : h.get? e = some (.obj c efs)) (hab : a ≠ b)
+    (hsub : (GenHttp.Prog env).subTy (.cls c) (.cls 0) = true := by rfl) (hc : c ≠ 3417 := by decide) :
+    Runs (GenHttp.Prog env) (.invoke (.virtual 17106) [.ref (.addr b), .ref (.addr e)] h)
+      (.returned (some (.int (1#32 &&& 1#32)))
+        (((h.put b (.obj 3417 (listOf (mc + 1#32) a n))).put a (.rarr (.cls 0) (arr.setIfInBounds n (.addr e)))).put b
+          (.obj 3417 ((listOf (mc + 1#32) a n).setIfInBounds 2 (.int (BitVec.ofNat 32 n + 1#32)))))) := by
+  have hb0 : (h.put b (.obj 3417 (listOf (mc + 1#32) a n))).get? b = some (.obj 3417 (listOf (mc + 1#32) a n)) :=
+    get?_put_self (get?_lt hb)
+  have ha0 : (h.put b (.obj 3417 (listOf (mc + 1#32) a n))).get? a = some (.rarr (.cls 0) arr) := by
+    rw [get?_put_ne hab]; exact ha
+  have heb : e ≠ b := by intro x; rw [x, hb] at he; simp at he; exact absurd he.1.symm hc
+  have he0 : (h.put b (.obj 3417 (listOf (mc + 1#32) a n))).get? e = some (.obj c efs) := by
+    rw [get?_put_ne heb]; exact he
+  refine runs_virtual_of_select hb rfl (GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».at_prog env) rfl
+    ((GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».step,
+    GenHttp.java_util_ArrayList.«add_Ljava_lang_Object_Z».step_b0, Heap.withField, Heap.withObj, hb,
+    RetTy.proj, listOf_0]
+  rw [show (listOf mc a n).setIfInBounds 0 (.int (mc + 1#32)) = listOf (mc + 1#32) a n from rfl]
+  simp only [hb0, listOf_1, listOf_2, RetTy.proj]
+  exact ARun.callRet (add3_room env hb0 ha0 hn hsz he0 hab hsub) rfl ARun.halt
 
 end Specs.HttpFormat
