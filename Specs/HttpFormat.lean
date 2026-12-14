@@ -1995,4 +1995,49 @@ theorem format_oneSpec (env : Env) {h : Heap} {fm b va cap s sva a asv ar e0 ia 
     g2 (by rw [kN I2 (h.size + 4) (by omega) (by omega)]; exact hfx2) (by omega) (by rw [← eG3]; exact hrun3) ?_
   exact fmtLoop_end env hit3 (hel I3) hlf2
 
+/-- An interface call that selects the same method as a virtual call that runs: it runs the same. -/
+theorem runs_interface_of_virtual {Q : Program} {i g g2 g' c a : Nat} {fs : Array Value} {m' : Method}
+    {rest : List Value} {h : Heap} {o : Outcome}
+    (hobj : h.get? a = some (.obj c fs)) (hsub : Q.isSub c i = true) (hsel : Q.select c g = some g')
+    (hsel2 : Q.select c g2 = some g') (hm : Q.methods g' = some m') (hn : m'.native = false)
+    (hr : Runs Q (.invoke (.virtual g) (.ref (.addr a) :: rest) h) o) :
+    Runs Q (.invoke (.interface i g2) (.ref (.addr a) :: rest) h) o := by
+  obtain ⟨n, hrun⟩ := hr
+  cases n with
+  | zero => rw [run_zero] at hrun; cases hrun
+  | succ n =>
+    rw [run_invoke_succ] at hrun
+    simp only [invokeStep, resolve, Heap.dispatchClass, hobj, selectFor, hsel, thenOk, hm, hn, Bool.cond_false] at hrun
+    exact runs_interface_of_select hobj hsub hsel2 hm hn ⟨n, hrun⟩
+
+/-- **`formatter.toString()`** of an open formatter whose builder holds `cs` (not empty): a new
+    `LATIN1` string of `cs` at the heap's end. -/
+theorem fmtToString_runs (env : Env) {h : Heap} {fm b va cap : Nat} {ffs : Array Value} {cs : List Nat}
+    (hfm : h.get? fm = some (.obj 3527 ffs)) (hfa : ffs[0]? = some (.ref (.addr b))) (hr : SBGrowReady h)
+    (hsb : SBC h b va cs cap) (hne : cs ≠ []) :
+    ∃ h' data', Runs (GenHttp.Prog env) (.invoke (.virtual 18214) [.ref (.addr fm)] h) (.returned (some (.ref (.addr h.size))) h') ∧
+      StrFields h' h.size (h.size + 1) 0#32 data' ∧ fieldUnits 0#32 data' = cs ∧ Frame h h' h.size ∧
+      h'.size = h.size + 2 := by
+  have hfits := hsb.fits
+  obtain ⟨bfs, hbo, -, -, -, -⟩ := hsb.obj
+  obtain ⟨h', d', hrun, hsf, hfu, hfr, hsz⟩ : ∃ h' data', Runs (GenHttp.Prog env) (.invoke (.virtual 9779) [.ref (.addr b)] h)
+      (.returned (some (.ref (.addr h.size))) h') ∧ StrFields h' h.size (h.size + 1) 0#32 data' ∧
+      fieldUnits 0#32 data' = cs ∧ Frame h h' h.size ∧ h'.size = h.size + 2 := by
+    by_cases hlt : cs.length < cap
+    · obtain ⟨h', d', a1, a2, a3, a4, a5, -⟩ := sbc_toString (sbGrowProg_http env).toSBProg hr.toSBReady hsb hne hlt
+      exact ⟨h', d', a1, a2, a3, a4, a5⟩
+    · obtain ⟨h', d', a1, a2, a3, a4, a5, -⟩ := sbc_toString_full (sbGrowProg_http env) hr.toSBReady hsb hne (by omega)
+      exact ⟨h', d', a1, a2, a3, a4, a5⟩
+  refine ⟨h', d', ?_, hsf, hfu, hfr, hsz⟩
+  refine runs_virtual_of_select hfm (show (GenHttp.Prog env).select 3527 18214 = some 18214 by kernel_rfl)
+    (GenHttp.java_util_Formatter.«toString».at_prog env) rfl ((GenHttp.java_util_Formatter.«toString».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter.«toString».step, GenHttp.java_util_Formatter.«toString».step_b0]
+  refine ARun.callRet (ensureOpen_runs env hfm hfa) rfl ?_
+  simp only [Heap.withField, Heap.withObj, hfm, hfa, RetTy.proj]
+  refine ARun.callRet (runs_interface_of_virtual hbo (show (GenHttp.Prog env).isSub 2314 2170 = true by kernel_rfl)
+    (sbGrowProg_http env).toSBProg.sbToStringSel
+    (show (GenHttp.Prog env).select 2314 9337 = some Gen.java_lang_StringBuilder.«toString».id by kernel_rfl)
+    (sbGrowProg_http env).toSBProg.sbToString rfl hrun) rfl ?_
+  exact ARun.halt
+
 end Specs.HttpFormat

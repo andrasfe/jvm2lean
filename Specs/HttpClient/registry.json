@@ -618,6 +618,17 @@
     2774
    ],
    "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index(); ... case -2 -> fs.print(this, null, l); ... case 0 -> { lasto++; last = lasto; if (args != null && lasto > args.length - 1) throw new MissingFormatArgumentException(fs.toString()); fs.print(this, (args == null ? null : args[lasto]), l); } ... } return this;"
+  },
+  {
+   "id": "jdk.Formatter.toString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2596,
+    2599
+   ],
+   "quote": "public String toString() { ensureOpen(); return a.toString(); }"
   }
  ],
  "claims": [
@@ -2330,6 +2341,21 @@
     "Specs.HttpFormat.SBC.keep",
     "Specs.HttpFormat.StrFields.keep",
     "Specs.HttpFormat.ensureOpen_runs"
+   ]
+  },
+  {
+   "id": "Formatter.toString",
+   "method": "java/util/Formatter.toString:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.Formatter.toString"
+   ],
+   "statement": "formatter.toString() of an open formatter whose StringBuilder holds the LATIN1 characters cs (not empty) returns a new LATIN1 string of cs (ensureOpen, then the builder's toString through Appendable).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.fmtToString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.runs_interface_of_virtual"
    ]
   }
  ]
