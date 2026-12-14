@@ -91,13 +91,14 @@ theorem maybeStartHeaders_cr (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : 
     (hne : p ≠ b ∧ p ≠ hb ∧ b ≠ sbA ∧ b ≠ va) :
     ∃ h', Runs (GenHttp.Prog env) (.invoke (.special «maybeStartHeaders».id) [.ref (.addr p), .ref (.addr b)] h) (.returned none h') ∧
       After h' p pfs x ∧ SB h' sbA va cs ∧ (∃ fs', BufAt h' b hb fs' (pos + 1) lim off data) ∧
-      h'.statics = h.statics ∧ h'.done = h.done ∧ (∀ a, a ≠ p → a ≠ b → h'.get? a = h.get? a) := by
+      h'.statics = h.statics ∧ h'.done = h.done ∧ (∀ a, a ≠ p → a ≠ b → h'.get? a = h.get? a) ∧
+      h'.mirrors = h.mirrors ∧ h'.strings = h.strings := by
   obtain ⟨n1, n2, n3, n4⟩ := hne
   obtain ⟨ws, hsp, hmax, D, hD, hD0⟩ := hP.cls
   have h1p : (advanced h b fs pos).get? p = some (.obj 12176 pfs) := by rw [get?_put_ne n1]; exact hP.obj
   have hst1 : (advanced h b fs pos).staticsOf? 12181 = some vs := by
     simp only [advanced, Heap.put, Heap.staticsOf?]; exact hP.st
-  refine ⟨(advanced h b fs pos).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨(advanced h b fs pos).put p (.obj 12176 (pfs.setIfInBounds 6 (.ref x))), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine runs_special («maybeStartHeaders».at_prog env) rfl ((«maybeStartHeaders».correct _ _ _ h _).2 ?_)
     simp only [AReaches, «maybeStartHeaders».step, «maybeStartHeaders».step_b0]
     refine ARun.initOk (init_of ⟨_, rfl⟩ (by simp [Heap.started, hsp])) ?_
@@ -127,6 +128,8 @@ theorem maybeStartHeaders_cr (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : 
   · rfl
   · rfl
   · intro a hap hab; rw [get?_put_ne hap, get?_put_ne hab]
+  · rfl
+  · rfl
 
 /-- **`maybeStartHeaders(input)`, an LF**: the state becomes `STATUS_LINE_END_LF` (static 6). -/
 theorem maybeStartHeaders_lf (env : Env) {h : Heap} {p sbA va b hb : Nat} {cs : List Nat} {pfs vs fs : Array Value}

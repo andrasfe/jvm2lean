@@ -617,7 +617,7 @@ theorem parse_longNoFields (env : Env) {h : Heap} {p b hb sbA va m e0 cmp noh fi
   obtain ⟨s5, -, v5, -, -⟩ := hS 5 (by omega)
   obtain ⟨s6, -, v6, -, -⟩ := hS 6 (by omega)
   have n56 : (s5 : Nat) ≠ s6 := by have := hS.ne (by omega) (by omega) (show 5 ≠ 6 by decide) v5 v6; simpa using this
-  obtain ⟨H3, r3, af3, sb3, ⟨fs3, B3⟩, st3, dn3, o3⟩ := maybeStartHeaders_cr env hP2 v5 hsb2 B2 (by omega)
+  obtain ⟨H3, r3, af3, sb3, ⟨fs3, B3⟩, st3, dn3, o3, mi3, str3⟩ := maybeStartHeaders_cr env hP2 v5 hsb2 B2 (by omega)
     (by rw [show pos + n0 + 1 + 1 + off = pos + n0 + 2 + off by omega]; exact hcr2) ⟨npb, nphb, nbn, nbv'⟩
   have hP3 := hP2.after af3 st3
   have hS3 : StatesOK H3 vs := hS2.keep (fun a fs ha => by

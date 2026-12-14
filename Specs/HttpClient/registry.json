@@ -2801,20 +2801,23 @@
    "id": "Http1HeaderParser.maybeEndHeaders.bad",
    "method": "jdk/internal/net/http/Http1HeaderParser.maybeEndHeaders:(Ljava/nio/ByteBuffer;)V",
    "evidence": [
-    "jdk.Http1HeaderParser.endCR",
+    "jdk.Character.toString",
     "jdk.Character.valueOf",
-    "jdk.Http1HeaderParser.protocolException",
-    "jdk.Character.toString"
+    "jdk.Http1HeaderParser.endCR",
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.protocolException"
    ],
-   "statement": "maybeEndHeaders(input) in state STATUS_LINE_END_CR on a character c other than LF, below 128: Character.valueOf(c) is the cached Character, and the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after status line CR. Nothing else that was there changes but the buffer.",
+   "statement": "maybeEndHeaders(input) in state STATUS_LINE_END_CR on a character c other than LF, below 128: Character.valueOf(c) is the cached Character, and the parser throws a new ProtocolException whose detailMessage is a new string Unexpected \", c, \", after status line CR. Nothing else that was there changes but the buffer. So parse(input) on a new parser, the buffer holding a status line HTTP/1.x DDD... (12 characters or more), CR LF, CR and a character other than LF (below 128), throws that exception.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpChar.maybeEndHeaders_bad"
+    "Specs.HttpChar.maybeEndHeaders_bad",
+    "Specs.HttpChar.parse_badEndCR"
    ],
    "lemmas": [
     "Specs.HttpChar.CharCached.keep",
     "Specs.HttpChar.charValueOf_runs",
-    "Specs.HttpChar.endCRFmt_facts"
+    "Specs.HttpChar.endCRFmt_facts",
+    "Specs.HttpChar.iter_5_threw"
    ]
   }
  ]

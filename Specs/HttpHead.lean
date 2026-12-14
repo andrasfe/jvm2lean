@@ -67,7 +67,7 @@ theorem head_noFields (env : Env) {h : Heap} {p b hb sbA va m e0 cmp noh filt : 
     obtain ⟨_, o, _⟩ := hsb1.arr; intro e; rw [← e, hB1.obj] at o; cases o
   have nphb : p ≠ hb := by intro e; have := hB1.fdata; rw [← e, h1p] at this; cases this
   -- (2) the CR of the empty line
-  obtain ⟨h2, r2, a2, sb2, ⟨fs2, hB2⟩, s2, d2, keep2⟩ := maybeStartHeaders_cr env hP1 hx5 hsb1 hB1 (by omega)
+  obtain ⟨h2, r2, a2, sb2, ⟨fs2, hB2⟩, s2, d2, keep2, -, -⟩ := maybeStartHeaders_cr env hP1 hx5 hsb1 hB1 (by omega)
     (by rw [show pos + 1 + off = pos + 1 + off from rfl]; exact hcr) ⟨npb, nphb, nbn, nbv⟩
   have hP2 := hP1.after a2 s2
   -- what the classes hold, and the map, at the third step
