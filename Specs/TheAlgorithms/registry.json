@@ -751,10 +751,12 @@
    ],
    "statement": "For n >= 0 the method returns the number with the decimal digits of n in reverse order.",
    "verdict": "refuted",
-   "finding": "Silent int overflow when the reversed number exceeds Integer.MAX_VALUE: reverseNumber(1000000009) is 410065409.",
+   "finding": "Silent int overflow when the reversed number exceeds Integer.MAX_VALUE: reverseNumber(1000000009) is 410065409. For every n >= 0, in every heap, the method returns the reversal modulo 2^32, so the claim holds exactly when the reversal is below 2^31.",
    "theorems": [
     "Specs.ReverseNumber.claim_refuted",
-    "Specs.ReverseNumber.counterexample"
+    "Specs.ReverseNumber.counterexample",
+    "Specs.ReverseNumber.holds_without_overflow",
+    "Specs.ReverseNumber.returns_reversal_mod"
    ],
    "counterexamples": [
     {
@@ -763,6 +765,10 @@
      ],
      "jvm": "ret int 410065409"
     }
+   ],
+   "lemmas": [
+    "Specs.ReverseNumber.loop",
+    "Specs.ReverseNumber.sdiv_toNat"
    ]
   },
   {
