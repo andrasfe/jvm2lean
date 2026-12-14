@@ -519,6 +519,17 @@
     2110
    ],
    "quote": "this(Locale.getDefault(Locale.Category.FORMAT), new StringBuilder());"
+  },
+  {
+   "id": "jdk.Formatter.format.loop",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2744,
+    2746
+   ],
+   "quote": "List<FormatString> fsa = parse(format); for (FormatString fs : fsa) { int index = fs.index();"
   }
  ],
  "claims": [
@@ -2099,6 +2110,22 @@
     "Specs.HttpFormat.formatterInit_runs"
    ],
    "lemmas": []
+  },
+  {
+   "id": "ArrayList.iterate",
+   "method": "java/util/ArrayList.iterator:()Ljava/util/Iterator;",
+   "evidence": [
+    "jdk.Formatter.format.loop"
+   ],
+   "statement": "list.iterator() of an ArrayList (through List), whose modCount is mc: a new ArrayList.Itr at the heap's end, before the first element (cursor 0, lastRet -1, expectedModCount mc). Formatter.format walks the pieces parse made with it.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.iterator_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.alloc_put_self",
+    "Specs.HttpFormat.push_set"
+   ]
   }
  ]
 }

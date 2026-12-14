@@ -9,6 +9,8 @@ import GenHttp.Facts.java_util_Formatter_S_Conversion
 import GenHttp.Facts.java_lang_Record
 import GenHttp.Facts.java_lang_Character
 import GenHttp.Facts.java_util_Locale
+import GenHttp.Facts.java_util_ArrayList_S_Itr
+import GenHttp.Facts.java_util_ArrayList
 
 /-!
 # `String.format` of a `%s` message, as the HTTP/1.1 parser builds its `ProtocolException`s
@@ -592,6 +594,55 @@ theorem formatterInit_runs (env : Env) {h : Heap} {b loc f : Nat}
   simp only [AReaches, GenHttp.java_util_Formatter.«new_Ljava_util_LocaleLjava_lang_Appendable_V».step, GenHttp.java_util_Formatter.«new_Ljava_util_LocaleLjava_lang_Appendable_V».step_b0]
   refine ARun.callRet (runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩) rfl ?_
   simp only [Heap.withObj, hbM, get?_put_self (show b < (sbMade h).size by rw [(sbMade_frame h).2]; omega), put_put]
+  exact ARun.halt
+
+/-! ### The list's iterator -/
+
+theorem push_set {α : Type} (a : Array α) (o o' : α) : (a.push o).setIfInBounds a.size o' = a.push o' := by
+  apply Array.ext_getElem?
+  intro i
+  rw [Array.getElem?_setIfInBounds]
+  by_cases hi : a.size = i
+  · subst hi; simp
+  · simp [hi, Array.getElem?_push, show ¬ i = a.size from fun e => hi e.symm]
+
+theorem alloc_put_self (h : Heap) (o o' : HeapObj) : (h.alloc o).put h.size o' = h.alloc o' := by
+  cases h; simp only [Heap.alloc, Heap.put, Heap.size, push_set]
+
+/-- The fields of an `ArrayList.Itr`: `cursor`, `lastRet`, `expectedModCount`, the list. -/
+abbrev itrOf (c lr emc : I32) (al : Nat) : Array Value := #[.int c, .int lr, .int emc, .ref (.addr al)]
+
+/-- **`list.iterator()`** (through `List`) of an `ArrayList` whose `modCount` is `mc`: a new
+    iterator at the heap's end, before the first element. -/
+theorem iterator_runs (env : Env) {h : Heap} {al : Nat} {lf : Array Value} {mc : I32}
+    (hal : h.get? al = some (.obj 3417 lf)) (hmc : lf[0]? = some (.int mc)) (hs : h.started 3419 = true) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3622 18983) [.ref (.addr al)] h)
+      (.returned (some (.ref (.addr h.size))) (h.alloc (.obj 3419 (itrOf 0#32 (-1#32) mc al)))) := by
+  have hall := get?_lt hal
+  refine runs_interface_of_select hal rfl rfl (GenHttp.java_util_ArrayList.«iterator».at_prog env) rfl ((GenHttp.java_util_ArrayList.«iterator».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList.«iterator».step, GenHttp.java_util_ArrayList.«iterator».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hs) ?_
+  rw [show (GenHttp.Prog env).fieldsOf 3419 = #[.int 0#32, .int 0#32, .int 0#32, .ref .null] by kernel_rfl]
+  refine ARun.callRet (rv := none) ?_ rfl ARun.halt
+  have hit : (h.alloc (.obj 3419 #[.int 0#32, .int 0#32, .int 0#32, .ref .null])).get? h.size =
+      some (.obj 3419 #[.int 0#32, .int 0#32, .int 0#32, .ref .null]) := get?_alloc_self _ _
+  have hal' : ∀ (X : Heap), X = (h.alloc (.obj 3419 #[.int 0#32, .int 0#32, .int 0#32, .ref .null])).put h.size
+      (.obj 3419 #[.int 0#32, .int (-1#32), .int 0#32, .ref (.addr al)]) → X.get? al = some (.obj 3417 lf) := by
+    intro X e; rw [e, get?_put_ne (by omega), get?_alloc_lt hall]; exact hal
+  refine runs_special (GenHttp.java_util_ArrayList_S_Itr.«new».at_prog env) rfl ((GenHttp.java_util_ArrayList_S_Itr.«new».correct _ _ _ _ _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_ArrayList_S_Itr.«new».step, GenHttp.java_util_ArrayList_S_Itr.«new».step_b0]
+  refine ARun.callRet (requireNonNull_runs env _ al) rfl ?_
+  simp only [Heap.withObj, hit]
+  refine ARun.callRet (runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩) rfl ?_
+  simp only [Heap.withObj, Heap.withField, get?_put_self (show h.size < (h.alloc (.obj 3419 #[.int 0#32, .int 0#32, .int 0#32,
+    .ref .null])).size by rw [size_alloc]; omega), put_put, RetTy.proj]
+  simp only [show (#[.int 0#32, .int 0#32, .int 0#32, .ref .null] : Array Value).setIfInBounds 3 (.ref (.addr al)) =
+      #[.int 0#32, .int 0#32, .int 0#32, .ref (.addr al)] from rfl,
+    show (#[.int 0#32, .int 0#32, .int 0#32, .ref (.addr al)] : Array Value).setIfInBounds 1 (.int (-1#32)) =
+      #[.int 0#32, .int (-1#32), .int 0#32, .ref (.addr al)] from rfl]
+  simp only [show (#[.int 0#32, .int (-1#32), .int 0#32, .ref (.addr al)] : Array Value)[3]? = some (.ref (.addr al)) from rfl,
+    RetTy.proj, hal' _ rfl, get?_alloc_lt hall, hal, hmc, get?_put_self (show h.size < (h.alloc (.obj 3419 #[.int 0#32, .int 0#32, .int 0#32,
+    .ref .null])).size by rw [size_alloc]; omega), put_put, alloc_put_self]
   exact ARun.halt
 
 end Specs.HttpFormat
