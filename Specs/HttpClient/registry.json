@@ -1413,6 +1413,21 @@
     "Specs.HttpTwo.byteVals_ranged",
     "Specs.HttpHeaderAdd.FieldReady.keep3"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.twoFields",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head with two header fields, from INITIAL (status line CR LF, two field lines each with CR LF, CR LF): it returns true; the parser is FINISHED with the status line and its code, no map, and as its headers an HttpHeaders over a TreeMap of both fields (each name with a List12 of its value; the field of the lower bucket of the HashMap's table of 16 at the root); the buffer is past the head. Through the lifted parse loop (canContinueParsing, the state's ordinal, the switch) and each state's step. The names are tchars without capitals, differ, and fall in different buckets.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpTwo.parse_twoFields"
+   ],
+   "lemmas": []
   }
  ]
 }
