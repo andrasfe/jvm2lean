@@ -2040,7 +2040,7 @@
    "evidence": [
     "jdk.Formatter.FixedString"
    ],
-   "statement": "The pieces Formatter.parse makes of a format: new FixedString(s, start, end) (a record of the format's text from start to end) sets its three fields, through Record() and Object(); Character.isUpperCase(c) of an ASCII character that is not a capital (as FormatSpecifier(c) asks of its conversion) is false, through Character.isUpperCase(int), CharacterData.of and CharacterDataLatin1.isUpperCase. Conversion.isValid('s') is true and Conversion.isText('s') false. new FormatSpecifier('s') makes the specifier of %s: index 0, flags 0, width -1, precision -1, dt false, conversion 's'.",
+   "statement": "The pieces Formatter.parse makes of a format: new FixedString(s, start, end) (a record of the format's text from start to end) sets its three fields, through Record() and Object(); Character.isUpperCase(c) of an ASCII character that is not a capital (as FormatSpecifier(c) asks of its conversion) is false, through Character.isUpperCase(int), CharacterData.of and CharacterDataLatin1.isUpperCase. Conversion.isValid('s') is true and Conversion.isText('s') false. new FormatSpecifier('s') makes the specifier of %s: index 0, flags 0, width -1, precision -1, dt false, conversion 's'. index() (through FormatString) is -2 for a FixedString and the specifier's index field for a FormatSpecifier.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.fixedInit_runs"
@@ -2051,7 +2051,9 @@
     "Specs.HttpFormat.isUpperCase_false'",
     "Specs.HttpFormat.isText_s",
     "Specs.HttpFormat.isValid_s",
-    "Specs.HttpFormat.specInit_s"
+    "Specs.HttpFormat.specInit_s",
+    "Specs.HttpFormat.fixedIndex_runs",
+    "Specs.HttpFormat.specIndex_runs"
    ]
   },
   {

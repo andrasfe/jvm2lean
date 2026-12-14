@@ -708,4 +708,23 @@ theorem next_runs (env : Env) {h : Heap} {it al ea : Nat} {lf : Array Value} {ar
   rw [e1, e2]
   exact ARun.halt
 
+/-! ### The pieces' `index()` -/
+
+/-- `index()` of a `FixedString` (through `FormatString`): -2, text. -/
+theorem fixedIndex_runs (env : Env) {h : Heap} {f : Nat} {fs : Array Value} (hf : h.get? f = some (.obj 3531 fs)) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3536 18191) [.ref (.addr f)] h) (.returned (some (.int (-2#32))) h) := by
+  refine runs_interface_of_select hf rfl (show (GenHttp.Prog env).select 3531 18191 = some 18112 by kernel_rfl)
+    (GenHttp.java_util_Formatter_S_FixedString.«index».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FixedString.«index».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter_S_FixedString.«index».step, GenHttp.java_util_Formatter_S_FixedString.«index».step_b0]
+  exact ARun.halt
+
+/-- `index()` of a specifier (through `FormatString`): its `index` field. -/
+theorem specIndex_runs (env : Env) {h : Heap} {f : Nat} {fs : Array Value} {i : I32} (hf : h.get? f = some (.obj 3533 fs))
+    (hi : fs[0]? = some (.int i)) :
+    Runs (GenHttp.Prog env) (.invoke (.interface 3536 18191) [.ref (.addr f)] h) (.returned (some (.int i)) h) := by
+  refine runs_interface_of_select hf rfl (show (GenHttp.Prog env).select 3533 18191 = some 18149 by kernel_rfl)
+    (GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«index__I».step_b0, Heap.withField, Heap.withObj, hf, hi, RetTy.proj]
+  exact ARun.halt
+
 end Specs.HttpFormat
