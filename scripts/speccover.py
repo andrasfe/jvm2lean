@@ -75,6 +75,10 @@ DOMAINS = {
     # DigitalRoot.single.digit_sum, DigitalRoot.digitalRoot.root: n >= 0
     "com/thealgorithms/maths/DigitalRoot.single:(I)I": [["int %d" % n] for n in (0, 1, 5, 9, 10, 11, 18, 19, 45, 99, 100, 123, 999, 99999, 12345678, 999999999, 1000000000, 2147483647)],
     "com/thealgorithms/maths/DigitalRoot.digitalRoot:(I)I": [["int %d" % n] for n in (0, 1, 5, 9, 10, 11, 18, 19, 45, 99, 100, 123, 999, 99999, 12345678, 999999999, 1000000000, 2147483647)],
+    # GCDRecursion.gcd.returns_gcd (non-negative arguments) and .negative_rejected
+    "com/thealgorithms/maths/GCDRecursion.gcd:(II)I":
+        [["int %d" % a, "int %d" % b] for a in (0, 1, 2, 3, 4, 6, 9, 12, 35, 100, 1 << 30, 2147483647, -1, -2147483648)
+         for b in (0, 1, 2, 5, 8, 12, 21, 100, 2147483647, -7)],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in

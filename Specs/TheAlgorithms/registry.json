@@ -603,6 +603,26 @@
     13
    ],
    "quote": "@return the smaller of {@code a} and {@code b}."
+  },
+  {
+   "id": "GCDRecursion.javadoc.return",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/GCDRecursion.java",
+   "lines": [
+    20,
+    24
+   ],
+   "quote": "get greatest common divisor @param a the first number @param b the second number @return gcd"
+  },
+  {
+   "id": "GCDRecursionTest.negative",
+   "kind": "test",
+   "file": "src/test/java/com/thealgorithms/maths/GCDRecursionTest.java",
+   "lines": [
+    33,
+    34
+   ],
+   "quote": "assertThrows(ArithmeticException.class, () -> GCDRecursion.gcd(negativeValue, 15)); assertThrows(ArithmeticException.class, () -> GCDRecursion.gcd(15, negativeValue));"
   }
  ],
  "claims": [
@@ -1766,6 +1786,30 @@
    "verdict": "verified",
    "theorems": [
     "Specs.MinValue.min_returns_smaller"
+   ]
+  },
+  {
+   "id": "GCDRecursion.gcd.returns_gcd",
+   "method": "com/thealgorithms/maths/GCDRecursion.gcd:(II)I",
+   "evidence": [
+    "GCDRecursion.javadoc.return"
+   ],
+   "statement": "For non-negative arguments, in every environment and in every heap in which java.lang.Math is initialised (the method calls Math.abs when an argument is 0), the method returns their greatest common divisor (gcd(0, 0) = 0) and leaves the heap as it was.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.GCDRecursion.gcd_correct"
+   ]
+  },
+  {
+   "id": "GCDRecursion.gcd.negative_rejected",
+   "method": "com/thealgorithms/maths/GCDRecursion.gcd:(II)I",
+   "evidence": [
+    "GCDRecursionTest.negative"
+   ],
+   "statement": "Whenever an argument is negative the method throws a new ArithmeticException without a message, in every environment and in every heap in which ArithmeticException is initialised and Throwable's statics are as its initialiser leaves them, leaving the objects there were as they were.",
+   "verdict": "verified",
+   "theorems": [
+    "Specs.GCDRecursion.negative_throws"
    ]
   }
  ]
