@@ -2629,7 +2629,17 @@
     "Specs.HttpBadName.name_loop_bad",
     "Specs.HttpBadName.LatinLitOK.frame",
     "Specs.HttpBadName.lineFrom_ranged0",
-    "Specs.HttpBadName.nameFmt_facts"
+    "Specs.HttpBadName.nameFmt_facts",
+    "Specs.HttpBadName.BadNamePre.bad",
+    "Specs.HttpBadName.BadNamePre.bv",
+    "Specs.HttpBadName.BadNamePre.colon",
+    "Specs.HttpBadName.BadNamePre.good",
+    "Specs.HttpBadName.BadNamePre.hj",
+    "Specs.HttpBadName.BadNamePre.lt",
+    "Specs.HttpBadName.BadNamePre.noc",
+    "Specs.HttpBadName.lineFrom_rep",
+    "Specs.HttpBadName.resumeOrSecondCR_badName",
+    "Specs.HttpStatusLine.Kept.latinLit"
    ]
   }
  ]
