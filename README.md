@@ -301,7 +301,8 @@ line and a field line of any length (`parse_oneFieldLong`), and `Specs/HttpTwoLo
 of any length (`parse_twoFieldsLong`), `Specs/HttpRepeatLong.lean` one with a name given twice (`parse_sameNameLong`),
 `Specs/HttpCapsLong.lean` names with capitals (`parse_oneFieldCLong`, `parse_twoFieldsCLong`),
 `Specs/HttpCollLong.lean` two names in one bucket (`parse_collFieldsLong`), `Specs/HttpFoldLong.lean` a
-continuation line (`parse_foldLong`). The evidence is in
+continuation line (`parse_foldLong`), `Specs/HttpSplitLong.lean` a head split across two buffers
+(`parse_splitLong`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
