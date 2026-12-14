@@ -508,6 +508,17 @@
     1127
    ],
    "quote": "Locale loc = defaultFormatLocale; // volatile read if (loc == null) {"
+  },
+  {
+   "id": "jdk.Formatter.new",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2110,
+    2110
+   ],
+   "quote": "this(Locale.getDefault(Locale.Category.FORMAT), new StringBuilder());"
   }
  ],
  "claims": [
@@ -2074,6 +2085,20 @@
     "Specs.HttpFormat.LocaleReady.locale",
     "Specs.HttpFormat.LocaleReady.statics"
    ]
+  },
+  {
+   "id": "Formatter.new",
+   "method": "java/util/Formatter.<init>:()V",
+   "evidence": [
+    "jdk.Formatter.new",
+    "jdk.Locale.getDefault.format"
+   ],
+   "statement": "new Formatter() on a new Formatter: its destination a is a new, empty StringBuilder (at the heap's end), its locale l the default locale for formatting (Locale.getDefault(FORMAT)); nothing that was there before changes but the Formatter.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.formatterInit_runs"
+   ],
+   "lemmas": []
   }
  ]
 }

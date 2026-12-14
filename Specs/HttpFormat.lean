@@ -569,4 +569,29 @@ theorem getDefaultFormat (env : Env) {h : Heap} {loc f : Nat} (hR : LocaleReady 
   simp only [GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step, GenHttp.java_util_Locale.«getDefault_Ljava_util_Locale_S_Category_Ljava_util_Locale».step_b30]
   exact ARun.halt
 
+/-- **`new Formatter()`**'s constructor on a new `Formatter` (`a`, `l`, `lastException` null): a new
+    `StringBuilder` (at the heap's end) to append to, and the default locale for formatting. -/
+theorem formatterInit_runs (env : Env) {h : Heap} {b loc f : Nat}
+    (hb : h.get? b = some (.obj 3527 #[.ref .null, .ref .null, .ref .null])) (hL : LocaleReady h loc)
+    (hf : ∃ cs, h.staticsOf? 3632 = some cs ∧ cs[1]? = some (.ref (.addr f))) (hr : SBReady h) :
+    Runs (GenHttp.Prog env) (.invoke (.special 18195) [.ref (.addr b)] h)
+      (.returned none ((sbMade h).put b (.obj 3527 #[.ref (.addr h.size), .ref (.addr loc), .ref .null]))) := by
+  have hbl := get?_lt hb
+  obtain ⟨cs, hcs, hc1⟩ := hf
+  refine runs_special (GenHttp.java_util_Formatter.«new__V».at_prog env) rfl ((GenHttp.java_util_Formatter.«new__V».correct _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter.«new__V».step, GenHttp.java_util_Formatter.«new__V».step_b0]
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hL.category) ?_
+  simp only [Heap.withStatic, Heap.withStatics, hcs, hc1, RetTy.proj]
+  refine ARun.callRet (getDefaultFormat env hL ⟨cs, hcs, hc1⟩) rfl ?_
+  refine ARun.initOk (init_of ⟨_, rfl⟩ hr.sb) ?_
+  refine ARun.callRet (sb_new (sbProg_http env) hr) rfl ?_
+  have hbM : (sbMade h).get? b = some (.obj 3527 #[.ref .null, .ref .null, .ref .null]) := by
+    rw [(sbMade_frame h).1.below b hbl]; exact hb
+  refine ARun.callRet (rv := none) ?_ rfl ARun.halt
+  refine runs_special (GenHttp.java_util_Formatter.«new_Ljava_util_LocaleLjava_lang_Appendable_V».at_prog env) rfl ((GenHttp.java_util_Formatter.«new_Ljava_util_LocaleLjava_lang_Appendable_V».correct _ _ _ _ _ _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter.«new_Ljava_util_LocaleLjava_lang_Appendable_V».step, GenHttp.java_util_Formatter.«new_Ljava_util_LocaleLjava_lang_Appendable_V».step_b0]
+  refine ARun.callRet (runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩) rfl ?_
+  simp only [Heap.withObj, hbM, get?_put_self (show b < (sbMade h).size by rw [(sbMade_frame h).2]; omega), put_put]
+  exact ARun.halt
+
 end Specs.HttpFormat
