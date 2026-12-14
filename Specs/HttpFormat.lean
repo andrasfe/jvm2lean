@@ -216,4 +216,40 @@ theorem isText_s (env : Env) {h : Heap} (hs : h.started 3529 = true) :
   repeat (first | exact ARun.halt | (apply ARun.jump; simp (config := { decide := true }) only [GenHttp.java_util_Formatter_S_Conversion.«isText».step, GenHttp.java_util_Formatter_S_Conversion.«isText».step_b2,
     GenHttp.java_util_Formatter_S_Conversion.«isText».step_b4, GenHttp.java_util_Formatter_S_Conversion.«isText».step_b5, Bool.cond_true, Bool.cond_false]))
 
+/-- The fields `FormatSpecifier('s')` sets: `index` 0, `flags` 0, `width` -1, `precision` -1,
+    `dt` false, `c` 's'. -/
+abbrev specS (fs : Array Value) : Array Value :=
+  (((((fs.setIfInBounds 0 (.int 0#32)).setIfInBounds 1 (.int 0#32)).setIfInBounds 2 (.int (-1#32))).setIfInBounds 3
+    (.int (-1#32))).setIfInBounds 4 (.int (0#32 &&& 1#32))).setIfInBounds 5 (.int (BitVec.setWidth 32 (BitVec.setWidth 16 115#32)))
+
+/-- **`new FormatSpecifier('s')`**'s constructor: the specifier of `%s` (not upper case, not
+    text). -/
+theorem specInit_s (env : Env) {h : Heap} {b ia : Nat} {fs : Array Value} (hb : h.get? b = some (.obj 3533 fs))
+    (hLR : LatinReady h ia) (hL : LowerReady h) (hs : h.started 3529 = true) :
+    Runs (GenHttp.Prog env) (.invoke (.special 18130) [.ref (.addr b), .int 115#32] h)
+      (.returned none (h.put b (.obj 3533 (specS fs)))) := by
+  have hbl := get?_lt hb
+  refine runs_special (GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».at_prog env) rfl ((GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».correct _ _ _ h _).2 ?_)
+  simp only [AReaches, GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».step_b0]
+  refine ARun.callRet (runs_special (m := GenHttp.java_lang_Object.«new».method) rfl rfl ⟨1, rfl⟩) rfl ?_
+  simp only [Heap.withObj, hb, get?_put_self hbl, put_put]
+  have hLR' : LatinReady (h.put b (.obj 3533 (specS fs))) ia := by
+    obtain ⟨hC, hD, vs, fs', hvs, hv2, hia⟩ := hLR
+    refine ⟨hC, hD, vs, fs', hvs, hv2, ?_⟩
+    rw [get?_put_ne (by intro e; rw [e, hb] at hia; cases hia)]; exact hia
+  have hL' : LowerReady (h.put b (.obj 3533 (specS fs))) := by
+    obtain ⟨vs, ia', fs', ba, B, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hL
+    exact ⟨vs, ia', fs', ba, B, h1, h2, by rw [get?_put_ne (by intro e; rw [e, hb] at h3; cases h3)]; exact h3, h4,
+      by rw [get?_put_ne (by intro e; rw [e, hb] at h5; cases h5)]; exact h5, h6, h7, h8⟩
+  have hu := charIsUpper_false env hLR' hL' (c := 115) (by decide) (by decide)
+  refine ARun.callRet hu rfl ?_
+  simp only [decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».step_b30]
+  refine ARun.callRet (isText_s env (by simpa [Heap.started, Heap.staticsOf?, PipeIO.statics_put] using hs)) rfl ?_
+  simp only [decide_true, Bool.cond_true]
+  refine ARun.jump ?_
+  simp only [GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».step, GenHttp.java_util_Formatter_S_FormatSpecifier.«new_C_V».step_b36]
+  exact ARun.halt
+
 end Specs.HttpFormat
