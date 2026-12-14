@@ -750,6 +750,50 @@
     301
    ],
    "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx); // compatibility with HttpURLConnection; if (name.isEmpty()) return; if (!Utils.isValidName(name)) { throw protocolException(\"Invalid header name \\\"%s\\\"\", name); }"
+  },
+  {
+   "id": "jdk.String.valueOf.char",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    4625,
+    4630
+   ],
+   "quote": "public static String valueOf(char c) { if (COMPACT_STRINGS && StringLatin1.canEncode(c)) { return new String(StringLatin1.toBytes(c), LATIN1); } return new String(StringUTF16.toBytes(c), UTF16); }"
+  },
+  {
+   "id": "jdk.StringLatin1.toBytes.char",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringLatin1.java",
+   "lines": [
+    752,
+    754
+   ],
+   "quote": "public static byte[] toBytes(char c) { return new byte[] { (byte)c }; }"
+  },
+  {
+   "id": "jdk.StringLatin1.canEncode.char",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/StringLatin1.java",
+   "lines": [
+    49,
+    51
+   ],
+   "quote": "public static boolean canEncode(char cp) { return cp <= 0xff; }"
+  },
+  {
+   "id": "jdk.Character.toString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Character.java",
+   "lines": [
+    9350,
+    9352
+   ],
+   "quote": "public String toString() { return String.valueOf(value); }"
   }
  ],
  "claims": [
@@ -2703,6 +2747,27 @@
     "Specs.HttpLong.readResumeHeaderC",
     "Specs.HttpLong.resumeOrLF_lfC",
     "Specs.HttpLong.resumeOrSecondCR_crC"
+   ]
+  },
+  {
+   "id": "Character.toString",
+   "method": "java/lang/Character.toString:()Ljava/lang/String;",
+   "evidence": [
+    "jdk.Character.toString",
+    "jdk.String.valueOf.char",
+    "jdk.StringLatin1.canEncode.char",
+    "jdk.StringLatin1.toBytes.char"
+   ],
+   "statement": "c.toString() (through Object) of a Character holding a LATIN1 character returns a new LATIN1 string of that one character: String.valueOf(value) with COMPACT_STRINGS, StringLatin1.canEncode true, StringLatin1.toBytes a new byte[1], new String(bytes, LATIN1); nothing below the heap's end changes.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpChar.charToString_runs"
+   ],
+   "lemmas": [
+    "Specs.HttpChar.bytesOf_eq",
+    "Specs.HttpChar.canEncodeC_runs",
+    "Specs.HttpChar.strValueOfC_runs",
+    "Specs.HttpChar.toBytesC_runs"
    ]
   }
  ]
