@@ -264,7 +264,8 @@ and `HttpHeaders.of` makes one entry with a `List12` of both values. `Specs/Http
 covers a name with capitals (`parse_oneFieldC`): `toLowerCase` makes a new string
 (`toLowerCase_caps`, through `Locale.getLanguage` and the interned `"tr"`, `"az"`, `"lt"`), and the
 field is filed under it; `parse_twoFieldsC` covers two such fields (as `Content-Type` and
-`Content-Length`). The evidence is in
+`Content-Length`). `Specs/HttpSplit.lean` covers a head that comes in two buffers (`parse_split`):
+the first `parse` returns false in state `HEADER`, the second finishes the head. The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 

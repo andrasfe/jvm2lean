@@ -1708,6 +1708,25 @@
     "Specs.HttpCaps.Filed2C.elems",
     "Specs.HttpCaps.Filed2C.value"
    ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.split",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.flush"
+   ],
+   "statement": "A head in two buffers: parse(input) on a new parser and a buffer holding the status line, CR LF and the start of a field's line, which then ends, returns false and leaves the parser in state HEADER with the line so far in its builder (readResumeHeader returns at the end of the buffer; canContinueParsing is false; the state is not FINISHED). The next parse(input) on a second buffer with the rest of the line, CR LF, CR LF returns true and leaves an HttpHeaders with the field, its line the two parts together.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpSplit.parse_split"
+   ],
+   "lemmas": [
+    "Specs.HttpSplit.header_loop_out",
+    "Specs.HttpSplit.readResumeHeader_out",
+    "Specs.HttpSplit.canContinue_empty",
+    "Specs.HttpSplit.iter_out"
+   ]
   }
  ]
 }
