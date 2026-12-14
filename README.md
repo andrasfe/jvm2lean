@@ -258,7 +258,9 @@ chains the parser's six steps over a head with one field (`head_oneField`) and p
 `parse_twoFields`): the second field goes into the first's table, `HttpHeaders.of` walks the
 two buckets in order (`forEach_two`), and the `TreeMap` gets a second entry under its root
 (`TreeMap.put` through `addEntry` and `fixAfterInsertion`, with `compareToIgnoreCase` on names
-that differ). The evidence is in
+that differ). `Specs/HttpRepeat.lean` covers a name given twice (`parse_sameName`): the second
+line's value goes into the first's list (`computeIfAbsent` finds the name by `String.equals`),
+and `HttpHeaders.of` makes one entry with a `List12` of both values. The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 

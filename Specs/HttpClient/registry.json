@@ -431,6 +431,17 @@
     2157
    ],
    "quote": "Compares two strings lexicographically, ignoring case"
+  },
+  {
+   "id": "jdk.String.equals",
+   "kind": "api-contract",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    1903,
+    1906
+   ],
+   "quote": "Compares this string to the specified object.  The result is {@code true} if and only if the argument is not {@code null} and is a {@code String} object that represents the same sequence of characters as this object."
   }
  ],
  "claims": [
@@ -1428,6 +1439,128 @@
     "Specs.HttpTwo.parse_twoFields"
    ],
    "lemmas": []
+  },
+  {
+   "id": "String.equals.sameBytes",
+   "method": "java/lang/String.equals:(Ljava/lang/Object;)Z",
+   "evidence": [
+    "jdk.String.equals"
+   ],
+   "statement": "s1.equals(s2) (virtual, Object.equals) of two different LATIN1 String objects with the same bytes: true, the heap unchanged. Through the lifted String.equals (COMPACT_STRINGS, the coders) and StringLatin1.equals, whose loop over the bytes is proved by induction.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.equals_same"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.equalsL_same",
+    "Specs.HttpRepeat.eqL_loop"
+   ]
+  },
+  {
+   "id": "HashMap.computeIfAbsent.present",
+   "method": "java/util/HashMap.computeIfAbsent:(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;",
+   "evidence": [
+    "jdk.Map.computeIfAbsent",
+    "jdk.String.equals"
+   ],
+   "statement": "map.computeIfAbsent(key, f) through Map on a HashMap with a table of 16 whose bucket for the key holds, first, a node with another String of the same bytes: that node's value; the function is not called; the map is unchanged (the key caches its hash code).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.computeIfAbsent_found"
+   ],
+   "lemmas": []
+  },
+  {
+   "id": "Http1HeaderParser.addHeaderFromString.sameName",
+   "method": "jdk/internal/net/http/Http1HeaderParser.addHeaderFromString:(Ljava/lang/String;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.addHeaderFromString",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.ArrayList.add"
+   ],
+   "statement": "addHeaderFromString(line) on a header line whose name the parser's map already has (first in its bucket, with a list of one value): the value is added to that list after the first; the map is as it was; the parser's size grows by the field. resumeOrSecondCR on the CR after such a line files it so (resumeOrSecondCR_crSame).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.addHeaderFromString_same",
+    "Specs.HttpRepeat.resumeOrSecondCR_crSame"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.FiledSame.parser",
+    "Specs.HttpRepeat.FiledSame.list",
+    "Specs.HttpRepeat.FiledSame.elems",
+    "Specs.HttpRepeat.FiledSame.name",
+    "Specs.HttpRepeat.FiledSame.value"
+   ]
+  },
+  {
+   "id": "List.copyOf.two",
+   "method": "java/util/List.copyOf:(Ljava/util/Collection;)Ljava/util/List;",
+   "evidence": [
+    "jdk.List.copyOf"
+   ],
+   "statement": "List.copyOf(list) of an ArrayList with two elements (array of at least 3): a new List12 of both, in order, through listCopy, toArray, Arrays.copyOf (Math.min, System.arraycopy of 2) and List.of(array) of length 2. Also list.forEach over two elements, isEmpty of size 2, and clear of two (ArrayList).",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.copyOf_two",
+    "Specs.HttpRepeat.forEach_twoL",
+    "Specs.HttpRepeat.clear_two"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.elementAt_runs",
+    "Specs.HttpRepeat.listIsEmpty_two",
+    "Specs.HttpRepeat.listIsEmptyI_two",
+    "Specs.HttpRepeat.arraycopy2_runs",
+    "Specs.HttpRepeat.copy_two",
+    "Specs.HttpRepeat.copyOf3_two",
+    "Specs.HttpRepeat.copyOf2_two",
+    "Specs.HttpRepeat.toArray_two",
+    "Specs.HttpRepeat.list12Init2_runs",
+    "Specs.HttpRepeat.listOf2_runs",
+    "Specs.HttpRepeat.copied2_facts",
+    "Specs.HttpRepeat.listCopy_two"
+   ]
+  },
+  {
+   "id": "HttpHeaders.of.oneNameTwoValues",
+   "method": "java/net/http/HttpHeaders.of:(Ljava/util/Map;Ljava/util/function/BiPredicate;)Ljava/net/http/HttpHeaders;",
+   "evidence": [
+    "jdk.HttpHeaders.of",
+    "jdk.List.copyOf",
+    "jdk.TreeMap.put"
+   ],
+   "statement": "HttpHeaders.of(map, ACCEPT_ALL) of a HashMap with one entry, a name with a list of two values (none changed by trim): an HttpHeaders whose map is an UnmodifiableMap of a TreeMap with that name and a List12 of both values, in order.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.of_oneTwo",
+    "Specs.HttpRepeat.headersOf_oneTwo"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.lambda0_two"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.parse.sameName",
+   "method": "jdk/internal/net/http/Http1HeaderParser.parse:(Ljava/nio/ByteBuffer;)Z",
+   "evidence": [
+    "jdk.Http1HeaderParser.parse",
+    "jdk.Http1HeaderParser.addHeaderFromString.map",
+    "jdk.HttpHeaders.of"
+   ],
+   "statement": "parse(input) (virtual) on a whole head whose two field lines have the same name, from INITIAL: it returns true; the parser is FINISHED with the status line and code, no map, and as its headers an HttpHeaders with that one name and a List12 of both values in the order of the lines; the buffer is past the head.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpRepeat.parse_sameName"
+   ],
+   "lemmas": [
+    "Specs.HttpRepeat.fieldsSame_runs",
+    "Specs.HttpRepeat.resumeOrEndHeaders_lfSame",
+    "Specs.HttpRepeat.OneReady2.run",
+    "Specs.HttpRepeat.OneReady2.keep",
+    "Specs.HttpRepeat.OneHeader2.frame",
+    "Specs.HttpRepeat.oneReady2_of_filedSame",
+    "Specs.HttpRepeat.nameFacts",
+    "Specs.HttpRepeat.valFacts"
+   ]
   }
  ]
 }
