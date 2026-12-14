@@ -1360,4 +1360,402 @@ theorem parse_oneFieldBadEnd (env : Env) {h : Heap} {p b hb sbA va m e0 f loc cm
   refine iter_10 env af5 (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o10' k10' B5 (by omega) r6 ?_
   exact iter_11_threw env h6p (setIf_self (by simp only [Array.size_setIfInBounds, sz2]; omega)) o11' k11' B6 (by omega) r7
 
+/-- **`Formatter.parse(s)` of a format `P%sM%sQ`** (`P`, `M`, `Q` not empty and without `%`): a new
+    `ArrayList` of five pieces — `P`, the specifier of `%s`, `M`, another, `Q` — in a new `Object[10]`. -/
+theorem parse_twoSpec (env : Env) {h : Heap} {s sva e0 ia n n2 : Nat} {data : Array I32} (hR : ParseReady h e0 ia)
+    (hf : StrFields h s sva 0#32 data)
+    (hpct : scanFrom data 37#32 0 data.size = some n) (hn0 : 0 < n) (hsl : latin1At data (n + 1) = 115)
+    (hmid : scanFrom data 37#32 (n + 2) (data.size - (n + 2)) = some n2) (hn12 : n + 2 < n2)
+    (hsl2 : latin1At data (n2 + 1) = 115)
+    (hn2 : n2 + 2 < data.size) (hrest : scanFrom data 37#32 (n2 + 2) (data.size - (n2 + 2)) = none) :
+    ∃ h' arr, Calls (GenHttp.Prog env) 3527 18213 [.ref (.addr s)] h (.returned (some (.ref (.addr h.size))) h') ∧
+      (∃ lf, h'.get? h.size = some (.obj 3417 lf) ∧ lf[1]? = some (.ref (.addr (h.size + 2))) ∧
+        lf[2]? = some (.int (BitVec.ofNat 32 5)) ∧ ∃ mc, lf[0]? = some (.int mc)) ∧
+      h'.get? (h.size + 2) = some (.rarr (.cls 0) arr) ∧ arr.size = 10 ∧
+      arr[0]? = some (.addr (h.size + 1)) ∧ arr[1]? = some (.addr (h.size + 3)) ∧ arr[2]? = some (.addr (h.size + 4)) ∧
+      arr[3]? = some (.addr (h.size + 5)) ∧ arr[4]? = some (.addr (h.size + 6)) ∧
+      h'.get? (h.size + 1) = some (.obj 3531 (fixedOf s 0 n)) ∧
+      h'.get? (h.size + 3) = some (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) ∧
+      h'.get? (h.size + 4) = some (.obj 3531 (fixedOf s (n + 2) n2)) ∧
+      h'.get? (h.size + 5) = some (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) ∧
+      h'.get? (h.size + 6) = some (.obj 3531 (fixedOf s (n2 + 2) data.size)) ∧
+      h'.size = h.size + 7 ∧ (∀ x, x < h.size → h'.get? x = h.get? x) ∧ h'.statics = h.statics ∧ h'.done = h.done := by
+  obtain ⟨hstr, hm, hfmt, hl, hfx, hsp, hcv, hL, hLR, hLo⟩ := hR
+  have hQ := strProg_http env
+  have hsm := hf.small
+  have hvl := get?_lt hf.arr
+  have hso := get?_lt (hf.obj.choose_spec.1)
+  obtain ⟨ws, hsw, hw3, he0⟩ := hL
+  have he0l := get?_lt he0
+  -- the layers of the heap
+  have hfl : (GenHttp.Prog env).fieldsOf 3417 = #[.int 0#32, .ref .null, .int 0#32] := by kernel_rfl
+  have hff : (GenHttp.Prog env).fieldsOf 3531 = #[.ref .null, .int 0#32, .int 0#32] := by kernel_rfl
+  have hfs : (GenHttp.Prog env).fieldsOf 3533 = #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32] := by
+    kernel_rfl
+  obtain ⟨H0, eH0⟩ : ∃ y, y = h.alloc (.obj 3417 #[.int 0#32, .ref .null, .int 0#32]) := ⟨_, rfl⟩
+  have sH0 : H0.size = h.size + 1 := by rw [eH0, size_alloc]
+  obtain ⟨H1, eH1⟩ : ∃ y, y = H0.put h.size (.obj 3417 (emptyList 0#32 e0)) := ⟨_, rfl⟩
+  have sH1 : H1.size = h.size + 1 := by rw [eH1, size_put, sH0]
+  have k1 : ∀ x, x < h.size → H1.get? x = h.get? x := fun x hx => by
+    rw [eH1, get?_put_ne (by omega), eH0, get?_alloc_lt hx]
+  have h1al : H1.get? h.size = some (.obj 3417 (emptyList 0#32 e0)) := by rw [eH1]; exact get?_put_self (by omega)
+  have hLk : ∀ X : Heap, X.statics = h.statics → X.get? e0 = h.get? e0 → ListReady X e0 := fun X e g =>
+    ⟨ws, by simp only [Heap.staticsOf?, e]; exact hsw, hw3, by rw [g]; exact he0⟩
+  have st1 : H1.statics = h.statics := by rw [eH1, eH0]; rfl
+  have dn1 : H1.done = h.done := by rw [eH1, eH0]; rfl
+  have hinit : Runs (GenHttp.Prog env) (.invoke (.special 17102) [.ref (.addr h.size)] H0) (.returned none H1) := by
+    have := arrayListInit_runs env (hLk H0 (by rw [eH0]; rfl) (by rw [eH0, get?_alloc_lt he0l])) (b := h.size)
+      (by rw [eH0]; exact get?_alloc_self _ _)
+    rw [put_put] at this; rw [eH1]; exact this
+  -- the first piece: FixedString(s, 0, n) at h.size + 1, into the list
+  obtain ⟨H2, eH2⟩ : ∃ y, y = (H1.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])).put (h.size + 1) (.obj 3531 (fixedOf s 0 n)) :=
+    ⟨_, rfl⟩
+  have sH2 : H2.size = h.size + 2 := by rw [eH2, size_put, size_alloc, sH1]
+  have k2 : ∀ x, x < h.size + 1 → H2.get? x = H1.get? x := fun x hx => by
+    rw [eH2, get?_put_ne (by omega), get?_alloc_lt (by omega)]
+  have h2f : H2.get? (h.size + 1) = some (.obj 3531 (fixedOf s 0 n)) := by
+    rw [eH2]; exact get?_put_self (by rw [size_alloc, sH1]; omega)
+  have hfix1 : Runs (GenHttp.Prog env) (.invoke (.special 18109) [.ref (.addr (h.size + 1)), .ref (.addr s), .int 0#32,
+      .int (BitVec.ofNat 32 n)] (H1.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32]))) (.returned none H2) := by
+    have := fixedInit_runs env (h := H1.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])) (b := h.size + 1)
+      (by rw [← sH1]; exact get?_alloc_self _ _) (.addr s) 0#32 (BitVec.ofNat 32 n)
+    rw [eH2]; exact this
+  have st2 : H2.statics = h.statics := by rw [eH2]; exact st1
+  have dn2 : H2.done = h.done := by rw [eH2]; exact dn1
+  have h2al : H2.get? h.size = some (.obj 3417 (emptyList 0#32 e0)) := by rw [k2 _ (by omega)]; exact h1al
+  have he02 : H2.get? e0 = h.get? e0 := by rw [k2 _ (by omega), k1 _ he0l]
+  have hadd1 := addV_emptyList env (hLk H2 st2 he02) (by simpa [Heap.started, Heap.staticsOf?, st2, dn2] using hm) h2al h2f
+  obtain ⟨H3, eH3⟩ : ∃ y, y = addedHeap (H2.put h.size (.obj 3417 (emptyList (0#32 + 1#32) e0))) h.size (h.size + 1) e0
+      (0#32 + 1#32) := ⟨_, rfl⟩
+  rw [← eH3] at hadd1
+  have sH3 : H3.size = h.size + 3 := by rw [eH3]; simp [addedHeap, size_put, size_alloc, sH2]
+  have k3 : ∀ x, x < h.size + 2 → x ≠ h.size → H3.get? x = H2.get? x := fun x hx hxa => by
+    rw [eH3]; simp only [addedHeap]
+    rw [get?_put_ne hxa, get?_put_ne (by simp [size_put, sH2]; omega), get?_put_ne hxa,
+      get?_alloc_lt (by simp [size_put, sH2]; omega), get?_put_ne hxa]
+  have h3al : H3.get? h.size = some (.obj 3417 (listOf (0#32 + 1#32) (h.size + 2) 1)) := by
+    rw [eH3]; simp only [addedHeap]; rw [get?_put_self (by simp [size_put, size_alloc, sH2]; omega)]
+    simp only [size_put, sH2]; rfl
+  have h3ea : H3.get? (h.size + 2) = some (.rarr (.cls 0) ((Array.replicate 10 Ref.null).setIfInBounds 0 (.addr (h.size + 1)))) := by
+    rw [eH3]; simp only [addedHeap]; rw [get?_put_ne (by simp [size_put, sH2]), size_put, sH2]
+    exact get?_put_self (by simp [size_put, size_alloc, sH2])
+  have st3 : H3.statics = h.statics := by rw [eH3]; simp only [addedHeap]; exact st2
+  have dn3 : H3.done = h.done := by rw [eH3]; simp only [addedHeap]; exact dn2
+  -- the second piece: the specifier of %s at h.size + 3
+  obtain ⟨H4, eH4⟩ : ∃ y, y = (H3.alloc (.obj 3533 #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])).put
+      (h.size + 3) (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) := ⟨_, rfl⟩
+  have sH4 : H4.size = h.size + 4 := by rw [eH4, size_put, size_alloc, sH3]
+  have k4 : ∀ x, x < h.size + 3 → H4.get? x = H3.get? x := fun x hx => by
+    rw [eH4, get?_put_ne (by omega), get?_alloc_lt (by omega)]
+  have st4 : H4.statics = h.statics := by rw [eH4]; exact st3
+  have dn4 : H4.done = h.done := by rw [eH4]; exact dn3
+  have kh4 : ∀ x, x < h.size → H4.get? x = h.get? x := fun x hx => by
+    rw [k4 _ (by omega), k3 _ (by omega) (by omega), k2 _ (by omega), k1 _ hx]
+  have hspec : Runs (GenHttp.Prog env) (.invoke (.special 18130) [.ref (.addr (h.size + 3)), .int 115#32]
+      (H3.alloc (.obj 3533 #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32]))) (.returned none H4) := by
+    rw [eH4]
+    obtain ⟨hC, hD, vs, fs', hvs, hv2, hia⟩ := hLR
+    have hial := get?_lt hia
+    have k3' : ∀ x, x < h.size → (H3.alloc (.obj 3533 #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])).get? x
+        = h.get? x := fun x hx => by
+      rw [get?_alloc_lt (by omega), k3 _ (by omega) (by omega), k2 _ (by omega), k1 _ hx]
+    refine specInit_s env (ia := ia) (by rw [← sH3]; exact get?_alloc_self _ _) ?_ ?_ (by simpa [Heap.started, Heap.staticsOf?, st3, dn3] using hcv)
+    · exact ⟨by simpa [Heap.started, Heap.staticsOf?, st3, dn3] using hC, by simpa [Heap.started, Heap.staticsOf?, st3, dn3] using hD,
+        vs, fs', by simpa [Heap.staticsOf?, st3] using hvs, hv2, by rw [k3' _ hial]; exact hia⟩
+    · obtain ⟨vs, ia', fs'', ba, B, l1, l2, l3, l4, l5, l6, l7, l8⟩ := hLo
+      exact ⟨vs, ia', fs'', ba, B, by simpa [Heap.staticsOf?, st3] using l1, l2, by rw [k3' _ (get?_lt l3)]; exact l3, l4,
+        by rw [k3' _ (get?_lt l5)]; exact l5, l6, l7, l8⟩
+  -- the specifier into the list
+  have h4al : H4.get? h.size = some (.obj 3417 (listOf (0#32 + 1#32) (h.size + 2) 1)) := by rw [k4 _ (by omega)]; exact h3al
+  have h4ea : H4.get? (h.size + 2) = some (.rarr (.cls 0) ((Array.replicate 10 Ref.null).setIfInBounds 0 (.addr (h.size + 1)))) := by
+    rw [k4 _ (by omega)]; exact h3ea
+  have h4sp : H4.get? (h.size + 3) = some (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) := by
+    rw [eH4]; exact get?_put_self (by rw [size_alloc, sH3]; omega)
+  have hadd2 := addV_roomList env h4al h4ea (by simp) (by simp) h4sp (by omega)
+  obtain ⟨arr2, earr2⟩ : ∃ y, y = ((Array.replicate 10 Ref.null).setIfInBounds 0 (.addr (h.size + 1))).setIfInBounds 1
+      (.addr (h.size + 3)) := ⟨_, rfl⟩
+  have el2 : (listOf (0#32 + 1#32 + 1#32) (h.size + 2) 1).setIfInBounds 2 (.int (BitVec.ofNat 32 1 + 1#32)) =
+      listOf (0#32 + 1#32 + 1#32) (h.size + 2) 2 := by simp [listOf]
+  obtain ⟨H5, eH5⟩ : ∃ y, y = ((H4.put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32) (h.size + 2) 1))).put (h.size + 2)
+      (.rarr (.cls 0) arr2)).put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32) (h.size + 2) 2)) := ⟨_, rfl⟩
+  rw [el2, ← earr2, ← eH5] at hadd2
+  have sH5 : H5.size = h.size + 4 := by rw [eH5]; simp [size_put, sH4]
+  have k5 : ∀ x, x < h.size + 4 → x ≠ h.size → x ≠ h.size + 2 → H5.get? x = H4.get? x := fun x _ h1 h2 => by
+    rw [eH5, get?_put_ne h1, get?_put_ne h2, get?_put_ne h1]
+  have h5al : H5.get? h.size = some (.obj 3417 (listOf (0#32 + 1#32 + 1#32) (h.size + 2) 2)) := by
+    rw [eH5]; exact get?_put_self (by simp [size_put, sH4])
+  have h5ea : H5.get? (h.size + 2) = some (.rarr (.cls 0) arr2) := by
+    rw [eH5, get?_put_ne (by omega)]; exact get?_put_self (by simp [size_put, sH4])
+  have st5 : H5.statics = h.statics := by rw [eH5]; exact st4
+  have dn5 : H5.done = h.done := by rw [eH5]; exact dn4
+  -- the third piece: FixedString(s, n + 2, n2) at h.size + 4, into the list
+  obtain ⟨H6, eH6⟩ : ∃ y, y = (H5.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])).put (h.size + 4)
+      (.obj 3531 (fixedOf s (n + 2) n2)) := ⟨_, rfl⟩
+  have sH6 : H6.size = h.size + 5 := by rw [eH6, size_put, size_alloc, sH5]
+  have k6 : ∀ x, x < h.size + 4 → H6.get? x = H5.get? x := fun x hx => by
+    rw [eH6, get?_put_ne (by omega), get?_alloc_lt (by omega)]
+  have h6f : H6.get? (h.size + 4) = some (.obj 3531 (fixedOf s (n + 2) n2)) := by
+    rw [eH6]; exact get?_put_self (by rw [size_alloc, sH5]; omega)
+  have hfix2 : Runs (GenHttp.Prog env) (.invoke (.special 18109) [.ref (.addr (h.size + 4)), .ref (.addr s),
+      .int (BitVec.ofNat 32 (n + 2)), .int (BitVec.ofNat 32 n2)] (H5.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])))
+      (.returned none H6) := by
+    have := fixedInit_runs env (h := H5.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])) (b := h.size + 4)
+      (by rw [← sH5]; exact get?_alloc_self _ _) (.addr s) (BitVec.ofNat 32 (n + 2)) (BitVec.ofNat 32 n2)
+    rw [eH6]; exact this
+  have hadd3 := addV_roomList env (h := H6) (b := h.size) (a := h.size + 2) (e := h.size + 4) (by rw [k6 _ (by omega)]; exact h5al)
+    (by rw [k6 _ (by omega)]; exact h5ea) (n := 2) (by rw [earr2]; simp) (by rw [earr2]; simp) h6f (by omega)
+  obtain ⟨arr3, earr3⟩ : ∃ y, y = arr2.setIfInBounds 2 (.addr (h.size + 4)) := ⟨_, rfl⟩
+  have el3 : (listOf (0#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 2).setIfInBounds 2 (.int (BitVec.ofNat 32 2 + 1#32)) =
+      listOf (0#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 3 := by simp [listOf]
+  obtain ⟨H7, eH7⟩ : ∃ y, y = ((H6.put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 2))).put (h.size + 2)
+      (.rarr (.cls 0) arr3)).put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 3)) := ⟨_, rfl⟩
+  rw [el3, ← earr3, ← eH7] at hadd3
+  have sH7 : H7.size = h.size + 5 := by rw [eH7]; simp [size_put, sH6]
+  have k7 : ∀ x, x ≠ h.size → x ≠ h.size + 2 → H7.get? x = H6.get? x := fun x h1 h2 => by
+    rw [eH7, get?_put_ne h1, get?_put_ne h2, get?_put_ne h1]
+  have h7al : H7.get? h.size = some (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 3)) := by
+    rw [eH7]; exact get?_put_self (by simp [size_put, sH6])
+  have h7ea : H7.get? (h.size + 2) = some (.rarr (.cls 0) arr3) := by
+    rw [eH7, get?_put_ne (by omega)]; exact get?_put_self (by simp [size_put, sH6])
+  have st7 : H7.statics = h.statics := by rw [eH7, eH6]; exact st5
+  have dn7 : H7.done = h.done := by rw [eH7, eH6]; exact dn5
+  have kh7 : ∀ x, x < h.size → H7.get? x = h.get? x := fun x hx => by
+    rw [k7 _ (by omega) (by omega), k6 _ (by omega), k5 _ (by omega) (by omega) (by omega), kh4 _ hx]
+  -- the fourth piece: the specifier of the second %s at h.size + 5, into the list
+  obtain ⟨H8, eH8⟩ : ∃ y, y = (H7.alloc (.obj 3533 #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])).put
+      (h.size + 5) (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) := ⟨_, rfl⟩
+  have sH8 : H8.size = h.size + 6 := by rw [eH8, size_put, size_alloc, sH7]
+  have k8 : ∀ x, x < h.size + 5 → H8.get? x = H7.get? x := fun x hx => by
+    rw [eH8, get?_put_ne (by omega), get?_alloc_lt (by omega)]
+  have st8 : H8.statics = h.statics := by rw [eH8]; exact st7
+  have dn8 : H8.done = h.done := by rw [eH8]; exact dn7
+  have hspec2 : Runs (GenHttp.Prog env) (.invoke (.special 18130) [.ref (.addr (h.size + 5)), .int 115#32]
+      (H7.alloc (.obj 3533 #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32]))) (.returned none H8) := by
+    rw [eH8]
+    obtain ⟨hC, hD, vs, fs', hvs, hv2, hia⟩ := hLR
+    have hial := get?_lt hia
+    have k7' : ∀ x, x < h.size → (H7.alloc (.obj 3533 #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])).get? x = h.get? x := fun x hx => by
+      rw [get?_alloc_lt (by omega), kh7 _ hx]
+    refine specInit_s env (ia := ia) (by rw [← sH7]; exact get?_alloc_self _ _) ?_ ?_ (by simpa [Heap.started, Heap.staticsOf?, st7, dn7] using hcv)
+    · exact ⟨by simpa [Heap.started, Heap.staticsOf?, st7, dn7] using hC, by simpa [Heap.started, Heap.staticsOf?, st7, dn7] using hD,
+        vs, fs', by simpa [Heap.staticsOf?, st7] using hvs, hv2, by rw [k7' _ hial]; exact hia⟩
+    · obtain ⟨vs, ia', fs'', ba, B, l1, l2, l3, l4, l5, l6, l7, l8⟩ := hLo
+      exact ⟨vs, ia', fs'', ba, B, by simpa [Heap.staticsOf?, st7] using l1, l2, by rw [k7' _ (get?_lt l3)]; exact l3, l4,
+        by rw [k7' _ (get?_lt l5)]; exact l5, l6, l7, l8⟩
+  have h8al : H8.get? h.size = some (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 3)) := by
+    rw [k8 _ (by omega)]; exact h7al
+  have h8ea : H8.get? (h.size + 2) = some (.rarr (.cls 0) arr3) := by rw [k8 _ (by omega)]; exact h7ea
+  have h8sp : H8.get? (h.size + 5) = some (.obj 3533 (specS #[.int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32, .int 0#32])) := by
+    rw [eH8]; exact get?_put_self (by rw [size_alloc, sH7]; omega)
+  have hadd4 := addV_roomList env h8al h8ea (by rw [earr3, earr2]; simp) (by rw [earr3, earr2]; simp) h8sp (by omega)
+  obtain ⟨arr4, earr4⟩ : ∃ y, y = arr3.setIfInBounds 3 (.addr (h.size + 5)) := ⟨_, rfl⟩
+  have el4 : (listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 3).setIfInBounds 2 (.int (BitVec.ofNat 32 3 + 1#32)) =
+      listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 4 := by simp [listOf]
+  obtain ⟨H9, eH9⟩ : ∃ y, y = ((H8.put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 3))).put (h.size + 2)
+      (.rarr (.cls 0) arr4)).put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 4)) := ⟨_, rfl⟩
+  rw [el4, ← earr4, ← eH9] at hadd4
+  have sH9 : H9.size = h.size + 6 := by rw [eH9]; simp [size_put, sH8]
+  have k9 : ∀ x, x ≠ h.size → x ≠ h.size + 2 → H9.get? x = H8.get? x := fun x h1 h2 => by
+    rw [eH9, get?_put_ne h1, get?_put_ne h2, get?_put_ne h1]
+  have h9al : H9.get? h.size = some (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 4)) := by
+    rw [eH9]; exact get?_put_self (by simp [size_put, sH8])
+  have h9ea : H9.get? (h.size + 2) = some (.rarr (.cls 0) arr4) := by
+    rw [eH9, get?_put_ne (by omega)]; exact get?_put_self (by simp [size_put, sH8])
+  have st9 : H9.statics = h.statics := by rw [eH9]; exact st8
+  have dn9 : H9.done = h.done := by rw [eH9]; exact dn8
+  have kh9 : ∀ x, x < h.size → H9.get? x = h.get? x := fun x hx => by
+    rw [k9 _ (by omega) (by omega), k8 _ (by omega), kh7 _ hx]
+  -- the fifth piece: FixedString(s, n2 + 2, end) at h.size + 6, into the list
+  obtain ⟨H10, eH10⟩ : ∃ y, y = (H9.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])).put (h.size + 6)
+      (.obj 3531 (fixedOf s (n2 + 2) data.size)) := ⟨_, rfl⟩
+  have sH10 : H10.size = h.size + 7 := by rw [eH10, size_put, size_alloc, sH9]
+  have k10 : ∀ x, x < h.size + 6 → H10.get? x = H9.get? x := fun x hx => by
+    rw [eH10, get?_put_ne (by omega), get?_alloc_lt (by omega)]
+  have h10f : H10.get? (h.size + 6) = some (.obj 3531 (fixedOf s (n2 + 2) data.size)) := by
+    rw [eH10]; exact get?_put_self (by rw [size_alloc, sH9]; omega)
+  have hfix3 : Runs (GenHttp.Prog env) (.invoke (.special 18109) [.ref (.addr (h.size + 6)), .ref (.addr s),
+      .int (BitVec.ofNat 32 (n2 + 2)), .int (BitVec.ofNat 32 data.size)] (H9.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])))
+      (.returned none H10) := by
+    have := fixedInit_runs env (h := H9.alloc (.obj 3531 #[.ref .null, .int 0#32, .int 0#32])) (b := h.size + 6)
+      (by rw [← sH9]; exact get?_alloc_self _ _) (.addr s) (BitVec.ofNat 32 (n2 + 2)) (BitVec.ofNat 32 data.size)
+    rw [eH10]; exact this
+  have hadd5 := addV_roomList env (h := H10) (b := h.size) (a := h.size + 2) (e := h.size + 6) (by rw [k10 _ (by omega)]; exact h9al)
+    (by rw [k10 _ (by omega)]; exact h9ea) (n := 4) (by rw [earr4, earr3, earr2]; simp) (by rw [earr4, earr3, earr2]; simp) h10f (by omega)
+  obtain ⟨arr5, earr5⟩ : ∃ y, y = arr4.setIfInBounds 4 (.addr (h.size + 6)) := ⟨_, rfl⟩
+  obtain ⟨H11, eH11⟩ : ∃ y, y = ((H10.put h.size (.obj 3417 (listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 4))).put
+      (h.size + 2) (.rarr (.cls 0) arr5)).put h.size (.obj 3417 ((listOf (0#32 + 1#32 + 1#32 + 1#32 + 1#32 + 1#32) (h.size + 2) 4).setIfInBounds 2
+        (.int (BitVec.ofNat 32 4 + 1#32)))) := ⟨_, rfl⟩
+  rw [← earr5, ← eH11] at hadd5
+  -- the format string, and what strings need, at each heap
+  have sf : ∀ X : Heap, (∀ x, x < h.size → X.get? x = h.get? x) → StrFields X s sva 0#32 data := fun X hk => by
+    obtain ⟨fs, hobj, h0, h1⟩ := hf.obj
+    exact ⟨⟨fs, by rw [hk _ (get?_lt hobj)]; exact hobj, h0, h1⟩, by rw [hk _ hvl]; exact hf.arr, hf.coder01, hf.small, hf.even⟩
+  have sr : ∀ X : Heap, X.statics = h.statics → X.done = h.done → StringReady X := fun X e d => by
+    obtain ⟨⟨vs, hv, hv1⟩, hl', ⟨ws', hw, hw0, hw1, x, hx⟩, ⟨us, f, hu, hu0⟩⟩ := hstr
+    have hs : ∀ c, X.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, e]
+    have hst : ∀ c, X.started c = h.started c := fun c => by simp [Heap.started, hs, d]
+    exact ⟨⟨vs, by rw [hs]; exact hv, hv1⟩, by rw [hst]; exact hl', ⟨ws', by rw [hs]; exact hw, hw0, hw1, x, hx⟩,
+      ⟨us, f, by rw [hs]; exact hu, hu0⟩⟩
+  have stt : ∀ (X : Heap) (c : Nat), X.statics = h.statics → X.done = h.done → h.started c = true → X.started c = true :=
+    fun X c e d hc => by simpa [Heap.started, Heap.staticsOf?, e, d] using hc
+  have kh3 : ∀ x, x < h.size → H3.get? x = h.get? x := fun x hx => by
+    rw [k3 _ (by omega) (by omega), k2 _ (by omega), k1 _ hx]
+  have kh5 : ∀ x, x < h.size → H5.get? x = h.get? x := fun x hx => by
+    rw [k5 _ (by omega) (by omega) (by omega), kh4 _ hx]
+  -- the values of the loop
+  have hsz : data.size < 2 ^ 31 := hsm
+  have hn : n < data.size := by omega
+  have e37 : BitVec.signExtend 32 (BitVec.setWidth 8 (37#32 : I32)) = 37#32 := by decide
+  have encode : (!(37#32 : I32).slt 0#32 && !BitVec.slt 255#32 (37#32 : I32)) = true := by decide
+  have i1 : BitVec.ofNat 32 n + 1#32 = BitVec.ofNat 32 (n + 1) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have i2 : BitVec.ofNat 32 (n + 1) + 1#32 = BitVec.ofNat 32 (n + 2) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have ltb : ∀ a b : Nat, a < 2 ^ 31 → b < 2 ^ 31 → BitVec.slt (BitVec.ofNat 32 a) (BitVec.ofNat 32 b) = decide (a < b) := by
+    intro a b ha hb; simp [BitVec.slt_eq_decide, toInt_ofNat_small ha, toInt_ofNat_small hb]
+  have leb : ∀ a b : Nat, a < 2 ^ 31 → b < 2 ^ 31 → BitVec.sle (BitVec.ofNat 32 a) (BitVec.ofNat 32 b) = decide (a ≤ b) := by
+    intro a b ha hb; simp [BitVec.sle_eq_decide, toInt_ofNat_small ha, toInt_ofNat_small hb]
+  have hlen : (fieldUnits 0#32 data).length = data.size := by simp [fieldUnits]
+  have i3 : BitVec.ofNat 32 n2 + 1#32 = BitVec.ofNat 32 (n2 + 1) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  have i4 : BitVec.ofNat 32 (n2 + 1) + 1#32 = BitVec.ofNat 32 (n2 + 2) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_ofNat, BitVec.toNat_add]; try omega
+  refine ⟨H11, arr5, ?run, ?_⟩
+  case run =>
+    rw [GenHttp.java_util_Formatter.«parse».calls_iff env _ h hfmt]
+    simp only [AReaches, GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b0]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ hl) ?_
+    rw [hfl, ← eH0]
+    refine ARun.callRet hinit rfl ?_
+    have hlenr := length_runs hQ (sr H1 st1 dn1) (sf H1 k1)
+    rw [hlen] at hlenr
+    refine ARun.callRet hlenr rfl ?_
+    refine ARun.jump ?_
+    have m0 : BitVec.sle (BitVec.ofNat 32 data.size) 0#32 = false := by
+      rw [show (0#32 : I32) = BitVec.ofNat 32 0 from rfl, leb data.size 0 hsz (by decide)]; simp only [decide_eq_false_iff_not]; omega
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b11, m0, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b14]
+    have hix := indexOfFrom_latin1 env (sr H1 st1 dn1) (stt H1 _ st1 dn1 hm) (sf H1 k1) 37#32 0 (by omega)
+    simp only [e37, encode, Bool.cond_true, Nat.sub_zero, hpct, indexResult, show BitVec.ofNat 32 0 = 0#32 from rfl] at hix
+    refine ARun.callRet hix rfl ?_
+    have p0 : BitVec.sle (0#32 : I32) (BitVec.ofNat 32 n) = true := by
+      rw [show (0#32 : I32) = BitVec.ofNat 32 0 from rfl, leb 0 n (by decide) (by omega)]; simp
+    simp only [p0, Bool.cond_true]
+    refine ARun.jump ?_
+    have q0 : decide ((0#32 : I32) = BitVec.ofNat 32 n) = false := by
+      apply decide_eq_false; intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_ofNat] at this; omega
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b31, q0, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b34]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (stt H1 _ st1 dn1 hfx)) ?_
+    rw [hff, sH1]
+    refine ARun.callRet hfix1 rfl ?_
+    refine ARun.callRet hadd1 rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b43]
+    rw [i1]
+    simp only [ltb _ _ (show n + 1 < 2 ^ 31 by omega) hsz, show n + 1 < data.size by omega,
+      decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b55]
+    have hca := charAt_latin1 hQ (sr H3 st3 dn3) (sf H3 kh3) (BitVec.ofNat 32 (n + 1))
+      (by rw [toInt_ofNat_small (show n + 1 < 2 ^ 31 by omega)]; omega)
+      (by simp [BitVec.toNat_ofNat]; omega)
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n + 1 < 2 ^ 32 by omega), hsl] at hca
+    refine ARun.callRet hca rfl ?_
+    refine ARun.callRet (isValid_s env (stt H3 _ st3 dn3 hcv)) rfl ?_
+    simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b62]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (stt H3 _ st3 dn3 hsp)) ?_
+    rw [hfs, sH3]
+    refine ARun.callRet hspec rfl ?_
+    refine ARun.callRet hadd2 rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b103]
+    refine ARun.jump ?_
+    rw [i2]
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b11, leb _ _ hsz (show n + 2 < 2 ^ 31 by omega), show ¬ data.size ≤ n + 2 by omega,
+      decide_false, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b14]
+    have hix2 := indexOfFrom_latin1 env (sr H5 st5 dn5) (stt H5 _ st5 dn5 hm) (sf H5 kh5) 37#32 (n + 2) (by omega)
+    simp only [e37, encode, Bool.cond_true, hmid, indexResult] at hix2
+    refine ARun.callRet hix2 rfl ?_
+    have p1 : BitVec.sle (0#32 : I32) (BitVec.ofNat 32 n2) = true := by
+      rw [show (0#32 : I32) = BitVec.ofNat 32 0 from rfl, leb 0 n2 (by decide) (by omega)]; simp
+    simp only [p1, Bool.cond_true]
+    refine ARun.jump ?_
+    have q1 : decide (BitVec.ofNat 32 (n + 2) = BitVec.ofNat 32 n2) = false := by
+      apply decide_eq_false; intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_ofNat] at this; omega
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b31, q1, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b34]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (stt H5 _ st5 dn5 hfx)) ?_
+    rw [hff, sH5]
+    refine ARun.callRet hfix2 rfl ?_
+    refine ARun.callRet hadd3 rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b43]
+    rw [i3]
+    simp only [ltb _ _ (show n2 + 1 < 2 ^ 31 by omega) hsz, show n2 + 1 < data.size by omega,
+      decide_true, Bool.cond_true]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b55]
+    have hca2 := charAt_latin1 hQ (sr H7 st7 dn7) (sf H7 kh7) (BitVec.ofNat 32 (n2 + 1))
+      (by rw [toInt_ofNat_small (show n2 + 1 < 2 ^ 31 by omega)]; omega)
+      (by simp [BitVec.toNat_ofNat]; omega)
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n2 + 1 < 2 ^ 32 by omega), hsl2] at hca2
+    refine ARun.callRet hca2 rfl ?_
+    refine ARun.callRet (isValid_s env (stt H7 _ st7 dn7 hcv)) rfl ?_
+    simp only [show decide ((1#32 : I32) = 0#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b62]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (stt H7 _ st7 dn7 hsp)) ?_
+    rw [hfs, sH7]
+    refine ARun.callRet hspec2 rfl ?_
+    refine ARun.callRet hadd4 rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b103]
+    refine ARun.jump ?_
+    rw [i4]
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b11, leb _ _ hsz (show n2 + 2 < 2 ^ 31 by omega), show ¬ data.size ≤ n2 + 2 by omega,
+      decide_false, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b14]
+    have hix3 := indexOfFrom_latin1 env (sr H9 st9 dn9) (stt H9 _ st9 dn9 hm) (sf H9 kh9) 37#32 (n2 + 2) (by omega)
+    simp only [e37, encode, Bool.cond_true, hrest, indexResult] at hix3
+    refine ARun.callRet hix3 rfl ?_
+    simp only [show BitVec.sle (0#32 : I32) (-1#32) = false by decide, Bool.cond_false]
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b21]
+    refine ARun.initOk (init_of ⟨_, rfl⟩ (stt H9 _ st9 dn9 hfx)) ?_
+    rw [hff, sH9]
+    refine ARun.callRet hfix3 rfl ?_
+    refine ARun.callRet hadd5 rfl ?_
+    refine ARun.jump ?_
+    simp only [GenHttp.java_util_Formatter.«parse».step, GenHttp.java_util_Formatter.«parse».step_b104]
+    exact ARun.halt
+  have k11 : ∀ x, x ≠ h.size → x ≠ h.size + 2 → H11.get? x = H10.get? x := fun x h1 h2 => by
+    rw [eH11, get?_put_ne h1, get?_put_ne h2, get?_put_ne h1]
+  have sH11 : H11.size = h.size + 7 := by rw [eH11]; simp [size_put, sH10]
+  refine ⟨⟨_, by rw [eH11]; exact get?_put_self (by simp [size_put, sH10]), by simp [listOf], by simp [listOf],
+      0#32 + 1#32 + 1#32 + 1#32 + 1#32 + 1#32, rfl⟩,
+    by rw [eH11, get?_put_ne (by omega)]; exact get?_put_self (by simp [size_put, sH10]),
+    by rw [earr5, earr4, earr3, earr2]; simp, by rw [earr5, earr4, earr3, earr2]; simp, by rw [earr5, earr4, earr3, earr2]; simp,
+    by rw [earr5, earr4, earr3, earr2]; simp, by rw [earr5, earr4, earr3, earr2]; simp, by rw [earr5, earr4, earr3, earr2]; simp,
+    ?_, ?_, ?_, ?_, ?_, sH11, ?_, ?_, ?_⟩
+  · rw [k11 _ (by omega) (by omega), k10 _ (by omega), k9 _ (by omega) (by omega), k8 _ (by omega), k7 _ (by omega) (by omega),
+      k6 _ (by omega), k5 _ (by omega) (by omega) (by omega), k4 _ (by omega), k3 _ (by omega) (by omega)]; exact h2f
+  · rw [k11 _ (by omega) (by omega), k10 _ (by omega), k9 _ (by omega) (by omega), k8 _ (by omega), k7 _ (by omega) (by omega),
+      k6 _ (by omega), k5 _ (by omega) (by omega) (by omega)]; exact h4sp
+  · rw [k11 _ (by omega) (by omega), k10 _ (by omega), k9 _ (by omega) (by omega), k8 _ (by omega), k7 _ (by omega) (by omega)]
+    exact h6f
+  · rw [k11 _ (by omega) (by omega), k10 _ (by omega), k9 _ (by omega) (by omega)]; exact h8sp
+  · rw [k11 _ (by omega) (by omega)]; exact h10f
+  · intro x hx; rw [k11 _ (by omega) (by omega), k10 _ (by omega), kh9 _ hx]
+  · rw [eH11, eH10]; exact st9
+  · rw [eH11, eH10]; exact dn9
+
 end Specs.HttpChar

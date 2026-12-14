@@ -2360,7 +2360,7 @@
     "jdk.Formatter.parse",
     "jdk.Formatter.FixedString"
    ],
-   "statement": "Formatter.parse(s) of a format P%sQ (P and Q not empty and without %; s a LATIN1 string): a new ArrayList of three pieces — a FixedString of P (from 0 to n), the specifier of %s (FormatSpecifier('s')), a FixedString of Q (from n + 2 to the end) — in a new Object[10]; nothing that was there before changes. Through String.length, String.indexOf('%', i), String.charAt, Conversion.isValid, the pieces' constructors and ArrayList.add (the first add grows the list to 10). The parser's messages with one %s have this shape.",
+   "statement": "Formatter.parse(s) of a format P%sQ (P and Q not empty and without %; s a LATIN1 string): a new ArrayList of three pieces — a FixedString of P (from 0 to n), the specifier of %s (FormatSpecifier('s')), a FixedString of Q (from n + 2 to the end) — in a new Object[10]; nothing that was there before changes. Through String.length, String.indexOf('%', i), String.charAt, Conversion.isValid, the pieces' constructors and ArrayList.add (the first add grows the list to 10). The parser's messages with one %s have this shape. With two specifiers, Formatter.parse of P%sM%sQ (M not empty) returns a list of five pieces: P, the specifier of %s, M, another, Q.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.parse_oneSpec"
@@ -2375,7 +2375,8 @@
     "Specs.HttpFormat.ParseReady.lower",
     "Specs.HttpFormat.ParseReady.math",
     "Specs.HttpFormat.ParseReady.spec",
-    "Specs.HttpFormat.ParseReady.str"
+    "Specs.HttpFormat.ParseReady.str",
+    "Specs.HttpChar.parse_twoSpec"
    ]
   },
   {
