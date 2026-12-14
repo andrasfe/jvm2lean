@@ -486,6 +486,17 @@
     2980
    ],
    "quote": "private record FixedString(String s, int start, int end) implements FormatString {"
+  },
+  {
+   "id": "jdk.Formatter.parse",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2785,
+    2786
+   ],
+   "quote": "while (i < max) { int n = s.indexOf('%', i);"
   }
  ],
  "claims": [
@@ -2008,6 +2019,31 @@
     "Specs.HttpFormat.isText_s",
     "Specs.HttpFormat.isValid_s",
     "Specs.HttpFormat.specInit_s"
+   ]
+  },
+  {
+   "id": "Formatter.parse.oneSpec",
+   "method": "java/util/Formatter.parse:(Ljava/lang/String;)Ljava/util/List;",
+   "evidence": [
+    "jdk.Formatter.parse",
+    "jdk.Formatter.FixedString"
+   ],
+   "statement": "Formatter.parse(s) of a format P%sQ (P and Q not empty and without %; s a LATIN1 string): a new ArrayList of three pieces — a FixedString of P (from 0 to n), the specifier of %s (FormatSpecifier('s')), a FixedString of Q (from n + 2 to the end) — in a new Object[10]; nothing that was there before changes. Through String.length, String.indexOf('%', i), String.charAt, Conversion.isValid, the pieces' constructors and ArrayList.add (the first add grows the list to 10). The parser's messages with one %s have this shape.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.parse_oneSpec"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.ParseReady.conv",
+    "Specs.HttpFormat.ParseReady.fixed",
+    "Specs.HttpFormat.ParseReady.formatter",
+    "Specs.HttpFormat.ParseReady.latin",
+    "Specs.HttpFormat.ParseReady.list",
+    "Specs.HttpFormat.ParseReady.listReady",
+    "Specs.HttpFormat.ParseReady.lower",
+    "Specs.HttpFormat.ParseReady.math",
+    "Specs.HttpFormat.ParseReady.spec",
+    "Specs.HttpFormat.ParseReady.str"
    ]
   }
  ]
