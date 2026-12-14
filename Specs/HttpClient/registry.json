@@ -629,6 +629,28 @@
     2599
    ],
    "quote": "public String toString() { ensureOpen(); return a.toString(); }"
+  },
+  {
+   "id": "jdk.String.format",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/String.java",
+   "lines": [
+    4454,
+    4456
+   ],
+   "quote": "public static String format(String format, Object... args) { return new Formatter().format(format, args).toString(); }"
+  },
+  {
+   "id": "jdk.Formatter.format.default",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/util/Formatter.java",
+   "lines": [
+    2697,
+    2699
+   ],
+   "quote": "public Formatter format(String format, Object ... args) { return format(l, format, args); }"
   }
  ],
  "claims": [
@@ -2356,6 +2378,24 @@
    ],
    "lemmas": [
     "Specs.HttpFormat.runs_interface_of_virtual"
+   ]
+  },
+  {
+   "id": "String.format.oneSpec",
+   "method": "java/lang/String.format:(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",
+   "evidence": [
+    "jdk.String.format",
+    "jdk.Formatter.format.default",
+    "jdk.Formatter.format"
+   ],
+   "statement": "String.format(\"P%sQ\", args) — P and Q not empty and without %, args[0] a LATIN1 string — returns a new LATIN1 string of P, the argument and Q: new Formatter() (a new StringBuilder, the default locale for formatting), format(format, args) with the formatter's locale, toString().",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpFormat.stringFormat_oneSpec"
+   ],
+   "lemmas": [
+    "Specs.HttpFormat.LocaleReady.of_statics",
+    "Specs.HttpFormat.ParseReady.keep"
    ]
   }
  ]
