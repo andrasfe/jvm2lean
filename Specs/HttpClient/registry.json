@@ -2669,10 +2669,11 @@
     "jdk.Http1HeaderParser.parse",
     "jdk.Integer.parseInt"
    ],
-   "statement": "Lines longer than the builder's first array: readResumeStatusLine on a status line of n characters (no CR or LF) and a CR, with the parser's StringBuilder of any capacity cap, puts the characters into the builder — growing it as append(char) does when it is full, so its array is the first one or a new one at the heap's end and its capacity at most max(cap, 2 * length) — moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; nothing else below the heap's start changes but the parser, the buffer and the builder. readStatusLineFeed, on the LF after such a line HTTP/1.x DDD... (at least 12 characters, DDD digits worth at least 100) in a builder of any capacity, makes it the parser's statusLine (a new LATIN1 string of it) and Integer.parseInt(DDD) its responseCode, with a new builder.",
+   "statement": "Lines longer than the builder's first array: readResumeStatusLine on a status line of n characters (no CR or LF) and a CR, with the parser's StringBuilder of any capacity cap, puts the characters into the builder — growing it as append(char) does when it is full, so its array is the first one or a new one at the heap's end and its capacity at most max(cap, 2 * length) — moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; nothing else below the heap's start changes but the parser, the buffer and the builder. readStatusLineFeed, on the LF after such a line HTTP/1.x DDD... (at least 12 characters, DDD digits worth at least 100) in a builder of any capacity, makes it the parser's statusLine (a new LATIN1 string of it) and Integer.parseInt(DDD) its responseCode, with a new builder. So parse(input) on a new parser (state INITIAL, an empty builder, a new map), the buffer holding a status line HTTP/1.x DDD... of 12 characters or more (DDD digits worth at least 100), CR LF, CR LF, returns true and leaves the line as statusLine, DDD as responseCode, NO_HEADERS as headers, no map, the state FINISHED.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpLong.readResumeStatusLineC"
+    "Specs.HttpLong.readResumeStatusLineC",
+    "Specs.HttpLong.parse_longNoFields"
    ],
    "lemmas": [
     "Specs.HttpLong.ReadC.buf",
@@ -2686,7 +2687,8 @@
     "Specs.HttpLong.ReadC.strs",
     "Specs.HttpLong.status_loopC",
     "Specs.HttpLong.readStatusLineFeedC",
-    "Specs.HttpLong.sbc_toString_any"
+    "Specs.HttpLong.sbc_toString_any",
+    "Specs.HttpLong.iter_5"
    ]
   }
  ]

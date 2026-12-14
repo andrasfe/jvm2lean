@@ -279,7 +279,9 @@ has `new ProtocolException(message)`). `Specs/HttpBadStatus.lean` proves the fir
 `parse` on a status line that does not start with `HTTP/1.` throws one whose message is
 `Invalid status line: "…"` with the line in it (`parse_badStatus`; also a line too short,
 `parse_shortStatus`, and a code below 100, `parse_lowCode`). `Specs/HttpBadName.lean` proves the same for a
-field whose name is not a token: `Invalid header name "…"` (`parse_badName`). The evidence is in
+field whose name is not a token: `Invalid header name "…"` (`parse_badName`). `Specs/HttpLong.lean` lifts the
+limit of 16 characters on the status line: the parser's builder grows as the line is read, and `parse` of a
+head without fields takes a status line of any length (`parse_longNoFields`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
