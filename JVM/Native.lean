@@ -5307,6 +5307,8 @@ def netCall (env : Env) (refl : Meta) (P : ClassTable) (key : String) (args : Li
     some (.fail (.unsupported "writing to a socket (needs the machine with threads)"))
   | "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J", _ =>
     some (.fail (.unsupported "writing to a socket (needs the machine with threads)"))
+  | "sun/nio/ch/Net.sendOOB:(Ljava/io/FileDescriptor;B)I", _ =>
+    some (.fail (.unsupported "writing to a socket (needs the machine with threads)"))
   | "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J", _ =>
     some (.fail (.unsupported "reading from a socket (needs the machine with threads)"))
   -- Datagram sockets.  How `NativeSocketAddress` is to lay out an address in memory (see
@@ -6332,6 +6334,7 @@ def socketPollKey : String := "sun/nio/ch/Net.poll:(Ljava/io/FileDescriptor;IJ)I
 def selectorPollKey : String := "sun/nio/ch/PollSelectorImpl.poll:(JII)I"
 def socketReadvKey : String := "sun/nio/ch/SocketDispatcher.readv0:(Ljava/io/FileDescriptor;JI)J"
 def socketWriteKey : String := "sun/nio/ch/SocketDispatcher.write0:(Ljava/io/FileDescriptor;JI)I"
+def sendOOBKey : String := "sun/nio/ch/Net.sendOOB:(Ljava/io/FileDescriptor;B)I"
 def kqueuePollKey : String := "sun/nio/ch/KQueue.poll:(IJIJ)I"
 def socketWritevKey : String := "sun/nio/ch/SocketDispatcher.writev0:(Ljava/io/FileDescriptor;JI)J"
 def dgramReceiveKey : String := "sun/nio/ch/DatagramChannelImpl.receive0:(Ljava/io/FileDescriptor;JIJZ)I"
@@ -6371,7 +6374,7 @@ def isThreadNative (key : String) : Bool :=
   -- (socket operations that may have to wait)
   key == acceptKey || key == socketReadKey || key == socketPollKey || key == selectorPollKey ||
   key == socketReadvKey || key == dgramReceiveKey || key == dgramReadKey || key == dgramReadvKey ||
-  key == socketWriteKey || key == socketWritevKey || key == kqueuePollKey
+  key == socketWriteKey || key == socketWritevKey || key == kqueuePollKey || key == sendOOBKey
 
 /-- The numbers of the JVM's account of itself (java.lang.management): the native methods
     without parameters, of the classes that read the JVM's counters and the system's, which

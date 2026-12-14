@@ -715,6 +715,9 @@ def Settings.env (s : Settings) (seed : Nat) : Env where
         (if args == [0xffff, 4] || args == [1, 2] then 1 else 0)
       | "option lets sockets share a port" =>
         (if args == [0xffff, 0x200] || args == [1, 15] then 1 else 0)
+      -- SO_OOBINLINE, likewise
+      | "option puts urgent data inline" =>
+        (if args == [0xffff, 0x100] || args == [1, 10] then 1 else 0)
       | "connection" => 0
       | "reuse port" => 0
       | "ephemeral port" => BitVec.ofNat 64 (1000 * seed + k % 1000)
