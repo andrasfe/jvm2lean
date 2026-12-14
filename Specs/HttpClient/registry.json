@@ -3123,14 +3123,15 @@
     "jdk.Http1HeaderParser.parse",
     "jdk.Integer.parseInt"
    ],
-   "statement": "Lines longer than the builder's first array: readResumeStatusLine on a status line of n characters (no CR or LF) and a CR, with the parser's StringBuilder of any capacity cap, puts the characters into the builder — growing it as append(char) does when it is full, so its array is the first one or a new one at the heap's end and its capacity at most max(cap, 2 * length) — moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; nothing else below the heap's start changes but the parser, the buffer and the builder. readStatusLineFeed, on the LF after such a line HTTP/1.x DDD... (at least 12 characters, DDD digits worth at least 100) in a builder of any capacity, makes it the parser's statusLine (a new LATIN1 string of it) and Integer.parseInt(DDD) its responseCode, with a new builder. So parse(input) on a new parser (state INITIAL, an empty builder, a new map), the buffer holding a status line HTTP/1.x DDD... of 12 characters or more (DDD digits worth at least 100), CR LF, CR LF, returns true and leaves the line as statusLine, DDD as responseCode, NO_HEADERS as headers, no map, the state FINISHED. readResumeHeader on the rest of a header line of n characters (no CR or LF) and a CR, with a builder of any capacity, adds them to it (a tab as a space), growing it as needed, moves the buffer past the CR and sets the state HEADER_FOUND_CR; resumeOrLF on the LF after it keeps such a builder. So parse(input) of a whole head with one header field — a status line of 12 characters or more, CR LF, a field's line of any length, CR LF, CR LF — on a new parser returns true and files the field as parse_oneField says for short lines. Likewise for two header fields (resumeOrSecondCR on the second line's first character and on the CR after it with the previous line in a builder of any capacity): parse(input) of a head with a status line of 12 characters or more, CR LF, two fields' lines of any length each followed by CR LF, CR LF, on a new parser returns true and files both fields as parse_twoFields says for short lines. And for a name given twice (resumeOrSecondCR on the CR after the second line, the name found, with that line in a builder of any capacity): parse(input) of such a head, its lines of any length, returns true and files one name with a list of both values as parse_sameName says for short lines.",
+   "statement": "Lines longer than the builder's first array: readResumeStatusLine on a status line of n characters (no CR or LF) and a CR, with the parser's StringBuilder of any capacity cap, puts the characters into the builder — growing it as append(char) does when it is full, so its array is the first one or a new one at the heap's end and its capacity at most max(cap, 2 * length) — moves the buffer past the CR and sets the state STATUS_LINE_FOUND_CR; nothing else below the heap's start changes but the parser, the buffer and the builder. readStatusLineFeed, on the LF after such a line HTTP/1.x DDD... (at least 12 characters, DDD digits worth at least 100) in a builder of any capacity, makes it the parser's statusLine (a new LATIN1 string of it) and Integer.parseInt(DDD) its responseCode, with a new builder. So parse(input) on a new parser (state INITIAL, an empty builder, a new map), the buffer holding a status line HTTP/1.x DDD... of 12 characters or more (DDD digits worth at least 100), CR LF, CR LF, returns true and leaves the line as statusLine, DDD as responseCode, NO_HEADERS as headers, no map, the state FINISHED. readResumeHeader on the rest of a header line of n characters (no CR or LF) and a CR, with a builder of any capacity, adds them to it (a tab as a space), growing it as needed, moves the buffer past the CR and sets the state HEADER_FOUND_CR; resumeOrLF on the LF after it keeps such a builder. So parse(input) of a whole head with one header field — a status line of 12 characters or more, CR LF, a field's line of any length, CR LF, CR LF — on a new parser returns true and files the field as parse_oneField says for short lines. Likewise for two header fields (resumeOrSecondCR on the second line's first character and on the CR after it with the previous line in a builder of any capacity): parse(input) of a head with a status line of 12 characters or more, CR LF, two fields' lines of any length each followed by CR LF, CR LF, on a new parser returns true and files both fields as parse_twoFields says for short lines. And for a name given twice (resumeOrSecondCR on the CR after the second line, the name found, with that line in a builder of any capacity): parse(input) of such a head, its lines of any length, returns true and files one name with a list of both values as parse_sameName says for short lines. And for names with capitals (filed under their lower-case form; one field or two): parse(input) of such a head, its lines of any length, returns true and files the fields as parse_oneFieldC and parse_twoFieldsC say for short lines.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpLong.readResumeStatusLineC",
     "Specs.HttpLong.parse_longNoFields",
     "Specs.HttpLong.parse_oneFieldLong",
     "Specs.HttpTwoLong.parse_twoFieldsLong",
-    "Specs.HttpRepeatLong.parse_sameNameLong"
+    "Specs.HttpRepeatLong.parse_sameNameLong",
+    "Specs.HttpCapsLong.parse_twoFieldsCLong"
    ],
    "lemmas": [
     "Specs.HttpLong.ReadC.buf",
@@ -3163,7 +3164,12 @@
     "Specs.HttpTwoLong.resumeOrSecondCR_charC",
     "Specs.HttpTwoLong.resumeOrSecondCR_cr2C",
     "Specs.HttpRepeatLong.fieldsSame_runsC",
-    "Specs.HttpRepeatLong.resumeOrSecondCR_crSameC"
+    "Specs.HttpRepeatLong.resumeOrSecondCR_crSameC",
+    "Specs.HttpCapsLong.fieldsTwoC_runsL",
+    "Specs.HttpCapsLong.parse_oneFieldCLong",
+    "Specs.HttpCapsLong.resumeOrSecondCR_charCL",
+    "Specs.HttpCapsLong.resumeOrSecondCR_cr2CL",
+    "Specs.HttpCapsLong.resumeOrSecondCR_crCL"
    ]
   },
   {
