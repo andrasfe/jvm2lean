@@ -2521,7 +2521,7 @@
    "evidence": [
     "jdk.Formatter.format"
    ],
-   "statement": "Formatter.format(l, format, args) walks the pieces parse returns: a FixedString (index -2) is printed with no argument; a specifier of ordinary index is printed with args[lasto + 1], last and lasto moving to it; when the iterator has no more pieces it returns the formatter. So formatter.format(l, \"P%sQ\", args) with a LATIN1 string args[0], on an open formatter whose builder holds cs, leaves the builder holding cs, P, the argument and Q, and returns the formatter. The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string: the builder holds P, that string and Q.",
+   "statement": "Formatter.format(l, format, args) walks the pieces parse returns: a FixedString (index -2) is printed with no argument; a specifier of ordinary index is printed with args[lasto + 1], last and lasto moving to it; when the iterator has no more pieces it returns the formatter. So formatter.format(l, \"P%sQ\", args) with a LATIN1 string args[0], on an open formatter whose builder holds cs, leaves the builder holding cs, P, the argument and Q, and returns the formatter. The same for any args[0] that is not Formattable and whose toString() gives a LATIN1 string: the builder holds P, that string and Q. With two specifiers, format(l, \"P%sM%sQ\", args) leaves the builder holding P, args[0]'s string, M, args[1]'s string and Q.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpFormat.fmtLoop_spec",
@@ -2541,7 +2541,10 @@
     "Specs.HttpFormat.SBC.keep",
     "Specs.HttpFormat.StrFields.keep",
     "Specs.HttpFormat.ensureOpen_runs",
-    "Specs.HttpChar.format_oneSpecGen"
+    "Specs.HttpChar.format_oneSpecGen",
+    "Specs.HttpTwoArg.bound_step",
+    "Specs.HttpTwoArg.format_twoSpecGen",
+    "Specs.HttpTwoArg.max_le_sum"
    ]
   },
   {
