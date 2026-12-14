@@ -739,6 +739,17 @@
     508
    ],
    "quote": "for (int i = 0; i < token.length(); i++) { char c = token.charAt(i); if (c > 255 || !tchar[c]) { return false; } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.badName",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    291,
+    301
+   ],
+   "quote": "int idx = headerString.indexOf(':'); if (idx == -1) return; String name = headerString.substring(0, idx); // compatibility with HttpURLConnection; if (name.isEmpty()) return; if (!Utils.isValidName(name)) { throw protocolException(\"Invalid header name \\\"%s\\\"\", name); }"
   }
  ],
  "claims": [
@@ -2604,15 +2615,21 @@
    "id": "Http1HeaderParser.badName",
    "method": "jdk/internal/net/http/common/Utils.isValidName:(Ljava/lang/String;)Z",
    "evidence": [
+    "jdk.Http1HeaderParser.badName",
+    "jdk.Http1HeaderParser.protocolException",
     "jdk.Utils.isValidName.loop"
    ],
-   "statement": "Utils.isValidName(name) of a LATIN1 string with a character whose entry in Utils.tchar is false — the characters before it all tchars — returns false.",
+   "statement": "Utils.isValidName(name) of a LATIN1 string with a character whose entry in Utils.tchar is false — the characters before it all tchars — returns false. So addHeaderFromString(line), on a LATIN1 line whose name before its first colon has such a character, throws a new ProtocolException whose detailMessage is a new string Invalid header name \", the name, \"; nothing that was there changes.",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpBadName.isValidName_bad"
+    "Specs.HttpBadName.isValidName_bad",
+    "Specs.HttpBadName.addHeaderFromString_badName"
    ],
    "lemmas": [
-    "Specs.HttpBadName.name_loop_bad"
+    "Specs.HttpBadName.name_loop_bad",
+    "Specs.HttpBadName.LatinLitOK.frame",
+    "Specs.HttpBadName.lineFrom_ranged0",
+    "Specs.HttpBadName.nameFmt_facts"
    ]
   }
  ]
