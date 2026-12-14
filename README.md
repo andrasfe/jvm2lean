@@ -300,7 +300,8 @@ head without fields takes a status line of any length (`parse_longNoFields`), a 
 line and a field line of any length (`parse_oneFieldLong`), and `Specs/HttpTwoLong.lean` a head with two fields
 of any length (`parse_twoFieldsLong`), `Specs/HttpRepeatLong.lean` one with a name given twice (`parse_sameNameLong`),
 `Specs/HttpCapsLong.lean` names with capitals (`parse_oneFieldCLong`, `parse_twoFieldsCLong`),
-`Specs/HttpCollLong.lean` two names in one bucket (`parse_collFieldsLong`). The evidence is in
+`Specs/HttpCollLong.lean` two names in one bucket (`parse_collFieldsLong`), `Specs/HttpFoldLong.lean` a
+continuation line (`parse_foldLong`). The evidence is in
 `Specs/HttpClient/registry.json`.
 CI regenerates it (`GenHttp.digest`), builds and audits it, and checks its evidence.
 
