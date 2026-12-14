@@ -1069,6 +1069,17 @@
     227
    ],
    "quote": "private void checkMaxHeaderSize(int sz) throws ProtocolException { long s = size + sz + 32; if (MAX_HTTP_HEADER_SIZE > 0 && s > MAX_HTTP_HEADER_SIZE) { throw new ProtocolException(String.format(\"Header size too big: %s > %s\", s, MAX_HTTP_HEADER_SIZE)); } }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.readResumeStatusLine.max",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    174,
+    184
+   ],
+   "quote": "private void readResumeStatusLine(ByteBuffer input) throws ProtocolException { final long max = MAX_HTTP_HEADER_SIZE - size - 32 - sb.length(); int count = 0; char c = 0; while (input.hasRemaining() && (c = get(input)) != CR) { if (c == LF) break; sb.append(c); if (++count > max) { checkMaxHeaderSize(sb.length()); } }"
   }
  ],
  "claims": [
@@ -3300,19 +3311,25 @@
    "method": "jdk/internal/net/http/Http1HeaderParser.checkMaxHeaderSize:(I)V",
    "evidence": [
     "jdk.Http1HeaderParser.checkMaxHeaderSize",
-    "jdk.Long.valueOf",
+    "jdk.Http1HeaderParser.readResumeStatusLine.max",
+    "jdk.Integer.toString",
     "jdk.Integer.valueOf",
     "jdk.Long.toString",
-    "jdk.Integer.toString"
+    "jdk.Long.valueOf"
    ],
-   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady).",
+   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1).",
    "verdict": "verified-on-domain",
    "theorems": [
-    "Specs.HttpSizeFmt.checkMax_throws"
+    "Specs.HttpSizeFmt.checkMax_throws",
+    "Specs.HttpTooLong.readResumeStatusLine_tooLong"
    ],
    "lemmas": [
     "Specs.HttpSizeFmt.lcmp_gt",
-    "Specs.HttpSizeFmt.sizeFmt_facts"
+    "Specs.HttpSizeFmt.sizeFmt_facts",
+    "Specs.HttpTooLong.boxReady_keep4",
+    "Specs.HttpTooLong.lcmp_over",
+    "Specs.HttpTooLong.status_loopTo",
+    "Specs.HttpTooLong.toInt64_small"
    ]
   }
  ]
