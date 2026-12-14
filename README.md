@@ -287,7 +287,8 @@ status code that is no number: `Integer.parseInt` throws `NumberFormatException.
 the parser catches, to throw `Invalid status line: "…"` (`parse_nfe`), and `Specs/HttpTooLong.lean` for a status
 line longer than the limit: `Header size too big: s > max` (`parse_tooLong`, through `Long.toString` and
 `Integer.toString` of three-digit numbers, `Specs/HttpNum.lean`, and a format ending with `%s`,
-`Specs/HttpSizeFmt.lean`). `Specs/HttpChar.lean` formats a
+`Specs/HttpSizeFmt.lean`), and `Specs/HttpTooBig.lean` for a header line longer than the limit
+(`parse_headerTooLong`). `Specs/HttpChar.lean` formats a
 `Character` (`%s` of any object whose `toString()` is known) and proves `parse` on a head whose empty line is a
 CR and then not an LF: `Unexpected "…", after status line CR` (`parse_badEndCR`), and on a head with a field
 whose last CR is not followed by an LF: `Unexpected "…", after CR LF CR` (`parse_oneFieldBadEnd`). `Specs/HttpLong.lean` lifts the

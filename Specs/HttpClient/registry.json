@@ -3342,14 +3342,15 @@
     "jdk.Long.toString",
     "jdk.Long.valueOf"
    ],
-   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (three digits) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.)",
+   "statement": "checkMaxHeaderSize(sz) on a parser whose size plus sz plus 32 is a number s of 100..999 above MAX_HTTP_HEADER_SIZE, a number m of 128..999: it throws a new ProtocolException whose detailMessage is a new string Header size too big: , s's three digits, \" > \", m's three digits — Long.valueOf(s) and Integer.valueOf(m) make new boxes (IntegerCache.high 127), String.format(\"Header size too big: %s > %s\", ...) prints their toString(). Nothing that was there changes. In a heap in which Long, Integer and DecimalDigits are initialised with the JDK's values (BoxReady). So readResumeStatusLine(input) on a parser with an empty builder, the buffer holding more than max = MAX_HTTP_HEADER_SIZE - size - 32 characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(max + 1), which throws that exception (s = MAX + 1). So parse(input) on a new parser, the buffer holding such a status line (more than MAX - 32 characters, none a CR or an LF), throws that exception. Likewise newSize(size, name, value) when size + name + value + 32 (three digits) is above MAX throws that exception, and so does addHeaderFromString(line) on a line name: value whose name is a token and whose value is valid, the head's size with the field over the limit. And readResumeHeader(input) on a header line's builder, the buffer holding more than max = MAX - size - 32 - sb.length() characters, none a CR or an LF: after max + 1 of them it calls checkMaxHeaderSize(sb.length()), which throws. (Through the parser, newSize's check does not fire after the line's: the line holds the name and the value.) So parse(input) on a new parser, the buffer holding a good status line, CR LF, and a header line of more than max characters (none a CR or an LF), throws that exception.",
    "verdict": "verified-on-domain",
    "theorems": [
     "Specs.HttpSizeFmt.checkMax_throws",
     "Specs.HttpTooLong.readResumeStatusLine_tooLong",
     "Specs.HttpTooLong.parse_tooLong",
     "Specs.HttpTooBig.addHeaderFromString_tooBig",
-    "Specs.HttpTooBig.readResumeHeader_tooLong"
+    "Specs.HttpTooBig.readResumeHeader_tooLong",
+    "Specs.HttpTooBig.parse_headerTooLong"
    ],
    "lemmas": [
     "Specs.HttpSizeFmt.lcmp_gt",
@@ -3360,7 +3361,8 @@
     "Specs.HttpTooLong.toInt64_small",
     "Specs.HttpTooLong.iter_1_threw",
     "Specs.HttpSizeFmt.newSize_throws",
-    "Specs.HttpTooBig.header_loopTo"
+    "Specs.HttpTooBig.header_loopTo",
+    "Specs.HttpTooBig.iter_7_threw"
    ]
   }
  ]
