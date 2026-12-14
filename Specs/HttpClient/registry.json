@@ -860,6 +860,61 @@
     197
    ],
    "quote": "char c = state == State.STATUS_LINE_FOUND_LF ? LF : get(input); if (c != LF) { throw protocolException(\"Bad trailing char, \\\"%s\\\", when parsing status line, \\\"%s\\\"\", c, sb.toString()); }"
+  },
+  {
+   "id": "jdk.Http1HeaderParser.nfe",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.net.http/jdk/internal/net/http/Http1HeaderParser.java",
+   "lines": [
+    208,
+    212
+   ],
+   "quote": "try { responseCode = Integer.parseInt(statusLine.substring(9, 12)); } catch (NumberFormatException nfe) { throw protocolException(\"Invalid status line: \\\"%s\\\"\", statusLine); }"
+  },
+  {
+   "id": "jdk.NumberFormatException.forInputString",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/NumberFormatException.java",
+   "lines": [
+    63,
+    67
+   ],
+   "quote": "static NumberFormatException forInputString(String s, int radix) { return new NumberFormatException(\"For input string: \\\"\" + s + \"\\\"\" + (radix == 10 ? \"\" : \" under radix \" + radix));"
+  },
+  {
+   "id": "jdk.Integer.parseInt.firstChar",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    546,
+    550
+   ],
+   "quote": "char firstChar = s.charAt(i++); if (firstChar != '-' && firstChar != '+') { digit = digit(firstChar, radix); } if (digit >= 0 || digit == ~0xFF && len > 1) {"
+  },
+  {
+   "id": "jdk.Integer.parseInt.nfe",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/Integer.java",
+   "lines": [
+    565,
+    565
+   ],
+   "quote": "throw NumberFormatException.forInputString(s, radix);"
+  },
+  {
+   "id": "jdk.CharacterDataLatin1.digit",
+   "kind": "source",
+   "source": "jdk",
+   "file": "java.base/java/lang/CharacterDataLatin1.java",
+   "lines": [
+    251,
+    254
+   ],
+   "quote": "int digit(int ch, int radix) { int value = DIGITS[ch]; return (value >= 0 && value < radix && radix >= Character.MIN_RADIX && radix <= Character.MAX_RADIX) ? value : -1;"
   }
  ],
  "claims": [
@@ -2949,6 +3004,61 @@
    ],
    "lemmas": [
     "Specs.HttpBadTrail.trailFmt_facts"
+   ]
+  },
+  {
+   "id": "Http1HeaderParser.nfe",
+   "method": "jdk/internal/net/http/Http1HeaderParser.readStatusLineFeed:(Ljava/nio/ByteBuffer;)V",
+   "evidence": [
+    "jdk.Http1HeaderParser.nfe",
+    "jdk.NumberFormatException.forInputString",
+    "jdk.Integer.parseInt.firstChar",
+    "jdk.Integer.parseInt.nfe",
+    "jdk.CharacterDataLatin1.digit",
+    "jdk.Http1HeaderParser.protocolException",
+    "jdk.Http1HeaderParser.parse"
+   ],
+   "statement": "readStatusLineFeed(input) after a status line HTTP/1.x c.. (at least 12 characters) whose code starts with a character c that is no digit and no sign: Integer.parseInt(statusLine.substring(9, 12)) — Character.digit(c, 10) is -1 — throws NumberFormatException.forInputString(s, 10), a new NumberFormatException (its message For input string: \", s, \"); the parser catches it and throws a new ProtocolException whose detailMessage is a new string Invalid status line: \", the line, \". So parse(input) on a new parser, the buffer holding such a line of 12 to 15 characters and CR LF, throws that exception. In a heap whose DigitReady states the JDK's DIGITS table (digits 0..9, every other character below 256 negative or at least 10), NumberFormatException initialised.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.HttpNFE.parse_nfe"
+   ],
+   "lemmas": [
+    "Specs.HttpNFE.Grown.below",
+    "Specs.HttpNFE.Grown.done",
+    "Specs.HttpNFE.Grown.grows",
+    "Specs.HttpNFE.Grown.mirrors",
+    "Specs.HttpNFE.Grown.sbGrow",
+    "Specs.HttpNFE.Grown.statics",
+    "Specs.HttpNFE.Grown.strFields",
+    "Specs.HttpNFE.Grown.trans",
+    "Specs.HttpNFE.LatinLitOK.mono",
+    "Specs.HttpNFE.appendStr_bridge",
+    "Specs.HttpNFE.forInputString_runs",
+    "Specs.HttpNFE.grown_sbc",
+    "Specs.HttpNFE.intern_grown",
+    "Specs.HttpNFE.latinLit_gen",
+    "Specs.HttpNFE.nFilled_done",
+    "Specs.HttpNFE.nFilled_locks",
+    "Specs.HttpNFE.nFilled_other",
+    "Specs.HttpNFE.nFilled_self",
+    "Specs.HttpNFE.nFilled_size",
+    "Specs.HttpNFE.nFilled_statics",
+    "Specs.HttpNFE.nTfill_runs",
+    "Specs.HttpNFE.nThrowableInit_runs",
+    "Specs.HttpNFE.nfeInit_runs",
+    "Specs.HttpNFE.nfeLit_facts",
+    "Specs.HttpNFE.nfill_runs",
+    "Specs.HttpNFE.readStatusLineFeed_nfe",
+    "Specs.HttpNFE.sbc_appendStr",
+    "Specs.HttpNFE.statusThrow92_runs",
+    "Specs.JDKInteger.char_facts",
+    "Specs.JDKInteger.digit_calls_none",
+    "Specs.JDKInteger.latin1Digit_none",
+    "Specs.JDKInteger.ofNat_ne_lit",
+    "Specs.JDKInteger.of_calls_any",
+    "Specs.JDKInteger.parseInt_none",
+    "Specs.JDKInteger.parseInt_radix10_none"
    ]
   }
  ]

@@ -904,10 +904,10 @@ theorem digitReady_keep4 {h H : Heap} {p b sA vA : Nat} {pfs bfs sfs : Array Val
     (hsA : h.get? sA = some (.obj 2314 sfs)) (hvA : h.get? vA = some (.iarr .byte V)) (hV : V.size = 16) : DigitReady H := by
   have hso : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, hs]
   have hst : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hso, hd]
-  obtain ⟨vs, da, ia, D, fs, h2194, hda, hia, hD, hsz, hsm, hvals, hio⟩ := hr.latin1
+  obtain ⟨vs, da, ia, D, fs, h2194, hda, hia, hD, hsz, hsm, hvals, hnd, hio⟩ := hr.latin1
   have ndv : da ≠ vA := by intro e; rw [e, hvA] at hD; simp at hD; subst hD; omega
   refine ⟨by rw [hst]; exact hr.integer, by rw [hst]; exact hr.character,
-    ⟨vs, da, ia, D, fs, by rw [hso]; exact h2194, hda, hia, ?_, hsz, hsm, hvals, ?_⟩⟩
+    ⟨vs, da, ia, D, fs, by rw [hso]; exact h2194, hda, hia, ?_, hsz, hsm, hvals, hnd, ?_⟩⟩
   · rw [hobj da (get?_lt hD) (ne_iarr hD hp) (ne_iarr hD hb) (ne_iarr hD hsA) ndv]; exact hD
   · rw [hobj ia (get?_lt hio) (ne_obj hio hp (by decide)) (ne_obj hio hb (by decide)) (ne_obj hio hsA (by decide))
       (by intro e; rw [e, hvA] at hio; cases hio)]; exact hio

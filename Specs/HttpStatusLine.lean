@@ -444,13 +444,13 @@ theorem Kept.digitReady {h H : Heap} {p b : Nat} {pfs : Array Value} {bfs : Arra
     DigitReady H := by
   have hs : ∀ c, H.staticsOf? c = h.staticsOf? c := fun c => by simp [Heap.staticsOf?, k.statics]
   have hst : ∀ c, H.started c = h.started c := fun c => by simp [Heap.started, hs, k.done]
-  obtain ⟨vs, da, ia, D, fs, h2194, hd, hi, hD, hsz, hsm, hvals, hobj⟩ := hr.latin1
+  obtain ⟨vs, da, ia, D, fs, h2194, hd, hi, hD, hsz, hsm, hvals, hnd, hobj⟩ := hr.latin1
   have nda_p : da ≠ p := fun e => by rw [e, hp] at hD; cases hD
   have nda_b : da ≠ b := fun e => by rw [e, hb] at hD; cases hD
   have nia_p : ia ≠ p := fun e => by rw [e, hp] at hobj; cases hobj
   have nia_b : ia ≠ b := fun e => by rw [e, hb] at hobj; cases hobj
   refine ⟨by rw [hst]; exact hr.integer, by rw [hst]; exact hr.character,
-    ⟨vs, da, ia, D, fs, by rw [hs]; exact h2194, hd, hi, ?_, hsz, hsm, hvals, ?_⟩⟩
+    ⟨vs, da, ia, D, fs, by rw [hs]; exact h2194, hd, hi, ?_, hsz, hsm, hvals, hnd, ?_⟩⟩
   · rw [k.objs da (get?_lt hD) nda_p nda_b]; exact hD
   · rw [k.objs ia (get?_lt hobj) nia_p nia_b]; exact hobj
 
