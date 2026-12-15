@@ -86,6 +86,10 @@ DOMAINS = {
     # LucasSeries: n >= 1 (the recursion only for small n)
     "com/thealgorithms/maths/LucasSeries.lucasSeries:(I)I": [["int %d" % n] for n in range(1, 25)],
     "com/thealgorithms/maths/LucasSeries.lucasSeriesIteration:(I)I": [["int %d" % n] for n in list(range(1, 25)) + [46, 47, 48, 100, 1000]],
+    # PronicNumber.isPronic.computes (n from 0 to Integer.MAX_VALUE - 1) and .isPronicNumber.tests
+    "com/thealgorithms/maths/PronicNumber.isPronic:(I)Z":
+        [["int %d" % n] for n in [0, 2, 6, 12, 20, 30, 42, 110, 272, 380, 420, 1260, 2550, 1, 4, 21, 36, 150, 2500] + [3, 5, 7, 56, 57, 9900, 9901, 196610, 327686, 196692, 2147441940]],
+    "com/thealgorithms/maths/PronicNumber.isPronicNumber:(I)Z": [["int %d" % n] for n in [0, 2, 6, 12, 20, 30, 42, 110, 272, 380, 420, 1260, 2550, 1, 4, 21, 36, 150, 2500]],
     # FindMax.findMax.returns_max (non-empty int arrays) and .empty_rejected (the empty one)
     "com/thealgorithms/maths/FindMax.findMax:([I)I":
         [["iarr int %d%s" % (len(a), "".join(" %d" % x for x in a))] for a in

@@ -683,6 +683,26 @@
     46
    ],
    "quote": "@return the nth Lucas number"
+  },
+  {
+   "id": "PronicNumber.javadoc.isPronic",
+   "kind": "javadoc",
+   "file": "src/main/java/com/thealgorithms/maths/PronicNumber.java",
+   "lines": [
+    18,
+    21
+   ],
+   "quote": "This method checks if the given number is pronic number or non-pronic number @param inputNumber Integer value which is to be checked if is a pronic number or not @return true if input number is a pronic number, false otherwise"
+  },
+  {
+   "id": "PronicNumberTest.values",
+   "kind": "test",
+   "file": "src/test/java/com/thealgorithms/maths/PronicNumberTest.java",
+   "lines": [
+    10,
+    20
+   ],
+   "quote": "@ValueSource(ints = {0, 2, 6, 12, 20, 30, 42, 110, 272, 380, 420, 1260, 2550}) void testForPronicNumber(final int number) { Assertions.assertTrue(PronicNumber.isPronic(number)); Assertions.assertTrue(PronicNumber.isPronicNumber(number)); } @ParameterizedTest @ValueSource(ints = {1, 4, 21, 36, 150, 2500}) void testForNonPronicNumber(final int number) { Assertions.assertFalse(PronicNumber.isPronic(number)); Assertions.assertFalse(PronicNumber.isPronicNumber(number));"
   }
  ],
  "claims": [
@@ -1932,6 +1952,80 @@
    ],
    "lemmas": [
     "Specs.LucasSeries.loop"
+   ]
+  },
+  {
+   "id": "PronicNumber.isPronic.pronic",
+   "method": "com/thealgorithms/maths/PronicNumber.isPronic:(I)Z",
+   "evidence": [
+    "PronicNumber.javadoc.isPronic"
+   ],
+   "statement": "For every n >= 0 the method returns true exactly when n is a pronic number, a product k * (k + 1).",
+   "verdict": "refuted",
+   "finding": "Silent int overflow in the loop's test i * (i + 1) == inputNumber: from i = 46341 on the product wraps around, and isPronic(196610) is true (65537 * 65538 = 4295163906, which is 196610 in int arithmetic), though 196610 is not pronic. For every n from 0 to Integer.MAX_VALUE - 1, in every heap, the method returns true exactly when n is 0 or some i <= n with i != n has i * (i + 1) == n in int arithmetic.",
+   "theorems": [
+    "Specs.PronicNumber.claim_refuted",
+    "Specs.PronicNumber.counterexample",
+    "Specs.PronicNumber.not_pronic"
+   ],
+   "lemmas": [
+    "Specs.PronicNumber.toInt_ofNat_small"
+   ],
+   "counterexamples": [
+    {
+     "args": [
+      "int 196610"
+     ],
+     "jvm": "ret int 1"
+    }
+   ]
+  },
+  {
+   "id": "PronicNumber.isPronic.computes",
+   "method": "com/thealgorithms/maths/PronicNumber.isPronic:(I)Z",
+   "evidence": [
+    "PronicNumber.javadoc.isPronic"
+   ],
+   "statement": "For every n from 0 to Integer.MAX_VALUE - 1, in every environment and every heap, isPronic(n) returns true exactly when n is 0 or some i from 0 to n with i != n has i * (i + 1) == n in int arithmetic, and leaves the heap as it was. (For Integer.MAX_VALUE the loop i <= n ends only at a match: i overflows.)",
+   "verdict": "characterised",
+   "theorems": [
+    "Specs.PronicNumber.characterisation"
+   ],
+   "lemmas": [
+    "Specs.PronicNumber.loop"
+   ]
+  },
+  {
+   "id": "PronicNumber.isPronicNumber.tests",
+   "method": "com/thealgorithms/maths/PronicNumber.isPronicNumber:(I)Z",
+   "evidence": [
+    "PronicNumberTest.values"
+   ],
+   "statement": "On the test's numbers isPronicNumber (by Math.sqrt) returns true for the pronic ones (0, 2, 6, ..., 2550) and false for the others (1, 4, 21, 36, 150, 2500): runs of the model from the empty heap, evaluated by the Lean kernel, in every environment.",
+   "verdict": "verified-on-domain",
+   "theorems": [
+    "Specs.PronicNumber.sqrt_tests"
+   ],
+   "lemmas": [
+    "Specs.PronicNumber.sqrt_0",
+    "Specs.PronicNumber.sqrt_2",
+    "Specs.PronicNumber.sqrt_6",
+    "Specs.PronicNumber.sqrt_12",
+    "Specs.PronicNumber.sqrt_20",
+    "Specs.PronicNumber.sqrt_30",
+    "Specs.PronicNumber.sqrt_42",
+    "Specs.PronicNumber.sqrt_110",
+    "Specs.PronicNumber.sqrt_272",
+    "Specs.PronicNumber.sqrt_380",
+    "Specs.PronicNumber.sqrt_420",
+    "Specs.PronicNumber.sqrt_1260",
+    "Specs.PronicNumber.sqrt_2550",
+    "Specs.PronicNumber.sqrt_1",
+    "Specs.PronicNumber.sqrt_4",
+    "Specs.PronicNumber.sqrt_21",
+    "Specs.PronicNumber.sqrt_36",
+    "Specs.PronicNumber.sqrt_150",
+    "Specs.PronicNumber.sqrt_2500"
    ]
   }
  ]
